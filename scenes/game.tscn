@@ -1,0 +1,173 @@
+[gd_scene load_steps=3 format=3 uid="uid://bf6h0kjmck5c1"]
+
+[sub_resource type="Environment" id="Environment_r6cqm"]
+background_mode = 1
+background_color = Color(0.2, 0.254902, 0.333333, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.392157, 0.392157, 0.392157, 1)
+tonemap_mode = 2
+ssao_enabled = true
+fog_enabled = true
+fog_light_color = Color(0.25098, 0.266667, 0.317647, 1)
+fog_density = 0.01
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.01
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_sn3qf"]
+auto_exposure_enabled = true
+
+[node name="Game" type="Node3D"]
+
+[node name="Environment" type="Node3D" parent="."]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Environment"]
+environment = SubResource("Environment_r6cqm")
+camera_attributes = SubResource("CameraAttributesPractical_sn3qf")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Environment"]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.556671, 0, 5, 0)
+light_energy = 1.5
+shadow_enabled = true
+directional_shadow_max_distance = 100.0
+
+[node name="Level" type="Node3D" parent="."]
+
+[node name="Ground" type="Node3D" parent="Level"]
+
+[node name="Walls" type="Node3D" parent="Level"]
+
+[node name="Props" type="Node3D" parent="Level"]
+
+[node name="Tanks" type="Node3D" parent="."]
+
+[node name="PlayerTank" type="Node3D" parent="Tanks"]
+
+[node name="EnemyTanks" type="Node3D" parent="Tanks"]
+
+[node name="CameraRig" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0)
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10, 35)
+fov = 35.0
+
+[node name="GameUI" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ScoreLabel" type="Label" parent="GameUI"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 120.0
+offset_bottom = 46.0
+text = "分数: 0"
+
+[node name="LivesLabel" type="Label" parent="GameUI"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 50.0
+offset_right = 120.0
+offset_bottom = 76.0
+text = "生命: 3"
+
+[node name="PauseButton" type="Button" parent="GameUI"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -100.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 50.0
+grow_horizontal = 0
+text = "暂停"
+
+[node name="CameraControl" type="VBoxContainer" parent="GameUI"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -160.0
+offset_top = -100.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="Label" type="Label" parent="GameUI/CameraControl"]
+layout_mode = 2
+text = "相机高度"
+horizontal_alignment = 1
+
+[node name="CameraHeightSlider" type="HSlider" parent="GameUI/CameraControl"]
+layout_mode = 2
+min_value = 10.0
+max_value = 50.0
+value = 30.0
+
+[node name="GameOverPanel" type="Panel" parent="GameUI"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -150.0
+offset_top = -100.0
+offset_right = 150.0
+offset_bottom = 100.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="GameOverLabel" type="Label" parent="GameUI/GameOverPanel"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -60.0
+offset_top = 20.0
+offset_right = 60.0
+offset_bottom = 46.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 24
+text = "游戏结束"
+horizontal_alignment = 1
+
+[node name="FinalScoreLabel" type="Label" parent="GameUI/GameOverPanel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -60.0
+offset_top = -20.0
+offset_right = 60.0
+offset_bottom = 6.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "最终分数: 0"
+horizontal_alignment = 1
+
+[node name="RestartButton" type="Button" parent="GameUI/GameOverPanel"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -60.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "重新开始" 
