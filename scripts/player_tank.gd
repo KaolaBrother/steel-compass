@@ -40,6 +40,9 @@ signal player_shoot
 var is_rapid_fire_active: bool = false  # 快速射击是否激活
 var rapid_fire_timer: float = 0.0  # 快速射击计时器
 var original_fire_cooldown: float  # 原始射击冷却时间
+var burst_count: int = 0  # 连发计数
+var max_burst: int = 3  # 最大连发数量
+var burst_delay: float = 0.1  # 连发间隔
 
 func _ready():
 	# 初始化坦克属性
@@ -113,6 +116,31 @@ func shoot() -> void:
 	can_fire = false
 	fire_cooldown = fire_rate
 	
+	# 执行射击
+	_fire_single_shot()
+	
+	# 如果快速射击模式开启，执行连发
+	if is_rapid_fire_active:
+		burst_count = 1  # 第一发已经射出
+		
+		# 创建计时器执行连发
+		var timer1 = get_tree().create_timer(burst_delay)
+		timer1.timeout.connect(func(): 
+			if is_instance_valid(self) and is_rapid_fire_active:
+				_fire_single_shot()
+				burst_count += 1
+		)
+		
+		# 第三发
+		var timer2 = get_tree().create_timer(burst_delay * 2)
+		timer2.timeout.connect(func(): 
+			if is_instance_valid(self) and is_rapid_fire_active:
+				_fire_single_shot()
+				burst_count += 1
+		)
+
+# 单发射击逻辑，从原shoot函数提取
+func _fire_single_shot() -> void:
 	# 创建子弹
 	var bullet = bullet_scene.instantiate()
 	
@@ -277,6 +305,9 @@ func destroy() -> void:
 
 # 播放爆炸效果
 func _play_explosion() -> void:
+	# 获取爆炸位置（在销毁坦克前）
+	var explosion_pos = global_position
+	
 	# 创建爆炸效果组
 	var explosion_root = Node3D.new()
 	explosion_root.name = "Explosion"
@@ -302,8 +333,14 @@ func _play_explosion() -> void:
 	light.omni_range = 5.0
 	explosion_root.add_child(light)
 	
-	# 添加火花粒子
+	# 添加到场景 - 先添加到场景才设置全局位置
+	var parent = get_parent()
+	parent.add_child(explosion_root)
+	explosion_root.global_position = explosion_pos
+	
+	# 添加火花粒子 - 确保在设置全局位置后添加粒子
 	var particles = CPUParticles3D.new()
+	particles.name = "SparkParticles"
 	particles.emitting = true
 	particles.amount = 80
 	particles.lifetime = 0.7
@@ -337,6 +374,7 @@ func _play_explosion() -> void:
 	
 	# 添加烟雾粒子
 	var smoke_particles = CPUParticles3D.new()
+	smoke_particles.name = "SmokeParticles"
 	smoke_particles.emitting = true
 	smoke_particles.amount = 30
 	smoke_particles.lifetime = 1.5
@@ -369,12 +407,6 @@ func _play_explosion() -> void:
 	
 	explosion_root.add_child(smoke_particles)
 	
-	# 添加到场景
-	var parent = get_parent()
-	var explosion_pos = global_position
-	parent.add_child(explosion_root)
-	explosion_root.global_position = explosion_pos
-	
 	# 创建动画使爆炸消失
 	var tween = get_tree().create_tween()
 	tween.tween_property(main_explosion, "radius", 1.5, 0.2)
@@ -383,9 +415,27 @@ func _play_explosion() -> void:
 	tween.parallel().tween_property(main_explosion.material, "emission_energy_multiplier", 0.0, 0.3)
 	tween.parallel().tween_property(light, "light_energy", 0.0, 0.4)
 	
-	# 清理
-	await get_tree().create_timer(2.0).timeout
-	explosion_root.queue_free()
+	# 设置所有粒子为一次性发射
+	particles.one_shot = true
+	smoke_particles.one_shot = true
+	
+	# 确保粒子在发射后正确清理
+	var max_particle_lifetime = max(particles.lifetime, smoke_particles.lifetime) + 0.5
+	
+	# 创建单个定时器来清理整个爆炸效果
+	var cleanup_timer = Timer.new()
+	cleanup_timer.wait_time = max_particle_lifetime
+	cleanup_timer.one_shot = true
+	explosion_root.add_child(cleanup_timer)
+	
+	# 连接定时器超时信号
+	cleanup_timer.timeout.connect(func():
+		if is_instance_valid(explosion_root):
+			explosion_root.queue_free()
+	)
+	
+	# 启动定时器
+	cleanup_timer.start()
 
 # 设置无敌状态
 func _set_invincibility(value: bool, duration: float = 0.0) -> void:
@@ -412,9 +462,7 @@ func _set_rapid_fire(active: bool, duration: float = 0.0):
 	if active and not is_rapid_fire_active:
 		# 记录原始射击冷却时间
 		original_fire_cooldown = fire_cooldown
-		# 设置射击冷却时间为原来的一半
-		fire_cooldown = original_fire_cooldown * 0.5
-		# 激活快速射击
+		# 不改变冷却时间，只标记模式变更
 		is_rapid_fire_active = true
 		# 设置计时器
 		rapid_fire_timer = duration
@@ -423,6 +471,7 @@ func _set_rapid_fire(active: bool, duration: float = 0.0):
 		fire_cooldown = original_fire_cooldown
 		# 关闭快速射击
 		is_rapid_fire_active = false
+		burst_count = 0
 
 # 升级坦克
 func upgrade() -> void:

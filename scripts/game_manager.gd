@@ -38,6 +38,7 @@ var game_scene = preload("res://scenes/game.tscn")
 var level_complete_scene = preload("res://scenes/level_complete.tscn")
 var bonus_scene = preload("res://scenes/bonus.tscn")
 var missile_scene = preload("res://scenes/homing_missile.tscn")
+var bomber_scene = preload("res://scenes/bomber.tscn")
 
 # 游戏实例
 var current_game_instance = null
@@ -364,9 +365,7 @@ func _connect_game_signals():
 		var pause_button = current_game_instance.get_node("GameUI/PauseButton")
 		pause_button.pressed.connect(_on_pause_button_pressed)
 		
-		# 连接相机高度滑动条
-		var camera_slider = current_game_instance.get_node("GameUI/CameraControl/CameraHeightSlider")
-		camera_slider.value_changed.connect(_on_camera_height_changed)
+		# 不再连接相机高度滑动条，因为该UI元素已被移除
 
 # 更新UI
 func _update_ui():
@@ -529,8 +528,8 @@ func _apply_bonus_effect(bonus_type: int):
 			_apply_player_invincibility(10.0)
 		
 		Bonus.BonusType.EAGLE_SHIELD:
-			# 改为快枪手奖励，玩家开火间隔减半，持续90秒
-			_apply_rapid_fire(90.0)
+			# 改为快枪手奖励，玩家开火时三连发，持续60秒
+			_apply_rapid_fire(60.0)
 		
 		Bonus.BonusType.MISSILE_STRIKE:
 			# 玩家坦克向所有敌方坦克每辆发射一枚跟踪飞弹
@@ -543,6 +542,10 @@ func _apply_bonus_effect(bonus_type: int):
 		Bonus.BonusType.EXTRA_LIFE:
 			# 玩家坦克增加一条生命
 			_apply_extra_life()
+			
+		Bonus.BonusType.AIR_SUPPORT:
+			# 呼叫空中支援轰炸机
+			_apply_air_support()
 
 # 玩家无敌效果
 func _apply_player_invincibility(duration: float):
@@ -577,7 +580,7 @@ func _apply_rapid_fire(duration: float):
 		active_bonuses.append(effect)
 		
 		# 显示提示
-		_show_bonus_message("快枪手模式激活！射击间隔减半，持续90秒")
+		_show_bonus_message("快枪手模式激活！每次射击三连发，持续60秒")
 		
 		# 创建倒计时UI
 		_create_countdown_timer("快枪手模式", duration)
@@ -778,9 +781,11 @@ func _update_bonus_effects(delta: float):
 		else:
 			i += 1
 
-# 游戏逻辑更新
-func _process(delta):
+# 处理游戏逻辑更新
+func _process(delta: float) -> void:
 	if current_state == GameState.PLAYING:
+		# 游戏运行时的逻辑
+		
 		# 敌人生成逻辑
 		enemy_spawn_timer -= delta
 		if enemy_spawn_timer <= 0 and enemy_count > 0 and active_enemies < max_active_enemies:
@@ -797,19 +802,13 @@ func _process(delta):
 				missile_strike_timer = 0.0
 				_fire_homing_missile()
 		
-		# 检测M键按下
+		# 检测M键按下（导弹打击）
 		if Input.is_action_just_pressed("missile_strike"):
 			_apply_missile_strike()
-
-# 相机高度变化处理
-func _on_camera_height_changed(value: float):
-	if current_game_instance:
-		var camera = current_game_instance.get_node("CameraRig/Camera3D")
-		if camera:
-			# 计算新的相机位置
-			var camera_transform = camera.transform
-			camera_transform.origin.z = value
-			camera.transform = camera_transform
+			
+		# 检测N键按下（空中支援）
+		if Input.is_action_just_pressed("air_support"):
+			_apply_air_support()
 
 func _on_level_select_button_pressed():
 	main_menu.visible = false
@@ -844,3 +843,78 @@ func _on_eagle_destroyed():
 		# 更新最终分数
 		var final_score_label = game_over_panel.get_node("FinalScoreLabel")
 		final_score_label.text = "最终分数: " + str(score)
+
+# 空中支援效果
+func _apply_air_support():
+	# 显示提示
+	_show_bonus_message("空中支援已呼叫！轰炸机即将到达！")
+	
+	# 生成轰炸机
+	_spawn_bomber()
+
+# 生成轰炸机
+func _spawn_bomber():
+	# 获取地图边界
+	var map_bounds = _get_map_bounds()
+	
+	# 计算轰炸机生成位置和方向
+	var entry_points = []
+	var directions = []
+	
+	# 四个方向的入口点，减小距离为5个单位
+	entry_points.append(Vector3(map_bounds.min_x - 5.0, 8.0, map_bounds.min_z + (map_bounds.max_z - map_bounds.min_z) * randf()))  # 从左侧进入
+	directions.append(Vector3.RIGHT)
+	
+	entry_points.append(Vector3(map_bounds.max_x + 5.0, 8.0, map_bounds.min_z + (map_bounds.max_z - map_bounds.min_z) * randf()))  # 从右侧进入
+	directions.append(Vector3.LEFT)
+	
+	entry_points.append(Vector3(map_bounds.min_x + (map_bounds.max_x - map_bounds.min_x) * randf(), 8.0, map_bounds.min_z - 5.0))  # 从上方进入
+	directions.append(Vector3.BACK)
+	
+	entry_points.append(Vector3(map_bounds.min_x + (map_bounds.max_x - map_bounds.min_x) * randf(), 8.0, map_bounds.max_z + 5.0))  # 从下方进入
+	directions.append(Vector3.FORWARD)
+	
+	# 随机选择入口点和方向
+	var random_index = randi() % entry_points.size()
+	var spawn_position = entry_points[random_index]
+	var flight_direction = directions[random_index]
+	
+	# 创建轰炸机
+	var bomber = bomber_scene.instantiate()
+	current_game_instance.add_child(bomber)
+	bomber.initialize(map_bounds, spawn_position, flight_direction)
+
+# 获取地图边界
+func _get_map_bounds() -> Dictionary:
+	var bounds = {
+		"min_x": -20.0,  # 默认值
+		"max_x": 20.0,   # 默认值
+		"min_z": -20.0,  # 默认值
+		"max_z": 20.0    # 默认值
+	}
+	
+	if map and is_instance_valid(map):
+		# 尝试从地图节点获取实际边界
+		var walls = get_tree().get_nodes_in_group("walls")
+		if walls.size() > 0:
+			# 初始化边界值
+			bounds.min_x = INF
+			bounds.max_x = -INF
+			bounds.min_z = INF
+			bounds.max_z = -INF
+			
+			# 遍历所有墙体找出边界
+			for wall in walls:
+				bounds.min_x = min(bounds.min_x, wall.global_position.x)
+				bounds.max_x = max(bounds.max_x, wall.global_position.x)
+				bounds.min_z = min(bounds.min_z, wall.global_position.z)
+				bounds.max_z = max(bounds.max_z, wall.global_position.z)
+			
+			# 确保边界有合理的值
+			if bounds.min_x == INF or bounds.max_x == -INF or bounds.min_z == INF or bounds.max_z == -INF:
+				bounds.min_x = -20.0
+				bounds.max_x = 20.0
+				bounds.min_z = -20.0
+				bounds.max_z = 20.0
+	
+	return bounds

@@ -28,19 +28,19 @@ const LEVEL_1_MAP = [
 
 # 第二关地图数据 - 迷宫风格
 const LEVEL_2_MAP = [
-	[7, 0, 0, 2, 0, 0, 7, 0, 0, 2, 0, 0, 7],
+	[7, 0, 0, 1, 0, 0, 7, 0, 0, 2, 0, 0, 7],
 	[0, 1, 1, 1, 0, 1, 4, 1, 0, 1, 1, 1, 0],
 	[0, 1, 0, 0, 0, 1, 4, 1, 0, 0, 0, 1, 0],
 	[2, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 2],
 	[0, 1, 1, 1, 0, 1, 4, 1, 0, 1, 0, 1, 0],
 	[0, 1, 1, 1, 0, 1, 4, 1, 0, 1, 0, 1, 0],
 	[4, 4, 4, 4, 0, 1, 2, 1, 0, 4, 4, 4, 4],
-	[1, 1, 1, 4, 3, 3, 4, 3, 3, 4, 1, 1, 1],
-	[3, 3, 3, 4, 0, 3, 3, 3, 0, 4, 3, 3, 3],
-	[0, 0, 0, 0, 0, 1, 3, 1, 0, 0, 0, 0, 0],
+	[1, 1, 1, 4, 0, 3, 4, 3, 3, 4, 1, 1, 1],
+	[3, 3, 3, 4, 0, 3, 3, 3, 0, 4, 1, 1, 1],
+	[0, 0, 0, 0, 0, 1, 3, 1, 0, 0, 4, 4, 0],
 	[0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0],
-	[0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0],
-	[0, 2, 0, 1, 6, 1, 5, 1, 6, 1, 0, 2, 0]
+	[0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0],
+	[0, 2, 0, 1, 6, 1, 5, 1, 6, 1, 4, 4, 0]
 ]
 
 # 第三关地图数据 - 防御阵地
@@ -56,7 +56,7 @@ const LEVEL_3_MAP = [
 	[1, 1, 0, 4, 1, 1, 1, 1, 1, 4, 0, 1, 1],
 	[1, 2, 2, 3, 0, 0, 0, 0, 0, 3, 2, 2, 1],
 	[0, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0],
-	[2, 2, 0, 0, 1, 1, 1, 1, 1, 2, 1, 1, 0],
+	[0, 2, 0, 0, 1, 1, 1, 1, 1, 2, 1, 1, 0],
 	[0, 0, 0, 0, 6, 1, 5, 1, 6, 0, 1, 1, 0]
 ]
 
@@ -136,8 +136,8 @@ static func _create_ground() -> Node3D:
 	ground.name = "Ground"
 	
 	# 计算地图总尺寸
-	var map_width = MAP_SIZE.x * CELL_SIZE
-	var map_depth = MAP_SIZE.y * CELL_SIZE
+	var map_width = MAP_SIZE.x * (CELL_SIZE + 0.3)
+	var map_depth = MAP_SIZE.y * (CELL_SIZE + 0.3)
 	
 	# 创建地面平面
 	var ground_mesh = CSGBox3D.new()
@@ -266,8 +266,9 @@ static func _generate_map_elements(map_root: Node3D, map_data: Array) -> void:
 					props.add_child(water)
 				
 				MapElement.TREES:
-					var trees = WallGenerator.generate_wall(WallGenerator.WallType.TREES, Vector3(CELL_SIZE * 0.9, 1.5, CELL_SIZE * 0.9))
+					var trees = WallGenerator.generate_wall(WallGenerator.WallType.TREES, Vector3(CELL_SIZE * 0.9, 2.0, CELL_SIZE * 0.9))
 					trees.position = position
+					trees.position.y = 0.5
 					props.add_child(trees)
 				
 				MapElement.EAGLE:

@@ -4,12 +4,12 @@ class_name BossTank
 
 # 头目坦克特有属性
 var color_change_time: float = 0.0
-var color_change_interval: float = 0.1  # 颜色变化间隔
+var color_change_interval: float = 0.05  # 颜色变化间隔
 var hue_offset: float = 0.0  # 色相偏移
 var shot_count: int = 0  # 射击计数
 var missile_cooldown: float = 0.0  # 导弹冷却时间
 var can_fire_missile: bool = true  # 是否可以发射导弹
-var missile_fire_rate: float = 3.0  # 导弹发射频率
+var missile_fire_rate: float = 6.0  # 导弹发射频率
 
 # 预加载资源
 var missile_scene = preload("res://scenes/homing_missile.tscn")

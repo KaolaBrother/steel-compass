@@ -8,7 +8,8 @@ enum BonusType {
 	EAGLE_SHIELD,   # 老鹰周边围墙升级为钢铁，持续时间20秒
 	MISSILE_STRIKE, # 玩家坦克向所有敌方坦克每辆发射一枚跟踪飞弹
 	FREEZE_ENEMIES, # 敌方坦克停止行动和开炮10秒
-	EXTRA_LIFE      # 玩家坦克增加一条生命
+	EXTRA_LIFE,     # 玩家坦克增加一条生命
+	AIR_SUPPORT     # 呼叫空中支援轰炸机
 }
 
 # 奖励属性
@@ -63,7 +64,8 @@ func _select_random_bonus_type() -> void:
 		BonusType.EAGLE_SHIELD,
 		BonusType.MISSILE_STRIKE,
 		BonusType.FREEZE_ENEMIES,
-		BonusType.EXTRA_LIFE
+		BonusType.EXTRA_LIFE,
+		BonusType.AIR_SUPPORT
 	]
 	
 	bonus_type = types[randi() % types.size()]
@@ -210,6 +212,34 @@ func _create_bonus_symbol(type: int) -> Node3D:
 			symbol.add_child(left_half)
 			symbol.add_child(right_half)
 			symbol.add_child(bottom)
+			
+		BonusType.AIR_SUPPORT:
+			# 创建轰炸机符号
+			var body = CSGBox3D.new()
+			body.size = Vector3(0.35, 0.08, 0.15)
+			body.position = Vector3(0, 0.05, 0)
+			
+			var wing = CSGBox3D.new()
+			wing.size = Vector3(0.1, 0.02, 0.4)
+			wing.position = Vector3(0, 0.1, 0)
+			
+			var bomb1 = CSGSphere3D.new()
+			bomb1.radius = 0.05
+			bomb1.position = Vector3(0, -0.1, 0)
+			
+			var bomb2 = CSGSphere3D.new()
+			bomb2.radius = 0.05
+			bomb2.position = Vector3(0.15, -0.15, 0)
+			
+			var bomb3 = CSGSphere3D.new()
+			bomb3.radius = 0.05
+			bomb3.position = Vector3(-0.15, -0.15, 0)
+			
+			symbol.add_child(body)
+			symbol.add_child(wing)
+			symbol.add_child(bomb1)
+			symbol.add_child(bomb2)
+			symbol.add_child(bomb3)
 	
 	# 设置符号材质
 	var symbol_material = StandardMaterial3D.new()
@@ -220,8 +250,7 @@ func _create_bonus_symbol(type: int) -> Node3D:
 	
 	# 应用材质到所有子节点
 	for child in symbol.get_children():
-		if child is CSGShape3D:
-			child.material = symbol_material
+		child.material = symbol_material
 	
 	return symbol
 
@@ -238,6 +267,8 @@ func _get_bonus_color(type: int) -> Color:
 			return Color(0.0, 0.8, 1.0)  # 青色
 		BonusType.EXTRA_LIFE:
 			return Color(0.0, 1.0, 0.0)  # 绿色
+		BonusType.AIR_SUPPORT:
+			return Color(1.0, 0.0, 1.0)  # 紫色
 		_:
 			return Color(1.0, 1.0, 1.0)  # 白色
 
@@ -305,7 +336,6 @@ func _play_collection_effect(pos: Vector3, type: int) -> void:
 	# 创建收集效果根节点
 	var effect_root = Node3D.new()
 	effect_root.name = "CollectionEffect"
-	effect_root.global_position = pos
 	
 	# 添加粒子效果
 	var particles = CPUParticles3D.new()
@@ -334,6 +364,9 @@ func _play_collection_effect(pos: Vector3, type: int) -> void:
 	# 获取场景根节点并添加效果
 	var scene_root = get_tree().get_root()
 	scene_root.add_child(effect_root)
+	
+	# 设置全局位置 - 在添加到场景树后设置
+	effect_root.global_position = pos
 	
 	# 创建动画使效果消失
 	var tween = get_tree().create_tween()

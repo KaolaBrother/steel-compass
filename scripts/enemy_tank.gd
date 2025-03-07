@@ -255,8 +255,8 @@ func _add_smoke_effect() -> void:
 	particles.color = Color(0.5, 0.5, 0.5, 0.3)  # 灰色半透明
 	
 	# 设置粒子大小变化
-	particles.scale_amount_min = 0.1
-	particles.scale_amount_max = 0.3
+	particles.scale_amount_min = 3.0
+	particles.scale_amount_max = 6.0
 	particles.scale_amount_curve = Curve.new()
 	particles.scale_amount_curve.add_point(Vector2(0, 0.1))
 	particles.scale_amount_curve.add_point(Vector2(0.5, 0.5))
@@ -287,6 +287,9 @@ func destroy() -> void:
 
 # 播放爆炸效果
 func _play_explosion() -> void:
+	# 获取爆炸位置（在销毁坦克前）
+	var explosion_pos = global_position
+	
 	# 创建爆炸效果组
 	var explosion_root = Node3D.new()
 	explosion_root.name = "Explosion"
@@ -312,8 +315,14 @@ func _play_explosion() -> void:
 	light.omni_range = 5.0
 	explosion_root.add_child(light)
 	
-	# 添加火花粒子
+	# 添加到场景 - 先添加到场景才设置全局位置
+	var parent = get_parent()
+	parent.add_child(explosion_root)
+	explosion_root.global_position = explosion_pos
+	
+	# 添加火花粒子 - 确保在设置全局位置后添加粒子
 	var particles = CPUParticles3D.new()
+	particles.name = "SparkParticles"
 	particles.emitting = true
 	particles.amount = 80
 	particles.lifetime = 0.7
@@ -337,8 +346,8 @@ func _play_explosion() -> void:
 	particles.color = Color(1.0, 0.7, 0.0)
 	
 	# 设置粒子大小变化
-	particles.scale_amount_min = 0.1
-	particles.scale_amount_max = 0.2
+	particles.scale_amount_min = 1.0
+	particles.scale_amount_max = 2.0
 	particles.scale_amount_curve = Curve.new()
 	particles.scale_amount_curve.add_point(Vector2(0, 1.0))
 	particles.scale_amount_curve.add_point(Vector2(1, 0.0))
@@ -347,6 +356,7 @@ func _play_explosion() -> void:
 	
 	# 添加烟雾粒子
 	var smoke_particles = CPUParticles3D.new()
+	smoke_particles.name = "SmokeParticles"
 	smoke_particles.emitting = true
 	smoke_particles.amount = 30
 	smoke_particles.lifetime = 1.5
@@ -379,12 +389,6 @@ func _play_explosion() -> void:
 	
 	explosion_root.add_child(smoke_particles)
 	
-	# 添加到场景
-	var parent = get_parent()
-	var explosion_pos = global_position
-	parent.add_child(explosion_root)
-	explosion_root.global_position = explosion_pos
-	
 	# 创建动画使爆炸消失
 	var tween = get_tree().create_tween()
 	tween.tween_property(main_explosion, "radius", 1.5, 0.2)
@@ -393,9 +397,27 @@ func _play_explosion() -> void:
 	tween.parallel().tween_property(main_explosion.material, "emission_energy_multiplier", 0.0, 0.3)
 	tween.parallel().tween_property(light, "light_energy", 0.0, 0.4)
 	
-	# 清理
-	await get_tree().create_timer(2.0).timeout
-	explosion_root.queue_free()
+	# 设置所有粒子为一次性发射
+	particles.one_shot = true
+	smoke_particles.one_shot = true
+	
+	# 确保粒子在发射后正确清理
+	var max_particle_lifetime = max(particles.lifetime, smoke_particles.lifetime) + 0.5
+	
+	# 创建单个定时器来清理整个爆炸效果
+	var cleanup_timer = Timer.new()
+	cleanup_timer.wait_time = max_particle_lifetime
+	cleanup_timer.one_shot = true
+	explosion_root.add_child(cleanup_timer)
+	
+	# 连接定时器超时信号
+	cleanup_timer.timeout.connect(func():
+		if is_instance_valid(explosion_root):
+			explosion_root.queue_free()
+	)
+	
+	# 启动定时器
+	cleanup_timer.start()
 
 # 冻结坦克
 func freeze(duration: float) -> void:

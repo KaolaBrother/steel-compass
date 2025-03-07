@@ -88,31 +88,6 @@ offset_bottom = 50.0
 grow_horizontal = 0
 text = "暂停"
 
-[node name="CameraControl" type="VBoxContainer" parent="GameUI"]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -160.0
-offset_top = -100.0
-offset_right = -20.0
-offset_bottom = -20.0
-grow_horizontal = 0
-grow_vertical = 0
-
-[node name="Label" type="Label" parent="GameUI/CameraControl"]
-layout_mode = 2
-text = "相机高度"
-horizontal_alignment = 1
-
-[node name="CameraHeightSlider" type="HSlider" parent="GameUI/CameraControl"]
-layout_mode = 2
-min_value = 10.0
-max_value = 50.0
-value = 30.0
-
 [node name="GameOverPanel" type="Panel" parent="GameUI"]
 visible = false
 process_mode = 3
