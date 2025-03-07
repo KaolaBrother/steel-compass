@@ -172,11 +172,13 @@ func _load_level(level_number: int):
 func _spawn_player_tank(position: Vector3):
 	# 生成玩家坦克
 	player_tank = TankGenerator.generate_tank(TankGenerator.TankType.PLAYER)
-	player_tank.global_position = position
 	
 	# 添加玩家控制脚本
 	var script = load("res://scripts/player_tank.gd")
 	player_tank.set_script(script)
+	
+	# 设置位置
+	player_tank.position = position
 	
 	# 添加到坦克组
 	player_tank.add_to_group("player_tanks")
@@ -209,7 +211,9 @@ func _spawn_enemy_tank():
 	
 	# 生成敌人坦克
 	var enemy_tank = TankGenerator.generate_tank(enemy_type)
-	enemy_tank.global_position = spawn_point.global_position
+	
+	# 设置位置
+	enemy_tank.position = spawn_point.position
 	
 	# 添加敌人AI脚本
 	var script = load("res://scripts/enemy_tank.gd")

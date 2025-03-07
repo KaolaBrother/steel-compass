@@ -97,7 +97,7 @@ static func _create_tank_model(tank_type: int) -> Node3D:
 	return model
 
 # 添加履带
-static func _add_tracks(model: Node3D, tank_type: int) -> void:
+static func _add_tracks(model: Node3D, _tank_type: int) -> void:
 	# 左履带
 	var left_track = CSGBox3D.new()
 	left_track.name = "LeftTrack"

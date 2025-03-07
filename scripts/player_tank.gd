@@ -90,13 +90,19 @@ func shoot() -> void:
 	
 	# 创建子弹
 	var bullet = bullet_scene.instantiate()
-	bullet.global_position = shoot_point.global_position
+	
+	# 设置子弹方向和伤害
 	bullet.direction = current_direction
 	bullet.damage = damage
 	bullet.source = self
 	
 	# 将子弹添加到场景
 	get_parent().add_child(bullet)
+	
+	# 设置位置 - 在添加到场景树后设置
+	var shoot_point = $Model/Turret/Barrel/ShootPoint
+	if shoot_point:
+		bullet.position = shoot_point.global_position - get_parent().global_position
 	
 	# 发射信号
 	emit_signal("player_shoot")

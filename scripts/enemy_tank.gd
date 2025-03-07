@@ -147,7 +147,7 @@ func _choose_random_direction() -> void:
 	current_direction = directions[randi() % directions.size()]
 
 # 处理碰撞
-func _handle_collision(collision: KinematicCollision3D) -> void:
+func _handle_collision(_collision: KinematicCollision3D) -> void:
 	# 如果碰到墙，选择新方向
 	_choose_random_direction()
 	
@@ -163,13 +163,20 @@ func shoot() -> void:
 	
 	# 创建子弹
 	var bullet = bullet_scene.instantiate()
-	bullet.global_position = shoot_point.global_position
-	bullet.direction = Vector3.FORWARD.rotated(Vector3.UP, rotation.y)
+	
+	# 设置子弹位置和方向
+	var direction = Vector3.FORWARD.rotated(Vector3.UP, rotation.y)
+	bullet.direction = direction
 	bullet.damage = damage
 	bullet.source = self
 	
 	# 将子弹添加到场景
 	get_parent().add_child(bullet)
+	
+	# 设置位置 - 在添加到场景树后设置
+	var shoot_point = $Model/Turret/Barrel/ShootPoint
+	if shoot_point:
+		bullet.position = shoot_point.global_position - get_parent().global_position
 	
 	# 发射信号
 	emit_signal("enemy_shoot")
