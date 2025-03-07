@@ -8,17 +8,25 @@ var damage: int = 1
 var direction: Vector3 = Vector3.FORWARD
 var source: Node = null  # 发射源（玩家或敌人）
 var lifetime: float = 5.0  # 子弹最大存活时间
+var bullet_collision_radius: float = 0.8  # 子弹碰撞检测半径，调大以使判定更宽松
 
 # 信号
 signal hit_wall
 signal hit_tank
+signal hit_bullet
 
 func _ready():
 	# 连接碰撞信号
 	body_entered.connect(_on_body_entered)
+	area_entered.connect(_on_area_entered)  # 添加区域检测信号
 	
 	# 设置子弹朝向
 	look_at(global_position + direction)
+	
+	# 调整碰撞形状以获得更宽松的判定
+	var collision_shape = get_node_or_null("CollisionShape3D")
+	if collision_shape and collision_shape.shape is SphereShape3D:
+		collision_shape.shape.radius = bullet_collision_radius
 
 func _physics_process(delta: float) -> void:
 	# 移动子弹
@@ -28,6 +36,27 @@ func _physics_process(delta: float) -> void:
 	lifetime -= delta
 	if lifetime <= 0:
 		queue_free()
+
+# 区域碰撞处理（用于子弹与子弹碰撞）
+func _on_area_entered(area: Area3D) -> void:
+	# 检查是否与另一个子弹相撞
+	if area is Bullet:
+		# 判断是否为敌对子弹（玩家子弹与敌人子弹相撞）
+		var other_bullet = area as Bullet
+		var is_enemy_bullet = false
+		
+		# 如果一个子弹来自玩家，另一个来自敌人，则它们是敌对的
+		if (source is PlayerTank and (other_bullet.source is EnemyTank or other_bullet.source == null)) or \
+		   (source is EnemyTank and (other_bullet.source is PlayerTank or other_bullet.source == null)) or \
+		   (source == null and other_bullet.source != null):
+			is_enemy_bullet = true
+		
+		# 只有敌对子弹才会相撞爆炸
+		if is_enemy_bullet:
+			_create_bullet_collision_explosion()
+			emit_signal("hit_bullet", other_bullet)
+			other_bullet.queue_free()  # 销毁另一个子弹
+			queue_free()  # 销毁自己
 
 # 碰撞处理
 func _on_body_entered(body: Node3D) -> void:
@@ -45,16 +74,16 @@ func _on_body_entered(body: Node3D) -> void:
 
 # 击中玩家坦克
 func _hit_player_tank(tank: PlayerTank) -> void:
-	# 如果子弹来自敌人，造成伤害
-	if source is EnemyTank:
+	# 如果子弹来自敌人，或者source为null（发射源已被摧毁），造成伤害
+	if source == null or source is EnemyTank:
 		tank.take_damage(damage)
 		emit_signal("hit_tank", tank)
 		_explode()
 
 # 击中敌人坦克
 func _hit_enemy_tank(tank: EnemyTank) -> void:
-	# 如果子弹来自玩家，造成伤害
-	if source is PlayerTank:
+	# 如果子弹来自玩家，或者source为null（发射源已被摧毁），造成伤害
+	if source == null or source is PlayerTank:
 		tank.take_damage(damage)
 		emit_signal("hit_tank", tank)
 		_explode()
@@ -68,14 +97,150 @@ func _hit_wall(wall: StaticBody3D) -> void:
 		wall_health -= damage
 		
 		if wall_health <= 0:
+			# 检查是否是老鹰被摧毁
+			if wall.has_meta("wall_type") and wall.get_meta("wall_type") == WallGenerator.WallType.EAGLE:
+				# 播放老鹰被摧毁的动画效果
+				_create_eagle_explosion(wall)
+				# 触发游戏失败
+				var game_manager = get_node("/root/Main")
+				if game_manager:
+					game_manager.call_deferred("_on_eagle_destroyed")
+			
 			# 墙体被摧毁
 			wall.queue_free()
 		else:
 			# 更新墙体生命值
 			wall.set_meta("health", wall_health)
+			
+			# 如果是砖墙，添加受损效果
+			if wall.has_meta("wall_type") and wall.get_meta("wall_type") == WallGenerator.WallType.BRICK:
+				_apply_brick_damage_visual(wall)
 	
 	emit_signal("hit_wall", wall)
 	_explode()
+
+# 应用砖墙受损视觉效果
+func _apply_brick_damage_visual(wall: StaticBody3D) -> void:
+	# 查找墙体模型
+	var model = null
+	for child in wall.get_children():
+		if child.name == "Model":
+			model = child
+			break
+	
+	if model:
+		# 查找砖墙组合器
+		for child in model.get_children():
+			if child.name == "BrickWall":
+				var brick_wall = child
+				
+				# 添加裂缝和碎块效果
+				_add_cracks_to_brick_wall(brick_wall)
+				break
+
+# 添加裂缝到砖墙
+func _add_cracks_to_brick_wall(brick_wall: CSGCombiner3D) -> void:
+	# 找到基础砖块
+	var base = null
+	for child in brick_wall.get_children():
+		if child.name == "BrickBase":
+			base = child
+			break
+	
+	if base:
+		# 添加随机裂缝和缺口（使用减法操作）
+		var rng = RandomNumberGenerator.new()
+		rng.randomize()
+		
+		# 添加3-5个缺口
+		for i in range(rng.randi_range(3, 5)):
+			var crack = CSGBox3D.new()
+			var size = base.size
+			crack.size = Vector3(
+				rng.randf_range(0.1, 0.3),
+				rng.randf_range(0.1, 0.3),
+				size.z + 0.1
+			)
+			
+			crack.position = Vector3(
+				rng.randf_range(-size.x/3, size.x/3),
+				rng.randf_range(-size.y/3, size.y/3),
+				0
+			)
+			
+			crack.rotation_degrees = Vector3(0, 0, rng.randf_range(-45, 45))
+			crack.operation = CSGShape3D.OPERATION_SUBTRACTION
+			
+			brick_wall.add_child(crack)
+		
+		# 修改基础砖块的外观
+		if base.material:
+			base.material.albedo_color = base.material.albedo_color.darkened(0.3)
+
+# 子弹相撞爆炸效果
+func _create_bullet_collision_explosion() -> void:
+	# 创建比普通爆炸稍大的特效
+	var explosion = CSGSphere3D.new()
+	explosion.radius = 0.4  # 比普通爆炸略大
+	explosion.position = global_position
+	
+	# 设置爆炸材质 - 使用蓝白色调表示能量碰撞
+	var material = StandardMaterial3D.new()
+	material.albedo_color = Color(0.7, 0.8, 1.0)  # 蓝白色
+	material.emission_enabled = true
+	material.emission = Color(0.5, 0.7, 1.0)  # 蓝色发光
+	material.emission_energy_multiplier = 3.0
+	explosion.material = material
+	
+	# 添加到场景
+	get_parent().add_child(explosion)
+	
+	# 添加闪光效果
+	var flash_light = OmniLight3D.new()
+	flash_light.light_color = Color(0.7, 0.8, 1.0)  # 蓝白色光
+	flash_light.light_energy = 3.0
+	flash_light.omni_range = 3.0
+	flash_light.position = global_position
+	get_parent().add_child(flash_light)
+	
+	# 添加能量粒子
+	var particles = CPUParticles3D.new()
+	particles.position = global_position
+	particles.emitting = true
+	particles.amount = 30
+	particles.lifetime = 0.5
+	particles.one_shot = true
+	particles.explosiveness = 1.0
+	particles.randomness = 0.8
+	particles.direction = Vector3.UP
+	particles.spread = 180.0
+	particles.gravity = Vector3.ZERO
+	particles.initial_velocity_min = 3.0
+	particles.initial_velocity_max = 5.0
+	particles.color = Color(0.7, 0.8, 1.0)
+	particles.color_ramp = Gradient.new()
+	var color_ramp = particles.color_ramp
+	color_ramp.add_point(0.0, Color(1.0, 1.0, 1.0, 1.0))
+	color_ramp.add_point(1.0, Color(0.5, 0.7, 1.0, 0.0))
+	get_parent().add_child(particles)
+	
+	# 创建动画使爆炸消失
+	var tween = get_tree().create_tween()
+	tween.tween_property(explosion, "radius", 0.8, 0.15)
+	tween.parallel().tween_property(explosion.material, "emission_energy_multiplier", 5.0, 0.1)
+	tween.chain().tween_property(explosion, "scale", Vector3.ZERO, 0.2)
+	tween.parallel().tween_property(explosion.material, "emission_energy_multiplier", 0.0, 0.2)
+	tween.parallel().tween_property(flash_light, "light_energy", 0.0, 0.3)
+	
+	# 删除所有效果
+	tween.tween_callback(func(): 
+		explosion.queue_free()
+		flash_light.queue_free()
+	)
+	
+	# 粒子系统自行清理
+	var timer = get_tree().create_timer(1.0)
+	timer.timeout.connect(func(): particles.queue_free())
 
 # 爆炸效果
 func _explode() -> void:
@@ -107,4 +272,61 @@ func _create_explosion() -> void:
 	var tween = get_tree().create_tween()
 	tween.tween_property(explosion, "scale", Vector3(2, 2, 2), 0.2)
 	tween.tween_property(explosion, "scale", Vector3.ZERO, 0.1)
-	tween.tween_callback(explosion.queue_free) 
+	tween.tween_callback(explosion.queue_free)
+
+# 创建老鹰爆炸特效
+func _create_eagle_explosion(eagle: StaticBody3D) -> void:
+	# 创建比普通爆炸更大的特效
+	var explosion_root = Node3D.new()
+	explosion_root.position = eagle.global_position
+	explosion_root.name = "EagleExplosion"
+	
+	# 主爆炸球体
+	var main_explosion = CSGSphere3D.new()
+	main_explosion.radius = 2.0
+	
+	# 设置爆炸材质
+	var explosion_material = StandardMaterial3D.new()
+	explosion_material.albedo_color = Color(1.0, 0.5, 0.0)  # 橙红色
+	explosion_material.emission_enabled = true
+	explosion_material.emission = Color(1.0, 0.3, 0.0)
+	explosion_material.emission_energy_multiplier = 4.0
+	main_explosion.material = explosion_material
+	
+	explosion_root.add_child(main_explosion)
+	
+	# 添加光源
+	var light = OmniLight3D.new()
+	light.light_color = Color(1.0, 0.3, 0.0)
+	light.light_energy = 8.0
+	light.omni_range = 10.0
+	explosion_root.add_child(light)
+	
+	# 添加粒子
+	var particles = CPUParticles3D.new()
+	particles.emitting = true
+	particles.amount = 100
+	particles.lifetime = 1.0
+	particles.one_shot = true
+	particles.explosiveness = 0.9
+	particles.spread = 180.0
+	particles.gravity = Vector3(0, -1.0, 0)
+	particles.initial_velocity_min = 4.0
+	particles.initial_velocity_max = 8.0
+	particles.color = Color(1.0, 0.5, 0.0)
+	
+	explosion_root.add_child(particles)
+	
+	# 添加到场景
+	get_parent().add_child(explosion_root)
+	
+	# 创建动画使爆炸消失
+	var tween = get_tree().create_tween()
+	tween.tween_property(main_explosion, "radius", 4.0, 0.5)
+	tween.parallel().tween_property(main_explosion.material, "emission_energy_multiplier", 6.0, 0.2)
+	tween.chain().tween_property(main_explosion, "radius", 0.1, 0.5)
+	tween.parallel().tween_property(main_explosion.material, "emission_energy_multiplier", 0.0, 0.5)
+	tween.parallel().tween_property(light, "light_energy", 0.0, 0.7)
+	
+	# 清理
+	tween.tween_callback(func(): explosion_root.queue_free()) 

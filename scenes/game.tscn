@@ -52,6 +52,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 30)
 fov = 50.0
 
 [node name="GameUI" type="Control" parent="."]
+process_mode = 3
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -114,6 +115,7 @@ value = 30.0
 
 [node name="GameOverPanel" type="Panel" parent="GameUI"]
 visible = false
+process_mode = 3
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -141,6 +143,22 @@ theme_override_font_sizes/font_size = 24
 text = "游戏结束"
 horizontal_alignment = 1
 
+[node name="MessageLabel" type="Label" parent="GameUI/GameOverPanel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -120.0
+offset_top = -40.0
+offset_right = 120.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "坦克被摧毁！"
+horizontal_alignment = 1
+
 [node name="FinalScoreLabel" type="Label" parent="GameUI/GameOverPanel"]
 layout_mode = 1
 anchors_preset = 8
@@ -149,15 +167,15 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -60.0
-offset_top = -20.0
+offset_top = -10.0
 offset_right = 60.0
-offset_bottom = 6.0
+offset_bottom = 16.0
 grow_horizontal = 2
 grow_vertical = 2
 text = "最终分数: 0"
 horizontal_alignment = 1
 
-[node name="RestartButton" type="Button" parent="GameUI/GameOverPanel"]
+[node name="MenuButton" type="Button" parent="GameUI/GameOverPanel"]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -170,4 +188,64 @@ offset_right = 60.0
 offset_bottom = -20.0
 grow_horizontal = 2
 grow_vertical = 0
-text = "重新开始" 
+text = "返回主菜单"
+
+[node name="PausePanel" type="Panel" parent="GameUI"]
+visible = false
+process_mode = 3
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -100.0
+offset_top = -75.0
+offset_right = 100.0
+offset_bottom = 75.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PausedLabel" type="Label" parent="GameUI/PausePanel"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -60.0
+offset_top = 20.0
+offset_right = 60.0
+offset_bottom = 46.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 24
+text = "游戏暂停"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="GameUI/PausePanel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -60.0
+offset_top = -15.0
+offset_right = 60.0
+offset_bottom = 15.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "继续游戏"
+
+[node name="MenuButton" type="Button" parent="GameUI/PausePanel"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -60.0
+offset_top = -60.0
+offset_right = 60.0
+offset_bottom = -30.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "返回主菜单" 

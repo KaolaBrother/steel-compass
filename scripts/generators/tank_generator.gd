@@ -18,7 +18,7 @@ const TANK_COLORS = {
 const TANK_PROPERTIES = {
 	TankType.PLAYER: {
 		"speed": 5.0,
-		"health": 1,
+		"health": 3,  # 从1点增加到3点
 		"damage": 1,
 		"fire_rate": 0.5
 	},
@@ -36,13 +36,13 @@ const TANK_PROPERTIES = {
 	},
 	TankType.POWER: {
 		"speed": 4.0,
-		"health": 1,
+		"health": 2,  # 增加到2点生命值
 		"damage": 2,
 		"fire_rate": 1.2
 	},
 	TankType.ARMOR: {
 		"speed": 2.5,
-		"health": 3,
+		"health": 3,  # 已经是3点生命值
 		"damage": 1,
 		"fire_rate": 1.5
 	}

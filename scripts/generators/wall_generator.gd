@@ -19,7 +19,7 @@ const WALL_PROPERTIES = {
 	WallType.BRICK: {
 		"destructible": true,
 		"passable": false,
-		"health": 1
+		"health": 2
 	},
 	WallType.STEEL: {
 		"destructible": false,
@@ -90,7 +90,9 @@ static func _create_brick_wall(size: Vector3) -> CSGCombiner3D:
 	
 	# 创建基础墙体
 	var base = CSGBox3D.new()
+	base.name = "BrickBase"  # 添加名称以便识别
 	base.size = size
+	base.operation = CSGShape3D.OPERATION_UNION  # 显式设置为合并操作
 	
 	# 设置材质
 	var material = StandardMaterial3D.new()

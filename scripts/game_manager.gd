@@ -10,7 +10,7 @@ var current_state: int = GameState.MENU
 var score: int = 0
 var lives: int = 3
 var current_level: int = 1
-var max_level: int = 1  # 目前只实现第一关
+var max_level: int = 5  # 更新为5关
 var enemy_count: int = 0
 var max_enemies: int = 20
 var active_enemies: int = 0
@@ -21,7 +21,8 @@ var enemy_spawn_interval: float = 3.0
 # 场景引用
 @onready var ui = $UI
 @onready var game_world = $GameWorld
-@onready var start_button = $UI/StartButton
+@onready var main_menu = %MainMenu
+@onready var level_select = %LevelSelect
 
 # 场景预加载
 var game_scene = preload("res://scenes/game.tscn")
@@ -34,21 +35,42 @@ var map = null
 var enemy_spawns = []
 
 func _ready():
-	# 连接开始按钮信号
-	start_button.pressed.connect(_on_start_button_pressed)
+	# 连接所有按钮信号
+	_connect_menu_signals()
 	
 	# 初始化游戏
 	_set_game_state(GameState.MENU)
 
 # 设置游戏状态
 func _set_game_state(new_state: int):
+	# 如果从暂停或游戏结束状态切换到主菜单，需要先解除暂停
+	if current_state in [GameState.PAUSED, GameState.GAME_OVER] and new_state == GameState.MENU:
+		get_tree().paused = false
+	
+	# 保存上一个状态，用于特殊处理
+	var previous_state = current_state
+		
 	current_state = new_state
 	
 	match current_state:
 		GameState.MENU:
 			_setup_menu()
 		GameState.PLAYING:
-			_start_game()
+			# 如果是从暂停状态恢复，不需要重新开始游戏
+			if previous_state == GameState.PAUSED:
+				# 从暂停状态恢复只需要解除暂停
+				get_tree().paused = false
+				# 隐藏暂停面板
+				if current_game_instance:
+					var pause_panel = current_game_instance.get_node("GameUI/PausePanel")
+					if pause_panel:
+						pause_panel.visible = false
+			elif previous_state == GameState.LEVEL_COMPLETE:
+				# 从关卡完成状态进入下一关，保留分数和生命
+				_start_game(true)
+			else:
+				# 其他情况，需要重新开始游戏
+				_start_game(false)
 		GameState.PAUSED:
 			_pause_game()
 		GameState.GAME_OVER:
@@ -56,22 +78,46 @@ func _set_game_state(new_state: int):
 		GameState.LEVEL_COMPLETE:
 			_level_complete()
 
+# 连接菜单按钮信号
+func _connect_menu_signals() -> void:
+	# 主菜单按钮
+	main_menu.get_node("StartButton").pressed.connect(_on_start_button_pressed)
+	main_menu.get_node("LevelSelectButton").pressed.connect(_on_level_select_button_pressed)
+	main_menu.get_node("QuitButton").pressed.connect(_on_quit_button_pressed)
+	
+	# 关卡选择按钮
+	level_select.get_node("BackButton").pressed.connect(_on_back_button_pressed)
+	
+	# 关卡按钮
+	for i in range(1, max_level + 1):
+		var level_button = level_select.get_node("GridContainer/Level" + str(i) + "Button")
+		level_button.pressed.connect(func(): _on_level_button_pressed(i))
+
 # 设置菜单状态
 func _setup_menu():
 	# 显示UI，隐藏游戏世界
 	ui.visible = true
+	main_menu.visible = true
+	level_select.visible = false
 	
 	# 清理游戏世界
 	for child in game_world.get_children():
 		child.queue_free()
 
 # 开始游戏
-func _start_game():
-	# 重置游戏数据
-	score = 0
-	lives = 3
+func _start_game(from_level_complete: bool = false):
+	# 如果不是从关卡完成状态进入，则重置游戏数据
+	if not from_level_complete:
+		score = 0
+		lives = 3
+	
+	# 重置关卡特定数据
 	enemy_count = 0
 	active_enemies = 0
+	
+	# 清理游戏世界
+	for child in game_world.get_children():
+		child.queue_free()
 	
 	# 隐藏主菜单UI
 	ui.visible = false
@@ -83,7 +129,7 @@ func _start_game():
 	# 连接游戏信号
 	_connect_game_signals()
 	
-	# 加载第一关
+	# 加载关卡
 	_load_level(current_level)
 
 # 暂停游戏
@@ -95,6 +141,18 @@ func _pause_game():
 		var pause_panel = current_game_instance.get_node("GameUI/PausePanel")
 		if pause_panel:
 			pause_panel.visible = true
+			
+			# 连接继续游戏按钮
+			var resume_button = pause_panel.get_node("ResumeButton")
+			if resume_button.is_connected("pressed", _on_resume_button_pressed):
+				resume_button.disconnect("pressed", _on_resume_button_pressed)
+			resume_button.pressed.connect(_on_resume_button_pressed)
+			
+			# 连接返回主菜单按钮
+			var menu_button = pause_panel.get_node("MenuButton")
+			if menu_button.is_connected("pressed", _on_menu_button_pressed):
+				menu_button.disconnect("pressed", _on_menu_button_pressed)
+			menu_button.pressed.connect(_on_menu_button_pressed)
 
 # 游戏结束
 func _game_over():
@@ -103,15 +161,20 @@ func _game_over():
 		var game_over_panel = current_game_instance.get_node("GameUI/GameOverPanel")
 		game_over_panel.visible = true
 		
+		# 更新消息
+		var message_label = game_over_panel.get_node("MessageLabel")
+		if message_label:
+			message_label.text = "坦克被摧毁！"
+		
 		# 更新最终分数
 		var final_score_label = game_over_panel.get_node("FinalScoreLabel")
 		final_score_label.text = "最终分数: " + str(score)
 		
-		# 连接重新开始按钮
-		var restart_button = game_over_panel.get_node("RestartButton")
-		if restart_button.is_connected("pressed", _on_restart_button_pressed):
-			restart_button.disconnect("pressed", _on_restart_button_pressed)
-		restart_button.pressed.connect(_on_restart_button_pressed)
+		# 连接返回主菜单按钮
+		var menu_button = game_over_panel.get_node("MenuButton")
+		if menu_button.is_connected("pressed", _on_menu_button_pressed):
+			menu_button.disconnect("pressed", _on_menu_button_pressed)
+		menu_button.pressed.connect(_on_menu_button_pressed)
 
 # 关卡完成
 func _level_complete():
@@ -177,7 +240,8 @@ func _spawn_player_tank(position: Vector3):
 	var script = load("res://scripts/player_tank.gd")
 	player_tank.set_script(script)
 	
-	# 设置位置
+	# 设置位置（确保Y轴为0）
+	position.y = 0
 	player_tank.position = position
 	
 	# 添加到坦克组
@@ -212,8 +276,10 @@ func _spawn_enemy_tank():
 	# 生成敌人坦克
 	var enemy_tank = TankGenerator.generate_tank(enemy_type)
 	
-	# 设置位置
-	enemy_tank.position = spawn_point.position
+	# 设置位置（确保Y轴为0）
+	var position = spawn_point.position
+	position.y = 0
+	enemy_tank.position = position
 	
 	# 添加敌人AI脚本
 	var script = load("res://scripts/enemy_tank.gd")
@@ -269,6 +335,7 @@ func add_life():
 
 # 按钮事件处理
 func _on_start_button_pressed():
+	current_level = 1  # 从第一关开始
 	_set_game_state(GameState.PLAYING)
 
 func _on_restart_button_pressed():
@@ -281,16 +348,28 @@ func _on_pause_button_pressed():
 		_set_game_state(GameState.PLAYING)
 		get_tree().paused = false
 
+func _on_resume_button_pressed():
+	# 继续游戏
+	_set_game_state(GameState.PLAYING)
+
 func _on_continue_button_pressed():
 	# 如果有下一关，加载下一关
 	if current_level < max_level:
 		current_level += 1
+		# 先清理关卡完成UI
+		for child in game_world.get_children():
+			child.queue_free()
+		
 		_set_game_state(GameState.PLAYING)
 	else:
 		# 否则返回主菜单
 		_set_game_state(GameState.MENU)
 
 func _on_menu_button_pressed():
+	# 解除游戏暂停
+	get_tree().paused = false
+	
+	# 设置游戏状态为菜单
 	_set_game_state(GameState.MENU)
 
 # 玩家事件处理
@@ -347,3 +426,37 @@ func _on_camera_height_changed(value: float):
 			var camera_transform = camera.transform
 			camera_transform.origin.z = value
 			camera.transform = camera_transform
+
+func _on_level_select_button_pressed():
+	main_menu.visible = false
+	level_select.visible = true
+
+func _on_back_button_pressed():
+	level_select.visible = false
+	main_menu.visible = true
+
+func _on_level_button_pressed(level: int):
+	current_level = level
+	_set_game_state(GameState.PLAYING)
+
+func _on_quit_button_pressed():
+	get_tree().quit()
+
+# 老鹰被摧毁事件处理
+func _on_eagle_destroyed():
+	# 显示游戏结束
+	_set_game_state(GameState.GAME_OVER)
+	
+	# 更新游戏结束UI显示不同的消息
+	if current_game_instance:
+		var game_over_panel = current_game_instance.get_node("GameUI/GameOverPanel")
+		game_over_panel.visible = true
+		
+		# 更新消息
+		var message_label = game_over_panel.get_node("MessageLabel")
+		if message_label:
+			message_label.text = "老鹰被摧毁，游戏结束！"
+		
+		# 更新最终分数
+		var final_score_label = game_over_panel.get_node("FinalScoreLabel")
+		final_score_label.text = "最终分数: " + str(score)

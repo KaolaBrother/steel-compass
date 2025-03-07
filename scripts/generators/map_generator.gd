@@ -11,11 +11,11 @@ const CELL_SIZE = 2.0  # 每个单元格的尺寸
 
 # 第一关地图数据
 const LEVEL_1_MAP = [
-	[7, 0, 0, 0, 7, 0, 0, 0, 7, 0, 0, 0, 7],
+	[7, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 7],
 	[0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0],
 	[0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0],
 	[0, 1, 4, 1, 0, 1, 4, 1, 0, 1, 4, 1, 0],
-	[0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0],
+	[0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
 	[0, 0, 0, 1, 0, 4, 4, 4, 0, 1, 0, 0, 0],
 	[1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
 	[2, 2, 0, 1, 1, 3, 3, 3, 1, 1, 0, 2, 2],
@@ -26,6 +26,74 @@ const LEVEL_1_MAP = [
 	[0, 0, 0, 1, 6, 1, 5, 1, 0, 1, 0, 0, 0]
 ]
 
+# 第二关地图数据 - 迷宫风格
+const LEVEL_2_MAP = [
+	[7, 0, 0, 7, 0, 0, 7, 0, 0, 7, 0, 0, 7],
+	[0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+	[0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+	[0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+	[0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+	[0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+	[0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0],
+	[1, 1, 1, 1, 1, 3, 4, 3, 1, 1, 1, 1, 1],
+	[3, 3, 3, 3, 0, 3, 3, 3, 0, 3, 3, 3, 3],
+	[0, 0, 0, 0, 0, 1, 3, 1, 0, 0, 0, 0, 0],
+	[0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0],
+	[0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0],
+	[0, 0, 0, 1, 6, 1, 5, 1, 6, 1, 0, 0, 0]
+]
+
+# 第三关地图数据 - 防御阵地
+const LEVEL_3_MAP = [
+	[7, 0, 7, 0, 0, 0, 7, 0, 0, 0, 7, 0, 7],
+	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+	[0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0],
+	[0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0],
+	[0, 2, 0, 0, 4, 4, 4, 4, 4, 0, 0, 2, 0],
+	[0, 2, 0, 4, 1, 1, 1, 1, 1, 4, 0, 2, 0],
+	[0, 2, 0, 4, 1, 0, 0, 0, 1, 4, 0, 2, 0],
+	[0, 2, 0, 4, 1, 0, 0, 0, 1, 4, 0, 2, 0],
+	[0, 2, 0, 4, 1, 1, 1, 1, 1, 4, 0, 2, 0],
+	[0, 2, 0, 0, 3, 3, 3, 3, 3, 0, 0, 2, 0],
+	[0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0],
+	[0, 0, 0, 2, 2, 1, 1, 1, 2, 2, 0, 0, 0],
+	[0, 0, 0, 0, 0, 1, 5, 1, 0, 0, 0, 0, 6]
+]
+
+# 第四关地图数据 - 水网格局
+const LEVEL_4_MAP = [
+	[7, 0, 0, 7, 0, 0, 7, 0, 0, 7, 0, 0, 7],
+	[0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0],
+	[0, 1, 0, 3, 0, 1, 0, 1, 0, 3, 0, 1, 0],
+	[0, 0, 0, 3, 0, 0, 0, 0, 0, 3, 0, 0, 0],
+	[0, 0, 0, 3, 0, 0, 0, 0, 0, 3, 0, 0, 0],
+	[1, 1, 3, 3, 3, 1, 2, 1, 3, 3, 3, 1, 1],
+	[0, 0, 0, 3, 0, 2, 2, 2, 0, 3, 0, 0, 0],
+	[0, 0, 0, 3, 0, 1, 2, 1, 0, 3, 0, 0, 0],
+	[0, 1, 3, 3, 3, 1, 0, 1, 3, 3, 3, 1, 0],
+	[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+	[0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0],
+	[0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+	[0, 0, 0, 1, 0, 1, 5, 1, 0, 1, 0, 0, 6]
+]
+
+# 第五关地图数据 - 最终决战
+const LEVEL_5_MAP = [
+	[7, 0, 7, 0, 7, 0, 7, 0, 7, 0, 7, 0, 7],
+	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+	[0, 2, 0, 1, 0, 2, 0, 2, 0, 1, 0, 2, 0],
+	[0, 2, 0, 1, 0, 2, 4, 2, 0, 1, 0, 2, 0],
+	[0, 0, 0, 0, 0, 4, 4, 4, 0, 0, 0, 0, 0],
+	[0, 1, 2, 1, 0, 2, 4, 2, 0, 1, 2, 1, 0],
+	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+	[3, 3, 3, 0, 1, 1, 1, 1, 1, 0, 3, 3, 3],
+	[0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0],
+	[0, 2, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0],
+	[0, 2, 0, 1, 1, 0, 0, 0, 1, 1, 0, 2, 0],
+	[0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+	[0, 0, 0, 1, 0, 1, 5, 1, 0, 1, 0, 0, 6]
+]
+
 # 生成地图
 static func generate_map(level: int) -> Node3D:
 	var map_data = []
@@ -34,6 +102,14 @@ static func generate_map(level: int) -> Node3D:
 	match level:
 		1:
 			map_data = LEVEL_1_MAP
+		2:
+			map_data = LEVEL_2_MAP
+		3:
+			map_data = LEVEL_3_MAP
+		4:
+			map_data = LEVEL_4_MAP
+		5:
+			map_data = LEVEL_5_MAP
 		_:
 			# 默认使用第一关
 			map_data = LEVEL_1_MAP
@@ -66,7 +142,7 @@ static func _create_ground() -> Node3D:
 	# 创建地面平面
 	var ground_mesh = CSGBox3D.new()
 	ground_mesh.size = Vector3(map_width, 0.1, map_depth)
-	ground_mesh.position.y = -0.05  # 略微下沉，避免z-fighting
+	ground_mesh.position.y = -0.6  # 略微下沉，避免z-fighting
 	
 	# 设置地面材质
 	var material = StandardMaterial3D.new()
@@ -113,29 +189,35 @@ static func _add_boundary_walls(map_root: Node3D) -> void:
 	var wall_height = 2.0
 	var map_width = MAP_SIZE.x * CELL_SIZE
 	var map_depth = MAP_SIZE.y * CELL_SIZE
+	var wall_thickness = 2.0  # 墙体厚度加倍
+	var wall_offset = CELL_SIZE * 0.25  # 墙体外移1/4个单元格
 	
 	# 创建边界墙节点
 	var boundary = Node3D.new()
 	boundary.name = "Boundary"
 	
-	# 上墙
-	var top_wall = WallGenerator.generate_wall(WallGenerator.WallType.STEEL, Vector3(map_width, wall_height, 1.0))
-	top_wall.position = Vector3(0, wall_height/2, -map_depth/2 - 0.5)
+	# 计算调整后的墙体尺寸和位置
+	var adjusted_width = map_width + wall_offset * 2  # 为了确保墙体覆盖到角落
+	var adjusted_depth = map_depth + wall_offset * 2
+	
+	# 上墙 - 加宽确保覆盖左右边界
+	var top_wall = WallGenerator.generate_wall(WallGenerator.WallType.STEEL, Vector3(adjusted_width, wall_height, wall_thickness))
+	top_wall.position = Vector3(0, wall_height/2, -map_depth/2 - wall_offset - wall_thickness/2)
 	boundary.add_child(top_wall)
 	
-	# 下墙
-	var bottom_wall = WallGenerator.generate_wall(WallGenerator.WallType.STEEL, Vector3(map_width, wall_height, 1.0))
-	bottom_wall.position = Vector3(0, wall_height/2, map_depth/2 + 0.5)
+	# 下墙 - 加宽确保覆盖左右边界
+	var bottom_wall = WallGenerator.generate_wall(WallGenerator.WallType.STEEL, Vector3(adjusted_width, wall_height, wall_thickness))
+	bottom_wall.position = Vector3(0, wall_height/2, map_depth/2 + wall_offset + wall_thickness/2)
 	boundary.add_child(bottom_wall)
 	
-	# 左墙
-	var left_wall = WallGenerator.generate_wall(WallGenerator.WallType.STEEL, Vector3(1.0, wall_height, map_depth))
-	left_wall.position = Vector3(-map_width/2 - 0.5, wall_height/2, 0)
+	# 左墙 - 加长确保覆盖上下边界
+	var left_wall = WallGenerator.generate_wall(WallGenerator.WallType.STEEL, Vector3(wall_thickness, wall_height, adjusted_depth))
+	left_wall.position = Vector3(-map_width/2 - wall_offset - wall_thickness/2, wall_height/2, 0)
 	boundary.add_child(left_wall)
 	
-	# 右墙
-	var right_wall = WallGenerator.generate_wall(WallGenerator.WallType.STEEL, Vector3(1.0, wall_height, map_depth))
-	right_wall.position = Vector3(map_width/2 + 0.5, wall_height/2, 0)
+	# 右墙 - 加长确保覆盖上下边界
+	var right_wall = WallGenerator.generate_wall(WallGenerator.WallType.STEEL, Vector3(wall_thickness, wall_height, adjusted_depth))
+	right_wall.position = Vector3(map_width/2 + wall_offset + wall_thickness/2, wall_height/2, 0)
 	boundary.add_child(right_wall)
 	
 	map_root.add_child(boundary)

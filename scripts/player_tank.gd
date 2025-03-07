@@ -4,7 +4,8 @@ class_name PlayerTank
 
 # 坦克属性
 var speed: float = 5.0
-var health: int = 1
+var health: int = 3  # 健康值为3
+var max_health: int = 3  # 最大健康值
 var damage: int = 1
 var fire_rate: float = 0.5
 var can_fire: bool = true
@@ -13,8 +14,15 @@ var fire_cooldown: float = 0.0
 # 坦克状态
 var is_invincible: bool = false
 var invincibility_timer: float = 0.0
-var invincibility_duration: float = 3.0
+var invincibility_duration: float = 1.0
 var current_direction: Vector3 = Vector3.FORWARD
+
+# 特效节点
+var blue_smoke_effect: CPUParticles3D = null
+var black_smoke_effect: CPUParticles3D = null
+
+# 闪烁效果tween
+var blink_tween: Tween = null
 
 # 节点引用
 @onready var turret = $Model/Turret
@@ -33,7 +41,13 @@ func _ready():
 	_load_tank_properties()
 	
 	# 初始化无敌状态（生成时短暂无敌）
-	_set_invincibility(true, 3.0)
+	_set_invincibility(true, 1.0)
+	
+	# 记录最大生命值
+	max_health = health
+	
+	# 锁定Y轴运动
+	set_axis_lock(PhysicsServer3D.BODY_AXIS_LINEAR_Y, true)
 
 # 加载坦克属性
 func _load_tank_properties() -> void:
@@ -48,6 +62,9 @@ func _load_tank_properties() -> void:
 
 # 处理输入和移动
 func _physics_process(delta: float) -> void:
+	# 锁定Y轴位置
+	position.y = 0
+	
 	# 处理无敌状态计时
 	if is_invincible:
 		invincibility_timer -= delta
@@ -64,16 +81,19 @@ func _physics_process(delta: float) -> void:
 	var input_dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	var direction = Vector3(input_dir.x, 0, input_dir.y).normalized()
 	
-	# 如果有输入，更新朝向
+	# 如果有输入，更新朝向和移动
 	if direction != Vector3.ZERO:
 		current_direction = direction
 		
 		# 根据移动方向旋转坦克
 		var target_rotation = Vector3.FORWARD.signed_angle_to(current_direction, Vector3.UP)
 		rotation.y = target_rotation
-	
-	# 设置速度
-	velocity = current_direction * speed
+		
+		# 只有在有输入时才设置速度
+		velocity = current_direction * speed
+	else:
+		# 没有输入时停止移动
+		velocity = Vector3.ZERO
 	
 	# 移动坦克
 	move_and_slide()
@@ -122,56 +142,265 @@ func take_damage(amount: int) -> void:
 	if health <= 0:
 		destroy()
 	else:
+		# 根据当前健康值添加相应的烟雾效果
+		_update_damage_effects()
+		
 		# 受伤后短暂无敌
 		_set_invincibility(true, 1.5)
 
+# 更新受损效果
+func _update_damage_effects() -> void:
+	# 根据血量决定烟雾效果
+	if health == 2:  # 第一次受伤，冒青烟
+		_add_blue_smoke_effect()
+	elif health == 1:  # 第二次受伤，冒黑烟
+		_remove_smoke_effect()  # 移除青烟
+		_add_black_smoke_effect()
+
+# 添加青烟效果
+func _add_blue_smoke_effect() -> void:
+	# 如果已经有青烟效果，不重复添加
+	if blue_smoke_effect != null:
+		return
+		
+	# 创建青烟粒子系统
+	blue_smoke_effect = CPUParticles3D.new()
+	blue_smoke_effect.name = "BlueSmokeEffect"
+	blue_smoke_effect.emitting = true
+	blue_smoke_effect.amount = 12
+	blue_smoke_effect.lifetime = 1.5
+	blue_smoke_effect.one_shot = false
+	blue_smoke_effect.explosiveness = 0.0
+	blue_smoke_effect.randomness = 0.4
+	blue_smoke_effect.lifetime_randomness = 0.2
+	
+	# 设置粒子属性
+	blue_smoke_effect.mesh = SphereMesh.new()
+	blue_smoke_effect.mesh.radius = 0.05
+	blue_smoke_effect.mesh.height = 0.1
+	
+	# 设置发射方向和速度
+	blue_smoke_effect.direction = Vector3(0, 1, 0)
+	blue_smoke_effect.spread = 15.0
+	blue_smoke_effect.gravity = Vector3(0, 0.2, 0)
+	blue_smoke_effect.initial_velocity_min = 0.3
+	blue_smoke_effect.initial_velocity_max = 0.6
+	
+	# 设置粒子颜色 - 青色烟雾
+	blue_smoke_effect.color = Color(0.5, 0.8, 0.8, 0.4)
+	
+	# 设置粒子大小变化
+	blue_smoke_effect.scale_amount_min = 2
+	blue_smoke_effect.scale_amount_max = 4
+	blue_smoke_effect.scale_amount_curve = Curve.new()
+	blue_smoke_effect.scale_amount_curve.add_point(Vector2(0, 0.1))
+	blue_smoke_effect.scale_amount_curve.add_point(Vector2(0.5, 0.5))
+	blue_smoke_effect.scale_amount_curve.add_point(Vector2(1, 0))
+	
+	# 在坦克顶部添加粒子
+	blue_smoke_effect.position = Vector3(0, 1.0, -0.3)
+	add_child(blue_smoke_effect)
+
+# 添加黑烟效果
+func _add_black_smoke_effect() -> void:
+	# 如果已经有黑烟效果，不重复添加
+	if black_smoke_effect != null:
+		return
+		
+	# 创建黑烟粒子系统
+	black_smoke_effect = CPUParticles3D.new()
+	black_smoke_effect.name = "BlackSmokeEffect"
+	black_smoke_effect.emitting = true
+	black_smoke_effect.amount = 20
+	black_smoke_effect.lifetime = 2.0
+	black_smoke_effect.one_shot = false
+	black_smoke_effect.explosiveness = 0.05
+	black_smoke_effect.randomness = 0.5
+	black_smoke_effect.lifetime_randomness = 0.3
+	
+	# 设置粒子属性
+	black_smoke_effect.mesh = SphereMesh.new()
+	black_smoke_effect.mesh.radius = 0.08
+	black_smoke_effect.mesh.height = 0.16
+	
+	# 设置发射方向和速度
+	black_smoke_effect.direction = Vector3(0, 1, 0)
+	black_smoke_effect.spread = 20.0
+	black_smoke_effect.gravity = Vector3(0, 0.3, 0)
+	black_smoke_effect.initial_velocity_min = 0.5
+	black_smoke_effect.initial_velocity_max = 0.9
+	
+	# 设置粒子颜色 - 黑烟
+	black_smoke_effect.color = Color(0.1, 0.1, 0.1, 0.6)
+	
+	# 设置粒子大小变化
+	black_smoke_effect.scale_amount_min = 4
+	black_smoke_effect.scale_amount_max = 8
+	black_smoke_effect.scale_amount_curve = Curve.new()
+	black_smoke_effect.scale_amount_curve.add_point(Vector2(0, 0.2))
+	black_smoke_effect.scale_amount_curve.add_point(Vector2(0.5, 0.7))
+	black_smoke_effect.scale_amount_curve.add_point(Vector2(1, 0.1))
+	
+	# 在坦克顶部添加粒子
+	black_smoke_effect.position = Vector3(0, 1.0, -0.3)
+	add_child(black_smoke_effect)
+
+# 移除所有烟雾效果
+func _remove_smoke_effect() -> void:
+	if blue_smoke_effect != null:
+		blue_smoke_effect.queue_free()
+		blue_smoke_effect = null
+	
+	if black_smoke_effect != null:
+		black_smoke_effect.queue_free()
+		black_smoke_effect = null
+
 # 摧毁坦克
 func destroy() -> void:
+	# 移除烟雾效果
+	_remove_smoke_effect()
+	
 	# 发射信号
 	emit_signal("player_destroyed")
 	
-	# 播放爆炸效果
+	# 播放爆炸效果并立即隐藏坦克模型
+	$Model.visible = false
 	_play_explosion()
 	
-	# 延迟移除
-	await get_tree().create_timer(0.5).timeout
+	# 立即移除（不再延迟）
 	queue_free()
 
 # 播放爆炸效果
 func _play_explosion() -> void:
-	# 这里将添加爆炸效果
-	pass
+	# 创建爆炸效果组
+	var explosion_root = Node3D.new()
+	explosion_root.name = "Explosion"
+	
+	# 主爆炸球体
+	var main_explosion = CSGSphere3D.new()
+	main_explosion.radius = 1.0
+	
+	# 设置爆炸材质
+	var explosion_material = StandardMaterial3D.new()
+	explosion_material.albedo_color = Color(1.0, 0.7, 0.0)  # 橙黄色
+	explosion_material.emission_enabled = true
+	explosion_material.emission = Color(1.0, 0.5, 0.0)
+	explosion_material.emission_energy_multiplier = 3.0
+	main_explosion.material = explosion_material
+	
+	explosion_root.add_child(main_explosion)
+	
+	# 添加光源
+	var light = OmniLight3D.new()
+	light.light_color = Color(1.0, 0.5, 0.0)
+	light.light_energy = 5.0
+	light.omni_range = 5.0
+	explosion_root.add_child(light)
+	
+	# 添加火花粒子
+	var particles = CPUParticles3D.new()
+	particles.emitting = true
+	particles.amount = 80
+	particles.lifetime = 0.7
+	particles.one_shot = true
+	particles.explosiveness = 0.9
+	particles.randomness = 0.8
+	
+	# 设置粒子属性
+	particles.mesh = SphereMesh.new()
+	particles.mesh.radius = 0.05
+	particles.mesh.height = 0.1
+	
+	# 设置发射方向和速度
+	particles.direction = Vector3(0, 1, 0)
+	particles.spread = 180.0
+	particles.gravity = Vector3(0, -1.0, 0)
+	particles.initial_velocity_min = 3.0
+	particles.initial_velocity_max = 5.0
+	
+	# 设置粒子颜色
+	particles.color = Color(1.0, 0.7, 0.0)
+	
+	# 设置粒子大小变化
+	particles.scale_amount_min = 0.1
+	particles.scale_amount_max = 0.2
+	particles.scale_amount_curve = Curve.new()
+	particles.scale_amount_curve.add_point(Vector2(0, 1.0))
+	particles.scale_amount_curve.add_point(Vector2(1, 0.0))
+	
+	explosion_root.add_child(particles)
+	
+	# 添加烟雾粒子
+	var smoke_particles = CPUParticles3D.new()
+	smoke_particles.emitting = true
+	smoke_particles.amount = 30
+	smoke_particles.lifetime = 1.5
+	smoke_particles.one_shot = true
+	smoke_particles.explosiveness = 0.7
+	smoke_particles.randomness = 0.4
+	
+	# 设置烟雾粒子属性
+	smoke_particles.mesh = SphereMesh.new()
+	smoke_particles.mesh.radius = 0.2
+	smoke_particles.mesh.height = 0.4
+	
+	# 设置发射方向和速度
+	smoke_particles.direction = Vector3(0, 1, 0)
+	smoke_particles.spread = 90.0
+	smoke_particles.gravity = Vector3(0, 0.2, 0)
+	smoke_particles.initial_velocity_min = 1.0
+	smoke_particles.initial_velocity_max = 2.0
+	
+	# 设置烟雾颜色
+	smoke_particles.color = Color(0.3, 0.3, 0.3, 0.6)
+	
+	# 设置烟雾大小变化
+	smoke_particles.scale_amount_min = 0.5
+	smoke_particles.scale_amount_max = 1.0
+	smoke_particles.scale_amount_curve = Curve.new()
+	smoke_particles.scale_amount_curve.add_point(Vector2(0, 0.2))
+	smoke_particles.scale_amount_curve.add_point(Vector2(0.3, 1.0))
+	smoke_particles.scale_amount_curve.add_point(Vector2(1, 1.5))
+	
+	explosion_root.add_child(smoke_particles)
+	
+	# 添加到场景
+	var parent = get_parent()
+	var explosion_pos = global_position
+	parent.add_child(explosion_root)
+	explosion_root.global_position = explosion_pos
+	
+	# 创建动画使爆炸消失
+	var tween = get_tree().create_tween()
+	tween.tween_property(main_explosion, "radius", 1.5, 0.2)
+	tween.parallel().tween_property(main_explosion.material, "emission_energy_multiplier", 6.0, 0.1)
+	tween.chain().tween_property(main_explosion, "radius", 0.1, 0.3)
+	tween.parallel().tween_property(main_explosion.material, "emission_energy_multiplier", 0.0, 0.3)
+	tween.parallel().tween_property(light, "light_energy", 0.0, 0.4)
+	
+	# 清理
+	await get_tree().create_timer(2.0).timeout
+	explosion_root.queue_free()
 
 # 设置无敌状态
 func _set_invincibility(value: bool, duration: float = 0.0) -> void:
-	is_invincible = value
+	# 先清理当前状态和效果
+	is_invincible = false
+	if blink_tween != null and blink_tween.is_valid():
+		blink_tween.kill()
+		blink_tween = null
+	$Model.visible = true  # 确保模型可见
 	
-	if is_invincible:
+	# 设置新状态
+	if value:
+		is_invincible = true
 		invincibility_timer = duration
-		# 添加无敌视觉效果
-		_toggle_invincibility_effect(true)
-	else:
-		# 移除无敌视觉效果
-		_toggle_invincibility_effect(false)
-
-# 切换无敌视觉效果
-func _toggle_invincibility_effect(enable: bool) -> void:
-	# 这里将添加无敌状态的视觉效果
-	if enable:
-		# 创建闪烁效果
-		var tween = create_tween()
-		tween.set_loops()
-		tween.tween_property($Model, "visible", false, 0.1)
-		tween.tween_property($Model, "visible", true, 0.1)
-	else:
-		# 停止所有tween
-		var tweens = get_tree().get_nodes_in_group("tweens")
-		for tween in tweens:
-			if tween.is_valid():
-				tween.kill()
 		
-		# 确保模型可见
-		$Model.visible = true
+		# 创建新的闪烁效果
+		blink_tween = create_tween()
+		blink_tween.set_loops()
+		blink_tween.tween_property($Model, "visible", false, 0.1)
+		blink_tween.tween_property($Model, "visible", true, 0.1)
 
 # 升级坦克
 func upgrade() -> void:
