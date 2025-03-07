@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://bvnqnxnwvxnqn"]
+
+[ext_resource type="Script" path="res://scripts/bonus.gd" id="1_51qte"]
+
+[node name="Bonus" type="Area3D"]
+script = ExtResource("1_51qte") 

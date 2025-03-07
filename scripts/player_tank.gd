@@ -36,6 +36,11 @@ signal player_hit
 signal player_destroyed
 signal player_shoot
 
+# 添加快速射击相关变量
+var is_rapid_fire_active: bool = false  # 快速射击是否激活
+var rapid_fire_timer: float = 0.0  # 快速射击计时器
+var original_fire_cooldown: float  # 原始射击冷却时间
+
 func _ready():
 	# 初始化坦克属性
 	_load_tank_properties()
@@ -401,6 +406,23 @@ func _set_invincibility(value: bool, duration: float = 0.0) -> void:
 		blink_tween.set_loops()
 		blink_tween.tween_property($Model, "visible", false, 0.1)
 		blink_tween.tween_property($Model, "visible", true, 0.1)
+
+# 设置快速射击状态
+func _set_rapid_fire(active: bool, duration: float = 0.0):
+	if active and not is_rapid_fire_active:
+		# 记录原始射击冷却时间
+		original_fire_cooldown = fire_cooldown
+		# 设置射击冷却时间为原来的一半
+		fire_cooldown = original_fire_cooldown * 0.5
+		# 激活快速射击
+		is_rapid_fire_active = true
+		# 设置计时器
+		rapid_fire_timer = duration
+	elif not active and is_rapid_fire_active:
+		# 恢复原始射击冷却时间
+		fire_cooldown = original_fire_cooldown
+		# 关闭快速射击
+		is_rapid_fire_active = false
 
 # 升级坦克
 func upgrade() -> void:

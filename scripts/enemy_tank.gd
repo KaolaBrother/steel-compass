@@ -32,6 +32,9 @@ var bullet_scene = preload("res://scenes/bullet.tscn")
 signal enemy_destroyed
 signal enemy_shoot
 
+# 增加一个标志，防止重复调用destroy
+var is_destroyed: bool = false
+
 func _ready():
 	# 初始化坦克属性
 	_load_tank_properties()
@@ -265,6 +268,13 @@ func _add_smoke_effect() -> void:
 
 # 摧毁坦克
 func destroy() -> void:
+	# 如果已经被摧毁，则直接返回
+	if is_destroyed:
+		return
+	
+	# 标记为已经摧毁
+	is_destroyed = true
+	
 	# 发射信号
 	emit_signal("enemy_destroyed")
 	

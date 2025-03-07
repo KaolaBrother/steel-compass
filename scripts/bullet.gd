@@ -46,10 +46,15 @@ func _on_area_entered(area: Area3D) -> void:
 		var is_enemy_bullet = false
 		
 		# 如果一个子弹来自玩家，另一个来自敌人，则它们是敌对的
-		if (source is PlayerTank and (other_bullet.source is EnemyTank or other_bullet.source == null)) or \
-		   (source is EnemyTank and (other_bullet.source is PlayerTank or other_bullet.source == null)) or \
-		   (source == null and other_bullet.source != null):
+		# 使用is_instance_valid检查source是否有效
+		if source == null or other_bullet.source == null:
+			# 如果任一子弹的source为null，认为它们是敌对的
 			is_enemy_bullet = true
+		elif is_instance_valid(source) and is_instance_valid(other_bullet.source):
+			# 两个子弹都有有效的source
+			if (source is PlayerTank and other_bullet.source is EnemyTank) or \
+			   (source is EnemyTank and other_bullet.source is PlayerTank):
+				is_enemy_bullet = true
 		
 		# 只有敌对子弹才会相撞爆炸
 		if is_enemy_bullet:
@@ -232,15 +237,34 @@ func _create_bullet_collision_explosion() -> void:
 	tween.parallel().tween_property(explosion.material, "emission_energy_multiplier", 0.0, 0.2)
 	tween.parallel().tween_property(flash_light, "light_energy", 0.0, 0.3)
 	
-	# 删除所有效果
-	tween.tween_callback(func(): 
+	# 创建一个定时器来清理爆炸效果
+	var cleanup_timer = Timer.new()
+	cleanup_timer.wait_time = 0.5  # 给足够的时间让动画完成
+	cleanup_timer.one_shot = true
+	explosion.add_child(cleanup_timer)
+	
+	# 连接定时器超时信号
+	cleanup_timer.timeout.connect(func():
 		explosion.queue_free()
 		flash_light.queue_free()
 	)
 	
+	# 启动定时器
+	cleanup_timer.start()
+	
 	# 粒子系统自行清理
-	var timer = get_tree().create_timer(1.0)
-	timer.timeout.connect(func(): particles.queue_free())
+	var particles_timer = Timer.new()
+	particles_timer.wait_time = 1.0
+	particles_timer.one_shot = true
+	particles.add_child(particles_timer)
+	
+	# 连接定时器超时信号
+	particles_timer.timeout.connect(func():
+		particles.queue_free()
+	)
+	
+	# 启动定时器
+	particles_timer.start()
 
 # 爆炸效果
 func _explode() -> void:
@@ -272,7 +296,20 @@ func _create_explosion() -> void:
 	var tween = get_tree().create_tween()
 	tween.tween_property(explosion, "scale", Vector3(2, 2, 2), 0.2)
 	tween.tween_property(explosion, "scale", Vector3.ZERO, 0.1)
-	tween.tween_callback(explosion.queue_free)
+	
+	# 创建一个定时器来清理爆炸效果
+	var cleanup_timer = Timer.new()
+	cleanup_timer.wait_time = 0.4  # 给足够的时间让动画完成
+	cleanup_timer.one_shot = true
+	explosion.add_child(cleanup_timer)
+	
+	# 连接定时器超时信号
+	cleanup_timer.timeout.connect(func():
+		explosion.queue_free()
+	)
+	
+	# 启动定时器
+	cleanup_timer.start()
 
 # 创建老鹰爆炸特效
 func _create_eagle_explosion(eagle: StaticBody3D) -> void:
@@ -328,5 +365,16 @@ func _create_eagle_explosion(eagle: StaticBody3D) -> void:
 	tween.parallel().tween_property(main_explosion.material, "emission_energy_multiplier", 0.0, 0.5)
 	tween.parallel().tween_property(light, "light_energy", 0.0, 0.7)
 	
-	# 清理
-	tween.tween_callback(func(): explosion_root.queue_free()) 
+	# 创建一个定时器来清理爆炸效果
+	var cleanup_timer = Timer.new()
+	cleanup_timer.wait_time = 1.5  # 给足够的时间让动画完成
+	cleanup_timer.one_shot = true
+	explosion_root.add_child(cleanup_timer)
+	
+	# 连接定时器超时信号
+	cleanup_timer.timeout.connect(func():
+		explosion_root.queue_free()
+	)
+	
+	# 启动定时器
+	cleanup_timer.start() 

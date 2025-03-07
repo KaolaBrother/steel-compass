@@ -3,7 +3,7 @@ extends Node
 class_name TankGenerator
 
 # 坦克类型枚举
-enum TankType {PLAYER, BASIC, FAST, POWER, ARMOR}
+enum TankType {PLAYER, BASIC, FAST, POWER, ARMOR, BOSS}
 
 # 坦克颜色
 const TANK_COLORS = {
@@ -11,7 +11,8 @@ const TANK_COLORS = {
 	TankType.BASIC: Color(0.7, 0.7, 0.7),   # 灰色
 	TankType.FAST: Color(0.0, 0.7, 0.7),    # 青色
 	TankType.POWER: Color(0.7, 0.0, 0.0),   # 红色
-	TankType.ARMOR: Color(0.7, 0.7, 0.0)    # 黄色
+	TankType.ARMOR: Color(0.7, 0.7, 0.0),   # 黄色
+	TankType.BOSS: Color(0.7, 0.0, 0.7)     # 紫色（初始颜色，会动态变化）
 }
 
 # 坦克属性
@@ -45,6 +46,12 @@ const TANK_PROPERTIES = {
 		"health": 3,  # 已经是3点生命值
 		"damage": 1,
 		"fire_rate": 1.5
+	},
+	TankType.BOSS: {
+		"speed": 2.25,  # 默认速度的3/4（基础速度3.0 * 0.75）
+		"health": 4,    # 需要击中4次才能摧毁
+		"damage": 2,    # 伤害值2
+		"fire_rate": 1.0
 	}
 }
 
@@ -87,6 +94,13 @@ static func _create_tank_model(tank_type: int) -> Node3D:
 	# 设置材质
 	var material = StandardMaterial3D.new()
 	material.albedo_color = TANK_COLORS[tank_type]
+	
+	# BOSS坦克增加发光效果
+	if tank_type == TankType.BOSS:
+		material.emission_enabled = true
+		material.emission = TANK_COLORS[tank_type].lightened(0.5)
+		material.emission_energy_multiplier = 1.0
+	
 	chassis.material = material
 	
 	model.add_child(chassis)
@@ -142,6 +156,13 @@ static func _create_turret(tank_type: int) -> Node3D:
 	# 设置材质
 	var turret_material = StandardMaterial3D.new()
 	turret_material.albedo_color = TANK_COLORS[tank_type].darkened(0.2)
+	
+	# BOSS坦克炮塔也增加发光效果
+	if tank_type == TankType.BOSS:
+		turret_material.emission_enabled = true
+		turret_material.emission = TANK_COLORS[tank_type].lightened(0.5)
+		turret_material.emission_energy_multiplier = 1.0
+	
 	turret_base.material = turret_material
 	barrel.material = turret_material
 	
@@ -150,6 +171,13 @@ static func _create_turret(tank_type: int) -> Node3D:
 	shoot_point.name = "ShootPoint"
 	shoot_point.position = Vector3(0, -1.6, 0)  # 调整坐标轴，因为炮管已旋转90度
 	barrel.add_child(shoot_point)
+	
+	# 为BOSS坦克添加特殊的顶部发射点（用于发射追踪导弹）
+	if tank_type == TankType.BOSS:
+		var missile_launch_point = Marker3D.new()
+		missile_launch_point.name = "MissileLaunchPoint"
+		missile_launch_point.position = Vector3(0, 0.5, 0)  # 顶部发射点
+		turret_base.add_child(missile_launch_point)
 	
 	turret.add_child(turret_base)
 	turret.add_child(barrel)

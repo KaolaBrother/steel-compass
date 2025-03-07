@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://c8yvt5ixg3yjb"]
+
+[ext_resource type="Script" path="res://scripts/homing_missile.gd" id="1_yvnqm"]
+
+[node name="HomingMissile" type="Area3D"]
+script = ExtResource("1_yvnqm") 
