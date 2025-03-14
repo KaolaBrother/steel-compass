@@ -10,7 +10,7 @@ var current_state: int = GameState.MENU
 var score: int = 0
 var lives: int = 3
 var current_level: int = 1
-var max_level: int = 5  # 更新为5关
+var max_level: int = 10  # 更新为10关
 var enemy_count: int = 0
 var max_enemies: int = 20
 var active_enemies: int = 0
@@ -102,7 +102,7 @@ func _connect_menu_signals() -> void:
 	
 	# 关卡按钮
 	for i in range(1, max_level + 1):
-		var level_button = level_select.get_node("GridContainer/Level" + str(i) + "Button")
+		var level_button = level_select.get_node("ScrollContainer/LevelButtonsContainer/Level" + str(i) + "Button")
 		level_button.pressed.connect(func(): _on_level_button_pressed(i))
 
 # 设置菜单状态
