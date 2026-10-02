@@ -1,77 +1,94 @@
-# 3D坦克大战
+# 3D Battle City
 
-这是一个基于经典游戏《坦克大战》(Battle City)的3D重制版本，使用Godot 4.4引擎开发。游戏保留了原作的核心玩法，但将其转换为3D环境，并且所有游戏资源都是通过代码程序化生成的。
+**[English](README.md) | [简体中文](README.zh-CN.md)**
 
-## 特性
+A 3D remake of the classic *Battle City* (坦克大战), built with Godot 4.4 on the Forward+ renderer. It keeps the original's core loop — defend the eagle base, clear enemy waves, advance through stages — but reimagines it in a fully 3D scene. Every asset (tanks, walls, props, effects) is generated procedurally from code; the repository ships no imported 3D models.
 
-- 完全3D化的坦克大战游戏体验
-- 所有游戏资源（坦克、墙体、道具等）均通过代码生成
-- 保留原作的核心玩法和关卡设计
-- 使用Forward+渲染管线，提供现代化的视觉效果
-- 针对Mac OS平台优化
+The game is tuned for macOS and runs from the Godot editor with a single keypress.
 
-## 安装要求
+## Features
 
-- Godot 4.4或更高版本
-- Mac OS系统（也可在其他平台运行，但针对Mac OS优化）
+- Full 3D Battle City gameplay: enemy waves, defenses, and base protection
+- All assets procedurally generated from code (CSG geometry, procedural materials)
+- 10 hand-authored stage layouts; stages cycle back to the first map afterwards
+- Classic power-ups plus a modern bonus system (see Game Elements below)
+- Boss tanks appear with a 15% chance per enemy spawn
+- Forward+ rendering pipeline for modern lighting and effects
 
-## 安装说明
+## Requirements
 
-1. 克隆或下载本仓库
-2. 使用Godot 4.4打开项目
-3. 点击"运行"按钮或按F5启动游戏
+- Godot 4.4 or later
+- macOS is the primary target; the project uses standard Godot APIs and can also be imported on other desktop platforms
 
-## 操作指南
+## Running
 
-- **方向键**：控制坦克移动
-- **空格键**：发射子弹
-- **ESC键**：暂停游戏
+1. Clone or download this repository
+2. Open the project with Godot 4.4
+3. Press F5 (Run Project) to start
 
-## 游戏元素
+## Controls
 
-### 坦克类型
+- **Arrow keys** — drive the tank
+- **Space** — fire
+- **Esc** — pause / resume
 
-- **玩家坦克**：由玩家控制，可以升级
-- **基本坦克**：基础敌方坦克，速度和火力均衡
-- **快速坦克**：移动速度快，但装甲薄
-- **火力坦克**：攻击力强，但速度慢
-- **装甲坦克**：防御力高，但速度慢
+## Game Elements
 
-### 道具
+### Tank Types
 
-- **星星**：升级玩家坦克
-- **手雷**：摧毁所有敌人
-- **坦克**：增加生命
-- **钢盔**：临时无敌
-- **铲子**：临时加固基地墙壁
-- **时钟**：暂停敌人
+- **Player tank** — controlled by the player; can be upgraded by star pickups
+- **Basic tank** — balanced enemy (50% of spawns)
+- **Fast tank** — quicker but lightly armored (25%)
+- **Power tank** — stronger shots but slower (15%)
+- **Armor tank** — heavily armored (10%)
+- **Boss tank** — rare heavy enemy with its own behavior (15% chance per spawn)
 
-### 地图元素
+### Power-Ups (classic, `power_up.gd`)
 
-- **砖墙**：可被摧毁的墙
-- **钢墙**：不可摧毁的墙
-- **水域**：坦克无法通过
-- **树丛**：提供视觉遮挡，坦克可通过
-- **老鹰基地**：需要保护的目标
+- **Star** — upgrade the player tank
+- **Grenade** — destroy all enemies on the field
+- **Tank** — extra life
+- **Helmet** — temporary invincibility
+- **Shovel** — temporarily fortify the base walls
+- **Clock** — freeze enemies
 
-## 项目结构
+### Bonuses (modern set, `bonus.gd`)
+
+- **Invincibility**, **Eagle Shield**, **Missile Strike**, **Freeze Enemies**, **Extra Life**, **Air Support** (calls a bomber)
+
+### Map Tiles (`wall_generator.gd`)
+
+- **Brick wall** — destructible
+- **Steel wall** — indestructible
+- **Water** — impassable for tanks
+- **Trees** — visual cover; tanks can pass through
+- **Eagle base** — the objective you must protect
+
+## Project Structure
 
 ```
-project/
-├── scenes/              # 场景文件
-├── scripts/             # 脚本文件
-│   ├── generators/      # 生成器脚本
-├── resources/           # 资源文件
+├── project.godot           # Godot 4.4 project (Forward+)
+├── scenes/                 # game, menu, tanks, bullets, bombs, bonuses, level-complete UI
+└── scripts/
+    ├── game_manager.gd     # game states, waves, pickups, level flow
+    ├── player_tank.gd / enemy_tank.gd / boss_tank.gd
+    ├── bullet.gd / homing_missile.gd / bomb.gd / bomber.gd
+    ├── power_up.gd / bonus.gd / destructible.gd
+    └── generators/         # map, wall, tank, prop generation
 ```
 
-## 开发说明
+## Development Notes
 
-本项目所有游戏资源均通过代码生成，主要使用以下技术：
+All game assets are generated from code:
 
-- CSG（构造实体几何）用于生成3D模型
-- 程序化材质系统
-- 动态关卡生成
+- CSG (constructive solid geometry) builds the 3D models
+- A procedural material system colors walls, tanks, and effects
+- Stage layouts are defined as level-map tables in `map_generator.gd` (`LEVEL_1_MAP` … `LEVEL_10_MAP`)
 
-## 许可证
+## License
 
-本项目采用MIT许可证。详情请参阅LICENSE文件。 
+The project declares MIT (see the original statement in this README's history). Note: the repository currently contains no standalone `LICENSE` file.
+
+## Contributing
+
+Issues and improvement suggestions are welcome!
