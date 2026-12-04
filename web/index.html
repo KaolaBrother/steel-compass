@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>3D Battle City — vrpai web slice</title>
 <style>
   html, body { margin: 0; padding: 0; background: #101418; color: #d7dee6; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -19,6 +19,7 @@
   #pad [data-dir="down"] { grid-column: 2; grid-row: 3; }
   #fire { position: fixed; right: 16px; bottom: 16px; width: 96px; height: 96px; border-radius: 50%; font-size: 16px; }
 </style>
+<link rel="stylesheet" href="/screens.css">
 <script type="importmap">
 {
   "imports": {
@@ -31,6 +32,7 @@
 </head>
 <body>
 <canvas id="scene"></canvas>
+<div id="screens"></div>
 <pre id="hud">booting the vrpai web engine…</pre>
 <div id="pad" aria-label="drive pad">
   <button data-dir="up" aria-label="drive up">▲</button>

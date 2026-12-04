@@ -1,0 +1,197 @@
+export const SCREENS = Object.freeze({
+  menu: "menu",
+  levelSelect: "level-select",
+  playing: "playing",
+  paused: "paused",
+  gameOver: "game-over",
+  levelComplete: "level-complete",
+  failure: "failure",
+});
+
+const SCREEN_NAMES = new Set(Object.values(SCREENS));
+
+export const ACTIONS = Object.freeze({
+  start: "start",
+  levelSelect: "level-select",
+  quit: "quit",
+  back: "back",
+  selectLevel: "select-level",
+  pause: "pause",
+  resume: "resume",
+  menu: "menu",
+  continue: "continue",
+});
+
+export const LABELS = Object.freeze({
+  title: "3D坦克大战",
+  start: "开始游戏",
+  levelSelect: "选择关卡",
+  quit: "退出游戏",
+  back: "返回",
+  pause: "暂停",
+  resume: "继续游戏",
+  menu: "返回主菜单",
+  continue: "继续",
+  paused: "游戏暂停",
+  gameOver: "游戏结束",
+  levelComplete: "关卡完成！",
+  tankDestroyed: "坦克被摧毁！",
+  eagleDestroyed: "老鹰被摧毁，游戏结束！",
+  score: "分数",
+  lives: "生命",
+  enemies: "剩余敌方坦克",
+  finalScore: "最终分数",
+  statScore: "得分",
+  tanksDestroyed: "摧毁坦克",
+  time: "用时",
+  webgpuTitle: "需要 WebGPU",
+  webgpuMessage:
+    "此页面需要支持 WebGPU 的浏览器。请使用 Chrome 或 Edge，或 Safari 18 及以上版本，开启硬件加速，并通过 HTTPS 或 localhost 打开。",
+});
+
+const NUMERALS = Object.freeze(["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]);
+
+const THEMES = Object.freeze([
+  "基础战场",
+  "迷宫风格",
+  "防御阵地",
+  "水网格局",
+  "初级决战",
+  "森林迷宫",
+  "钢铁要塞",
+  "交叉火力",
+  "水陆两栖",
+  "终极决战",
+]);
+
+export const LEVELS = Object.freeze(
+  THEMES.map((theme, index) =>
+    Object.freeze({
+      level: index + 1,
+      theme,
+      label: `第${NUMERALS[index]}关 - ${theme}`,
+    }),
+  ),
+);
+
+export const DEFAULT_TIME_SECONDS = 105;
+
+export function formatDuration(seconds) {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.trunc(seconds)) : 0;
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+}
+
+export function stageLabel(level) {
+  const stage = LEVELS.find((option) => option.level === level);
+  if (stage === undefined) {
+    throw new RangeError(`unknown stage: ${level}`);
+  }
+  return stage.label;
+}
+
+export function createScreenState(patch = {}) {
+  const score = patch.score ?? 0;
+  const state = {
+    screen: patch.screen ?? SCREENS.menu,
+    level: patch.level ?? 1,
+    score,
+    lives: patch.lives ?? 30,
+    enemies: patch.enemies ?? 20,
+    bonus: patch.bonus ?? null,
+    countdown: patch.countdown ?? null,
+    gameOverMessage: patch.gameOverMessage ?? LABELS.tankDestroyed,
+    stats: {
+      score: patch.stats?.score ?? score,
+      tanksDestroyed: patch.stats?.tanksDestroyed ?? 20,
+      timeSeconds: patch.stats?.timeSeconds ?? DEFAULT_TIME_SECONDS,
+    },
+    failure: patch.failure ?? null,
+  };
+  if (!SCREEN_NAMES.has(state.screen)) {
+    throw new TypeError(`unknown screen: ${state.screen}`);
+  }
+  if (!Number.isInteger(state.level) || state.level < 1 || state.level > LEVELS.length) {
+    throw new RangeError(`unknown stage: ${state.level}`);
+  }
+  for (const key of ["score", "lives", "enemies"]) {
+    if (!Number.isFinite(state[key])) {
+      throw new TypeError(`invalid ${key}: ${state[key]}`);
+    }
+  }
+  if (state.bonus !== null && typeof state.bonus !== "string") {
+    throw new TypeError(`invalid bonus: ${state.bonus}`);
+  }
+  if (
+    state.countdown !== null &&
+    (typeof state.countdown !== "object" ||
+      typeof state.countdown.label !== "string" ||
+      !Number.isFinite(state.countdown.seconds))
+  ) {
+    throw new TypeError("invalid countdown");
+  }
+  if (state.failure !== null && typeof state.failure !== "object") {
+    throw new TypeError("invalid failure");
+  }
+  return state;
+}
+
+function field(label, value) {
+  return `${label}: ${value}`;
+}
+
+export function screenView(state) {
+  const current = createScreenState(state);
+  const { screen } = current;
+  const panels = {
+    title: screen === SCREENS.menu || screen === SCREENS.levelSelect,
+    menu: screen === SCREENS.menu,
+    levelSelect: screen === SCREENS.levelSelect,
+    hud: screen === SCREENS.playing || screen === SCREENS.paused || screen === SCREENS.gameOver,
+    pause: screen === SCREENS.paused,
+    gameOver: screen === SCREENS.gameOver,
+    levelComplete: screen === SCREENS.levelComplete,
+    failure: screen === SCREENS.failure,
+  };
+  const fields = {
+    title: LABELS.title,
+    "menu-start": LABELS.start,
+    "menu-level-select": LABELS.levelSelect,
+    "menu-quit": LABELS.quit,
+    "level-select-title": LABELS.levelSelect,
+    "level-select-back": LABELS.back,
+    "hud-score": field(LABELS.score, current.score),
+    "hud-lives": field(LABELS.lives, current.lives),
+    "hud-enemies": field(LABELS.enemies, current.enemies),
+    "hud-pause": LABELS.pause,
+    "hud-bonus": current.bonus ?? "",
+    "hud-countdown": current.countdown === null ? "" : `${current.countdown.label}: ${formatDuration(current.countdown.seconds)}`,
+    "pause-title": LABELS.paused,
+    "pause-resume": LABELS.resume,
+    "pause-menu": LABELS.menu,
+    "gameover-title": LABELS.gameOver,
+    "gameover-message": current.gameOverMessage,
+    "gameover-final-score": field(LABELS.finalScore, current.score),
+    "gameover-menu": LABELS.menu,
+    "complete-title": LABELS.levelComplete,
+    "complete-score": field(LABELS.statScore, current.stats.score),
+    "complete-tanks": field(LABELS.tanksDestroyed, current.stats.tanksDestroyed),
+    "complete-time": field(LABELS.time, formatDuration(current.stats.timeSeconds)),
+    "complete-continue": LABELS.continue,
+    "complete-menu": LABELS.menu,
+    "failure-title": LABELS.webgpuTitle,
+    "failure-message": LABELS.webgpuMessage,
+    "failure-detail": current.failure?.detail ?? "",
+  };
+  for (const option of LEVELS) {
+    fields[`level-${option.level}`] = option.label;
+  }
+  return {
+    screen,
+    level: current.level,
+    levelLabel: stageLabel(current.level),
+    panels,
+    fields,
+  };
+}
