@@ -1,0 +1,22 @@
+{
+  "schema": "3dbattlecity.vrpai-pin/1",
+  "source": {
+    "repository": "https://github.com/KaolaBrother/vrpai-cli",
+    "revision": "799453c8cac9e071df7bece65dd0808c561bdd57",
+    "built_at": "2026-12-04T11:16:36Z"
+  },
+  "packages": {
+    "@vrpai/sdk": {
+      "version": "1.2.0",
+      "tarball": "vrpai-sdk-1.2.0.tgz",
+      "tarball_sha256": "e0f6ccb96b1771ce90f72d50fabf4bc6c1ca5baf373e8a0f5dde00f7a5fc36f0"
+    },
+    "@vrpai/web-engine": {
+      "version": "1.2.0",
+      "tarball": "vrpai-web-engine-1.2.0.tgz",
+      "tarball_sha256": "3a15415cd172e94378c5d30c3652cdffef09d83d3706d1c44db2f63292158dcb",
+      "wasm_sha256": "24a715d341c8b1876bcee451358c31326482123be907fba30936facc5d70f62d",
+      "wasm_optimized": true
+    }
+  }
+}

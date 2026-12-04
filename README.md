@@ -26,6 +26,12 @@ The game is tuned for macOS and runs from the Godot editor with a single keypres
 2. Open the project with Godot 4.4
 3. Press F5 (Run Project) to start
 
+## vrpai web slice
+
+A WebGPU/WASM browser slice renders a procedural brick wall on the pinned vrpai
+engine. From a clean checkout: `cd web && npm install && npm run serve`, then
+open `https://localhost:8443`. See `web/README.md`.
+
 ## Controls
 
 - **Arrow keys** — drive the tank
