@@ -1,0 +1,16 @@
+{
+  "name": "3dbattlecity-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "@vrpai/sdk": "file:vendor/vrpai-sdk-1.2.0.tgz",
+    "@vrpai/web-engine": "file:vendor/vrpai-web-engine-1.2.0.tgz"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}
