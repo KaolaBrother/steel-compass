@@ -7,7 +7,7 @@ vrpai WebGPU/WASM 引擎上。与引擎无关的模拟逻辑位于 `slice/`，We
 `web/`；所有坦克、墙体、道具与特效均由同一份 slice 在代码中程序化生成，仓库不导入任何
 3D 模型。
 
-Godot 4.4 工程（`project.godot`、`scenes/`、`scripts/`）仅作为对齐参考基线保留，将在
+旧版 Godot 4.4 工程（`project.godot`、`scenes/`、`scripts/`）已在完成对齐与干净检出验证后，于
 [#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) 中移除。最后可用的版本记录见下文
 「Godot 基线（历史复现）」。
 
@@ -77,8 +77,7 @@ npm run serve
   vrpai 包
 - `slice/` — 与引擎无关的模拟及测试：`game-slice.mjs`、`campaign.mjs`、`screens.mjs`、
   `stage-layouts.mjs`、`bomber-pass.mjs`、`fixtures/`
-- `docs/` — [文档索引](docs/README.md) 与 Godot 参考记录
-- `project.godot`、`scenes/`、`scripts/` — Godot 4.4 参考基线（#7 中移除）
+- `docs/` — [文档索引](docs/README.md) 与历史玩法参考记录
 - `kaola-workflow/` — KPM 工作流配置与生成的上下文
 
 ## 开发
@@ -94,18 +93,18 @@ slice 是不依赖 DOM、引擎或渲染器的纯 ES 模块，浏览器端在 `/
 
 ## Godot 基线（历史复现）
 
-Godot 4.4 工程是浏览器版本的对齐参考，将在
-[#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) 中移除。移植对它的唯一游戏性改动是
+Godot 4.4 工程曾作为浏览器版本的对齐参考，已由
+[#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) 移除。移植对它的唯一游戏性改动是
 #22 的同时触控（`scenes/game.tscn`、`scripts/touch_controls.gd`）。
 
 - **最后可用的 Godot 版本：** `6851309373bef27f97ce7b3b9e4a8c2073305904`（#13 版本）。
   Godot `4.4.stable.official.4c311cbee` 可在该版本无头启动游戏，并运行
-  `docs/reference/tile_probe.gd` 直至 `TILE-PROBE-END`，无脚本错误；从该版本到 `0555876`
-  之间 Godot 目录未再变化，因此该区间内任意版本均可复现。
+  `docs/reference/tile_probe.gd` 直至 `TILE-PROBE-END`，无脚本错误；从该版本到 `5becbb9`
+  （#7 之前的最后一个提交）之间 Godot 目录未再变化，因此该区间内任意版本均可复现。
 - **未改动的前移植基线：** `ecedce501a15d0558e0e035ee00749e08614936f`；#11 与 #12 的探针
   已验证其可无头启动并运行。
 
-复现步骤：
+从 git 历史复现步骤：
 
 ```sh
 git worktree add /tmp/3dbattlecity-godot-6851309 6851309373bef27f97ce7b3b9e4a8c2073305904
@@ -113,8 +112,7 @@ Godot --headless --path /tmp/3dbattlecity-godot-6851309 --import   # 首次运�
 Godot --path /tmp/3dbattlecity-godot-6851309                       # 然后按 F5 游玩
 ```
 
-`Godot --headless --path . -s docs/reference/tile_probe.gd` 可重新运行瓦片探针。该基线不是
-发布产物。
+在该历史检出中运行 `Godot --headless --path /tmp/3dbattlecity-godot-6851309 -s docs/reference/tile_probe.gd` 可重新运行瓦片探针。该基线已退役，不属于发布产物。
 
 ## 许可证
 

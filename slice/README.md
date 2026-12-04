@@ -283,13 +283,13 @@ expire on their own clocks.
 
 ## Stage layouts
 
-`stage-layouts.mjs` carries the ten reference stages read from
-`scripts/generators/map_generator.gd`. `STAGES` names each level, its source
-table, the 13x13 grid in `cells[row][column]`, the eagle `base` and every
-`spawns` marker; `GRID` gives the columns, rows, cell size, origin and the
-playable `bounds`; `ELEMENTS` is the element enum. `cellCenter(column, row)`
-returns a cell centre and `elementAt(stage, column, row)` the element there,
-or `null` outside the grid. Cell values are element names, so the sheets stay
+`stage-layouts.mjs` carries the ten reference stages extracted from the retired
+Godot baseline (`6851309373bef27f97ce7b3b9e4a8c2073305904`). `STAGES` names each
+level, its source table, the 13x13 grid in `cells[row][column]`, the eagle `base`
+and every `spawns` marker; `GRID` gives the columns, rows, cell size, origin and
+the playable `bounds`; `ELEMENTS` is the element enum. `cellCenter(column, row)`
+returns a cell centre and `elementAt(stage, column, row)` the element there, or
+`null` outside the grid. Cell values are element names, so the sheets stay
 independent of any engine or renderer.
 
 ## Bomber pass
@@ -348,5 +348,5 @@ The suite replays every fixture at 30 and 60 rendered frames per second and
 asserts the same travel distance, the same shot outcome and exactly one brick
 removal. It also replays moving-target missile hits, target disappearance,
 ground impact, lifetime expiry and the one-second explosion cleanup at both
-rates. It compares every cell, dimension, base and spawn coordinate of each
-stage with its source table and prints the ten-stage report.
+rates. It verifies every cell, layout digest, dimension, base and spawn coordinate of
+each stage against the frozen reference tables.
