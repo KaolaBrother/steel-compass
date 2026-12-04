@@ -37,6 +37,7 @@ export const ENEMY_VARIANTS = Object.freeze({
   fast: Object.freeze({ speed: 7, health: 1, damage: 1, fireRate: 0.8 }),
   power: Object.freeze({ speed: 4, health: 2, damage: 2, fireRate: 1.2 }),
   armor: Object.freeze({ speed: 2.5, health: 3, damage: 1, fireRate: 1.5 }),
+  boss: Object.freeze({ speed: 2.25, health: 4, damage: 2, fireRate: 1.0 }),
 });
 
 export const ENEMY_AI = Object.freeze({
@@ -46,6 +47,32 @@ export const ENEMY_AI = Object.freeze({
   steerChance: 0.3,
   collisionShootChance: 0.3,
   explosionLifetime: 2.0,
+});
+
+export const BOSS_AI = Object.freeze({
+  thinkInterval: 1.0,
+  directionChangeInterval: 4.0,
+  aimDot: 0.8,
+  steerChance: 0.5,
+  collisionShootChance: 0.3,
+  explosionLifetime: 2.0,
+  missileFireRate: 6.0,
+  missileShotCount: 2,
+  missileAltitude: 1.1,
+});
+
+export const BONUS_TYPES = Object.freeze([
+  "invincibility",
+  "eagle-shield",
+  "missile-strike",
+  "freeze-enemies",
+  "extra-life",
+  "air-support",
+]);
+
+export const BONUS = Object.freeze({
+  lifetime: 15,
+  halfExtent: 0.6,
 });
 
 const ENEMY_DIRECTIONS = Object.freeze([
@@ -106,13 +133,14 @@ export function createSlice(options = {}) {
     enemies: [],
     missiles: [],
     effects: [],
+    bonuses: [],
     bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
     playerSpeed: options.playerSpeed ?? PLAYER_TANK.speed,
     shotSpeed: options.shotSpeed ?? SHOT.speed,
     shotDamage: options.shotDamage ?? SHOT.damage,
     fireRate: options.fireRate ?? PLAYER_TANK.fireRate,
     fireCooldown: 0,
-    counters: { shotsFired: 0, bricksRemoved: 0, wallsRemoved: 0, tanksDestroyed: 0, missilesLaunched: 0, missileHits: 0, missilesCleaned: 0, enemiesSpawned: 0, enemyShotsFired: 0, enemiesDestroyed: 0 },
+    counters: { shotsFired: 0, bricksRemoved: 0, wallsRemoved: 0, tanksDestroyed: 0, missilesLaunched: 0, missileHits: 0, missilesCleaned: 0, enemiesSpawned: 0, enemyShotsFired: 0, enemiesDestroyed: 0, bossesDestroyed: 0, bonusesSpawned: 0, bonusesCollected: 0, bonusesExpired: 0 },
     enemyRng: typeof options.rng === "function" ? options.rng : createSeededRng(options.enemySeed ?? ENEMY_DEFAULT_SEED),
   };
   for (const spec of Array.isArray(options.enemies) ? options.enemies : []) {
@@ -259,6 +287,10 @@ export function spawnEnemy(slice, options = {}) {
     faction: "enemy",
     takeDamage: null,
   };
+  if (variant === "boss") {
+    enemy.shotCount = options.shotCount ?? 0;
+    enemy.missileCooldown = options.missileCooldown ?? 0;
+  }
   enemy.takeDamage = (amount) => {
     if (!enemy.alive) return enemy.health;
     enemy.health -= amount;
@@ -395,6 +427,7 @@ export function stepSlice(slice, action = {}, dt) {
   reapEnemies(slice, events, at);
   stepEffects(slice, dt, events, at);
   stepHomingMissiles(slice, dt, events, at);
+  stepBonuses(slice, dt, events, at);
   slice.time += dt;
   return events;
 }
@@ -604,18 +637,24 @@ function stepEnemies(slice, dt, events, at) {
       continue;
     }
     if (enemy.fireCooldown > 0) enemy.fireCooldown -= dt;
+    const ai = aiFor(enemy);
     enemy.thinkTime -= dt;
     if (enemy.thinkTime <= 0) {
       thinkEnemy(slice, enemy, events, at);
-      enemy.thinkTime = ENEMY_AI.thinkInterval;
+      enemy.thinkTime = ai.thinkInterval;
     }
     enemy.directionChangeTime -= dt;
     if (enemy.directionChangeTime <= 0) {
       enemy.direction = randomEnemyDirection(slice);
-      enemy.directionChangeTime = ENEMY_AI.directionChangeInterval;
+      enemy.directionChangeTime = ai.directionChangeInterval;
     }
     moveEnemy(slice, enemy, dt, events, at);
+    if (enemy.missileCooldown > 0) enemy.missileCooldown -= dt;
   }
+}
+
+function aiFor(enemy) {
+  return enemy.variant === "boss" ? BOSS_AI : ENEMY_AI;
 }
 
 function reapEnemies(slice, events, at) {
@@ -631,7 +670,7 @@ function reapEnemies(slice, events, at) {
       x: enemy.x,
       y: enemy.y,
       age: 0,
-      lifetime: ENEMY_AI.explosionLifetime,
+      lifetime: aiFor(enemy).explosionLifetime,
     });
     events.push({
       type: "enemy-destroyed",
@@ -641,25 +680,90 @@ function reapEnemies(slice, events, at) {
       x: enemy.x,
       y: enemy.y,
     });
+    if (enemy.variant === "boss") {
+      slice.counters.bossesDestroyed += 1;
+      events.push({
+        type: "boss-destroyed",
+        at: at(),
+        enemy: enemy.id,
+        x: enemy.x,
+        y: enemy.y,
+      });
+      spawnBonusDrop(slice, enemy, events, at);
+    }
   }
 }
 
-function thinkEnemy(slice, enemy, events, at) {
-  enemy.target = enemyTarget(slice);
-  if (!enemy.target || enemy.fireCooldown > 0) return;
-  const dx = enemy.target.x - enemy.x;
-  const dy = enemy.target.y - enemy.y;
-  const distance = Math.hypot(dx, dy);
-  if (distance <= 0) return;
-  const toTarget = { x: dx / distance, y: dy / distance };
-  const dot = enemy.direction.x * toTarget.x + enemy.direction.y * toTarget.y;
-  if (dot > ENEMY_AI.aimDot) {
-    fireEnemyShot(slice, enemy, events, at);
-    return;
+function spawnBonusDrop(slice, enemy, events, at) {
+  const next = slice.counters.bonusesSpawned + 1;
+  slice.counters.bonusesSpawned = next;
+  const bonus = {
+    id: `bonus-${next}`,
+    x: enemy.x,
+    y: enemy.y,
+    type: BONUS_TYPES[Math.floor(enemyRoll(slice) * BONUS_TYPES.length) % BONUS_TYPES.length],
+    lifetime: BONUS.lifetime,
+    collected: false,
+  };
+  slice.bonuses.push(bonus);
+  events.push({
+    type: "bonus-spawned",
+    at: at(),
+    id: bonus.id,
+    enemy: enemy.id,
+    x: bonus.x,
+    y: bonus.y,
+    bonusType: bonus.type,
+  });
+}
+
+function stepBonuses(slice, dt, events, at) {
+  for (const bonus of [...slice.bonuses]) {
+    bonus.lifetime -= dt;
+    if (bonus.lifetime <= 0) {
+      removeBonus(slice, bonus);
+      slice.counters.bonusesExpired += 1;
+      events.push({ type: "bonus-expired", at: at(), id: bonus.id, x: bonus.x, y: bonus.y, bonusType: bonus.type });
+      continue;
+    }
+    const player = slice.player;
+    const reach = TANK_HALF_EXTENT + BONUS.halfExtent;
+    if (player && player.active !== false
+      && Math.abs(player.x - bonus.x) < reach
+      && Math.abs(player.y - bonus.y) < reach) {
+      bonus.collected = true;
+      removeBonus(slice, bonus);
+      slice.counters.bonusesCollected += 1;
+      events.push({ type: "bonus-collected", at: at(), id: bonus.id, x: bonus.x, y: bonus.y, bonusType: bonus.type });
+    }
   }
-  if (enemyRoll(slice) < ENEMY_AI.steerChance) {
-    enemy.direction = toTarget;
-    enemy.directionChangeTime = ENEMY_AI.directionChangeInterval;
+}
+
+function removeBonus(slice, bonus) {
+  const index = slice.bonuses.indexOf(bonus);
+  if (index >= 0) slice.bonuses.splice(index, 1);
+}
+
+function thinkEnemy(slice, enemy, events, at) {
+  const ai = aiFor(enemy);
+  enemy.target = enemyTarget(slice);
+  if (enemy.target && enemy.fireCooldown <= 0) {
+    const dx = enemy.target.x - enemy.x;
+    const dy = enemy.target.y - enemy.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > 0) {
+      const toTarget = { x: dx / distance, y: dy / distance };
+      const dot = enemy.direction.x * toTarget.x + enemy.direction.y * toTarget.y;
+      if (dot > ai.aimDot) {
+        fireEnemyShot(slice, enemy, events, at);
+      } else if (enemyRoll(slice) < ai.steerChance) {
+        enemy.direction = toTarget;
+        enemy.directionChangeTime = ai.directionChangeInterval;
+      }
+    }
+  }
+  if (enemy.variant === "boss" && enemy.missileCooldown <= 0 && enemy.shotCount >= BOSS_AI.missileShotCount) {
+    fireBossMissile(slice, enemy, events, at);
   }
 }
 
@@ -681,7 +785,7 @@ function moveEnemy(slice, enemy, dt, events, at) {
   enemy.x += (nx - enemy.x) * contact;
   enemy.y += (ny - enemy.y) * contact;
   enemy.direction = randomEnemyDirection(slice);
-  if (enemyRoll(slice) < ENEMY_AI.collisionShootChance && enemy.fireCooldown <= 0) {
+  if (enemyRoll(slice) < aiFor(enemy).collisionShootChance && enemy.fireCooldown <= 0) {
     fireEnemyShot(slice, enemy, events, at);
   }
 }
@@ -766,6 +870,7 @@ function tankBlockers(slice, self) {
 function fireEnemyShot(slice, enemy, events, at) {
   enemy.fireCooldown = enemy.fireRate;
   slice.counters.enemyShotsFired += 1;
+  if (enemy.variant === "boss") enemy.shotCount += 1;
   const shot = fireShot(slice, {
     source: enemy,
     direction: enemy.direction,
@@ -782,6 +887,29 @@ function fireEnemyShot(slice, enemy, events, at) {
     y: shot.y,
     direction: { x: shot.dx, y: shot.dy },
     damage: shot.damage,
+  });
+}
+
+function fireBossMissile(slice, enemy, events, at) {
+  enemy.missileCooldown = BOSS_AI.missileFireRate;
+  enemy.shotCount = 0;
+  const target = slice.player && slice.player.active !== false ? slice.player : null;
+  const missile = launchHomingMissile(slice, {
+    position: { x: enemy.x, y: enemy.y, altitude: BOSS_AI.missileAltitude },
+    target,
+    damage: enemy.damage * 2,
+    source: enemy,
+  });
+  events.push({
+    type: "missile-launched",
+    at: at(),
+    id: missile.id,
+    enemy: enemy.id,
+    x: missile.x,
+    y: missile.y,
+    altitude: missile.altitude,
+    damage: missile.damage,
+    targetPresent: targetPresent(missile.target),
   });
 }
 
@@ -919,7 +1047,8 @@ function stepHomingMissiles(slice, dt, events, at) {
       missile.x = sx + (nx - sx) * contact;
       missile.y = sy + (ny - sy) * contact;
       missile.altitude = sa + (na - sa) * contact;
-      const targetHealth = damageTarget(missile.target, missile.damage);
+      const blocked = missile.target === slice.player && slice.player.invincible > 0;
+      const targetHealth = blocked ? missile.target.health : damageTarget(missile.target, missile.damage);
       slice.counters.missileHits += 1;
       finishMissile(slice, missile, "target");
       events.push({
@@ -929,7 +1058,8 @@ function stepHomingMissiles(slice, dt, events, at) {
         x: missile.x,
         y: missile.y,
         altitude: missile.altitude,
-        damage: missile.damage,
+        damage: blocked ? 0 : missile.damage,
+        blocked,
         targetHealth,
       });
       continue;
