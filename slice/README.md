@@ -113,7 +113,8 @@ destroy explosion. `spawnEnemy(slice,
 is a cardinal name or a vector; omitted, the spawn consumes one draw from the
 slice's enemy stream — `options.enemySeed` seeds a deterministic mulberry32
 stream and `options.rng` overrides it outright. The boss variant lives in
-[Boss tanks](#boss-tanks); wave spawning stays outside this slice.
+[Boss tanks](#boss-tanks); the wave spawner lives in
+[Wave and outcome](#wave-and-outcome).
 
 Each step an unfrozen enemy follows the Godot order: fire cooldown ticks,
 then `think` at every 1.5 s boundary — the player is the only reachable
@@ -171,6 +172,37 @@ lifetime end. `counters` gains `bonusesSpawned`, `bonusesCollected` and
 `bonusesExpired`. Applying the collected effect is the pickup port (#26/#4),
 not this slice. Colour cycling and damage visuals are rendering and are not
 ported.
+
+## Wave and outcome
+
+`createSlice({stage, wave: true})` — or `wave: {...}` with overrides — replays
+the `game_manager.gd` wave and outcome rules on top of a stage slice
+([waves.md](../docs/reference/waves.md) is the Godot record). The slice gains
+`score`, `lives` (30) and `wave {remaining, active, timer, maxActive,
+interval, spawns, playerSpawn, respawnTimer, completeTimer}`; the player
+starts at the stage's first `player_spawn` marker facing `up` unless its pose
+is supplied. Only wave-spawned enemies carry `fromWave` and count in
+`wave.active`, matching the manager's `active_enemies` books.
+
+Each step the spawn timer ticks; `timer <= 0` with `remaining > 0` and
+`active < 4` runs one attempt and always re-arms 3.0 s: the boss draw
+(`rng < 0.15`), the variant draw (`<0.5/0.75/0.9` → basic/fast/power/armor),
+then a shuffled pass over the stage `enemy_spawn` markers for the first point
+with no tank inside 2.0. A fully blocked attempt emits `enemy-spawn-blocked`
+and retries at the next interval; while `active == 4` no attempt runs and the
+timer sinks past due, so a freed slot refills on the next frame. A successful
+attempt emits `enemy-spawned` and decrements `remaining`.
+
+Reaps add `+100` to `score` on `enemy-destroyed` and `+300` more on
+`boss-destroyed` (+400 net). A destroyed player emits `player-destroyed` and
+drops `lives` by one: `lives > 0` arms a 2.0 s respawn — `player-respawned`
+restores the tank at `wave.playerSpawn` with health 3, facing `up`, invincible
+1.0 — while `lives <= 0` ends the slice with `game-over` `cause: "lives"`. An
+eagle wall still ends it with `cause: "eagle"` and no life loss. The reap that
+leaves `remaining <= 0 && active <= 0` arms a 2.0 s timer that emits
+`level-complete` and sets `outcome` — after which stepping stops, as with any
+outcome. Every wave and outcome event carries the post-update `score`,
+`lives`, `remaining` and `active` for the per-event record.
 
 ## Stage layouts
 

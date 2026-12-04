@@ -75,6 +75,21 @@ export const BONUS = Object.freeze({
   halfExtent: 0.6,
 });
 
+export const WAVE = Object.freeze({
+  total: 20,
+  maxActive: 4,
+  spawnInterval: 3.0,
+  bossChance: 0.15,
+  variantStops: Object.freeze([0.5, 0.75, 0.9]),
+  variantNames: Object.freeze(["basic", "fast", "power", "armor"]),
+  clearRadius: 2.0,
+  respawnDelay: 2.0,
+  completeDelay: 2.0,
+  lives: 30,
+  enemyScore: 100,
+  bossBonusScore: 300,
+});
+
 const ENEMY_DIRECTIONS = Object.freeze([
   Object.freeze({ x: 0, y: -1 }),
   Object.freeze({ x: 0, y: 1 }),
@@ -146,7 +161,37 @@ export function createSlice(options = {}) {
   for (const spec of Array.isArray(options.enemies) ? options.enemies : []) {
     spawnEnemy(slice, spec);
   }
+  attachWave(slice, options, stage);
   return slice;
+}
+
+function attachWave(slice, options, stage) {
+  const spec = options.wave;
+  if (spec === undefined || spec === null) return;
+  const wave = spec === true ? {} : spec;
+  const markers = wave.spawns ?? (stage ? stage.spawns.enemy : []);
+  const playerMarker = wave.playerSpawn ?? (stage && stage.spawns.player.length > 0 ? stage.spawns.player[0] : null);
+  slice.score = wave.score ?? 0;
+  slice.lives = wave.lives ?? WAVE.lives;
+  slice.wave = {
+    remaining: wave.remaining ?? wave.total ?? WAVE.total,
+    active: 0,
+    timer: wave.timer ?? 0,
+    maxActive: wave.maxActive ?? WAVE.maxActive,
+    interval: wave.interval ?? WAVE.spawnInterval,
+    clearRadius: wave.clearRadius ?? WAVE.clearRadius,
+    respawnDelay: wave.respawnDelay ?? WAVE.respawnDelay,
+    completeDelay: wave.completeDelay ?? WAVE.completeDelay,
+    spawns: markers.map((point) => ({ x: point.x, y: point.y, column: point.column ?? null, row: point.row ?? null })),
+    playerSpawn: playerMarker ? { x: playerMarker.x, y: playerMarker.y } : null,
+    respawnTimer: null,
+    completeTimer: null,
+  };
+  if (playerMarker && options.player?.x === undefined && options.player?.y === undefined) {
+    slice.player.x = playerMarker.x;
+    slice.player.y = playerMarker.y;
+    if (options.player?.direction === undefined) slice.player.direction = "up";
+  }
 }
 
 function resolveStage(stage) {
@@ -422,6 +467,7 @@ export function stepSlice(slice, action = {}, dt) {
       targetPresent: targetPresent(missile.target),
     });
   }
+  if (slice.wave) stepWave(slice, dt, events, at);
   stepEnemies(slice, dt, events, at);
   stepShots(slice, dt, events, at);
   reapEnemies(slice, events, at);
@@ -588,6 +634,7 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
   if (!destroyed) return;
   slice.counters.tanksDestroyed += 1;
   events.push({ type: "tank-destroyed", at: at(), x: cx, y: cy, target, faction: tank.faction ?? null });
+  if (tank === slice.player && slice.wave) resolvePlayerDestroyed(slice, events, at);
 }
 
 function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
@@ -623,7 +670,7 @@ function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
   events.push({ type: "wall-destroyed", at: at(), element: wall.element, column: wall.column, row: wall.row, x: cx, y: cy, source: shot.faction ?? null, enemy: shot.enemy ?? null });
   if (wall.element === "eagle") {
     slice.outcome = "game-over";
-    events.push({ type: "game-over", at: at(), cause: "eagle" });
+    events.push({ type: "game-over", at: at(), cause: "eagle", ...(slice.wave ? waveRecord(slice) : {}) });
   }
 }
 
@@ -663,6 +710,10 @@ function reapEnemies(slice, events, at) {
     const index = slice.enemies.indexOf(enemy);
     if (index >= 0) slice.enemies.splice(index, 1);
     slice.counters.enemiesDestroyed += 1;
+    if (slice.wave) {
+      if (enemy.fromWave && slice.wave.active > 0) slice.wave.active -= 1;
+      slice.score += WAVE.enemyScore;
+    }
     slice.effects.push({
       id: `${enemy.id}-explosion`,
       type: "enemy-explosion",
@@ -679,17 +730,26 @@ function reapEnemies(slice, events, at) {
       variant: enemy.variant,
       x: enemy.x,
       y: enemy.y,
+      ...(slice.wave ? waveRecord(slice) : {}),
     });
     if (enemy.variant === "boss") {
       slice.counters.bossesDestroyed += 1;
+      if (slice.wave) slice.score += WAVE.bossBonusScore;
       events.push({
         type: "boss-destroyed",
         at: at(),
         enemy: enemy.id,
         x: enemy.x,
         y: enemy.y,
+        ...(slice.wave ? waveRecord(slice) : {}),
       });
       spawnBonusDrop(slice, enemy, events, at);
+    }
+    if (
+      slice.wave && slice.outcome === null && slice.wave.completeTimer === null
+      && slice.wave.remaining <= 0 && slice.wave.active <= 0
+    ) {
+      slice.wave.completeTimer = slice.wave.completeDelay;
     }
   }
 }
@@ -911,6 +971,119 @@ function fireBossMissile(slice, enemy, events, at) {
     damage: missile.damage,
     targetPresent: targetPresent(missile.target),
   });
+}
+
+function stepWave(slice, dt, events, at) {
+  const wave = slice.wave;
+  wave.timer -= dt;
+  if (wave.timer <= 0 && wave.remaining > 0 && wave.active < wave.maxActive) {
+    attemptWaveSpawn(slice, events, at);
+    wave.timer = wave.interval;
+  }
+  if (wave.respawnTimer !== null) {
+    wave.respawnTimer -= dt;
+    if (wave.respawnTimer <= 0) {
+      wave.respawnTimer = null;
+      respawnWavePlayer(slice, events, at);
+    }
+  }
+  if (wave.completeTimer !== null) {
+    wave.completeTimer -= dt;
+    if (wave.completeTimer <= 0) {
+      wave.completeTimer = null;
+      slice.outcome = "level-complete";
+      events.push({ type: "level-complete", at: at(), ...waveRecord(slice) });
+    }
+  }
+}
+
+function attemptWaveSpawn(slice, events, at) {
+  const wave = slice.wave;
+  const variant = enemyRoll(slice) < WAVE.bossChance ? "boss" : waveVariant(enemyRoll(slice));
+  const order = [...wave.spawns];
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(enemyRoll(slice) * (i + 1)) % (i + 1);
+    const swap = order[i];
+    order[i] = order[j];
+    order[j] = swap;
+  }
+  const point = order.find((candidate) => wavePointClear(slice, candidate, wave.clearRadius));
+  if (!point) {
+    events.push({ type: "enemy-spawn-blocked", at: at(), ...waveRecord(slice) });
+    return;
+  }
+  const enemy = spawnEnemy(slice, { variant, x: point.x, y: point.y });
+  enemy.fromWave = true;
+  wave.remaining -= 1;
+  wave.active += 1;
+  events.push({
+    type: "enemy-spawned",
+    at: at(),
+    enemy: enemy.id,
+    variant,
+    x: point.x,
+    y: point.y,
+    column: point.column,
+    row: point.row,
+    ...waveRecord(slice),
+  });
+}
+
+function waveVariant(roll) {
+  for (let i = 0; i < WAVE.variantStops.length; i += 1) {
+    if (roll < WAVE.variantStops[i]) return WAVE.variantNames[i];
+  }
+  return WAVE.variantNames[WAVE.variantNames.length - 1];
+}
+
+function wavePointClear(slice, point, radius) {
+  const tanks = [];
+  if (slice.player && slice.player.active !== false) tanks.push(slice.player);
+  for (const enemy of slice.enemies) {
+    if (enemy.alive) tanks.push(enemy);
+  }
+  for (const tank of slice.tanks) {
+    if (tank && tank.active !== false) tanks.push(tank);
+  }
+  return tanks.every((tank) => Math.hypot(tank.x - point.x, tank.y - point.y) >= radius);
+}
+
+function respawnWavePlayer(slice, events, at) {
+  const point = slice.wave.playerSpawn;
+  if (!point) return;
+  const player = slice.player;
+  player.x = point.x;
+  player.y = point.y;
+  player.direction = "up";
+  player.health = PLAYER_TANK.health;
+  player.damage = PLAYER_TANK.damage;
+  player.active = true;
+  player.invincible = PLAYER_TANK.spawnInvincible;
+  slice.fireCooldown = 0;
+  events.push({
+    type: "player-respawned",
+    at: at(),
+    x: player.x,
+    y: player.y,
+    health: player.health,
+    invincible: player.invincible,
+    ...waveRecord(slice),
+  });
+}
+
+function resolvePlayerDestroyed(slice, events, at) {
+  slice.lives -= 1;
+  events.push({ type: "player-destroyed", at: at(), x: slice.player.x, y: slice.player.y, ...waveRecord(slice) });
+  if (slice.lives <= 0) {
+    slice.outcome = "game-over";
+    events.push({ type: "game-over", at: at(), cause: "lives", ...waveRecord(slice) });
+    return;
+  }
+  slice.wave.respawnTimer = slice.wave.respawnDelay;
+}
+
+function waveRecord(slice) {
+  return { score: slice.score, lives: slice.lives, remaining: slice.wave.remaining, active: slice.wave.active };
 }
 
 function stepShotPairs(slice, moved, events, at) {
