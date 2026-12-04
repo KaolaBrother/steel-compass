@@ -66,15 +66,19 @@ metalness 0.35 / roughness 0.4 with a faint textured emissive: the grey panel
 and its seams read on screen while the plan values still match the generator.
 
 The camera is fitted to the playable bounds (`GRID.bounds`, expanded by 2.5
-units to include the boundary walls) at 50 degree fov and 55 degree elevation,
-for the current viewport aspect on load and on resize. `frameView` returns the
-camera position, the framed extents and the normalised device coordinates of
-all eight framed corners, so a capture can prove the bounds are inside.
+units to include the boundary walls) at 50 degree fov and 55 degree elevation.
+The canvas backing store is sized on load, resize and orientation change, and
+the camera is framed for that backing-store aspect each time. `frameView`
+returns the camera position, the framed extents and the normalised device
+coordinates of all eight framed corners, so a capture can prove the bounds are
+inside.
 
 ## Stage selection
 
-The page renders stage 1 by default; `?stage=N` (or `?level=N`) selects another
-stage at load. `window.__vrpaiStage` gives the same control to scripted checks:
+The page boots to the campaign menu. Start and the level-select action load
+their stage into the playing screen; `?stage=N` (or `?level=N`) opens stage N
+directly. `window.__vrpaiStage` gives the same control to scripted checks, and
+`select` also switches the screen to playing at that stage:
 
 ```js
 await __vrpaiStage.select(7)
@@ -110,6 +114,15 @@ spawn marker and camera frame with the shared layouts and the two Godot
 generators. The report prints the grid, counts, concealment range and framing
 distance/coverage for all ten stages.
 
+## Bomber pass controlled scene
+
+`bomber-pass-view.mjs` builds the procedural vrpai meshes for the bomber, bombs
+and expanding orange explosion spheres/lights and syncs them against a
+`slice/bomber-pass.mjs` pass state. `bomber-demo.html` (`bomber-demo.js`)
+launches a controlled pass over the 26×26 stage bounds (or `?extent=godot` for
+`-20..20`) with target markers and exposes `window.__bomberDemo` and
+`window.__bomberDemoReport` for trajectory, drop, damage and despawn checks.
+
 ## Device checks
 
 `window.__vrpaiDrive` drives the same input path for scripted checks:
@@ -123,3 +136,15 @@ press at segment start) and resolves to a slice snapshot. `press`/`release`/
 `fire`/`state`/`snapshot` cover ad-hoc checks. `window.__vrpaiReport` carries
 the build revision, browser, adapter, first presented and first interactive
 frame stamps, and the captured `interaction.log`.
+
+## Homing missile visual
+
+A missile present in `slice.missiles` is rendered procedurally with the red
+cylinder body, silver head, four fins and orange flame of `homing_missile.gd`;
+its impact leaves a one-second orange explosion mesh that shrinks and fades
+before removal. Boss and pickup launch triggers are not connected here.
+`window.__vrpaiMissile` exposes the projectile API for controlled checks:
+`createTarget(options)` creates a mutable target object, `launch({position,
+target})` enters one missile into the slice, and `snapshot()` reads the live
+missile state. Slice snapshots also include active missiles and explosion
+effects.

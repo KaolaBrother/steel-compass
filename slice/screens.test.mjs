@@ -1,0 +1,211 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  ACTIONS,
+  LABELS,
+  LEVELS,
+  SCREENS,
+  createScreenState,
+  formatDuration,
+  screenView,
+  stageLabel,
+} from "./screens.mjs";
+
+const STAGE_LABELS = [
+  "第一关 - 基础战场",
+  "第二关 - 迷宫风格",
+  "第三关 - 防御阵地",
+  "第四关 - 水网格局",
+  "第五关 - 初级决战",
+  "第六关 - 森林迷宫",
+  "第七关 - 钢铁要塞",
+  "第八关 - 交叉火力",
+  "第九关 - 水陆两栖",
+  "第十关 - 终极决战",
+];
+
+test("the ten stage labels match the reference level select", () => {
+  assert.deepEqual(
+    LEVELS.map((option) => option.label),
+    STAGE_LABELS,
+  );
+  for (let level = 1; level <= 10; level += 1) {
+    assert.equal(stageLabel(level), STAGE_LABELS[level - 1]);
+    assert.equal(screenView({ level }).levelLabel, STAGE_LABELS[level - 1]);
+  }
+  assert.throws(() => stageLabel(0), RangeError);
+  assert.throws(() => stageLabel(11), RangeError);
+});
+
+test("durations render as MM:SS", () => {
+  assert.equal(formatDuration(0), "00:00");
+  assert.equal(formatDuration(5), "00:05");
+  assert.equal(formatDuration(59), "00:59");
+  assert.equal(formatDuration(60), "01:00");
+  assert.equal(formatDuration(105), "01:45");
+  assert.equal(formatDuration(65.9), "01:05");
+  assert.equal(formatDuration(3599), "59:59");
+  assert.equal(formatDuration(3600), "60:00");
+  assert.equal(formatDuration(-12), "00:00");
+  assert.equal(formatDuration(Number.NaN), "00:00");
+});
+
+test("a fresh screen state carries the reference defaults", () => {
+  const state = createScreenState();
+  assert.equal(state.screen, SCREENS.menu);
+  assert.equal(state.level, 1);
+  assert.equal(state.score, 0);
+  assert.equal(state.lives, 30);
+  assert.equal(state.enemies, 20);
+  assert.equal(state.gameOverMessage, LABELS.tankDestroyed);
+  assert.deepEqual(state.stats, { score: 0, tanksDestroyed: 20, timeSeconds: 105 });
+});
+
+test("the menu shows the title and its three controls only", () => {
+  const view = screenView({ screen: SCREENS.menu });
+  assert.deepEqual(view.panels, {
+    title: true,
+    menu: true,
+    levelSelect: false,
+    hud: false,
+    pause: false,
+    gameOver: false,
+    levelComplete: false,
+    failure: false,
+  });
+  assert.equal(view.fields.title, "3D坦克大战");
+  assert.equal(view.fields["menu-start"], "开始游戏");
+  assert.equal(view.fields["menu-level-select"], "选择关卡");
+  assert.equal(view.fields["menu-quit"], "退出游戏");
+});
+
+test("the level select lists the ten named stages and a back control", () => {
+  const view = screenView({ screen: SCREENS.levelSelect });
+  assert.equal(view.panels.title, true);
+  assert.equal(view.panels.levelSelect, true);
+  assert.equal(view.panels.menu, false);
+  assert.equal(view.fields["level-select-title"], "选择关卡");
+  assert.equal(view.fields["level-select-back"], "返回");
+  for (let level = 1; level <= 10; level += 1) {
+    assert.equal(view.fields[`level-${level}`], STAGE_LABELS[level - 1]);
+  }
+});
+
+test("the gameplay HUD shows score, lives, remaining enemies and pause", () => {
+  const view = screenView({ screen: SCREENS.playing, score: 1334, lives: 7, enemies: 4, level: 3 });
+  assert.equal(view.panels.hud, true);
+  assert.equal(view.panels.title, false);
+  assert.equal(view.panels.menu, false);
+  assert.equal(view.fields.title, "3D坦克大战");
+  assert.equal(view.fields["hud-score"], "分数: 1334");
+  assert.equal(view.fields["hud-lives"], "生命: 7");
+  assert.equal(view.fields["hud-enemies"], "剩余敌方坦克: 4");
+  assert.equal(view.fields["hud-pause"], "暂停");
+  assert.equal(view.level, 3);
+});
+
+test("transient bonus and countdown labels appear only when supplied", () => {
+  const quiet = screenView({ screen: SCREENS.playing });
+  assert.equal(quiet.fields["hud-bonus"], "");
+  assert.equal(quiet.fields["hud-countdown"], "");
+
+  const busy = screenView({
+    screen: SCREENS.playing,
+    bonus: "获得额外生命！",
+    countdown: { label: "快枪手模式", seconds: 45 },
+  });
+  assert.equal(busy.fields["hud-bonus"], "获得额外生命！");
+  assert.equal(busy.fields["hud-countdown"], "快枪手模式: 00:45");
+});
+
+test("pause keeps the HUD and shows the pause panel", () => {
+  const view = screenView({ screen: SCREENS.paused, score: 12, lives: 29, level: 2 });
+  assert.equal(view.panels.hud, true);
+  assert.equal(view.panels.pause, true);
+  assert.equal(view.panels.gameOver, false);
+  assert.equal(view.fields["pause-title"], "游戏暂停");
+  assert.equal(view.fields["pause-resume"], "继续游戏");
+  assert.equal(view.fields["pause-menu"], "返回主菜单");
+  assert.equal(view.fields["hud-score"], "分数: 12");
+});
+
+test("game over reports the final score and the loss message", () => {
+  const tank = screenView({
+    screen: SCREENS.gameOver,
+    score: 1334,
+    lives: 0,
+    gameOverMessage: LABELS.tankDestroyed,
+  });
+  assert.equal(tank.panels.hud, true);
+  assert.equal(tank.panels.gameOver, true);
+  assert.equal(tank.fields["gameover-title"], "游戏结束");
+  assert.equal(tank.fields["gameover-message"], "坦克被摧毁！");
+  assert.equal(tank.fields["gameover-final-score"], "最终分数: 1334");
+  assert.equal(tank.fields["gameover-menu"], "返回主菜单");
+  assert.equal(tank.fields["hud-lives"], "生命: 0");
+
+  const eagle = screenView({ screen: SCREENS.gameOver, score: 40, gameOverMessage: LABELS.eagleDestroyed });
+  assert.equal(eagle.fields["gameover-message"], "老鹰被摧毁，游戏结束！");
+  assert.equal(eagle.fields["gameover-final-score"], "最终分数: 40");
+});
+
+test("level complete replaces the HUD and reports the statistics", () => {
+  const view = screenView({
+    screen: SCREENS.levelComplete,
+    score: 1334,
+    stats: { score: 1334, tanksDestroyed: 17, timeSeconds: 105 },
+    level: 10,
+  });
+  assert.equal(view.panels.levelComplete, true);
+  assert.equal(view.panels.hud, false);
+  assert.equal(view.panels.title, false);
+  assert.equal(view.fields["complete-title"], "关卡完成！");
+  assert.equal(view.fields["complete-score"], "得分: 1334");
+  assert.equal(view.fields["complete-tanks"], "摧毁坦克: 17");
+  assert.equal(view.fields["complete-time"], "用时: 01:45");
+  assert.equal(view.fields["complete-continue"], "继续");
+  assert.equal(view.fields["complete-menu"], "返回主菜单");
+});
+
+test("the failure screen carries the WebGPU requirement and the detail", () => {
+  const view = screenView({
+    screen: SCREENS.failure,
+    failure: { detail: "WebGPURenderer: navigator.gpu is unavailable" },
+  });
+  assert.equal(view.panels.failure, true);
+  assert.equal(view.panels.title, false);
+  assert.equal(view.fields["failure-title"], "需要 WebGPU");
+  assert.match(view.fields["failure-message"], /WebGPU/);
+  assert.equal(view.fields["failure-detail"], "WebGPURenderer: navigator.gpu is unavailable");
+});
+
+test("level-complete statistics reuse the run score by default", () => {
+  const view = screenView({ screen: SCREENS.levelComplete, score: 900 });
+  assert.equal(view.fields["complete-score"], "得分: 900");
+  assert.equal(view.fields["complete-time"], "用时: 01:45");
+});
+
+test("invalid screens, stages and values are refused", () => {
+  assert.throws(() => createScreenState({ screen: "nope" }), TypeError);
+  assert.throws(() => createScreenState({ level: 0 }), RangeError);
+  assert.throws(() => createScreenState({ level: 11 }), RangeError);
+  assert.throws(() => createScreenState({ level: 2.5 }), RangeError);
+  assert.throws(() => createScreenState({ score: Number.NaN }), TypeError);
+  assert.throws(() => createScreenState({ bonus: 7 }), TypeError);
+  assert.throws(() => createScreenState({ countdown: { label: "x" } }), TypeError);
+});
+
+test("the action vocabulary covers every menu control", () => {
+  assert.deepEqual(Object.values(ACTIONS).sort(), [
+    "back",
+    "continue",
+    "level-select",
+    "menu",
+    "pause",
+    "quit",
+    "resume",
+    "select-level",
+    "start",
+  ]);
+});

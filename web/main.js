@@ -2,18 +2,23 @@ import {
   AmbientLight,
   App,
   BoxGeometry,
+  CylinderGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
+  SphereGeometry,
+  Vector3,
 } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
-import { DIRECTIONS, createSlice, stepSlice } from "/slice/game-slice.mjs";
+import { createMissileTarget, createSlice, launchHomingMissile, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
+import { ACTIONS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { bindKeyboard, bindPad, createInput } from "./input.mjs";
+import { createScreens } from "./screens.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 
@@ -21,10 +26,59 @@ const hud = document.getElementById("hud");
 const report = { state: "boot" };
 window.__vrpaiReport = report;
 
+let gameInput = null;
+let stageSwitch = null;
+
+const screens = createScreens(document.getElementById("screens"), { onAction: handleScreenAction });
+window.__vrpaiScreens = screens;
+
+function isPlaying() {
+  return screens.state().screen === SCREENS.playing;
+}
+
+function handleScreenAction(action) {
+  const current = screens.state();
+  if (action.type === ACTIONS.start) {
+    screens.render({ screen: SCREENS.playing, level: 1, score: 0, lives: 30, enemies: 20 });
+    stageSwitch?.(1);
+  } else if (action.type === ACTIONS.levelSelect) {
+    screens.show({ screen: SCREENS.levelSelect });
+  } else if (action.type === ACTIONS.back) {
+    screens.show({ screen: SCREENS.menu });
+  } else if (action.type === ACTIONS.selectLevel) {
+    screens.render({ screen: SCREENS.playing, level: action.level, score: 0, lives: 30, enemies: 20 });
+    stageSwitch?.(action.level);
+  } else if (action.type === ACTIONS.pause) {
+    if (current.screen === SCREENS.playing) {
+      screens.show({ screen: SCREENS.paused });
+    } else if (current.screen === SCREENS.paused) {
+      screens.show({ screen: SCREENS.playing });
+    } else {
+      screens.render({ screen: SCREENS.playing, level: current.level, score: 0, lives: 30, enemies: 20 });
+      stageSwitch?.(current.level);
+    }
+  } else if (action.type === ACTIONS.resume) {
+    screens.show({ screen: SCREENS.playing });
+  } else if (action.type === ACTIONS.menu) {
+    screens.show({ screen: SCREENS.menu });
+  } else if (action.type === ACTIONS.continue) {
+    if (current.level >= 10) {
+      screens.show({ screen: SCREENS.menu });
+    } else {
+      screens.show({ screen: SCREENS.playing, level: current.level + 1 });
+      stageSwitch?.(current.level + 1);
+    }
+  }
+  if (screens.state().screen !== SCREENS.playing) {
+    gameInput?.override(null);
+  }
+}
+
 const SLICE_DIRS = new Set(Object.keys(DIRECTIONS));
 const FACING = Object.fromEntries(
   Object.entries(DIRECTIONS).map(([name, v]) => [name, { x: v.x, z: v.y }]),
 );
+const MISSILE_FORWARD = Object.freeze({ x: 0, y: 1, z: 0 });
 const GROUND_TOP = SCENERY.ground.y + SCENERY.ground.thickness / 2;
 
 function say(lines) {
@@ -57,6 +111,95 @@ function makeShot() {
     new BoxGeometry(0.35, 0.35, 0.35),
     new MeshStandardMaterial({ color: 0xffc845, emissive: 0x6b4a00, roughness: 0.4 }),
   );
+}
+
+function makeMissile() {
+  const bodyMaterial = new MeshStandardMaterial({ color: 0xb30000, roughness: 0.45, metalness: 0.25 });
+  const headMaterial = new MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.28, metalness: 0.65 });
+  const flameMaterial = new MeshStandardMaterial({ color: 0xff7800, emissive: 0xff3d00, emissiveIntensity: 3, roughness: 0.25 });
+  const parts = [];
+  const add = (geometry, material, x, y, z) => {
+    const mesh = new Mesh(geometry, material);
+    parts.push({ mesh, offset: new Vector3(x, y, z) });
+  };
+  add(new CylinderGeometry(0.15, 0.15, 0.8, 16), bodyMaterial, 0, 0, 0);
+  add(new SphereGeometry(0.15, 16, 8), headMaterial, 0, 0.4, 0);
+  add(new BoxGeometry(0.05, 0.3, 0.3), bodyMaterial, 0.2, -0.3, 0);
+  add(new BoxGeometry(0.05, 0.3, 0.3), bodyMaterial, -0.2, -0.3, 0);
+  add(new BoxGeometry(0.3, 0.3, 0.05), bodyMaterial, 0, -0.3, 0.2);
+  add(new BoxGeometry(0.3, 0.3, 0.05), bodyMaterial, 0, -0.3, -0.2);
+  add(new CylinderGeometry(0.1, 0.1, 0.5, 12), flameMaterial, 0, -0.6, 0);
+  return parts;
+}
+
+function makeExplosion() {
+  return new Mesh(
+    new SphereGeometry(0.5, 18, 10),
+    new MeshStandardMaterial({ color: 0xff5a00, emissive: 0xff2600, emissiveIntensity: 4, transparent: true, opacity: 0.9, roughness: 0.3 }),
+  );
+}
+
+function poseMissile(parts, missile) {
+  const length = Math.hypot(missile.dx, missile.dAltitude, missile.dy);
+  const direction = length > 0
+    ? { x: missile.dx / length, y: missile.dAltitude / length, z: missile.dy / length }
+    : MISSILE_FORWARD;
+  for (const part of parts) {
+    part.mesh.quaternion.setFromUnitVectors(MISSILE_FORWARD, direction);
+    const offset = part.offset.clone().applyQuaternion(part.mesh.quaternion);
+    part.mesh.position.set(missile.x + offset.x, missile.altitude + offset.y, missile.y + offset.z);
+  }
+}
+
+function poseExplosion(mesh, effect) {
+  mesh.position.set(effect.x, effect.altitude, effect.y);
+  const grow = Math.min(1, effect.age / 0.3);
+  const shrink = Math.min(1, Math.max(0, (effect.age - 0.3) / 0.3));
+  mesh.scale.setScalar((1 + grow) * (1 - shrink * 0.9));
+  if (mesh.material) mesh.material.opacity = Math.max(0, 0.9 * (1 - effect.age / effect.lifetime));
+}
+
+function targetSnapshot(target) {
+  if (!target) return null;
+  return {
+    x: target.x,
+    y: target.y,
+    altitude: target.altitude ?? 0,
+    width: target.width,
+    depth: target.depth,
+    height: target.height,
+    health: target.health ?? null,
+    active: target.active !== false,
+  };
+}
+
+function missileSnapshot(missile) {
+  return {
+    id: missile.id,
+    x: missile.x,
+    y: missile.y,
+    altitude: missile.altitude,
+    direction: { x: missile.dx, y: missile.dy, altitude: missile.dAltitude },
+    speed: missile.speed,
+    damage: missile.damage,
+    lifetime: missile.lifetime,
+    phase: missile.phase,
+    target: targetSnapshot(missile.target),
+  };
+}
+
+function effectSnapshot(effect) {
+  return {
+    id: effect.id,
+    type: effect.type,
+    missile: effect.missile,
+    cause: effect.cause,
+    x: effect.x,
+    y: effect.y,
+    altitude: effect.altitude,
+    age: effect.age,
+    lifetime: effect.lifetime,
+  };
 }
 
 async function adapterInfo() {
@@ -97,6 +240,8 @@ async function main() {
   }
 
   const input = createInput(note);
+  gameInput = input;
+
   let stage = STAGES[0];
   let stageScene = null;
   let slice = null;
@@ -105,9 +250,11 @@ async function main() {
   let shotMesh = null;
   let lastFacing = null;
   let targetKey = null;
+  const missileMeshes = new Map();
+  const explosionMeshes = new Map();
 
   function aspect() {
-    return canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    return canvas.width / Math.max(1, canvas.height);
   }
 
   function applyFrame() {
@@ -121,6 +268,15 @@ async function main() {
     app.setCamera(camera);
   }
 
+  function clearEffects() {
+    for (const parts of missileMeshes.values()) {
+      for (const part of parts) app.scene.remove(part.mesh);
+    }
+    missileMeshes.clear();
+    for (const mesh of explosionMeshes.values()) app.scene.remove(mesh);
+    explosionMeshes.clear();
+  }
+
   function loadStage(level) {
     stage = STAGES[level - 1];
     if (stageScene) stageScene.dispose();
@@ -128,6 +284,7 @@ async function main() {
       app.scene.remove(shotMesh);
       shotMesh = null;
     }
+    clearEffects();
     stageScene = buildStageScene(stage, GRID, app);
 
     const spawn = stageScene.plan.spawns.find((marker) => marker.kind === "player_spawn");
@@ -212,15 +369,35 @@ async function main() {
       time: slice.time,
       player: { ...slice.player },
       shot: slice.shot ? { ...slice.shot } : null,
+      missiles: slice.missiles.map(missileSnapshot),
+      effects: slice.effects.map(effectSnapshot),
       brickRemoved: slice.brick.removed,
       counters: { ...slice.counters },
       input: input.state(),
     };
   }
 
-  const level = stageLevelFromSearch(window.location.search);
-  loadStage(level);
+  const search = window.location.search;
+  const initialLevel = stageLevelFromSearch(search);
+  loadStage(initialLevel);
+  if (new URLSearchParams(search).has("stage") || new URLSearchParams(search).has("level")) {
+    screens.render({ screen: SCREENS.playing, level: initialLevel, score: 0, lives: 30, enemies: 20 });
+  }
 
+  stageSwitch = (level) => {
+    loadStage(level);
+    flush();
+  };
+
+  window.__vrpaiMissile = {
+    createTarget: (options = {}) => createMissileTarget(options),
+    launch(options = {}) {
+      const missile = launchHomingMissile(slice, options);
+      note("missile-launched", { id: missile.id, x: missile.x, y: missile.y, altitude: missile.altitude });
+      return missileSnapshot(missile);
+    },
+    snapshot: () => slice.missiles.map(missileSnapshot),
+  };
   window.__vrpaiDrive = {
     press: (d) => input.press(d),
     release: (d) => input.release(d),
@@ -247,6 +424,7 @@ async function main() {
         return Promise.reject(new RangeError(`unknown stage: ${levelNumber}`));
       }
       loadStage(levelNumber);
+      screens.render({ screen: SCREENS.playing, level: levelNumber, score: 0, lives: 30, enemies: 20 });
       return app.commit().then(stageSnapshot);
     },
     setViewport(width, height) {
@@ -261,8 +439,18 @@ async function main() {
   const adapter = await adapterInfo();
   const firstFrame = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
 
-  bindKeyboard(input);
-  bindPad(input, document.getElementById("pad"), document.getElementById("fire"));
+  const gameKeyboard = {
+    press: (direction) => {
+      if (isPlaying()) input.press(direction);
+    },
+    release: (direction) => input.release(direction),
+    fire: () => {
+      if (isPlaying()) input.fire();
+    },
+    override: (direction) => input.override(direction),
+  };
+  bindKeyboard(gameKeyboard, window, isPlaying);
+  bindPad(gameKeyboard, document.getElementById("pad"), document.getElementById("fire"));
 
   let committing = false;
   let wantCommit = false;
@@ -283,11 +471,33 @@ async function main() {
       });
   }
 
-  window.addEventListener("resize", () => {
-    if (!stageScene) return;
-    applyFrame();
+  const maxPixelRatio = 2;
+  function applyViewport() {
+    const ratio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+    const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+    const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    renderer.setSize(width, height);
+    if (stageScene) {
+      applyFrame();
+    } else {
+      camera.aspect = width / height;
+    }
     flush();
-  });
+  }
+  let viewportScheduled = false;
+  function scheduleViewport() {
+    if (viewportScheduled) {
+      return;
+    }
+    viewportScheduled = true;
+    requestAnimationFrame(() => {
+      viewportScheduled = false;
+      applyViewport();
+    });
+  }
+  applyViewport();
+  window.addEventListener("resize", scheduleViewport);
+  window.addEventListener("orientationchange", scheduleViewport);
 
   const interactive = { armedAtMs: Math.round(performance.now()), firstFrameCounter: null, firstFrameAtMs: null };
   let lastTick = performance.now();
@@ -299,7 +509,7 @@ async function main() {
       interactive.firstFrameAtMs = Math.round(now);
     }
     let dirty = false;
-    if (dt > 0) {
+    if (dt > 0 && isPlaying()) {
       let events;
       try {
         events = stepSlice(slice, input.action(), dt);
@@ -308,7 +518,16 @@ async function main() {
         events = [];
       }
       for (const event of events) {
-        note(event.type, { x: event.x, y: event.y, direction: event.direction });
+        note(event.type, {
+          id: event.id,
+          x: event.x,
+          y: event.y,
+          altitude: event.altitude,
+          direction: event.direction,
+          damage: event.damage,
+          targetHealth: event.targetHealth,
+          cause: event.cause,
+        });
         if (event.type === "brick-removed" && targetKey) {
           const target = stageScene.bricks.get(targetKey);
           if (target) {
@@ -340,6 +559,45 @@ async function main() {
         shotMesh = null;
         dirty = true;
       }
+      const liveMissiles = new Set();
+      for (const missile of slice.missiles) {
+        liveMissiles.add(missile.id);
+        let missileParts = missileMeshes.get(missile.id);
+        if (!missileParts) {
+          missileParts = makeMissile();
+          missileMeshes.set(missile.id, missileParts);
+          for (const part of missileParts) app.scene.add(part.mesh);
+        }
+        poseMissile(missileParts, missile);
+        dirty = true;
+      }
+      for (const [id, parts] of missileMeshes) {
+        if (!liveMissiles.has(id)) {
+          for (const part of parts) app.scene.remove(part.mesh);
+          missileMeshes.delete(id);
+          dirty = true;
+        }
+      }
+      const liveExplosions = new Set();
+      for (const effect of slice.effects) {
+        if (effect.type !== "missile-explosion") continue;
+        liveExplosions.add(effect.id);
+        let explosionMesh = explosionMeshes.get(effect.id);
+        if (!explosionMesh) {
+          explosionMesh = makeExplosion();
+          explosionMeshes.set(effect.id, explosionMesh);
+          app.scene.add(explosionMesh);
+        }
+        poseExplosion(explosionMesh, effect);
+        dirty = true;
+      }
+      for (const [id, mesh] of explosionMeshes) {
+        if (!liveExplosions.has(id)) {
+          app.scene.remove(mesh);
+          explosionMeshes.delete(id);
+          dirty = true;
+        }
+      }
     }
     if (dirty) flush();
     requestAnimationFrame(tick);
@@ -360,6 +618,7 @@ async function main() {
   Object.defineProperties(report, {
     stage: { enumerable: true, get: stageSnapshot },
     slice: { enumerable: true, get: sliceSnapshot },
+    screens: { enumerable: true, get: () => screens.snapshot() },
     frameNow: {
       enumerable: true,
       get() {
@@ -376,15 +635,18 @@ async function main() {
     "",
     "",
     "",
+    "",
     `input       arrows/WASD drive · Space/Enter fire · touch pad below`,
     `stage api   __vrpaiStage.select(n) · ?stage=n · __vrpaiDrive.run([…])`,
   ];
   function refreshHud() {
     const snap = stageSnapshot();
+    const player = sliceSnapshot();
+    lines[3] = `frame       first presented #${firstFrame}  live #${typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null}`;
     lines[4] = `stage       ${snap.level} ${snap.table}  bounds (${snap.bounds.x}, ${snap.bounds.y}, ${snap.bounds.w}, ${snap.bounds.h})  cell ${snap.grid.cellSize}`;
     lines[5] = `scenery     ${snap.scenery.tiles} tiles · ${snap.scenery.obstacles} obstacles · ${snap.scenery.cover} cover · ${snap.scenery.spawnMarkers} spawn markers`;
     lines[6] = `camera      fov ${snap.camera.fov} · distance ${snap.camera.distance.toFixed(1)} · coverage ${snap.camera.coverage.toFixed(2)} · ${snap.visible.inside ? "bounds inside" : "bounds clipped"}`;
-    lines[3] = `frame       first presented #${firstFrame}  live #${typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null}`;
+    lines[7] = `slice       player (${player.player.x.toFixed(1)}, ${player.player.y.toFixed(1)}) ${player.player.direction}  shots ${player.counters.shotsFired}  missiles ${player.counters.missilesLaunched ?? 0}  bricks ${player.counters.bricksRemoved}`;
     say(lines);
   }
   refreshHud();
@@ -393,5 +655,6 @@ async function main() {
 
 main().catch((err) => {
   Object.assign(report, { state: "error", error: String(err?.stack ?? err) });
-  hud.innerHTML = `<span class="err">${String(err?.stack ?? err)}</span>`;
+  screens.show({ screen: SCREENS.failure, failure: { detail: String(err?.stack ?? err) } });
+  hud.textContent = String(err?.stack ?? err);
 });
