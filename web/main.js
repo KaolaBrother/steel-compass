@@ -445,12 +445,12 @@ async function main() {
       }
       campaign.action({ type: ACTIONS.selectLevel, level: levelNumber });
       reflect();
-      return app.commit().then(stageSnapshot);
+      return settledCommit().then(stageSnapshot);
     },
     setViewport(width, height) {
       renderer.setSize(width, height);
       applyFrame();
-      return app.commit().then(stageSnapshot);
+      return settledCommit().then(stageSnapshot);
     },
   };
 
@@ -479,12 +479,15 @@ async function main() {
 
   let committing = false;
   let wantCommit = false;
+  let commitWaiters = [];
+  let commitSeq = 0;
   function flush() {
     if (committing) {
       wantCommit = true;
       return;
     }
     committing = true;
+    const seq = ++commitSeq;
     app.commit()
       .catch((err) => note("commit-error", { error: String(err?.message ?? err) }))
       .finally(() => {
@@ -493,7 +496,17 @@ async function main() {
           wantCommit = false;
           flush();
         }
+        const ready = commitWaiters.filter((waiter) => waiter.seq < seq);
+        commitWaiters = commitWaiters.filter((waiter) => waiter.seq >= seq);
+        for (const waiter of ready) waiter.resolve();
       });
+  }
+
+  function settledCommit() {
+    return new Promise((resolve) => {
+      commitWaiters.push({ seq: commitSeq, resolve });
+      flush();
+    });
   }
 
   const maxPixelRatio = 2;
