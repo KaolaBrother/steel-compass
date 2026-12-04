@@ -18,6 +18,17 @@ a point swept against the brick rectangle each step; a contact removes the shot
 and sets `brick.removed`, and a shot that leaves `bounds` expires. Each step
 returns its events: `shot-fired`, `brick-hit`, `brick-removed`, `shot-expired`.
 
+## Stage layouts
+
+`stage-layouts.mjs` carries the ten reference stages read from
+`scripts/generators/map_generator.gd`. `STAGES` names each level, its source
+table, the 13x13 grid in `cells[row][column]`, the eagle `base` and every
+`spawns` marker; `GRID` gives the columns, rows, cell size, origin and the
+playable `bounds`; `ELEMENTS` is the element enum. `cellCenter(column, row)`
+returns a cell centre and `elementAt(stage, column, row)` the element there,
+or `null` outside the grid. Cell values are element names, so the sheets stay
+independent of any engine or renderer.
+
 ## Fixtures
 
 `fixtures/*.json` name a starting `slice` and a `script` of timed input
@@ -33,4 +44,5 @@ node slice/replay.mjs slice/fixtures/move-fire-hit.json 30
 
 The suite replays every fixture at 30 and 60 rendered frames per second and
 asserts the same travel distance, the same shot outcome and exactly one brick
-removal.
+removal. It also compares every cell, dimension, base and spawn coordinate of
+each stage with its source table and prints the ten-stage report.
