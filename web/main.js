@@ -3,6 +3,7 @@ import {
   App,
   BoxGeometry,
   CanvasTexture,
+  CylinderGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
@@ -10,10 +11,12 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  SphereGeometry,
+  Vector3,
 } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
-import { createSlice, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
+import { createMissileTarget, createSlice, launchHomingMissile, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
 import { bindKeyboard, bindPad, createInput } from "./input.mjs";
 
 const hud = document.getElementById("hud");
@@ -24,6 +27,7 @@ const SLICE_DIRS = new Set(Object.keys(DIRECTIONS));
 const FACING = Object.fromEntries(
   Object.entries(DIRECTIONS).map(([name, v]) => [name, { x: v.x, z: v.y }]),
 );
+const MISSILE_FORWARD = Object.freeze({ x: 0, y: 1, z: 0 });
 
 function say(lines) {
   hud.textContent = lines.join("\n");
@@ -114,6 +118,95 @@ function makeShot() {
   );
 }
 
+function makeMissile() {
+  const bodyMaterial = new MeshStandardMaterial({ color: 0xb30000, roughness: 0.45, metalness: 0.25 });
+  const headMaterial = new MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.28, metalness: 0.65 });
+  const flameMaterial = new MeshStandardMaterial({ color: 0xff7800, emissive: 0xff3d00, emissiveIntensity: 3, roughness: 0.25 });
+  const parts = [];
+  const add = (geometry, material, x, y, z) => {
+    const mesh = new Mesh(geometry, material);
+    parts.push({ mesh, offset: new Vector3(x, y, z) });
+  };
+  add(new CylinderGeometry(0.15, 0.15, 0.8, 16), bodyMaterial, 0, 0, 0);
+  add(new SphereGeometry(0.15, 16, 8), headMaterial, 0, 0.4, 0);
+  add(new BoxGeometry(0.05, 0.3, 0.3), bodyMaterial, 0.2, -0.3, 0);
+  add(new BoxGeometry(0.05, 0.3, 0.3), bodyMaterial, -0.2, -0.3, 0);
+  add(new BoxGeometry(0.3, 0.3, 0.05), bodyMaterial, 0, -0.3, 0.2);
+  add(new BoxGeometry(0.3, 0.3, 0.05), bodyMaterial, 0, -0.3, -0.2);
+  add(new CylinderGeometry(0.1, 0.1, 0.5, 12), flameMaterial, 0, -0.6, 0);
+  return parts;
+}
+
+function makeExplosion() {
+  return new Mesh(
+    new SphereGeometry(0.5, 18, 10),
+    new MeshStandardMaterial({ color: 0xff5a00, emissive: 0xff2600, emissiveIntensity: 4, transparent: true, opacity: 0.9, roughness: 0.3 }),
+  );
+}
+
+function poseMissile(parts, missile) {
+  const length = Math.hypot(missile.dx, missile.dAltitude, missile.dy);
+  const direction = length > 0
+    ? { x: missile.dx / length, y: missile.dAltitude / length, z: missile.dy / length }
+    : MISSILE_FORWARD;
+  for (const part of parts) {
+    part.mesh.quaternion.setFromUnitVectors(MISSILE_FORWARD, direction);
+    const offset = part.offset.clone().applyQuaternion(part.mesh.quaternion);
+    part.mesh.position.set(missile.x + offset.x, missile.altitude + offset.y, missile.y + offset.z);
+  }
+}
+
+function poseExplosion(mesh, effect) {
+  mesh.position.set(effect.x, effect.altitude, effect.y);
+  const grow = Math.min(1, effect.age / 0.3);
+  const shrink = Math.min(1, Math.max(0, (effect.age - 0.3) / 0.3));
+  mesh.scale.setScalar((1 + grow) * (1 - shrink * 0.9));
+  if (mesh.material) mesh.material.opacity = Math.max(0, 0.9 * (1 - effect.age / effect.lifetime));
+}
+
+function targetSnapshot(target) {
+  if (!target) return null;
+  return {
+    x: target.x,
+    y: target.y,
+    altitude: target.altitude ?? 0,
+    width: target.width,
+    depth: target.depth,
+    height: target.height,
+    health: target.health ?? null,
+    active: target.active !== false,
+  };
+}
+
+function missileSnapshot(missile) {
+  return {
+    id: missile.id,
+    x: missile.x,
+    y: missile.y,
+    altitude: missile.altitude,
+    direction: { x: missile.dx, y: missile.dy, altitude: missile.dAltitude },
+    speed: missile.speed,
+    damage: missile.damage,
+    lifetime: missile.lifetime,
+    phase: missile.phase,
+    target: targetSnapshot(missile.target),
+  };
+}
+
+function effectSnapshot(effect) {
+  return {
+    id: effect.id,
+    type: effect.type,
+    missile: effect.missile,
+    cause: effect.cause,
+    x: effect.x,
+    y: effect.y,
+    altitude: effect.altitude,
+    age: effect.age,
+    lifetime: effect.lifetime,
+  };
+}
+
 async function adapterInfo() {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter) return { available: false };
@@ -181,11 +274,22 @@ async function main() {
       time: slice.time,
       player: { ...slice.player },
       shot: slice.shot ? { ...slice.shot } : null,
+      missiles: slice.missiles.map(missileSnapshot),
+      effects: slice.effects.map(effectSnapshot),
       brickRemoved: slice.brick.removed,
       counters: { ...slice.counters },
       input: input.state(),
     };
   }
+  window.__vrpaiMissile = {
+    createTarget: (options = {}) => createMissileTarget(options),
+    launch(options = {}) {
+      const missile = launchHomingMissile(slice, options);
+      note("missile-launched", { id: missile.id, x: missile.x, y: missile.y, altitude: missile.altitude });
+      return missileSnapshot(missile);
+    },
+    snapshot: () => slice.missiles.map(missileSnapshot),
+  };
   window.__vrpaiDrive = {
     press: (d) => input.press(d),
     release: (d) => input.release(d),
@@ -231,6 +335,8 @@ async function main() {
   }
 
   let shotMesh = null;
+  const missileMeshes = new Map();
+  const explosionMeshes = new Map();
   let lastFacing = null;
   const interactive = { armedAtMs: Math.round(performance.now()), firstFrameCounter: null, firstFrameAtMs: null };
   let lastTick = performance.now();
@@ -251,7 +357,16 @@ async function main() {
         events = [];
       }
       for (const event of events) {
-        note(event.type, { x: event.x, y: event.y, direction: event.direction });
+        note(event.type, {
+          id: event.id,
+          x: event.x,
+          y: event.y,
+          altitude: event.altitude,
+          direction: event.direction,
+          damage: event.damage,
+          targetHealth: event.targetHealth,
+          cause: event.cause,
+        });
         if (event.type === "brick-removed" && brickTarget.parent) {
           app.scene.remove(brickTarget);
           dirty = true;
@@ -279,6 +394,45 @@ async function main() {
         app.scene.remove(shotMesh);
         shotMesh = null;
         dirty = true;
+      }
+      const liveMissiles = new Set();
+      for (const missile of slice.missiles) {
+        liveMissiles.add(missile.id);
+        let missileParts = missileMeshes.get(missile.id);
+        if (!missileParts) {
+          missileParts = makeMissile();
+          missileMeshes.set(missile.id, missileParts);
+          for (const part of missileParts) app.scene.add(part.mesh);
+        }
+        poseMissile(missileParts, missile);
+        dirty = true;
+      }
+      for (const [id, parts] of missileMeshes) {
+        if (!liveMissiles.has(id)) {
+          for (const part of parts) app.scene.remove(part.mesh);
+          missileMeshes.delete(id);
+          dirty = true;
+        }
+      }
+      const liveExplosions = new Set();
+      for (const effect of slice.effects) {
+        if (effect.type !== "missile-explosion") continue;
+        liveExplosions.add(effect.id);
+        let explosionMesh = explosionMeshes.get(effect.id);
+        if (!explosionMesh) {
+          explosionMesh = makeExplosion();
+          explosionMeshes.set(effect.id, explosionMesh);
+          app.scene.add(explosionMesh);
+        }
+        poseExplosion(explosionMesh, effect);
+        dirty = true;
+      }
+      for (const [id, mesh] of explosionMeshes) {
+        if (!liveExplosions.has(id)) {
+          app.scene.remove(mesh);
+          explosionMeshes.delete(id);
+          dirty = true;
+        }
       }
     }
     if (dirty) flush();
@@ -320,7 +474,7 @@ async function main() {
   say(lines);
   setInterval(() => {
     lines[4] = `frame       first presented #${firstFrame}  live #${typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null}`;
-    lines[5] = `slice       player (${slice.player.x.toFixed(1)}, ${slice.player.y.toFixed(1)}) ${slice.player.direction}  shots ${slice.counters.shotsFired}  bricks ${slice.counters.bricksRemoved}  brick ${slice.brick.removed ? "removed" : "standing"}`;
+    lines[5] = `slice       player (${slice.player.x.toFixed(1)}, ${slice.player.y.toFixed(1)}) ${slice.player.direction}  shots ${slice.counters.shotsFired}  missiles ${slice.counters.missilesLaunched}  bricks ${slice.counters.bricksRemoved}  brick ${slice.brick.removed ? "removed" : "standing"}`;
     say(lines);
   }, 250);
 }
