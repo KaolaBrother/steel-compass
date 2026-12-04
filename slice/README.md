@@ -70,6 +70,42 @@ health and removes the flight object immediately, matching the Godot
 the Godot explosion timer; `missile-homing`, `missile-launched` and
 `missile-target-lost` mark the flight transitions.
 
+## Regular enemies
+
+`ENEMY_VARIANTS` carries the four regular-tank constants read from
+`tank_generator.gd` meta — BASIC 3.0/1/1/1.0, FAST 7.0/1/1/0.8, POWER
+4.0/2/2/1.2 and ARMOR 2.5/3/1/1.5 as speed/health/damage/fire-rate — and
+`ENEMY_AI` the shared `enemy_tank.gd` clocks: think interval 1.5 s, direction
+change 3.0 s, aim dot 0.9, steer and collision-shot chance 0.3, bullet speed
+15, bullet lifetime 5 s and a 2.0 s destroy explosion. `spawnEnemy(slice,
+{variant, x, y, direction, ...})` registers one tank on `slice.enemies`, and
+`createSlice({enemies: [...]})` does the same at build time. A spec direction
+is a cardinal name or a vector; omitted, the spawn consumes one draw from the
+slice's enemy stream — `options.enemySeed` seeds a deterministic mulberry32
+stream and `options.rng` overrides it outright. BOSS (`boss_tank.gd`) and
+wave spawning stay outside this slice.
+
+Each step an unfrozen enemy follows the Godot order: fire cooldown ticks,
+then `think` at every 1.5 s boundary — the player is the only reachable
+target because the Godot `eagles` group is empty in the shipped maps — and an
+aligned target (dot > 0.9) fires an aimed shot while a misaligned one steers
+to `to_target` with probability 0.3; then a 3.0 s boundary picks a random
+cardinal; then the tank drives at its variant speed along `current_direction`
+swept against the same wall face + tank half-extent rule as the player plus
+other tanks, and a contact picks a new random cardinal and fires with
+probability 0.3 when the cannon is ready. `freezeEnemy(slice, enemy, seconds)`
+replays `freeze(duration)` — no move, think or cooldown tick until the timer
+ends.
+
+Enemy shots sweep the stage cells and boundary like the player's, damage
+destructible walls by the variant damage (POWER one-shots a brick), hit the
+player through `player-hit`, annihilate the player shot in flight through
+`shot-collided`, and pass through enemy tanks. `enemy.takeDamage(amount)`
+owns per-hit health; a zeroed tank is reaped the same step into
+`enemy-destroyed` plus an `enemy-explosion` effect that emits
+`enemy-cleanup` after 2.0 s. `counters` gains `enemiesSpawned`,
+`enemyShotsFired` and `enemiesDestroyed`.
+
 ## Stage layouts
 
 `stage-layouts.mjs` carries the ten reference stages read from
