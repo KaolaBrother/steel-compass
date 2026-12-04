@@ -29,6 +29,16 @@ returns a cell centre and `elementAt(stage, column, row)` the element there,
 or `null` outside the grid. Cell values are element names, so the sheets stay
 independent of any engine or renderer.
 
+## Bomber pass
+
+`bomber-pass.mjs` reproduces `scripts/bomber.gd` and `scripts/bomb.gd` from a
+supplied map extent (`{minX, maxX, minZ, maxZ}`, `{min_x, max_x, min_z, max_z}`,
+or `{x, y, w, h}`) and target list, with no engine or DOM imports.
+`createBomberPass(options)` initializes a pass from one of four sides (or a
+custom start pose), `stepBomberPass(pass, dt, targets)` advances bomber flight,
+0.2 s drop cadence, 2.0 s drifting bomb falls, 3.0-radius damage-2 blasts and
+1.0 s explosion cleanup, and `isBomberPassComplete(pass)` reports full despawn.
+
 ## Fixtures
 
 `fixtures/*.json` name a starting `slice` and a `script` of timed input
