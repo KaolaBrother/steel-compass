@@ -11,9 +11,17 @@ import {
 import { SCENERY, colorHex, colorValue, planStage } from "./stage-plan.mjs";
 
 const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+const HIDDEN_MATRIX = Object.freeze([
+  0, 0, 0, 0,
+  0, 0, 0, 0,
+  0, 0, 0, 0,
+  0, -100, 0, 1,
+]);
 const textures = new Map();
 const materials = new Map();
 const geometries = new Map();
+const shells = new WeakMap();
 
 function canvasTexture(name, draw) {
   if (textures.has(name)) return textures.get(name);
@@ -229,45 +237,105 @@ function treeInstances(tiles) {
 function instanced(name, instances, geometry, materialOf) {
   const mesh = new InstancedMesh(geometry, materialOf(), instances.length);
   mesh.name = name;
+  const matrix = new Matrix4();
   for (let index = 0; index < instances.length; index += 1) {
     const instance = instances[index];
-    mesh.setMatrixAt(index, new Matrix4().compose(instance.position, IDENTITY, instance.scale));
+    mesh.setMatrixAt(index, matrix.compose(instance.position, IDENTITY, instance.scale ?? UNIT_SCALE));
   }
   mesh.computeBoundingSphere();
   return mesh;
 }
 
+function getShell(app, plan) {
+  let shell = shells.get(app.scene);
+  if (!shell) {
+    const objects = [];
+    const ground = new Mesh(
+      boxGeometry(SCENERY.ground.width, SCENERY.ground.thickness, SCENERY.ground.depth),
+      material("ground", () => new MeshStandardMaterial({ color: 0xffffff, map: groundTexture(), roughness: 1 })),
+    );
+    ground.name = "ground";
+    ground.position.set(0, SCENERY.ground.y, 0);
+    app.scene.add(ground);
+    objects.push(ground);
+
+    const horizontal = [];
+    const vertical = [];
+    for (const wall of plan.boundary) {
+      const entry = { position: { x: wall.x, y: wall.height / 2, z: wall.z }, scale: UNIT_SCALE };
+      if (wall.width >= wall.depth) horizontal.push({ wall, entry });
+      else vertical.push({ wall, entry });
+    }
+    if (horizontal.length > 0) {
+      const sample = horizontal[0].wall;
+      const mesh = instanced(
+        "boundary:horizontal",
+        horizontal.map((item) => item.entry),
+        boxGeometry(sample.width, sample.height, sample.depth),
+        steelMaterial,
+      );
+      app.scene.add(mesh);
+      objects.push(mesh);
+    }
+    if (vertical.length > 0) {
+      const sample = vertical[0].wall;
+      const mesh = instanced(
+        "boundary:vertical",
+        vertical.map((item) => item.entry),
+        boxGeometry(sample.width, sample.height, sample.depth),
+        steelMaterial,
+      );
+      app.scene.add(mesh);
+      objects.push(mesh);
+    }
+    shell = { objects };
+    shells.set(app.scene, shell);
+  }
+  for (const object of shell.objects) {
+    if (!object.visible) object.visible = true;
+  }
+  return shell;
+}
+
 export function buildStageScene(stage, grid, app) {
   const plan = planStage(stage, grid);
-  const objects = [];
+  const shell = getShell(app, plan);
+  const stageObjects = [];
   const cells = new Map();
+  const dirtyInstances = new Set();
   const add = (object) => {
     app.scene.add(object);
-    objects.push(object);
+    stageObjects.push(object);
     return object;
   };
 
-  const ground = new Mesh(
-    boxGeometry(SCENERY.ground.width, SCENERY.ground.thickness, SCENERY.ground.depth),
-    material("ground", () => new MeshStandardMaterial({ color: 0xffffff, map: groundTexture(), roughness: 1 })),
-  );
-  ground.name = "ground";
-  ground.position.set(0, SCENERY.ground.y, 0);
-  add(ground);
-
-  for (const wall of plan.boundary) {
-    const mesh = new Mesh(boxGeometry(wall.width, wall.height, wall.depth), steelMaterial());
-    mesh.name = wall.name;
-    mesh.position.set(wall.x, wall.height / 2, wall.z);
-    add(mesh);
-  }
-
+  const brickTiles = [];
+  const steelTiles = [];
+  const waterTiles = [];
   const treeTiles = [];
+  const treePlates = [];
+
   for (const tile of plan.tiles) {
+    if (tile.kind === "brick") {
+      brickTiles.push(tile);
+      continue;
+    }
+    if (tile.kind === "steel") {
+      steelTiles.push(tile);
+      continue;
+    }
+    if (tile.kind === "water") {
+      waterTiles.push(tile);
+      continue;
+    }
     if (tile.kind === "trees") {
       treeTiles.push(tile);
-      for (const [index, part] of tile.parts.entries()) {
-        add(partMesh(tile, part, index));
+      for (const part of tile.parts) {
+        treePlates.push({
+          position: { x: tile.x + part.x, y: part.y, z: tile.z + part.z },
+          scale: UNIT_SCALE,
+          part,
+        });
       }
       continue;
     }
@@ -276,6 +344,67 @@ export function buildStageScene(stage, grid, app) {
       tileObjects.push(add(partMesh(tile, part, index)));
     }
     cells.set(`${tile.column},${tile.row}`, { tile, objects: tileObjects });
+  }
+
+  if (brickTiles.length > 0) {
+    const sample = brickTiles[0].parts[0];
+    const brickMesh = add(instanced(
+      "bricks:tiles",
+      brickTiles.map((tile) => ({
+        position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
+        scale: UNIT_SCALE,
+      })),
+      partGeometry(sample),
+      brickMaterial,
+    ));
+    for (let index = 0; index < brickTiles.length; index += 1) {
+      const tile = brickTiles[index];
+      cells.set(`${tile.column},${tile.row}`, { tile, instanceMesh: brickMesh, instanceIndex: index });
+    }
+  }
+
+  if (steelTiles.length > 0) {
+    const sample = steelTiles[0].parts[0];
+    const steelMesh = add(instanced(
+      "steel:tiles",
+      steelTiles.map((tile) => ({
+        position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
+        scale: UNIT_SCALE,
+      })),
+      partGeometry(sample),
+      steelMaterial,
+    ));
+    for (let index = 0; index < steelTiles.length; index += 1) {
+      const tile = steelTiles[index];
+      cells.set(`${tile.column},${tile.row}`, { tile, instanceMesh: steelMesh, instanceIndex: index });
+    }
+  }
+
+  if (waterTiles.length > 0) {
+    const sample = waterTiles[0].parts[0];
+    const waterMesh = add(instanced(
+      "water:tiles",
+      waterTiles.map((tile) => ({
+        position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
+        scale: UNIT_SCALE,
+      })),
+      partGeometry(sample),
+      waterMaterial,
+    ));
+    for (let index = 0; index < waterTiles.length; index += 1) {
+      const tile = waterTiles[index];
+      cells.set(`${tile.column},${tile.row}`, { tile, instanceMesh: waterMesh, instanceIndex: index });
+    }
+  }
+
+  if (treePlates.length > 0) {
+    const sample = treePlates[0].part;
+    add(instanced(
+      "trees:plates",
+      treePlates,
+      partGeometry(sample),
+      () => plainMaterial(`part:${colorHex(sample.color)}`, sample.color, { roughness: sample.roughness ?? 0.85 }),
+    ));
   }
 
   if (treeTiles.length > 0) {
@@ -295,24 +424,41 @@ export function buildStageScene(stage, grid, app) {
   }
 
   const markerY = SCENERY.ground.y + SCENERY.ground.thickness / 2 + SCENERY.spawnMarker.lift;
+  const spawnsByKind = new Map();
   for (const spawn of plan.spawns) {
-    const marker = new Mesh(
-      cylinderGeometry(SCENERY.spawnMarker.radius, SCENERY.spawnMarker.radius, SCENERY.spawnMarker.height),
-      plainMaterial(`spawn:${spawn.kind}`, spawn.marker.color, {
-        emissive: colorValue(spawn.marker.color),
+    let group = spawnsByKind.get(spawn.kind);
+    if (!group) {
+      group = { color: spawn.marker.color, instances: [] };
+      spawnsByKind.set(spawn.kind, group);
+    }
+    group.instances.push({ position: { x: spawn.x, y: markerY, z: spawn.z }, scale: UNIT_SCALE });
+  }
+  const markerGeometry = cylinderGeometry(
+    SCENERY.spawnMarker.radius,
+    SCENERY.spawnMarker.radius,
+    SCENERY.spawnMarker.height,
+  );
+  for (const [kind, group] of spawnsByKind) {
+    add(instanced(
+      `spawn:${kind}`,
+      group.instances,
+      markerGeometry,
+      () => plainMaterial(`spawn:${kind}`, group.color, {
+        emissive: colorValue(group.color),
         roughness: 0.6,
       }),
-    );
-    marker.name = `spawn:${spawn.kind}:${spawn.column}:${spawn.row}`;
-    marker.position.set(spawn.x, markerY, spawn.z);
-    add(marker);
+    ));
   }
+
+  const objects = [...shell.objects, ...stageObjects];
 
   return {
     plan,
     objects,
     cells,
     remove(object) {
+      const stageIndex = stageObjects.indexOf(object);
+      if (stageIndex >= 0) stageObjects.splice(stageIndex, 1);
       const index = objects.indexOf(object);
       if (index >= 0) objects.splice(index, 1);
       app.scene.remove(object);
@@ -320,17 +466,39 @@ export function buildStageScene(stage, grid, app) {
     removeCell(key) {
       const entry = cells.get(key);
       if (!entry) return false;
-      for (const object of entry.objects) {
-        const index = objects.indexOf(object);
-        if (index >= 0) objects.splice(index, 1);
-        app.scene.remove(object);
+      if (entry.instanceMesh) {
+        entry.instanceMesh.setMatrixAt(entry.instanceIndex, HIDDEN_MATRIX);
+        dirtyInstances.add(entry.instanceMesh);
+      } else if (entry.objects) {
+        for (const object of entry.objects) {
+          const stageIndex = stageObjects.indexOf(object);
+          if (stageIndex >= 0) stageObjects.splice(stageIndex, 1);
+          const index = objects.indexOf(object);
+          if (index >= 0) objects.splice(index, 1);
+          app.scene.remove(object);
+        }
       }
       cells.delete(key);
       return true;
     },
+    async flushInstances() {
+      if (dirtyInstances.size === 0) return;
+      for (const mesh of [...dirtyInstances]) {
+        if (mesh._serverId === null) continue;
+        dirtyInstances.delete(mesh);
+        await app.transport.query("PUT", `/api/v1/entities/${mesh._serverId}/instances`, {
+          matrices: mesh._getMatrices(),
+        });
+      }
+    },
     dispose() {
-      for (const object of objects.splice(0)) app.scene.remove(object);
+      for (const object of stageObjects.splice(0)) app.scene.remove(object);
+      for (const object of shell.objects) {
+        if (object.visible) object.visible = false;
+      }
+      objects.length = 0;
       cells.clear();
+      dirtyInstances.clear();
     },
   };
 }

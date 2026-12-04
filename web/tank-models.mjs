@@ -69,6 +69,43 @@ const SMOKE_DEFS = {
   black: { puffs: 7, color: 0x1a1a1a, opacity: 0.7, rise: 1.3, speed: 0.55, baseSize: 0.18, grow: 0.07, position: [0, 0.9, -0.3] },
 };
 
+const TANK_GEOMETRIES = {
+  chassis: null,
+  track: null,
+  turretBase: null,
+  barrel: null,
+  smoke: new Map(),
+};
+
+function tankChassisGeometry() {
+  if (!TANK_GEOMETRIES.chassis) TANK_GEOMETRIES.chassis = new BoxGeometry(1.8, 0.8, 2.0);
+  return TANK_GEOMETRIES.chassis;
+}
+
+function tankTrackGeometry() {
+  if (!TANK_GEOMETRIES.track) TANK_GEOMETRIES.track = new BoxGeometry(0.4, 0.4, 2.2);
+  return TANK_GEOMETRIES.track;
+}
+
+function tankTurretBaseGeometry() {
+  if (!TANK_GEOMETRIES.turretBase) TANK_GEOMETRIES.turretBase = new CylinderGeometry(0.7, 0.7, 0.5, 8);
+  return TANK_GEOMETRIES.turretBase;
+}
+
+function tankBarrelGeometry() {
+  if (!TANK_GEOMETRIES.barrel) TANK_GEOMETRIES.barrel = new CylinderGeometry(0.2, 0.2, 1.5, 8);
+  return TANK_GEOMETRIES.barrel;
+}
+
+function smokePuffGeometry(size) {
+  let geometry = TANK_GEOMETRIES.smoke.get(size);
+  if (!geometry) {
+    geometry = new SphereGeometry(size, 12);
+    TANK_GEOMETRIES.smoke.set(size, geometry);
+  }
+  return geometry;
+}
+
 function makeSmoke(kind, tag) {
   const def = SMOKE_DEFS[kind];
   const group = new Group();
@@ -84,7 +121,7 @@ function makeSmoke(kind, tag) {
       roughness: 1,
       metalness: 0,
     });
-    const puff = new Mesh(new SphereGeometry(size, 12), material);
+    const puff = new Mesh(smokePuffGeometry(size), material);
     puff.name = `SmokePuff_${kind}_${tag}_${i}`;
     puff.position.set(Math.sin(i * 2.4) * 0.14, i * 0.16, Math.cos(i * 2.4) * 0.12);
     group.add(puff);
@@ -154,11 +191,11 @@ export function createTankModel(kind) {
   model.name = `Model_${tag}`;
   root.add(model);
 
-  const chassis = new Mesh(new BoxGeometry(1.8, 0.8, 2.0), chassisMaterial);
+  const chassis = new Mesh(tankChassisGeometry(), chassisMaterial);
   chassis.name = `Chassis_${tag}`;
   model.add(chassis);
 
-  const trackGeometry = new BoxGeometry(0.4, 0.4, 2.2);
+  const trackGeometry = tankTrackGeometry();
   const leftTrack = new Mesh(trackGeometry, trackMaterial);
   leftTrack.name = `LeftTrack_${tag}`;
   leftTrack.position.set(-0.8, -0.3, 0);
@@ -172,9 +209,9 @@ export function createTankModel(kind) {
   turret.position.set(0, 0.6, 0);
   model.add(turret);
 
-  const turretBase = new Mesh(new CylinderGeometry(0.7, 0.7, 0.5, 8), turretMaterial);
+  const turretBase = new Mesh(tankTurretBaseGeometry(), turretMaterial);
   turretBase.name = `TurretBase_${tag}`;
-  const barrel = new Mesh(new CylinderGeometry(0.2, 0.2, 1.5, 8), turretMaterial);
+  const barrel = new Mesh(tankBarrelGeometry(), turretMaterial);
   barrel.name = `Barrel_${tag}`;
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0, -0.8);
@@ -198,11 +235,44 @@ export function createTankModel(kind) {
   let hueOffset = 0;
   let hueClock = 0;
   let cycling = isBoss;
+  let lastChassisColor = chassisMaterial.color;
+  let lastTurretColor = turretMaterial.color;
+  let lastTrackColor = trackMaterial.color;
+  let lastEmissive = isBoss ? chassisMaterial.emissive : null;
+  let lastHealth = null;
+  let lastMaxHealth = null;
+
+  function setColors(chassisHex, turretHex, trackHex) {
+    let changed = false;
+    if (lastChassisColor !== chassisHex) {
+      chassisMaterial.color = chassisHex;
+      lastChassisColor = chassisHex;
+      changed = true;
+    }
+    if (lastTurretColor !== turretHex) {
+      turretMaterial.color = turretHex;
+      lastTurretColor = turretHex;
+      changed = true;
+    }
+    if (lastTrackColor !== trackHex) {
+      trackMaterial.color = trackHex;
+      lastTrackColor = trackHex;
+      changed = true;
+    }
+    return changed;
+  }
+
+  function removeSubtree(parent, node) {
+    for (const child of [...node.children]) {
+      removeSubtree(node, child);
+    }
+    parent.remove(node);
+  }
 
   function setSmoke(nextKind) {
-    if (smokeKind === nextKind) return;
+    if (smokeKind === nextKind) return false;
     if (smoke) {
-      root.remove(smoke);
+      removeSubtree(root, smoke);
       smoke = null;
       smokeKind = null;
     }
@@ -211,47 +281,50 @@ export function createTankModel(kind) {
       smokeKind = nextKind;
       root.add(smoke);
     }
+    return true;
   }
 
   function applyBaseColors() {
-    chassisMaterial.color = hexOf(baseRgb);
-    turretMaterial.color = hexOf(darkened(baseRgb, 0.2));
-    trackMaterial.color = hexOf(TRACK_RGB);
+    return setColors(hexOf(baseRgb), hexOf(darkened(baseRgb, 0.2)), hexOf(TRACK_RGB));
   }
 
   function applyDamageColors(ratio) {
     const hex = hexOf(damageColor(ratio));
-    chassisMaterial.color = hex;
-    turretMaterial.color = hex;
-    trackMaterial.color = hex;
+    return setColors(hex, hex, hex);
   }
 
   function applyBossHue(offset) {
     const rgb = hsv(offset, BOSS_HUE_SATURATION, BOSS_HUE_VALUE);
     const hex = hexOf(rgb);
-    chassisMaterial.color = hex;
-    turretMaterial.color = hex;
-    trackMaterial.color = hex;
+    let changed = setColors(hex, hex, hex);
     const emission = hexOf(lightened(rgb, 0.5));
-    chassisMaterial.emissive = emission;
-    turretMaterial.emissive = emission;
+    if (lastEmissive !== emission) {
+      chassisMaterial.emissive = emission;
+      turretMaterial.emissive = emission;
+      lastEmissive = emission;
+      changed = true;
+    }
+    return changed;
   }
 
   function setDamage(health, maxHealth = 3) {
+    if (health === lastHealth && maxHealth === lastMaxHealth) return false;
+    lastHealth = health;
+    lastMaxHealth = maxHealth;
     if (kind === "player") {
-      if (health <= 1) setSmoke("black");
-      else if (health === 2) setSmoke("blue");
-      else setSmoke(null);
-      return;
+      if (health <= 1) return setSmoke("black");
+      if (health === 2) return setSmoke("blue");
+      return setSmoke(null);
     }
     const ratio = Math.max(0, Math.min(1, 1 - health / Math.max(1, maxHealth)));
     if (ratio <= 0) {
-      applyBaseColors();
-      setSmoke(null);
-      return;
+      const colorChanged = applyBaseColors();
+      const smokeChanged = setSmoke(null);
+      return colorChanged || smokeChanged;
     }
-    applyDamageColors(ratio);
-    if (ratio > 0.5) setSmoke("damaged");
+    const colorChanged = applyDamageColors(ratio);
+    const smokeChanged = ratio > 0.5 ? setSmoke("damaged") : false;
+    return colorChanged || smokeChanged;
   }
 
   function setBossHueOffset(offset) {
@@ -265,20 +338,25 @@ export function createTankModel(kind) {
   }
 
   function update(dt) {
-    if (!Number.isFinite(dt) || dt <= 0) return;
-    if (smoke) updateSmoke(smoke, dt);
-    if (!isBoss || !cycling) return;
+    if (!Number.isFinite(dt) || dt <= 0) return false;
+    let changed = false;
+    if (smoke) {
+      updateSmoke(smoke, dt);
+      changed = true;
+    }
+    if (!isBoss || !cycling) return changed;
     hueClock += dt;
     while (hueClock >= BOSS_HUE_INTERVAL) {
       hueClock -= BOSS_HUE_INTERVAL;
       hueOffset += BOSS_HUE_STEP;
       if (hueOffset > 1) hueOffset = 0;
-      applyBossHue(hueOffset);
+      if (applyBossHue(hueOffset)) changed = true;
     }
+    return changed;
   }
 
   function dispose() {
-    if (root.parent) root.parent.remove(root);
+    if (root.parent) removeSubtree(root.parent, root);
   }
 
   return {

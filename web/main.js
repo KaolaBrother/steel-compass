@@ -58,6 +58,20 @@ function say(lines) {
   hud.textContent = lines.join("\n");
 }
 
+function setSubtreeVisible(node, visible) {
+  let changed = false;
+  if (node._type !== "Group" && node.visible !== visible) {
+    node.visible = visible;
+    changed = true;
+  }
+  if (node.children) {
+    for (const child of node.children) {
+      if (setSubtreeVisible(child, visible)) changed = true;
+    }
+  }
+  return changed;
+}
+
 function makePlayer() {
   const tank = createTankModel("player");
   return tank.root;
@@ -65,35 +79,59 @@ function makePlayer() {
 
 
 
+const sharedGeometries = new Map();
+const sharedMaterials = new Map();
+const scratchOffset = new Vector3();
+
+function cachedGeometry(key, create) {
+  let geometry = sharedGeometries.get(key);
+  if (!geometry) {
+    geometry = create();
+    sharedGeometries.set(key, geometry);
+  }
+  return geometry;
+}
+
+function cachedMaterial(key, create) {
+  let material = sharedMaterials.get(key);
+  if (!material) {
+    material = create();
+    sharedMaterials.set(key, material);
+  }
+  return material;
+}
+
 function makeShot() {
   return new Mesh(
-    new BoxGeometry(0.35, 0.35, 0.35),
-    new MeshStandardMaterial({ color: 0xffc845, emissive: 0x6b4a00, roughness: 0.4 }),
+    cachedGeometry("shot:box", () => new BoxGeometry(0.35, 0.35, 0.35)),
+    cachedMaterial("shot:mat", () => new MeshStandardMaterial({ color: 0xffc845, emissive: 0x6b4a00, roughness: 0.4 })),
   );
 }
 
 function makeMissile() {
-  const bodyMaterial = new MeshStandardMaterial({ color: 0xb30000, roughness: 0.45, metalness: 0.25 });
-  const headMaterial = new MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.28, metalness: 0.65 });
-  const flameMaterial = new MeshStandardMaterial({ color: 0xff7800, emissive: 0xff3d00, emissiveIntensity: 3, roughness: 0.25 });
+  const bodyMaterial = cachedMaterial("missile:body", () => new MeshStandardMaterial({ color: 0xb30000, roughness: 0.45, metalness: 0.25 }));
+  const headMaterial = cachedMaterial("missile:head", () => new MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.28, metalness: 0.65 }));
+  const flameMaterial = cachedMaterial("missile:flame", () => new MeshStandardMaterial({ color: 0xff7800, emissive: 0xff3d00, emissiveIntensity: 3, roughness: 0.25 }));
+  const finX = cachedGeometry("missile:finX", () => new BoxGeometry(0.05, 0.3, 0.3));
+  const finZ = cachedGeometry("missile:finZ", () => new BoxGeometry(0.3, 0.3, 0.05));
   const parts = [];
   const add = (geometry, material, x, y, z) => {
     const mesh = new Mesh(geometry, material);
     parts.push({ mesh, offset: new Vector3(x, y, z) });
   };
-  add(new CylinderGeometry(0.15, 0.15, 0.8, 16), bodyMaterial, 0, 0, 0);
-  add(new SphereGeometry(0.15, 16, 8), headMaterial, 0, 0.4, 0);
-  add(new BoxGeometry(0.05, 0.3, 0.3), bodyMaterial, 0.2, -0.3, 0);
-  add(new BoxGeometry(0.05, 0.3, 0.3), bodyMaterial, -0.2, -0.3, 0);
-  add(new BoxGeometry(0.3, 0.3, 0.05), bodyMaterial, 0, -0.3, 0.2);
-  add(new BoxGeometry(0.3, 0.3, 0.05), bodyMaterial, 0, -0.3, -0.2);
-  add(new CylinderGeometry(0.1, 0.1, 0.5, 12), flameMaterial, 0, -0.6, 0);
+  add(cachedGeometry("missile:cyl", () => new CylinderGeometry(0.15, 0.15, 0.8, 16)), bodyMaterial, 0, 0, 0);
+  add(cachedGeometry("missile:head", () => new SphereGeometry(0.15, 16, 8)), headMaterial, 0, 0.4, 0);
+  add(finX, bodyMaterial, 0.2, -0.3, 0);
+  add(finX, bodyMaterial, -0.2, -0.3, 0);
+  add(finZ, bodyMaterial, 0, -0.3, 0.2);
+  add(finZ, bodyMaterial, 0, -0.3, -0.2);
+  add(cachedGeometry("missile:flame", () => new CylinderGeometry(0.1, 0.1, 0.5, 12)), flameMaterial, 0, -0.6, 0);
   return parts;
 }
 
 function makeBonusSymbol(type, shellMaterial) {
   const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
-  const material = new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2, roughness: 0.3 });
+  const material = cachedMaterial(`bonus:sym:${type}`, () => new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2, roughness: 0.3 }));
   const group = new Group();
   const add = (geometry, x = 0, y = 0, z = 0, rz = 0, mat = material) => {
     const mesh = new Mesh(geometry, mat);
@@ -103,38 +141,48 @@ function makeBonusSymbol(type, shellMaterial) {
   };
   switch (type) {
     case "invincibility":
-      add(new SphereGeometry(0.3, 16, 12));
-      add(new SphereGeometry(0.25, 16, 12), 0, 0, -0.1, 0, shellMaterial);
+      add(cachedGeometry("bonus:inv:outer", () => new SphereGeometry(0.3, 16, 12)));
+      add(cachedGeometry("bonus:inv:inner", () => new SphereGeometry(0.25, 16, 12)), 0, 0, -0.1, 0, shellMaterial);
       break;
-    case "eagle-shield":
-      add(new BoxGeometry(0.5, 0.1, 0.1), 0, -0.2, 0);
-      add(new BoxGeometry(0.3, 0.4, 0.1), -0.2, 0, 0, Math.PI / 6);
-      add(new BoxGeometry(0.3, 0.4, 0.1), 0.2, 0, 0, -Math.PI / 6);
+    case "eagle-shield": {
+      const wing = cachedGeometry("bonus:shield:wing", () => new BoxGeometry(0.3, 0.4, 0.1));
+      add(cachedGeometry("bonus:shield:base", () => new BoxGeometry(0.5, 0.1, 0.1)), 0, -0.2, 0);
+      add(wing, -0.2, 0, 0, Math.PI / 6);
+      add(wing, 0.2, 0, 0, -Math.PI / 6);
       break;
-    case "missile-strike":
-      add(new CylinderGeometry(0.1, 0.1, 0.5, 12));
-      add(new SphereGeometry(0.1, 12, 8), 0, 0.25, 0);
-      add(new BoxGeometry(0.2, 0.1, 0.05), 0.1, -0.15, 0);
-      add(new BoxGeometry(0.2, 0.1, 0.05), -0.1, -0.15, 0);
+    }
+    case "missile-strike": {
+      const fin = cachedGeometry("bonus:strike:fin", () => new BoxGeometry(0.2, 0.1, 0.05));
+      add(cachedGeometry("bonus:strike:body", () => new CylinderGeometry(0.1, 0.1, 0.5, 12)));
+      add(cachedGeometry("bonus:strike:head", () => new SphereGeometry(0.1, 12, 8)), 0, 0.25, 0);
+      add(fin, 0.1, -0.15, 0);
+      add(fin, -0.1, -0.15, 0);
       break;
-    case "freeze-enemies":
-      add(new SphereGeometry(0.05, 10, 8));
-      add(new BoxGeometry(0.5, 0.05, 0.05));
-      add(new BoxGeometry(0.5, 0.05, 0.05), 0, 0, 0, Math.PI / 3);
-      add(new BoxGeometry(0.5, 0.05, 0.05), 0, 0, 0, (2 * Math.PI) / 3);
+    }
+    case "freeze-enemies": {
+      const bar = cachedGeometry("bonus:freeze:bar", () => new BoxGeometry(0.5, 0.05, 0.05));
+      add(cachedGeometry("bonus:freeze:core", () => new SphereGeometry(0.05, 10, 8)));
+      add(bar);
+      add(bar, 0, 0, 0, Math.PI / 3);
+      add(bar, 0, 0, 0, (2 * Math.PI) / 3);
       break;
-    case "extra-life":
-      add(new SphereGeometry(0.2, 12, 10), -0.1, 0.1, 0);
-      add(new SphereGeometry(0.2, 12, 10), 0.1, 0.1, 0);
-      add(new BoxGeometry(0.4, 0.4, 0.1), 0, -0.1, 0, Math.PI / 4);
+    }
+    case "extra-life": {
+      const lobe = cachedGeometry("bonus:life:lobe", () => new SphereGeometry(0.2, 12, 10));
+      add(lobe, -0.1, 0.1, 0);
+      add(lobe, 0.1, 0.1, 0);
+      add(cachedGeometry("bonus:life:base", () => new BoxGeometry(0.4, 0.4, 0.1)), 0, -0.1, 0, Math.PI / 4);
       break;
-    case "air-support":
-      add(new BoxGeometry(0.35, 0.08, 0.15), 0, 0.05, 0);
-      add(new BoxGeometry(0.1, 0.02, 0.4), 0, 0.1, 0);
-      add(new SphereGeometry(0.05, 8, 6), 0, -0.1, 0);
-      add(new SphereGeometry(0.05, 8, 6), 0.15, -0.15, 0);
-      add(new SphereGeometry(0.05, 8, 6), -0.15, -0.15, 0);
+    }
+    case "air-support": {
+      const dot = cachedGeometry("bonus:air:dot", () => new SphereGeometry(0.05, 8, 6));
+      add(cachedGeometry("bonus:air:body", () => new BoxGeometry(0.35, 0.08, 0.15)), 0, 0.05, 0);
+      add(cachedGeometry("bonus:air:wing", () => new BoxGeometry(0.1, 0.02, 0.4)), 0, 0.1, 0);
+      add(dot, 0, -0.1, 0);
+      add(dot, 0.15, -0.15, 0);
+      add(dot, -0.15, -0.15, 0);
       break;
+    }
     default:
       break;
   }
@@ -143,8 +191,8 @@ function makeBonusSymbol(type, shellMaterial) {
 
 function makeBonusBox(type) {
   const root = new Group();
-  const boxMaterial = new MeshStandardMaterial({ color: 0xcccccc, metalness: 0.7, roughness: 0.2 });
-  root.add(new Mesh(new BoxGeometry(1, 1, 1), boxMaterial));
+  const boxMaterial = cachedMaterial("bonus:shell", () => new MeshStandardMaterial({ color: 0xcccccc, metalness: 0.7, roughness: 0.2 }));
+  root.add(new Mesh(cachedGeometry("bonus:box", () => new BoxGeometry(1, 1, 1)), boxMaterial));
   const symbol = makeBonusSymbol(type, boxMaterial);
   symbol.position.set(0, 0, -0.51);
   root.add(symbol);
@@ -154,7 +202,7 @@ function makeBonusBox(type) {
 
 function makeExplosion() {
   return new Mesh(
-    new SphereGeometry(0.5, 18, 10),
+    cachedGeometry("explosion:sphere", () => new SphereGeometry(0.5, 18, 10)),
     new MeshStandardMaterial({ color: 0xff5a00, emissive: 0xff2600, emissiveIntensity: 4, transparent: true, opacity: 0.9, roughness: 0.3 }),
   );
 }
@@ -166,8 +214,8 @@ function poseMissile(parts, missile) {
     : MISSILE_FORWARD;
   for (const part of parts) {
     part.mesh.quaternion.setFromUnitVectors(MISSILE_FORWARD, direction);
-    const offset = part.offset.clone().applyQuaternion(part.mesh.quaternion);
-    part.mesh.position.set(missile.x + offset.x, missile.altitude + offset.y, missile.y + offset.z);
+    scratchOffset.copy(part.offset).applyQuaternion(part.mesh.quaternion);
+    part.mesh.position.set(missile.x + scratchOffset.x, missile.altitude + scratchOffset.y, missile.y + scratchOffset.z);
   }
 }
 
@@ -289,6 +337,7 @@ async function main() {
   let boundSlice = null;
   let view = null;
   let player = null;
+  let playerVisible = true;
   let lastFacing = null;
   let lastRendered = null;
   const shotMeshes = new Map();
@@ -331,9 +380,11 @@ async function main() {
     airSupportViews.clear();
   }
 
+  let sliceRebound = false;
   function rebindSlice() {
     if (campaign.slice === boundSlice) return;
     boundSlice = campaign.slice;
+    sliceRebound = true;
     if (stageScene) {
       stageScene.dispose();
       stageScene = null;
@@ -342,7 +393,10 @@ async function main() {
     view = null;
     if (boundSlice === null) {
       stage = null;
-      if (player) player.visible = false;
+      if (player && playerVisible) {
+        setSubtreeVisible(player, false);
+        playerVisible = false;
+      }
       return;
     }
     stage = STAGES[campaign.level - 1];
@@ -350,9 +404,13 @@ async function main() {
     if (!player) {
       player = makePlayer();
       app.scene.add(player);
+      playerVisible = true;
     }
     const facing = FACING[boundSlice.player.direction] ?? FACING.up;
-    player.visible = true;
+    if (!playerVisible) {
+      setSubtreeVisible(player, true);
+      playerVisible = true;
+    }
     player.position.set(boundSlice.player.x, GROUND_TOP, boundSlice.player.y);
     player.rotation.y = facingYaw(facing.x, facing.z);
     lastFacing = boundSlice.player.direction;
@@ -566,7 +624,9 @@ async function main() {
     }
     committing = true;
     const seq = ++commitSeq;
+    const sceneForCommit = stageScene;
     app.commit()
+      .then(() => (sceneForCommit ? sceneForCommit.flushInstances() : undefined))
       .catch((err) => note("commit-error", { error: String(err?.message ?? err) }))
       .finally(() => {
         committing = false;
@@ -588,10 +648,17 @@ async function main() {
   }
 
   const maxPixelRatio = 2;
+  const maxRenderPixels = 2073600;
   function applyViewport() {
-    const ratio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
-    const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
-    const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    const cssWidth = Math.max(1, canvas.clientWidth);
+    const cssHeight = Math.max(1, canvas.clientHeight);
+    let ratio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+    const area = cssWidth * cssHeight * ratio * ratio;
+    if (area > maxRenderPixels) {
+      ratio *= Math.sqrt(maxRenderPixels / area);
+    }
+    const width = Math.max(1, Math.round(cssWidth * ratio));
+    const height = Math.max(1, Math.round(cssHeight * ratio));
     renderer.setSize(width, height);
     if (stageScene) {
       applyFrame();
@@ -614,6 +681,13 @@ async function main() {
   applyViewport();
   window.addEventListener("resize", scheduleViewport);
   window.addEventListener("orientationchange", scheduleViewport);
+
+  const liveShots = new Set();
+  const liveMissiles = new Set();
+  const liveEnemies = new Set();
+  const liveExplosions = new Set();
+  const liveBonuses = new Set();
+  const livePasses = new Set();
 
   const interactive = { armedAtMs: Math.round(performance.now()), firstFrameCounter: null, firstFrameAtMs: null };
   let lastTick = performance.now();
@@ -663,8 +737,10 @@ async function main() {
         }
       }
       const facing = FACING[slice.player.direction];
-      if (player.visible !== (slice.player.active !== false)) {
-        player.visible = slice.player.active !== false;
+      const nextPlayerVisible = slice.player.active !== false;
+      if (playerVisible !== nextPlayerVisible) {
+        setSubtreeVisible(player, nextPlayerVisible);
+        playerVisible = nextPlayerVisible;
         dirty = true;
       }
       if (player.position.x !== slice.player.x || player.position.z !== slice.player.y) {
@@ -676,7 +752,7 @@ async function main() {
         lastFacing = slice.player.direction;
         dirty = true;
       }
-      const liveShots = new Set();
+      liveShots.clear();
       for (const shot of slice.shots) {
         liveShots.add(shot.id);
         let mesh = shotMeshes.get(shot.id);
@@ -684,9 +760,12 @@ async function main() {
           mesh = makeShot();
           shotMeshes.set(shot.id, mesh);
           app.scene.add(mesh);
+          mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
+          dirty = true;
+        } else if (mesh.position.x !== shot.x || mesh.position.z !== shot.y) {
+          mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
+          dirty = true;
         }
-        mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
-        dirty = true;
       }
       for (const [id, mesh] of shotMeshes) {
         if (!liveShots.has(id)) {
@@ -695,7 +774,7 @@ async function main() {
           dirty = true;
         }
       }
-      const liveMissiles = new Set();
+      liveMissiles.clear();
       for (const missile of slice.missiles) {
         liveMissiles.add(missile.id);
         let missileParts = missileMeshes.get(missile.id);
@@ -714,7 +793,7 @@ async function main() {
           dirty = true;
         }
       }
-      const liveEnemies = new Set();
+      liveEnemies.clear();
       for (const enemy of slice.enemies) {
         liveEnemies.add(enemy.id);
         let tank = enemyMeshes.get(enemy.id);
@@ -722,12 +801,22 @@ async function main() {
           tank = createTankModel(enemy.variant);
           enemyMeshes.set(enemy.id, tank);
           app.scene.add(tank.root);
+          tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
+          tank.root.rotation.y = facingYaw(enemy.direction.x, enemy.direction.y);
+          dirty = true;
+        } else {
+          if (tank.root.position.x !== enemy.x || tank.root.position.z !== enemy.y) {
+            tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
+            dirty = true;
+          }
+          const yaw = facingYaw(enemy.direction.x, enemy.direction.y);
+          if (tank.root.rotation.y !== yaw) {
+            tank.root.rotation.y = yaw;
+            dirty = true;
+          }
         }
-        tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
-        tank.root.rotation.y = facingYaw(enemy.direction.x, enemy.direction.y);
-        tank.setDamage(enemy.health, enemy.maxHealth);
-        tank.update(dt);
-        dirty = true;
+        if (tank.setDamage(enemy.health, enemy.maxHealth)) dirty = true;
+        if (tank.update(dt)) dirty = true;
       }
       for (const [id, tank] of enemyMeshes) {
         if (!liveEnemies.has(id)) {
@@ -736,7 +825,7 @@ async function main() {
           dirty = true;
         }
       }
-      const liveExplosions = new Set();
+      liveExplosions.clear();
       for (const effect of slice.effects) {
         if (effect.type !== "missile-explosion" && effect.type !== "enemy-explosion") continue;
         liveExplosions.add(effect.id);
@@ -756,19 +845,37 @@ async function main() {
           dirty = true;
         }
       }
-      const liveBonuses = new Set();
+      liveBonuses.clear();
       for (const bonus of slice.bonuses) {
         liveBonuses.add(bonus.id);
         let box = bonusMeshes.get(bonus.id);
+        const by = GROUND_TOP + 0.5 + (bonus.bob ?? 0);
+        const spin = bonus.spin ?? 0;
+        const vis = bonus.visible !== false;
         if (!box) {
           box = makeBonusBox(bonus.type);
           bonusMeshes.set(bonus.id, box);
           app.scene.add(box);
+          box.position.set(bonus.x, by, bonus.y);
+          box.rotation.y = spin;
+          box.userData.shown = vis;
+          if (!vis) setSubtreeVisible(box, false);
+          dirty = true;
+        } else {
+          if (box.position.x !== bonus.x || box.position.y !== by || box.position.z !== bonus.y) {
+            box.position.set(bonus.x, by, bonus.y);
+            dirty = true;
+          }
+          if (box.rotation.y !== spin) {
+            box.rotation.y = spin;
+            dirty = true;
+          }
+          if (box.userData.shown !== vis) {
+            setSubtreeVisible(box, vis);
+            box.userData.shown = vis;
+            dirty = true;
+          }
         }
-        box.position.set(bonus.x, GROUND_TOP + 0.5 + (bonus.bob ?? 0), bonus.y);
-        box.rotation.y = bonus.spin ?? 0;
-        if (box.visible !== (bonus.visible !== false)) box.visible = bonus.visible !== false;
-        dirty = true;
       }
       for (const [id, box] of bonusMeshes) {
         if (!liveBonuses.has(id)) {
@@ -777,7 +884,7 @@ async function main() {
           dirty = true;
         }
       }
-      const livePasses = new Set();
+      livePasses.clear();
       for (const entry of slice.bomberPasses) {
         livePasses.add(entry.id);
         let passView = airSupportViews.get(entry.id);
@@ -796,6 +903,10 @@ async function main() {
       }
     }
     reflect();
+    if (sliceRebound) {
+      sliceRebound = false;
+      dirty = true;
+    }
     if (dirty) flush();
     requestAnimationFrame(tick);
   }
@@ -837,20 +948,21 @@ async function main() {
     `stage api   __vrpaiStage.select(n) · ?stage=n · __vrpaiDrive.run([…])`,
   ];
   function refreshHud() {
-    const snap = stageSnapshot();
-    const sliceSnap = sliceSnapshot();
     lines[3] = `frame       first presented #${firstFrame}  live #${typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null}`;
-    if (snap.camera) {
-      lines[4] = `stage       ${snap.level} ${snap.table}  bounds (${snap.bounds.x}, ${snap.bounds.y}, ${snap.bounds.w}, ${snap.bounds.h})  cell ${snap.grid.cellSize}`;
-      lines[5] = `scenery     ${snap.scenery.tiles} tiles · ${snap.scenery.obstacles} obstacles · ${snap.scenery.cover} cover · ${snap.scenery.spawnMarkers} spawn markers`;
-      lines[6] = `camera      fov ${snap.camera.fov} · distance ${snap.camera.distance.toFixed(1)} · coverage ${snap.camera.coverage.toFixed(2)} · ${snap.visible.inside ? "bounds inside" : "bounds clipped"}`;
+    if (stage && stageScene && view) {
+      const plan = stageScene.plan;
+      const inside = view.projected.every((point) => Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1);
+      lines[4] = `stage       ${stage.level} ${stage.table}  bounds (${plan.bounds.x}, ${plan.bounds.y}, ${plan.bounds.w}, ${plan.bounds.h})  cell ${GRID.cellSize}`;
+      lines[5] = `scenery     ${plan.tiles.length} tiles · ${plan.obstacles.length} obstacles · ${plan.cover.length} cover · ${plan.spawns.length} spawn markers`;
+      lines[6] = `camera      fov ${view.fov} · distance ${view.distance.toFixed(1)} · coverage ${view.coverage.toFixed(2)} · ${inside ? "bounds inside" : "bounds clipped"}`;
     } else {
       lines[4] = "stage       none — menu";
       lines[5] = "";
       lines[6] = "";
     }
-    lines[7] = sliceSnap
-      ? `slice       player (${sliceSnap.player.x.toFixed(1)}, ${sliceSnap.player.y.toFixed(1)}) ${sliceSnap.player.direction}  shots ${sliceSnap.counters.shotsFired}  missiles ${sliceSnap.counters.missilesLaunched ?? 0}  walls ${sliceSnap.counters.wallsRemoved}`
+    const slice = campaign.slice;
+    lines[7] = slice
+      ? `slice       player (${slice.player.x.toFixed(1)}, ${slice.player.y.toFixed(1)}) ${slice.player.direction}  shots ${slice.counters.shotsFired}  missiles ${slice.counters.missilesLaunched ?? 0}  walls ${slice.counters.wallsRemoved}`
       : "slice       idle — no run";
     say(lines);
   }
