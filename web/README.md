@@ -42,6 +42,15 @@ on-screen pad and FIRE button give the same actions on touch. The player, shot
 and target brick are scene meshes stepped by `stepSlice` each frame; a hit brick
 is removed through the SDK (`scene.remove` + `commit`).
 
+## Bomber pass controlled scene
+
+`bomber-pass-view.mjs` builds the procedural vrpai meshes for the bomber, bombs
+and expanding orange explosion spheres/lights and syncs them against a
+`slice/bomber-pass.mjs` pass state. `bomber-demo.html` (`bomber-demo.js`)
+launches a controlled pass over the 26×26 stage bounds (or `?extent=godot` for
+`-20..20`) with target markers and exposes `window.__bomberDemo` and
+`window.__bomberDemoReport` for trajectory, drop, damage and despawn checks.
+
 ## Device checks
 
 `window.__vrpaiDrive` drives the same input path for scripted checks:

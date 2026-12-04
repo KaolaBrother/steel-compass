@@ -63,8 +63,9 @@ export function createInput(note = () => {}) {
   };
 }
 
-export function bindKeyboard(input, target = window) {
+export function bindKeyboard(input, target = window, isActive = () => true) {
   target.addEventListener("keydown", (event) => {
+    if (!isActive()) return;
     const d = KEYMAP[event.code];
     if (d) {
       event.preventDefault();
