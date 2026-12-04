@@ -1,0 +1,327 @@
+{
+  "applied": {
+    "adapter.antigravity": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "adapter.codex": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "adapter.devin": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "adapter.dsh": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "adapters": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "admission": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "build": {
+      "applied_desired_revision": 0,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "computer-use": {
+      "applied_desired_revision": 14,
+      "applied_generation": 2,
+      "ready": {
+        "cause": "desktop-unavailable",
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "delegator": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "dispatch": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "duties.tasks": {
+      "applied_desired_revision": 0,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "events": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "identity": {
+      "applied_desired_revision": 14,
+      "applied_generation": 2,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "kt-entry-sender": {
+      "applied_desired_revision": 0,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "maintenance": {
+      "applied_desired_revision": 15,
+      "applied_generation": 2,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "project-config": {
+      "applied_desired_revision": 0,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "qa": {
+      "applied_desired_revision": 0,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "records": {
+      "applied_desired_revision": 14,
+      "applied_generation": 2,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "resident": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "seat-pool": {
+      "applied_desired_revision": 0,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "session": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "tiering.antigravity": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "tiering.codex": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "tiering.devin": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "tiering.dsh": {
+      "applied_desired_revision": 14,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "usage-route": {
+      "applied_desired_revision": 0,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "workflow": {
+      "applied_desired_revision": 14,
+      "applied_generation": 2,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "worktree": {
+      "applied_desired_revision": 14,
+      "applied_generation": 2,
+      "ready": {
+        "cause": null,
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    }
+  },
+  "desired": {
+    "adapter.antigravity": {
+      "enabled": true
+    },
+    "adapter.codex": {
+      "enabled": true
+    },
+    "adapter.devin": {
+      "enabled": true
+    },
+    "adapter.dsh": {
+      "enabled": true
+    },
+    "adapters": {
+      "enabled": true
+    },
+    "admission": {
+      "enabled": true
+    },
+    "delegator": {
+      "enabled": true
+    },
+    "dispatch": {
+      "enabled": true
+    },
+    "events": {
+      "enabled": true
+    },
+    "identity": {
+      "enabled": true
+    },
+    "maintenance": {
+      "disk_budget_bytes": 10737418240,
+      "enabled": true
+    },
+    "records": {
+      "enabled": true
+    },
+    "resident": {
+      "enabled": true
+    },
+    "session": {
+      "enabled": true
+    },
+    "tiering.antigravity": {
+      "enabled": true
+    },
+    "tiering.codex": {
+      "enabled": true
+    },
+    "tiering.devin": {
+      "enabled": true
+    },
+    "tiering.dsh": {
+      "enabled": true
+    }
+  },
+  "desired_revision": 15,
+  "revision": 59,
+  "schema": "kpm.composition/1.0"
+}

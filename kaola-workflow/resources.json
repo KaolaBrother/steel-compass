@@ -1,0 +1,11 @@
+{
+  "schema": "kpm.project-resources/1.0",
+  "task_roots": {
+    "temp": ".tmp",
+    "build": ".build"
+  },
+  "shared_caches": [],
+  "external_roots": [],
+  "legacy_paths": [],
+  "protected_paths": []
+}
