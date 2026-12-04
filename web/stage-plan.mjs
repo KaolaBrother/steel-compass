@@ -1,3 +1,5 @@
+import { TILE_RULES } from "../slice/stage-layouts.mjs";
+
 export const ELEMENT_ORDER = Object.freeze([
   "empty",
   "brick",
@@ -65,13 +67,14 @@ export const SCENERY = Object.freeze({
   }),
   spawnMarker: Object.freeze({ radius: 0.5, height: 0.02, lift: 0.02 }),
   frame: Object.freeze({ fov: 50, elevation: 55, margin: 2.5, height: 2, near: 0.1, far: 500 }),
-  rules: Object.freeze({
-    brick: Object.freeze({ passable: false, destructible: true, health: 2 }),
-    steel: Object.freeze({ passable: false, destructible: false, health: 999 }),
-    water: Object.freeze({ passable: false, destructible: false, health: 999 }),
-    trees: Object.freeze({ passable: true, destructible: true, health: 1 }),
-    eagle: Object.freeze({ passable: false, destructible: true, health: 1 }),
-  }),
+  rules: Object.freeze(
+    Object.fromEntries(
+      Object.entries(TILE_RULES).map(([kind, rule]) => [
+        kind,
+        Object.freeze({ passable: rule.passable, destructible: rule.destructible, health: rule.health }),
+      ]),
+    ),
+  ),
 });
 
 export function colorValue(color) {

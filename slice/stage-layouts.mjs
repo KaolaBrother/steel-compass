@@ -17,6 +17,14 @@ export const GRID = Object.freeze({
   bounds: Object.freeze({ x: -13, y: -13, w: 26, h: 26 })
 });
 
+export const TILE_RULES = Object.freeze({
+  brick: Object.freeze({ passable: false, shotPasses: false, destructible: true, health: 2 }),
+  steel: Object.freeze({ passable: false, shotPasses: false, destructible: false, health: 999 }),
+  water: Object.freeze({ passable: false, shotPasses: true, destructible: false, health: 999 }),
+  trees: Object.freeze({ passable: true, shotPasses: true, destructible: true, health: 1 }),
+  eagle: Object.freeze({ passable: false, shotPasses: false, destructible: true, health: 1 })
+});
+
 const TABLES = Object.freeze([
   {
     level: 1,

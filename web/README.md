@@ -94,12 +94,16 @@ reframes, for captures at a known resolution.
 
 ## Playable slice
 
-The page runs `slice/game-slice.mjs` and wires the browser inputs to it. Arrow
-keys or WASD drive the player, Space or Enter fires, and the on-screen pad and
-FIRE button give the same actions on touch. The player starts on the stage's
-first player spawn, faces the brick east of it, and that brick is the removable
-target; a hit removes the matching scenery brick through the SDK
-(`scene.remove` + `commit`).
+The page runs `slice/game-slice.mjs` in stage mode (`createSlice({stage})`) and
+wires the browser inputs to it. Arrow keys or WASD drive the player, Space or
+Enter fires, and the on-screen pad and FIRE button give the same actions on
+touch. The player starts on the stage's first player spawn and the slice
+simulates the shared stage cells: walls block tank movement and shots by the
+recorded tile rules, destructible cells take damage per hit, and every
+`wall-destroyed` event removes the matching scenery tile through
+`stageScene.removeCell` + `commit`. An eagle kill ends the stage on the
+game-over screen, and reloading the stage rebuilds the slice and the scenery
+together, restoring every wall.
 
 ## Verification
 

@@ -1,3 +1,5 @@
+import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
+
 export const DIRECTIONS = Object.freeze({
   up: Object.freeze({ x: 0, y: -1 }),
   down: Object.freeze({ x: 0, y: 1 }),
@@ -6,6 +8,10 @@ export const DIRECTIONS = Object.freeze({
 });
 
 export const DEFAULT_BOUNDS = Object.freeze({ x: -20, y: -20, w: 40, h: 40 });
+
+export const TANK_HALF_EXTENT = 0.9;
+export const WALL_HALF_EXTENT = GRID.cellSize * 0.45;
+export const BOUNDARY_INNER_FACE = GRID.bounds.w / 2 + 0.5;
 
 export const HOMING_MISSILE = Object.freeze({
   speed: 12,
@@ -23,7 +29,8 @@ export const HOMING_MISSILE = Object.freeze({
 export function createSlice(options = {}) {
   const player = options.player ?? {};
   const brick = options.brick ?? {};
-  const bounds = options.bounds ?? DEFAULT_BOUNDS;
+  const stage = resolveStage(options.stage);
+  const bounds = options.bounds ?? (stage ? stageBounds() : DEFAULT_BOUNDS);
   const direction = player.direction ?? "right";
   if (!DIRECTIONS[direction]) {
     throw new Error(`unknown player direction: ${direction}`);
@@ -38,14 +45,65 @@ export function createSlice(options = {}) {
       h: brick.h ?? 2,
       removed: false,
     },
+    stage: stage ? buildStageState(stage) : null,
+    outcome: null,
     shot: null,
     missiles: [],
     effects: [],
     bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
     playerSpeed: options.playerSpeed ?? 5,
     shotSpeed: options.shotSpeed ?? 15,
-    counters: { shotsFired: 0, bricksRemoved: 0, missilesLaunched: 0, missileHits: 0, missilesCleaned: 0 },
+    shotDamage: options.shotDamage ?? 1,
+    counters: { shotsFired: 0, bricksRemoved: 0, wallsRemoved: 0, missilesLaunched: 0, missileHits: 0, missilesCleaned: 0 },
   };
+}
+
+function resolveStage(stage) {
+  if (stage === null || stage === undefined) return null;
+  if (Number.isInteger(stage)) {
+    const found = STAGES.find((entry) => entry.level === stage);
+    if (!found) throw new Error(`unknown stage level: ${stage}`);
+    return found;
+  }
+  return stage;
+}
+
+function stageBounds() {
+  return {
+    x: -BOUNDARY_INNER_FACE,
+    y: -BOUNDARY_INNER_FACE,
+    w: BOUNDARY_INNER_FACE * 2,
+    h: BOUNDARY_INNER_FACE * 2,
+  };
+}
+
+function buildStageState(stage) {
+  if (!stage || !Array.isArray(stage.cells)) {
+    throw new Error("a stage slice needs the shared stage cells");
+  }
+  const walls = new Map();
+  for (let row = 0; row < stage.cells.length; row += 1) {
+    const cells = stage.cells[row];
+    for (let column = 0; column < cells.length; column += 1) {
+      const element = cells[column];
+      const rules = TILE_RULES[element];
+      if (!rules) continue;
+      const centre = cellCenter(column, row);
+      walls.set(`${column},${row}`, {
+        element,
+        column,
+        row,
+        x: centre.x,
+        y: centre.y,
+        passable: rules.passable,
+        shotPasses: rules.shotPasses,
+        destructible: rules.destructible,
+        health: rules.health,
+        alive: true,
+      });
+    }
+  }
+  return { level: stage.level ?? null, table: stage.table ?? null, walls };
 }
 
 export function createMissileTarget(options = {}) {
@@ -109,6 +167,10 @@ export function stepSlice(slice, action = {}, dt) {
   }
   const events = [];
   const at = () => slice.time + dt;
+  if (slice.outcome !== null) {
+    slice.time += dt;
+    return events;
+  }
   const direction = action.direction ?? null;
   if (direction !== null) {
     const vector = DIRECTIONS[direction];
@@ -116,8 +178,7 @@ export function stepSlice(slice, action = {}, dt) {
       throw new Error(`unknown direction: ${direction}`);
     }
     slice.player.direction = direction;
-    slice.player.x += vector.x * slice.playerSpeed * dt;
-    slice.player.y += vector.y * slice.playerSpeed * dt;
+    movePlayer(slice, vector, dt);
   }
   if (action.fire && !slice.shot) {
     const vector = DIRECTIONS[slice.player.direction];
@@ -143,33 +204,149 @@ export function stepSlice(slice, action = {}, dt) {
     });
   }
   if (slice.shot) {
-    const shot = slice.shot;
-    const nx = shot.x + shot.dx * slice.shotSpeed * dt;
-    const ny = shot.y + shot.dy * slice.shotSpeed * dt;
-    const brick = slice.brick;
-    const contact = brick.removed
-      ? null
-      : segmentContact(shot.x, shot.y, nx, ny, brick.x, brick.y, brick.w, brick.h);
-    if (contact !== null) {
-      const cx = shot.x + (nx - shot.x) * contact;
-      const cy = shot.y + (ny - shot.y) * contact;
-      slice.shot = null;
-      brick.removed = true;
-      slice.counters.bricksRemoved += 1;
-      events.push({ type: "brick-hit", at: at(), x: cx, y: cy });
-      events.push({ type: "brick-removed", at: at() });
-    } else if (!insideBounds(nx, ny, slice.bounds)) {
-      slice.shot = null;
-      events.push({ type: "shot-expired", at: at(), x: nx, y: ny });
+    if (slice.stage) {
+      stepStageShot(slice, dt, events, at);
     } else {
-      shot.x = nx;
-      shot.y = ny;
+      stepLoneShot(slice, dt, events, at);
     }
   }
   stepEffects(slice, dt, events, at);
   stepHomingMissiles(slice, dt, events, at);
   slice.time += dt;
   return events;
+}
+
+function movePlayer(slice, vector, dt) {
+  const distance = slice.playerSpeed * dt;
+  if (!slice.stage) {
+    slice.player.x += vector.x * distance;
+    slice.player.y += vector.y * distance;
+    return;
+  }
+  if (vector.x !== 0) {
+    slice.player.x = clampMove(slice, "x", slice.player.x + vector.x * distance);
+  }
+  if (vector.y !== 0) {
+    slice.player.y = clampMove(slice, "y", slice.player.y + vector.y * distance);
+  }
+}
+
+function clampMove(slice, axis, candidate) {
+  const reach = TANK_HALF_EXTENT + WALL_HALF_EXTENT;
+  let lo = TANK_HALF_EXTENT - BOUNDARY_INNER_FACE;
+  let hi = BOUNDARY_INNER_FACE - TANK_HALF_EXTENT;
+  const fixed = axis === "x" ? slice.player.y : slice.player.x;
+  const current = axis === "x" ? slice.player.x : slice.player.y;
+  for (const wall of slice.stage.walls.values()) {
+    if (!wall.alive || wall.passable) continue;
+    const wallFixed = axis === "x" ? wall.y : wall.x;
+    if (Math.abs(fixed - wallFixed) >= reach) continue;
+    const wallAxis = axis === "x" ? wall.x : wall.y;
+    if (current <= wallAxis) hi = Math.min(hi, wallAxis - reach);
+    else lo = Math.max(lo, wallAxis + reach);
+  }
+  return Math.min(hi, Math.max(lo, candidate));
+}
+
+function stepLoneShot(slice, dt, events, at) {
+  const shot = slice.shot;
+  const nx = shot.x + shot.dx * slice.shotSpeed * dt;
+  const ny = shot.y + shot.dy * slice.shotSpeed * dt;
+  const brick = slice.brick;
+  const contact = brick.removed
+    ? null
+    : segmentContact(shot.x, shot.y, nx, ny, brick.x, brick.y, brick.w, brick.h);
+  if (contact !== null) {
+    const cx = shot.x + (nx - shot.x) * contact;
+    const cy = shot.y + (ny - shot.y) * contact;
+    slice.shot = null;
+    brick.removed = true;
+    slice.counters.bricksRemoved += 1;
+    events.push({ type: "brick-hit", at: at(), x: cx, y: cy });
+    events.push({ type: "brick-removed", at: at() });
+  } else if (!insideBounds(nx, ny, slice.bounds)) {
+    slice.shot = null;
+    events.push({ type: "shot-expired", at: at(), x: nx, y: ny });
+  } else {
+    shot.x = nx;
+    shot.y = ny;
+  }
+}
+
+function stepStageShot(slice, dt, events, at) {
+  const shot = slice.shot;
+  const nx = shot.x + shot.dx * slice.shotSpeed * dt;
+  const ny = shot.y + shot.dy * slice.shotSpeed * dt;
+  const size = WALL_HALF_EXTENT * 2;
+  let contact = null;
+  for (const wall of slice.stage.walls.values()) {
+    if (!wall.alive || wall.shotPasses) continue;
+    const t = segmentContact(shot.x, shot.y, nx, ny, wall.x - WALL_HALF_EXTENT, wall.y - WALL_HALF_EXTENT, size, size);
+    if (t !== null && (contact === null || t < contact.t)) contact = { t, wall };
+  }
+  const boundary = boundaryContact(shot.x, shot.y, nx, ny, BOUNDARY_INNER_FACE);
+  if (boundary !== null && (contact === null || boundary < contact.t)) {
+    contact = { t: boundary, wall: null };
+  }
+  if (contact === null) {
+    if (!insideBounds(nx, ny, slice.bounds)) {
+      slice.shot = null;
+      events.push({ type: "shot-expired", at: at(), x: nx, y: ny });
+      return;
+    }
+    shot.x = nx;
+    shot.y = ny;
+    return;
+  }
+  const cx = shot.x + (nx - shot.x) * contact.t;
+  const cy = shot.y + (ny - shot.y) * contact.t;
+  slice.shot = null;
+  const wall = contact.wall;
+  if (wall === null) {
+    events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, damaged: false, destroyed: false });
+    return;
+  }
+  let destroyed = false;
+  if (wall.destructible) {
+    wall.health -= slice.shotDamage;
+    if (wall.health <= 0) {
+      wall.alive = false;
+      destroyed = true;
+    }
+  }
+  events.push({
+    type: "wall-hit",
+    at: at(),
+    element: wall.element,
+    column: wall.column,
+    row: wall.row,
+    x: cx,
+    y: cy,
+    health: wall.health,
+    damaged: wall.destructible,
+    destroyed,
+  });
+  if (!destroyed) return;
+  slice.counters.wallsRemoved += 1;
+  if (wall.element === "brick") slice.counters.bricksRemoved += 1;
+  events.push({ type: "wall-destroyed", at: at(), element: wall.element, column: wall.column, row: wall.row, x: cx, y: cy });
+  if (wall.element === "eagle") {
+    slice.outcome = "game-over";
+    events.push({ type: "game-over", at: at(), cause: "eagle" });
+  }
+}
+
+function boundaryContact(x0, y0, x1, y1, face) {
+  let best = null;
+  for (const [p0, p1] of [[x0, x1], [y0, y1]]) {
+    const d = p1 - p0;
+    if (d === 0) continue;
+    for (const side of [face, -face]) {
+      const t = (side - p0) / d;
+      if (t > 0 && t <= 1 && (best === null || t < best)) best = t;
+    }
+  }
+  return best;
 }
 
 function stepHomingMissiles(slice, dt, events, at) {

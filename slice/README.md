@@ -7,7 +7,7 @@ imports; the browser bootstrap supplies its own view and input mapping.
 
 `createSlice(options)` returns the state: `player {x, y, direction}`,
 `brick {x, y, w, h, removed}`, `shot` (`null` unless one is in flight),
-`bounds`, speeds and `counters {shotsFired, bricksRemoved}`.
+`bounds`, speeds and `counters {shotsFired, bricksRemoved, wallsRemoved}`.
 
 `stepSlice(slice, action, dt)` advances one step. `action.direction` is one of
 `up`, `down`, `left`, `right` or `null`; a held direction also sets the facing.
@@ -17,6 +17,30 @@ any frame rate produces the same outcome for the same input timeline. A shot is
 a point swept against the brick rectangle each step; a contact removes the shot
 and sets `brick.removed`, and a shot that leaves `bounds` expires. Each step
 returns its events: `shot-fired`, `brick-hit`, `brick-removed`, `shot-expired`.
+
+## Stage simulation
+
+`createSlice({stage})` — where `stage` is a `STAGES` entry or a level number —
+simulates the shared stage cells instead of the lone brick. `slice.stage.walls`
+is a `Map` of `"column,row"` to the live wall state (`element`, `x`, `y`,
+`passable`, `shotPasses`, `destructible`, `health`, `alive`) built from the
+stage cells and `TILE_RULES`, and `slice.outcome` stays `null` until the base
+falls.
+
+The tank carries the recorded 1.8-unit collision box: a held direction moves it
+until a `passable: false` wall face (or the boundary ring) stops it at
+wall-plus-tank reach, while `trees` cells let it through. A shot sweeps each
+step against every alive cell whose `shotPasses` is `false` — brick, steel and
+eagle — plus the four boundary walls: brick and eagle take `shotDamage` (1) per
+hit and are destroyed at zero health, steel kills the shot undamaged, water and
+trees let it through to the wall behind, and the boundary is the far wall. Each
+hit returns `wall-hit` with the cell, contact point and remaining health; a
+destroyed cell also returns `wall-destroyed`, an eagle destruction sets
+`slice.outcome` to `"game-over"` and returns `game-over`, after which the slice
+stops stepping. `counters` gains `wallsRemoved` next to `bricksRemoved`.
+
+Loading the stage again creates a fresh slice, so every destroyed cell is
+restored on reload.
 
 ## Homing missiles
 

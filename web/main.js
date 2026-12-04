@@ -14,7 +14,7 @@ import {
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createMissileTarget, createSlice, launchHomingMissile, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
-import { ACTIONS, SCREENS } from "/slice/screens.mjs";
+import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { createTankModel, facingYaw } from "./tank-models.mjs";
 import { bindKeyboard, bindPad, createInput } from "./input.mjs";
@@ -235,7 +235,6 @@ async function main() {
   let player = null;
   let shotMesh = null;
   let lastFacing = null;
-  let targetKey = null;
   const missileMeshes = new Map();
   const explosionMeshes = new Map();
 
@@ -275,21 +274,10 @@ async function main() {
 
     const spawn = stageScene.plan.spawns.find((marker) => marker.kind === "player_spawn");
     if (!spawn) throw new Error(`stage ${level} has no player spawn`);
-    const targetTile = stageScene.plan.tiles.find(
-      (tile) => tile.kind === "brick" && tile.row === spawn.row && tile.column === spawn.column + 1,
-    );
-    targetKey = targetTile ? `${targetTile.column},${targetTile.row}` : null;
     slice = createSlice({
+      stage,
       player: { x: spawn.x, y: spawn.z, direction: "right" },
-      brick: targetTile
-        ? {
-            x: targetTile.x - targetTile.size.width / 2,
-            y: targetTile.z - targetTile.size.depth / 2,
-            w: targetTile.size.width,
-            h: targetTile.size.depth,
-          }
-        : undefined,
-      bounds: { x: -40, y: -40, w: 80, h: 80 },
+      bounds: { x: GRID.bounds.x, y: GRID.bounds.y, w: GRID.bounds.w, h: GRID.bounds.h },
     });
 
     if (!player) {
@@ -325,8 +313,7 @@ async function main() {
         treeCells: stageScene.plan.cover.length,
         objects: stageScene.objects.length,
       },
-      bricks: [...stageScene.bricks.keys()],
-      target: targetKey,
+      bricks: [...stageScene.cells.keys()].filter((key) => stageScene.cells.get(key).tile.kind === "brick"),
       camera: view
         ? {
             position: { ...view.position },
@@ -357,6 +344,16 @@ async function main() {
       shot: slice.shot ? { ...slice.shot } : null,
       missiles: slice.missiles.map(missileSnapshot),
       effects: slice.effects.map(effectSnapshot),
+      outcome: slice.outcome,
+      walls: slice.stage
+        ? [...slice.stage.walls.values()].map((wall) => ({
+            element: wall.element,
+            column: wall.column,
+            row: wall.row,
+            health: wall.health,
+            alive: wall.alive,
+          }))
+        : null,
       brickRemoved: slice.brick.removed,
       counters: { ...slice.counters },
       input: input.state(),
@@ -514,13 +511,12 @@ async function main() {
           targetHealth: event.targetHealth,
           cause: event.cause,
         });
-        if (event.type === "brick-removed" && targetKey) {
-          const target = stageScene.bricks.get(targetKey);
-          if (target) {
-            stageScene.remove(target);
-            stageScene.bricks.delete(targetKey);
-            dirty = true;
-          }
+        if (event.type === "wall-destroyed") {
+          if (stageScene.removeCell(`${event.column},${event.row}`)) dirty = true;
+        } else if (event.type === "game-over") {
+          screens.show({ screen: SCREENS.gameOver, gameOverMessage: LABELS.eagleDestroyed });
+          input.override(null);
+          dirty = true;
         }
       }
       const facing = FACING[slice.player.direction];
@@ -632,7 +628,7 @@ async function main() {
     lines[4] = `stage       ${snap.level} ${snap.table}  bounds (${snap.bounds.x}, ${snap.bounds.y}, ${snap.bounds.w}, ${snap.bounds.h})  cell ${snap.grid.cellSize}`;
     lines[5] = `scenery     ${snap.scenery.tiles} tiles · ${snap.scenery.obstacles} obstacles · ${snap.scenery.cover} cover · ${snap.scenery.spawnMarkers} spawn markers`;
     lines[6] = `camera      fov ${snap.camera.fov} · distance ${snap.camera.distance.toFixed(1)} · coverage ${snap.camera.coverage.toFixed(2)} · ${snap.visible.inside ? "bounds inside" : "bounds clipped"}`;
-    lines[7] = `slice       player (${player.player.x.toFixed(1)}, ${player.player.y.toFixed(1)}) ${player.player.direction}  shots ${player.counters.shotsFired}  missiles ${player.counters.missilesLaunched ?? 0}  bricks ${player.counters.bricksRemoved}`;
+    lines[7] = `slice       player (${player.player.x.toFixed(1)}, ${player.player.y.toFixed(1)}) ${player.player.direction}  shots ${player.counters.shotsFired}  missiles ${player.counters.missilesLaunched ?? 0}  walls ${player.counters.wallsRemoved}`;
     say(lines);
   }
   refreshHud();

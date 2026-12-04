@@ -240,7 +240,7 @@ function instanced(name, instances, geometry, materialOf) {
 export function buildStageScene(stage, grid, app) {
   const plan = planStage(stage, grid);
   const objects = [];
-  const bricks = new Map();
+  const cells = new Map();
   const add = (object) => {
     app.scene.add(object);
     objects.push(object);
@@ -271,10 +271,11 @@ export function buildStageScene(stage, grid, app) {
       }
       continue;
     }
+    const tileObjects = [];
     for (const [index, part] of tile.parts.entries()) {
-      const mesh = add(partMesh(tile, part, index));
-      if (tile.kind === "brick") bricks.set(`${tile.column},${tile.row}`, mesh);
+      tileObjects.push(add(partMesh(tile, part, index)));
     }
+    cells.set(`${tile.column},${tile.row}`, { tile, objects: tileObjects });
   }
 
   if (treeTiles.length > 0) {
@@ -310,15 +311,26 @@ export function buildStageScene(stage, grid, app) {
   return {
     plan,
     objects,
-    bricks,
+    cells,
     remove(object) {
       const index = objects.indexOf(object);
       if (index >= 0) objects.splice(index, 1);
       app.scene.remove(object);
     },
+    removeCell(key) {
+      const entry = cells.get(key);
+      if (!entry) return false;
+      for (const object of entry.objects) {
+        const index = objects.indexOf(object);
+        if (index >= 0) objects.splice(index, 1);
+        app.scene.remove(object);
+      }
+      cells.delete(key);
+      return true;
+    },
     dispose() {
       for (const object of objects.splice(0)) app.scene.remove(object);
-      bricks.clear();
+      cells.clear();
     },
   };
 }
