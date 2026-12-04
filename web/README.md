@@ -94,16 +94,27 @@ reframes, for captures at a known resolution.
 
 ## Playable slice
 
-The page runs `slice/game-slice.mjs` in stage mode (`createSlice({stage})`) and
-wires the browser inputs to it. Arrow keys or WASD drive the player, Space or
-Enter fires, and the on-screen pad and FIRE button give the same actions on
-touch. The player starts on the stage's first player spawn and the slice
-simulates the shared stage cells: walls block tank movement and shots by the
-recorded tile rules, destructible cells take damage per hit, and every
-`wall-destroyed` event removes the matching scenery tile through
-`stageScene.removeCell` + `commit`. An eagle kill ends the stage on the
-game-over screen, and reloading the stage rebuilds the slice and the scenery
-together, restoring every wall.
+The page runs the campaign driver `slice/campaign.mjs`, which owns the screen
+state machine and the live `slice/game-slice.mjs` run (`createSlice({stage,
+wave})`) — spawning, score, lives, respawn, loss and level completion follow
+the recorded campaign transitions of `docs/reference/campaign.md`. Arrow keys
+or WASD drive the player, Space or Enter fires, and the on-screen pad and
+FIRE button give the same actions on touch. A standard gamepad maps its
+d-pad and left stick (0.5 deadzone) to the four directions and button 0
+(A/Cross) to fire in play and to confirm the focused menu control on the
+screens, with d-pad/stick moving the focus — the `ui_*` bindings of the
+Godot input map. Pause stays pointer-only through the `暂停` button, which
+also carries the recorded game-over restart quirk (same level, score 0,
+lives 30); `继续` on the completion screen carries score and lives into the
+next stage and exits to the menu on stage ten. The gameplay HUD binds its
+`分数`/`生命`/`剩余敌方坦克` fields to the live wave state.
+
+The slice simulates the shared stage cells: walls block tank movement and
+shots by the recorded tile rules, destructible cells take damage per hit,
+and every `wall-destroyed` event removes the matching scenery tile through
+`stageScene.removeCell` + `commit`. Entering the menu clears the world like
+the Godot state machine; starting or continuing a run rebuilds the slice
+and the scenery together, restoring every wall.
 
 ## Verification
 
@@ -137,7 +148,10 @@ await __vrpaiDrive.run([{ for: 0.4, direction: "right" }, { for: 0.05, fire: tru
 
 `run` accepts the fixture script shape (`{for, direction?, fire?}`, one fire
 press at segment start) and resolves to a slice snapshot. `press`/`release`/
-`fire`/`state`/`snapshot` cover ad-hoc checks. `window.__vrpaiReport` carries
+`fire`/`state`/`snapshot` cover ad-hoc checks. `window.__vrpaiCampaign`
+exposes the campaign driver (`action`, `step`, `state`, `level`, `slice`),
+and `__vrpaiScreens.press(id)` clicks the recorded controls for scripted
+transition runs. `window.__vrpaiReport` carries
 the build revision, browser, adapter, first presented and first interactive
 frame stamps, and the captured `interaction.log`.
 

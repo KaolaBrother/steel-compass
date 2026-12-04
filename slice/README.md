@@ -302,6 +302,35 @@ custom start pose), `stepBomberPass(pass, dt, targets)` advances bomber flight,
 0.2 s drop cadence, 2.0 s drifting bomb falls, 3.0-radius damage-2 blasts and
 1.0 s explosion cleanup, and `isBomberPassComplete(pass)` reports full despawn.
 
+## Campaign
+
+`campaign.mjs` owns the campaign flow that `docs/reference/campaign.md`
+records: it holds the current `createScreenState` (menu, level-select,
+playing, paused, game-over, level-complete), the live stage `slice`
+(`createSlice({stage: level, wave: {score, lives}})` — `null` on the menus,
+where the Godot build clears the world) and the `maxEnemies` count for the
+completion statistics.
+
+`campaign.action({type, level?})` applies the recorded transitions: `start`
+always enters level 1; `select-level` enters the picked stage; both reset
+score 0 / lives 30; `pause` toggles playing/paused and — on the game-over
+screen, matching the unbound Godot restart handler — restarts the same level
+fresh; `menu` clears the world back to the menu; `continue` on level-complete
+advances `level + 1` with the run's score and lives carried into the new
+slice, and exits to the menu on stage ten. `quit` is unhandled (a browser
+cannot quit).
+
+`campaign.step(action, dt)` steps the slice only while the screen is
+`playing` (a pause freezes the world like the Godot paused tree) and folds
+the result back into the screen state: `score`, `lives` and `enemies`
+(`wave.remaining + wave.active`, the Godot `enemy_count + active_enemies`
+label) refresh each step, `game-over` picks its message from `cause`
+(`"eagle"` / `"lives"`, lives untouched on the eagle loss) and
+`level-complete` fills the statistics — live score, `maxEnemies - remaining`
+destroyed and the static `用时: 01:45` the Godot scene never updates.
+`campaign.state` is replaced only when one of those values changes, so a
+renderer can diff by identity.
+
 ## Fixtures
 
 `fixtures/*.json` name a starting `slice` and a `script` of timed input

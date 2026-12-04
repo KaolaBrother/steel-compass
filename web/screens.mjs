@@ -258,36 +258,49 @@ export function createScreens(root, options = {}) {
     return actions.length > before ? { ...actions[actions.length - 1] } : null;
   }
 
+  function navigate(direction) {
+    const available = visibleControls();
+    if (available.length === 0) {
+      return null;
+    }
+    const index = available.indexOf(document.activeElement);
+    let next = index;
+    if (index < 0 || direction === "home") {
+      next = 0;
+    } else if (direction === "down" || direction === "right") {
+      next = (index + 1) % available.length;
+    } else if (direction === "up" || direction === "left") {
+      next = (index - 1 + available.length) % available.length;
+    } else if (direction === "end") {
+      next = available.length - 1;
+    } else {
+      return null;
+    }
+    available[next].focus({ preventScroll: true });
+    return available[next];
+  }
+
+  function confirm() {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && visibleControls().includes(active)) {
+      active.click();
+      return true;
+    }
+    return false;
+  }
+
+  const KEY_NAV = { ArrowDown: "down", ArrowRight: "right", ArrowUp: "up", ArrowLeft: "left", Home: "home", End: "end" };
   root.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
-    const available = visibleControls();
-    const index = available.indexOf(document.activeElement);
-    if (index < 0) {
-      if (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key === "Home") {
-        const [first] = available;
-        if (first) {
-          event.preventDefault();
-          first.focus({ preventScroll: true });
-        }
-      }
+    const direction = KEY_NAV[event.key];
+    if (!direction) {
       return;
     }
-    let next = index;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-      next = (index + 1) % available.length;
-    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-      next = (index - 1 + available.length) % available.length;
-    } else if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = available.length - 1;
-    } else {
-      return;
+    if (navigate(direction)) {
+      event.preventDefault();
     }
-    event.preventDefault();
-    available[next].focus({ preventScroll: true });
   });
 
   const api = {
@@ -296,6 +309,8 @@ export function createScreens(root, options = {}) {
     show,
     snapshot,
     press,
+    navigate,
+    confirm,
     state: currentState,
     actions: () => actions.map((action) => ({ ...action })),
   };
