@@ -13,11 +13,12 @@ import {
 } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
-import { createMissileTarget, createSlice, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
-import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
+import { createCampaign } from "/slice/campaign.mjs";
+import { createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
+import { ACTIONS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { createTankModel, facingYaw } from "./tank-models.mjs";
-import { bindKeyboard, bindPad, createInput } from "./input.mjs";
+import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createScreens } from "./screens.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
@@ -26,52 +27,21 @@ const hud = document.getElementById("hud");
 const report = { state: "boot" };
 window.__vrpaiReport = report;
 
-let gameInput = null;
-let stageSwitch = null;
+const campaign = createCampaign();
+window.__vrpaiCampaign = campaign;
+
+let reflect = () => {};
 
 const screens = createScreens(document.getElementById("screens"), { onAction: handleScreenAction });
 window.__vrpaiScreens = screens;
 
 function isPlaying() {
-  return screens.state().screen === SCREENS.playing;
+  return campaign.state.screen === SCREENS.playing;
 }
 
 function handleScreenAction(action) {
-  const current = screens.state();
-  if (action.type === ACTIONS.start) {
-    screens.render({ screen: SCREENS.playing, level: 1, score: 0, lives: 30, enemies: 20 });
-    stageSwitch?.(1);
-  } else if (action.type === ACTIONS.levelSelect) {
-    screens.show({ screen: SCREENS.levelSelect });
-  } else if (action.type === ACTIONS.back) {
-    screens.show({ screen: SCREENS.menu });
-  } else if (action.type === ACTIONS.selectLevel) {
-    screens.render({ screen: SCREENS.playing, level: action.level, score: 0, lives: 30, enemies: 20 });
-    stageSwitch?.(action.level);
-  } else if (action.type === ACTIONS.pause) {
-    if (current.screen === SCREENS.playing) {
-      screens.show({ screen: SCREENS.paused });
-    } else if (current.screen === SCREENS.paused) {
-      screens.show({ screen: SCREENS.playing });
-    } else {
-      screens.render({ screen: SCREENS.playing, level: current.level, score: 0, lives: 30, enemies: 20 });
-      stageSwitch?.(current.level);
-    }
-  } else if (action.type === ACTIONS.resume) {
-    screens.show({ screen: SCREENS.playing });
-  } else if (action.type === ACTIONS.menu) {
-    screens.show({ screen: SCREENS.menu });
-  } else if (action.type === ACTIONS.continue) {
-    if (current.level >= 10) {
-      screens.show({ screen: SCREENS.menu });
-    } else {
-      screens.show({ screen: SCREENS.playing, level: current.level + 1 });
-      stageSwitch?.(current.level + 1);
-    }
-  }
-  if (screens.state().screen !== SCREENS.playing) {
-    gameInput?.override(null);
-  }
+  campaign.action(action);
+  reflect();
 }
 
 const SLICE_DIRS = new Set(Object.keys(DIRECTIONS));
@@ -249,14 +219,14 @@ async function main() {
   }
 
   const input = createInput(note);
-  gameInput = input;
 
-  let stage = STAGES[0];
+  let stage = null;
   let stageScene = null;
-  let slice = null;
+  let boundSlice = null;
   let view = null;
   let player = null;
   let lastFacing = null;
+  let lastRendered = null;
   const shotMeshes = new Map();
   const missileMeshes = new Map();
   const explosionMeshes = new Map();
@@ -267,6 +237,7 @@ async function main() {
   }
 
   function applyFrame() {
+    if (!stageScene) return;
     view = frameView(stageScene.plan, aspect());
     camera.fov = view.fov;
     camera.aspect = view.aspect;
@@ -290,31 +261,49 @@ async function main() {
     enemyMeshes.clear();
   }
 
-  function loadStage(level) {
-    stage = STAGES[level - 1];
-    if (stageScene) stageScene.dispose();
+  function rebindSlice() {
+    if (campaign.slice === boundSlice) return;
+    boundSlice = campaign.slice;
+    if (stageScene) {
+      stageScene.dispose();
+      stageScene = null;
+    }
     clearEffects();
+    view = null;
+    if (boundSlice === null) {
+      stage = null;
+      if (player) player.visible = false;
+      return;
+    }
+    stage = STAGES[campaign.level - 1];
     stageScene = buildStageScene(stage, GRID, app);
-
-    const spawn = stageScene.plan.spawns.find((marker) => marker.kind === "player_spawn");
-    if (!spawn) throw new Error(`stage ${level} has no player spawn`);
-    slice = createSlice({
-      stage,
-      player: { x: spawn.x, y: spawn.z, direction: "right" },
-      bounds: { x: GRID.bounds.x, y: GRID.bounds.y, w: GRID.bounds.w, h: GRID.bounds.h },
-    });
-
     if (!player) {
       player = makePlayer();
       app.scene.add(player);
     }
-    player.position.set(spawn.x, GROUND_TOP, spawn.z);
-    player.rotation.y = facingYaw(FACING.right.x, FACING.right.z);
-    lastFacing = "right";
+    const facing = FACING[boundSlice.player.direction] ?? FACING.up;
+    player.visible = true;
+    player.position.set(boundSlice.player.x, GROUND_TOP, boundSlice.player.y);
+    player.rotation.y = facingYaw(facing.x, facing.z);
+    lastFacing = boundSlice.player.direction;
     applyFrame();
   }
 
+  function syncScreens() {
+    if (campaign.state !== lastRendered) {
+      screens.render(campaign.state);
+      lastRendered = campaign.state;
+    }
+  }
+
+  reflect = () => {
+    syncScreens();
+    rebindSlice();
+    if (!isPlaying()) input.override(null);
+  };
+
   function stageSnapshot() {
+    if (!stage || !stageScene) return { level: null, table: null };
     const inside = view
       ? view.projected.every((point) => Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1)
       : false;
@@ -362,6 +351,8 @@ async function main() {
   }
 
   function sliceSnapshot() {
+    const slice = campaign.slice;
+    if (!slice) return null;
     return {
       time: slice.time,
       player: { ...slice.player },
@@ -389,48 +380,43 @@ async function main() {
 
   const search = window.location.search;
   const initialLevel = stageLevelFromSearch(search);
-  loadStage(initialLevel);
   if (new URLSearchParams(search).has("stage") || new URLSearchParams(search).has("level")) {
-    screens.render({ screen: SCREENS.playing, level: initialLevel, score: 0, lives: 30, enemies: 20 });
+    campaign.action({ type: ACTIONS.selectLevel, level: initialLevel });
   }
-
-  stageSwitch = (level) => {
-    loadStage(level);
-    flush();
-  };
+  reflect();
 
   window.__vrpaiMissile = {
     createTarget: (options = {}) => createMissileTarget(options),
     launch(options = {}) {
-      const missile = launchHomingMissile(slice, options);
+      const missile = launchHomingMissile(campaign.slice, options);
       note("missile-launched", { id: missile.id, x: missile.x, y: missile.y, altitude: missile.altitude });
       return missileSnapshot(missile);
     },
-    snapshot: () => slice.missiles.map(missileSnapshot),
+    snapshot: () => campaign.slice?.missiles.map(missileSnapshot) ?? [],
   };
   window.__vrpaiEnemies = {
     spawn(options = {}) {
-      const enemy = spawnEnemy(slice, options);
+      const enemy = spawnEnemy(campaign.slice, options);
       note("enemy-spawned", { id: enemy.id, variant: enemy.variant, x: enemy.x, y: enemy.y });
       return enemySnapshot(enemy);
     },
     freeze(id, duration) {
-      freezeEnemy(slice, id, duration);
+      freezeEnemy(campaign.slice, id, duration);
     },
-    snapshot: () => slice.enemies.map(enemySnapshot),
+    snapshot: () => campaign.slice?.enemies.map(enemySnapshot) ?? [],
   };
   window.__vrpaiShot = {
     createTank: (options = {}) => {
       const tank = createTankTarget(options);
-      slice.tanks.push(tank);
+      campaign.slice?.tanks.push(tank);
       return tank;
     },
     fire(options = {}) {
-      const shot = fireShot(slice, options);
+      const shot = fireShot(campaign.slice, options);
       note("shot-fired", { id: shot.id, x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
       return { ...shot };
     },
-    snapshot: () => slice.shots.map((shot) => ({ ...shot })),
+    snapshot: () => campaign.slice?.shots.map((shot) => ({ ...shot })) ?? [],
   };
   window.__vrpaiDrive = {
     press: (d) => input.press(d),
@@ -451,14 +437,14 @@ async function main() {
 
   window.__vrpaiStage = {
     levels: STAGES.map((entry) => entry.level),
-    current: () => stage.level,
+    current: () => stage?.level ?? null,
     snapshot: stageSnapshot,
     select(levelNumber) {
       if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > STAGES.length) {
         return Promise.reject(new RangeError(`unknown stage: ${levelNumber}`));
       }
-      loadStage(levelNumber);
-      screens.render({ screen: SCREENS.playing, level: levelNumber, score: 0, lives: 30, enemies: 20 });
+      campaign.action({ type: ACTIONS.selectLevel, level: levelNumber });
+      reflect();
       return app.commit().then(stageSnapshot);
     },
     setViewport(width, height) {
@@ -485,6 +471,11 @@ async function main() {
   };
   bindKeyboard(gameKeyboard, window, isPlaying);
   bindPad(gameKeyboard, document.getElementById("pad"), document.getElementById("fire"));
+  const gamepad = bindGamepad(input, {
+    active: isPlaying,
+    navigate: (direction) => screens.navigate(direction),
+    confirm: () => screens.confirm(),
+  });
 
   let committing = false;
   let wantCommit = false;
@@ -542,11 +533,13 @@ async function main() {
       interactive.firstFrameCounter = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
       interactive.firstFrameAtMs = Math.round(now);
     }
+    gamepad.poll();
     let dirty = false;
-    if (dt > 0 && isPlaying()) {
+    if (dt > 0 && isPlaying() && boundSlice) {
+      const slice = boundSlice;
       let events;
       try {
-        events = stepSlice(slice, input.action(), dt);
+        events = campaign.step(input.action(), dt);
       } catch (err) {
         note("slice-error", { error: String(err?.message ?? err) });
         events = [];
@@ -576,10 +569,6 @@ async function main() {
         });
         if (event.type === "wall-destroyed") {
           if (stageScene.removeCell(`${event.column},${event.row}`)) dirty = true;
-        } else if (event.type === "game-over") {
-          screens.show({ screen: SCREENS.gameOver, gameOverMessage: LABELS.eagleDestroyed });
-          input.override(null);
-          dirty = true;
         }
       }
       const facing = FACING[slice.player.direction];
@@ -677,6 +666,7 @@ async function main() {
         }
       }
     }
+    reflect();
     if (dirty) flush();
     requestAnimationFrame(tick);
   }
@@ -714,17 +704,25 @@ async function main() {
     "",
     "",
     "",
-    `input       arrows/WASD drive · Space/Enter fire · touch pad below`,
+    `input       arrows/WASD drive · Space/Enter fire · gamepad d-pad/stick + button A · touch pad below`,
     `stage api   __vrpaiStage.select(n) · ?stage=n · __vrpaiDrive.run([…])`,
   ];
   function refreshHud() {
     const snap = stageSnapshot();
-    const player = sliceSnapshot();
+    const sliceSnap = sliceSnapshot();
     lines[3] = `frame       first presented #${firstFrame}  live #${typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null}`;
-    lines[4] = `stage       ${snap.level} ${snap.table}  bounds (${snap.bounds.x}, ${snap.bounds.y}, ${snap.bounds.w}, ${snap.bounds.h})  cell ${snap.grid.cellSize}`;
-    lines[5] = `scenery     ${snap.scenery.tiles} tiles · ${snap.scenery.obstacles} obstacles · ${snap.scenery.cover} cover · ${snap.scenery.spawnMarkers} spawn markers`;
-    lines[6] = `camera      fov ${snap.camera.fov} · distance ${snap.camera.distance.toFixed(1)} · coverage ${snap.camera.coverage.toFixed(2)} · ${snap.visible.inside ? "bounds inside" : "bounds clipped"}`;
-    lines[7] = `slice       player (${player.player.x.toFixed(1)}, ${player.player.y.toFixed(1)}) ${player.player.direction}  shots ${player.counters.shotsFired}  missiles ${player.counters.missilesLaunched ?? 0}  walls ${player.counters.wallsRemoved}`;
+    if (snap.camera) {
+      lines[4] = `stage       ${snap.level} ${snap.table}  bounds (${snap.bounds.x}, ${snap.bounds.y}, ${snap.bounds.w}, ${snap.bounds.h})  cell ${snap.grid.cellSize}`;
+      lines[5] = `scenery     ${snap.scenery.tiles} tiles · ${snap.scenery.obstacles} obstacles · ${snap.scenery.cover} cover · ${snap.scenery.spawnMarkers} spawn markers`;
+      lines[6] = `camera      fov ${snap.camera.fov} · distance ${snap.camera.distance.toFixed(1)} · coverage ${snap.camera.coverage.toFixed(2)} · ${snap.visible.inside ? "bounds inside" : "bounds clipped"}`;
+    } else {
+      lines[4] = "stage       none — menu";
+      lines[5] = "";
+      lines[6] = "";
+    }
+    lines[7] = sliceSnap
+      ? `slice       player (${sliceSnap.player.x.toFixed(1)}, ${sliceSnap.player.y.toFixed(1)}) ${sliceSnap.player.direction}  shots ${sliceSnap.counters.shotsFired}  missiles ${sliceSnap.counters.missilesLaunched ?? 0}  walls ${sliceSnap.counters.wallsRemoved}`
+      : "slice       idle — no run";
     say(lines);
   }
   refreshHud();

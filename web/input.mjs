@@ -87,6 +87,77 @@ export function bindKeyboard(input, target = window, isActive = () => true) {
   target.addEventListener("blur", () => input.override(null));
 }
 
+const GAMEPAD_DEADZONE = 0.5;
+const GAMEPAD_CONFIRM = 0;
+const GAMEPAD_BUTTONS = { 11: "up", 12: "down", 13: "left", 14: "right" };
+
+function gamepadDirections(pad) {
+  const held = { up: false, down: false, left: false, right: false };
+  if (!pad) return held;
+  for (const [index, direction] of Object.entries(GAMEPAD_BUTTONS)) {
+    if (pad.buttons?.[index]?.pressed === true) held[direction] = true;
+  }
+  const [axisX = 0, axisY = 0] = pad.axes ?? [];
+  if (axisX < -GAMEPAD_DEADZONE) held.left = true;
+  if (axisX > GAMEPAD_DEADZONE) held.right = true;
+  if (axisY < -GAMEPAD_DEADZONE) held.up = true;
+  if (axisY > GAMEPAD_DEADZONE) held.down = true;
+  return held;
+}
+
+export function bindGamepad(input, { active = () => true, navigate = () => {}, confirm = () => {} } = {}) {
+  const held = { up: false, down: false, left: false, right: false, confirm: false };
+  let wasActive = null;
+  function firstPad() {
+    if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return null;
+    for (const pad of navigator.getGamepads()) {
+      if (pad && pad.connected) return pad;
+    }
+    return null;
+  }
+  function releaseAll() {
+    for (const direction of ["up", "down", "left", "right"]) {
+      if (held[direction]) {
+        held[direction] = false;
+        input.release(direction);
+      }
+    }
+  }
+  return {
+    poll() {
+      const pad = firstPad();
+      const directions = gamepadDirections(pad);
+      const confirmHeld = pad?.buttons?.[GAMEPAD_CONFIRM]?.pressed === true;
+      const playing = active();
+      if (playing !== wasActive) releaseAll();
+      wasActive = playing;
+      if (playing) {
+        for (const direction of Object.values(GAMEPAD_BUTTONS)) {
+          if (directions[direction] && !held[direction]) {
+            held[direction] = true;
+            input.press(direction);
+          } else if (!directions[direction] && held[direction]) {
+            held[direction] = false;
+            input.release(direction);
+          }
+        }
+        if (confirmHeld && !held.confirm) input.fire();
+      } else {
+        for (const direction of Object.values(GAMEPAD_BUTTONS)) {
+          if (directions[direction] && !held[direction]) navigate(direction);
+          held[direction] = directions[direction];
+        }
+        if (confirmHeld && !held.confirm) confirm();
+      }
+      held.confirm = confirmHeld;
+    },
+    reset() {
+      releaseAll();
+      held.confirm = false;
+    },
+  };
+}
+
 export function bindPad(input, pad, fireButton) {
   for (const el of pad.querySelectorAll("[data-dir]")) {
     const d = el.dataset.dir;
