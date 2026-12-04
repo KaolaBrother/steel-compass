@@ -1,52 +1,129 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { ELEMENTS, GRID, STAGES, cellCenter, elementAt } from "./stage-layouts.mjs";
 
-const sourceUrl = new URL("../scripts/generators/map_generator.gd", import.meta.url);
-const sourceLabel = "scripts/generators/map_generator.gd";
-const sourceText = readFileSync(sourceUrl, "utf8");
+const REFERENCE_ELEMENTS = [
+  "empty",
+  "brick",
+  "steel",
+  "water",
+  "trees",
+  "eagle",
+  "player_spawn",
+  "enemy_spawn",
+];
 
-function parseEnum() {
-  const match = sourceText.match(/enum\s+MapElement\s*\{([^}]*)\}/);
-  assert.ok(match, "MapElement enum found in the source");
-  return match[1].split(",").map((name) => name.trim()).filter(Boolean);
-}
+const REFERENCE_GRID = {
+  columns: 13,
+  rows: 13,
+  cellSize: 2,
+  origin: { x: -12, y: -12 },
+  bounds: { x: -13, y: -13, w: 26, h: 26 },
+};
 
-function parseConstants() {
-  const size = sourceText.match(/const\s+MAP_SIZE\s*=\s*Vector2\(\s*(\d+)\s*,\s*(\d+)\s*\)/);
-  const cell = sourceText.match(/const\s+CELL_SIZE\s*=\s*([0-9.]+)/);
-  assert.ok(size, "MAP_SIZE found in the source");
-  assert.ok(cell, "CELL_SIZE found in the source");
-  return { columns: Number(size[1]), rows: Number(size[2]), cellSize: Number(cell[1]) };
-}
-
-function parseTables(elementNames) {
-  const tables = [];
-  for (const match of sourceText.matchAll(/const\s+(LEVEL_(\d+)_MAP)\s*=\s*\[([\s\S]*?)\n\]/g)) {
-    const cells = [];
-    for (const rowMatch of match[3].matchAll(/\[([^\[\]]+)\]/g)) {
-      cells.push(rowMatch[1].split(",").map((value) => {
-        const element = Number(value.trim());
-        assert.ok(Number.isInteger(element) && element >= 0 && element < elementNames.length, `${match[1]} element ${value.trim()} inside the enum`);
-        return elementNames[element];
-      }));
-    }
-    tables.push({ level: Number(match[2]), table: match[1], cells });
-  }
-  tables.sort((left, right) => left.level - right.level);
-  return tables;
-}
-
-const enumNames = parseEnum();
-const elementNames = enumNames.map((name) => name.toLowerCase());
-const { columns, rows, cellSize } = parseConstants();
-const origin = { x: -(columns * cellSize) / 2 + cellSize / 2, y: -(rows * cellSize) / 2 + cellSize / 2 };
-const bounds = { x: -(columns * cellSize) / 2, y: -(rows * cellSize) / 2, w: columns * cellSize, h: rows * cellSize };
-const tables = parseTables(elementNames);
+const REFERENCE_STAGES = [
+  {
+    level: 1,
+    table: "LEVEL_1_MAP",
+    hash: "c5f474970ce9736eb5ec0ccde73e0e9197b8c4a2e2825cd1560b293a7a9b1aff",
+    counts: { empty: 83, brick: 63, steel: 5, water: 3, trees: 10, eagle: 1, player_spawn: 1, enemy_spawn: 3 },
+    base: [6, 12],
+    playerSpawns: [[4, 12]],
+    enemySpawns: [[0, 0], [6, 0], [12, 0]],
+  },
+  {
+    level: 2,
+    table: "LEVEL_2_MAP",
+    hash: "450343efc03c51541d23bc4a2d7b41584f8bc69176cf14025893b4d8e61c1362",
+    counts: { empty: 57, brick: 70, steel: 5, water: 10, trees: 21, eagle: 1, player_spawn: 2, enemy_spawn: 3 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [6, 0], [12, 0]],
+  },
+  {
+    level: 3,
+    table: "LEVEL_3_MAP",
+    hash: "e68cb717044b24f36071331f59498efd49e155ecc40fe7e296fc8c5fc65e7167",
+    counts: { empty: 84, brick: 31, steel: 31, water: 2, trees: 13, eagle: 1, player_spawn: 2, enemy_spawn: 5 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [2, 0], [6, 0], [10, 0], [12, 0]],
+  },
+  {
+    level: 4,
+    table: "LEVEL_4_MAP",
+    hash: "5f6288c02689f72de2cac6adc64274ac65c25d83e9e9491709a703427c5b968d",
+    counts: { empty: 87, brick: 39, steel: 5, water: 22, trees: 8, eagle: 1, player_spawn: 2, enemy_spawn: 5 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [3, 0], [6, 0], [9, 0], [12, 0]],
+  },
+  {
+    level: 5,
+    table: "LEVEL_5_MAP",
+    hash: "ed2a23b31ec0d9474522119c9b1a57e38d8687299c6a26e6ef86c420043fed7e",
+    counts: { empty: 100, brick: 32, steel: 16, water: 6, trees: 5, eagle: 1, player_spawn: 2, enemy_spawn: 7 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [2, 0], [4, 0], [6, 0], [8, 0], [10, 0], [12, 0]],
+  },
+  {
+    level: 6,
+    table: "LEVEL_6_MAP",
+    hash: "b0ed07a980c548500bf81422a0c75179c90b67ccfc82668bb06134fa7517d368",
+    counts: { empty: 88, brick: 28, steel: 14, water: 6, trees: 25, eagle: 1, player_spawn: 2, enemy_spawn: 5 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [4, 0], [6, 0], [8, 0], [12, 0]],
+  },
+  {
+    level: 7,
+    table: "LEVEL_7_MAP",
+    hash: "0b67311f705bbad996cfcc52987c7dead664598b40600dcc27215d168eaf7de9",
+    counts: { empty: 91, brick: 25, steel: 33, water: 12, trees: 0, eagle: 1, player_spawn: 2, enemy_spawn: 5 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [2, 0], [6, 0], [10, 0], [12, 0]],
+  },
+  {
+    level: 8,
+    table: "LEVEL_8_MAP",
+    hash: "46b74ea0862ed78e7ba8680311001002a0636bd3148826cc2856b8f1e5a243a3",
+    counts: { empty: 98, brick: 31, steel: 10, water: 1, trees: 21, eagle: 1, player_spawn: 2, enemy_spawn: 5 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [3, 0], [6, 0], [9, 0], [12, 0]],
+  },
+  {
+    level: 9,
+    table: "LEVEL_9_MAP",
+    hash: "7496568bea21513759a45820f796e62820dd2801d842aec47551115809671cdf",
+    counts: { empty: 91, brick: 32, steel: 14, water: 22, trees: 2, eagle: 1, player_spawn: 2, enemy_spawn: 5 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [4, 0], [6, 0], [8, 0], [12, 0]],
+  },
+  {
+    level: 10,
+    table: "LEVEL_10_MAP",
+    hash: "2bf5126eed2a0f1c789cd26ffe6821996999fcf474f10884f6b7bbc85d68be3f",
+    counts: { empty: 96, brick: 24, steel: 26, water: 9, trees: 4, eagle: 1, player_spawn: 2, enemy_spawn: 7 },
+    base: [6, 12],
+    playerSpawns: [[4, 12], [8, 12]],
+    enemySpawns: [[0, 0], [2, 0], [4, 0], [6, 0], [8, 0], [10, 0], [12, 0]],
+  },
+];
 
 function cellPosition(column, row) {
-  return { x: origin.x + column * cellSize, y: origin.y + row * cellSize };
+  return {
+    x: REFERENCE_GRID.origin.x + column * REFERENCE_GRID.cellSize,
+    y: REFERENCE_GRID.origin.y + row * REFERENCE_GRID.cellSize,
+  };
+}
+
+function markerEntry([column, row]) {
+  return { column, row, ...cellPosition(column, row) };
 }
 
 function markersOf(cells, element) {
@@ -59,50 +136,21 @@ function markersOf(cells, element) {
   return markers;
 }
 
-const CODES = { empty: ".", brick: "B", steel: "S", water: "W", trees: "T", eagle: "E", player_spawn: "P", enemy_spawn: "N" };
-const report = [];
-report.push(`source ${sourceLabel}`);
-report.push(`elements ${elementNames.map((name, ordinal) => `${name}=${ordinal}`).join(" ")}`);
-report.push(`grid ${columns} columns x ${rows} rows, cell size ${cellSize}, origin (${origin.x}, ${origin.y}), bounds (${bounds.x}, ${bounds.y}, ${bounds.w}, ${bounds.h})`);
-report.push(`legend ${Object.entries(CODES).map(([element, code]) => `${code} ${element}`).join("  ")}`);
-
-for (const table of tables) {
-  report.push("");
-  report.push(`stage ${table.level} ${table.table}`);
-  report.push(`  dimensions ${table.cells.length} rows x ${table.cells[0].length} columns, cell size ${cellSize}, bounds (${bounds.x}, ${bounds.y}, ${bounds.w}, ${bounds.h})`);
-  const header = ["    "];
-  for (let column = 0; column < table.cells[0].length; column += 1) header.push(`c${String(column).padStart(2, "0")}`);
-  report.push(header.join(" "));
-  table.cells.forEach((row, rowIndex) => {
-    report.push(`  r${String(rowIndex).padStart(2, "0")}${row.map((element) => ` ${CODES[element]}`).join(" ")}`);
-  });
-  report.push(`  counts ${elementNames.map((element) => `${element} ${table.cells.flat().filter((cell) => cell === element).length}`).join(", ")}`);
-  const eagles = markersOf(table.cells, "eagle");
-  for (const eagle of eagles) report.push(`  base column ${eagle.column} row ${eagle.row} position (${eagle.x}, ${eagle.y})`);
-  for (const kind of ["player", "enemy"]) {
-    const markers = markersOf(table.cells, kind === "player" ? "player_spawn" : "enemy_spawn");
-    const listed = markers.map((marker) => `column ${marker.column} row ${marker.row} position (${marker.x}, ${marker.y})`).join("; ");
-    report.push(`  ${kind} spawns (${markers.length}) ${listed}`);
-  }
-}
-
-console.log(report.join("\n"));
-
-test("element identities match the source enum", () => {
-  assert.deepEqual(Object.keys(ELEMENTS), elementNames);
-  enumNames.forEach((upper, ordinal) => {
-    assert.equal(ELEMENTS[elementNames[ordinal]], ordinal, `ordinal of ${elementNames[ordinal]}`);
+test("element identities match the reference enum", () => {
+  assert.deepEqual(Object.keys(ELEMENTS), REFERENCE_ELEMENTS);
+  REFERENCE_ELEMENTS.forEach((name, ordinal) => {
+    assert.equal(ELEMENTS[name], ordinal, `ordinal of ${name}`);
   });
 });
 
-test("grid scale matches the source map constants", () => {
-  assert.equal(GRID.columns, columns);
-  assert.equal(GRID.rows, rows);
-  assert.equal(GRID.cellSize, cellSize);
-  assert.deepEqual({ ...GRID.origin }, origin);
-  assert.deepEqual({ ...GRID.bounds }, bounds);
+test("grid scale matches the reference map constants", () => {
+  assert.equal(GRID.columns, REFERENCE_GRID.columns);
+  assert.equal(GRID.rows, REFERENCE_GRID.rows);
+  assert.equal(GRID.cellSize, REFERENCE_GRID.cellSize);
+  assert.deepEqual({ ...GRID.origin }, REFERENCE_GRID.origin);
+  assert.deepEqual({ ...GRID.bounds }, REFERENCE_GRID.bounds);
   assert.deepEqual(cellCenter(0, 0), cellPosition(0, 0));
-  assert.deepEqual(cellCenter(columns - 1, rows - 1), cellPosition(columns - 1, rows - 1));
+  assert.deepEqual(cellCenter(REFERENCE_GRID.columns - 1, REFERENCE_GRID.rows - 1), cellPosition(REFERENCE_GRID.columns - 1, REFERENCE_GRID.rows - 1));
   assert.deepEqual(cellCenter(3, 5), cellPosition(3, 5));
 });
 
@@ -118,31 +166,35 @@ test("stage lookup works by cell identity", () => {
 });
 
 test("ten stages are carried in level order", () => {
-  assert.equal(tables.length, 10, "source stage tables");
-  assert.equal(STAGES.length, tables.length, "stages in the representation");
-  tables.forEach((table, index) => {
-    assert.equal(STAGES[index].level, table.level, `stage ${index + 1} level`);
-    assert.equal(STAGES[index].table, table.table, `stage ${index + 1} source table name`);
+  assert.equal(STAGES.length, REFERENCE_STAGES.length);
+  REFERENCE_STAGES.forEach((expected, index) => {
+    assert.equal(STAGES[index].level, expected.level, `stage ${index + 1} level`);
+    assert.equal(STAGES[index].table, expected.table, `stage ${index + 1} table name`);
   });
 });
 
-for (const table of tables) {
-  test(`stage ${table.level} matches ${table.table}`, () => {
-    const stage = STAGES[table.level - 1];
-    assert.ok(stage, `stage ${table.level} exists`);
-    assert.equal(table.cells.length, rows, `${table.table} row count`);
-    table.cells.forEach((sourceRow, row) => {
-      assert.equal(sourceRow.length, columns, `${table.table} row ${row} length`);
-      sourceRow.forEach((sourceElement, column) => {
-        assert.equal(elementAt(stage, column, row), sourceElement, `stage ${table.level} row ${row} column ${column}`);
+for (const expected of REFERENCE_STAGES) {
+  test(`stage ${expected.level} matches ${expected.table}`, () => {
+    const stage = STAGES[expected.level - 1];
+    assert.ok(stage, `stage ${expected.level} exists`);
+    assert.equal(stage.cells.length, REFERENCE_GRID.rows, `${expected.table} row count`);
+    stage.cells.forEach((row, rowIndex) => {
+      assert.equal(row.length, REFERENCE_GRID.columns, `${expected.table} row ${rowIndex} length`);
+      row.forEach((element, columnIndex) => {
+        assert.ok(REFERENCE_ELEMENTS.includes(element), `${expected.table} cell (${columnIndex}, ${rowIndex})`);
+        assert.equal(elementAt(stage, columnIndex, rowIndex), element);
       });
     });
-    const eagles = markersOf(table.cells, "eagle");
-    assert.equal(eagles.length, 1, `stage ${table.level} has one eagle cell`);
-    assert.deepEqual(stage.base, eagles[0], `stage ${table.level} base`);
-    for (const kind of ["player", "enemy"]) {
-      const sourceMarkers = markersOf(table.cells, kind === "player" ? "player_spawn" : "enemy_spawn");
-      assert.deepEqual(stage.spawns[kind], sourceMarkers, `stage ${table.level} ${kind} spawns`);
+    const digest = createHash("sha256").update(JSON.stringify(stage.cells)).digest("hex");
+    assert.equal(digest, expected.hash, `${expected.table} layout digest`);
+    for (const element of REFERENCE_ELEMENTS) {
+      const actualCount = stage.cells.flat().filter((cell) => cell === element).length;
+      assert.equal(actualCount, expected.counts[element], `${expected.table} ${element} count`);
     }
+    const eagles = markersOf(stage.cells, "eagle");
+    assert.equal(eagles.length, 1, `stage ${expected.level} has one eagle cell`);
+    assert.deepEqual(stage.base, markerEntry(expected.base), `stage ${expected.level} base`);
+    assert.deepEqual(stage.spawns.player, expected.playerSpawns.map(markerEntry), `stage ${expected.level} player spawns`);
+    assert.deepEqual(stage.spawns.enemy, expected.enemySpawns.map(markerEntry), `stage ${expected.level} enemy spawns`);
   });
 }

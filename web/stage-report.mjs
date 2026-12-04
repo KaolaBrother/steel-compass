@@ -12,7 +12,7 @@ const aspects = { landscape: 1200 / 849, portrait: 440 / 956, tablet: 1280 / 800
 
 const plans = STAGES.map((stage) => planStage(stage, GRID));
 const report = {
-  source: "scripts/generators/map_generator.gd",
+  source: "slice/stage-layouts.mjs",
   slice: "slice/stage-layouts.mjs",
   grid: {
     columns: GRID.columns,

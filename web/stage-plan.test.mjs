@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   SCENERY,
@@ -10,68 +9,53 @@ import {
 } from "./stage-plan.mjs";
 import { GRID, STAGES, cellCenter } from "../slice/stage-layouts.mjs";
 
-const mapSource = await readFile(new URL("../scripts/generators/map_generator.gd", import.meta.url), "utf8");
-const wallSource = await readFile(new URL("../scripts/generators/wall_generator.gd", import.meta.url), "utf8");
-
-function numbers(source, pattern, label) {
-  const match = pattern.exec(source);
-  assert.ok(match, `missing ${label} in the generator source`);
-  return match.slice(1).map(Number);
-}
-
-const [columns, rows] = numbers(mapSource, /const MAP_SIZE = Vector2\((\d+), (\d+)\)/, "MAP_SIZE");
-const [cellSize] = numbers(mapSource, /const CELL_SIZE = ([\d.]+)/, "CELL_SIZE");
-const [groundWidthFactor] = numbers(mapSource, /MAP_SIZE\.x \* \(CELL_SIZE \+ ([\d.]+)\)/, "ground width factor");
-const [groundY] = numbers(mapSource, /ground_mesh\.position\.y = (-?[\d.]+)/, "ground y");
-const [boundaryHeight] = numbers(mapSource, /var wall_height = ([\d.]+)/, "boundary height");
-const [boundaryThickness] = numbers(mapSource, /var wall_thickness = ([\d.]+)/, "boundary thickness");
-const [boundaryOffsetFactor] = numbers(mapSource, /var wall_offset = CELL_SIZE \* ([\d.]+)/, "boundary offset");
-
-const elementSizes = {};
-for (const element of ["BRICK", "STEEL", "WATER", "TREES", "EAGLE"]) {
-  const pattern = new RegExp(
-    `WallType\\.${element}, Vector3\\(CELL_SIZE \\* ([\\d.]+), ([\\d.]+), CELL_SIZE \\* ([\\d.]+)\\)`,
-  );
-  const [footprintFactor, height, depthFactor] = numbers(mapSource, pattern, `${element} wall size`);
-  elementSizes[element] = {
-    footprint: cellSize * footprintFactor,
-    height,
-    depth: cellSize * depthFactor,
-  };
-}
-
-const generatorColors = {};
-for (const match of wallSource.matchAll(/WallType\.(BRICK|STEEL|WATER|TREES|EAGLE): Color\(([\d.]+), ([\d.]+), ([\d.]+)\)/g)) {
-  generatorColors[match[1].toLowerCase()] = {
-    r: Number(match[2]),
-    g: Number(match[3]),
-    b: Number(match[4]),
-  };
-}
-
-const generatorRules = {};
-for (const match of wallSource.matchAll(/WallType\.(BRICK|STEEL|WATER|TREES|EAGLE): \{([^}]*)\}/g)) {
-  const body = match[2];
-  generatorRules[match[1].toLowerCase()] = {
-    passable: /"passable": (true|false)/.exec(body)?.[1] === "true",
-    destructible: /"destructible": (true|false)/.exec(body)?.[1] === "true",
-    health: Number(/"health": (\d+)/.exec(body)?.[1]),
-  };
-}
-
-const [treeCount] = numbers(wallSource, /var tree_count = (\d+)/, "tree count");
-const [insetA] = numbers(wallSource, /rng\.randf_range\(-size\.x\/2 \+ ([\d.]+), size\.x\/2 - ([\d.]+)\)/, "tree inset");
-const [scaleMin, scaleMax] = numbers(wallSource, /tree\.scale = Vector3\(\s*rng\.randf_range\(([\d.]+), ([\d.]+)\),/, "tree scale");
-const [trunkRadius] = numbers(wallSource, /trunk\.radius = ([\d.]+)/, "trunk radius");
-const [trunkHeight] = numbers(wallSource, /trunk\.height = ([\d.]+)/, "trunk height");
-const [crownRadius] = numbers(wallSource, /crown\.radius = ([\d.]+)/, "crown radius");
-const [crownY] = numbers(wallSource, /crown\.position\.y = ([\d.]+)/, "crown y");
-const [waterAlpha] = numbers(wallSource, /material\.albedo_color\.a = ([\d.]+)/, "water alpha");
+const REFERENCE = {
+  columns: 13,
+  rows: 13,
+  cellSize: 2,
+  groundWidthFactor: 0.3,
+  groundY: -0.6,
+  boundaryHeight: 2,
+  boundaryThickness: 2,
+  boundaryOffsetFactor: 0.25,
+  elementSizes: {
+    brick: { footprint: 1.8, height: 1.5, depth: 1.8 },
+    steel: { footprint: 1.8, height: 1.5, depth: 1.8 },
+    water: { footprint: 1.8, height: 0.5, depth: 1.8 },
+    trees: { footprint: 1.8, height: 2, depth: 1.8 },
+    eagle: { footprint: 1.8, height: 2, depth: 1.8 },
+  },
+  colors: {
+    brick: { r: 0.7, g: 0.3, b: 0.2 },
+    steel: { r: 0.5, g: 0.5, b: 0.6 },
+    water: { r: 0.2, g: 0.4, b: 0.8 },
+    trees: { r: 0.2, g: 0.5, b: 0.2 },
+    eagle: { r: 0.8, g: 0.7, b: 0.2 },
+  },
+  rules: {
+    brick: { passable: false, destructible: true, health: 2 },
+    steel: { passable: false, destructible: false, health: 999 },
+    water: { passable: false, destructible: false, health: 999 },
+    trees: { passable: true, destructible: true, health: 1 },
+    eagle: { passable: false, destructible: true, health: 1 },
+  },
+  tree: {
+    count: 5,
+    inset: 0.3,
+    scaleMin: 0.8,
+    scaleMax: 1.2,
+    trunkRadius: 0.1,
+    trunkHeight: 0.5,
+    crownRadius: 0.4,
+    crownY: 0.6,
+  },
+  waterAlpha: 0.7,
+};
 
 test("the shared grid and ten stages drive every plan", () => {
-  assert.equal(columns, GRID.columns);
-  assert.equal(rows, GRID.rows);
-  assert.equal(cellSize, GRID.cellSize);
+  assert.equal(REFERENCE.columns, GRID.columns);
+  assert.equal(REFERENCE.rows, GRID.rows);
+  assert.equal(REFERENCE.cellSize, GRID.cellSize);
   assert.equal(STAGES.length, 10);
   for (const stage of STAGES) {
     const plan = planStage(stage, GRID);
@@ -107,30 +91,30 @@ test("every side scenery matches its map cell and footprint", () => {
   }
 });
 
-test("scale constants match map_generator and wall_generator", () => {
-  assert.equal(SCENERY.cellSize, cellSize);
-  assert.equal(SCENERY.footprint, elementSizes.BRICK.footprint);
-  assert.equal(SCENERY.footprint, elementSizes.TREES.footprint);
-  assert.equal(SCENERY.heights.brick, elementSizes.BRICK.height);
-  assert.equal(SCENERY.heights.steel, elementSizes.STEEL.height);
-  assert.equal(SCENERY.heights.water, elementSizes.WATER.height);
-  assert.equal(SCENERY.heights.trees, elementSizes.TREES.height);
-  assert.equal(SCENERY.heights.eagle, elementSizes.EAGLE.height);
-  assert.equal(SCENERY.ground.width, GRID.columns * (cellSize + groundWidthFactor));
-  assert.equal(SCENERY.ground.depth, GRID.rows * (cellSize + groundWidthFactor));
-  assert.equal(SCENERY.ground.y, groundY);
-  assert.equal(SCENERY.boundary.span, GRID.columns * cellSize);
-  assert.equal(SCENERY.boundary.length, GRID.columns * cellSize + boundaryOffsetFactor * cellSize * 2);
-  assert.equal(SCENERY.boundary.height, boundaryHeight);
-  assert.equal(SCENERY.boundary.thickness, boundaryThickness);
-  assert.equal(SCENERY.boundary.offset, cellSize * boundaryOffsetFactor);
+test("scale constants match the reference map and wall dimensions", () => {
+  assert.equal(SCENERY.cellSize, REFERENCE.cellSize);
+  assert.equal(SCENERY.footprint, REFERENCE.elementSizes.brick.footprint);
+  assert.equal(SCENERY.footprint, REFERENCE.elementSizes.trees.footprint);
+  assert.equal(SCENERY.heights.brick, REFERENCE.elementSizes.brick.height);
+  assert.equal(SCENERY.heights.steel, REFERENCE.elementSizes.steel.height);
+  assert.equal(SCENERY.heights.water, REFERENCE.elementSizes.water.height);
+  assert.equal(SCENERY.heights.trees, REFERENCE.elementSizes.trees.height);
+  assert.equal(SCENERY.heights.eagle, REFERENCE.elementSizes.eagle.height);
+  assert.equal(SCENERY.ground.width, GRID.columns * (REFERENCE.cellSize + REFERENCE.groundWidthFactor));
+  assert.equal(SCENERY.ground.depth, GRID.rows * (REFERENCE.cellSize + REFERENCE.groundWidthFactor));
+  assert.equal(SCENERY.ground.y, REFERENCE.groundY);
+  assert.equal(SCENERY.boundary.span, GRID.columns * REFERENCE.cellSize);
+  assert.equal(SCENERY.boundary.length, GRID.columns * REFERENCE.cellSize + REFERENCE.boundaryOffsetFactor * REFERENCE.cellSize * 2);
+  assert.equal(SCENERY.boundary.height, REFERENCE.boundaryHeight);
+  assert.equal(SCENERY.boundary.thickness, REFERENCE.boundaryThickness);
+  assert.equal(SCENERY.boundary.offset, REFERENCE.cellSize * REFERENCE.boundaryOffsetFactor);
 });
 
-test("materials match the wall generator colors and transparency", () => {
+test("materials match the reference colors and transparency", () => {
   for (const element of ["brick", "steel", "water", "trees", "eagle"]) {
-    assert.deepEqual(SCENERY.colors[element], generatorColors[element]);
+    assert.deepEqual(SCENERY.colors[element], REFERENCE.colors[element]);
   }
-  assert.equal(SCENERY.waterOpacity, waterAlpha);
+  assert.equal(SCENERY.waterOpacity, REFERENCE.waterAlpha);
   assert.equal(SCENERY.steelMetallic, 0.8);
   assert.equal(SCENERY.steelRoughness, 0.2);
   assert.equal(SCENERY.waterMetallic, 0.1);
@@ -139,40 +123,40 @@ test("materials match the wall generator colors and transparency", () => {
   assert.equal(colorHex(SCENERY.colors.water), "#3366cc");
 });
 
-test("trees keep the generator's scatter, scale and cover rules", () => {
-  assert.equal(SCENERY.tree.count, treeCount);
-  assert.equal(SCENERY.tree.inset, insetA);
-  assert.equal(SCENERY.tree.scaleMin, scaleMin);
-  assert.equal(SCENERY.tree.scaleMax, scaleMax);
-  assert.equal(SCENERY.tree.trunkRadius, trunkRadius);
-  assert.equal(SCENERY.tree.trunkHeight, trunkHeight);
-  assert.equal(SCENERY.tree.crownRadius, crownRadius);
-  assert.equal(SCENERY.tree.crownY, crownY);
+test("trees keep the reference scatter, scale and cover rules", () => {
+  assert.equal(SCENERY.tree.count, REFERENCE.tree.count);
+  assert.equal(SCENERY.tree.inset, REFERENCE.tree.inset);
+  assert.equal(SCENERY.tree.scaleMin, REFERENCE.tree.scaleMin);
+  assert.equal(SCENERY.tree.scaleMax, REFERENCE.tree.scaleMax);
+  assert.equal(SCENERY.tree.trunkRadius, REFERENCE.tree.trunkRadius);
+  assert.equal(SCENERY.tree.trunkHeight, REFERENCE.tree.trunkHeight);
+  assert.equal(SCENERY.tree.crownRadius, REFERENCE.tree.crownRadius);
+  assert.equal(SCENERY.tree.crownY, REFERENCE.tree.crownY);
   for (const stage of STAGES) {
     const plan = planStage(stage, GRID);
     for (const tile of plan.cover) {
       assert.equal(tile.kind, "trees");
-      assert.equal(tile.trees.length, treeCount);
+      assert.equal(tile.trees.length, REFERENCE.tree.count);
       for (const tree of tile.trees) {
         assert.ok(Math.abs(tree.x - tile.x) <= SCENERY.footprint / 2 - SCENERY.tree.inset);
         assert.ok(Math.abs(tree.z - tile.z) <= SCENERY.footprint / 2 - SCENERY.tree.inset);
         for (const factor of ["x", "y", "z"]) {
-          assert.ok(tree.scale[factor] >= scaleMin && tree.scale[factor] <= scaleMax);
+          assert.ok(tree.scale[factor] >= REFERENCE.tree.scaleMin && tree.scale[factor] <= REFERENCE.tree.scaleMax);
         }
         assert.ok(tree.crown.y > tree.trunk.y);
-        assert.ok(tree.crown.y + tree.crown.radius * tree.scale.y <= 0.5 + scaleMax);
+        assert.ok(tree.crown.y + tree.crown.radius * tree.scale.y <= 0.5 + REFERENCE.tree.scaleMax);
       }
       assert.ok(tile.concealment.canopyTop > tile.concealment.canopyBottom);
       assert.ok(tile.concealment.canopyTop <= 1.7);
       assert.equal(tile.concealment.passable, true);
-      assert.equal(tile.concealment.trees, treeCount);
+      assert.equal(tile.concealment.trees, REFERENCE.tree.count);
     }
   }
 });
 
-test("cover and obstacle rules match the wall generator properties", () => {
+test("cover and obstacle rules match the reference wall properties", () => {
   for (const element of ["brick", "steel", "water", "trees", "eagle"]) {
-    assert.deepEqual(SCENERY.rules[element], generatorRules[element]);
+    assert.deepEqual(SCENERY.rules[element], REFERENCE.rules[element]);
   }
   assert.equal(SCENERY.rules.trees.passable, true);
   assert.equal(SCENERY.rules.brick.passable, false);

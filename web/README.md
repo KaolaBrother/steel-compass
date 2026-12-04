@@ -53,8 +53,8 @@ procedural geometry and canvas materials:
 | boundary | steel boxes | 27 x 2 x 2 at x/z +/-14.5 | steel |
 | spawn marker | flat disc | radius 0.5, 0.02 high | emissive green (player) / red (enemy) |
 
-The scale and colours are read from `scripts/generators/map_generator.gd` and
-`scripts/generators/wall_generator.gd`; trees keep that generator's five-tree
+The scale and colours were extracted from the retired Godot baseline's map and wall
+generators (`6851309373bef27f97ce7b3b9e4a8c2073305904`); trees keep that generator's five-tree
 scatter, inset and 0.8-1.2 scale range, and their cells stay passable cover. The
 tree trunks and crowns of a stage are two instanced meshes. Spawn markers are
 flat discs at ground level and are never obstacles.
@@ -125,8 +125,8 @@ node web/stage-report.mjs --json
 ```
 
 The test suite compares every stage plan, scale constant, material, cover rule,
-spawn marker and camera frame with the shared layouts and the two Godot
-generators. The report prints the grid, counts, concealment range and framing
+spawn marker and camera frame with the shared layouts and frozen reference
+constants. The report prints the grid, counts, concealment range and framing
 distance/coverage for all ten stages.
 
 ## Bomber pass controlled scene

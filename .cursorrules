@@ -4,4 +4,4 @@
 2. 自动编程时，请使用 vrpai WebGPU/WASM 浏览器构建所用的 ES 模块，并遵循 web/vendor/vrpai-pin.json 固定的 SDK
 3. 自动编程时，请保持 slice/ 不依赖 DOM、引擎或渲染器
 4. 自动编程时，请保持所有资源程序化生成，不导入任何 3D 模型
-5. 自动编程时，请将新的游戏行为写入 slice/ 与 web/；project.godot、scenes/、scripts/ 仅为 Godot 参考基线，将在 #7 中移除
+5. 自动编程时，请将游戏行为写入 slice/ 与 web/；Godot 4.4 基线已在 #7 中移除（最后可用提交 6851309373bef27f97ce7b3b9e4a8c2073305904），不要重新引入 Godot 工程文件、场景或 GDScript

@@ -7,9 +7,10 @@ the vrpai WebGPU/WASM engine. The engine-independent simulation lives in `slice/
 WebGPU renderer and input in `web/`, and every tank, wall, prop and effect is generated
 procedurally in code from that shared slice. The repository imports no 3D models.
 
-The Godot 4.4 project (`project.godot`, `scenes/`, `scripts/`) is kept only as the parity
-reference baseline and is retired in [#7](https://github.com/KaolaBrother/3dbattlecity/issues/7).
-Its last working revision is recorded under [Godot baseline](#godot-baseline-historical-reproduction).
+The legacy Godot 4.4 project (`project.godot`, `scenes/`, `scripts/`) was retired in
+[#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) after parity and clean-checkout
+verification. Its last working revision is recorded under
+[Godot baseline](#godot-baseline-historical-reproduction).
 
 ## Run the browser build
 
@@ -82,8 +83,7 @@ the route decision, the emulation profiles and the theoretical low-end tablet an
   the pinned vrpai packages under `vendor/`
 - `slice/` — engine-independent simulation and tests: `game-slice.mjs`, `campaign.mjs`,
   `screens.mjs`, `stage-layouts.mjs`, `bomber-pass.mjs`, `fixtures/`
-- `docs/` — [documentation index](docs/README.md) and the Godot reference records
-- `project.godot`, `scenes/`, `scripts/` — Godot 4.4 reference baseline (retired in #7)
+- `docs/` — [documentation index](docs/README.md) and historical gameplay reference records
 - `kaola-workflow/` — KPM workflow configuration and generated context
 
 ## Development
@@ -100,19 +100,20 @@ are never rebuilt here.
 
 ## Godot baseline (historical reproduction)
 
-The Godot 4.4 project is the parity reference for the browser build and is removed by
+The Godot 4.4 project served as the parity reference for the browser build and was removed by
 [#7](https://github.com/KaolaBrother/3dbattlecity/issues/7). The port's only gameplay change
-to it is #22's simultaneous touch controls (`scenes/game.tscn`, `scripts/touch_controls.gd`).
+to it was #22's simultaneous touch controls (`scenes/game.tscn`, `scripts/touch_controls.gd`).
 
 - **Last working Godot revision:** `6851309373bef27f97ce7b3b9e4a8c2073305904` (the #13
   revision).
   Godot `4.4.stable.official.4c311cbee` boots the game headlessly at that revision and runs
-  `docs/reference/tile_probe.gd` to `TILE-PROBE-END` with no script errors; the Godot tree is
-  unchanged from that revision through `0555876`, so any revision in that range reproduces it.
+  `docs/reference/tile_probe.gd` to `TILE-PROBE-END` with no script errors; the Godot tree was
+  unchanged from that revision through `5becbb9` (the last commit before #7), so any revision
+  in that range reproduces it.
 - **Untouched pre-port baseline:** `ecedce501a15d0558e0e035ee00749e08614936f`; the #11 and
   #12 probes verified it boots and runs headlessly.
 
-To reproduce:
+To reproduce from git history:
 
 ```sh
 git worktree add /tmp/3dbattlecity-godot-6851309 6851309373bef27f97ce7b3b9e4a8c2073305904
@@ -120,8 +121,7 @@ Godot --headless --path /tmp/3dbattlecity-godot-6851309 --import   # once, build
 Godot --path /tmp/3dbattlecity-godot-6851309                       # then press F5 to play
 ```
 
-`Godot --headless --path . -s docs/reference/tile_probe.gd` re-runs the tile probe. The
-baseline is not the shipped build.
+`Godot --headless --path /tmp/3dbattlecity-godot-6851309 -s docs/reference/tile_probe.gd` re-runs the tile probe in that historical checkout. The baseline is retired and is not part of the shipped build.
 
 ## License
 
