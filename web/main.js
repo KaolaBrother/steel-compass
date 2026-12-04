@@ -13,7 +13,7 @@ import {
 } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
-import { createMissileTarget, createSlice, createTankTarget, fireShot, launchHomingMissile, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
+import { createMissileTarget, createSlice, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { createTankModel, facingYaw } from "./tank-models.mjs";
@@ -138,7 +138,7 @@ function poseMissile(parts, missile) {
 }
 
 function poseExplosion(mesh, effect) {
-  mesh.position.set(effect.x, effect.altitude, effect.y);
+  mesh.position.set(effect.x, effect.altitude ?? GROUND_TOP + 0.55, effect.y);
   const grow = Math.min(1, effect.age / 0.3);
   const shrink = Math.min(1, Math.max(0, (effect.age - 0.3) / 0.3));
   mesh.scale.setScalar((1 + grow) * (1 - shrink * 0.9));
@@ -185,6 +185,27 @@ function effectSnapshot(effect) {
     altitude: effect.altitude,
     age: effect.age,
     lifetime: effect.lifetime,
+  };
+}
+
+function enemySnapshot(enemy) {
+  return {
+    id: enemy.id,
+    variant: enemy.variant,
+    x: enemy.x,
+    y: enemy.y,
+    direction: { x: enemy.direction.x, y: enemy.direction.y },
+    speed: enemy.speed,
+    health: enemy.health,
+    maxHealth: enemy.maxHealth,
+    damage: enemy.damage,
+    fireRate: enemy.fireRate,
+    fireCooldown: enemy.fireCooldown,
+    thinkTime: enemy.thinkTime,
+    directionChangeTime: enemy.directionChangeTime,
+    frozen: enemy.frozen,
+    frozenTimer: enemy.frozenTimer,
+    alive: enemy.alive,
   };
 }
 
@@ -237,6 +258,7 @@ async function main() {
   const shotMeshes = new Map();
   const missileMeshes = new Map();
   const explosionMeshes = new Map();
+  const enemyMeshes = new Map();
 
   function aspect() {
     return canvas.width / Math.max(1, canvas.height);
@@ -262,6 +284,8 @@ async function main() {
     missileMeshes.clear();
     for (const mesh of explosionMeshes.values()) app.scene.remove(mesh);
     explosionMeshes.clear();
+    for (const tank of enemyMeshes.values()) tank.dispose();
+    enemyMeshes.clear();
   }
 
   function loadStage(level) {
@@ -341,6 +365,7 @@ async function main() {
       player: { ...slice.player },
       shots: slice.shots.map((shot) => ({ ...shot })),
       tanks: slice.tanks.map((tank) => ({ ...tank })),
+      enemies: slice.enemies.map(enemySnapshot),
       missiles: slice.missiles.map(missileSnapshot),
       effects: slice.effects.map(effectSnapshot),
       outcome: slice.outcome,
@@ -379,6 +404,17 @@ async function main() {
       return missileSnapshot(missile);
     },
     snapshot: () => slice.missiles.map(missileSnapshot),
+  };
+  window.__vrpaiEnemies = {
+    spawn(options = {}) {
+      const enemy = spawnEnemy(slice, options);
+      note("enemy-spawned", { id: enemy.id, variant: enemy.variant, x: enemy.x, y: enemy.y });
+      return enemySnapshot(enemy);
+    },
+    freeze(id, duration) {
+      freezeEnemy(slice, id, duration);
+    },
+    snapshot: () => slice.enemies.map(enemySnapshot),
   };
   window.__vrpaiShot = {
     createTank: (options = {}) => {
@@ -515,11 +551,23 @@ async function main() {
       for (const event of events) {
         note(event.type, {
           id: event.id,
+          enemy: event.enemy,
+          variant: event.variant,
+          element: event.element,
+          column: event.column,
+          row: event.row,
+          source: event.source,
           x: event.x,
           y: event.y,
           altitude: event.altitude,
           direction: event.direction,
           damage: event.damage,
+          health: event.health,
+          target: event.target,
+          faction: event.faction,
+          blocked: event.blocked,
+          destroyed: event.destroyed,
+          sources: event.sources,
           targetHealth: event.targetHealth,
           cause: event.cause,
         });
@@ -583,9 +631,31 @@ async function main() {
           dirty = true;
         }
       }
+      const liveEnemies = new Set();
+      for (const enemy of slice.enemies) {
+        liveEnemies.add(enemy.id);
+        let tank = enemyMeshes.get(enemy.id);
+        if (!tank) {
+          tank = createTankModel(enemy.variant);
+          enemyMeshes.set(enemy.id, tank);
+          app.scene.add(tank.root);
+        }
+        tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
+        tank.root.rotation.y = facingYaw(enemy.direction.x, enemy.direction.y);
+        tank.setDamage(enemy.health, enemy.maxHealth);
+        tank.update(dt);
+        dirty = true;
+      }
+      for (const [id, tank] of enemyMeshes) {
+        if (!liveEnemies.has(id)) {
+          tank.dispose();
+          enemyMeshes.delete(id);
+          dirty = true;
+        }
+      }
       const liveExplosions = new Set();
       for (const effect of slice.effects) {
-        if (effect.type !== "missile-explosion") continue;
+        if (effect.type !== "missile-explosion" && effect.type !== "enemy-explosion") continue;
         liveExplosions.add(effect.id);
         let explosionMesh = explosionMeshes.get(effect.id);
         if (!explosionMesh) {
