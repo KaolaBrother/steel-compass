@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   BOUNDARY_INNER_FACE,
+  BOSS_AI,
   ENEMY_AI,
   ENEMY_VARIANTS,
   TANK_HALF_EXTENT,
@@ -139,9 +140,10 @@ test("aimed fire is think-bound with per-variant bullet damage", () => {
         assert.deepEqual(shot.direction, { x: 1, y: 0 });
       }
       const gaps = fired.slice(1).map((event, i) => event.at - fired[i].at);
+      const thinkInterval = variant === "boss" ? BOSS_AI.thinkInterval : ENEMY_AI.thinkInterval;
       for (const gap of gaps) {
         assert.ok(
-          gap >= ENEMY_AI.thinkInterval - dt - EPS && gap <= ENEMY_AI.thinkInterval + 2 * dt + EPS,
+          gap >= thinkInterval - dt - EPS && gap <= thinkInterval + 2 * dt + EPS,
           `${variant} @${1 / dt}fps gap ${gap}`,
         );
       }
@@ -402,7 +404,7 @@ test("spawnEnemy validates input and registers on the slice", () => {
   assert.equal(extra.id, "enemy-2");
   assert.equal(extra.health, 3);
   assert.equal(slice.enemies.length, 2);
-  assert.throws(() => spawnEnemy(slice, { variant: "boss" }), /unknown enemy variant/);
+  assert.throws(() => spawnEnemy(slice, { variant: "royal" }), /unknown enemy variant/);
   assert.throws(() => spawnEnemy(slice, { variant: "basic", direction: "north" }), /cardinal name or non-zero vector/);
   assert.throws(() => spawnEnemy(slice, { variant: "basic", direction: { x: 0, y: 0 } }), /cardinal name or non-zero vector/);
   assert.throws(() => freezeEnemy(slice, "enemy-9", 1), /unknown enemy/);

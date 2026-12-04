@@ -206,6 +206,8 @@ function enemySnapshot(enemy) {
     frozen: enemy.frozen,
     frozenTimer: enemy.frozenTimer,
     alive: enemy.alive,
+    shotCount: enemy.shotCount,
+    missileCooldown: enemy.missileCooldown,
   };
 }
 
@@ -368,6 +370,7 @@ async function main() {
       enemies: slice.enemies.map(enemySnapshot),
       missiles: slice.missiles.map(missileSnapshot),
       effects: slice.effects.map(effectSnapshot),
+      bonuses: slice.bonuses.map((bonus) => ({ ...bonus })),
       outcome: slice.outcome,
       walls: slice.stage
         ? [...slice.stage.walls.values()].map((wall) => ({

@@ -112,8 +112,8 @@ destroy explosion. `spawnEnemy(slice,
 `createSlice({enemies: [...]})` does the same at build time. A spec direction
 is a cardinal name or a vector; omitted, the spawn consumes one draw from the
 slice's enemy stream — `options.enemySeed` seeds a deterministic mulberry32
-stream and `options.rng` overrides it outright. BOSS (`boss_tank.gd`) and
-wave spawning stay outside this slice.
+stream and `options.rng` overrides it outright. The boss variant lives in
+[Boss tanks](#boss-tanks); wave spawning stays outside this slice.
 
 Each step an unfrozen enemy follows the Godot order: fire cooldown ticks,
 then `think` at every 1.5 s boundary — the player is the only reachable
@@ -137,6 +137,40 @@ and pass through enemy tanks under the same-faction rule.
 same step into `enemy-destroyed` plus an `enemy-explosion` effect that emits
 `enemy-cleanup` after 2.0 s. `counters` gains `enemiesSpawned`,
 `enemyShotsFired` and `enemiesDestroyed`.
+
+## Boss tanks
+
+`ENEMY_VARIANTS.boss` carries the `tank_generator.gd` BOSS meta — speed 2.25,
+health 4, damage 2, fire rate 1.0 — and `BOSS_AI` the `boss_tank.gd` clocks:
+think interval 1.0 s, direction change 4.0 s, aim dot 0.8, steer chance 0.5,
+the shared 0.3 collision-shot chance, a 2.0 s destroy explosion, a 6.0 s
+missile cooldown, a two-shot missile gate and a 1.1 launch altitude (the
+`MissileLaunchPoint` marker height: turret 0.6 + marker 0.5). A boss is a
+regular enemy on every shared path — spawn with `spawnEnemy(slice, {variant:
+"boss", ...})` or `createSlice({enemies: [...]})`; it also carries `shotCount`
+and `missileCooldown`.
+
+Each think the boss fires like a regular enemy under its own aim/steer odds;
+every shot (aimed or collision) increments `shotCount`, matching the
+overridden `shoot()`. When `shotCount >= 2` and the missile cooldown has
+cleared, the same think launches a homing missile at the player — damage
+`boss.damage * 2` (4), spawned at the tank centre at altitude 1.1 — resets
+`shotCount` and starts the 6.0 s cooldown, which ticks after movement and
+pauses while frozen. The launch emits `missile-launched` with the boss's id
+and rides the shared flight: climb, homing, target sweep, impact, ground and
+expiry. A missile impact on a still-invincible player explodes without damage
+(`blocked: true`, damage 0), matching `is_invincible` in `take_damage`.
+
+A boss's defeat adds `boss-destroyed` after `enemy-destroyed`, drops one
+bonus box at the exact death position and counts `bossesDestroyed`. The drop
+rolls a uniform type from `BONUS_TYPES` (one draw of the enemy stream, the
+Godot `randi() % 6`) — matching `_spawn_bonus`: a 15 s box the player alone
+collects by contact (tank half-extent + box half 0.6 = 1.5 reach), emitting
+`bonus-collected` with its type; uncollected boxes emit `bonus-expired` at
+lifetime end. `counters` gains `bonusesSpawned`, `bonusesCollected` and
+`bonusesExpired`. Applying the collected effect is the pickup port (#26/#4),
+not this slice. Colour cycling and damage visuals are rendering and are not
+ported.
 
 ## Stage layouts
 
