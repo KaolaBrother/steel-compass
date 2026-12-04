@@ -33,3 +33,25 @@ the certificate prompt. `PORT=<port>` overrides the port.
 
 The page renders a procedural brick wall on a WebGPU canvas and shows the pinned
 revision, wasm digest, WebGPU adapter and live frame counter in the HUD.
+
+## Playable slice
+
+The page runs `slice/game-slice.mjs` (served at `/slice/`) and wires the browser
+inputs to it. Arrow keys or WASD drive the player, Space or Enter fires, and the
+on-screen pad and FIRE button give the same actions on touch. The player, shot
+and target brick are scene meshes stepped by `stepSlice` each frame; a hit brick
+is removed through the SDK (`scene.remove` + `commit`).
+
+## Device checks
+
+`window.__vrpaiDrive` drives the same input path for scripted checks:
+
+```js
+await __vrpaiDrive.run([{ for: 0.4, direction: "right" }, { for: 0.05, fire: true }, { for: 1.0 }])
+```
+
+`run` accepts the fixture script shape (`{for, direction?, fire?}`, one fire
+press at segment start) and resolves to a slice snapshot. `press`/`release`/
+`fire`/`state`/`snapshot` cover ad-hoc checks. `window.__vrpaiReport` carries
+the build revision, browser, adapter, first presented and first interactive
+frame stamps, and the captured `interaction.log`.
