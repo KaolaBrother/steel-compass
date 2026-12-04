@@ -1,4 +1,6 @@
-[gd_scene load_steps=3 format=3 uid="uid://bf6h0kjmck5c1"]
+[gd_scene load_steps=4 format=3 uid="uid://bf6h0kjmck5c1"]
+
+[ext_resource type="Script" path="res://scripts/touch_controls.gd" id="1_touch"]
 
 [sub_resource type="Environment" id="Environment_r6cqm"]
 background_mode = 1
@@ -87,6 +89,17 @@ offset_right = -20.0
 offset_bottom = 50.0
 grow_horizontal = 0
 text = "暂停"
+
+[node name="TouchControls" type="Control" parent="GameUI"]
+process_mode = 3
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_touch")
 
 [node name="GameOverPanel" type="Panel" parent="GameUI"]
 visible = false
