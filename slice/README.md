@@ -169,9 +169,10 @@ Godot `randi() % 6`) — matching `_spawn_bonus`: a 15 s box the player alone
 collects by contact (tank half-extent + box half 0.6 = 1.5 reach), emitting
 `bonus-collected` with its type; uncollected boxes emit `bonus-expired` at
 lifetime end. `counters` gains `bonusesSpawned`, `bonusesCollected` and
-`bonusesExpired`. Applying the collected effect is the pickup port (#26/#4),
-not this slice. Colour cycling and damage visuals are rendering and are not
-ported.
+`bonusesExpired`. Collection dispatches into the pickup effects below (#26);
+the `missile-strike` and `air-support` effects remain the #4 port and consume
+the box without an applied event. Colour cycling and damage visuals are
+rendering and are not ported.
 
 ## Wave and outcome
 
@@ -203,6 +204,50 @@ leaves `remaining <= 0 && active <= 0` arms a 2.0 s timer that emits
 `level-complete` and sets `outcome` — after which stepping stops, as with any
 outcome. Every wave and outcome event carries the post-update `score`,
 `lives`, `remaining` and `active` for the per-event record.
+
+## Pickup effects
+
+`applyBonusEffect(slice, type, events?, at?)` replays
+`game_manager._apply_bonus_effect` for the four non-aircraft and non-missile
+effects of [`docs/reference/pickup-effects.md`](../docs/reference/pickup-effects.md);
+`stepBonuses` calls it on every `bonus-collected`. Each applied effect emits
+`bonus-effect-applied` with the box `bonusType`, the runtime `effect` and its
+`duration`, or `lives` for the instant one.
+
+Timed collections append `slice.activeBonuses` entries exactly like the Godot
+`active_bonuses` registry: repeats of the same type stack independent timers
+and nothing caps a type at one. Each step ticks the registry and an expired
+entry emits `bonus-effect-expired` with the entry `type`. The recorded Godot
+quirk is kept: a second `eagle-shield` collection while rapid fire is active
+adds an entry without re-saving the cooldown, so the first entry's expiry
+still ends the effect.
+
+- `invincibility` sets `player.invincible` to 10 s (`_set_invincibility`);
+  damage is blocked by the existing invincibility rule and the flag decays on
+  its own clock, so expiry only removes the bookkeeping entry — matching the
+  Godot branch that does nothing. Re-collecting resets the timer to 10 s. The
+  model blink is rendering and is not ported.
+- `eagle-shield` is the 60 s rapid fire (`is_rapid_fire_active`): it saves the
+  current `fireCooldown` on the player and arms `player.rapidFire`. Each
+  `action.fire` press then fires the normal shot plus two burst rounds
+  scheduled on `slice.pendingBursts` at +0.1 s and +0.2 s, fired from the
+  player's live position and facing like `_fire_single_shot`; the press
+  cadence stays `fireRate` 0.5 s. A pending burst is cancelled if the flag
+  cleared or the tank is gone by its due tick, matching the Godot timer's
+  `is_rapid_fire_active` and `is_instance_valid` gates. Expiry writes the
+  saved cooldown back and clears the flag, so the next press fires one round.
+- `freeze-enemies` calls `freezeEnemy` for 10 s on every enemy alive at
+  collection (`targets` records their ids); enemies spawned afterwards are not
+  frozen, and a re-collection restarts a frozen tank's own timer. The Godot
+  blue tint is a one-way material change and is rendering, not slice state.
+- `extra-life` adds one to `slice.lives` when a wave owns the lives count.
+
+Respawn and stage change follow the trace: a respawned or continued player is
+a fresh tank (`rapidFire` cleared, `invincible` back to the 1 s spawn
+protection, bursts dead), and a fresh slice starts with an empty registry, so
+no timed effect carries into Continue or Restart while stale entries simply
+expire on their own clocks. `missile-strike` and `air-support` stay
+unapplied here — they are the #4 aircraft and missile work.
 
 ## Stage layouts
 
