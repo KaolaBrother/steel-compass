@@ -31,16 +31,84 @@ First run generates a self-signed localhost certificate into `.certs/` (gitignor
 The server binds `https://localhost:8443` — open it in your browser and accept
 the certificate prompt. `PORT=<port>` overrides the port.
 
-The page renders a procedural brick wall on a WebGPU canvas and shows the pinned
-revision, wasm digest, WebGPU adapter and live frame counter in the HUD.
+The page renders one of the ten procedural stages on a WebGPU canvas and shows
+the pinned revision, wasm digest, WebGPU adapter, live frame counter, stage
+bounds and camera coverage in the HUD.
+
+## Stage scenery
+
+`stage-plan.mjs` consumes `slice/stage-layouts.mjs` (served at `/slice/`) and
+turns each 13x13 stage into ground, boundary, brick, steel, water, trees, eagle
+and spawn-marker descriptors. `stage-scene.mjs` renders those descriptors with
+procedural geometry and canvas materials:
+
+| Element | Geometry | Scale (world units) | Material |
+| --- | --- | --- | --- |
+| ground | box | 29.9 x 0.1 x 29.9 at y -0.6, 13x13 grid | dark grey canvas grid |
+| brick | box | 1.8 x 1.5 x 1.8 | brick-red canvas courses |
+| steel | box | 1.8 x 1.5 x 1.8 | steel-grey canvas panel, metalness 0.35 / roughness 0.4 (generator 0.8 / 0.2) |
+| water | box | 1.8 x 0.5 x 1.8 | blue, opacity 0.7, roughness 0 |
+| trees | plate + 5 trunks + 5 crowns | 1.8 footprint, canopy 0.66-1.56 | brown trunks, green crowns |
+| eagle | base, body, head, two wings | 1.8 footprint | grey base, gold body and wings |
+| boundary | steel boxes | 27 x 2 x 2 at x/z +/-14.5 | steel |
+| spawn marker | flat disc | radius 0.5, 0.02 high | emissive green (player) / red (enemy) |
+
+The scale and colours are read from `scripts/generators/map_generator.gd` and
+`scripts/generators/wall_generator.gd`; trees keep that generator's five-tree
+scatter, inset and 0.8-1.2 scale range, and their cells stay passable cover. The
+tree trunks and crowns of a stage are two instanced meshes. Spawn markers are
+flat discs at ground level and are never obstacles.
+
+The plan keeps the generator's steel metalness and roughness (0.8 / 0.2) for
+comparison. The serverless WebGPU engine has no scene environment or IBL, where
+a metal that rough renders black, so the renderer draws the steel panel at
+metalness 0.35 / roughness 0.4 with a faint textured emissive: the grey panel
+and its seams read on screen while the plan values still match the generator.
+
+The camera is fitted to the playable bounds (`GRID.bounds`, expanded by 2.5
+units to include the boundary walls) at 50 degree fov and 55 degree elevation,
+for the current viewport aspect on load and on resize. `frameView` returns the
+camera position, the framed extents and the normalised device coordinates of
+all eight framed corners, so a capture can prove the bounds are inside.
+
+## Stage selection
+
+The page renders stage 1 by default; `?stage=N` (or `?level=N`) selects another
+stage at load. `window.__vrpaiStage` gives the same control to scripted checks:
+
+```js
+await __vrpaiStage.select(7)
+__vrpaiStage.current()
+__vrpaiStage.snapshot()
+await __vrpaiStage.setViewport(1200, 849)
+```
+
+`snapshot()` carries the stage level and table, `bounds`, grid, element counts,
+scenery and spawn counts, the brick cells, camera position and coverage, and
+the projected bounds extent. `setViewport` sets the canvas backing store and
+reframes, for captures at a known resolution.
 
 ## Playable slice
 
-The page runs `slice/game-slice.mjs` (served at `/slice/`) and wires the browser
-inputs to it. Arrow keys or WASD drive the player, Space or Enter fires, and the
-on-screen pad and FIRE button give the same actions on touch. The player, shot
-and target brick are scene meshes stepped by `stepSlice` each frame; a hit brick
-is removed through the SDK (`scene.remove` + `commit`).
+The page runs `slice/game-slice.mjs` and wires the browser inputs to it. Arrow
+keys or WASD drive the player, Space or Enter fires, and the on-screen pad and
+FIRE button give the same actions on touch. The player starts on the stage's
+first player spawn, faces the brick east of it, and that brick is the removable
+target; a hit removes the matching scenery brick through the SDK
+(`scene.remove` + `commit`).
+
+## Verification
+
+```sh
+node --test "web/*.test.mjs"
+node web/stage-report.mjs
+node web/stage-report.mjs --json
+```
+
+The test suite compares every stage plan, scale constant, material, cover rule,
+spawn marker and camera frame with the shared layouts and the two Godot
+generators. The report prints the grid, counts, concealment range and framing
+distance/coverage for all ten stages.
 
 ## Device checks
 
