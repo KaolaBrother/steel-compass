@@ -1,5 +1,11 @@
 import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
-import { createSeededRng } from "./bomber-pass.mjs";
+import {
+  createBomberPass,
+  createSeededRng,
+  isBomberPassComplete,
+  normalizeMapBounds,
+  stepBomberPass,
+} from "./bomber-pass.mjs";
 
 export const DIRECTIONS = Object.freeze({
   up: Object.freeze({ x: 0, y: -1 }),
@@ -82,6 +88,33 @@ export const BONUS_EFFECT = Object.freeze({
   freezeDuration: 10,
 });
 
+export const BONUS_PRESENTATION = Object.freeze({
+  boxSize: 1.0,
+  boxColor: 0xcccccc,
+  lightEnergy: 1.0,
+  lightRange: 3.0,
+  spinSpeed: 1.0,
+  bobHeight: 0.3,
+  bobSpeed: 2.0,
+  blinkBelow: 5.0,
+});
+
+export const BONUS_VISUALS = Object.freeze({
+  invincibility: Object.freeze({ symbol: "shield", color: 0xffcc00 }),
+  "eagle-shield": Object.freeze({ symbol: "eagle", color: 0x8080ff }),
+  "missile-strike": Object.freeze({ symbol: "missile", color: 0xff0000 }),
+  "freeze-enemies": Object.freeze({ symbol: "snowflake", color: 0x00ccff }),
+  "extra-life": Object.freeze({ symbol: "heart", color: 0x00ff00 }),
+  "air-support": Object.freeze({ symbol: "bomber", color: 0xff00ff }),
+});
+
+export const MISSILE_STRIKE = Object.freeze({
+  count: 10,
+  interval: 2.0,
+  altitude: 1.5,
+  damage: 2,
+});
+
 export const WAVE = Object.freeze({
   total: 20,
   maxActive: 4,
@@ -160,13 +193,15 @@ export function createSlice(options = {}) {
     bonuses: [],
     activeBonuses: [],
     pendingBursts: [],
+    missileStrike: null,
+    bomberPasses: [],
     bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
     playerSpeed: options.playerSpeed ?? PLAYER_TANK.speed,
     shotSpeed: options.shotSpeed ?? SHOT.speed,
     shotDamage: options.shotDamage ?? SHOT.damage,
     fireRate: options.fireRate ?? PLAYER_TANK.fireRate,
     fireCooldown: 0,
-    counters: { shotsFired: 0, bricksRemoved: 0, wallsRemoved: 0, tanksDestroyed: 0, missilesLaunched: 0, missileHits: 0, missilesCleaned: 0, enemiesSpawned: 0, enemyShotsFired: 0, enemiesDestroyed: 0, bossesDestroyed: 0, bonusesSpawned: 0, bonusesCollected: 0, bonusesExpired: 0 },
+    counters: { shotsFired: 0, bricksRemoved: 0, wallsRemoved: 0, tanksDestroyed: 0, missilesLaunched: 0, missileHits: 0, missilesCleaned: 0, enemiesSpawned: 0, enemyShotsFired: 0, enemiesDestroyed: 0, bossesDestroyed: 0, bonusesSpawned: 0, bonusesCollected: 0, bonusesExpired: 0, missileStrikes: 0, airSupportCalled: 0 },
     enemyRng: typeof options.rng === "function" ? options.rng : createSeededRng(options.enemySeed ?? ENEMY_DEFAULT_SEED),
   };
   for (const spec of Array.isArray(options.enemies) ? options.enemies : []) {
@@ -485,6 +520,8 @@ export function stepSlice(slice, action = {}, dt) {
       targetPresent: targetPresent(missile.target),
     });
   }
+  if (action.missileStrike) startMissileStrike(slice, events, at);
+  if (action.airSupport) callAirSupport(slice, events, at);
   if (slice.wave) stepWave(slice, dt, events, at);
   stepEnemies(slice, dt, events, at);
   stepShots(slice, dt, events, at);
@@ -493,6 +530,8 @@ export function stepSlice(slice, action = {}, dt) {
   stepHomingMissiles(slice, dt, events, at);
   stepBonuses(slice, dt, events, at);
   stepBonusEffects(slice, dt, events, at);
+  stepMissileStrike(slice, dt, events, at);
+  stepAirSupport(slice, dt, events, at);
   slice.time += dt;
   return events;
 }
@@ -799,6 +838,10 @@ function spawnBonusDrop(slice, enemy, events, at) {
     type: BONUS_TYPES[Math.floor(enemyRoll(slice) * BONUS_TYPES.length) % BONUS_TYPES.length],
     lifetime: BONUS.lifetime,
     collected: false,
+    age: 0,
+    spin: 0,
+    bob: 0,
+    visible: true,
   };
   slice.bonuses.push(bonus);
   events.push({
@@ -815,6 +858,12 @@ function spawnBonusDrop(slice, enemy, events, at) {
 function stepBonuses(slice, dt, events, at) {
   for (const bonus of [...slice.bonuses]) {
     bonus.lifetime -= dt;
+    bonus.age = (bonus.age ?? 0) + dt;
+    bonus.spin = (bonus.spin ?? 0) + BONUS_PRESENTATION.spinSpeed * dt;
+    bonus.bob = Math.sin(bonus.age * BONUS_PRESENTATION.bobSpeed) * BONUS_PRESENTATION.bobHeight;
+    bonus.visible = bonus.lifetime >= BONUS_PRESENTATION.blinkBelow
+      ? true
+      : Math.sin(bonus.age * 10 * (BONUS_PRESENTATION.blinkBelow - bonus.lifetime)) > 0;
     if (bonus.lifetime <= 0) {
       removeBonus(slice, bonus);
       slice.counters.bonusesExpired += 1;
@@ -870,6 +919,15 @@ export function applyBonusEffect(slice, type, events = [], at = () => slice.time
       if (slice.wave) slice.lives += 1;
       applied = { bonusType: type, effect: type, lives: slice.lives ?? null };
       break;
+    case "missile-strike":
+      startMissileStrike(slice, events, at);
+      applied = { bonusType: type, effect: type, missiles: MISSILE_STRIKE.count };
+      break;
+    case "air-support": {
+      const entry = callAirSupport(slice, events, at);
+      applied = { bonusType: type, effect: type, pass: entry.id, side: entry.pass.bomber.side };
+      break;
+    }
     default:
       return events;
   }
@@ -894,6 +952,154 @@ function stepBonusEffects(slice, dt, events, at) {
 function removeBonus(slice, bonus) {
   const index = slice.bonuses.indexOf(bonus);
   if (index >= 0) slice.bonuses.splice(index, 1);
+}
+
+export function startMissileStrike(slice, events = [], at = () => slice.time) {
+  if (!slice || !Array.isArray(slice.missiles) || !slice.counters) {
+    throw new Error("startMissileStrike requires a slice created by createSlice");
+  }
+  if (slice.missileStrike !== null) return events;
+  slice.counters.missileStrikes += 1;
+  slice.missileStrike = { timer: 0, launched: 0, max: MISSILE_STRIKE.count };
+  events.push({ type: "missile-strike-started", at: at(), max: MISSILE_STRIKE.count });
+  fireStrikeMissile(slice, events, at);
+  return events;
+}
+
+function fireStrikeMissile(slice, events, at) {
+  const strike = slice.missileStrike;
+  if (strike === null) return;
+  const player = slice.player;
+  const targets = slice.enemies.filter((enemy) => enemy.alive);
+  if (!player || player.active === false || targets.length === 0) return;
+  const target = targets[Math.floor(enemyRoll(slice) * targets.length) % targets.length];
+  const missile = launchHomingMissile(slice, {
+    position: { x: player.x, y: player.y, altitude: MISSILE_STRIKE.altitude },
+    target,
+    damage: MISSILE_STRIKE.damage,
+    source: player,
+  });
+  strike.launched += 1;
+  events.push({
+    type: "missile-launched",
+    at: at(),
+    id: missile.id,
+    x: missile.x,
+    y: missile.y,
+    altitude: missile.altitude,
+    damage: missile.damage,
+    target: target.id,
+    targetPresent: true,
+    strike: true,
+    strikeLaunched: strike.launched,
+    strikeMax: strike.max,
+  });
+  if (strike.launched >= strike.max) {
+    slice.missileStrike = null;
+    events.push({ type: "missile-strike-complete", at: at(), launched: strike.launched });
+  }
+}
+
+function stepMissileStrike(slice, dt, events, at) {
+  const strike = slice.missileStrike;
+  if (strike === null) return;
+  strike.timer += dt;
+  if (strike.timer >= MISSILE_STRIKE.interval) {
+    strike.timer = 0;
+    fireStrikeMissile(slice, events, at);
+  }
+}
+
+export function callAirSupport(slice, events = [], at = () => slice.time) {
+  if (!slice || !Array.isArray(slice.bomberPasses)) {
+    throw new Error("callAirSupport requires a slice created by createSlice");
+  }
+  slice.counters.airSupportCalled += 1;
+  const entry = {
+    id: `air-support-${slice.counters.airSupportCalled}`,
+    pass: createBomberPass({
+      bounds: normalizeMapBounds(slice.bounds),
+      rng: slice.enemyRng,
+    }),
+  };
+  slice.bomberPasses.push(entry);
+  events.push({
+    type: "air-support-called",
+    at: at(),
+    id: entry.id,
+    side: entry.pass.bomber.side,
+    x: entry.pass.bomber.position.x,
+    y: entry.pass.bomber.position.z,
+    altitude: entry.pass.bomber.position.y,
+  });
+  return entry;
+}
+
+function bomberTargets(slice) {
+  const targets = [];
+  const player = slice.player;
+  if (player && player.active !== false) {
+    targets.push({
+      id: "player",
+      kind: "player",
+      get x() { return player.x; },
+      get y() { return 0; },
+      get z() { return player.y; },
+      get alive() { return player.active !== false; },
+      get health() { return player.health; },
+      set health(value) { player.health = value; },
+      get invincible() { return player.invincible > 0; },
+      takeDamage: (damage) => {
+        if (player.invincible > 0) return player.health;
+        player.health -= damage;
+        if (player.health <= 0) {
+          player.active = false;
+        } else {
+          player.invincible = PLAYER_TANK.hitInvincible;
+        }
+        return player.health;
+      },
+    });
+  }
+  for (const enemy of slice.enemies) {
+    if (!enemy.alive) continue;
+    targets.push({
+      id: enemy.id,
+      kind: "enemy",
+      get x() { return enemy.x; },
+      get y() { return 0; },
+      get z() { return enemy.y; },
+      get alive() { return enemy.alive; },
+      get health() { return enemy.health; },
+      set health(value) { enemy.health = value; },
+      invincible: false,
+      takeDamage: (damage) => enemy.takeDamage(damage),
+    });
+  }
+  return targets;
+}
+
+function stepAirSupport(slice, dt, events, at) {
+  for (const entry of [...slice.bomberPasses]) {
+    const player = slice.player;
+    const stepEvents = stepBomberPass(entry.pass, dt, bomberTargets(slice));
+    let playerDown = false;
+    for (const event of stepEvents) {
+      const { at: passAt, ...rest } = event;
+      if (rest.type === "target-damaged" && rest.kind === "player" && rest.destroyed) {
+        playerDown = true;
+      }
+      events.push({ ...rest, at: at(), pass: entry.id });
+    }
+    if (playerDown && player && player.active === false && slice.wave && slice.outcome === null) {
+      resolvePlayerDestroyed(slice, events, at);
+    }
+    if (isBomberPassComplete(entry.pass)) {
+      const index = slice.bomberPasses.indexOf(entry);
+      if (index >= 0) slice.bomberPasses.splice(index, 1);
+      events.push({ type: "air-support-complete", at: at(), id: entry.id });
+    }
+  }
 }
 
 function thinkEnemy(slice, enemy, events, at) {

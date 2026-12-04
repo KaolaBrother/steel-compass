@@ -4,21 +4,24 @@ import {
   BoxGeometry,
   CylinderGeometry,
   DirectionalLight,
+  Group,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
+  PointLight,
   SphereGeometry,
   Vector3,
 } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createCampaign } from "/slice/campaign.mjs";
-import { createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
+import { BONUS_VISUALS, createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { createTankModel, facingYaw } from "./tank-models.mjs";
 import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
+import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens } from "./screens.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
@@ -86,6 +89,67 @@ function makeMissile() {
   add(new BoxGeometry(0.3, 0.3, 0.05), bodyMaterial, 0, -0.3, -0.2);
   add(new CylinderGeometry(0.1, 0.1, 0.5, 12), flameMaterial, 0, -0.6, 0);
   return parts;
+}
+
+function makeBonusSymbol(type, shellMaterial) {
+  const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
+  const material = new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2, roughness: 0.3 });
+  const group = new Group();
+  const add = (geometry, x = 0, y = 0, z = 0, rz = 0, mat = material) => {
+    const mesh = new Mesh(geometry, mat);
+    mesh.position.set(x, y, z);
+    if (rz) mesh.rotation.z = rz;
+    group.add(mesh);
+  };
+  switch (type) {
+    case "invincibility":
+      add(new SphereGeometry(0.3, 16, 12));
+      add(new SphereGeometry(0.25, 16, 12), 0, 0, -0.1, 0, shellMaterial);
+      break;
+    case "eagle-shield":
+      add(new BoxGeometry(0.5, 0.1, 0.1), 0, -0.2, 0);
+      add(new BoxGeometry(0.3, 0.4, 0.1), -0.2, 0, 0, Math.PI / 6);
+      add(new BoxGeometry(0.3, 0.4, 0.1), 0.2, 0, 0, -Math.PI / 6);
+      break;
+    case "missile-strike":
+      add(new CylinderGeometry(0.1, 0.1, 0.5, 12));
+      add(new SphereGeometry(0.1, 12, 8), 0, 0.25, 0);
+      add(new BoxGeometry(0.2, 0.1, 0.05), 0.1, -0.15, 0);
+      add(new BoxGeometry(0.2, 0.1, 0.05), -0.1, -0.15, 0);
+      break;
+    case "freeze-enemies":
+      add(new SphereGeometry(0.05, 10, 8));
+      add(new BoxGeometry(0.5, 0.05, 0.05));
+      add(new BoxGeometry(0.5, 0.05, 0.05), 0, 0, 0, Math.PI / 3);
+      add(new BoxGeometry(0.5, 0.05, 0.05), 0, 0, 0, (2 * Math.PI) / 3);
+      break;
+    case "extra-life":
+      add(new SphereGeometry(0.2, 12, 10), -0.1, 0.1, 0);
+      add(new SphereGeometry(0.2, 12, 10), 0.1, 0.1, 0);
+      add(new BoxGeometry(0.4, 0.4, 0.1), 0, -0.1, 0, Math.PI / 4);
+      break;
+    case "air-support":
+      add(new BoxGeometry(0.35, 0.08, 0.15), 0, 0.05, 0);
+      add(new BoxGeometry(0.1, 0.02, 0.4), 0, 0.1, 0);
+      add(new SphereGeometry(0.05, 8, 6), 0, -0.1, 0);
+      add(new SphereGeometry(0.05, 8, 6), 0.15, -0.15, 0);
+      add(new SphereGeometry(0.05, 8, 6), -0.15, -0.15, 0);
+      break;
+    default:
+      break;
+  }
+  return group;
+}
+
+function makeBonusBox(type) {
+  const root = new Group();
+  const boxMaterial = new MeshStandardMaterial({ color: 0xcccccc, metalness: 0.7, roughness: 0.2 });
+  root.add(new Mesh(new BoxGeometry(1, 1, 1), boxMaterial));
+  const symbol = makeBonusSymbol(type, boxMaterial);
+  symbol.position.set(0, 0, -0.51);
+  root.add(symbol);
+  root.add(new PointLight(BONUS_VISUALS[type]?.color ?? 0xffffff, 1.0, 3.0));
+  return root;
 }
 
 function makeExplosion() {
@@ -231,6 +295,8 @@ async function main() {
   const missileMeshes = new Map();
   const explosionMeshes = new Map();
   const enemyMeshes = new Map();
+  const bonusMeshes = new Map();
+  const airSupportViews = new Map();
 
   function aspect() {
     return canvas.width / Math.max(1, canvas.height);
@@ -259,6 +325,10 @@ async function main() {
     explosionMeshes.clear();
     for (const tank of enemyMeshes.values()) tank.dispose();
     enemyMeshes.clear();
+    for (const box of bonusMeshes.values()) removeSubtree(app.scene, box);
+    bonusMeshes.clear();
+    for (const passView of airSupportViews.values()) passView.dispose();
+    airSupportViews.clear();
   }
 
   function rebindSlice() {
@@ -362,6 +432,8 @@ async function main() {
       missiles: slice.missiles.map(missileSnapshot),
       effects: slice.effects.map(effectSnapshot),
       bonuses: slice.bonuses.map((bonus) => ({ ...bonus })),
+      missileStrike: slice.missileStrike ? { ...slice.missileStrike } : null,
+      bomberPasses: slice.bomberPasses.map((entry) => ({ id: entry.id, side: entry.pass.bomber.side })),
       outcome: slice.outcome,
       walls: slice.stage
         ? [...slice.stage.walls.values()].map((wall) => ({
@@ -466,6 +538,12 @@ async function main() {
     release: (direction) => input.release(direction),
     fire: () => {
       if (isPlaying()) input.fire();
+    },
+    missileStrike: () => {
+      if (isPlaying()) input.missileStrike();
+    },
+    airSupport: () => {
+      if (isPlaying()) input.airSupport();
     },
     override: (direction) => input.override(direction),
   };
@@ -678,6 +756,44 @@ async function main() {
           dirty = true;
         }
       }
+      const liveBonuses = new Set();
+      for (const bonus of slice.bonuses) {
+        liveBonuses.add(bonus.id);
+        let box = bonusMeshes.get(bonus.id);
+        if (!box) {
+          box = makeBonusBox(bonus.type);
+          bonusMeshes.set(bonus.id, box);
+          app.scene.add(box);
+        }
+        box.position.set(bonus.x, GROUND_TOP + 0.5 + (bonus.bob ?? 0), bonus.y);
+        box.rotation.y = bonus.spin ?? 0;
+        if (box.visible !== (bonus.visible !== false)) box.visible = bonus.visible !== false;
+        dirty = true;
+      }
+      for (const [id, box] of bonusMeshes) {
+        if (!liveBonuses.has(id)) {
+          removeSubtree(app.scene, box);
+          bonusMeshes.delete(id);
+          dirty = true;
+        }
+      }
+      const livePasses = new Set();
+      for (const entry of slice.bomberPasses) {
+        livePasses.add(entry.id);
+        let passView = airSupportViews.get(entry.id);
+        if (!passView) {
+          passView = createBomberPassView(app.scene);
+          airSupportViews.set(entry.id, passView);
+        }
+        if (passView.sync(entry.pass)) dirty = true;
+      }
+      for (const [id, passView] of airSupportViews) {
+        if (!livePasses.has(id)) {
+          passView.dispose();
+          airSupportViews.delete(id);
+          dirty = true;
+        }
+      }
     }
     reflect();
     if (dirty) flush();
@@ -717,7 +833,7 @@ async function main() {
     "",
     "",
     "",
-    `input       arrows/WASD drive · Space/Enter fire · gamepad d-pad/stick + button A · touch pad below`,
+    `input       arrows/WASD drive · Space/Enter fire · M strike · N support · gamepad d-pad/stick + button A · touch pad below`,
     `stage api   __vrpaiStage.select(n) · ?stage=n · __vrpaiDrive.run([…])`,
   ];
   function refreshHud() {

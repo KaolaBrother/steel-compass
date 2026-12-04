@@ -16,6 +16,8 @@ const KEYMAP = {
 export function createInput(note = () => {}) {
   const held = [];
   let queued = 0;
+  let strikeQueued = 0;
+  let supportQueued = 0;
   const direction = () => (held.length ? held[held.length - 1] : null);
   function press(d) {
     if (!VALID.has(d)) return;
@@ -38,25 +40,47 @@ export function createInput(note = () => {}) {
     queued += 1;
     note("fire", {});
   }
+  function missileStrike() {
+    strikeQueued += 1;
+    note("missile-strike", {});
+  }
+  function airSupport() {
+    supportQueued += 1;
+    note("air-support", {});
+  }
   return {
     direction,
     press,
     release,
     override,
     fire,
+    missileStrike,
+    airSupport,
     action() {
       const fireNow = queued > 0;
       if (fireNow) queued -= 1;
-      return { direction: direction(), fire: fireNow };
+      const strikeNow = strikeQueued > 0;
+      if (strikeNow) strikeQueued -= 1;
+      const supportNow = supportQueued > 0;
+      if (supportNow) supportQueued -= 1;
+      return { direction: direction(), fire: fireNow, missileStrike: strikeNow, airSupport: supportNow };
     },
     state() {
-      return { held: [...held], queued };
+      return { held: [...held], queued, strikeQueued, supportQueued };
     },
     async run(script) {
       for (const segment of script) {
         override(segment.direction ?? null);
         if (segment.fire) fire();
-        note("segment", { for: segment.for, direction: segment.direction ?? null, fire: !!segment.fire });
+        if (segment.missileStrike) missileStrike();
+        if (segment.airSupport) airSupport();
+        note("segment", {
+          for: segment.for,
+          direction: segment.direction ?? null,
+          fire: !!segment.fire,
+          missileStrike: !!segment.missileStrike,
+          airSupport: !!segment.airSupport,
+        });
         await new Promise((resolve) => setTimeout(resolve, Math.max(0, segment.for ?? 0) * 1000));
       }
     },
@@ -75,6 +99,16 @@ export function bindKeyboard(input, target = window, isActive = () => true) {
     if ((event.code === "Space" || event.code === "Enter") && !event.repeat) {
       event.preventDefault();
       input.fire();
+      return;
+    }
+    if (event.code === "KeyM" && !event.repeat) {
+      event.preventDefault();
+      input.missileStrike?.();
+      return;
+    }
+    if (event.code === "KeyN" && !event.repeat) {
+      event.preventDefault();
+      input.airSupport?.();
     }
   });
   target.addEventListener("keyup", (event) => {

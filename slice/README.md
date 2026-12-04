@@ -169,10 +169,16 @@ Godot `randi() % 6`) — matching `_spawn_bonus`: a 15 s box the player alone
 collects by contact (tank half-extent + box half 0.6 = 1.5 reach), emitting
 `bonus-collected` with its type; uncollected boxes emit `bonus-expired` at
 lifetime end. `counters` gains `bonusesSpawned`, `bonusesCollected` and
-`bonusesExpired`. Collection dispatches into the pickup effects below (#26);
-the `missile-strike` and `air-support` effects remain the #4 port and consume
-the box without an applied event. Colour cycling and damage visuals are
-rendering and are not ported.
+`bonusesExpired`. Collection dispatches into the pickup effects below (#26
+and #4). Colour cycling and damage visuals are rendering and are not ported.
+
+Each live box also carries its generated `bonus.gd` visual state for
+renderers: `age`, `spin` (the 1.0 rad/s turntable), `bob` (the ±0.3 sine at
+2.0 rad/s) and `visible` (solid while `lifetime >= 5`, then the recorded
+blink until expiry). `BONUS_PRESENTATION` holds the traced box size, silver
+material, glow light and animation constants, and `BONUS_VISUALS` gives each
+type its symbol name and color (gold/blue/red/cyan/green/purple), matching
+`_get_bonus_color`.
 
 ## Wave and outcome
 
@@ -208,7 +214,7 @@ outcome. Every wave and outcome event carries the post-update `score`,
 ## Pickup effects
 
 `applyBonusEffect(slice, type, events?, at?)` replays
-`game_manager._apply_bonus_effect` for the four non-aircraft and non-missile
+`game_manager._apply_bonus_effect` for all six
 effects of [`docs/reference/pickup-effects.md`](../docs/reference/pickup-effects.md);
 `stepBonuses` calls it on every `bonus-collected`. Each applied effect emits
 `bonus-effect-applied` with the box `bonusType`, the runtime `effect` and its
@@ -246,8 +252,34 @@ Respawn and stage change follow the trace: a respawned or continued player is
 a fresh tank (`rapidFire` cleared, `invincible` back to the 1 s spawn
 protection, bursts dead), and a fresh slice starts with an empty registry, so
 no timed effect carries into Continue or Restart while stale entries simply
-expire on their own clocks. `missile-strike` and `air-support` stay
-unapplied here — they are the #4 aircraft and missile work.
+expire on their own clocks.
+
+## Special attacks
+
+- `missile-strike` starts `slice.missileStrike` through `startMissileStrike`
+  (also reachable as `action.missileStrike` on a step): the first missile
+  launches immediately from the player position at altitude 1.5, then one
+  launch every 2.0 s until `MISSILE_STRIKE.count` (10) are out, each homing
+  on a random live enemy with damage 2 — matching `_apply_missile_strike`
+  and `_fire_homing_missile`. With no live enemy (or no active player) the
+  sequence stays active and stalls, launching on the next 2.0 s tick once a
+  target exists; a trigger while running is consumed without restarting
+  (`missile_strike_active`). Each launch emits `missile-launched` with
+  `strike: true` plus its `strikeLaunched`/`strikeMax` progress;
+  `missile-strike-complete` ends the sequence. `action.missileStrike` is
+  also how the browser binds its M key.
+- `air-support` calls `callAirSupport` (also `action.airSupport`), pushing a
+  `slice.bomberPasses` entry that flies a `bomber-pass.mjs` pass over the
+  playfield `slice.bounds`. Godot's `_get_map_bounds` reads the `walls`
+  group — which no node joins, so the pass always falls back to a ±20 extent
+  on a 26×26 map; the slice ports the intended playfield extent instead
+  (`pickup-effects.md` line 128). `air-support-called` carries the entry
+  id, side and start pose; every pass event rides out tagged `pass: id`, and
+  `air-support-complete` fires on full despawn. Bombs damage every live tank
+  inside the 3.0 blast, friendly fire included as traced: the player adapter
+  honors `invincible` and arms the 1.5 s post-hit window on a real hit, and
+  a downed wave player runs the same `resolvePlayerDestroyed` books as a
+  shot death. `counters` gains `missileStrikes` and `airSupportCalled`.
 
 ## Stage layouts
 
