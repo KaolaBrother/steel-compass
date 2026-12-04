@@ -75,6 +75,13 @@ export const BONUS = Object.freeze({
   halfExtent: 0.6,
 });
 
+export const BONUS_EFFECT = Object.freeze({
+  invincibilityDuration: 10,
+  rapidFireDuration: 60,
+  rapidFireBurstDelay: 0.1,
+  freezeDuration: 10,
+});
+
 export const WAVE = Object.freeze({
   total: 20,
   maxActive: 4,
@@ -133,6 +140,8 @@ export function createSlice(options = {}) {
       depth: player.depth ?? TANK_HALF_EXTENT * 2,
       active: player.active ?? true,
       invincible: player.invincible ?? PLAYER_TANK.spawnInvincible,
+      rapidFire: player.rapidFire ?? false,
+      savedFireCooldown: 0,
     },
     brick: {
       x: brick.x ?? 4,
@@ -149,6 +158,8 @@ export function createSlice(options = {}) {
     missiles: [],
     effects: [],
     bonuses: [],
+    activeBonuses: [],
+    pendingBursts: [],
     bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
     playerSpeed: options.playerSpeed ?? PLAYER_TANK.speed,
     shotSpeed: options.shotSpeed ?? SHOT.speed,
@@ -447,6 +458,12 @@ export function stepSlice(slice, action = {}, dt) {
       damage: player.damage,
     });
     events.push({ type: "shot-fired", at: at(), x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
+    if (player.rapidFire) {
+      slice.pendingBursts.push(
+        { due: at() + BONUS_EFFECT.rapidFireBurstDelay },
+        { due: at() + BONUS_EFFECT.rapidFireBurstDelay * 2 },
+      );
+    }
   }
   const fireShots = action.fireShot === null || action.fireShot === undefined
     ? []
@@ -455,6 +472,7 @@ export function stepSlice(slice, action = {}, dt) {
     const shot = fireShot(slice, request);
     events.push({ type: "shot-fired", at: at(), x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
   }
+  stepPendingBursts(slice, events, at);
   if (action.launchMissile) {
     const missile = launchHomingMissile(slice, action.launchMissile);
     events.push({
@@ -474,8 +492,25 @@ export function stepSlice(slice, action = {}, dt) {
   stepEffects(slice, dt, events, at);
   stepHomingMissiles(slice, dt, events, at);
   stepBonuses(slice, dt, events, at);
+  stepBonusEffects(slice, dt, events, at);
   slice.time += dt;
   return events;
+}
+
+function stepPendingBursts(slice, events, at) {
+  const player = slice.player;
+  for (const burst of [...slice.pendingBursts]) {
+    if (burst.due > at()) continue;
+    const index = slice.pendingBursts.indexOf(burst);
+    if (index >= 0) slice.pendingBursts.splice(index, 1);
+    if (!player.rapidFire || player.active === false) continue;
+    const shot = fireShot(slice, {
+      direction: player.direction,
+      source: player,
+      damage: player.damage,
+    });
+    events.push({ type: "shot-fired", at: at(), x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
+  }
 }
 
 function movePlayer(slice, vector, dt) {
@@ -795,7 +830,64 @@ function stepBonuses(slice, dt, events, at) {
       removeBonus(slice, bonus);
       slice.counters.bonusesCollected += 1;
       events.push({ type: "bonus-collected", at: at(), id: bonus.id, x: bonus.x, y: bonus.y, bonusType: bonus.type });
+      applyBonusEffect(slice, bonus.type, events, at);
     }
+  }
+}
+
+export function applyBonusEffect(slice, type, events = [], at = () => slice.time) {
+  if (!slice || !Array.isArray(slice.activeBonuses) || !slice.player) {
+    throw new Error("applyBonusEffect requires a slice created by createSlice");
+  }
+  const player = slice.player;
+  let applied = null;
+  switch (type) {
+    case "invincibility":
+      player.invincible = BONUS_EFFECT.invincibilityDuration;
+      slice.activeBonuses.push({ type, timer: BONUS_EFFECT.invincibilityDuration });
+      applied = { bonusType: type, effect: type, duration: BONUS_EFFECT.invincibilityDuration };
+      break;
+    case "eagle-shield":
+      if (!player.rapidFire) {
+        player.savedFireCooldown = slice.fireCooldown;
+        player.rapidFire = true;
+      }
+      slice.activeBonuses.push({ type: "rapid-fire", timer: BONUS_EFFECT.rapidFireDuration });
+      applied = { bonusType: type, effect: "rapid-fire", duration: BONUS_EFFECT.rapidFireDuration };
+      break;
+    case "freeze-enemies": {
+      const targets = [];
+      for (const enemy of slice.enemies) {
+        if (!enemy.alive) continue;
+        freezeEnemy(slice, enemy, BONUS_EFFECT.freezeDuration);
+        targets.push(enemy.id);
+      }
+      slice.activeBonuses.push({ type, timer: BONUS_EFFECT.freezeDuration, targets });
+      applied = { bonusType: type, effect: type, duration: BONUS_EFFECT.freezeDuration };
+      break;
+    }
+    case "extra-life":
+      if (slice.wave) slice.lives += 1;
+      applied = { bonusType: type, effect: type, lives: slice.lives ?? null };
+      break;
+    default:
+      return events;
+  }
+  events.push({ type: "bonus-effect-applied", at: at(), ...applied });
+  return events;
+}
+
+function stepBonusEffects(slice, dt, events, at) {
+  for (const entry of [...slice.activeBonuses]) {
+    entry.timer -= dt;
+    if (entry.timer > 0) continue;
+    const index = slice.activeBonuses.indexOf(entry);
+    if (index >= 0) slice.activeBonuses.splice(index, 1);
+    if (entry.type === "rapid-fire" && slice.player.rapidFire && slice.player.active !== false) {
+      slice.fireCooldown = slice.player.savedFireCooldown;
+      slice.player.rapidFire = false;
+    }
+    events.push({ type: "bonus-effect-expired", at: at(), effect: entry.type });
   }
 }
 
@@ -1059,6 +1151,8 @@ function respawnWavePlayer(slice, events, at) {
   player.damage = PLAYER_TANK.damage;
   player.active = true;
   player.invincible = PLAYER_TANK.spawnInvincible;
+  player.rapidFire = false;
+  player.savedFireCooldown = 0;
   slice.fireCooldown = 0;
   events.push({
     type: "player-respawned",
