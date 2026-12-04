@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BOUNDARY_INNER_FACE, TANK_HALF_EXTENT, WALL_HALF_EXTENT, createSlice, stepSlice } from "./game-slice.mjs";
+import { BOUNDARY_INNER_FACE, MUZZLE_OFFSET, TANK_HALF_EXTENT, WALL_HALF_EXTENT, createSlice, stepSlice } from "./game-slice.mjs";
 import { STAGES, cellCenter } from "./stage-layouts.mjs";
 import { replay } from "./replay.mjs";
 
@@ -30,9 +30,14 @@ function passage({ from, direction, toward, clear = [], seconds = 1.5 }) {
 }
 
 function fireAndSettle(slice) {
-  const events = [...stepSlice(slice, { fire: true }, FRAME)];
   let guard = 0;
-  while (slice.shot && guard < 2000) {
+  while (slice.fireCooldown > 0 && guard < 2000) {
+    stepSlice(slice, {}, FRAME);
+    guard += 1;
+  }
+  const events = [...stepSlice(slice, { fire: true }, FRAME)];
+  guard = 0;
+  while (slice.shots.length > 0 && guard < 2000) {
     events.push(...stepSlice(slice, {}, FRAME));
     guard += 1;
   }
@@ -97,7 +102,7 @@ test("brick takes one damage per hit and clears at zero", () => {
   assert.equal(hit.health, 1);
   assert.equal(hit.damaged, true);
   assert.equal(hit.destroyed, false);
-  assert.ok(Math.abs(hit.x - (target.x - WALL_HALF_EXTENT)) < EPS, `hit x ${hit.x}`);
+  assert.ok(Math.abs(hit.x - (cell(4, 2).x + MUZZLE_OFFSET)) < EPS, `hit x ${hit.x}`);
   assert.equal(target.alive, true);
   assert.equal(first.some((event) => event.type === "wall-destroyed"), false);
 
@@ -210,7 +215,7 @@ test("stage simulation is deterministic across frame rates", () => {
   const script = [
     { for: 0.4, direction: "right" },
     { for: 0.05, fire: true },
-    { for: 0.05 },
+    { for: 0.5 },
     { for: 0.05, fire: true },
     { for: 1.2 },
   ];

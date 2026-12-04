@@ -65,16 +65,21 @@ test("slice exposes position and hit/removal state", () => {
   assert.ok(slice.player.x > 1);
   assert.equal(slice.player.y, 2);
   assert.ok(events.some((event) => event.type === "shot-fired"));
-  assert.ok(slice.brick.removed || slice.shot !== null || events.some((event) => event.type === "shot-expired"));
+  assert.ok(slice.brick.removed || slice.shots.length > 0 || events.some((event) => event.type === "shot-expired"));
 });
 
-test("a second shot cannot fire while one is active", () => {
-  const slice = createSlice({ player: { x: 0, y: 0, direction: "right" } });
-  sliceEvents(slice, [
-    [{ fire: true }, 1 / 60],
-    [{ fire: true }, 1 / 60],
-  ]);
+test("fire cadence follows the fire-rate cooldown in game time", () => {
+  const slice = createSlice({
+    player: { x: 0, y: 0, direction: "right" },
+    brick: { x: 15, y: 15, w: 1, h: 1 },
+  });
+  sliceEvents(slice, [[{ fire: true }, 1 / 60]]);
   assert.equal(slice.counters.shotsFired, 1);
+  sliceEvents(slice, [[{ fire: true }, 0.3]]);
+  assert.equal(slice.counters.shotsFired, 1);
+  sliceEvents(slice, [[{ fire: true }, 0.2]]);
+  assert.equal(slice.counters.shotsFired, 2);
+  assert.equal(slice.shots.length, 2);
 });
 
 test("removal is idempotent once the brick is gone", () => {
