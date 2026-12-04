@@ -4,7 +4,6 @@ import {
   BoxGeometry,
   CanvasTexture,
   DirectionalLight,
-  Group,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
@@ -14,6 +13,7 @@ import {
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createSlice, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
+import { createTankModel, facingYaw } from "./tank-models.mjs";
 import { bindKeyboard, bindPad, createInput } from "./input.mjs";
 
 const hud = document.getElementById("hud");
@@ -78,26 +78,9 @@ function makeWall(z) {
 }
 
 function makePlayer() {
-  const group = new Group();
-  const body = new Mesh(
-    new BoxGeometry(1.5, 0.7, 1.7),
-    new MeshStandardMaterial({ color: 0x5b8c46, roughness: 0.7 }),
-  );
-  body.position.y = 0.35;
-  const turret = new Mesh(
-    new BoxGeometry(0.9, 0.4, 0.9),
-    new MeshStandardMaterial({ color: 0x446a35, roughness: 0.7 }),
-  );
-  turret.position.y = 0.85;
-  const barrel = new Mesh(
-    new BoxGeometry(0.22, 0.22, 1.0),
-    new MeshStandardMaterial({ color: 0x2e4624, roughness: 0.6 }),
-  );
-  barrel.position.set(0, 0.85, 0.85);
-  group.add(body, turret, barrel);
-  return group;
+  const tank = createTankModel("player");
+  return tank.root;
 }
-
 function makeBrickTarget(brick, texture) {
   const mesh = new Mesh(
     new BoxGeometry(brick.w, 1, brick.h),
@@ -258,7 +241,7 @@ async function main() {
         }
       }
       const facing = FACING[slice.player.direction];
-      const yaw = Math.atan2(facing.x, facing.z);
+      const yaw = facingYaw(facing.x, facing.z);
       if (player.position.x !== slice.player.x || player.position.z !== slice.player.y) {
         player.position.set(slice.player.x, 0, slice.player.y);
         dirty = true;
