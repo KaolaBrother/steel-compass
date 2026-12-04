@@ -5,18 +5,48 @@ imports; the browser bootstrap supplies its own view and input mapping.
 
 ## State and stepping
 
-`createSlice(options)` returns the state: `player {x, y, direction}`,
-`brick {x, y, w, h, removed}`, `shot` (`null` unless one is in flight),
-`bounds`, speeds and `counters {shotsFired, bricksRemoved, wallsRemoved}`.
+`createSlice(options)` returns the state: `player {x, y, direction, health,
+damage, faction, width, depth, active, invincible}`,
+`brick {x, y, w, h, removed}`, `shots` (the live shot list), `tanks` (extra
+tank targets shots can hit), `bounds`, speeds, `fireRate`, `fireCooldown` and
+`counters {shotsFired, bricksRemoved, wallsRemoved, tanksDestroyed}`.
 
 `stepSlice(slice, action, dt)` advances one step. `action.direction` is one of
 `up`, `down`, `left`, `right` or `null`; a held direction also sets the facing.
-`action.fire` launches one shot along the facing from the player position while
-no shot is active. `dt` is the elapsed seconds for the step, so a render loop at
-any frame rate produces the same outcome for the same input timeline. A shot is
-a point swept against the brick rectangle each step; a contact removes the shot
-and sets `brick.removed`, and a shot that leaves `bounds` expires. Each step
-returns its events: `shot-fired`, `brick-hit`, `brick-removed`, `shot-expired`.
+`action.fire` presses fire: while `fireCooldown` is at zero it launches a shot
+along the facing from the muzzle (`MUZZLE_OFFSET` 2.4 ahead of the tank centre)
+and sets the cooldown to `fireRate` (the Godot 0.5 s cadence); a press inside
+the cooldown is lost, matching the Godot `is_action_just_pressed` gate.
+`action.fireShot` fires a shot outside the player gate — one object or a list
+of `{x, y, direction, source?, faction?, damage?, speed?, lifetime?}`; with a
+`source` tank and no coordinates the shot spawns at that tank's muzzle.
+`dt` is the elapsed seconds for the step, so a render loop at any frame rate
+produces the same outcome for the same input timeline.
+
+Each shot is a point swept against the brick rectangle, the stage cells, live
+tanks and the boundary each step, and dies at its `lifetime` (the Godot 5 s)
+or on leaving `bounds`. A wall contact returns `wall-hit`; brick and eagle
+cells take `shot.damage` per hit (`brick-removed`, `wall-destroyed`,
+`game-over`). A tank contact returns `tank-hit`: a shot only hits a tank whose
+faction differs from its source faction (`player` shots hit `enemy` tanks and
+never their own side), applies the Godot damage, and returns `tank-destroyed`
+when the target reaches zero health. The player tank ignores damage while
+`invincible` is nonzero (`blocked: true` on the event) — the Godot 1.0 s spawn
+protection and the 1.5 s window after each real hit — and a destroyed player
+stops driving and firing. Opposing-faction shots annihilate each other
+mid-flight (`shots-collided`), matching the Godot bullet-versus-bullet rule. A
+lone-`brick` shot contact removes it with `brick-hit`/`brick-removed`, and a
+spent shot reports `shot-expired` with its `cause` (`bounds` or `lifetime`).
+
+## Tank targets
+
+`createTankTarget(options)` returns a mutable enemy tank target — ground-plane
+`x`/`y`, the Godot tank collision `width`/`depth` (1.8 each), `health`,
+`faction` (`"enemy"` by default) and `active`. Push it into `slice.tanks` to
+give shots a target; `takeDamage` subtracts `health` and flips `active` at
+zero, matching the Godot enemy `take_damage` (no post-hit invincibility). The
+player is its own target entry: `slice.player` carries `faction: "player"`,
+`health` 3 and `damage` 1 from `scripts/player_tank.gd`.
 
 ## Stage simulation
 
@@ -76,8 +106,8 @@ the Godot explosion timer; `missile-homing`, `missile-launched` and
 `tank_generator.gd` meta — BASIC 3.0/1/1/1.0, FAST 7.0/1/1/0.8, POWER
 4.0/2/2/1.2 and ARMOR 2.5/3/1/1.5 as speed/health/damage/fire-rate — and
 `ENEMY_AI` the shared `enemy_tank.gd` clocks: think interval 1.5 s, direction
-change 3.0 s, aim dot 0.9, steer and collision-shot chance 0.3, bullet speed
-15, bullet lifetime 5 s and a 2.0 s destroy explosion. `spawnEnemy(slice,
+change 3.0 s, aim dot 0.9, steer and collision-shot chance 0.3, and a 2.0 s
+destroy explosion. `spawnEnemy(slice,
 {variant, x, y, direction, ...})` registers one tank on `slice.enemies`, and
 `createSlice({enemies: [...]})` does the same at build time. A spec direction
 is a cardinal name or a vector; omitted, the spawn consumes one draw from the
@@ -97,12 +127,14 @@ probability 0.3 when the cannon is ready. `freezeEnemy(slice, enemy, seconds)`
 replays `freeze(duration)` — no move, think or cooldown tick until the timer
 ends.
 
-Enemy shots sweep the stage cells and boundary like the player's, damage
-destructible walls by the variant damage (POWER one-shots a brick), hit the
-player through `player-hit`, annihilate the player shot in flight through
-`shot-collided`, and pass through enemy tanks. `enemy.takeDamage(amount)`
-owns per-hit health; a zeroed tank is reaped the same step into
-`enemy-destroyed` plus an `enemy-explosion` effect that emits
+Enemy shots ride the shared `slice.shots` stream as `faction: "enemy"` shots
+fired from the muzzle offset — they sweep the stage cells and boundary like
+the player's, damage destructible walls by the variant damage (POWER
+one-shots a brick), hit the player through `tank-hit` with the invincibility
+block applied, annihilate player shots in flight through `shots-collided`,
+and pass through enemy tanks under the same-faction rule.
+`enemy.takeDamage(amount)` owns per-hit health; a zeroed tank is reaped the
+same step into `enemy-destroyed` plus an `enemy-explosion` effect that emits
 `enemy-cleanup` after 2.0 s. `counters` gains `enemiesSpawned`,
 `enemyShotsFired` and `enemiesDestroyed`.
 

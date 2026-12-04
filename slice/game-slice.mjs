@@ -13,6 +13,24 @@ export const DEFAULT_BOUNDS = Object.freeze({ x: -20, y: -20, w: 40, h: 40 });
 export const TANK_HALF_EXTENT = 0.9;
 export const WALL_HALF_EXTENT = GRID.cellSize * 0.45;
 export const BOUNDARY_INNER_FACE = GRID.bounds.w / 2 + 0.5;
+export const MUZZLE_OFFSET = 2.4;
+
+export const PLAYER_TANK = Object.freeze({
+  speed: 5,
+  health: 3,
+  damage: 1,
+  fireRate: 0.5,
+  spawnInvincible: 1.0,
+  hitInvincible: 1.5,
+});
+
+export const SHOT = Object.freeze({
+  speed: 15,
+  damage: 1,
+  lifetime: 5,
+  halfAlong: 0.25,
+  halfAcross: 0.1,
+});
 
 export const ENEMY_VARIANTS = Object.freeze({
   basic: Object.freeze({ speed: 3, health: 1, damage: 1, fireRate: 1.0 }),
@@ -28,9 +46,6 @@ export const ENEMY_AI = Object.freeze({
   steerChance: 0.3,
   collisionShootChance: 0.3,
   explosionLifetime: 2.0,
-  bulletSpeed: 15,
-  bulletLifetime: 5.0,
-  bulletContact: 0.4,
 });
 
 const ENEMY_DIRECTIONS = Object.freeze([
@@ -65,7 +80,18 @@ export function createSlice(options = {}) {
   }
   const slice = {
     time: 0,
-    player: { x: player.x ?? 0, y: player.y ?? 0, direction },
+    player: {
+      x: player.x ?? 0,
+      y: player.y ?? 0,
+      direction,
+      health: player.health ?? PLAYER_TANK.health,
+      damage: player.damage ?? PLAYER_TANK.damage,
+      faction: player.faction ?? "player",
+      width: player.width ?? TANK_HALF_EXTENT * 2,
+      depth: player.depth ?? TANK_HALF_EXTENT * 2,
+      active: player.active ?? true,
+      invincible: player.invincible ?? PLAYER_TANK.spawnInvincible,
+    },
     brick: {
       x: brick.x ?? 4,
       y: brick.y ?? -1,
@@ -75,16 +101,18 @@ export function createSlice(options = {}) {
     },
     stage: stage ? buildStageState(stage) : null,
     outcome: null,
-    shot: null,
+    shots: [],
+    tanks: options.tanks ?? [],
     enemies: [],
-    enemyShots: [],
     missiles: [],
     effects: [],
     bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
-    playerSpeed: options.playerSpeed ?? 5,
-    shotSpeed: options.shotSpeed ?? 15,
-    shotDamage: options.shotDamage ?? 1,
-    counters: { shotsFired: 0, bricksRemoved: 0, wallsRemoved: 0, missilesLaunched: 0, missileHits: 0, missilesCleaned: 0, enemiesSpawned: 0, enemyShotsFired: 0, enemiesDestroyed: 0 },
+    playerSpeed: options.playerSpeed ?? PLAYER_TANK.speed,
+    shotSpeed: options.shotSpeed ?? SHOT.speed,
+    shotDamage: options.shotDamage ?? SHOT.damage,
+    fireRate: options.fireRate ?? PLAYER_TANK.fireRate,
+    fireCooldown: 0,
+    counters: { shotsFired: 0, bricksRemoved: 0, wallsRemoved: 0, tanksDestroyed: 0, missilesLaunched: 0, missileHits: 0, missilesCleaned: 0, enemiesSpawned: 0, enemyShotsFired: 0, enemiesDestroyed: 0 },
     enemyRng: typeof options.rng === "function" ? options.rng : createSeededRng(options.enemySeed ?? ENEMY_DEFAULT_SEED),
   };
   for (const spec of Array.isArray(options.enemies) ? options.enemies : []) {
@@ -227,12 +255,17 @@ export function spawnEnemy(slice, options = {}) {
     frozenTimer: 0,
     target: null,
     alive: true,
+    active: true,
+    faction: "enemy",
     takeDamage: null,
   };
   enemy.takeDamage = (amount) => {
     if (!enemy.alive) return enemy.health;
     enemy.health -= amount;
-    if (enemy.health <= 0) enemy.alive = false;
+    if (enemy.health <= 0) {
+      enemy.alive = false;
+      enemy.active = false;
+    }
     return enemy.health;
   };
   slice.enemies.push(enemy);
@@ -253,6 +286,60 @@ export function freezeEnemy(slice, enemy, duration) {
   found.frozenTimer = duration;
 }
 
+export function createTankTarget(options = {}) {
+  const tank = {
+    x: options.x ?? 0,
+    y: options.y ?? 0,
+    width: options.width ?? TANK_HALF_EXTENT * 2,
+    depth: options.depth ?? TANK_HALF_EXTENT * 2,
+    health: options.health ?? 1,
+    faction: options.faction ?? "enemy",
+    name: options.name ?? null,
+    active: options.active ?? true,
+    takeDamage: null,
+  };
+  tank.takeDamage = (damage) => {
+    if (tank.active === false) return tank.health;
+    tank.health -= damage;
+    if (tank.health <= 0) tank.active = false;
+    return tank.health;
+  };
+  return tank;
+}
+
+export function fireShot(slice, options = {}) {
+  if (!slice || !Array.isArray(slice.shots) || !slice.counters) {
+    throw new Error("fireShot requires a slice created by createSlice");
+  }
+  const source = options.source ?? null;
+  const direction = options.direction ?? source?.direction ?? "right";
+  const vector = directionVector(direction);
+  if (!vector) {
+    throw new Error(`unknown direction: ${direction}`);
+  }
+  const explicit = options.x !== undefined || options.y !== undefined;
+  const baseX = options.x ?? source?.x ?? 0;
+  const baseY = options.y ?? source?.y ?? 0;
+  const muzzle = options.muzzle ?? (explicit ? 0 : MUZZLE_OFFSET);
+  const next = (slice.counters.shotsFired ?? 0) + 1;
+  slice.counters.shotsFired = next;
+  const shot = {
+    id: `shot-${next}`,
+    x: baseX + vector.x * muzzle,
+    y: baseY + vector.y * muzzle,
+    dx: vector.x,
+    dy: vector.y,
+    direction,
+    speed: options.speed ?? slice.shotSpeed ?? SHOT.speed,
+    damage: options.damage ?? slice.shotDamage ?? SHOT.damage,
+    lifetime: options.lifetime ?? SHOT.lifetime,
+    source,
+    faction: options.faction ?? source?.faction ?? null,
+  };
+  slice.shots.push(shot);
+  return shot;
+}
+
 export function stepSlice(slice, action = {}, dt) {
   if (!Number.isFinite(dt) || dt <= 0) {
     throw new Error(`invalid elapsed time: ${dt}`);
@@ -263,25 +350,33 @@ export function stepSlice(slice, action = {}, dt) {
     slice.time += dt;
     return events;
   }
+  const player = slice.player;
+  if (player.invincible > 0) player.invincible = Math.max(0, player.invincible - dt);
+  if (slice.fireCooldown > 0) slice.fireCooldown = Math.max(0, slice.fireCooldown - dt);
   const direction = action.direction ?? null;
-  if (direction !== null) {
+  if (direction !== null && player.active !== false) {
     const vector = DIRECTIONS[direction];
     if (!vector) {
       throw new Error(`unknown direction: ${direction}`);
     }
-    slice.player.direction = direction;
+    player.direction = direction;
     movePlayer(slice, vector, dt);
   }
-  if (action.fire && !slice.shot) {
-    const vector = DIRECTIONS[slice.player.direction];
-    slice.shot = {
-      x: slice.player.x,
-      y: slice.player.y,
-      dx: vector.x,
-      dy: vector.y,
-    };
-    slice.counters.shotsFired += 1;
-    events.push({ type: "shot-fired", at: at(), x: slice.shot.x, y: slice.shot.y, direction: slice.player.direction });
+  if (action.fire && player.active !== false && slice.fireCooldown <= 0) {
+    slice.fireCooldown = slice.fireRate;
+    const shot = fireShot(slice, {
+      direction: player.direction,
+      source: player,
+      damage: player.damage,
+    });
+    events.push({ type: "shot-fired", at: at(), x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
+  }
+  const fireShots = action.fireShot === null || action.fireShot === undefined
+    ? []
+    : Array.isArray(action.fireShot) ? action.fireShot : [action.fireShot];
+  for (const request of fireShots) {
+    const shot = fireShot(slice, request);
+    events.push({ type: "shot-fired", at: at(), x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
   }
   if (action.launchMissile) {
     const missile = launchHomingMissile(slice, action.launchMissile);
@@ -296,14 +391,7 @@ export function stepSlice(slice, action = {}, dt) {
     });
   }
   stepEnemies(slice, dt, events, at);
-  if (slice.shot) {
-    if (slice.stage) {
-      stepStageShot(slice, dt, events, at);
-    } else {
-      stepLoneShot(slice, dt, events, at);
-    }
-  }
-  stepEnemyShots(slice, dt, events, at);
+  stepShots(slice, dt, events, at);
   reapEnemies(slice, events, at);
   stepEffects(slice, dt, events, at);
   stepHomingMissiles(slice, dt, events, at);
@@ -351,96 +439,132 @@ function clampMove(slice, axis, candidate) {
   return Math.min(hi, Math.max(lo, candidate));
 }
 
-function stepLoneShot(slice, dt, events, at) {
-  const shot = slice.shot;
-  const nx = shot.x + shot.dx * slice.shotSpeed * dt;
-  const ny = shot.y + shot.dy * slice.shotSpeed * dt;
-  const brick = slice.brick;
-  const contact = brick.removed
-    ? null
-    : segmentContact(shot.x, shot.y, nx, ny, brick.x, brick.y, brick.w, brick.h);
-  if (contact !== null) {
-    const cx = shot.x + (nx - shot.x) * contact;
-    const cy = shot.y + (ny - shot.y) * contact;
-    slice.shot = null;
-    brick.removed = true;
-    slice.counters.bricksRemoved += 1;
-    events.push({ type: "brick-hit", at: at(), x: cx, y: cy });
-    events.push({ type: "brick-removed", at: at() });
-  } else if (!insideBounds(nx, ny, slice.bounds)) {
-    slice.shot = null;
-    events.push({ type: "shot-expired", at: at(), x: nx, y: ny });
-  } else {
-    shot.x = nx;
-    shot.y = ny;
+function stepShots(slice, dt, events, at) {
+  const moved = [];
+  for (const shot of [...slice.shots]) {
+    const nx = shot.x + shot.dx * shot.speed * dt;
+    const ny = shot.y + shot.dy * shot.speed * dt;
+    const contact = shotContact(slice, shot, nx, ny);
+    shot.lifetime -= dt;
+    if (contact === null) {
+      if (!insideBounds(nx, ny, slice.bounds)) {
+        removeShot(slice, shot);
+        events.push({ type: "shot-expired", at: at(), x: nx, y: ny, cause: "bounds" });
+        continue;
+      }
+      const x0 = shot.x;
+      const y0 = shot.y;
+      shot.x = nx;
+      shot.y = ny;
+      if (shot.lifetime <= 0) {
+        removeShot(slice, shot);
+        events.push({ type: "shot-expired", at: at(), x: nx, y: ny, cause: "lifetime" });
+        continue;
+      }
+      moved.push({ shot, x0, y0, x1: nx, y1: ny });
+      continue;
+    }
+    const cx = shot.x + (nx - shot.x) * contact.t;
+    const cy = shot.y + (ny - shot.y) * contact.t;
+    removeShot(slice, shot);
+    if (contact.kind === "tank") {
+      damageTank(slice, contact.tank, shot, cx, cy, events, at);
+    } else if (contact.kind === "brick") {
+      slice.brick.removed = true;
+      slice.counters.bricksRemoved += 1;
+      events.push({ type: "brick-hit", at: at(), x: cx, y: cy });
+      events.push({ type: "brick-removed", at: at() });
+    } else {
+      resolveWallHit(slice, contact.wall, cx, cy, shot, events, at);
+    }
   }
+  stepShotPairs(slice, moved, events, at);
 }
 
-function stepStageShot(slice, dt, events, at) {
-  const shot = slice.shot;
-  const nx = shot.x + shot.dx * slice.shotSpeed * dt;
-  const ny = shot.y + shot.dy * slice.shotSpeed * dt;
-  const size = WALL_HALF_EXTENT * 2;
-  let contact = null;
-  for (const wall of slice.stage.walls.values()) {
-    if (!wall.alive || wall.shotPasses) continue;
-    const t = segmentContact(shot.x, shot.y, nx, ny, wall.x - WALL_HALF_EXTENT, wall.y - WALL_HALF_EXTENT, size, size);
-    if (t !== null && (contact === null || t < contact.t)) contact = { t, wall };
-  }
-  const boundary = boundaryContact(shot.x, shot.y, nx, ny, BOUNDARY_INNER_FACE);
-  if (boundary !== null && (contact === null || boundary < contact.t)) {
-    contact = { t: boundary, wall: null };
-  }
-  const tankSize = TANK_HALF_EXTENT * 2;
-  for (const enemy of slice.enemies) {
-    if (!enemy.alive) continue;
-    const t = segmentContact(
-      shot.x,
-      shot.y,
-      nx,
-      ny,
-      enemy.x - TANK_HALF_EXTENT,
-      enemy.y - TANK_HALF_EXTENT,
-      tankSize,
-      tankSize,
-    );
-    if (t !== null && (contact === null || t < contact.t)) contact = { t, enemy };
-  }
-  if (contact === null) {
-    if (!insideBounds(nx, ny, slice.bounds)) {
-      slice.shot = null;
-      events.push({ type: "shot-expired", at: at(), x: nx, y: ny });
-      return;
+function removeShot(slice, shot) {
+  const index = slice.shots.indexOf(shot);
+  if (index >= 0) slice.shots.splice(index, 1);
+}
+
+function shotContact(slice, shot, nx, ny) {
+  let best = null;
+  const consider = (t, kind, target) => {
+    if (t !== null && (best === null || t < best.t || (t === best.t && kind === "tank"))) {
+      best = { t, kind, [kind === "tank" ? "tank" : kind === "brick" ? "brick" : "wall"]: target };
     }
-    shot.x = nx;
-    shot.y = ny;
-    return;
+  };
+  for (const tank of slice.tanks) {
+    if (tankTargetable(shot, tank)) consider(tankContact(shot, tank, nx, ny), "tank", tank);
   }
-  const cx = shot.x + (nx - shot.x) * contact.t;
-  const cy = shot.y + (ny - shot.y) * contact.t;
-  slice.shot = null;
-  if (contact.enemy) {
-    const enemy = contact.enemy;
-    const health = enemy.takeDamage(slice.shotDamage);
-    events.push({
-      type: "enemy-hit",
-      at: at(),
-      enemy: enemy.id,
-      variant: enemy.variant,
-      x: cx,
-      y: cy,
-      health,
-    });
-    return;
+  for (const enemy of slice.enemies) {
+    if (tankTargetable(shot, enemy)) consider(tankContact(shot, enemy, nx, ny), "tank", enemy);
   }
-  const wall = contact.wall;
+  if (tankTargetable(shot, slice.player)) consider(tankContact(shot, slice.player, nx, ny), "tank", slice.player);
+  if (slice.stage) {
+    const size = WALL_HALF_EXTENT * 2;
+    for (const wall of slice.stage.walls.values()) {
+      if (!wall.alive || wall.shotPasses) continue;
+      consider(segmentContact(shot.x, shot.y, nx, ny, wall.x - WALL_HALF_EXTENT, wall.y - WALL_HALF_EXTENT, size, size), "wall", wall);
+    }
+    consider(boundaryContact(shot.x, shot.y, nx, ny, BOUNDARY_INNER_FACE), "boundary", null);
+  } else if (!slice.brick.removed) {
+    consider(segmentContact(shot.x, shot.y, nx, ny, slice.brick.x, slice.brick.y, slice.brick.w, slice.brick.h), "brick", slice.brick);
+  }
+  return best;
+}
+
+function tankTargetable(shot, tank) {
+  if (!tank || tank === shot.source || tank.active === false) return false;
+  if (shot.faction === null || shot.faction === undefined) return true;
+  return shot.faction !== (tank.faction ?? null);
+}
+
+function tankContact(shot, tank, nx, ny) {
+  const hx = shot.dx !== 0 ? SHOT.halfAlong : SHOT.halfAcross;
+  const hy = shot.dy !== 0 ? SHOT.halfAlong : SHOT.halfAcross;
+  const hw = (tank.width ?? TANK_HALF_EXTENT * 2) / 2 + hx;
+  const hd = (tank.depth ?? TANK_HALF_EXTENT * 2) / 2 + hy;
+  return segmentContact(shot.x, shot.y, nx, ny, tank.x - hw, tank.y - hd, hw * 2, hd * 2);
+}
+
+function damageTank(slice, tank, shot, cx, cy, events, at) {
+  const target = tank === slice.player ? "player" : (tank.name ?? tank.id ?? "tank");
+  const blocked = tank === slice.player && tank.invincible > 0;
+  if (!blocked) {
+    if (typeof tank.takeDamage === "function") {
+      tank.takeDamage(shot.damage);
+    } else {
+      tank.health -= shot.damage;
+      if (tank.health <= 0) tank.active = false;
+    }
+    if (tank === slice.player && tank.health > 0) tank.invincible = PLAYER_TANK.hitInvincible;
+  }
+  const destroyed = !blocked && (tank.health <= 0 || tank.active === false);
+  events.push({
+    type: "tank-hit",
+    at: at(),
+    x: cx,
+    y: cy,
+    target,
+    faction: tank.faction ?? null,
+    damage: blocked ? 0 : shot.damage,
+    health: tank.health,
+    blocked,
+    destroyed,
+  });
+  if (!destroyed) return;
+  slice.counters.tanksDestroyed += 1;
+  events.push({ type: "tank-destroyed", at: at(), x: cx, y: cy, target, faction: tank.faction ?? null });
+}
+
+function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
   if (wall === null) {
-    events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, damaged: false, destroyed: false });
+    events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, damaged: false, destroyed: false, source: shot.faction ?? null, enemy: shot.enemy ?? null });
     return;
   }
   let destroyed = false;
   if (wall.destructible) {
-    wall.health -= slice.shotDamage;
+    wall.health -= shot.damage;
     if (wall.health <= 0) {
       wall.alive = false;
       destroyed = true;
@@ -457,11 +581,13 @@ function stepStageShot(slice, dt, events, at) {
     health: wall.health,
     damaged: wall.destructible,
     destroyed,
+    source: shot.faction ?? null,
+    enemy: shot.enemy ?? null,
   });
   if (!destroyed) return;
   slice.counters.wallsRemoved += 1;
   if (wall.element === "brick") slice.counters.bricksRemoved += 1;
-  events.push({ type: "wall-destroyed", at: at(), element: wall.element, column: wall.column, row: wall.row, x: cx, y: cy });
+  events.push({ type: "wall-destroyed", at: at(), element: wall.element, column: wall.column, row: wall.row, x: cx, y: cy, source: shot.faction ?? null, enemy: shot.enemy ?? null });
   if (wall.element === "eagle") {
     slice.outcome = "game-over";
     events.push({ type: "game-over", at: at(), cause: "eagle" });
@@ -640,17 +766,13 @@ function tankBlockers(slice, self) {
 function fireEnemyShot(slice, enemy, events, at) {
   enemy.fireCooldown = enemy.fireRate;
   slice.counters.enemyShotsFired += 1;
-  const shot = {
-    id: `eshot-${slice.counters.enemyShotsFired}`,
-    enemy: enemy.id,
-    x: enemy.x,
-    y: enemy.y,
-    dx: enemy.direction.x,
-    dy: enemy.direction.y,
+  const shot = fireShot(slice, {
+    source: enemy,
+    direction: enemy.direction,
     damage: enemy.damage,
-    age: 0,
-  };
-  slice.enemyShots.push(shot);
+    faction: "enemy",
+  });
+  shot.enemy = enemy.id;
   events.push({
     type: "enemy-shot-fired",
     at: at(),
@@ -663,107 +785,34 @@ function fireEnemyShot(slice, enemy, events, at) {
   });
 }
 
-function stepEnemyShots(slice, dt, events, at) {
-  const size = WALL_HALF_EXTENT * 2;
-  const tankSize = TANK_HALF_EXTENT * 2;
-  for (const shot of [...slice.enemyShots]) {
-    shot.age += dt;
-    const nx = shot.x + shot.dx * ENEMY_AI.bulletSpeed * dt;
-    const ny = shot.y + shot.dy * ENEMY_AI.bulletSpeed * dt;
-    let contact = null;
-    if (slice.stage) {
-      for (const wall of slice.stage.walls.values()) {
-        if (!wall.alive || wall.shotPasses) continue;
-        const t = segmentContact(shot.x, shot.y, nx, ny, wall.x - WALL_HALF_EXTENT, wall.y - WALL_HALF_EXTENT, size, size);
-        if (t !== null && (contact === null || t < contact.t)) contact = { t, kind: "wall", wall };
-      }
-      const boundary = boundaryContact(shot.x, shot.y, nx, ny, BOUNDARY_INNER_FACE);
-      if (boundary !== null && (contact === null || boundary < contact.t)) {
-        contact = { t: boundary, kind: "boundary" };
-      }
-    }
-    const player = slice.player;
-    if (player && player.active !== false) {
-      const t = segmentContact(
-        shot.x,
-        shot.y,
-        nx,
-        ny,
-        player.x - TANK_HALF_EXTENT,
-        player.y - TANK_HALF_EXTENT,
-        tankSize,
-        tankSize,
-      );
-      if (t !== null && (contact === null || t < contact.t)) contact = { t, kind: "player" };
-    }
-    if (contact === null) {
-      if (!insideBounds(nx, ny, slice.bounds) || shot.age >= ENEMY_AI.bulletLifetime) {
-        removeEnemyShot(slice, shot);
-        events.push({ type: "enemy-shot-expired", at: at(), id: shot.id, x: nx, y: ny });
-        continue;
-      }
-      shot.x = nx;
-      shot.y = ny;
-      if (slice.shot && Math.abs(shot.x - slice.shot.x) <= ENEMY_AI.bulletContact && Math.abs(shot.y - slice.shot.y) <= ENEMY_AI.bulletContact) {
-        const px = (shot.x + slice.shot.x) / 2;
-        const py = (shot.y + slice.shot.y) / 2;
-        const id = shot.id;
-        const enemy = shot.enemy;
-        slice.shot = null;
-        removeEnemyShot(slice, shot);
-        events.push({ type: "shot-collided", at: at(), x: px, y: py, id, enemy });
-      }
-      continue;
-    }
-    const cx = shot.x + (nx - shot.x) * contact.t;
-    const cy = shot.y + (ny - shot.y) * contact.t;
-    removeEnemyShot(slice, shot);
-    if (contact.kind === "player") {
-      const health = damageTarget(player, shot.damage);
-      events.push({ type: "player-hit", at: at(), x: cx, y: cy, damage: shot.damage, enemy: shot.enemy, health });
-      continue;
-    }
-    if (contact.kind === "boundary") {
-      events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, damaged: false, destroyed: false, source: "enemy", enemy: shot.enemy });
-      continue;
-    }
-    const wall = contact.wall;
-    let destroyed = false;
-    if (wall.destructible) {
-      wall.health -= shot.damage;
-      if (wall.health <= 0) {
-        wall.alive = false;
-        destroyed = true;
-      }
-    }
-    events.push({
-      type: "wall-hit",
-      at: at(),
-      element: wall.element,
-      column: wall.column,
-      row: wall.row,
-      x: cx,
-      y: cy,
-      health: wall.health,
-      damaged: wall.destructible,
-      destroyed,
-      source: "enemy",
-      enemy: shot.enemy,
-    });
-    if (!destroyed) continue;
-    slice.counters.wallsRemoved += 1;
-    if (wall.element === "brick") slice.counters.bricksRemoved += 1;
-    events.push({ type: "wall-destroyed", at: at(), element: wall.element, column: wall.column, row: wall.row, x: cx, y: cy, source: "enemy", enemy: shot.enemy });
-    if (wall.element === "eagle") {
-      slice.outcome = "game-over";
-      events.push({ type: "game-over", at: at(), cause: "eagle" });
+function stepShotPairs(slice, moved, events, at) {
+  for (let i = 0; i < moved.length; i += 1) {
+    for (let j = i + 1; j < moved.length; j += 1) {
+      const a = moved[i];
+      const b = moved[j];
+      if (a.shot.faction !== null && a.shot.faction !== undefined && a.shot.faction === b.shot.faction) continue;
+      const hxa = a.shot.dx !== 0 ? SHOT.halfAlong : SHOT.halfAcross;
+      const hya = a.shot.dy !== 0 ? SHOT.halfAlong : SHOT.halfAcross;
+      const hxb = b.shot.dx !== 0 ? SHOT.halfAlong : SHOT.halfAcross;
+      const hyb = b.shot.dy !== 0 ? SHOT.halfAlong : SHOT.halfAcross;
+      const rx = a.x0 - b.x0;
+      const ry = a.y0 - b.y0;
+      const dx = (a.x1 - a.x0) - (b.x1 - b.x0);
+      const dy = (a.y1 - a.y0) - (b.y1 - b.y0);
+      const t = segmentContact(rx, ry, rx + dx, ry + dy, -(hxa + hxb), -(hya + hyb), (hxa + hxb) * 2, (hya + hyb) * 2);
+      if (t === null) continue;
+      const cx = a.x0 + (a.x1 - a.x0) * t;
+      const cy = a.y0 + (a.y1 - a.y0) * t;
+      const sources = [a.shot.faction ?? null, b.shot.faction ?? null];
+      removeShot(slice, a.shot);
+      removeShot(slice, b.shot);
+      moved.splice(j, 1);
+      moved.splice(i, 1);
+      i -= 1;
+      events.push({ type: "shots-collided", at: at(), x: cx, y: cy, sources });
+      break;
     }
   }
-}
-
-function removeEnemyShot(slice, shot) {
-  const index = slice.enemyShots.indexOf(shot);
-  if (index >= 0) slice.enemyShots.splice(index, 1);
 }
 
 function randomEnemyDirection(slice) {
@@ -774,22 +823,23 @@ function enemyRoll(slice) {
   return (slice.enemyRng ?? Math.random)();
 }
 
-function normalizeEnemyDirection(direction) {
-  if (direction === null || direction === undefined) return null;
-  if (typeof direction === "string") {
-    const vector = DIRECTIONS[direction];
-    if (!vector) {
-      throw new Error(`unknown enemy direction: ${direction}`);
-    }
-    return { x: vector.x, y: vector.y };
-  }
+function directionVector(direction) {
+  if (typeof direction === "string") return DIRECTIONS[direction] ?? null;
+  if (direction === null || typeof direction !== "object") return null;
   const x = direction.x ?? 0;
   const y = direction.y ?? 0;
   const length = Math.hypot(x, y);
-  if (!Number.isFinite(length) || length <= 0) {
-    throw new Error("enemy direction must be a non-zero vector");
-  }
+  if (!Number.isFinite(length) || length <= 0) return null;
   return { x: x / length, y: y / length };
+}
+
+function normalizeEnemyDirection(direction) {
+  if (direction === null || direction === undefined) return null;
+  const vector = directionVector(direction);
+  if (!vector) {
+    throw new Error("enemy direction must be a cardinal name or non-zero vector");
+  }
+  return vector;
 }
 
 function boundaryContact(x0, y0, x1, y1, face) {

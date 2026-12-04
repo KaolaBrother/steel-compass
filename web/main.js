@@ -13,7 +13,7 @@ import {
 } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
-import { createMissileTarget, createSlice, freezeEnemy, launchHomingMissile, spawnEnemy, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
+import { createMissileTarget, createSlice, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { createTankModel, facingYaw } from "./tank-models.mjs";
@@ -254,12 +254,11 @@ async function main() {
   let slice = null;
   let view = null;
   let player = null;
-  let shotMesh = null;
   let lastFacing = null;
+  const shotMeshes = new Map();
   const missileMeshes = new Map();
   const explosionMeshes = new Map();
   const enemyMeshes = new Map();
-  const enemyShotMeshes = new Map();
 
   function aspect() {
     return canvas.width / Math.max(1, canvas.height);
@@ -277,6 +276,8 @@ async function main() {
   }
 
   function clearEffects() {
+    for (const mesh of shotMeshes.values()) app.scene.remove(mesh);
+    shotMeshes.clear();
     for (const parts of missileMeshes.values()) {
       for (const part of parts) app.scene.remove(part.mesh);
     }
@@ -285,17 +286,11 @@ async function main() {
     explosionMeshes.clear();
     for (const tank of enemyMeshes.values()) tank.dispose();
     enemyMeshes.clear();
-    for (const mesh of enemyShotMeshes.values()) app.scene.remove(mesh);
-    enemyShotMeshes.clear();
   }
 
   function loadStage(level) {
     stage = STAGES[level - 1];
     if (stageScene) stageScene.dispose();
-    if (shotMesh) {
-      app.scene.remove(shotMesh);
-      shotMesh = null;
-    }
     clearEffects();
     stageScene = buildStageScene(stage, GRID, app);
 
@@ -368,9 +363,9 @@ async function main() {
     return {
       time: slice.time,
       player: { ...slice.player },
-      shot: slice.shot ? { ...slice.shot } : null,
+      shots: slice.shots.map((shot) => ({ ...shot })),
+      tanks: slice.tanks.map((tank) => ({ ...tank })),
       enemies: slice.enemies.map(enemySnapshot),
-      enemyShots: slice.enemyShots.map((shot) => ({ ...shot })),
       missiles: slice.missiles.map(missileSnapshot),
       effects: slice.effects.map(effectSnapshot),
       outcome: slice.outcome,
@@ -420,6 +415,19 @@ async function main() {
       freezeEnemy(slice, id, duration);
     },
     snapshot: () => slice.enemies.map(enemySnapshot),
+  };
+  window.__vrpaiShot = {
+    createTank: (options = {}) => {
+      const tank = createTankTarget(options);
+      slice.tanks.push(tank);
+      return tank;
+    },
+    fire(options = {}) {
+      const shot = fireShot(slice, options);
+      note("shot-fired", { id: shot.id, x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
+      return { ...shot };
+    },
+    snapshot: () => slice.shots.map((shot) => ({ ...shot })),
   };
   window.__vrpaiDrive = {
     press: (d) => input.press(d),
@@ -555,6 +563,11 @@ async function main() {
           direction: event.direction,
           damage: event.damage,
           health: event.health,
+          target: event.target,
+          faction: event.faction,
+          blocked: event.blocked,
+          destroyed: event.destroyed,
+          sources: event.sources,
           targetHealth: event.targetHealth,
           cause: event.cause,
         });
@@ -567,6 +580,10 @@ async function main() {
         }
       }
       const facing = FACING[slice.player.direction];
+      if (player.visible !== (slice.player.active !== false)) {
+        player.visible = slice.player.active !== false;
+        dirty = true;
+      }
       if (player.position.x !== slice.player.x || player.position.z !== slice.player.y) {
         player.position.set(slice.player.x, GROUND_TOP, slice.player.y);
         dirty = true;
@@ -576,17 +593,24 @@ async function main() {
         lastFacing = slice.player.direction;
         dirty = true;
       }
-      if (slice.shot) {
-        if (!shotMesh) {
-          shotMesh = makeShot();
-          app.scene.add(shotMesh);
+      const liveShots = new Set();
+      for (const shot of slice.shots) {
+        liveShots.add(shot.id);
+        let mesh = shotMeshes.get(shot.id);
+        if (!mesh) {
+          mesh = makeShot();
+          shotMeshes.set(shot.id, mesh);
+          app.scene.add(mesh);
         }
-        shotMesh.position.set(slice.shot.x, GROUND_TOP + 0.55, slice.shot.y);
+        mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
         dirty = true;
-      } else if (shotMesh) {
-        app.scene.remove(shotMesh);
-        shotMesh = null;
-        dirty = true;
+      }
+      for (const [id, mesh] of shotMeshes) {
+        if (!liveShots.has(id)) {
+          app.scene.remove(mesh);
+          shotMeshes.delete(id);
+          dirty = true;
+        }
       }
       const liveMissiles = new Set();
       for (const missile of slice.missiles) {
@@ -626,25 +650,6 @@ async function main() {
         if (!liveEnemies.has(id)) {
           tank.dispose();
           enemyMeshes.delete(id);
-          dirty = true;
-        }
-      }
-      const liveEnemyShots = new Set();
-      for (const enemyShot of slice.enemyShots) {
-        liveEnemyShots.add(enemyShot.id);
-        let enemyShotMesh = enemyShotMeshes.get(enemyShot.id);
-        if (!enemyShotMesh) {
-          enemyShotMesh = makeShot();
-          enemyShotMeshes.set(enemyShot.id, enemyShotMesh);
-          app.scene.add(enemyShotMesh);
-        }
-        enemyShotMesh.position.set(enemyShot.x, GROUND_TOP + 0.55, enemyShot.y);
-        dirty = true;
-      }
-      for (const [id, mesh] of enemyShotMeshes) {
-        if (!liveEnemyShots.has(id)) {
-          app.scene.remove(mesh);
-          enemyShotMeshes.delete(id);
           dirty = true;
         }
       }

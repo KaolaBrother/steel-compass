@@ -14,10 +14,11 @@ export function replay(slice, script, fps) {
     while (end - time > EPSILON) {
       const dt = Math.min(frame, end - time);
       const fire = segment.fire === true && !pressed.spent;
-      if (fire) {
+      const fireShot = segment.fireShot && !pressed.spent ? segment.fireShot : null;
+      if (fire || fireShot) {
         pressed.spent = true;
       }
-      for (const event of stepSlice(slice, { direction: segment.direction ?? null, fire }, dt)) {
+      for (const event of stepSlice(slice, { direction: segment.direction ?? null, fire, fireShot }, dt)) {
         events.push({ tick, ...event });
       }
       time += dt;
@@ -48,7 +49,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     duration: result.duration,
     player: result.slice.player,
     brick: result.slice.brick,
-    shot: result.slice.shot,
+    shots: result.slice.shots,
     counters: result.slice.counters,
     events: result.events,
   }, null, 2));

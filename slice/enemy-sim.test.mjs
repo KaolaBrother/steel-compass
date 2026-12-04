@@ -162,7 +162,7 @@ test("a think with a misaligned target steers toward it with probability 0.3", (
     const expected = { x: (0 - start.x) / distance, y: (-10 - start.y) / distance };
     assert.ok(Math.abs(enemy.direction.x - expected.x) < EPS, `dir x ${enemy.direction.x}`);
     assert.ok(Math.abs(enemy.direction.y - expected.y) < EPS, `dir y ${enemy.direction.y}`);
-    assert.equal(slice.enemyShots.length, 0);
+    assert.equal(slice.shots.length, 0);
   }
 });
 
@@ -223,13 +223,14 @@ test("enemy bullets hit the player with the variant damage value", () => {
       const start = cell(0, 0);
       const slice = enemySlice(
         { variant, x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
-        { player: { x: 0, y: -12 }, rng: rngQueue([]) },
+        { player: { x: 0, y: -12, invincible: 0 }, rng: rngQueue([]) },
       );
       const events = run(slice, 1.0, dt);
-      const hit = events.find((event) => event.type === "player-hit");
+      const hit = events.find((event) => event.type === "tank-hit" && event.target === "player");
       assert.ok(hit, `${variant} expected a player hit`);
       assert.equal(hit.damage, props.damage);
-      assert.equal(hit.enemy, "enemy-1");
+      assert.equal(hit.blocked, false);
+      assert.equal(hit.faction, "player");
     }
   }
 });
@@ -238,19 +239,19 @@ test("player shots apply per-hit health and destroy the enemy", () => {
   for (const dt of FRAMES) {
     const slice = enemySlice(
       { variant: "armor", x: -4, y: -6, direction: "up", directionChangeTime: 3.0 },
-      { player: { x: -4, y: -12, direction: "down" }, rng: rngQueue([]) },
+      { player: { x: -4, y: -12, direction: "down", invincible: 0 }, rng: rngQueue([]) },
     );
     const [enemy] = slice.enemies;
     freezeEnemy(slice, enemy, 60);
     const healthSeen = [];
     const all = [];
-    for (let shot = 0; shot < 3; shot += 1) {
-      all.push(...stepSlice(slice, { fire: true }, dt));
-      while (slice.shot) {
-        const events = stepSlice(slice, {}, dt);
-        all.push(...events);
-        const hit = events.find((event) => event.type === "enemy-hit");
-        if (hit) healthSeen.push(hit.health);
+    let guard = 0;
+    while (healthSeen.length < 3 && guard < 600) {
+      guard += 1;
+      const events = stepSlice(slice, { fire: slice.shots.length === 0 }, dt);
+      all.push(...events);
+      for (const event of events) {
+        if (event.type === "tank-hit" && event.target === "enemy-1") healthSeen.push(event.health);
       }
     }
     assert.deepEqual(healthSeen, [2, 1, 0]);
@@ -336,7 +337,7 @@ test("enemy bullets pass through enemy tanks", () => {
     const [shield] = slice.enemies;
     freezeEnemy(slice, shield, 60);
     const events = run(slice, 1.5, dt);
-    assert.equal(events.some((event) => event.type === "enemy-hit"), false);
+    assert.equal(events.some((event) => event.type === "tank-hit"), false);
     assert.equal(shield.alive, true);
     assert.ok(
       events.some((event) => event.type === "wall-hit" && event.column === 2 && event.row === 1),
@@ -355,15 +356,14 @@ test("a player shot and an enemy shot annihilate each other", () => {
     const events = [];
     events.push(...stepSlice(slice, { fire: true }, dt));
     let guard = 0;
-    while ((slice.shot || slice.enemyShots.length > 0) && guard < 300) {
+    while (slice.shots.length > 0 && guard < 300) {
       events.push(...stepSlice(slice, {}, dt));
       guard += 1;
     }
-    const collided = events.find((event) => event.type === "shot-collided");
+    const collided = events.find((event) => event.type === "shots-collided");
     assert.ok(collided, "expected the shots to annihilate");
-    assert.equal(slice.shot, null);
-    assert.equal(slice.enemyShots.length, 0);
-    assert.equal(events.some((event) => event.type === "player-hit"), false);
+    assert.equal(slice.shots.length, 0);
+    assert.equal(events.some((event) => event.type === "tank-hit"), false);
   }
 });
 
@@ -403,7 +403,7 @@ test("spawnEnemy validates input and registers on the slice", () => {
   assert.equal(extra.health, 3);
   assert.equal(slice.enemies.length, 2);
   assert.throws(() => spawnEnemy(slice, { variant: "boss" }), /unknown enemy variant/);
-  assert.throws(() => spawnEnemy(slice, { variant: "basic", direction: "north" }), /unknown enemy direction/);
-  assert.throws(() => spawnEnemy(slice, { variant: "basic", direction: { x: 0, y: 0 } }), /non-zero vector/);
+  assert.throws(() => spawnEnemy(slice, { variant: "basic", direction: "north" }), /cardinal name or non-zero vector/);
+  assert.throws(() => spawnEnemy(slice, { variant: "basic", direction: { x: 0, y: 0 } }), /cardinal name or non-zero vector/);
   assert.throws(() => freezeEnemy(slice, "enemy-9", 1), /unknown enemy/);
 });
