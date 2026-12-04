@@ -2,98 +2,131 @@
 
 **[English](README.md) | [简体中文](README.zh-CN.md)**
 
-A 3D remake of the classic *Battle City* (坦克大战), built with Godot 4.4 on the Forward+ renderer. It keeps the original's core loop — defend the eagle base, clear enemy waves, advance through stages — but reimagines it in a fully 3D scene. Every asset (tanks, walls, props, effects) is generated procedurally from code; the repository ships no imported 3D models.
+A 3D remake of the classic *Battle City* (坦克大战), shipped as a single browser build on
+the vrpai WebGPU/WASM engine. The engine-independent simulation lives in `slice/`, the
+WebGPU renderer and input in `web/`, and every tank, wall, prop and effect is generated
+procedurally in code from that shared slice. The repository imports no 3D models.
 
-The game is tuned for macOS and runs from the Godot editor with a single keypress.
+The Godot 4.4 project (`project.godot`, `scenes/`, `scripts/`) is kept only as the parity
+reference baseline and is retired in [#7](https://github.com/KaolaBrother/3dbattlecity/issues/7).
+Its last working revision is recorded under [Godot baseline](#godot-baseline-historical-reproduction).
 
-## Features
+## Run the browser build
 
-- Full 3D Battle City gameplay: enemy waves, defenses, and base protection
-- All assets procedurally generated from code (CSG geometry, procedural materials)
-- 10 hand-authored stage layouts; stages cycle back to the first map afterwards
-- Classic power-ups plus a modern bonus system (see Game Elements below)
-- Boss tanks appear with a 15% chance per enemy spawn
-- Forward+ rendering pipeline for modern lighting and effects
+Requirements:
 
-## Requirements
+- macOS with a WebGPU-capable browser. Verified with Chromium 158 on macOS 27.2.1
+  (`apple metal-3`, non-fallback adapter); the page's WebGPU requirement message also admits
+  Safari 18+.
+- Node.js >= 20.19 and `openssl` for the local HTTPS server (macOS ships both).
 
-- Godot 4.4 or later
-- macOS is the primary target; the project uses standard Godot APIs and can also be imported on other desktop platforms
+From a clean checkout:
 
-## Running
+```sh
+cd web
+npm install
+npm run serve
+```
 
-1. Clone or download this repository
-2. Open the project with Godot 4.4
-3. Press F5 (Run Project) to start
+Open <https://localhost:8443> and accept the self-signed certificate prompt. The first
+`npm run serve` writes the certificate into `web/.certs/` (gitignored).
+`PORT=<port> npm run serve` changes the port. `?stage=N` (or `?level=N`) opens stage N
+directly; a bare URL boots the campaign menu.
 
-## vrpai web slice
-
-A WebGPU/WASM browser slice renders a procedural brick wall on the pinned vrpai
-engine. From a clean checkout: `cd web && npm install && npm run serve`, then
-open `https://localhost:8443`. See `web/README.md`.
+The install unpacks the two pinned vrpai tarballs in `web/vendor/`; there is no other build
+step.
 
 ## Controls
 
-- **Arrow keys** — drive the tank
-- **Space** — fire
-- **Esc** — pause / resume
+| Action | Keyboard | Touch | Gamepad |
+| --- | --- | --- | --- |
+| Drive | Arrow keys or WASD | on-screen pad | d-pad or left stick (0.5 dead zone) |
+| Fire | Space or Enter | FIRE button | button 0 (A/Cross) |
+| Missile strike | M | — | — |
+| Air support | N | — | — |
+| Pause | on-screen `暂停` button | `暂停` button | — |
+| Menus | Tab or arrow keys move focus, Enter activates | tap | d-pad/stick moves focus, A confirms |
 
-## Game Elements
+Missile strike and air support are keyboard-only in the browser build; touch exposes drive
+and fire.
 
-### Tank Types
+## Supported devices and verification
 
-- **Player tank** — controlled by the player; can be upgraded by star pickups
-- **Basic tank** — balanced enemy (50% of spawns)
-- **Fast tank** — quicker but lightly armored (25%)
-- **Power tank** — stronger shots but slower (15%)
-- **Armor tank** — heavily armored (10%)
-- **Boss tank** — rare heavy enemy with its own behavior (15% chance per spawn)
+All tiers run the same artifact over HTTPS on `localhost`.
 
-### Power-Ups (classic, `power_up.gd`)
+| Tier | How it was verified | Result |
+| --- | --- | --- |
+| macOS desktop | Chromium 158, native viewport, `apple metal-3` | verified at the #1 three-target route comparison |
+| High-end iPhone tier | desktop mobile-viewport/touch emulation, `440x956` @3x, 5 touch points (Owner policy: simulator or emulation) | p95 10.10 ms against the 16.7 ms budget; cold interactive 192 ms |
+| Low-end Android tablet tier | tablet-viewport emulation, `1280x800` @2x, Android 14 UA, 6x CPU throttle, plus budget feasibility (Owner policy) | p95 10.10 ms against the 33.3 ms budget; cold interactive 383 ms; backing store capped at `1821x1138` |
 
-- **Star** — upgrade the player tank
-- **Grenade** — destroy all enemies on the field
-- **Tank** — extra life
-- **Helmet** — temporary invincibility
-- **Shovel** — temporarily fortify the base walls
-- **Clock** — freeze enemies
+The mobile figures are the 600 s runs of #6 at candidate `e755065` (merged as `0555876`).
+[`docs/reference/vrpai-delivery-route.md`](docs/reference/vrpai-delivery-route.md) records
+the route decision, the emulation profiles and the theoretical low-end tablet analysis.
 
-### Bonuses (modern set, `bonus.gd`)
+## Game features
 
-- **Invincibility**, **Eagle Shield**, **Missile Strike**, **Freeze Enemies**, **Extra Life**, **Air Support** (calls a bomber)
+- Ten hand-authored 13×13 stages with the campaign screens (menu, level select, pause, game
+  over, level complete) and a 20-enemy wave per stage, at most 4 active at once
+- Four regular enemy variants (basic, fast, power, armor) plus the boss tank and its homing
+  missile
+- Destructible brick, indestructible steel, water, tree cover and the eagle base
+- Six bonus boxes: invincibility (10 s), eagle shield (60 s rapid fire), missile strike
+  (10 homing missiles), freeze enemies (10 s), extra life, air support (bomber pass)
+- Procedural vrpai meshes and instanced stage scenery; no imported models
 
-### Map Tiles (`wall_generator.gd`)
+## Project structure
 
-- **Brick wall** — destructible
-- **Steel wall** — indestructible
-- **Water** — impassable for tanks
-- **Trees** — visual cover; tanks can pass through
-- **Eagle base** — the objective you must protect
+- `web/` — WebGPU bootstrap: `main.js` (render loop, HUD, viewport), `input.mjs`,
+  `screens.mjs`, the stage/tank/bomber/missile views, the HTTPS dev server `serve.mjs`, and
+  the pinned vrpai packages under `vendor/`
+- `slice/` — engine-independent simulation and tests: `game-slice.mjs`, `campaign.mjs`,
+  `screens.mjs`, `stage-layouts.mjs`, `bomber-pass.mjs`, `fixtures/`
+- `docs/` — [documentation index](docs/README.md) and the Godot reference records
+- `project.godot`, `scenes/`, `scripts/` — Godot 4.4 reference baseline (retired in #7)
+- `kaola-workflow/` — KPM workflow configuration and generated context
 
-## Project Structure
+## Development
 
+```sh
+node --test slice/*.test.mjs
+node --test web/*.test.mjs
+node web/stage-report.mjs
 ```
-├── project.godot           # Godot 4.4 project (Forward+)
-├── scenes/                 # game, menu, tanks, bullets, bombs, bonuses, level-complete UI
-└── scripts/
-    ├── game_manager.gd     # game states, waves, pickups, level flow
-    ├── player_tank.gd / enemy_tank.gd / boss_tank.gd
-    ├── bullet.gd / homing_missile.gd / bomb.gd / bomber.gd
-    ├── power_up.gd / bonus.gd / destructible.gd
-    └── generators/         # map, wall, tank, prop generation
+
+The slice is plain ES modules with no DOM, engine or renderer imports; the browser build
+consumes it at `/slice/`. The engine and SDK are pinned in `web/vendor/vrpai-pin.json` and
+are never rebuilt here.
+
+## Godot baseline (historical reproduction)
+
+The Godot 4.4 project is the parity reference for the browser build and is removed by
+[#7](https://github.com/KaolaBrother/3dbattlecity/issues/7). The port's only gameplay change
+to it is #22's simultaneous touch controls (`scenes/game.tscn`, `scripts/touch_controls.gd`).
+
+- **Last working Godot revision:** `6851309373bef27f97ce7b3b9e4a8c2073305904` (the #13
+  revision).
+  Godot `4.4.stable.official.4c311cbee` boots the game headlessly at that revision and runs
+  `docs/reference/tile_probe.gd` to `TILE-PROBE-END` with no script errors; the Godot tree is
+  unchanged from that revision through `0555876`, so any revision in that range reproduces it.
+- **Untouched pre-port baseline:** `ecedce501a15d0558e0e035ee00749e08614936f`; the #11 and
+  #12 probes verified it boots and runs headlessly.
+
+To reproduce:
+
+```sh
+git worktree add /tmp/3dbattlecity-godot-6851309 6851309373bef27f97ce7b3b9e4a8c2073305904
+Godot --headless --path /tmp/3dbattlecity-godot-6851309 --import   # once, builds the class cache
+Godot --path /tmp/3dbattlecity-godot-6851309                       # then press F5 to play
 ```
 
-## Development Notes
-
-All game assets are generated from code:
-
-- CSG (constructive solid geometry) builds the 3D models
-- A procedural material system colors walls, tanks, and effects
-- Stage layouts are defined as level-map tables in `map_generator.gd` (`LEVEL_1_MAP` … `LEVEL_10_MAP`)
+`Godot --headless --path . -s docs/reference/tile_probe.gd` re-runs the tile probe. The
+baseline is not the shipped build.
 
 ## License
 
-The project declares MIT (see the original statement in this README's history). Note: the repository currently contains no standalone `LICENSE` file.
+The project declares MIT (see the original statement in this README's history). Note: the
+repository currently contains no standalone `LICENSE` file.
 
 ## Contributing
 
