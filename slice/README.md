@@ -18,6 +18,34 @@ a point swept against the brick rectangle each step; a contact removes the shot
 and sets `brick.removed`, and a shot that leaves `bounds` expires. Each step
 returns its events: `shot-fired`, `brick-hit`, `brick-removed`, `shot-expired`.
 
+## Homing missiles
+
+`HOMING_MISSILE` carries the Godot projectile constants: speed 12, damage 2,
+lifetime 8 s, absolute initial climb altitude 3, turn rate 2, collision radius
+0.2 and explosion lifetime 1 s. `createMissileTarget(options)` returns a mutable
+target with ground-plane `x`/`y`, vertical `altitude`, the Godot tank collision
+dimensions (1.8 x 1.8 x 1.5), `health` and `active`. A caller may also supply
+any object with those fields; a `takeDamage(damage)` method owns damage when
+present, otherwise the missile subtracts `health` directly.
+
+`launchHomingMissile(slice, {position, target})` starts one missile from the
+supplied position, and `action.launchMissile` does the same inside a stepped
+replay. This is only the projectile API: boss firing and pickup sequences are
+outside this slice. The missile first climbs vertically like
+`homing_missile.gd`, then steers with the same normalized direction lerp. The
+target object can move between steps. Setting `active` to `false` makes the
+target disappear; the missile then continues on its current direction until it
+hits the ground or its lifetime expires.
+
+Target contact is swept against the target collision box expanded by the
+missile radius. A hit applies 2 damage, emits `missile-impact` with the final
+health and removes the flight object immediately, matching the Godot
+`take_damage` + `queue_free` ownership. Ground and lifetime removal emit
+`missile-ground-impact` and `missile-expired`. Every removal leaves a
+`missile-explosion` effect for 1 s and then emits `missile-cleanup`, matching
+the Godot explosion timer; `missile-homing`, `missile-launched` and
+`missile-target-lost` mark the flight transitions.
+
 ## Stage layouts
 
 `stage-layouts.mjs` carries the ten reference stages read from
@@ -28,6 +56,16 @@ playable `bounds`; `ELEMENTS` is the element enum. `cellCenter(column, row)`
 returns a cell centre and `elementAt(stage, column, row)` the element there,
 or `null` outside the grid. Cell values are element names, so the sheets stay
 independent of any engine or renderer.
+
+## Bomber pass
+
+`bomber-pass.mjs` reproduces `scripts/bomber.gd` and `scripts/bomb.gd` from a
+supplied map extent (`{minX, maxX, minZ, maxZ}`, `{min_x, max_x, min_z, max_z}`,
+or `{x, y, w, h}`) and target list, with no engine or DOM imports.
+`createBomberPass(options)` initializes a pass from one of four sides (or a
+custom start pose), `stepBomberPass(pass, dt, targets)` advances bomber flight,
+0.2 s drop cadence, 2.0 s drifting bomb falls, 3.0-radius damage-2 blasts and
+1.0 s explosion cleanup, and `isBomberPassComplete(pass)` reports full despawn.
 
 ## Fixtures
 
@@ -44,5 +82,7 @@ node slice/replay.mjs slice/fixtures/move-fire-hit.json 30
 
 The suite replays every fixture at 30 and 60 rendered frames per second and
 asserts the same travel distance, the same shot outcome and exactly one brick
-removal. It also compares every cell, dimension, base and spawn coordinate of
-each stage with its source table and prints the ten-stage report.
+removal. It also replays moving-target missile hits, target disappearance,
+ground impact, lifetime expiry and the one-second explosion cleanup at both
+rates. It compares every cell, dimension, base and spawn coordinate of each
+stage with its source table and prints the ten-stage report.
