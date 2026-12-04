@@ -1,0 +1,14 @@
+{
+  "name": "move-left-fire-miss",
+  "slice": {
+    "player": { "x": 0, "y": 0, "direction": "up" },
+    "brick": { "x": 8, "y": -1, "w": 2, "h": 2 },
+    "bounds": { "x": -20, "y": -20, "w": 40, "h": 40 }
+  },
+  "script": [
+    { "for": 0.3, "direction": "left" },
+    { "for": 0.05, "fire": true },
+    { "for": 1.6 }
+  ],
+  "expect": { "distance": 1.5, "brickRemoved": false, "shotOutcome": "expired" }
+}
