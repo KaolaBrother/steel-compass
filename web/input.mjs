@@ -1,0 +1,108 @@
+import { DIRECTIONS } from "/slice/game-slice.mjs";
+
+const VALID = new Set(Object.keys(DIRECTIONS));
+
+const KEYMAP = {
+  ArrowUp: "up",
+  KeyW: "up",
+  ArrowDown: "down",
+  KeyS: "down",
+  ArrowLeft: "left",
+  KeyA: "left",
+  ArrowRight: "right",
+  KeyD: "right",
+};
+
+export function createInput(note = () => {}) {
+  const held = [];
+  let queued = 0;
+  const direction = () => (held.length ? held[held.length - 1] : null);
+  function press(d) {
+    if (!VALID.has(d)) return;
+    if (!held.includes(d)) held.push(d);
+    if (direction() === d) note("direction", { direction: d });
+  }
+  function release(d) {
+    const before = direction();
+    for (let i = held.length - 1; i >= 0; i -= 1) {
+      if (held[i] === d) held.splice(i, 1);
+    }
+    if (direction() !== before) note("direction", { direction: direction() });
+  }
+  function override(d) {
+    held.length = 0;
+    if (d) held.push(d);
+    note("direction", { direction: direction() });
+  }
+  function fire() {
+    queued += 1;
+    note("fire", {});
+  }
+  return {
+    direction,
+    press,
+    release,
+    override,
+    fire,
+    action() {
+      const fireNow = queued > 0;
+      if (fireNow) queued -= 1;
+      return { direction: direction(), fire: fireNow };
+    },
+    state() {
+      return { held: [...held], queued };
+    },
+    async run(script) {
+      for (const segment of script) {
+        override(segment.direction ?? null);
+        if (segment.fire) fire();
+        note("segment", { for: segment.for, direction: segment.direction ?? null, fire: !!segment.fire });
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, segment.for ?? 0) * 1000));
+      }
+    },
+  };
+}
+
+export function bindKeyboard(input, target = window) {
+  target.addEventListener("keydown", (event) => {
+    const d = KEYMAP[event.code];
+    if (d) {
+      event.preventDefault();
+      if (!event.repeat) input.press(d);
+      return;
+    }
+    if ((event.code === "Space" || event.code === "Enter") && !event.repeat) {
+      event.preventDefault();
+      input.fire();
+    }
+  });
+  target.addEventListener("keyup", (event) => {
+    const d = KEYMAP[event.code];
+    if (d) {
+      event.preventDefault();
+      input.release(d);
+    }
+  });
+  target.addEventListener("blur", () => input.override(null));
+}
+
+export function bindPad(input, pad, fireButton) {
+  for (const el of pad.querySelectorAll("[data-dir]")) {
+    const d = el.dataset.dir;
+    el.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      el.setPointerCapture?.(event.pointerId);
+      input.press(d);
+    });
+    const up = (event) => {
+      event.preventDefault();
+      input.release(d);
+    };
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  }
+  fireButton.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    input.fire();
+  });
+}

@@ -6,6 +6,7 @@ import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+const sliceRoot = fileURLToPath(new URL("../slice/", import.meta.url));
 const certDir = join(root, ".certs");
 const keyPath = join(certDir, "key.pem");
 const certPath = join(certDir, "cert.pem");
@@ -52,8 +53,11 @@ const server = createServer(
     }
     if (pathname.endsWith("/")) pathname += "index.html";
     const segments = pathname.split(sep === "\\" ? /[\\/]/ : "/").filter(Boolean);
-    const file = normalize(join(root, ...segments));
-    if (!file.startsWith(root) || segments.some((s) => s.startsWith("."))) {
+    const underSlice = segments[0] === "slice";
+    const base = underSlice ? sliceRoot : root;
+    const parts = underSlice ? segments.slice(1) : segments;
+    const file = normalize(join(base, ...parts));
+    if (!file.startsWith(base) || parts.length === 0 || parts.some((s) => s.startsWith("."))) {
       res.writeHead(403).end();
       return;
     }

@@ -6,10 +6,18 @@
 <title>3D Battle City — vrpai web slice</title>
 <style>
   html, body { margin: 0; padding: 0; background: #101418; color: #d7dee6; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  #scene { display: block; width: 100vw; height: 100vh; }
+  #scene { display: block; width: 100vw; height: 100vh; touch-action: none; }
   #hud { position: fixed; top: 10px; left: 12px; margin: 0; padding: 10px 12px; background: rgba(10, 14, 18, 0.78); border: 1px solid #2c3a47; border-radius: 6px; white-space: pre-wrap; max-width: 46em; }
   #hud .ok { color: #8fd18f; }
   #hud .err { color: #e08080; }
+  #pad { position: fixed; left: 16px; bottom: 16px; display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #pad button, #fire { touch-action: none; user-select: none; -webkit-user-select: none; border: 1px solid #2c3a47; border-radius: 8px; background: rgba(10, 14, 18, 0.72); color: #d7dee6; font: 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #pad button:active, #fire:active { background: rgba(60, 90, 120, 0.85); }
+  #pad [data-dir="up"] { grid-column: 2; grid-row: 1; }
+  #pad [data-dir="left"] { grid-column: 1; grid-row: 2; }
+  #pad [data-dir="right"] { grid-column: 3; grid-row: 2; }
+  #pad [data-dir="down"] { grid-column: 2; grid-row: 3; }
+  #fire { position: fixed; right: 16px; bottom: 16px; width: 96px; height: 96px; border-radius: 50%; font-size: 16px; }
 </style>
 <script type="importmap">
 {
@@ -24,6 +32,13 @@
 <body>
 <canvas id="scene"></canvas>
 <pre id="hud">booting the vrpai web engine…</pre>
+<div id="pad" aria-label="drive pad">
+  <button data-dir="up" aria-label="drive up">▲</button>
+  <button data-dir="left" aria-label="drive left">◀</button>
+  <button data-dir="right" aria-label="drive right">▶</button>
+  <button data-dir="down" aria-label="drive down">▼</button>
+</div>
+<button id="fire" aria-label="fire">FIRE</button>
 <script type="module" src="/main.js"></script>
 </body>
 </html>
