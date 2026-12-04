@@ -8,23 +8,58 @@ import {
   SphereGeometry,
 } from "@vrpai/sdk";
 
+let sharedBomberAssets = null;
+let sharedBombAssets = null;
+let sharedExplosionGeometry = null;
+
+function bomberAssets() {
+  if (!sharedBomberAssets) {
+    sharedBomberAssets = {
+      material: new MeshStandardMaterial({ color: 0x33334d, roughness: 0.65 }),
+      fuselage: new BoxGeometry(4, 1, 2),
+      wing: new BoxGeometry(1, 0.2, 6),
+      tail: new BoxGeometry(0.5, 1, 1),
+      tailVertical: new BoxGeometry(0.5, 1, 0.2),
+      propeller: new CylinderGeometry(0.8, 0.8, 0.1, 16),
+    };
+  }
+  return sharedBomberAssets;
+}
+
+function bombAssets() {
+  if (!sharedBombAssets) {
+    sharedBombAssets = {
+      material: new MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.5 }),
+      body: new SphereGeometry(0.3, 12, 10),
+      finZ: new BoxGeometry(0.1, 0.25, 0.25),
+      finX: new BoxGeometry(0.25, 0.25, 0.1),
+    };
+  }
+  return sharedBombAssets;
+}
+
+function explosionSphereGeometry() {
+  if (!sharedExplosionGeometry) sharedExplosionGeometry = new SphereGeometry(1, 16, 12);
+  return sharedExplosionGeometry;
+}
+
 export function createBomberMesh() {
   const root = new Group();
-  const material = new MeshStandardMaterial({ color: 0x33334d, roughness: 0.65 });
+  const assets = bomberAssets();
 
-  const fuselage = new Mesh(new BoxGeometry(4, 1, 2), material);
+  const fuselage = new Mesh(assets.fuselage, assets.material);
   fuselage.position.set(0, 0, 0);
 
-  const wing = new Mesh(new BoxGeometry(1, 0.2, 6), material);
+  const wing = new Mesh(assets.wing, assets.material);
   wing.position.set(0, 0.2, 0);
 
-  const tail = new Mesh(new BoxGeometry(0.5, 1, 1), material);
+  const tail = new Mesh(assets.tail, assets.material);
   tail.position.set(-2, 0.3, 0);
 
-  const tailVertical = new Mesh(new BoxGeometry(0.5, 1, 0.2), material);
+  const tailVertical = new Mesh(assets.tailVertical, assets.material);
   tailVertical.position.set(-2, 0.8, 0);
 
-  const propeller = new Mesh(new CylinderGeometry(0.8, 0.8, 0.1, 16), material);
+  const propeller = new Mesh(assets.propeller, assets.material);
   propeller.position.set(2.1, 0, 0);
   propeller.rotation.z = Math.PI / 2;
 
@@ -34,19 +69,19 @@ export function createBomberMesh() {
 
 export function createBombMesh() {
   const root = new Group();
-  const material = new MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.5 });
+  const assets = bombAssets();
 
-  const body = new Mesh(new SphereGeometry(0.3, 12, 10), material);
-  const fin1 = new Mesh(new BoxGeometry(0.1, 0.25, 0.25), material);
+  const body = new Mesh(assets.body, assets.material);
+  const fin1 = new Mesh(assets.finZ, assets.material);
   fin1.position.set(0, 0, 0.25);
 
-  const fin2 = new Mesh(new BoxGeometry(0.1, 0.25, 0.25), material);
+  const fin2 = new Mesh(assets.finZ, assets.material);
   fin2.position.set(0, 0, -0.25);
 
-  const fin3 = new Mesh(new BoxGeometry(0.25, 0.25, 0.1), material);
+  const fin3 = new Mesh(assets.finX, assets.material);
   fin3.position.set(0.25, 0, 0);
 
-  const fin4 = new Mesh(new BoxGeometry(0.25, 0.25, 0.1), material);
+  const fin4 = new Mesh(assets.finX, assets.material);
   fin4.position.set(-0.25, 0, 0);
 
   root.add(body, fin1, fin2, fin3, fin4);
@@ -61,7 +96,7 @@ export function createExplosionVisual(initialState) {
     emissiveIntensity: initialState?.emissionEnergy ?? 3.0,
     roughness: 0.35,
   });
-  const sphere = new Mesh(new SphereGeometry(1, 16, 12), material);
+  const sphere = new Mesh(explosionSphereGeometry(), material);
   const r = initialState?.radius ?? 0.1;
   sphere.scale.set(r, r, r);
 
