@@ -4,7 +4,6 @@ import {
   BoxGeometry,
   CylinderGeometry,
   DirectionalLight,
-  Group,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
@@ -17,6 +16,7 @@ import * as engine from "@vrpai/web-engine";
 import { createMissileTarget, createSlice, launchHomingMissile, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
+import { createTankModel, facingYaw } from "./tank-models.mjs";
 import { bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createScreens } from "./screens.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
@@ -86,25 +86,11 @@ function say(lines) {
 }
 
 function makePlayer() {
-  const group = new Group();
-  const body = new Mesh(
-    new BoxGeometry(1.5, 0.7, 1.7),
-    new MeshStandardMaterial({ color: 0x5b8c46, roughness: 0.7 }),
-  );
-  body.position.y = 0.35;
-  const turret = new Mesh(
-    new BoxGeometry(0.9, 0.4, 0.9),
-    new MeshStandardMaterial({ color: 0x446a35, roughness: 0.7 }),
-  );
-  turret.position.y = 0.85;
-  const barrel = new Mesh(
-    new BoxGeometry(0.22, 0.22, 1.0),
-    new MeshStandardMaterial({ color: 0x2e4624, roughness: 0.6 }),
-  );
-  barrel.position.set(0, 0.85, 0.85);
-  group.add(body, turret, barrel);
-  return group;
+  const tank = createTankModel("player");
+  return tank.root;
 }
+
+
 
 function makeShot() {
   return new Mesh(
@@ -311,7 +297,7 @@ async function main() {
       app.scene.add(player);
     }
     player.position.set(spawn.x, GROUND_TOP, spawn.z);
-    player.rotation.y = Math.atan2(FACING.right.x, FACING.right.z);
+    player.rotation.y = facingYaw(FACING.right.x, FACING.right.z);
     lastFacing = "right";
     applyFrame();
   }
@@ -543,7 +529,7 @@ async function main() {
         dirty = true;
       }
       if (lastFacing !== slice.player.direction) {
-        player.rotation.y = Math.atan2(facing.x, facing.z);
+        player.rotation.y = facingYaw(facing.x, facing.z);
         lastFacing = slice.player.direction;
         dirty = true;
       }
