@@ -6,22 +6,22 @@ Before project work, read the current project context at `kaola-workflow/context
 
 # 3D Battle City
 
-A 3D remake of *Battle City* built with **Godot 4.4** on the **Forward+** renderer, targeting macOS. All 3D models, materials, walls, tanks, props, and effects are procedurally generated from GDScript (no imported 3D model assets).
+A 3D remake of *Battle City* shipped as one browser build on the vrpai WebGPU/WASM engine: `slice/` holds the engine-independent simulation and `web/` holds the WebGPU renderer, input and screens. Every tank, wall, prop and effect is procedural code; no 3D model files are imported. The Godot 4.4 project is the reference baseline only and is retired in #7.
 
 ## Engineering rules
 
 - Stay strictly within the requested scope; do not add unrequested features or refactors.
-- Use **Godot 4.4** syntax, APIs, and GDScript conventions only.
-- Keep all assets procedural (CSG geometry and procedural materials) unless explicitly asked otherwise.
+- Write current work as plain ES modules against the pinned vrpai SDK (`web/vendor/vrpai-pin.json`), and keep `slice/` free of DOM, engine and rendering imports.
+- Keep all assets procedural (vrpai geometry and procedural materials) unless explicitly asked otherwise.
+- Change `project.godot`, `scenes/` and `scripts/` only for a Godot reference record or the #7 retirement; implement new game behavior in `slice/` and `web/`.
 - Do not add code comments or docstrings in project code (per the KPM global `no-comments` rule).
 
 ## Repository layout
 
-- `project.godot` — Godot 4.4 project configuration (Forward+)
-- `scenes/` — game, menu, tanks, bullets, bombs, bonuses, and level-complete UI scenes
-- `scripts/` — gameplay logic (`game_manager.gd`, `player_tank.gd`, `enemy_tank.gd`, `boss_tank.gd`, `bullet.gd`, `homing_missile.gd`, `bomb.gd`, `bomber.gd`, `power_up.gd`, `bonus.gd`, `destructible.gd`)
-- `scripts/generators/` — procedural map, wall, tank, and prop generators (`map_generator.gd`, `wall_generator.gd`, etc.)
-- `docs/` — project documentation index
+- `slice/` — engine-independent simulation and tests (`game-slice.mjs`, `campaign.mjs`, `screens.mjs`, `stage-layouts.mjs`, `bomber-pass.mjs`)
+- `web/` — WebGPU bootstrap: `main.js`, `input.mjs`, `screens.mjs`, stage/tank/bomber/missile views, `serve.mjs`, and the pinned vrpai packages under `vendor/`
+- `docs/` — project documentation index and Godot reference records
+- `project.godot`, `scenes/`, `scripts/` — Godot 4.4 reference baseline (retired in #7)
 - `kaola-workflow/` — KPM workflow configuration, composition, and generated context (`context.md`)
 
 ## KPM mode
