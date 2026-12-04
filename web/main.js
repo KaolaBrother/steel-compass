@@ -2,7 +2,6 @@ import {
   AmbientLight,
   App,
   BoxGeometry,
-  CanvasTexture,
   CylinderGeometry,
   DirectionalLight,
   Group,
@@ -10,7 +9,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   SphereGeometry,
   Vector3,
 } from "@vrpai/sdk";
@@ -18,14 +16,18 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createMissileTarget, createSlice, launchHomingMissile, stepSlice, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, SCREENS } from "/slice/screens.mjs";
+import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createScreens } from "./screens.mjs";
+import { buildStageScene } from "./stage-scene.mjs";
+import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
 window.__vrpaiReport = report;
 
 let gameInput = null;
+let stageSwitch = null;
 
 const screens = createScreens(document.getElementById("screens"), { onAction: handleScreenAction });
 window.__vrpaiScreens = screens;
@@ -38,12 +40,14 @@ function handleScreenAction(action) {
   const current = screens.state();
   if (action.type === ACTIONS.start) {
     screens.render({ screen: SCREENS.playing, level: 1, score: 0, lives: 30, enemies: 20 });
+    stageSwitch?.(1);
   } else if (action.type === ACTIONS.levelSelect) {
     screens.show({ screen: SCREENS.levelSelect });
   } else if (action.type === ACTIONS.back) {
     screens.show({ screen: SCREENS.menu });
   } else if (action.type === ACTIONS.selectLevel) {
     screens.render({ screen: SCREENS.playing, level: action.level, score: 0, lives: 30, enemies: 20 });
+    stageSwitch?.(action.level);
   } else if (action.type === ACTIONS.pause) {
     if (current.screen === SCREENS.playing) {
       screens.show({ screen: SCREENS.paused });
@@ -51,13 +55,19 @@ function handleScreenAction(action) {
       screens.show({ screen: SCREENS.playing });
     } else {
       screens.render({ screen: SCREENS.playing, level: current.level, score: 0, lives: 30, enemies: 20 });
+      stageSwitch?.(current.level);
     }
   } else if (action.type === ACTIONS.resume) {
     screens.show({ screen: SCREENS.playing });
   } else if (action.type === ACTIONS.menu) {
     screens.show({ screen: SCREENS.menu });
   } else if (action.type === ACTIONS.continue) {
-    screens.show(current.level >= 10 ? { screen: SCREENS.menu } : { screen: SCREENS.playing, level: current.level + 1 });
+    if (current.level >= 10) {
+      screens.show({ screen: SCREENS.menu });
+    } else {
+      screens.show({ screen: SCREENS.playing, level: current.level + 1 });
+      stageSwitch?.(current.level + 1);
+    }
   }
   if (screens.state().screen !== SCREENS.playing) {
     gameInput?.override(null);
@@ -69,57 +79,10 @@ const FACING = Object.fromEntries(
   Object.entries(DIRECTIONS).map(([name, v]) => [name, { x: v.x, z: v.y }]),
 );
 const MISSILE_FORWARD = Object.freeze({ x: 0, y: 1, z: 0 });
+const GROUND_TOP = SCENERY.ground.y + SCENERY.ground.thickness / 2;
 
 function say(lines) {
   hud.textContent = lines.join("\n");
-}
-
-function makeBrickTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 64;
-  const g = canvas.getContext("2d");
-  g.fillStyle = "#93331f";
-  g.fillRect(0, 0, 128, 64);
-  for (let i = 0; i < 320; i += 1) {
-    const x = (i * 53 + 11) % 128;
-    const y = (i * 97 + 7) % 64;
-    g.fillStyle = i % 3 === 0 ? "#7d2a1b" : "#a03d26";
-    g.globalAlpha = 0.28 + ((i * 13) % 10) / 40;
-    g.fillRect(x, y, 3 + (i % 4), 2);
-  }
-  g.globalAlpha = 1;
-  g.strokeStyle = "#cbbfa8";
-  g.lineWidth = 6;
-  g.strokeRect(0, 0, 128, 64);
-  g.strokeStyle = "#c05a40";
-  g.lineWidth = 2;
-  g.strokeRect(5, 5, 118, 54);
-  g.fillStyle = "rgba(255,255,255,0.10)";
-  g.fillRect(6, 6, 116, 8);
-  g.fillStyle = "rgba(0,0,0,0.18)";
-  g.fillRect(6, 50, 116, 8);
-  return new CanvasTexture(canvas);
-}
-
-function makeWall(z) {
-  const texture = makeBrickTexture();
-  const variants = [0xffffff, 0xf2d8cc, 0xe8c2b2].map(
-    (color) => new MeshStandardMaterial({ color, map: texture, roughness: 0.9 }),
-  );
-  const geometry = new BoxGeometry(2, 1, 1);
-  const wall = [];
-  const rows = 4;
-  const cols = 6;
-  for (let row = 0; row < rows; row += 1) {
-    const offset = row % 2 === 0 ? 0 : 1;
-    for (let col = -1; col < cols; col += 1) {
-      const brick = new Mesh(geometry, variants[(row + col + 10) % variants.length]);
-      brick.position.set((col + offset) * 2 - (cols - 1), row + 0.5, z);
-      wall.push(brick);
-    }
-  }
-  return wall;
 }
 
 function makePlayer() {
@@ -141,15 +104,6 @@ function makePlayer() {
   barrel.position.set(0, 0.85, 0.85);
   group.add(body, turret, barrel);
   return group;
-}
-
-function makeBrickTarget(brick, texture) {
-  const mesh = new Mesh(
-    new BoxGeometry(brick.w, 1, brick.h),
-    new MeshStandardMaterial({ color: 0xffffff, map: texture, roughness: 0.9 }),
-  );
-  mesh.position.set(brick.x + brick.w / 2, 0.5, brick.y + brick.h / 2);
-  return mesh;
 }
 
 function makeShot() {
@@ -269,39 +223,15 @@ async function main() {
   await renderer.init();
 
   const app = new App({ renderer });
-  const camera = new PerspectiveCamera(50, canvas.clientWidth / Math.max(1, canvas.clientHeight), 0.1, 500);
-  camera.position.set(0, 30, 28);
-  camera.lookAt(0, 0, -2);
+  const camera = new PerspectiveCamera(SCENERY.frame.fov, 1, SCENERY.frame.near, SCENERY.frame.far);
   app.setCamera(camera);
 
-  const sun = new DirectionalLight(0xfff0dd, 2.8);
+  const sun = new DirectionalLight(0xfff0dd, 3.2);
   sun.position.set(6, 10, 8);
   sun.target.set(0, 1.5, 0);
   app.scene.add(sun);
-  app.scene.add(new AmbientLight(0xaec4e8, 0.6));
-  app.scene.add(new HemisphereLight(0x9fb8e8, 0x3a4a3a, 0.7));
-
-  const ground = new Mesh(
-    new PlaneGeometry(40, 40),
-    new MeshStandardMaterial({ color: 0x2e4433, roughness: 1 }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  app.scene.add(ground);
-
-  for (const brick of makeWall(-8)) app.scene.add(brick);
-
-  const slice = createSlice({
-    player: { x: 0, y: 0, direction: "right" },
-    brick: { x: 6, y: -1, w: 2, h: 2 },
-    bounds: { x: -20, y: -20, w: 40, h: 40 },
-  });
-
-  const player = makePlayer();
-  player.position.set(slice.player.x, 0, slice.player.y);
-  app.scene.add(player);
-
-  const brickTarget = makeBrickTarget(slice.brick, makeBrickTexture());
-  app.scene.add(brickTarget);
+  app.scene.add(new AmbientLight(0xaec4e8, 0.9));
+  app.scene.add(new HemisphereLight(0x9fb8e8, 0x3a4a3a, 1.0));
 
   const log = [];
   function note(type, detail) {
@@ -311,7 +241,130 @@ async function main() {
 
   const input = createInput(note);
   gameInput = input;
-  function snapshot() {
+
+  let stage = STAGES[0];
+  let stageScene = null;
+  let slice = null;
+  let view = null;
+  let player = null;
+  let shotMesh = null;
+  let lastFacing = null;
+  let targetKey = null;
+  const missileMeshes = new Map();
+  const explosionMeshes = new Map();
+
+  function aspect() {
+    return canvas.width / Math.max(1, canvas.height);
+  }
+
+  function applyFrame() {
+    view = frameView(stageScene.plan, aspect());
+    camera.fov = view.fov;
+    camera.aspect = view.aspect;
+    camera.near = view.near;
+    camera.far = view.far;
+    camera.position.set(view.position.x, view.position.y, view.position.z);
+    camera.lookAt(view.target.x, view.target.y, view.target.z);
+    app.setCamera(camera);
+  }
+
+  function clearEffects() {
+    for (const parts of missileMeshes.values()) {
+      for (const part of parts) app.scene.remove(part.mesh);
+    }
+    missileMeshes.clear();
+    for (const mesh of explosionMeshes.values()) app.scene.remove(mesh);
+    explosionMeshes.clear();
+  }
+
+  function loadStage(level) {
+    stage = STAGES[level - 1];
+    if (stageScene) stageScene.dispose();
+    if (shotMesh) {
+      app.scene.remove(shotMesh);
+      shotMesh = null;
+    }
+    clearEffects();
+    stageScene = buildStageScene(stage, GRID, app);
+
+    const spawn = stageScene.plan.spawns.find((marker) => marker.kind === "player_spawn");
+    if (!spawn) throw new Error(`stage ${level} has no player spawn`);
+    const targetTile = stageScene.plan.tiles.find(
+      (tile) => tile.kind === "brick" && tile.row === spawn.row && tile.column === spawn.column + 1,
+    );
+    targetKey = targetTile ? `${targetTile.column},${targetTile.row}` : null;
+    slice = createSlice({
+      player: { x: spawn.x, y: spawn.z, direction: "right" },
+      brick: targetTile
+        ? {
+            x: targetTile.x - targetTile.size.width / 2,
+            y: targetTile.z - targetTile.size.depth / 2,
+            w: targetTile.size.width,
+            h: targetTile.size.depth,
+          }
+        : undefined,
+      bounds: { x: -40, y: -40, w: 80, h: 80 },
+    });
+
+    if (!player) {
+      player = makePlayer();
+      app.scene.add(player);
+    }
+    player.position.set(spawn.x, GROUND_TOP, spawn.z);
+    player.rotation.y = Math.atan2(FACING.right.x, FACING.right.z);
+    lastFacing = "right";
+    applyFrame();
+  }
+
+  function stageSnapshot() {
+    const inside = view
+      ? view.projected.every((point) => Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1)
+      : false;
+    return {
+      level: stage.level,
+      table: stage.table,
+      bounds: { ...stageScene.plan.bounds },
+      grid: {
+        columns: GRID.columns,
+        rows: GRID.rows,
+        cellSize: GRID.cellSize,
+        origin: { ...GRID.origin },
+      },
+      counts: { ...stageScene.plan.counts },
+      scenery: {
+        tiles: stageScene.plan.tiles.length,
+        obstacles: stageScene.plan.obstacles.length,
+        cover: stageScene.plan.cover.length,
+        spawnMarkers: stageScene.plan.spawns.length,
+        treeCells: stageScene.plan.cover.length,
+        objects: stageScene.objects.length,
+      },
+      bricks: [...stageScene.bricks.keys()],
+      target: targetKey,
+      camera: view
+        ? {
+            position: { ...view.position },
+            target: { ...view.target },
+            fov: view.fov,
+            aspect: view.aspect,
+            distance: view.distance,
+            coverage: view.coverage,
+            frame: { ...view.frame },
+          }
+        : null,
+      visible: view
+        ? {
+            inside,
+            minX: Math.min(...view.projected.map((point) => point.x)),
+            maxX: Math.max(...view.projected.map((point) => point.x)),
+            minY: Math.min(...view.projected.map((point) => point.y)),
+            maxY: Math.max(...view.projected.map((point) => point.y)),
+          }
+        : null,
+    };
+  }
+
+  function sliceSnapshot() {
     return {
       time: slice.time,
       player: { ...slice.player },
@@ -323,6 +376,19 @@ async function main() {
       input: input.state(),
     };
   }
+
+  const search = window.location.search;
+  const initialLevel = stageLevelFromSearch(search);
+  loadStage(initialLevel);
+  if (new URLSearchParams(search).has("stage") || new URLSearchParams(search).has("level")) {
+    screens.render({ screen: SCREENS.playing, level: initialLevel, score: 0, lives: 30, enemies: 20 });
+  }
+
+  stageSwitch = (level) => {
+    loadStage(level);
+    flush();
+  };
+
   window.__vrpaiMissile = {
     createTarget: (options = {}) => createMissileTarget(options),
     launch(options = {}) {
@@ -337,7 +403,7 @@ async function main() {
     release: (d) => input.release(d),
     fire: () => input.fire(),
     state: () => input.state(),
-    snapshot,
+    snapshot: sliceSnapshot,
     run(script) {
       if (!Array.isArray(script)) return Promise.reject(new TypeError("script must be a list of segments"));
       for (const segment of script) {
@@ -345,11 +411,30 @@ async function main() {
           return Promise.reject(new TypeError(`unknown direction: ${segment.direction}`));
         }
       }
-      return input.run(script).then(snapshot);
+      return input.run(script).then(sliceSnapshot);
     },
   };
 
-  say(["engine up — committing the slice scene…"]);
+  window.__vrpaiStage = {
+    levels: STAGES.map((entry) => entry.level),
+    current: () => stage.level,
+    snapshot: stageSnapshot,
+    select(levelNumber) {
+      if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > STAGES.length) {
+        return Promise.reject(new RangeError(`unknown stage: ${levelNumber}`));
+      }
+      loadStage(levelNumber);
+      screens.render({ screen: SCREENS.playing, level: levelNumber, score: 0, lives: 30, enemies: 20 });
+      return app.commit().then(stageSnapshot);
+    },
+    setViewport(width, height) {
+      renderer.setSize(width, height);
+      applyFrame();
+      return app.commit().then(stageSnapshot);
+    },
+  };
+
+  say(["engine up — committing the stage scenery…"]);
   const result = await app.commit();
   const adapter = await adapterInfo();
   const firstFrame = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
@@ -392,7 +477,11 @@ async function main() {
     const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
     const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
     renderer.setSize(width, height);
-    camera.aspect = width / height;
+    if (stageScene) {
+      applyFrame();
+    } else {
+      camera.aspect = width / height;
+    }
     flush();
   }
   let viewportScheduled = false;
@@ -410,10 +499,6 @@ async function main() {
   window.addEventListener("resize", scheduleViewport);
   window.addEventListener("orientationchange", scheduleViewport);
 
-  let shotMesh = null;
-  const missileMeshes = new Map();
-  const explosionMeshes = new Map();
-  let lastFacing = null;
   const interactive = { armedAtMs: Math.round(performance.now()), firstFrameCounter: null, firstFrameAtMs: null };
   let lastTick = performance.now();
   function tick(now) {
@@ -443,19 +528,22 @@ async function main() {
           targetHealth: event.targetHealth,
           cause: event.cause,
         });
-        if (event.type === "brick-removed" && brickTarget.parent) {
-          app.scene.remove(brickTarget);
-          dirty = true;
+        if (event.type === "brick-removed" && targetKey) {
+          const target = stageScene.bricks.get(targetKey);
+          if (target) {
+            stageScene.remove(target);
+            stageScene.bricks.delete(targetKey);
+            dirty = true;
+          }
         }
       }
       const facing = FACING[slice.player.direction];
-      const yaw = Math.atan2(facing.x, facing.z);
       if (player.position.x !== slice.player.x || player.position.z !== slice.player.y) {
-        player.position.set(slice.player.x, 0, slice.player.y);
+        player.position.set(slice.player.x, GROUND_TOP, slice.player.y);
         dirty = true;
       }
       if (lastFacing !== slice.player.direction) {
-        player.rotation.y = yaw;
+        player.rotation.y = Math.atan2(facing.x, facing.z);
         lastFacing = slice.player.direction;
         dirty = true;
       }
@@ -464,7 +552,7 @@ async function main() {
           shotMesh = makeShot();
           app.scene.add(shotMesh);
         }
-        shotMesh.position.set(slice.shot.x, 0.55, slice.shot.y);
+        shotMesh.position.set(slice.shot.x, GROUND_TOP + 0.55, slice.shot.y);
         dirty = true;
       } else if (shotMesh) {
         app.scene.remove(shotMesh);
@@ -528,7 +616,8 @@ async function main() {
     interaction: { log },
   });
   Object.defineProperties(report, {
-    slice: { enumerable: true, get: snapshot },
+    stage: { enumerable: true, get: stageSnapshot },
+    slice: { enumerable: true, get: sliceSnapshot },
     screens: { enumerable: true, get: () => screens.snapshot() },
     frameNow: {
       enumerable: true,
@@ -542,18 +631,26 @@ async function main() {
     `vrpai pin   ${pin.source.revision.slice(0, 12)}  sdk ${pin.packages["@vrpai/sdk"].version}  engine ${pin.packages["@vrpai/web-engine"].version}`,
     `wasm sha256 ${pin.packages["@vrpai/web-engine"].wasm_sha256.slice(0, 16)}…`,
     `adapter     ${adapter.available ? `${adapter.vendor} ${adapter.architecture} ${adapter.device}`.trim() || "webgpu adapter" : "unavailable"}`,
-    `browser     ${navigator.userAgent}`,
     `frame       first presented #${firstFrame}  live #…`,
-    `slice       player (${slice.player.x.toFixed(1)}, ${slice.player.y.toFixed(1)}) ${slice.player.direction}  shots 0  bricks 0`,
+    "",
+    "",
+    "",
+    "",
     `input       arrows/WASD drive · Space/Enter fire · touch pad below`,
-    `drive       __vrpaiDrive.run([{for,direction,fire}…])`,
+    `stage api   __vrpaiStage.select(n) · ?stage=n · __vrpaiDrive.run([…])`,
   ];
-  say(lines);
-  setInterval(() => {
-    lines[4] = `frame       first presented #${firstFrame}  live #${typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null}`;
-    lines[5] = `slice       player (${slice.player.x.toFixed(1)}, ${slice.player.y.toFixed(1)}) ${slice.player.direction}  shots ${slice.counters.shotsFired}  missiles ${slice.counters.missilesLaunched}  bricks ${slice.counters.bricksRemoved}  brick ${slice.brick.removed ? "removed" : "standing"}`;
+  function refreshHud() {
+    const snap = stageSnapshot();
+    const player = sliceSnapshot();
+    lines[3] = `frame       first presented #${firstFrame}  live #${typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null}`;
+    lines[4] = `stage       ${snap.level} ${snap.table}  bounds (${snap.bounds.x}, ${snap.bounds.y}, ${snap.bounds.w}, ${snap.bounds.h})  cell ${snap.grid.cellSize}`;
+    lines[5] = `scenery     ${snap.scenery.tiles} tiles · ${snap.scenery.obstacles} obstacles · ${snap.scenery.cover} cover · ${snap.scenery.spawnMarkers} spawn markers`;
+    lines[6] = `camera      fov ${snap.camera.fov} · distance ${snap.camera.distance.toFixed(1)} · coverage ${snap.camera.coverage.toFixed(2)} · ${snap.visible.inside ? "bounds inside" : "bounds clipped"}`;
+    lines[7] = `slice       player (${player.player.x.toFixed(1)}, ${player.player.y.toFixed(1)}) ${player.player.direction}  shots ${player.counters.shotsFired}  missiles ${player.counters.missilesLaunched ?? 0}  bricks ${player.counters.bricksRemoved}`;
     say(lines);
-  }, 250);
+  }
+  refreshHud();
+  setInterval(refreshHud, 250);
 }
 
 main().catch((err) => {
