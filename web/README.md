@@ -67,6 +67,17 @@ a metal that rough renders black, so the renderer draws the steel panel at
 metalness 0.35 / roughness 0.4 with a faint textured emissive: the grey panel
 and its seams read on screen while the plan values still match the generator.
 
+`fx-cards.mjs` holds the shared UV2-safe geometry used where a WebKit WebGPU
+draw needs the explicit position/normal/uv/uv2/index vertex layout: water calls
+`uv2BoxGeometry` (the layout verified in the stage scene) and transient effect
+meshes take `flatCardGeometry`, a flat ground-facing card with the same four
+streams and an index. `window.__vrpaiFx` exercises the path from the live page:
+`show(id, {x, z, y?, width?, depth?, color?, opacity?, emissiveIntensity?})`
+adds or re-shows a cached leaf mesh over the ground, `hide(id)` clears its
+footprint without releasing the slot, and `snapshot()` reads each leaf's server
+entity id, visibility and world position — a repeated `show` on one id reuses
+the same entity. Stage rebinds clear all leaves.
+
 The camera is fitted to the playable bounds (`GRID.bounds`, expanded by 2.5
 units to include the boundary walls) at 50 degree fov and 55 degree elevation.
 The canvas backing store is sized on load, resize and orientation change, and

@@ -24,6 +24,7 @@ import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createAudio } from "./audio.mjs";
+import { flatCardGeometry } from "./fx-cards.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 
@@ -220,6 +221,26 @@ function makeExplosion() {
   );
 }
 
+function makeFxLeaf(id, options = {}) {
+  const color = options.color ?? 0xffc845;
+  const width = options.width ?? 1.4;
+  const depth = options.depth ?? width;
+  const opacity = options.opacity ?? 0.7;
+  const mesh = new Mesh(
+    flatCardGeometry(width, depth),
+    new MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: options.emissiveIntensity ?? 2,
+      transparent: opacity < 1,
+      opacity,
+      roughness: 0.4,
+    }),
+  );
+  mesh.name = `fx:leaf:${id}`;
+  return mesh;
+}
+
 function poseMissile(parts, missile) {
   const length = Math.hypot(missile.dx, missile.dAltitude, missile.dy);
   const direction = length > 0
@@ -359,6 +380,7 @@ async function main() {
   const enemyMeshes = new Map();
   const bonusMeshes = new Map();
   const airSupportViews = new Map();
+  const fxLeaves = new Map();
 
   function aspect() {
     return canvas.width / Math.max(1, canvas.height);
@@ -391,6 +413,8 @@ async function main() {
     bonusMeshes.clear();
     for (const passView of airSupportViews.values()) passView.dispose();
     airSupportViews.clear();
+    for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
+    fxLeaves.clear();
   }
 
   let sliceRebound = false;
@@ -596,6 +620,45 @@ async function main() {
       applyFrame();
       return settledCommit().then(stageSnapshot);
     },
+  };
+
+  function fxLeafInfo(id) {
+    const mesh = fxLeaves.get(id);
+    if (!mesh) return { id, present: false };
+    return {
+      id,
+      present: true,
+      entity: mesh._serverId,
+      visible: mesh.visible,
+      position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
+    };
+  }
+
+  window.__vrpaiFx = {
+    show(id, options = {}) {
+      let mesh = fxLeaves.get(id);
+      if (!mesh) {
+        mesh = makeFxLeaf(id, options);
+        mesh.position.set(options.x ?? 0, options.y ?? GROUND_TOP + 0.03, options.z ?? 0);
+        fxLeaves.set(id, mesh);
+        app.scene.add(mesh);
+      } else if (options.x !== undefined || options.y !== undefined || options.z !== undefined) {
+        mesh.position.set(
+          options.x ?? mesh.position.x,
+          options.y ?? mesh.position.y,
+          options.z ?? mesh.position.z,
+        );
+      }
+      if (!mesh.visible) mesh.visible = true;
+      return settledCommit().then(() => fxLeafInfo(id));
+    },
+    hide(id) {
+      const mesh = fxLeaves.get(id);
+      if (!mesh) return Promise.resolve({ id, present: false });
+      if (mesh.visible) mesh.visible = false;
+      return settledCommit().then(() => fxLeafInfo(id));
+    },
+    snapshot: () => [...fxLeaves.keys()].map(fxLeafInfo),
   };
 
   say(["engine up — committing the stage scenery…"]);

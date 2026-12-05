@@ -1,13 +1,12 @@
 import {
   BoxGeometry,
-  BufferAttribute,
-  BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
 } from "@vrpai/sdk";
+import { uv2BoxGeometry } from "./fx-cards.mjs";
 import { SCENERY, colorHex, colorValue, planStage } from "./stage-plan.mjs";
 
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -219,58 +218,6 @@ function boxGeometry(width, height, depth) {
   const key = `box:${width}:${height}:${depth}`;
   if (!geometries.has(key)) geometries.set(key, new BoxGeometry(width, height, depth));
   return geometries.get(key);
-}
-
-function uv2BoxGeometry(width, height, depth) {
-  const key = `uv2box:${width}:${height}:${depth}`;
-  if (geometries.has(key)) return geometries.get(key);
-  const hx = width / 2;
-  const hy = height / 2;
-  const hz = depth / 2;
-  const positions = new Float32Array([
-    hx, hy, hz, hx, -hy, hz, hx, -hy, -hz, hx, hy, -hz,
-    -hx, hy, -hz, -hx, -hy, -hz, -hx, -hy, hz, -hx, hy, hz,
-    -hx, hy, -hz, -hx, hy, hz, hx, hy, hz, hx, hy, -hz,
-    -hx, -hy, hz, -hx, -hy, -hz, hx, -hy, -hz, hx, -hy, hz,
-    -hx, hy, hz, -hx, -hy, hz, hx, -hy, hz, hx, hy, hz,
-    hx, hy, -hz, hx, -hy, -hz, -hx, -hy, -hz, -hx, hy, -hz,
-  ]);
-  const normals = new Float32Array([
-    1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0,
-    -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0,
-    0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0,
-    0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0,
-    0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
-    0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1,
-  ]);
-  const uvs = new Float32Array([
-    0, 1, 0, 0, 1, 0, 1, 1,
-    0, 1, 0, 0, 1, 0, 1, 1,
-    0, 1, 0, 0, 1, 0, 1, 1,
-    0, 1, 0, 0, 1, 0, 1, 1,
-    0, 1, 0, 0, 1, 0, 1, 1,
-    0, 1, 0, 0, 1, 0, 1, 1,
-  ]);
-  const uv2s = new Float32Array(48);
-  const indices = new Uint16Array(36);
-  for (let face = 0; face < 6; face += 1) {
-    const base = face * 4;
-    const offset = face * 6;
-    indices[offset] = base;
-    indices[offset + 1] = base + 1;
-    indices[offset + 2] = base + 2;
-    indices[offset + 3] = base;
-    indices[offset + 4] = base + 2;
-    indices[offset + 5] = base + 3;
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
-  geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
-  geometry.setAttribute("uv2", new BufferAttribute(uv2s, 2));
-  geometry.setIndex(new BufferAttribute(indices, 1));
-  geometries.set(key, geometry);
-  return geometry;
 }
 
 function cylinderGeometry(radiusTop, radiusBottom, height) {
