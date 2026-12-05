@@ -86,6 +86,13 @@ returns the camera position, the framed extents and the normalised device
 coordinates of all eight framed corners, so a capture can prove the bounds are
 inside.
 
+## Background music
+
+`bgm.mjs` maps each campaign stage to one of the ten local MP3 loops in
+`audio/bgm/` at volume 0.4. Playback starts only after a keyboard, pointer or touch
+gesture, follows the playing screen and stage changes, shares the HUD sound mute toggle,
+and pauses while the page is hidden or unload-cached before resuming on return.
+
 ## Stage selection
 
 The page boots to the campaign menu. Start and the level-select action load

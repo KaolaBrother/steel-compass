@@ -20,6 +20,7 @@ import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createAudio } from "./audio.mjs";
+import { createBgm } from "./bgm.mjs";
 import { flatCardGeometry, flatRingGeometry } from "./fx-cards.mjs";
 import { createCombatFx } from "./combat-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
@@ -40,6 +41,9 @@ window.__vrpaiCampaign = campaign;
 const audio = createAudio();
 window.__vrpaiAudio = audio;
 
+const bgm = createBgm();
+window.__vrpaiBgm = bgm;
+
 let reflect = () => {};
 
 const screens = createScreens(document.getElementById("screens"), { onAction: handleScreenAction });
@@ -54,9 +58,15 @@ function isPlaying() {
   return campaign.state.screen === SCREENS.playing;
 }
 
+function syncBgm() {
+  bgm.setStage(campaign.level);
+  bgm.setActive(isPlaying());
+}
+
 function handleScreenAction(action) {
   if (action.type === TOGGLE_SOUND_ACTION) {
     audio.setMuted(!audio.muted);
+    bgm.setMuted(audio.muted);
     syncSoundButton();
     return;
   }
@@ -513,6 +523,7 @@ async function main() {
   reflect = () => {
     syncScreens();
     rebindSlice();
+    syncBgm();
     if (!isPlaying()) {
       input.override(null);
       if (cameraFeedback.reset() && view) {
@@ -749,11 +760,21 @@ async function main() {
     navigate: (direction) => screens.navigate(direction),
     confirm: () => screens.confirm(),
   });
-  const unlockAudio = () => audio.unlock();
+  const unlockAudio = () => {
+    audio.unlock();
+    bgm.unlock();
+  };
   window.addEventListener("pointerdown", unlockAudio, { passive: true });
+  window.addEventListener("touchstart", unlockAudio, { passive: true });
   window.addEventListener("keydown", unlockAudio);
   window.addEventListener("click", unlockAudio);
-  document.addEventListener("visibilitychange", () => audio.setBackgrounded(document.hidden));
+  const setBackgrounded = (hidden) => {
+    audio.setBackgrounded(hidden);
+    bgm.setBackgrounded(hidden);
+  };
+  document.addEventListener("visibilitychange", () => setBackgrounded(document.hidden));
+  window.addEventListener("pagehide", () => setBackgrounded(true));
+  window.addEventListener("pageshow", () => setBackgrounded(document.hidden));
   syncSoundButton();
 
   let committing = false;
