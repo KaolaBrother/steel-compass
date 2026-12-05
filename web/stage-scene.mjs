@@ -1,23 +1,16 @@
 import {
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
 } from "@vrpai/sdk";
 import { SCENERY, colorHex, colorValue, planStage } from "./stage-plan.mjs";
 
-const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
-const HIDDEN_MATRIX = Object.freeze([
-  0, 0, 0, 0,
-  0, 0, 0, 0,
-  0, 0, 0, 0,
-  0, -100, 0, 1,
-]);
 const textures = new Map();
 const materials = new Map();
 const geometries = new Map();
@@ -184,6 +177,58 @@ function boxGeometry(width, height, depth) {
   return geometries.get(key);
 }
 
+function uv2BoxGeometry(width, height, depth) {
+  const key = `uv2box:${width}:${height}:${depth}`;
+  if (geometries.has(key)) return geometries.get(key);
+  const hx = width / 2;
+  const hy = height / 2;
+  const hz = depth / 2;
+  const positions = new Float32Array([
+    hx, hy, hz, hx, -hy, hz, hx, -hy, -hz, hx, hy, -hz,
+    -hx, hy, -hz, -hx, -hy, -hz, -hx, -hy, hz, -hx, hy, hz,
+    -hx, hy, -hz, -hx, hy, hz, hx, hy, hz, hx, hy, -hz,
+    -hx, -hy, hz, -hx, -hy, -hz, hx, -hy, -hz, hx, -hy, hz,
+    -hx, hy, hz, -hx, -hy, hz, hx, -hy, hz, hx, hy, hz,
+    hx, hy, -hz, hx, -hy, -hz, -hx, -hy, -hz, -hx, hy, -hz,
+  ]);
+  const normals = new Float32Array([
+    1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0,
+    -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0,
+    0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0,
+    0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0,
+    0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
+    0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1,
+  ]);
+  const uvs = new Float32Array([
+    0, 1, 0, 0, 1, 0, 1, 1,
+    0, 1, 0, 0, 1, 0, 1, 1,
+    0, 1, 0, 0, 1, 0, 1, 1,
+    0, 1, 0, 0, 1, 0, 1, 1,
+    0, 1, 0, 0, 1, 0, 1, 1,
+    0, 1, 0, 0, 1, 0, 1, 1,
+  ]);
+  const uv2s = new Float32Array(48);
+  const indices = new Uint16Array(36);
+  for (let face = 0; face < 6; face += 1) {
+    const base = face * 4;
+    const offset = face * 6;
+    indices[offset] = base;
+    indices[offset + 1] = base + 1;
+    indices[offset + 2] = base + 2;
+    indices[offset + 3] = base;
+    indices[offset + 4] = base + 2;
+    indices[offset + 5] = base + 3;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv2", new BufferAttribute(uv2s, 2));
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  geometries.set(key, geometry);
+  return geometry;
+}
+
 function cylinderGeometry(radiusTop, radiusBottom, height) {
   const key = `cylinder:${radiusTop}:${radiusBottom}:${height}`;
   if (!geometries.has(key)) {
@@ -219,13 +264,15 @@ function treeInstances(tiles) {
   const trunks = [];
   const crowns = [];
   for (const tile of tiles) {
-    for (const tree of tile.trees) {
+    for (const [index, tree] of tile.trees.entries()) {
       const scale = { x: tree.scale.x, y: tree.scale.y, z: tree.scale.z };
       trunks.push({
+        name: `trees:trunk:${tile.column}:${tile.row}:${index}`,
         position: { x: tree.x, y: tree.trunk.y, z: tree.z },
         scale,
       });
       crowns.push({
+        name: `trees:crown:${tile.column}:${tile.row}:${index}`,
         position: { x: tree.x, y: tree.crown.y, z: tree.z },
         scale,
       });
@@ -234,16 +281,19 @@ function treeInstances(tiles) {
   return { trunks, crowns };
 }
 
-function instanced(name, instances, geometry, materialOf) {
-  const mesh = new InstancedMesh(geometry, materialOf(), instances.length);
-  mesh.name = name;
-  const matrix = new Matrix4();
+function sharedMeshes(namePrefix, instances, geometry, materialOf) {
+  const sharedMaterial = materialOf();
+  const meshes = [];
   for (let index = 0; index < instances.length; index += 1) {
     const instance = instances[index];
-    mesh.setMatrixAt(index, matrix.compose(instance.position, IDENTITY, instance.scale ?? UNIT_SCALE));
+    const mesh = new Mesh(geometry, sharedMaterial);
+    mesh.name = instance.name ?? `${namePrefix}:${index}`;
+    const { position, scale = UNIT_SCALE } = instance;
+    mesh.position.set(position.x, position.y, position.z);
+    if (scale !== UNIT_SCALE) mesh.scale.set(scale.x, scale.y, scale.z);
+    meshes.push(mesh);
   }
-  mesh.computeBoundingSphere();
-  return mesh;
+  return meshes;
 }
 
 function getShell(app, plan) {
@@ -262,31 +312,37 @@ function getShell(app, plan) {
     const horizontal = [];
     const vertical = [];
     for (const wall of plan.boundary) {
-      const entry = { position: { x: wall.x, y: wall.height / 2, z: wall.z }, scale: UNIT_SCALE };
+      const entry = {
+        name: wall.name,
+        position: { x: wall.x, y: wall.height / 2, z: wall.z },
+        scale: UNIT_SCALE,
+      };
       if (wall.width >= wall.depth) horizontal.push({ wall, entry });
       else vertical.push({ wall, entry });
     }
     if (horizontal.length > 0) {
       const sample = horizontal[0].wall;
-      const mesh = instanced(
+      for (const mesh of sharedMeshes(
         "boundary:horizontal",
         horizontal.map((item) => item.entry),
         boxGeometry(sample.width, sample.height, sample.depth),
         steelMaterial,
-      );
-      app.scene.add(mesh);
-      objects.push(mesh);
+      )) {
+        app.scene.add(mesh);
+        objects.push(mesh);
+      }
     }
     if (vertical.length > 0) {
       const sample = vertical[0].wall;
-      const mesh = instanced(
+      for (const mesh of sharedMeshes(
         "boundary:vertical",
         vertical.map((item) => item.entry),
         boxGeometry(sample.width, sample.height, sample.depth),
         steelMaterial,
-      );
-      app.scene.add(mesh);
-      objects.push(mesh);
+      )) {
+        app.scene.add(mesh);
+        objects.push(mesh);
+      }
     }
     shell = { objects };
     shells.set(app.scene, shell);
@@ -302,7 +358,6 @@ export function buildStageScene(stage, grid, app) {
   const shell = getShell(app, plan);
   const stageObjects = [];
   const cells = new Map();
-  const dirtyInstances = new Set();
   const add = (object) => {
     app.scene.add(object);
     stageObjects.push(object);
@@ -330,8 +385,9 @@ export function buildStageScene(stage, grid, app) {
     }
     if (tile.kind === "trees") {
       treeTiles.push(tile);
-      for (const part of tile.parts) {
+      for (const [index, part] of tile.parts.entries()) {
         treePlates.push({
+          name: `trees:plate:${tile.column}:${tile.row}:${index}`,
           position: { x: tile.x + part.x, y: part.y, z: tile.z + part.z },
           scale: UNIT_SCALE,
           part,
@@ -348,79 +404,88 @@ export function buildStageScene(stage, grid, app) {
 
   if (brickTiles.length > 0) {
     const sample = brickTiles[0].parts[0];
-    const brickMesh = add(instanced(
-      "bricks:tiles",
+    const brickMeshes = sharedMeshes(
+      "brick",
       brickTiles.map((tile) => ({
+        name: `brick:${tile.column}:${tile.row}`,
         position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
         scale: UNIT_SCALE,
       })),
       partGeometry(sample),
       brickMaterial,
-    ));
+    );
     for (let index = 0; index < brickTiles.length; index += 1) {
       const tile = brickTiles[index];
-      cells.set(`${tile.column},${tile.row}`, { tile, instanceMesh: brickMesh, instanceIndex: index });
+      cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(brickMeshes[index]) });
     }
   }
 
   if (steelTiles.length > 0) {
     const sample = steelTiles[0].parts[0];
-    const steelMesh = add(instanced(
-      "steel:tiles",
+    const steelMeshes = sharedMeshes(
+      "steel",
       steelTiles.map((tile) => ({
+        name: `steel:${tile.column}:${tile.row}`,
         position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
         scale: UNIT_SCALE,
       })),
       partGeometry(sample),
       steelMaterial,
-    ));
+    );
     for (let index = 0; index < steelTiles.length; index += 1) {
       const tile = steelTiles[index];
-      cells.set(`${tile.column},${tile.row}`, { tile, instanceMesh: steelMesh, instanceIndex: index });
+      cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(steelMeshes[index]) });
     }
   }
 
   if (waterTiles.length > 0) {
     const sample = waterTiles[0].parts[0];
-    const waterMesh = add(instanced(
-      "water:tiles",
+    const waterMeshes = sharedMeshes(
+      "water",
       waterTiles.map((tile) => ({
+        name: `water:${tile.column}:${tile.row}`,
         position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
         scale: UNIT_SCALE,
       })),
-      partGeometry(sample),
+      uv2BoxGeometry(sample.width, sample.height, sample.depth),
       waterMaterial,
-    ));
+    );
     for (let index = 0; index < waterTiles.length; index += 1) {
       const tile = waterTiles[index];
-      cells.set(`${tile.column},${tile.row}`, { tile, instanceMesh: waterMesh, instanceIndex: index });
+      cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(waterMeshes[index]) });
     }
   }
 
   if (treePlates.length > 0) {
     const sample = treePlates[0].part;
-    add(instanced(
-      "trees:plates",
+    for (const mesh of sharedMeshes(
+      "trees:plate",
       treePlates,
       partGeometry(sample),
       () => plainMaterial(`part:${colorHex(sample.color)}`, sample.color, { roughness: sample.roughness ?? 0.85 }),
-    ));
+    )) {
+      add(mesh);
+    }
   }
 
   if (treeTiles.length > 0) {
     const { trunks, crowns } = treeInstances(treeTiles);
-    add(instanced(
-      "trees:trunks",
+    for (const mesh of sharedMeshes(
+      "trees:trunk",
       trunks,
       cylinderGeometry(SCENERY.tree.trunkRadius, SCENERY.tree.trunkRadius, SCENERY.tree.trunkHeight),
       () => plainMaterial("tree:trunk", SCENERY.colors.trunk, { roughness: 0.95 }),
-    ));
-    add(instanced(
-      "trees:crowns",
+    )) {
+      add(mesh);
+    }
+    for (const mesh of sharedMeshes(
+      "trees:crown",
       crowns,
       sphereGeometry(SCENERY.tree.crownRadius),
       () => plainMaterial("tree:crown", SCENERY.colors.trees, { roughness: 0.8 }),
-    ));
+    )) {
+      add(mesh);
+    }
   }
 
   const markerY = SCENERY.ground.y + SCENERY.ground.thickness / 2 + SCENERY.spawnMarker.lift;
@@ -431,7 +496,11 @@ export function buildStageScene(stage, grid, app) {
       group = { color: spawn.marker.color, instances: [] };
       spawnsByKind.set(spawn.kind, group);
     }
-    group.instances.push({ position: { x: spawn.x, y: markerY, z: spawn.z }, scale: UNIT_SCALE });
+    group.instances.push({
+      name: `spawn:${spawn.kind}:${spawn.column}:${spawn.row}`,
+      position: { x: spawn.x, y: markerY, z: spawn.z },
+      scale: UNIT_SCALE,
+    });
   }
   const markerGeometry = cylinderGeometry(
     SCENERY.spawnMarker.radius,
@@ -439,7 +508,7 @@ export function buildStageScene(stage, grid, app) {
     SCENERY.spawnMarker.height,
   );
   for (const [kind, group] of spawnsByKind) {
-    add(instanced(
+    for (const mesh of sharedMeshes(
       `spawn:${kind}`,
       group.instances,
       markerGeometry,
@@ -447,7 +516,9 @@ export function buildStageScene(stage, grid, app) {
         emissive: colorValue(group.color),
         roughness: 0.6,
       }),
-    ));
+    )) {
+      add(mesh);
+    }
   }
 
   const objects = [...shell.objects, ...stageObjects];
@@ -466,9 +537,8 @@ export function buildStageScene(stage, grid, app) {
     removeCell(key) {
       const entry = cells.get(key);
       if (!entry) return false;
-      if (entry.instanceMesh) {
-        entry.instanceMesh.setMatrixAt(entry.instanceIndex, HIDDEN_MATRIX);
-        dirtyInstances.add(entry.instanceMesh);
+      if (entry.mesh) {
+        entry.mesh.visible = false;
       } else if (entry.objects) {
         for (const object of entry.objects) {
           const stageIndex = stageObjects.indexOf(object);
@@ -481,16 +551,6 @@ export function buildStageScene(stage, grid, app) {
       cells.delete(key);
       return true;
     },
-    async flushInstances() {
-      if (dirtyInstances.size === 0) return;
-      for (const mesh of [...dirtyInstances]) {
-        if (mesh._serverId === null) continue;
-        dirtyInstances.delete(mesh);
-        await app.transport.query("PUT", `/api/v1/entities/${mesh._serverId}/instances`, {
-          matrices: mesh._getMatrices(),
-        });
-      }
-    },
     dispose() {
       for (const object of stageObjects.splice(0)) app.scene.remove(object);
       for (const object of shell.objects) {
@@ -498,7 +558,6 @@ export function buildStageScene(stage, grid, app) {
       }
       objects.length = 0;
       cells.clear();
-      dirtyInstances.clear();
     },
   };
 }

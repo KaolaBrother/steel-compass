@@ -643,9 +643,7 @@ async function main() {
     }
     committing = true;
     const seq = ++commitSeq;
-    const sceneForCommit = stageScene;
     app.commit()
-      .then(() => (sceneForCommit ? sceneForCommit.flushInstances() : undefined))
       .catch((err) => note("commit-error", { error: String(err?.message ?? err) }))
       .finally(() => {
         committing = false;
