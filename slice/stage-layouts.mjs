@@ -18,11 +18,11 @@ export const GRID = Object.freeze({
 });
 
 export const TILE_RULES = Object.freeze({
-  brick: Object.freeze({ passable: false, shotPasses: false, destructible: true, health: 2 }),
-  steel: Object.freeze({ passable: false, shotPasses: false, destructible: false, health: 999 }),
-  water: Object.freeze({ passable: false, shotPasses: true, destructible: false, health: 999 }),
-  trees: Object.freeze({ passable: true, shotPasses: true, destructible: true, health: 1 }),
-  eagle: Object.freeze({ passable: false, shotPasses: false, destructible: true, health: 1 })
+  brick: Object.freeze({ passable: false, shotPasses: false, destructible: true, health: 2, colliderHeight: 1.5, colliderAltitude: 0 }),
+  steel: Object.freeze({ passable: false, shotPasses: false, destructible: false, health: 999, colliderHeight: 1.5, colliderAltitude: 0 }),
+  water: Object.freeze({ passable: false, shotPasses: true, destructible: false, health: 999, colliderHeight: 0.5, colliderAltitude: 0 }),
+  trees: Object.freeze({ passable: true, shotPasses: true, destructible: true, health: 1, colliderHeight: 2, colliderAltitude: 0.5 }),
+  eagle: Object.freeze({ passable: false, shotPasses: false, destructible: true, health: 1, colliderHeight: 2, colliderAltitude: 0 })
 });
 
 const TABLES = Object.freeze([

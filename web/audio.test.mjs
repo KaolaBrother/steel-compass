@@ -190,6 +190,13 @@ test("each event group maps to a distinct cue and repeats dedupe per batch", () 
   assert.equal(audio.snapshot().voices, 7);
 });
 
+test("a missile wall impact uses the destroy cue", () => {
+  const audio = makeAudio();
+  audio.unlock();
+  audio.playEvents([{ type: "missile-wall-impact" }]);
+  assert.equal(audio.snapshot().voices, 1);
+});
+
 test("unmapped event types produce no voices", () => {
   const audio = makeAudio();
   audio.unlock();

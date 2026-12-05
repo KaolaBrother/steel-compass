@@ -14,6 +14,7 @@ const EVENT_CUES = Object.freeze({
   "player-destroyed": "destroy",
   "boss-destroyed": "bigDestroy",
   "missile-impact": "destroy",
+  "missile-wall-impact": "destroy",
   "missile-ground-impact": "destroy",
   "bomb-exploded": "bigDestroy",
   "target-damaged": "impact",

@@ -162,8 +162,9 @@ frame stamps, and the captured `interaction.log`.
 
 A missile present in `slice.missiles` is rendered procedurally with the red
 cylinder body, silver head, four fins and orange flame of `homing_missile.gd`;
-its impact leaves a one-second orange explosion mesh that shrinks and fades
-before removal. Boss and pickup launch triggers are not connected here.
+its target or terrain impact leaves a one-second orange explosion mesh that
+shrinks and fades before removal. Boss and pickup launch triggers are not
+connected here.
 `window.__vrpaiMissile` exposes the projectile API for controlled checks:
 `createTarget(options)` creates a mutable target object, `launch({position,
 target})` enters one missile into the slice, and `snapshot()` reads the live

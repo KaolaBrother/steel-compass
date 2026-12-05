@@ -281,6 +281,9 @@ function buildStageState(stage) {
         shotPasses: rules.shotPasses,
         destructible: rules.destructible,
         health: rules.health,
+        colliderHeight: rules.colliderHeight,
+        colliderAltitude: rules.colliderAltitude,
+        missileHits: 0,
         alive: true,
       });
     }
@@ -742,6 +745,118 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
   slice.counters.tanksDestroyed += 1;
   events.push({ type: "tank-destroyed", at: at(), x: cx, y: cy, target, faction: tank.faction ?? null });
   if (isPlayer) resolvePlayerDestroyed(slice, events, at);
+}
+
+function missileContact(slice, missile, x0, y0, z0, x1, y1, z1) {
+  let best = null;
+  const consider = (t, wall) => {
+    if (t !== null && (best === null || t < best.t)) best = { t, kind: "wall", wall };
+  };
+  if (slice.stage) {
+    const radius = missile.collisionRadius;
+    for (const wall of slice.stage.walls.values()) {
+      if (!wall.alive || wall.passable) continue;
+      consider(segmentBoxContact(
+        x0,
+        y0,
+        z0,
+        x1,
+        y1,
+        z1,
+        wall.x - WALL_HALF_EXTENT - radius,
+        wall.x + WALL_HALF_EXTENT + radius,
+        wall.y - WALL_HALF_EXTENT - radius,
+        wall.y + WALL_HALF_EXTENT + radius,
+        (wall.colliderAltitude ?? 0) - (wall.colliderHeight ?? 0) / 2 - radius,
+        (wall.colliderAltitude ?? 0) + (wall.colliderHeight ?? 0) / 2 + radius,
+      ), wall);
+    }
+    consider(missileBoundaryContact(x0, y0, z0, x1, y1, z1, radius), null);
+  }
+  if (targetPresent(missile.target)) {
+    const t = segmentTargetContact(x0, y0, z0, x1, y1, z1, missile.target, missile.collisionRadius);
+    if (t !== null && (best === null || t < best.t)) best = { t, kind: "target", wall: null };
+  }
+  return best;
+}
+
+function missileBoundaryContact(x0, y0, z0, x1, y1, z1, radius) {
+  const face = BOUNDARY_INNER_FACE;
+  const thickness = 2;
+  const boxes = [
+    [-face, face, -face - thickness, -face],
+    [-face, face, face, face + thickness],
+    [-face - thickness, -face, -face, face],
+    [face, face + thickness, -face, face],
+  ];
+  let best = null;
+  for (const [minX, maxX, minY, maxY] of boxes) {
+    const t = segmentBoxContact(
+      x0,
+      y0,
+      z0,
+      x1,
+      y1,
+      z1,
+      minX - radius,
+      maxX + radius,
+      minY - radius,
+      maxY + radius,
+      -radius,
+      2 + radius,
+    );
+    if (t !== null && (best === null || t < best)) best = t;
+  }
+  return best;
+}
+
+function missileAttribution(missile) {
+  const source = missile.source ?? null;
+  return {
+    source: source?.faction ?? null,
+    enemy: source?.faction === "enemy" ? source.id ?? null : null,
+  };
+}
+
+function resolveMissileWallHit(slice, wall, cx, cy, cz, missile, events, at) {
+  const attribution = missileAttribution(missile);
+  if (wall === null) {
+    events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, altitude: cz, health: null, missileHits: 0, damaged: false, destroyed: false, ...attribution });
+    return;
+  }
+  let damaged = false;
+  let destroyed = false;
+  if (wall.element === "brick" || wall.element === "trees") {
+    damaged = true;
+    destroyed = true;
+  } else if (wall.element === "steel") {
+    damaged = true;
+    if ((wall.missileHits ?? 0) >= 1) {
+      destroyed = true;
+    } else {
+      wall.missileHits = 1;
+    }
+  }
+  if (destroyed) wall.alive = false;
+  events.push({
+    type: "wall-hit",
+    at: at(),
+    element: wall.element,
+    column: wall.column,
+    row: wall.row,
+    x: cx,
+    y: cy,
+    altitude: cz,
+    health: wall.health,
+    missileHits: wall.missileHits ?? 0,
+    damaged,
+    destroyed,
+    ...attribution,
+  });
+  if (!destroyed) return;
+  slice.counters.wallsRemoved += 1;
+  if (wall.element === "brick") slice.counters.bricksRemoved += 1;
+  events.push({ type: "wall-destroyed", at: at(), element: wall.element, column: wall.column, row: wall.row, x: cx, y: cy, altitude: cz, ...attribution });
 }
 
 function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
@@ -1551,13 +1666,27 @@ function stepHomingMissiles(slice, dt, events, at) {
       ny = sy + missile.dy * missile.speed * dt;
       na = sa + missile.dAltitude * missile.speed * dt;
     }
-    const contact = targetPresent(missile.target)
-      ? segmentTargetContact(sx, sy, sa, nx, ny, na, missile.target, missile.collisionRadius)
-      : null;
+    const contact = missileContact(slice, missile, sx, sy, sa, nx, ny, na);
     if (contact !== null) {
-      missile.x = sx + (nx - sx) * contact;
-      missile.y = sy + (ny - sy) * contact;
-      missile.altitude = sa + (na - sa) * contact;
+      missile.x = sx + (nx - sx) * contact.t;
+      missile.y = sy + (ny - sy) * contact.t;
+      missile.altitude = sa + (na - sa) * contact.t;
+      if (contact.kind === "wall") {
+        resolveMissileWallHit(slice, contact.wall, missile.x, missile.y, missile.altitude, missile, events, at);
+        finishMissile(slice, missile, "wall");
+        events.push({
+          type: "missile-wall-impact",
+          at: at(),
+          id: missile.id,
+          x: missile.x,
+          y: missile.y,
+          altitude: missile.altitude,
+          element: contact.wall?.element ?? "boundary",
+          column: contact.wall?.column ?? null,
+          row: contact.wall?.row ?? null,
+        });
+        continue;
+      }
       const isPlayer = missile.target === slice.player;
       let blocked = false;
       let appliedDamage = missile.damage;
