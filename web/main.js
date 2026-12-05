@@ -25,6 +25,7 @@ import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createAudio } from "./audio.mjs";
 import { flatCardGeometry } from "./fx-cards.mjs";
+import { createCombatFx } from "./combat-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 
@@ -381,6 +382,7 @@ async function main() {
   const bonusMeshes = new Map();
   const airSupportViews = new Map();
   const fxLeaves = new Map();
+  const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
 
   function aspect() {
     return canvas.width / Math.max(1, canvas.height);
@@ -415,6 +417,7 @@ async function main() {
     airSupportViews.clear();
     for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
     fxLeaves.clear();
+    combatFx.clear();
   }
 
   let sliceRebound = false;
@@ -601,6 +604,10 @@ async function main() {
       }
       return input.run(script).then(sliceSnapshot);
     },
+  };
+
+  window.__vrpaiCombatFx = {
+    snapshot: () => ({ ...combatFx.snapshot(), commits: commitSeq }),
   };
 
   window.__vrpaiStage = {
@@ -829,6 +836,7 @@ async function main() {
         }
       }
       audio.playEvents(events);
+      if (combatFx.handleEvents(events)) dirty = true;
       const facing = FACING[slice.player.direction];
       const nextPlayerVisible = slice.player.active !== false;
       if (playerVisible !== nextPlayerVisible) {
@@ -928,7 +936,7 @@ async function main() {
       }
       liveExplosions.clear();
       for (const effect of slice.effects) {
-        if (effect.type !== "missile-explosion" && effect.type !== "enemy-explosion") continue;
+        if (effect.type !== "missile-explosion") continue;
         liveExplosions.add(effect.id);
         let explosionMesh = explosionMeshes.get(effect.id);
         if (!explosionMesh) {
@@ -1002,6 +1010,7 @@ async function main() {
           dirty = true;
         }
       }
+      if (combatFx.update(dt)) dirty = true;
     }
     reflect();
     if (sliceRebound) {
