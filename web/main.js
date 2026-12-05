@@ -6,7 +6,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  PointLight,
   SphereGeometry,
   Vector3,
 } from "@vrpai/sdk";
@@ -26,6 +25,7 @@ import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
 import { createCameraFeedback } from "./camera-feedback.mjs";
+import { createPickupFx } from "./pickup-fx.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -144,10 +144,12 @@ function makeMissile() {
 
 function makeBonusSymbol(type, shellMaterial) {
   const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
-  const material = cachedMaterial(`bonus:sym:${type}`, () => new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2, roughness: 0.3 }));
+  const material = cachedMaterial(`bonus:sym:${type}`, () => new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.2, roughness: 0.25 }));
   const group = new Group();
   const add = (geometry, x = 0, y = 0, z = 0, rz = 0, mat = material) => {
     const mesh = new Mesh(geometry, mat);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
     mesh.position.set(x, y, z);
     if (rz) mesh.rotation.z = rz;
     group.add(mesh);
@@ -204,12 +206,21 @@ function makeBonusSymbol(type, shellMaterial) {
 
 function makeBonusBox(type) {
   const root = new Group();
-  const boxMaterial = cachedMaterial("bonus:shell", () => new MeshStandardMaterial({ color: 0xcccccc, metalness: 0.7, roughness: 0.2 }));
-  root.add(new Mesh(cachedGeometry("bonus:box", () => new BoxGeometry(1, 1, 1)), boxMaterial));
+  const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
+  const boxMaterial = cachedMaterial(`bonus:shell:${type}`, () => new MeshStandardMaterial({
+    color: 0xd0d4da,
+    emissive: color,
+    emissiveIntensity: 0.45,
+    metalness: 0.45,
+    roughness: 0.25,
+  }));
+  const shell = new Mesh(cachedGeometry("bonus:box", () => new BoxGeometry(1, 1, 1)), boxMaterial);
+  shell.castShadow = false;
+  shell.receiveShadow = false;
+  root.add(shell);
   const symbol = makeBonusSymbol(type, boxMaterial);
   symbol.position.set(0, 0, -0.51);
   root.add(symbol);
-  root.add(new PointLight(BONUS_VISUALS[type]?.color ?? 0xffffff, 1.0, 3.0));
   return root;
 }
 
@@ -352,6 +363,7 @@ async function main() {
 
   const lighting = applyBattlefieldLighting(engine);
   const cameraFeedback = createCameraFeedback();
+  const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
 
   const log = [];
   function note(type, detail) {
@@ -405,6 +417,7 @@ async function main() {
     airSupportViews.clear();
     for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
     fxLeaves.clear();
+    pickupFx.clear();
   }
 
   let sliceRebound = false;
@@ -442,6 +455,7 @@ async function main() {
     player.root.position.set(boundSlice.player.x, GROUND_TOP, boundSlice.player.y);
     player.root.rotation.y = facingYaw(facing.x, facing.z);
     lastFacing = boundSlice.player.direction;
+    pickupFx.sync(boundSlice, 0);
     applyFrame();
   }
 
@@ -810,6 +824,8 @@ async function main() {
           sources: event.sources,
           targetHealth: event.targetHealth,
           cause: event.cause,
+          bonusType: event.bonusType,
+          effect: event.effect,
         });
         if (event.type === "wall-destroyed") {
           if (stageScene.removeCell(`${event.column},${event.row}`)) dirty = true;
@@ -827,6 +843,7 @@ async function main() {
         }
       }
       audio.playEvents(events);
+      if (pickupFx.triggerEvents(events)) dirty = true;
       const impactTriggered = cameraFeedback.triggerEvents(events);
       const cameraStep = cameraFeedback.step(dt);
       if ((impactTriggered || cameraStep.changed) && view) {
@@ -922,6 +939,7 @@ async function main() {
           }
         }
         if (tank.setDamage(enemy.health, enemy.maxHealth)) dirty = true;
+        if (tank.setFrozen(enemy.frozen === true)) dirty = true;
         if (tank.update(dt)) dirty = true;
       }
       for (const [id, tank] of enemyMeshes) {
@@ -1007,6 +1025,7 @@ async function main() {
           dirty = true;
         }
       }
+      if (pickupFx.sync(slice, dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
     reflect();
@@ -1025,6 +1044,7 @@ async function main() {
     read: () => readEngineLightingState(engine),
   };
   window.__vrpaiCameraFeedback = cameraFeedback;
+  window.__vrpaiPickupFx = pickupFx;
 
   Object.assign(report, {
     state: "ready",
@@ -1046,6 +1066,7 @@ async function main() {
       get: () => ({ ...lighting, live: readEngineLightingState(engine) }),
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
+    pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
     frameNow: {
       enumerable: true,
       get() {

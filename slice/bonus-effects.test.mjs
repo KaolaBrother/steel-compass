@@ -353,3 +353,53 @@ test("stage change and restart leave no timed effect active", () => {
     assert.equal(fresh.activeBonuses.length, 0);
   }
 });
+
+test("invincibleSource distinguishes spawn, hit grace and pickup immunity through expiry and respawn", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } },
+      rng: rngQueue([]),
+    });
+    assert.equal(slice.player.invincible, 1.0);
+    assert.equal(slice.player.invincibleSource, "spawn");
+
+    run(slice, 1.1, dt);
+    assert.equal(slice.player.invincible, 0);
+    assert.equal(slice.player.invincibleSource, null);
+
+    run(slice, 0.3, dt, {
+      fireShot: { x: -2.5, y: 0, direction: "right", faction: "enemy", damage: 1 },
+    });
+    assert.equal(slice.player.health, 2);
+    assert.ok(slice.player.invincible > 0);
+    assert.equal(slice.player.invincibleSource, "hit");
+
+    run(slice, 1.6, dt);
+    assert.equal(slice.player.invincible, 0);
+    assert.equal(slice.player.invincibleSource, null);
+
+    collectBonus(slice, "invincibility", dt);
+    assert.equal(slice.player.invincible, BONUS_EFFECT.invincibilityDuration);
+    assert.equal(slice.player.invincibleSource, "pickup");
+
+    run(slice, 10.2, dt);
+    assert.equal(slice.player.invincible, 0);
+    assert.equal(slice.player.invincibleSource, null);
+
+    applyBonusEffect(slice, "eagle-shield");
+    assert.equal(slice.player.rapidFire, true);
+    slice.player.health = 1;
+    run(slice, 0.3, dt, {
+      fireShot: { x: -2.5, y: 0, direction: "right", faction: "enemy", damage: 1 },
+    });
+    assert.equal(slice.player.active, false);
+    assert.equal(slice.player.invincible, 0);
+    assert.equal(slice.player.invincibleSource, null);
+    assert.equal(slice.player.rapidFire, false);
+
+    run(slice, 2.2, dt);
+    assert.equal(slice.player.active, true);
+    assert.ok(slice.player.invincible > 0);
+    assert.equal(slice.player.invincibleSource, "spawn");
+  }
+});

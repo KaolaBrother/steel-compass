@@ -204,8 +204,13 @@ export function createScreens(root, options = {}) {
       if (!element) {
         continue;
       }
-      element.textContent = text;
-      element.hidden = text === "";
+      if (element.textContent !== text) {
+        element.textContent = text;
+      }
+      const hidden = text === "";
+      if (element.hidden !== hidden) {
+        element.hidden = hidden;
+      }
     }
     if (mounted && previous !== view.screen) {
       const active = document.activeElement;
@@ -230,7 +235,11 @@ export function createScreens(root, options = {}) {
   }
 
   function currentState() {
-    return { ...state, stats: { ...state.stats } };
+    return {
+      ...state,
+      stats: { ...state.stats },
+      buffs: state.buffs.map((entry) => ({ ...entry })),
+    };
   }
 
   function snapshot() {
