@@ -192,7 +192,9 @@ export function bindGamepad(input, { active = () => true, navigate = () => {}, c
   };
 }
 
-export function bindPad(input, pad, fireButton) {
+const PAD_ACTIONS = { "missile-strike": "missileStrike", "air-support": "airSupport" };
+
+export function bindPad(input, pad, fireButton, specials) {
   for (const el of pad.querySelectorAll("[data-dir]")) {
     const d = el.dataset.dir;
     el.addEventListener("pointerdown", (event) => {
@@ -211,4 +213,12 @@ export function bindPad(input, pad, fireButton) {
     event.preventDefault();
     input.fire();
   });
+  for (const el of specials?.querySelectorAll("[data-action]") ?? []) {
+    const name = PAD_ACTIONS[el.dataset.action];
+    if (!name) continue;
+    el.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      input[name]?.();
+    });
+  }
 }

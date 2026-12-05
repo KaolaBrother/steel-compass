@@ -354,7 +354,8 @@
 }
 
 body[data-screen]:not([data-screen="playing"]) #pad,
-body[data-screen]:not([data-screen="playing"]) #fire {
+body[data-screen]:not([data-screen="playing"]) #fire,
+body[data-screen]:not([data-screen="playing"]) #special {
   display: none;
 }
 
