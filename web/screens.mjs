@@ -138,6 +138,7 @@ export function createScreens(root, options = {}) {
   makeField(gameOverCard, "gameover-title", "h2", "modal-title");
   makeField(gameOverCard, "gameover-message", "p", "modal-message");
   makeField(gameOverCard, "gameover-final-score", "p", "score-line");
+  makeControl(gameOverCard, "gameover-retry", LABELS.retry, { type: ACTIONS.retry }, "button-primary");
   makeControl(gameOverCard, "gameover-menu", LABELS.menu, { type: ACTIONS.menu });
 
   const levelComplete = makePanel("levelComplete", "panel-level-complete");
