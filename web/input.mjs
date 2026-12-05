@@ -1,4 +1,4 @@
-import { DIRECTIONS } from "/slice/game-slice.mjs";
+import { DIRECTIONS } from "../slice/game-slice.mjs";
 
 const VALID = new Set(Object.keys(DIRECTIONS));
 
@@ -123,7 +123,7 @@ export function bindKeyboard(input, target = window, isActive = () => true) {
 
 const GAMEPAD_DEADZONE = 0.5;
 const GAMEPAD_CONFIRM = 0;
-const GAMEPAD_BUTTONS = { 11: "up", 12: "down", 13: "left", 14: "right" };
+const GAMEPAD_BUTTONS = { 12: "up", 13: "down", 14: "left", 15: "right" };
 
 function gamepadDirections(pad) {
   const held = { up: false, down: false, left: false, right: false };
