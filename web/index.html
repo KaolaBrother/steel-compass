@@ -10,14 +10,16 @@
   #hud { position: fixed; top: 10px; left: 12px; margin: 0; padding: 10px 12px; background: rgba(10, 14, 18, 0.78); border: 1px solid #2c3a47; border-radius: 6px; white-space: pre-wrap; max-width: 46em; }
   #hud .ok { color: #8fd18f; }
   #hud .err { color: #e08080; }
-  #pad { position: fixed; left: 16px; bottom: 16px; display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #pad button, #fire { touch-action: none; user-select: none; -webkit-user-select: none; border: 1px solid #2c3a47; border-radius: 8px; background: rgba(10, 14, 18, 0.72); color: #d7dee6; font: 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  #pad button:active, #fire:active { background: rgba(60, 90, 120, 0.85); }
+  #pad { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #pad button, #fire, #special button { touch-action: none; user-select: none; -webkit-user-select: none; border: 1px solid #2c3a47; border-radius: 8px; background: rgba(10, 14, 18, 0.72); color: #d7dee6; font: 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #pad button:active, #fire:active, #special button:active { background: rgba(60, 90, 120, 0.85); }
   #pad [data-dir="up"] { grid-column: 2; grid-row: 1; }
   #pad [data-dir="left"] { grid-column: 1; grid-row: 2; }
   #pad [data-dir="right"] { grid-column: 3; grid-row: 2; }
   #pad [data-dir="down"] { grid-column: 2; grid-row: 3; }
-  #fire { position: fixed; right: 16px; bottom: 16px; width: 96px; height: 96px; border-radius: 50%; font-size: 16px; }
+  #fire { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 96px; height: 96px; border-radius: 50%; font-size: 16px; }
+  #special { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 108px); display: flex; flex-direction: column; gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #special button { width: 96px; height: 44px; font-size: 12px; letter-spacing: 0.08em; }
 </style>
 <link rel="stylesheet" href="/screens.css">
 <script type="importmap">
@@ -41,6 +43,10 @@
   <button data-dir="down" aria-label="drive down">▼</button>
 </div>
 <button id="fire" aria-label="fire">FIRE</button>
+<div id="special" aria-label="special actions">
+  <button data-action="air-support" aria-label="air support">SUPPORT</button>
+  <button data-action="missile-strike" aria-label="missile strike">STRIKE</button>
+</div>
 <script type="module" src="/main.js"></script>
 </body>
 </html>

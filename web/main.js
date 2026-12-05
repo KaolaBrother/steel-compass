@@ -606,7 +606,7 @@ async function main() {
     override: (direction) => input.override(direction),
   };
   bindKeyboard(gameKeyboard, window, isPlaying);
-  bindPad(gameKeyboard, document.getElementById("pad"), document.getElementById("fire"));
+  bindPad(gameKeyboard, document.getElementById("pad"), document.getElementById("fire"), document.getElementById("special"));
   const gamepad = bindGamepad(input, {
     active: isPlaying,
     navigate: (direction) => screens.navigate(direction),
