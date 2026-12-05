@@ -4,7 +4,8 @@ import {
   captureCampaignSnapshot,
   hydrateCampaignSnapshot,
 } from "./campaign-snapshot.mjs";
-import { abilityStatuses, createSlice, stepSlice, WAVE } from "./game-slice.mjs";
+import { BOSSES } from "./encounters.mjs";
+import { BOSS_DUELS, abilityStatuses, createSlice, stepSlice, WAVE } from "./game-slice.mjs";
 import {
   ACTIONS,
   BONUS_BANNER_DURATION,
@@ -35,6 +36,59 @@ export function createCampaign(options = {}) {
     return seeded;
   }
 
+  function activeBossHud(slice) {
+    if (!slice || slice.outcome !== null) return null;
+    const boss = slice.enemies.find(
+      (enemy) => enemy.alive && enemy.variant === "boss" && enemy.encounter && BOSS_DUELS[enemy.encounter],
+    );
+    if (!boss) return null;
+    const spec = BOSS_DUELS[boss.encounter];
+    const info = BOSSES[boss.encounter];
+    const cue = boss.attack?.kind === "phase-cue" && boss.attack?.stage === "cue"
+      ? {
+          nextPhase: boss.attack.phase ?? ((boss.duel?.phase ?? 0) + 1),
+          remaining: Math.max(0, boss.attack.remaining),
+          duration: boss.attack.duration,
+        }
+      : null;
+    return {
+      encounter: boss.encounter,
+      name: info?.name ?? boss.encounter,
+      health: Math.max(0, boss.health),
+      maxHealth: boss.maxHealth,
+      phase: boss.duel?.phase ?? 0,
+      phaseCount: spec.phases.length,
+      thresholds: [...spec.thresholds],
+      phaseCue: cue,
+    };
+  }
+
+  function sameBossHud(a, b) {
+    if (a === b) return true;
+    if (a === null || b === null) return false;
+    if (
+      a.encounter !== b.encounter
+      || a.name !== b.name
+      || a.health !== b.health
+      || a.maxHealth !== b.maxHealth
+      || a.phase !== b.phase
+      || a.phaseCount !== b.phaseCount
+      || a.thresholds.length !== b.thresholds.length
+    ) {
+      return false;
+    }
+    for (let i = 0; i < a.thresholds.length; i += 1) {
+      if (a.thresholds[i] !== b.thresholds[i]) return false;
+    }
+    if (a.phaseCue === b.phaseCue) return true;
+    if (a.phaseCue === null || b.phaseCue === null) return false;
+    return (
+      a.phaseCue.nextPhase === b.phaseCue.nextPhase
+      && a.phaseCue.remaining === b.phaseCue.remaining
+      && a.phaseCue.duration === b.phaseCue.duration
+    );
+  }
+
   function hudEnemies() {
     const wave = campaign.slice?.wave;
     return wave ? wave.remaining + wave.active : 0;
@@ -56,6 +110,7 @@ export function createCampaign(options = {}) {
       score: campaign.slice.score,
       lives: campaign.slice.lives,
       enemies: hudEnemies(),
+      boss: activeBossHud(campaign.slice),
       abilities: abilityStatuses(campaign.slice),
     });
   }
@@ -81,6 +136,8 @@ export function createCampaign(options = {}) {
       screen: SCREENS.menu,
       bonus: null,
       countdown: null,
+      warning: null,
+      boss: null,
       buffs: [],
       heavyShell: 0,
       eagleWard: false,
@@ -220,6 +277,7 @@ export function createCampaign(options = {}) {
         : null;
     const bonus = transition === null ? (campaign.bonusBanner?.text ?? null) : null;
     const warning = transition === null && slice.missileWarning !== null ? LABELS.missileWarning : null;
+    const boss = transition === null ? activeBossHud(slice) : null;
     const state = campaign.state;
     const patch = {
       ...state,
@@ -229,6 +287,7 @@ export function createCampaign(options = {}) {
       enemies: hudEnemies(),
       bonus,
       warning,
+      boss,
       countdown,
       buffs,
       heavyShell: slice.heavyShell ?? 0,
@@ -245,6 +304,7 @@ export function createCampaign(options = {}) {
       || patch.gameOverMessage !== state.gameOverMessage
       || patch.bonus !== state.bonus
       || patch.warning !== state.warning
+      || !sameBossHud(patch.boss, state.boss)
       || patch.countdown?.label !== state.countdown?.label
       || patch.countdown?.seconds !== state.countdown?.seconds
       || !sameBuffs(patch.buffs, state.buffs)
@@ -270,6 +330,7 @@ export function createCampaign(options = {}) {
         : null;
     const bonus = isComplete ? null : (hydrated.bonusBanner?.text ?? null);
     const warning = !isComplete && slice.missileWarning !== null ? LABELS.missileWarning : null;
+    const boss = isComplete ? null : activeBossHud(slice);
     const enemies = slice.wave ? slice.wave.remaining + slice.wave.active : 0;
     return createScreenState({
       screen: hydrated.screen,
@@ -279,6 +340,7 @@ export function createCampaign(options = {}) {
       enemies,
       bonus,
       warning,
+      boss,
       countdown,
       buffs,
       heavyShell: slice.heavyShell ?? 0,
@@ -307,10 +369,29 @@ export function createCampaign(options = {}) {
     return handle;
   }
 
+  function sync() {
+    const slice = campaign.slice;
+    if (slice === null) return campaign.state;
+    const screen = campaign.state.screen;
+    const active = screen === SCREENS.playing || screen === SCREENS.paused;
+    const boss = active ? activeBossHud(slice) : null;
+    const warning = active && slice.outcome === null && slice.missileWarning !== null ? LABELS.missileWarning : null;
+    if (sameBossHud(boss, campaign.state.boss) && warning === campaign.state.warning) {
+      return campaign.state;
+    }
+    campaign.state = createScreenState({
+      ...campaign.state,
+      boss,
+      warning,
+    });
+    return campaign.state;
+  }
+
   const handle = {
     campaign,
     action,
     step,
+    sync,
     capture,
     restore,
     get state() {

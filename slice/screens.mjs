@@ -55,6 +55,7 @@ export const LABELS = Object.freeze({
   abilityChargeGained: "充能+1",
   abilityChargeFull: "充能已满",
   missileWarning: "导弹来袭！",
+  bossPhaseCue: "PHASE",
   sound: "音效",
   soundMuted: "已静音",
   paused: "游戏暂停",
@@ -184,6 +185,64 @@ function normalizeAbilities(input) {
   return abilities;
 }
 
+function normalizeBoss(input) {
+  if (input === undefined || input === null) return null;
+  if (
+    typeof input !== "object"
+    || typeof input.encounter !== "string"
+    || input.encounter.length === 0
+    || typeof input.name !== "string"
+    || input.name.length === 0
+    || !Number.isFinite(input.health)
+    || input.health < 0
+    || !Number.isFinite(input.maxHealth)
+    || input.maxHealth <= 0
+    || !Number.isInteger(input.phase)
+    || input.phase < 0
+    || !Number.isInteger(input.phaseCount)
+    || input.phaseCount < 1
+    || !Array.isArray(input.thresholds)
+  ) {
+    throw new TypeError("invalid boss");
+  }
+  const thresholds = input.thresholds.map((value) => {
+    if (!Number.isFinite(value) || value <= 0 || value >= input.maxHealth) {
+      throw new TypeError("invalid boss threshold");
+    }
+    return value;
+  });
+  let phaseCue = null;
+  if (input.phaseCue !== undefined && input.phaseCue !== null) {
+    const cue = input.phaseCue;
+    if (
+      typeof cue !== "object"
+      || !Number.isInteger(cue.nextPhase)
+      || cue.nextPhase < 0
+      || !Number.isFinite(cue.remaining)
+      || cue.remaining < 0
+      || !Number.isFinite(cue.duration)
+      || cue.duration <= 0
+    ) {
+      throw new TypeError("invalid boss phaseCue");
+    }
+    phaseCue = {
+      nextPhase: cue.nextPhase,
+      remaining: cue.remaining,
+      duration: cue.duration,
+    };
+  }
+  return {
+    encounter: input.encounter,
+    name: input.name,
+    health: input.health,
+    maxHealth: input.maxHealth,
+    phase: input.phase,
+    phaseCount: input.phaseCount,
+    thresholds,
+    phaseCue,
+  };
+}
+
 export function createScreenState(patch = {}) {
   const score = patch.score ?? 0;
   const state = {
@@ -195,6 +254,7 @@ export function createScreenState(patch = {}) {
     bonus: patch.bonus ?? null,
     countdown: patch.countdown ?? null,
     warning: patch.warning ?? null,
+    boss: normalizeBoss(patch.boss),
     abilities: normalizeAbilities(patch.abilities),
     buffs: patch.buffs === undefined
       ? []
@@ -285,6 +345,33 @@ export function screenView(state) {
       : current.countdown === null
         ? ""
         : `${current.countdown.label}: ${formatDuration(current.countdown.seconds)}`;
+  const activeBoss = (screen === SCREENS.playing || screen === SCREENS.paused) ? current.boss : null;
+  const boss = activeBoss === null
+    ? null
+    : {
+        encounter: activeBoss.encounter,
+        name: activeBoss.name,
+        health: activeBoss.health,
+        maxHealth: activeBoss.maxHealth,
+        ratio: Math.max(0, Math.min(1, activeBoss.health / activeBoss.maxHealth)),
+        phase: activeBoss.phase,
+        phaseCount: activeBoss.phaseCount,
+        thresholds: [...activeBoss.thresholds],
+        marks: activeBoss.thresholds.map((threshold, index) => ({
+          threshold,
+          ratio: Math.max(0, Math.min(1, threshold / activeBoss.maxHealth)),
+          phase: index + 2,
+          crossed: activeBoss.health <= threshold,
+        })),
+        phaseCue: activeBoss.phaseCue === null
+          ? null
+          : {
+              nextPhase: activeBoss.phaseCue.nextPhase,
+              remaining: activeBoss.phaseCue.remaining,
+              duration: activeBoss.phaseCue.duration,
+              progress: Math.max(0, Math.min(1, 1 - activeBoss.phaseCue.remaining / activeBoss.phaseCue.duration)),
+            },
+      };
   const fields = {
     title: LABELS.title,
     "menu-start": LABELS.start,
@@ -304,6 +391,14 @@ export function screenView(state) {
     "hud-bonus": current.bonus ?? "",
     "hud-countdown": countdownText,
     "hud-warning": current.warning ?? "",
+    "hud-boss-name": boss ? boss.name : "",
+    "hud-boss-hp": boss ? `${boss.health}/${boss.maxHealth}` : "",
+    "hud-boss-phase": boss
+      ? boss.phaseCue
+        ? `P${boss.phase + 1}→P${boss.phaseCue.nextPhase + 1}`
+        : `P${boss.phase + 1}/${boss.phaseCount}`
+      : "",
+    "hud-boss-cue": boss?.phaseCue ? `${LABELS.bossPhaseCue} ${boss.phaseCue.nextPhase + 1}` : "",
     "pause-title": LABELS.paused,
     "pause-resume": LABELS.resume,
     "pause-menu": LABELS.menu,
@@ -331,6 +426,7 @@ export function screenView(state) {
     levelLabel: stageLabel(current.level),
     danger: respawning || current.lives <= HUD_DANGER_LIVES,
     abilities: current.abilities,
+    boss,
     panels,
     fields,
   };
