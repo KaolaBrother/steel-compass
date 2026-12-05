@@ -73,8 +73,7 @@ function setSubtreeVisible(node, visible) {
 }
 
 function makePlayer() {
-  const tank = createTankModel("player");
-  return tank.root;
+  return createTankModel("player");
 }
 
 
@@ -394,7 +393,7 @@ async function main() {
     if (boundSlice === null) {
       stage = null;
       if (player && playerVisible) {
-        setSubtreeVisible(player, false);
+        setSubtreeVisible(player.root, false);
         playerVisible = false;
       }
       return;
@@ -403,16 +402,16 @@ async function main() {
     stageScene = buildStageScene(stage, GRID, app);
     if (!player) {
       player = makePlayer();
-      app.scene.add(player);
+      app.scene.add(player.root);
       playerVisible = true;
     }
     const facing = FACING[boundSlice.player.direction] ?? FACING.up;
     if (!playerVisible) {
-      setSubtreeVisible(player, true);
+      setSubtreeVisible(player.root, true);
       playerVisible = true;
     }
-    player.position.set(boundSlice.player.x, GROUND_TOP, boundSlice.player.y);
-    player.rotation.y = facingYaw(facing.x, facing.z);
+    player.root.position.set(boundSlice.player.x, GROUND_TOP, boundSlice.player.y);
+    player.root.rotation.y = facingYaw(facing.x, facing.z);
     lastFacing = boundSlice.player.direction;
     applyFrame();
   }
@@ -735,23 +734,39 @@ async function main() {
         if (event.type === "wall-destroyed") {
           if (stageScene.removeCell(`${event.column},${event.row}`)) dirty = true;
         }
+        if (event.type === "shot-fired" && event.source === "player" && player) {
+          player.recoil();
+          dirty = true;
+        }
+        if (event.type === "enemy-shot-fired") {
+          const firingTank = enemyMeshes.get(event.enemy);
+          if (firingTank) {
+            firingTank.recoil();
+            dirty = true;
+          }
+        }
       }
       const facing = FACING[slice.player.direction];
       const nextPlayerVisible = slice.player.active !== false;
       if (playerVisible !== nextPlayerVisible) {
-        setSubtreeVisible(player, nextPlayerVisible);
+        setSubtreeVisible(player.root, nextPlayerVisible);
         playerVisible = nextPlayerVisible;
         dirty = true;
       }
-      if (player.position.x !== slice.player.x || player.position.z !== slice.player.y) {
-        player.position.set(slice.player.x, GROUND_TOP, slice.player.y);
+      const playerDx = slice.player.x - player.root.position.x;
+      const playerDz = slice.player.y - player.root.position.z;
+      if (playerDx !== 0 || playerDz !== 0) {
+        player.root.position.set(slice.player.x, GROUND_TOP, slice.player.y);
+        player.advance(Math.hypot(playerDx, playerDz));
         dirty = true;
       }
       if (lastFacing !== slice.player.direction) {
-        player.rotation.y = facingYaw(facing.x, facing.z);
+        player.root.rotation.y = facingYaw(facing.x, facing.z);
         lastFacing = slice.player.direction;
         dirty = true;
       }
+      if (player.setDamage(slice.player.health)) dirty = true;
+      if (player.update(dt)) dirty = true;
       liveShots.clear();
       for (const shot of slice.shots) {
         liveShots.add(shot.id);
@@ -805,8 +820,11 @@ async function main() {
           tank.root.rotation.y = facingYaw(enemy.direction.x, enemy.direction.y);
           dirty = true;
         } else {
-          if (tank.root.position.x !== enemy.x || tank.root.position.z !== enemy.y) {
+          const enemyDx = enemy.x - tank.root.position.x;
+          const enemyDz = enemy.y - tank.root.position.z;
+          if (enemyDx !== 0 || enemyDz !== 0) {
             tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
+            tank.advance(Math.hypot(enemyDx, enemyDz));
             dirty = true;
           }
           const yaw = facingYaw(enemy.direction.x, enemy.direction.y);
