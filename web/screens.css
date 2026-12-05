@@ -259,6 +259,30 @@
   color: #ffffff;
 }
 
+.hud-warning {
+  position: absolute;
+  left: 50%;
+  top: 15%;
+  margin: 0;
+  transform: translateX(-50%);
+  color: #ff5340;
+  font-size: clamp(16px, 2.6vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 26px rgba(255, 40, 20, 0.55);
+  white-space: nowrap;
+  animation: hud-warning-pulse 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes hud-warning-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 #screens .panel-pause,
 #screens .panel-game-over {
   display: grid;

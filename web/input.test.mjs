@@ -211,3 +211,54 @@ test("the left stick keeps the half dead zone", () => {
     restore();
   }
 });
+
+test("flush drops held directions and every queued request", () => {
+  const input = createInput();
+  input.press("up");
+  input.fire();
+  input.missileStrike();
+  input.airSupport();
+  input.flush();
+  assert.equal(input.direction(), null);
+  assert.deepEqual(input.state(), { held: [], queued: 0, strikeQueued: 0, supportQueued: 0 });
+  assert.deepEqual(input.action(), { direction: null, fire: false, missileStrike: false, airSupport: false });
+});
+
+test("repeated ability taps collapse into one queued request", () => {
+  const input = createInput();
+  input.missileStrike();
+  input.missileStrike();
+  input.airSupport();
+  input.airSupport();
+  assert.deepEqual(input.action(), { direction: null, fire: false, missileStrike: true, airSupport: true });
+  assert.deepEqual(input.action(), { direction: null, fire: false, missileStrike: false, airSupport: false });
+});
+
+test("replay segments share the in-play gate so out-of-play requests never land", async () => {
+  const live = createInput();
+  await live.run([{ for: 0, direction: "up", fire: true, missileStrike: true }], () => true);
+  assert.deepEqual(live.action(), { direction: "up", fire: true, missileStrike: true, airSupport: false });
+
+  const paused = createInput();
+  await paused.run(
+    [{ for: 0, direction: "up", fire: true, missileStrike: true, airSupport: true }],
+    () => false,
+  );
+  assert.deepEqual(paused.state(), { held: [], queued: 0, strikeQueued: 0, supportQueued: 0 });
+
+  const toggling = createInput();
+  let active = true;
+  await toggling.run(
+    [
+      { for: 0, direction: "up" },
+      { for: 0, fire: true, missileStrike: true },
+    ],
+    () => {
+      const now = active;
+      active = false;
+      return now;
+    },
+  );
+  assert.equal(toggling.direction(), "up");
+  assert.deepEqual(toggling.action(), { direction: "up", fire: false, missileStrike: false, airSupport: false });
+});

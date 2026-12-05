@@ -6,6 +6,7 @@ import {
   LABELS,
   LEVELS,
   SCREENS,
+  abilityBanner,
   createScreenState,
   formatDuration,
   screenView,
@@ -213,6 +214,7 @@ test("invalid screens, stages and values are refused", () => {
   assert.throws(() => createScreenState({ level: 2.5 }), RangeError);
   assert.throws(() => createScreenState({ score: Number.NaN }), TypeError);
   assert.throws(() => createScreenState({ bonus: 7 }), TypeError);
+  assert.throws(() => createScreenState({ warning: 7 }), TypeError);
   assert.throws(() => createScreenState({ countdown: { label: "x" } }), TypeError);
   assert.throws(() => createScreenState({ buffs: "nope" }), TypeError);
   assert.throws(() => createScreenState({ buffs: [{ label: "x" }] }), TypeError);
@@ -260,7 +262,7 @@ test("the HUD exposes ability counts with usability reasons for all controls", (
       airSupport: { ability: "airSupport", count: 0, usable: false, reason: "empty" },
     },
   });
-  assert.equal(view.fields["hud-abilities"], "导弹打击 ×2（进行中） · 空中支援 ×0");
+  assert.equal(view.fields["hud-abilities"], "导弹打击 [M] ×2（进行中） · 空中支援 [N] ×0");
   assert.deepEqual(view.abilities.missileStrike, {
     ability: "missileStrike",
     count: 2,
@@ -274,7 +276,17 @@ test("the HUD exposes ability counts with usability reasons for all controls", (
       airSupport: { ability: "airSupport", count: 1, usable: false, reason: "no-player" },
     },
   });
-  assert.equal(denied.fields["hud-abilities"], "导弹打击 ×1（无目标） · 空中支援 ×1（阵亡）");
+  assert.equal(denied.fields["hud-abilities"], "导弹打击 [M] ×1（无目标） · 空中支援 [N] ×1（阵亡）");
+});
+
+test("the HUD warning line follows the warning state and pickup banners announce charges", () => {
+  const view = screenView({ screen: SCREENS.playing, warning: LABELS.missileWarning });
+  assert.equal(view.fields["hud-warning"], "导弹来袭！");
+  const calm = screenView({ screen: SCREENS.playing });
+  assert.equal(calm.fields["hud-warning"], "");
+  assert.equal(abilityBanner("missileStrike", 1, false), "导弹打击 充能+1");
+  assert.equal(abilityBanner("airSupport", 3, true), "空中支援 充能已满");
+  assert.equal(abilityBanner("shield", 1, false), null);
 });
 
 test("the action vocabulary covers every menu control", () => {

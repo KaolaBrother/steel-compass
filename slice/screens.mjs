@@ -48,6 +48,9 @@ export const LABELS = Object.freeze({
   abilityBusy: "进行中",
   abilityNoTarget: "无目标",
   abilityNoPlayer: "阵亡",
+  abilityChargeGained: "充能+1",
+  abilityChargeFull: "充能已满",
+  missileWarning: "导弹来袭！",
   sound: "音效",
   soundMuted: "已静音",
   paused: "游戏暂停",
@@ -120,15 +123,20 @@ const ABILITY_REASON_MESSAGES = Object.freeze({
 export function abilityBanner(ability, count, full) {
   const name = ABILITY_NAMES[ability];
   if (name === undefined) return null;
-  return full === true ? `${name}${LABELS.abilityFull}！` : `${name} ×${count}`;
+  return full === true ? `${name} ${LABELS.abilityChargeFull}` : `${name} ${LABELS.abilityChargeGained}`;
 }
+
+const ABILITY_KEY_HINTS = Object.freeze({
+  missileStrike: "M",
+  airSupport: "N",
+});
 
 export function abilityField(entry) {
   if (!entry) return "";
   const name = ABILITY_NAMES[entry.ability];
   if (name === undefined) return "";
   const reason = entry.usable || entry.reason === "empty" ? null : ABILITY_REASON_MESSAGES[entry.reason];
-  return `${name} ×${entry.count}${reason ? `（${reason}）` : ""}`;
+  return `${name} [${ABILITY_KEY_HINTS[entry.ability]}] ×${entry.count}${reason ? `（${reason}）` : ""}`;
 }
 
 export function formatDuration(seconds) {
@@ -180,6 +188,7 @@ export function createScreenState(patch = {}) {
     enemies: patch.enemies ?? 20,
     bonus: patch.bonus ?? null,
     countdown: patch.countdown ?? null,
+    warning: patch.warning ?? null,
     abilities: normalizeAbilities(patch.abilities),
     buffs: patch.buffs === undefined
       ? []
@@ -219,6 +228,9 @@ export function createScreenState(patch = {}) {
   }
   if (state.bonus !== null && typeof state.bonus !== "string") {
     throw new TypeError(`invalid bonus: ${state.bonus}`);
+  }
+  if (state.warning !== null && typeof state.warning !== "string") {
+    throw new TypeError(`invalid warning: ${state.warning}`);
   }
   if (
     state.countdown !== null &&
@@ -274,6 +286,7 @@ export function screenView(state) {
     "hud-pause": LABELS.pause,
     "hud-bonus": current.bonus ?? "",
     "hud-countdown": countdownText,
+    "hud-warning": current.warning ?? "",
     "pause-title": LABELS.paused,
     "pause-resume": LABELS.resume,
     "pause-menu": LABELS.menu,

@@ -397,7 +397,7 @@ test("ability charges carry through pause, respawn and Continue, and reset on ev
   assert.equal(campaign.state.abilities.airSupport.count, 2);
   assert.equal(campaign.state.abilities.airSupport.usable, true);
   const view = screenView(campaign.state);
-  assert.equal(view.fields["hud-abilities"], "导弹打击 ×1（无目标） · 空中支援 ×2");
+  assert.equal(view.fields["hud-abilities"], "导弹打击 [M] ×1（无目标） · 空中支援 [N] ×2");
 
   campaign.action({ type: ACTIONS.pause });
   assert.deepEqual(campaign.state.abilities.airSupport, {
@@ -460,4 +460,30 @@ test("fresh stage selection and game-over retry start with empty banks", () => {
   assert.equal(campaign.state.screen, SCREENS.playing);
   assert.equal(campaign.state.level, 5);
   assert.deepEqual(campaign.slice.abilityCharges, { missileStrike: 0, airSupport: 0 }, "retry starts empty");
+});
+
+test("the HUD warning follows the windup through pause, resume and cancel", () => {
+  const campaign = createCampaign({ enemySeed: 1 });
+  campaign.action({ type: ACTIONS.start });
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+
+  const boss = spawnEnemy(campaign.slice, { variant: "boss", x: 4, y: 4, direction: "down" });
+  campaign.slice.missileWarning = { enemy: boss, remaining: 1, duration: 1 };
+  run(campaign, DT);
+  assert.equal(campaign.state.warning, LABELS.missileWarning);
+  assert.equal(screenView(campaign.state).fields["hud-warning"], "导弹来袭！");
+
+  const remainingBeforePause = campaign.slice.missileWarning.remaining;
+  campaign.action({ type: ACTIONS.pause });
+  run(campaign, 0.5);
+  assert.equal(campaign.state.warning, LABELS.missileWarning, "pause keeps the warning visible");
+  assert.equal(campaign.slice.missileWarning.remaining, remainingBeforePause, "the windup does not tick while paused");
+  campaign.action({ type: ACTIONS.resume });
+
+  boss.alive = false;
+  const events = run(campaign, DT);
+  assert.ok(events.some((event) => event.type === "missile-warning-cancelled"));
+  assert.equal(campaign.state.warning, null);
+  assert.equal(screenView(campaign.state).fields["hud-warning"], "");
 });

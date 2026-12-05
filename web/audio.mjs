@@ -4,6 +4,7 @@ const EVENT_CUES = Object.freeze({
   "missile-launched": "launch",
   "missile-strike-started": "launch",
   "air-support-called": "launch",
+  "missile-warning-started": "warning",
   "brick-hit": "impact",
   "brick-removed": "destroy",
   "wall-hit": "impact",
@@ -30,6 +31,7 @@ const CUE_CAP = Object.freeze({
   destroy: 4,
   bigDestroy: 2,
   pickup: 3,
+  warning: 2,
 });
 
 const TOTAL_VOICE_CAP = 20;
@@ -140,6 +142,12 @@ export function createAudio(options = {}) {
       return [
         tone({ type: "triangle", from: 660, at, dur: 0.08, peak: 0.13 }),
         tone({ type: "triangle", from: 990, at: at + 0.08, dur: 0.12, peak: 0.13 }),
+      ];
+    },
+    warning(at) {
+      return [
+        tone({ type: "square", from: 1180, to: 720, at, dur: 0.07, peak: 0.15 }),
+        tone({ type: "square", from: 1180, to: 720, at: at + 0.11, dur: 0.07, peak: 0.15 }),
       ];
     },
   });
