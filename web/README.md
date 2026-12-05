@@ -93,6 +93,32 @@ inside.
 gesture, follows the playing screen and stage changes, shares the HUD sound mute toggle,
 and pauses while the page is hidden or unload-cached before resuming on return.
 
+## Campaign checkpoints
+
+`checkpoint.mjs` persists one JSON record per run to `localStorage` under the
+versioned key `3dbattlecity:checkpoint:v1` (`{v, tick, state}`). Storage
+acquisition, reads, parse, writes and removal are all guarded, so restricted
+WebKit storage, quota failures and malformed data degrade to "no resumable run"
+without breaking gameplay. `load()` validates the envelope version and delegates
+schema acceptance to the injected `decode` callback (the slice codec), returning
+`{tick, state}` or `null`.
+
+`createCheckpointSaver({capture, decode, storage, events, document, now,
+intervalMs, key, stringify, isHidden})` is driven from the frame loop: callers
+`markDirty(tick)` on advancing steps (a cheap flag — no serialization), and
+`update()` captures, stringifies and writes at most once per `intervalMs`
+(default 2 s) with the latest settled state. `transition(tick)` writes
+immediately at settled action/event boundaries (stage start/clear, pause,
+damage/destruction/respawn, pickup, enemy/boss death); requests for an
+already-saved tick coalesce into one checkpoint. `visibilitychange` to hidden,
+`pagehide` and `beforeunload` flush synchronously without waiting for a later
+frame, and `flush()` covers explicit points such as returning to the menu.
+`clear()` removes the record for terminal or replaced runs and cancels pending
+dirty state so stale work can neither resurrect a deleted run nor overwrite its
+replacement; `dispose()` detaches the page listeners. `snapshot()` exposes
+capture/write counters, the saved tick and the last guarded error for tests and
+QA.
+
 ## Stage selection
 
 The page boots to the campaign menu. Start and the level-select action load
