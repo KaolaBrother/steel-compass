@@ -211,14 +211,17 @@ test("the HUD exposes the Heavy Shell count and the Eagle Ward pip", () => {
   const quiet = screenView({ screen: SCREENS.playing });
   assert.equal(quiet.fields["hud-shells"], "");
   assert.equal(quiet.fields["hud-ward"], "");
+  assert.equal(quiet.fields["hud-ward-pip"], "");
 
   const armed = screenView({ screen: SCREENS.playing, heavyShell: 2, eagleWard: true });
   assert.equal(armed.fields["hud-shells"], "重型炮弹 ×2");
   assert.equal(armed.fields["hud-ward"], "基地护盾");
+  assert.equal(armed.fields["hud-ward-pip"], "◆");
 
   const empty = screenView({ screen: SCREENS.playing, heavyShell: 0, eagleWard: false });
   assert.equal(empty.fields["hud-shells"], "");
   assert.equal(empty.fields["hud-ward"], "");
+  assert.equal(empty.fields["hud-ward-pip"], "");
 });
 
 test("invalid screens, stages and values are refused", () => {

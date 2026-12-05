@@ -386,6 +386,7 @@ export function screenView(state) {
     "hud-abilities": `${abilityField(current.abilities.missileStrike)} · ${abilityField(current.abilities.airSupport)}`,
     "hud-shells": current.heavyShell > 0 ? `${LABELS.buffHeavyShell} ×${current.heavyShell}` : "",
     "hud-ward": current.eagleWard ? LABELS.buffEagleWard : "",
+    "hud-ward-pip": current.eagleWard ? "◆" : "",
     "hud-pause": LABELS.pause,
     "hud-bonus": current.bonus ?? "",
     "hud-countdown": countdownText,

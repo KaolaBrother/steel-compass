@@ -5,6 +5,7 @@ import {
   getBomberPassRng,
   getSeededRngState,
 } from "./bomber-pass.mjs";
+import { PICKUPS } from "./encounters.mjs";
 import {
   ABILITY,
   BONUS_TYPES,
@@ -19,6 +20,7 @@ import {
   createTankTarget,
 } from "./game-slice.mjs";
 import { SCREENS } from "./screens.mjs";
+import { ENCOUNTERS } from "./encounters.mjs";
 import { STAGES, TILE_RULES } from "./stage-layouts.mjs";
 
 export const SNAPSHOT_VERSION = 1;
@@ -37,6 +39,7 @@ const VALID_DUEL_ATTACK_STAGES = new Set(["aim", "volley", "recover", "missile",
 const DUEL_ATTACK_KINDS = new Set([...Object.keys(DUEL_ATTACKS), "phase-cue"]);
 const VALID_MISSILE_CAUSES = new Set(["target", "wall", "ground", "lifetime"]);
 const VALID_BONUS_TYPES = new Set([...BONUS_TYPES, ...Object.keys(BONUS_VISUALS)]);
+const VALID_CARRIERS = new Set(PICKUPS);
 const VALID_BOMBER_SIDES = new Set([...BOMBER_CONFIG.sides, "custom"]);
 const VALID_SHOT_FACTIONS = new Set(["player", "enemy"]);
 const COUNTER_KEYS = Object.freeze([
@@ -475,6 +478,9 @@ export function captureCampaignSnapshot(input) {
             },
         respawnTimer: slice.wave.respawnTimer === null ? null : cleanNumber(slice.wave.respawnTimer),
         completeTimer: slice.wave.completeTimer === null ? null : cleanNumber(slice.wave.completeTimer),
+        encounter: slice.wave.encounter == null
+          ? null
+          : { level: slice.wave.encounter.level, revision: slice.wave.encounter.revision },
       },
       abilityCharges: {
         missileStrike: slice.abilityCharges.missileStrike,
@@ -520,6 +526,7 @@ export function captureCampaignSnapshot(input) {
           active: enemy.active,
           faction: enemy.faction,
           fromWave: Boolean(enemy.fromWave),
+          carrier: enemy.carrier ?? null,
         };
         if (enemy.variant === "boss") {
           captured.shotCount = enemy.shotCount;
@@ -844,8 +851,23 @@ function restoreWave(raw, screen, player) {
     fail("invalid-wave", "level-complete checkpoint cannot have a pending completeTimer");
   }
 
+  let encounter = null;
+  if (raw.encounter !== null && raw.encounter !== undefined) {
+    assertPlainObject(raw.encounter, "slice.wave.encounter");
+    const level = assertPositiveInt(raw.encounter.level, "slice.wave.encounter.level");
+    const revision = assertPositiveInt(raw.encounter.revision, "slice.wave.encounter.revision");
+    encounter = ENCOUNTERS.find((entry) => entry.level === level) ?? null;
+    if (encounter === null || encounter.revision !== revision) {
+      fail("invalid-wave", `slice.wave.encounter ${level}@${revision} is not an authored roster`);
+    }
+  }
+  const remaining = assertNonNegativeInt(raw.remaining, "slice.wave.remaining");
+  if (encounter !== null && remaining > encounter.roster.length) {
+    fail("invalid-wave", `slice.wave.remaining ${remaining} exceeds the encounter roster`);
+  }
+
   return {
-    remaining: assertNonNegativeInt(raw.remaining, "slice.wave.remaining"),
+    remaining,
     active: assertNonNegativeInt(raw.active, "slice.wave.active"),
     timer: assertFinite(raw.timer, "slice.wave.timer"),
     maxActive: assertPositiveInt(raw.maxActive, "slice.wave.maxActive"),
@@ -857,6 +879,7 @@ function restoreWave(raw, screen, player) {
     playerSpawn,
     respawnTimer,
     completeTimer,
+    encounter,
   };
 }
 
@@ -938,6 +961,10 @@ function restoreEnemies(raw, player) {
     }
     const fromWave = assertBoolean(entry.fromWave, `${path}.fromWave`);
     if (fromWave) waveCount += 1;
+    const carrier = entry.carrier ?? null;
+    if (carrier !== null && !VALID_CARRIERS.has(carrier)) {
+      fail("invalid-enemy", `${path}.carrier is not a known pickup: ${carrier}`);
+    }
 
     const enemy = {
       id,
@@ -959,6 +986,7 @@ function restoreEnemies(raw, player) {
       alive,
       active,
       faction: "enemy",
+      carrier,
       takeDamage: null,
       attack: null,
     };

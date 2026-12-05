@@ -99,7 +99,7 @@ export function createCampaign(options = {}) {
     campaign.bonusBanner = null;
     campaign.slice = createSlice({
       stage: level,
-      wave: { score: run.score, lives: run.lives },
+      wave: { score: run.score, lives: run.lives, encounter: level },
       abilityCharges: run.abilityCharges,
       ...sliceOptions(),
     });
