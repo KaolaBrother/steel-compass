@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Scene } from "@vrpai/sdk";
 import { GRID, STAGES } from "../slice/stage-layouts.mjs";
-import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
+import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 
 function installCanvasStub() {
@@ -125,6 +125,30 @@ test("uv2BoxGeometry stays the shared cached custom_mesh layout", () => {
   assert.equal(wire.shape, "custom_mesh");
   assert.equal(wire.uvs2.length, pos.count * 2);
   assert.equal(uv2BoxGeometry(1.8, 0.5, 1.8), box);
+});
+
+test("uv2SphereGeometry carries the WKWebView-safe sphere layout and shares instances", () => {
+  const sphere = uv2SphereGeometry(1, 16, 12);
+  const pos = sphere.getAttribute("position");
+  const normal = sphere.getAttribute("normal");
+  const uv = sphere.getAttribute("uv");
+  const uv2 = sphere.getAttribute("uv2");
+  assert.ok(pos && normal && uv && uv2);
+  assert.equal(pos.count, 17 * 13);
+  assert.equal(normal.count, pos.count);
+  assert.equal(uv.count, pos.count);
+  assert.equal(uv2.count, pos.count);
+  assert.equal(uv2.array.length, pos.count * 2);
+  for (let i = 0; i < pos.count; i += 1) {
+    const r = Math.hypot(pos.getX(i), pos.getY(i), pos.getZ(i));
+    assert.ok(Math.abs(r - 1) < 1e-5);
+  }
+  const wire = sphere._toJSON();
+  assert.equal(wire.shape, "custom_mesh");
+  assert.equal(wire.uvs2.length, pos.count * 2);
+  assert.ok(wire.indices.length > 0);
+  assert.equal(uv2SphereGeometry(1, 16, 12), sphere);
+  assert.notEqual(uv2SphereGeometry(1, 12, 8), sphere);
 });
 
 test("stage water renders on the shared uv2 implementation and the flat card stays distinct", () => {

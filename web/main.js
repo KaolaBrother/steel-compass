@@ -20,7 +20,7 @@ import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createAudio } from "./audio.mjs";
-import { flatCardGeometry, flatRingGeometry } from "./fx-cards.mjs";
+import { flatCardGeometry, flatRingGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { createCombatFx } from "./combat-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
@@ -242,7 +242,7 @@ function makeMissileImpact(effect) {
     opacity: 1,
     roughness: 0.3,
   });
-  const flash = new Mesh(cachedGeometry("blast:sphere", () => new SphereGeometry(1, 18, 10)), flashMaterial);
+  const flash = new Mesh(uv2SphereGeometry(1, 18, 10), flashMaterial);
   flash.position.set(effect.x, effect.altitude ?? GROUND_TOP + 0.55, effect.y);
   const ringMaterial = new MeshStandardMaterial({
     color: 0xffa050,
@@ -450,7 +450,10 @@ async function main() {
       for (const card of trail.cards) app.scene.remove(card);
     }
     missileTrails.clear();
-    for (const visual of explosionMeshes.values()) app.scene.remove(visual.root ?? visual.mesh);
+    for (const visual of explosionMeshes.values()) {
+      if (visual.root) removeSubtree(app.scene, visual.root);
+      else app.scene.remove(visual.mesh);
+    }
     explosionMeshes.clear();
     for (const tank of enemyMeshes.values()) tank.dispose();
     enemyMeshes.clear();
@@ -912,8 +915,9 @@ async function main() {
   const interactive = { armedAtMs: Math.round(performance.now()), firstFrameCounter: null, firstFrameAtMs: null };
   let lastTick = performance.now();
   function tick(now) {
-    const dt = Math.min((now - lastTick) / 1000, 0.1);
-    lastTick = now;
+    try {
+      const dt = Math.min((now - lastTick) / 1000, 0.1);
+      lastTick = now;
     if (interactive.firstFrameAtMs === null) {
       interactive.firstFrameCounter = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
       interactive.firstFrameAtMs = Math.round(now);
@@ -1100,7 +1104,8 @@ async function main() {
       }
       for (const [id, visual] of explosionMeshes) {
         if (!liveExplosions.has(id)) {
-          app.scene.remove(visual.root ?? visual.mesh);
+          if (visual.root) removeSubtree(app.scene, visual.root);
+          else app.scene.remove(visual.mesh);
           explosionMeshes.delete(id);
           dirty = true;
         }
@@ -1149,7 +1154,7 @@ async function main() {
         livePasses.add(entry.id);
         let passView = airSupportViews.get(entry.id);
         if (!passView) {
-          passView = createBomberPassView(app.scene, { groundY: GROUND_TOP });
+          passView = createBomberPassView(app.scene, { groundY: GROUND_TOP, id: entry.id });
           airSupportViews.set(entry.id, passView);
         }
         if (passView.sync(entry.pass)) dirty = true;
@@ -1171,7 +1176,11 @@ async function main() {
       dirty = true;
     }
     if (dirty) flush();
-    requestAnimationFrame(tick);
+    } catch (err) {
+      note("tick-error", { error: String(err?.message ?? err) });
+    } finally {
+      requestAnimationFrame(tick);
+    }
   }
   requestAnimationFrame(tick);
 
