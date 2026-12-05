@@ -1,11 +1,8 @@
 import {
-  AmbientLight,
   App,
   BoxGeometry,
   CylinderGeometry,
-  DirectionalLight,
   Group,
-  HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -24,8 +21,11 @@ import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createAudio } from "./audio.mjs";
+import { flatCardGeometry } from "./fx-cards.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
+import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
+import { createCameraFeedback } from "./camera-feedback.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -220,6 +220,26 @@ function makeExplosion() {
   );
 }
 
+function makeFxLeaf(id, options = {}) {
+  const color = options.color ?? 0xffc845;
+  const width = options.width ?? 1.4;
+  const depth = options.depth ?? width;
+  const opacity = options.opacity ?? 0.7;
+  const mesh = new Mesh(
+    flatCardGeometry(width, depth),
+    new MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: options.emissiveIntensity ?? 2,
+      transparent: opacity < 1,
+      opacity,
+      roughness: 0.4,
+    }),
+  );
+  mesh.name = `fx:leaf:${id}`;
+  return mesh;
+}
+
 function poseMissile(parts, missile) {
   const length = Math.hypot(missile.dx, missile.dAltitude, missile.dy);
   const direction = length > 0
@@ -330,12 +350,8 @@ async function main() {
   const camera = new PerspectiveCamera(SCENERY.frame.fov, 1, SCENERY.frame.near, SCENERY.frame.far);
   app.setCamera(camera);
 
-  const sun = new DirectionalLight(0xfff0dd, 3.2);
-  sun.position.set(6, 10, 8);
-  sun.target.set(0, 1.5, 0);
-  app.scene.add(sun);
-  app.scene.add(new AmbientLight(0xaec4e8, 0.9));
-  app.scene.add(new HemisphereLight(0x9fb8e8, 0x3a4a3a, 1.0));
+  const lighting = applyBattlefieldLighting(engine);
+  const cameraFeedback = createCameraFeedback();
 
   const log = [];
   function note(type, detail) {
@@ -359,6 +375,7 @@ async function main() {
   const enemyMeshes = new Map();
   const bonusMeshes = new Map();
   const airSupportViews = new Map();
+  const fxLeaves = new Map();
 
   function aspect() {
     return canvas.width / Math.max(1, canvas.height);
@@ -367,12 +384,7 @@ async function main() {
   function applyFrame() {
     if (!stageScene) return;
     view = frameView(stageScene.plan, aspect());
-    camera.fov = view.fov;
-    camera.aspect = view.aspect;
-    camera.near = view.near;
-    camera.far = view.far;
-    camera.position.set(view.position.x, view.position.y, view.position.z);
-    camera.lookAt(view.target.x, view.target.y, view.target.z);
+    cameraFeedback.applyToCamera(camera, view);
     app.setCamera(camera);
   }
 
@@ -391,6 +403,8 @@ async function main() {
     bonusMeshes.clear();
     for (const passView of airSupportViews.values()) passView.dispose();
     airSupportViews.clear();
+    for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
+    fxLeaves.clear();
   }
 
   let sliceRebound = false;
@@ -398,6 +412,7 @@ async function main() {
     if (campaign.slice === boundSlice) return;
     boundSlice = campaign.slice;
     sliceRebound = true;
+    cameraFeedback.reset();
     if (stageScene) {
       stageScene.dispose();
       stageScene = null;
@@ -440,7 +455,14 @@ async function main() {
   reflect = () => {
     syncScreens();
     rebindSlice();
-    if (!isPlaying()) input.override(null);
+    if (!isPlaying()) {
+      input.override(null);
+      if (cameraFeedback.reset() && view) {
+        cameraFeedback.applyToCamera(camera, view);
+        app.setCamera(camera);
+        sliceRebound = true;
+      }
+    }
   };
 
   function stageSnapshot() {
@@ -596,6 +618,45 @@ async function main() {
       applyFrame();
       return settledCommit().then(stageSnapshot);
     },
+  };
+
+  function fxLeafInfo(id) {
+    const mesh = fxLeaves.get(id);
+    if (!mesh) return { id, present: false };
+    return {
+      id,
+      present: true,
+      entity: mesh._serverId,
+      visible: mesh.visible,
+      position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
+    };
+  }
+
+  window.__vrpaiFx = {
+    show(id, options = {}) {
+      let mesh = fxLeaves.get(id);
+      if (!mesh) {
+        mesh = makeFxLeaf(id, options);
+        mesh.position.set(options.x ?? 0, options.y ?? GROUND_TOP + 0.03, options.z ?? 0);
+        fxLeaves.set(id, mesh);
+        app.scene.add(mesh);
+      } else if (options.x !== undefined || options.y !== undefined || options.z !== undefined) {
+        mesh.position.set(
+          options.x ?? mesh.position.x,
+          options.y ?? mesh.position.y,
+          options.z ?? mesh.position.z,
+        );
+      }
+      if (!mesh.visible) mesh.visible = true;
+      return settledCommit().then(() => fxLeafInfo(id));
+    },
+    hide(id) {
+      const mesh = fxLeaves.get(id);
+      if (!mesh) return Promise.resolve({ id, present: false });
+      if (mesh.visible) mesh.visible = false;
+      return settledCommit().then(() => fxLeafInfo(id));
+    },
+    snapshot: () => [...fxLeaves.keys()].map(fxLeafInfo),
   };
 
   say(["engine up — committing the stage scenery…"]);
@@ -766,6 +827,13 @@ async function main() {
         }
       }
       audio.playEvents(events);
+      const impactTriggered = cameraFeedback.triggerEvents(events);
+      const cameraStep = cameraFeedback.step(dt);
+      if ((impactTriggered || cameraStep.changed) && view) {
+        cameraFeedback.applyToCamera(camera, view);
+        app.setCamera(camera);
+        dirty = true;
+      }
       const facing = FACING[slice.player.direction];
       const nextPlayerVisible = slice.player.active !== false;
       if (playerVisible !== nextPlayerVisible) {
@@ -940,6 +1008,7 @@ async function main() {
         }
       }
     }
+    if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
     reflect();
     if (sliceRebound) {
       sliceRebound = false;
@@ -949,6 +1018,13 @@ async function main() {
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+
+  window.__vrpaiLighting = {
+    initial: lighting,
+    apply: (overrides) => applyBattlefieldLighting(engine, overrides),
+    read: () => readEngineLightingState(engine),
+  };
+  window.__vrpaiCameraFeedback = cameraFeedback;
 
   Object.assign(report, {
     state: "ready",
@@ -965,6 +1041,11 @@ async function main() {
     stage: { enumerable: true, get: stageSnapshot },
     slice: { enumerable: true, get: sliceSnapshot },
     screens: { enumerable: true, get: () => screens.snapshot() },
+    lighting: {
+      enumerable: true,
+      get: () => ({ ...lighting, live: readEngineLightingState(engine) }),
+    },
+    cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
     frameNow: {
       enumerable: true,
       get() {

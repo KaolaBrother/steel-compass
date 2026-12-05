@@ -166,15 +166,21 @@ function tankBossLauncherTubeGeometry() {
   return TANK_GEOMETRIES.bossLauncherTube;
 }
 
+function attachmentLeaf(mesh) {
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 function addFastRearWing(model, material, tag) {
-  const wing = new Mesh(tankFastRearWingGeometry(), material);
+  const wing = attachmentLeaf(new Mesh(tankFastRearWingGeometry(), material));
   wing.name = `FastRearWing_${tag}`;
   wing.position.set(0, 0.3, 1.0);
   model.add(wing);
 }
 
 function addPowerMuzzle(barrel, material, tag) {
-  const muzzle = new Mesh(tankPowerMuzzleGeometry(), material);
+  const muzzle = attachmentLeaf(new Mesh(tankPowerMuzzleGeometry(), material));
   muzzle.name = `PowerMuzzle_${tag}`;
   muzzle.position.set(0, -0.58, 0);
   barrel.add(muzzle);
@@ -182,24 +188,24 @@ function addPowerMuzzle(barrel, material, tag) {
 
 function addArmorPlates(model, material, tag) {
   for (const side of [-0.84, 0.84]) {
-    const skirt = new Mesh(tankArmorSkirtGeometry(), material);
+    const skirt = attachmentLeaf(new Mesh(tankArmorSkirtGeometry(), material));
     skirt.name = `ArmorSkirt_${tag}_${side < 0 ? "L" : "R"}`;
     skirt.position.set(side, -0.15, 0);
     model.add(skirt);
   }
-  const front = new Mesh(tankArmorFrontPlateGeometry(), material);
+  const front = attachmentLeaf(new Mesh(tankArmorFrontPlateGeometry(), material));
   front.name = `ArmorFrontPlate_${tag}`;
   front.position.set(0, 0, -1.02);
   model.add(front);
 }
 
 function addBossLauncher(turret, material, tag) {
-  const rack = new Mesh(tankBossLauncherRackGeometry(), material);
+  const rack = attachmentLeaf(new Mesh(tankBossLauncherRackGeometry(), material));
   rack.name = `BossLauncherRack_${tag}`;
   rack.position.set(0, 0.34, 0.28);
   turret.add(rack);
   for (const side of [-0.22, 0.22]) {
-    const tube = new Mesh(tankBossLauncherTubeGeometry(), material);
+    const tube = attachmentLeaf(new Mesh(tankBossLauncherTubeGeometry(), material));
     tube.name = `BossLauncherTube_${tag}_${side < 0 ? "L" : "R"}`;
     tube.rotation.x = Math.PI / 2;
     tube.position.set(side, 0.52, 0.05);
@@ -260,6 +266,8 @@ function makeSmoke(kind, tag) {
     });
     const puff = new Mesh(smokePuffGeometry(size), material);
     puff.name = `SmokePuff_${kind}_${tag}_${i}`;
+    puff.castShadow = false;
+    puff.receiveShadow = false;
     puff.position.set(Math.sin(i * 2.4) * 0.14, i * 0.16, Math.cos(i * 2.4) * 0.12);
     group.add(puff);
     puffs.push({ mesh: puff, baseX: puff.position.x, phase: i * 0.37 });
@@ -332,14 +340,20 @@ export function createTankModel(kind) {
   const chassis = new Mesh(tankChassisGeometry(), chassisMaterial);
   chassis.name = `Chassis_${tag}`;
   chassis.scale.set(profile.chassis[0], profile.chassis[1], profile.chassis[2]);
+  chassis.castShadow = true;
+  chassis.receiveShadow = true;
   model.add(chassis);
 
   const trackGeometry = tankTrackGeometry();
   const leftTrack = new Mesh(trackGeometry, trackMaterial);
   leftTrack.name = `LeftTrack_${tag}`;
+  leftTrack.castShadow = true;
+  leftTrack.receiveShadow = true;
   leftTrack.position.set(-TRACK_SIDE_X, TRACK_CENTER_Y, 0);
   const rightTrack = new Mesh(trackGeometry, trackMaterial);
   rightTrack.name = `RightTrack_${tag}`;
+  rightTrack.castShadow = true;
+  rightTrack.receiveShadow = true;
   rightTrack.position.set(TRACK_SIDE_X, TRACK_CENTER_Y, 0);
   model.add(leftTrack, rightTrack);
 
@@ -349,6 +363,8 @@ export function createTankModel(kind) {
     for (let i = 0; i < TRACK_PAD_COUNT; i += 1) {
       const pad = new Mesh(trackPadGeometry, trackMaterial);
       pad.name = `TrackPad_${tag}_${side < 0 ? "L" : "R"}_${i}`;
+      pad.castShadow = false;
+      pad.receiveShadow = false;
       model.add(pad);
       trackPads.push({ mesh: pad, side, phase: i / TRACK_PAD_COUNT });
     }
@@ -371,8 +387,12 @@ export function createTankModel(kind) {
   const turretBase = new Mesh(kind === "armor" ? tankArmorTurretGeometry() : tankTurretBaseGeometry(), turretMaterial);
   turretBase.name = `TurretBase_${tag}`;
   turretBase.scale.set(profile.turret[0], profile.turret[1], profile.turret[2]);
+  turretBase.castShadow = true;
+  turretBase.receiveShadow = true;
   const barrel = new Mesh(tankBarrelGeometry(), turretMaterial);
   barrel.name = `Barrel_${tag}`;
+  barrel.castShadow = true;
+  barrel.receiveShadow = true;
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0, BARREL_POSITION_Z);
   turret.add(turretBase, barrel);
