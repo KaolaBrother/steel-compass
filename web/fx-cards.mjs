@@ -54,6 +54,62 @@ export function uv2BoxGeometry(width, height, depth) {
   return geometry;
 }
 
+export function flatRingGeometry(outerRadius, innerRadius, segments = 24) {
+  const key = `fxring:${outerRadius}:${innerRadius}:${segments}`;
+  if (geometries.has(key)) return geometries.get(key);
+  const positions = new Float32Array(segments * 2 * 3);
+  const normals = new Float32Array(segments * 2 * 3);
+  const uvs = new Float32Array(segments * 2 * 2);
+  const uv2s = new Float32Array(segments * 2 * 2);
+  const indices = new Uint16Array(segments * 12);
+  for (let i = 0; i < segments; i += 1) {
+    const angle = (i / segments) * Math.PI * 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const v = i * 6;
+    positions[v] = cos * innerRadius;
+    positions[v + 1] = 0;
+    positions[v + 2] = sin * innerRadius;
+    positions[v + 3] = cos * outerRadius;
+    positions[v + 4] = 0;
+    positions[v + 5] = sin * outerRadius;
+    normals[v] = 0;
+    normals[v + 1] = 1;
+    normals[v + 2] = 0;
+    normals[v + 3] = 0;
+    normals[v + 4] = 1;
+    normals[v + 5] = 0;
+    const u = i * 4;
+    uvs[u] = i / segments;
+    uvs[u + 1] = 0;
+    uvs[u + 2] = i / segments;
+    uvs[u + 3] = 1;
+    const base = i * 2;
+    const next = ((i + 1) % segments) * 2;
+    const k = i * 12;
+    indices[k] = base;
+    indices[k + 1] = base + 1;
+    indices[k + 2] = next + 1;
+    indices[k + 3] = base;
+    indices[k + 4] = next + 1;
+    indices[k + 5] = next;
+    indices[k + 6] = base;
+    indices[k + 7] = next + 1;
+    indices[k + 8] = base + 1;
+    indices[k + 9] = base;
+    indices[k + 10] = next;
+    indices[k + 11] = next + 1;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv2", new BufferAttribute(uv2s, 2));
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  geometries.set(key, geometry);
+  return geometry;
+}
+
 export function flatCardGeometry(width, depth) {
   const key = `fxcard:${width}:${depth}`;
   if (geometries.has(key)) return geometries.get(key);
