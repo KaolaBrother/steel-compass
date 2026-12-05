@@ -480,4 +480,8 @@ body[data-screen]:not([data-screen="playing"]) #special {
     padding: 3px 8px;
     font-size: 13px;
   }
+
+  .hud-bonus {
+    top: 26%;
+  }
 }
