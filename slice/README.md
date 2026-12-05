@@ -154,25 +154,40 @@ same step into `enemy-destroyed` plus an `enemy-explosion` effect that emits
 ## Boss tanks
 
 `ENEMY_VARIANTS.boss` carries the `tank_generator.gd` BOSS meta — speed 2.25,
-health 4, damage 2, fire rate 1.0 — and `BOSS_AI` the `boss_tank.gd` clocks:
-think interval 1.0 s, direction change 4.0 s, aim dot 0.8, steer chance 0.5,
-the shared 0.3 collision-shot chance, a 2.0 s destroy explosion, a 6.0 s
-missile cooldown, a two-shot missile gate and a 1.1 launch altitude (the
-`MissileLaunchPoint` marker height: turret 0.6 + marker 0.5). A boss is a
-regular enemy on every shared path — spawn with `spawnEnemy(slice, {variant:
-"boss", ...})` or `createSlice({enemies: [...]})`; it also carries `shotCount`
-and `missileCooldown`.
+health 4, damage 2, fire rate 1.0 — and `BOSS_AI` the `boss_tank.gd` clocks
+plus the #54 missile profile: think interval 1.0 s, direction change 4.0 s,
+aim dot 0.8, steer chance 0.5, the shared 0.3 collision-shot chance, a 2.0 s
+destroy explosion, an 8.0 s launch-to-launch missile cooldown, a two-shot
+missile gate, a 1.0 s windup, missile speed 7, damage 1, lifetime 4 s, a 0.75 s
+guidance window at 45°/s and a 1.1 launch altitude (the `MissileLaunchPoint`
+marker height: turret 0.6 + marker 0.5). A boss is a regular enemy on every
+shared path — spawn with `spawnEnemy(slice, {variant: "boss", ...})` or
+`createSlice({enemies: [...]})`; it also carries `shotCount` and
+`missileCooldown`.
 
 Each think the boss fires like a regular enemy under its own aim/steer odds;
 every shot (aimed or collision) increments `shotCount`, matching the
 overridden `shoot()`. When `shotCount >= 2` and the missile cooldown has
-cleared, the same think launches a homing missile at the player — damage
-`boss.damage * 2` (4), spawned at the tank centre at altitude 1.1 — resets
-`shotCount` and starts the 6.0 s cooldown, which ticks after movement and
-pauses while frozen. The launch emits `missile-launched` with the boss's id
-and rides the shared flight: climb, homing, target sweep, impact, ground and
-expiry. A missile impact on a still-invincible player explodes without damage
-(`blocked: true`, damage 0), matching `is_invincible` in `take_damage`.
+cleared, the same think opens a windup instead of launching outright:
+`slice.missileWarning` records `{enemy, remaining, duration}` and a single
+`missile-warning-started` event fires. Only one pending warning or flying
+hostile missile exists arena-wide; a think re-checks eligibility once the
+previous missile ends, subject to the firing boss's 8.0 s launch-to-launch
+cooldown, which is armed at launch, ticks after movement and pauses while
+frozen. The windup itself counts active simulation time only — it suspends
+while the firing boss is frozen and cancels (`missile-warning-cancelled`
+with the cause) when the boss dies or the player goes inactive, and no
+windup starts while the player is inactive.
+
+A completed windup launches the missile aimed at the player's current centre
+at tank height from the 1.1 launcher point and emits `missile-launched` with
+the boss's id. The flight rides the shared sweep path in `homing` phase from
+birth: speed 7, damage 1, lifetime 4 s, and for the first 0.75 s it corrects
+toward the target capped at 45°/s, then holds its last heading; losing the
+target loses guidance permanently. Terrain, target, ground and expiry
+handling are the shared rules, so intact steel still intercepts it. A missile
+impact on a still-invincible player explodes without damage (`blocked: true`,
+damage 0), matching `is_invincible` in `take_damage`.
 
 A boss's defeat adds `boss-destroyed` after `enemy-destroyed`, drops one
 bonus box at the exact death position and counts `bossesDestroyed`. The drop

@@ -62,9 +62,15 @@ export const BOSS_AI = Object.freeze({
   steerChance: 0.5,
   collisionShootChance: 0.3,
   explosionLifetime: 2.0,
-  missileFireRate: 6.0,
+  missileFireRate: 8.0,
   missileShotCount: 2,
   missileAltitude: 1.1,
+  missileWindup: 1.0,
+  missileSpeed: 7,
+  missileDamage: 1,
+  missileLifetime: 4,
+  missileGuidanceTime: 0.75,
+  missileTurnDegrees: 45,
 });
 
 export const BONUS_TYPES = Object.freeze([
@@ -197,6 +203,7 @@ export function createSlice(options = {}) {
     activeBonuses: [],
     pendingBursts: [],
     missileStrike: null,
+    missileWarning: null,
     bomberPasses: [],
     bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
     playerSpeed: options.playerSpeed ?? PLAYER_TANK.speed,
@@ -341,11 +348,30 @@ export function launchHomingMissile(slice, options = {}) {
     turnRate: options.turnRate ?? HOMING_MISSILE.turnRate,
     collisionRadius: options.collisionRadius ?? HOMING_MISSILE.collisionRadius,
     explosionRadius: options.explosionRadius ?? HOMING_MISSILE.explosionRadius,
-    phase: "launch",
+    phase: options.phase ?? "launch",
     target,
     source: options.source ?? null,
     targetLost: false,
+    age: 0,
+    guidance: options.guidance
+      ? {
+          turnRate: options.guidance.turnRate ?? (Math.PI / 180) * 45,
+          window: options.guidance.window ?? 0.75,
+        }
+      : null,
   };
+  const heading = options.heading ?? null;
+  if (heading) {
+    const hx = heading.x ?? 0;
+    const hy = heading.y ?? 0;
+    const ha = heading.altitude ?? 0;
+    const length = Math.hypot(hx, hy, ha);
+    if (length > 0) {
+      missile.dx = hx / length;
+      missile.dy = hy / length;
+      missile.dAltitude = ha / length;
+    }
+  }
   slice.missiles.push(missile);
   return missile;
 }
@@ -531,6 +557,7 @@ export function stepSlice(slice, action = {}, dt) {
   if (action.missileStrike) startMissileStrike(slice, events, at);
   if (action.airSupport) callAirSupport(slice, events, at);
   if (slice.wave) stepWave(slice, dt, events, at);
+  if (slice.outcome === null) stepMissileWarning(slice, dt, events, at);
   if (slice.outcome === null) stepEnemies(slice, dt, events, at);
   if (slice.outcome === null) stepShots(slice, dt, events, at);
   if (slice.outcome === null) reapEnemies(slice, events, at);
@@ -1272,8 +1299,14 @@ function thinkEnemy(slice, enemy, events, at) {
       }
     }
   }
-  if (enemy.variant === "boss" && enemy.missileCooldown <= 0 && enemy.shotCount >= BOSS_AI.missileShotCount) {
-    fireBossMissile(slice, enemy, events, at);
+  if (
+    enemy.variant === "boss"
+    && enemy.missileCooldown <= 0
+    && enemy.shotCount >= BOSS_AI.missileShotCount
+    && slice.player.active !== false
+    && bossMissileSlotFree(slice)
+  ) {
+    startBossMissileWarning(slice, enemy, events, at);
   }
 }
 
@@ -1400,15 +1433,76 @@ function fireEnemyShot(slice, enemy, events, at) {
   });
 }
 
-function fireBossMissile(slice, enemy, events, at) {
+function bossMissileSlotFree(slice) {
+  if (slice.missileWarning !== null) return false;
+  return !slice.missiles.some((missile) => (missile.source?.faction ?? null) === "enemy");
+}
+
+function startBossMissileWarning(slice, enemy, events, at) {
+  slice.missileWarning = { enemy, remaining: BOSS_AI.missileWindup, duration: BOSS_AI.missileWindup };
+  events.push({
+    type: "missile-warning-started",
+    at: at(),
+    enemy: enemy.id,
+    x: enemy.x,
+    y: enemy.y,
+    duration: BOSS_AI.missileWindup,
+  });
+}
+
+function cancelBossMissileWarning(slice, events, at, cause) {
+  const warning = slice.missileWarning;
+  if (warning === null) return;
+  slice.missileWarning = null;
+  events.push({
+    type: "missile-warning-cancelled",
+    at: at(),
+    enemy: warning.enemy?.id ?? null,
+    x: warning.enemy?.x ?? null,
+    y: warning.enemy?.y ?? null,
+    cause,
+  });
+}
+
+function stepMissileWarning(slice, dt, events, at) {
+  const warning = slice.missileWarning;
+  if (warning === null) return;
+  const boss = warning.enemy;
+  if (!boss || !boss.alive || !slice.enemies.includes(boss)) {
+    cancelBossMissileWarning(slice, events, at, "boss-destroyed");
+    return;
+  }
+  if (boss.frozen) return;
+  if (slice.player.active === false) {
+    cancelBossMissileWarning(slice, events, at, "player-inactive");
+    return;
+  }
+  warning.remaining -= dt;
+  if (warning.remaining > 0) return;
+  launchBossMissile(slice, boss, events, at);
+}
+
+function launchBossMissile(slice, enemy, events, at) {
+  slice.missileWarning = null;
   enemy.missileCooldown = BOSS_AI.missileFireRate;
   enemy.shotCount = 0;
   const target = slice.player && slice.player.active !== false ? slice.player : null;
+  const aim = target
+    ? { x: target.x - enemy.x, y: target.y - enemy.y }
+    : { x: enemy.direction.x * 10, y: enemy.direction.y * 10 };
   const missile = launchHomingMissile(slice, {
     position: { x: enemy.x, y: enemy.y, altitude: BOSS_AI.missileAltitude },
     target,
-    damage: enemy.damage * 2,
+    damage: BOSS_AI.missileDamage,
+    speed: BOSS_AI.missileSpeed,
+    lifetime: BOSS_AI.missileLifetime,
     source: enemy,
+    phase: "homing",
+    heading: { x: aim.x, y: aim.y, altitude: -BOSS_AI.missileAltitude },
+    guidance: {
+      turnRate: (Math.PI / 180) * BOSS_AI.missileTurnDegrees,
+      window: BOSS_AI.missileGuidanceTime,
+    },
   });
   events.push({
     type: "missile-launched",
@@ -1653,7 +1747,12 @@ function stepHomingMissiles(slice, dt, events, at) {
         missile.targetLost = true;
         events.push({ type: "missile-target-lost", at: at(), id: missile.id, x: sx, y: sy, altitude: sa });
       }
-      if (present) {
+      if (missile.guidance !== null) {
+        missile.age += dt;
+        if (present && !missile.targetLost && missile.age <= missile.guidance.window) {
+          steerMissileToward(missile, targetAim(missile.target), missile.guidance.turnRate * dt);
+        }
+      } else if (present) {
         missile.targetLost = false;
         const aim = targetAim(missile.target);
         const tx = aim.x - sx;
@@ -1806,6 +1905,29 @@ function targetPresent(target) {
 
 function targetAim(target) {
   return { x: target.x, y: target.y, altitude: target.altitude ?? 0 };
+}
+
+function steerMissileToward(missile, aim, maxTurn) {
+  const tx = aim.x - missile.x;
+  const ty = aim.y - missile.y;
+  const ta = aim.altitude - missile.altitude;
+  const distance = Math.hypot(tx, ty, ta);
+  if (distance <= 0) return;
+  const dx = tx / distance;
+  const dy = ty / distance;
+  const da = ta / distance;
+  const dot = missile.dx * dx + missile.dy * dy + missile.dAltitude * da;
+  const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+  if (angle <= 0 || maxTurn <= 0) return;
+  const blend = Math.min(1, maxTurn / angle);
+  const nx = missile.dx + (dx - missile.dx) * blend;
+  const ny = missile.dy + (dy - missile.dy) * blend;
+  const na = missile.dAltitude + (da - missile.dAltitude) * blend;
+  const length = Math.hypot(nx, ny, na);
+  if (length <= 0) return;
+  missile.dx = nx / length;
+  missile.dy = ny / length;
+  missile.dAltitude = na / length;
 }
 
 function damageTarget(target, damage) {

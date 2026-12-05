@@ -143,6 +143,46 @@ function makeMissile() {
   return parts;
 }
 
+function makeMissileWarning() {
+  const root = new Group();
+  const ringMaterial = new MeshStandardMaterial({
+    color: 0xff3020,
+    emissive: 0xff1800,
+    emissiveIntensity: 2.6,
+    transparent: true,
+    opacity: 0.85,
+    roughness: 0.4,
+  });
+  const ring = new Mesh(flatRingGeometry(1, 0.86, 32), ringMaterial);
+  ring.castShadow = false;
+  ring.receiveShadow = false;
+  const markerMaterial = new MeshStandardMaterial({
+    color: 0xff4030,
+    emissive: 0xff2000,
+    emissiveIntensity: 3,
+    transparent: true,
+    opacity: 1,
+    roughness: 0.3,
+  });
+  const marker = new Mesh(cachedGeometry("warning:marker", () => new BoxGeometry(0.4, 0.4, 0.4)), markerMaterial);
+  marker.rotation.y = Math.PI / 4;
+  marker.castShadow = false;
+  marker.receiveShadow = false;
+  root.add(ring, marker);
+  return { root, ring, ringMaterial, marker, markerMaterial };
+}
+
+function poseMissileWarning(visual, warning) {
+  const boss = warning.enemy;
+  visual.root.position.set(boss.x, GROUND_TOP, boss.y);
+  const fraction = Math.max(0, warning.remaining / warning.duration);
+  visual.ring.scale.setScalar(0.45 + fraction * 1.1);
+  const pulse = 1 - Math.abs(1 - (((warning.duration - warning.remaining) * (4 + (1 - fraction) * 8)) % 2));
+  visual.markerMaterial.opacity = 0.35 + pulse * 0.65;
+  visual.ringMaterial.opacity = 0.4 + pulse * 0.45;
+  visual.marker.position.y = 2.3 + (1 - fraction) * 0.35;
+}
+
 function makeBonusSymbol(type, shellMaterial) {
   const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
   const material = cachedMaterial(`bonus:sym:${type}`, () => new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.2, roughness: 0.25 }));
@@ -426,6 +466,7 @@ async function main() {
   const bonusMeshes = new Map();
   const airSupportViews = new Map();
   const fxLeaves = new Map();
+  let missileWarningMesh = null;
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
 
   function aspect() {
@@ -457,6 +498,10 @@ async function main() {
     for (const box of bonusMeshes.values()) removeSubtree(app.scene, box);
     bonusMeshes.clear();
     for (const passView of airSupportViews.values()) passView.dispose();
+    if (missileWarningMesh) {
+      app.scene.remove(missileWarningMesh.root);
+      missileWarningMesh = null;
+    }
     airSupportViews.clear();
     for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
     fxLeaves.clear();
@@ -583,6 +628,15 @@ async function main() {
       missiles: slice.missiles.map(missileSnapshot),
       effects: slice.effects.map(effectSnapshot),
       bonuses: slice.bonuses.map((bonus) => ({ ...bonus })),
+      missileWarning: slice.missileWarning
+        ? {
+            enemy: slice.missileWarning.enemy?.id ?? null,
+            x: slice.missileWarning.enemy?.x ?? null,
+            y: slice.missileWarning.enemy?.y ?? null,
+            remaining: slice.missileWarning.remaining,
+            duration: slice.missileWarning.duration,
+          }
+        : null,
       missileStrike: slice.missileStrike ? { ...slice.missileStrike } : null,
       bomberPasses: slice.bomberPasses.map((entry) => ({ id: entry.id, side: entry.pass.bomber.side })),
       outcome: slice.outcome,
@@ -1078,6 +1132,19 @@ async function main() {
           enemyMeshes.delete(id);
           dirty = true;
         }
+      }
+      const warning = slice.missileWarning;
+      if (warning && warning.enemy) {
+        if (!missileWarningMesh) {
+          missileWarningMesh = makeMissileWarning();
+          app.scene.add(missileWarningMesh.root);
+        }
+        poseMissileWarning(missileWarningMesh, warning);
+        dirty = true;
+      } else if (missileWarningMesh) {
+        app.scene.remove(missileWarningMesh.root);
+        missileWarningMesh = null;
+        dirty = true;
       }
       liveExplosions.clear();
       for (const effect of slice.effects) {
