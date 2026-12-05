@@ -45,6 +45,15 @@ export const ENEMY_VARIANTS = Object.freeze({
   power: Object.freeze({ speed: 4, health: 2, damage: 2, fireRate: 1.2 }),
   armor: Object.freeze({ speed: 2.5, health: 3, damage: 1, fireRate: 1.5 }),
   boss: Object.freeze({ speed: 2.25, health: 4, damage: 2, fireRate: 1.0 }),
+  mortar: Object.freeze({ speed: 2.5, health: 2, damage: 1, fireRate: 1.0 }),
+  rail: Object.freeze({ speed: 3, health: 2, damage: 1, fireRate: 1.0 }),
+  bulwark: Object.freeze({ speed: 2, health: 3, damage: 1, fireRate: 1.0 }),
+});
+
+export const SPECIAL_ATTACKS = Object.freeze({
+  mortar: Object.freeze({ aim: 1.4, recover: 2.0, damage: 1 }),
+  rail: Object.freeze({ aim: 1.2, recover: 2.0, damage: 1, laneHalf: TANK_HALF_EXTENT }),
+  bulwark: Object.freeze({ aim: 1.2, recover: 1.5, damage: 1, glanceDot: -0.5 }),
 });
 
 export const ENEMY_AI = Object.freeze({
@@ -72,6 +81,49 @@ export const BOSS_AI = Object.freeze({
   missileLifetime: 4,
   missileGuidanceTime: 0.75,
   missileTurnDegrees: 45,
+});
+
+export const BOSS_DUEL = Object.freeze({
+  phaseCue: 1.0,
+});
+
+export const DUEL_ATTACKS = Object.freeze({
+  "guard-shot": Object.freeze({ aim: 1.2, shots: Object.freeze([0]), recover: 1.8, lane: true }),
+  "guard-double": Object.freeze({ aim: 1.2, shots: Object.freeze([0, 0.35]), recover: 2.0, lane: true }),
+  "marshal-shot": Object.freeze({ aim: 1.2, shots: Object.freeze([0]), recover: 2.0, lane: true }),
+  rail: Object.freeze({ aim: 1.2, shots: Object.freeze([0]), recover: 2.0, lane: true }),
+  mortar: Object.freeze({ aim: 1.4, recover: 2.0 }),
+  missile: Object.freeze({ recover: 2.0 }),
+  reposition: Object.freeze({ move: 1.0 }),
+  recover: Object.freeze({ recover: 2.0 }),
+});
+
+export const BOSS_DUELS = Object.freeze({
+  guard: Object.freeze({
+    health: 6,
+    thresholds: Object.freeze([3]),
+    phases: Object.freeze([
+      Object.freeze(["guard-shot"]),
+      Object.freeze(["guard-double"]),
+    ]),
+  }),
+  marshal: Object.freeze({
+    health: 9,
+    thresholds: Object.freeze([5]),
+    phases: Object.freeze([
+      Object.freeze(["marshal-shot", "reposition"]),
+      Object.freeze(["marshal-shot", "reposition", "missile", "reposition"]),
+    ]),
+  }),
+  crown: Object.freeze({
+    health: 12,
+    thresholds: Object.freeze([8, 4]),
+    phases: Object.freeze([
+      Object.freeze(["rail"]),
+      Object.freeze(["rail", "mortar"]),
+      Object.freeze(["rail", "mortar", "missile"]),
+    ]),
+  }),
 });
 
 export const BONUS_TYPES = Object.freeze([
@@ -289,7 +341,7 @@ function stageBounds() {
   };
 }
 
-function buildStageState(stage) {
+export function buildStageState(stage) {
   if (!stage || !Array.isArray(stage.cells)) {
     throw new Error("a stage slice needs the shared stage cells");
   }
@@ -396,6 +448,19 @@ export function launchHomingMissile(slice, options = {}) {
   return missile;
 }
 
+export function attachEnemyTakeDamage(enemy) {
+  enemy.takeDamage = (amount) => {
+    if (!enemy.alive) return enemy.health;
+    enemy.health -= amount;
+    if (enemy.health <= 0) {
+      enemy.alive = false;
+      enemy.active = false;
+    }
+    return enemy.health;
+  };
+  return enemy;
+}
+
 export function spawnEnemy(slice, options = {}) {
   if (!slice || !Array.isArray(slice.enemies) || !Array.isArray(slice.effects) || !slice.counters) {
     throw new Error("spawnEnemy requires a slice created by createSlice");
@@ -431,6 +496,7 @@ export function spawnEnemy(slice, options = {}) {
     frozen: false,
     frozenTimer: 0,
     target: null,
+    attack: null,
     alive: true,
     active: true,
     faction: "enemy",
@@ -439,16 +505,20 @@ export function spawnEnemy(slice, options = {}) {
   if (variant === "boss") {
     enemy.shotCount = options.shotCount ?? 0;
     enemy.missileCooldown = options.missileCooldown ?? 0;
-  }
-  enemy.takeDamage = (amount) => {
-    if (!enemy.alive) return enemy.health;
-    enemy.health -= amount;
-    if (enemy.health <= 0) {
-      enemy.alive = false;
-      enemy.active = false;
+    if (options.encounter !== undefined && options.encounter !== null) {
+      const duel = BOSS_DUELS[options.encounter];
+      if (!duel) throw new Error(`unknown boss encounter: ${options.encounter}`);
+      enemy.encounter = options.encounter;
+      enemy.duel = { encounter: options.encounter, phase: 0, pendingPhase: null, cycle: 0 };
+      if (options.health === undefined) {
+        enemy.health = duel.health;
+        enemy.maxHealth = duel.health;
+      }
     }
-    return enemy.health;
-  };
+  } else if (options.encounter !== undefined && options.encounter !== null) {
+    throw new Error(`encounter is only valid on the boss variant: ${variant}`);
+  }
+  attachEnemyTakeDamage(enemy);
   slice.enemies.push(enemy);
   return enemy;
 }
@@ -792,6 +862,26 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
     destroyed = result.destroyed;
   } else {
     const damage = shot.enemyDamage ?? shot.damage;
+    if (tank.variant === "bulwark") {
+      const facing = directionVector(tank.direction);
+      const dot = facing === null ? 0 : shot.dx * facing.x + shot.dy * facing.y;
+      if (dot < SPECIAL_ATTACKS.bulwark.glanceDot && damage <= 1) {
+        events.push({
+          type: "tank-hit",
+          at: at(),
+          x: cx,
+          y: cy,
+          target,
+          faction: tank.faction ?? null,
+          damage: 0,
+          health: tank.health,
+          blocked: true,
+          destroyed: false,
+          glanced: true,
+        });
+        return;
+      }
+    }
     if (typeof tank.takeDamage === "function") {
       tank.takeDamage(damage);
     } else {
@@ -997,6 +1087,14 @@ function stepEnemies(slice, dt, events, at) {
       if (enemy.frozenTimer <= 0) enemy.frozen = false;
       continue;
     }
+    if (enemy.duel) {
+      stepDuelEnemy(slice, enemy, dt, events, at);
+      continue;
+    }
+    if (enemy.attack !== null) {
+      stepSpecialAttack(slice, enemy, dt, events, at);
+      continue;
+    }
     if (enemy.fireCooldown > 0) enemy.fireCooldown -= dt;
     const ai = aiFor(enemy);
     enemy.thinkTime -= dt;
@@ -1004,6 +1102,7 @@ function stepEnemies(slice, dt, events, at) {
       thinkEnemy(slice, enemy, events, at);
       enemy.thinkTime = ai.thinkInterval;
     }
+    if (enemy.attack !== null) continue;
     enemy.directionChangeTime -= dt;
     if (enemy.directionChangeTime <= 0) {
       enemy.direction = randomEnemyDirection(slice);
@@ -1023,6 +1122,17 @@ function reapEnemies(slice, events, at) {
     if (enemy.alive) continue;
     const index = slice.enemies.indexOf(enemy);
     if (index >= 0) slice.enemies.splice(index, 1);
+    if (enemy.attack !== null && enemy.attack.stage === "aim") {
+      events.push({
+        type: "special-windup-cancelled",
+        at: at(),
+        enemy: enemy.id,
+        kind: enemy.attack.kind,
+        x: enemy.x,
+        y: enemy.y,
+        cause: "enemy-destroyed",
+      });
+    }
     slice.counters.enemiesDestroyed += 1;
     if (slice.wave) {
       if (enemy.fromWave && slice.wave.active > 0) slice.wave.active -= 1;
@@ -1055,6 +1165,7 @@ function reapEnemies(slice, events, at) {
         enemy: enemy.id,
         x: enemy.x,
         y: enemy.y,
+        encounter: enemy.encounter ?? null,
         ...(slice.wave ? waveRecord(slice) : {}),
       });
     }
@@ -1405,19 +1516,28 @@ function stepAirSupport(slice, dt, events, at) {
 function thinkEnemy(slice, enemy, events, at) {
   const ai = aiFor(enemy);
   enemy.target = enemyTarget(slice);
+  let toTarget = null;
   if (enemy.target && enemy.fireCooldown <= 0) {
     const dx = enemy.target.x - enemy.x;
     const dy = enemy.target.y - enemy.y;
     const distance = Math.hypot(dx, dy);
-    if (distance > 0) {
-      const toTarget = { x: dx / distance, y: dy / distance };
-      const dot = enemy.direction.x * toTarget.x + enemy.direction.y * toTarget.y;
-      if (dot > ai.aimDot) {
-        fireEnemyShot(slice, enemy, events, at);
-      } else if (enemyRoll(slice) < ai.steerChance) {
-        enemy.direction = toTarget;
-        enemy.directionChangeTime = ai.directionChangeInterval;
-      }
+    if (distance > 0) toTarget = { x: dx / distance, y: dy / distance };
+  }
+  if (SPECIAL_ATTACKS[enemy.variant]) {
+    if (enemy.target && !specialSlotBusy(slice, enemy) && startSpecialAttack(slice, enemy, events, at)) return;
+    if (toTarget && enemyRoll(slice) < ai.steerChance) {
+      enemy.direction = toTarget;
+      enemy.directionChangeTime = ai.directionChangeInterval;
+    }
+    return;
+  }
+  if (toTarget) {
+    const dot = enemy.direction.x * toTarget.x + enemy.direction.y * toTarget.y;
+    if (dot > ai.aimDot) {
+      fireEnemyShot(slice, enemy, events, at);
+    } else if (enemyRoll(slice) < ai.steerChance) {
+      enemy.direction = toTarget;
+      enemy.directionChangeTime = ai.directionChangeInterval;
     }
   }
   if (
@@ -1437,7 +1557,7 @@ function enemyTarget(slice) {
   return null;
 }
 
-function moveEnemy(slice, enemy, dt, events, at) {
+function moveEnemy(slice, enemy, dt, events, at, collisionShot = true) {
   const nx = enemy.x + enemy.direction.x * enemy.speed * dt;
   const ny = enemy.y + enemy.direction.y * enemy.speed * dt;
   const contact = sweepTank(slice, enemy, enemy.x, enemy.y, nx, ny);
@@ -1449,7 +1569,7 @@ function moveEnemy(slice, enemy, dt, events, at) {
   enemy.x += (nx - enemy.x) * contact;
   enemy.y += (ny - enemy.y) * contact;
   enemy.direction = randomEnemyDirection(slice);
-  if (enemyRoll(slice) < aiFor(enemy).collisionShootChance && enemy.fireCooldown <= 0) {
+  if (collisionShot && enemyRoll(slice) < aiFor(enemy).collisionShootChance && enemy.fireCooldown <= 0) {
     fireEnemyShot(slice, enemy, events, at);
   }
 }
@@ -1531,7 +1651,7 @@ function tankBlockers(slice, self) {
   return blockers;
 }
 
-function fireEnemyShot(slice, enemy, events, at) {
+function fireEnemyShot(slice, enemy, events, at, special = null) {
   enemy.fireCooldown = enemy.fireRate;
   slice.counters.enemyShotsFired += 1;
   if (enemy.variant === "boss") enemy.shotCount += 1;
@@ -1542,6 +1662,7 @@ function fireEnemyShot(slice, enemy, events, at) {
     faction: "enemy",
   });
   shot.enemy = enemy.id;
+  if (special !== null) shot.special = special;
   events.push({
     type: "enemy-shot-fired",
     at: at(),
@@ -1551,12 +1672,385 @@ function fireEnemyShot(slice, enemy, events, at) {
     y: shot.y,
     direction: { x: shot.dx, y: shot.dy },
     damage: shot.damage,
+    ...(special !== null ? { special } : {}),
   });
 }
 
+function specialSlotBusy(slice, self) {
+  if (slice.missileWarning !== null) return true;
+  for (const missile of slice.missiles) {
+    if ((missile.source?.faction ?? null) === "enemy") return true;
+  }
+  for (const enemy of slice.enemies) {
+    if (enemy !== self && enemy.alive && enemy.attack !== null && enemy.attack.stage === "aim") {
+      return true;
+    }
+  }
+  return false;
+}
+
+function startSpecialAttack(slice, enemy, events, at) {
+  const spec = SPECIAL_ATTACKS[enemy.variant];
+  const target = enemy.target;
+  const dx = target.x - enemy.x;
+  const dy = target.y - enemy.y;
+  let aim = null;
+  let direction = null;
+  if (enemy.variant === "mortar") {
+    aim = mortarAim(slice, target);
+  } else if (enemy.variant === "rail") {
+    direction = railLaneDirection(dx, dy, spec.laneHalf);
+    if (direction === null) return false;
+  } else {
+    const length = Math.hypot(dx, dy);
+    if (length <= 0) return false;
+    direction = { x: dx / length, y: dy / length };
+  }
+  enemy.attack = {
+    kind: enemy.variant,
+    stage: "aim",
+    remaining: spec.aim,
+    duration: spec.aim,
+    aim,
+    direction,
+  };
+  if (direction !== null) enemy.direction = direction;
+  events.push({
+    type: "special-windup-started",
+    at: at(),
+    enemy: enemy.id,
+    kind: enemy.variant,
+    x: enemy.x,
+    y: enemy.y,
+    aim,
+    direction,
+    duration: spec.aim,
+  });
+  return true;
+}
+
+function mortarAim(slice, target) {
+  if (!slice.stage) return { column: null, row: null, x: target.x, y: target.y };
+  const column = Math.max(0, Math.min(GRID.columns - 1, Math.round((target.x - GRID.origin.x) / GRID.cellSize)));
+  const row = Math.max(0, Math.min(GRID.rows - 1, Math.round((target.y - GRID.origin.y) / GRID.cellSize)));
+  const centre = cellCenter(column, row);
+  return { column, row, x: centre.x, y: centre.y };
+}
+
+function railLaneDirection(dx, dy, laneHalf) {
+  const vertical = dy !== 0 && Math.abs(dx) <= laneHalf ? { perp: Math.abs(dx), direction: { x: 0, y: Math.sign(dy) } } : null;
+  const horizontal = dx !== 0 && Math.abs(dy) <= laneHalf ? { perp: Math.abs(dy), direction: { x: Math.sign(dx), y: 0 } } : null;
+  if (vertical !== null && (horizontal === null || vertical.perp <= horizontal.perp)) return vertical.direction;
+  return horizontal === null ? null : horizontal.direction;
+}
+
+function stepSpecialAttack(slice, enemy, dt, events, at) {
+  const attack = enemy.attack;
+  if (attack.stage === "aim") {
+    if (slice.player.active === false) {
+      cancelSpecialAttack(slice, enemy, events, at, "player-inactive");
+      return;
+    }
+    attack.remaining -= dt;
+    if (attack.remaining > 0) return;
+    resolveSpecialImpact(slice, enemy, attack, events, at);
+    attack.stage = "recover";
+    attack.remaining = SPECIAL_ATTACKS[attack.kind].recover;
+    attack.duration = SPECIAL_ATTACKS[attack.kind].recover;
+    return;
+  }
+  attack.remaining -= dt;
+  if (attack.remaining <= 0) enemy.attack = null;
+}
+
+function cancelSpecialAttack(slice, enemy, events, at, cause) {
+  const attack = enemy.attack;
+  enemy.attack = null;
+  events.push({
+    type: "special-windup-cancelled",
+    at: at(),
+    enemy: enemy.id,
+    kind: attack.kind,
+    x: enemy.x,
+    y: enemy.y,
+    cause,
+  });
+}
+
+function resolveSpecialImpact(slice, enemy, attack, events, at) {
+  if (attack.kind !== "mortar") {
+    enemy.direction = attack.direction;
+    fireEnemyShot(slice, enemy, events, at, attack.kind);
+    return;
+  }
+  const player = slice.player;
+  const half = GRID.cellSize / 2;
+  const inside = player.active !== false
+    && Math.abs(player.x - attack.aim.x) <= half
+    && Math.abs(player.y - attack.aim.y) <= half;
+  let blocked = false;
+  let applied = 0;
+  let health = player.health;
+  let destroyed = false;
+  if (inside) {
+    const result = applyPlayerDamage(slice, SPECIAL_ATTACKS.mortar.damage);
+    blocked = result.blocked;
+    applied = result.applied;
+    health = result.health;
+    destroyed = result.destroyed;
+  }
+  events.push({
+    type: "mortar-impact",
+    at: at(),
+    enemy: enemy.id,
+    column: attack.aim.column,
+    row: attack.aim.row,
+    x: attack.aim.x,
+    y: attack.aim.y,
+    hit: inside,
+    damage: applied,
+    blocked,
+    targetHealth: health,
+  });
+  if (destroyed) resolvePlayerDestroyed(slice, events, at);
+}
+
 function bossMissileSlotFree(slice) {
-  if (slice.missileWarning !== null) return false;
-  return !slice.missiles.some((missile) => (missile.source?.faction ?? null) === "enemy");
+  return !specialSlotBusy(slice, null);
+}
+
+function duelPhaseFor(spec, health) {
+  let phase = 0;
+  for (const threshold of spec.thresholds) {
+    if (health <= threshold) phase += 1;
+  }
+  return phase;
+}
+
+function duelLaneDirection(enemy, player) {
+  const dx = player.x - enemy.x;
+  const dy = player.y - enemy.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return { x: dx >= 0 ? 1 : -1, y: 0 };
+  return { x: 0, y: dy >= 0 ? 1 : -1 };
+}
+
+function duelMissileEligible(slice, enemy) {
+  return enemy.missileCooldown <= 0
+    && slice.player.active !== false
+    && bossMissileSlotFree(slice);
+}
+
+function stepDuelEnemy(slice, enemy, dt, events, at) {
+  if (enemy.fireCooldown > 0) enemy.fireCooldown -= dt;
+  if (enemy.missileCooldown > 0) enemy.missileCooldown -= dt;
+  const duel = enemy.duel;
+  const spec = BOSS_DUELS[duel.encounter];
+  const phase = duelPhaseFor(spec, enemy.health);
+  if (phase > duel.phase) duel.pendingPhase = phase;
+  if (enemy.attack !== null) {
+    stepDuelAttack(slice, enemy, dt, events, at);
+    return;
+  }
+  if (duel.pendingPhase !== null) {
+    enemy.attack = {
+      kind: "phase-cue",
+      stage: "cue",
+      remaining: BOSS_DUEL.phaseCue,
+      duration: BOSS_DUEL.phaseCue,
+      aim: null,
+      direction: null,
+      phase: duel.pendingPhase,
+    };
+    events.push({
+      type: "duel-commitment-started",
+      at: at(),
+      enemy: enemy.id,
+      kind: "phase-cue",
+      x: enemy.x,
+      y: enemy.y,
+      phase: duel.pendingPhase,
+      duration: BOSS_DUEL.phaseCue,
+    });
+    return;
+  }
+  if (slice.player.active === false) return;
+  const attacks = spec.phases[duel.phase];
+  const turn = attacks[duel.cycle % attacks.length];
+  if (turn === "missile") {
+    if (!duelMissileEligible(slice, enemy)) {
+      startDuelRecover(slice, enemy, events, at);
+      return;
+    }
+    enemy.attack = {
+      kind: "missile",
+      stage: "missile",
+      remaining: BOSS_AI.missileWindup,
+      duration: BOSS_AI.missileWindup,
+      aim: null,
+      direction: null,
+    };
+    startBossMissileWarning(slice, enemy, events, at);
+    events.push({
+      type: "duel-commitment-started",
+      at: at(),
+      enemy: enemy.id,
+      kind: "missile",
+      x: enemy.x,
+      y: enemy.y,
+      duration: BOSS_AI.missileWindup,
+    });
+    return;
+  }
+  if (turn === "reposition") {
+    enemy.attack = {
+      kind: "reposition",
+      stage: "move",
+      remaining: DUEL_ATTACKS.reposition.move,
+      duration: DUEL_ATTACKS.reposition.move,
+      aim: null,
+      direction: null,
+    };
+    enemy.direction = randomEnemyDirection(slice);
+    duel.cycle += 1;
+    events.push({
+      type: "duel-commitment-started",
+      at: at(),
+      enemy: enemy.id,
+      kind: "reposition",
+      x: enemy.x,
+      y: enemy.y,
+      direction: { ...enemy.direction },
+      duration: DUEL_ATTACKS.reposition.move,
+    });
+    return;
+  }
+  if (turn === "recover") {
+    startDuelRecover(slice, enemy, events, at);
+    duel.cycle += 1;
+    return;
+  }
+  if (specialSlotBusy(slice, enemy)) return;
+  startDuelWindup(slice, enemy, turn, events, at);
+}
+
+function startDuelRecover(slice, enemy, events, at) {
+  enemy.attack = {
+    kind: "recover",
+    stage: "recover",
+    remaining: DUEL_ATTACKS.recover.recover,
+    duration: DUEL_ATTACKS.recover.recover,
+    aim: null,
+    direction: null,
+  };
+  events.push({
+    type: "duel-commitment-started",
+    at: at(),
+    enemy: enemy.id,
+    kind: "recover",
+    x: enemy.x,
+    y: enemy.y,
+    duration: DUEL_ATTACKS.recover.recover,
+  });
+}
+
+function startDuelWindup(slice, enemy, kind, events, at) {
+  const spec = DUEL_ATTACKS[kind];
+  const attack = {
+    kind,
+    stage: "aim",
+    remaining: spec.aim,
+    duration: spec.aim,
+    aim: kind === "mortar" ? mortarAim(slice, slice.player) : null,
+    direction: spec.lane === true ? duelLaneDirection(enemy, slice.player) : null,
+    lane: spec.lane === true,
+    shots: [...(spec.shots ?? [])],
+  };
+  enemy.attack = attack;
+  if (attack.direction !== null) enemy.direction = attack.direction;
+  enemy.duel.cycle += 1;
+  events.push({
+    type: "special-windup-started",
+    at: at(),
+    enemy: enemy.id,
+    kind,
+    x: enemy.x,
+    y: enemy.y,
+    aim: attack.aim,
+    direction: attack.direction,
+    duration: spec.aim,
+  });
+}
+
+function stepDuelAttack(slice, enemy, dt, events, at) {
+  const attack = enemy.attack;
+  if (attack.stage === "aim") {
+    if (slice.player.active === false) {
+      cancelSpecialAttack(slice, enemy, events, at, "player-inactive");
+      return;
+    }
+    attack.remaining -= dt;
+    if (attack.remaining > 0) return;
+    resolveSpecialImpact(slice, enemy, attack, events, at);
+    attack.shots.shift();
+    if (attack.shots.length > 0) {
+      attack.stage = "volley";
+      attack.remaining = attack.shots[0];
+      attack.duration = attack.shots[0];
+    } else {
+      attack.stage = "recover";
+      attack.remaining = DUEL_ATTACKS[attack.kind].recover;
+      attack.duration = attack.remaining;
+    }
+    return;
+  }
+  if (attack.stage === "volley") {
+    attack.remaining -= dt;
+    if (attack.remaining > 0) return;
+    attack.shots.shift();
+    enemy.direction = attack.direction;
+    fireEnemyShot(slice, enemy, events, at, attack.kind);
+    if (attack.shots.length > 0) {
+      attack.remaining = attack.shots[0];
+      attack.duration = attack.shots[0];
+    } else {
+      attack.stage = "recover";
+      attack.remaining = DUEL_ATTACKS[attack.kind].recover;
+      attack.duration = attack.remaining;
+    }
+    return;
+  }
+  if (attack.stage === "missile") {
+    if (slice.missileWarning !== null) return;
+    const launched = events.some((event) => event.type === "missile-launched" && event.enemy === enemy.id);
+    if (launched) {
+      enemy.duel.cycle += 1;
+      attack.stage = "recover";
+      attack.remaining = DUEL_ATTACKS.missile.recover;
+      attack.duration = attack.remaining;
+      return;
+    }
+    enemy.attack = null;
+    return;
+  }
+  if (attack.stage === "move") {
+    attack.remaining -= dt;
+    moveEnemy(slice, enemy, dt, events, at, false);
+    if (attack.remaining <= 0) enemy.attack = null;
+    return;
+  }
+  if (attack.stage === "cue") {
+    attack.remaining -= dt;
+    if (attack.remaining <= 0) {
+      enemy.attack = null;
+      enemy.duel.phase = enemy.duel.pendingPhase;
+      enemy.duel.pendingPhase = null;
+      enemy.duel.cycle = 0;
+      events.push({ type: "boss-phase-changed", at: at(), enemy: enemy.id, phase: enemy.duel.phase });
+    }
+    return;
+  }
+  attack.remaining -= dt;
+  if (attack.remaining <= 0) enemy.attack = null;
 }
 
 function startBossMissileWarning(slice, enemy, events, at) {

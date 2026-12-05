@@ -93,6 +93,32 @@ inside.
 gesture, follows the playing screen and stage changes, shares the HUD sound mute toggle,
 and pauses while the page is hidden or unload-cached before resuming on return.
 
+## Campaign checkpoints
+
+`checkpoint.mjs` persists one JSON record per run to `localStorage` under the
+versioned key `3dbattlecity:checkpoint:v1` (`{v, tick, state}`). Storage
+acquisition, reads, parse, writes and removal are all guarded, so restricted
+WebKit storage, quota failures and malformed data degrade to "no resumable run"
+without breaking gameplay. `load()` validates the envelope version and delegates
+schema acceptance to the injected `decode` callback (the slice codec), returning
+`{tick, state}` or `null`.
+
+`createCheckpointSaver({capture, decode, storage, events, document, now,
+intervalMs, key, stringify, isHidden})` is driven from the frame loop: callers
+`markDirty(tick)` on advancing steps (a cheap flag — no serialization), and
+`update()` captures, stringifies and writes at most once per `intervalMs`
+(default 2 s) with the latest settled state. `transition(tick)` writes
+immediately at settled action/event boundaries (stage start/clear, pause,
+damage/destruction/respawn, pickup, enemy/boss death); requests for an
+already-saved tick coalesce into one checkpoint. `visibilitychange` to hidden,
+`pagehide` and `beforeunload` flush synchronously without waiting for a later
+frame, and `flush()` covers explicit points such as returning to the menu.
+`clear()` removes the record for terminal or replaced runs and cancels pending
+dirty state so stale work can neither resurrect a deleted run nor overwrite its
+replacement; `dispose()` detaches the page listeners. `snapshot()` exposes
+capture/write counters, the saved tick and the last guarded error for tests and
+QA.
+
 ## Stage selection
 
 The page boots to the campaign menu. Start and the level-select action load
@@ -138,6 +164,50 @@ and every `wall-destroyed` event removes the matching scenery tile through
 `stageScene.removeCell` + `commit`. Entering the menu clears the world like
 the Godot state machine; starting or continuing a run rebuilds the slice
 and the scenery together, restoring every wall.
+
+## Tank preview and silhouettes
+
+`tank-preview.html` renders `web/tank-models.mjs` without the stage, against
+the pinned SDK. `?view=lineup` keeps the original six-kind row, `?view=family`
+shows the ten enemy silhouettes on the same play camera as the game
+(`gameView` at `0, 28.7, 8.7`, fov 50), and `?view=closeup&kind=<kind>` plus
+`?view=damage` behave as before. `face=front` turns the row toward the camera;
+`gray=1` switches the role-based grayscale used for outline comparison (chassis
+0.78, turret 0.5, track 0.16) so base colours cannot carry the class read;
+`hud=0` hides the readout. Long models auto-fit the closeup camera.
+
+`window.__tankPreview` exposes `survey()`, `state()`, `rebuild()`, `advance(kind,
+distance)`, `setDamage(kind, health)`, `setBossHue(offset)`, `setGrayscale(on)`
+and `frame()`. `survey()` reports mesh, material, geometry and shadow-caster
+counts per kind, the world muzzle from `ShootPoint`, yaw/forward and the first
+track pad; `rebuild()` disposes every tank and reports the disposed count and any
+root left attached.
+
+The ten-family comparison at this revision (one mesh is one engine entity; the
+existing boss is the reference):
+
+| Kind | Meshes | Materials | Geometries | Silhouette |
+| --- | --- | --- | --- | --- |
+| basic | 25 | 3 | 5 | shared baseline hull and turret |
+| fast | 26 | 3 | 6 | narrow hull, rear wing |
+| power | 26 | 3 | 6 | wide turret, muzzle collar |
+| armor | 28 | 3 | 7 | side skirts, front plate, box turret |
+| boss (reference) | 28 | 3 | 7 | launcher rack with two tubes |
+| mortar | 31 | 3 | 8 | upright cup with bore, four square stabilizers |
+| rail | 27 | 3 | 6 | long thin barrel with splayed fork |
+| bulwark | 28 | 3 | 7 | broad low front plate, swept side wings, bare rear |
+| guard | 26 | 3 | 5 | wide armor-box hull, twin barrels |
+| marshal | 27 | 3 | 7 | raised single missile rack and tube |
+| crown | 30 | 3 | 7 | low three-lobed turret, shortened central cup |
+
+The family shares the `TANK_GEOMETRIES` cache across all twelve kinds: the six
+additions use seven new geometry objects and reuse the chassis, track, pad,
+turret-base, armor-turret, barrel and boss-rack/tube objects, for nineteen
+geometry objects across the ten silhouettes. Every new attachment is a shadowless
+leaf; all kinds keep the five primary casting leaves and the twenty animated pad
+meshes. Every kind keeps the world muzzle at `(0, 0.6, -2.4)` — the slice's 2.4
+muzzle offset — and the collision footprint stays `TANK_HALF_EXTENT = 0.9`.
+The pin is unchanged and no mesh or SDK file is imported.
 
 ## Verification
 

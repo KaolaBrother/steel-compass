@@ -9,7 +9,22 @@ import {
 import { PICKUPS } from "../slice/encounters.mjs";
 import { createPickupGlyph } from "./pickup-symbols.mjs";
 
-export const TANK_KINDS = Object.freeze(["player", "basic", "fast", "power", "armor", "boss"]);
+export const TANK_CLASSIC_KINDS = Object.freeze(["basic", "fast", "power", "armor"]);
+export const TANK_SPECIALIST_KINDS = Object.freeze(["mortar", "rail", "bulwark"]);
+export const TANK_STAGE_BOSS_KINDS = Object.freeze(["guard", "marshal", "crown"]);
+export const TANK_FAMILY_KINDS = Object.freeze([
+  ...TANK_CLASSIC_KINDS,
+  ...TANK_SPECIALIST_KINDS,
+  ...TANK_STAGE_BOSS_KINDS,
+]);
+
+export const TANK_KINDS = Object.freeze([
+  "player",
+  ...TANK_CLASSIC_KINDS,
+  "boss",
+  ...TANK_SPECIALIST_KINDS,
+  ...TANK_STAGE_BOSS_KINDS,
+]);
 
 export const TANK_KIND_LABELS = Object.freeze({
   player: "PLAYER",
@@ -18,6 +33,12 @@ export const TANK_KIND_LABELS = Object.freeze({
   power: "POWER",
   armor: "ARMOR",
   boss: "BOSS",
+  mortar: "MORTAR",
+  rail: "RAIL",
+  bulwark: "BULWARK",
+  guard: "GUARD",
+  marshal: "MARSHAL",
+  crown: "CROWN",
 });
 
 const KIND_RGB = {
@@ -27,6 +48,12 @@ const KIND_RGB = {
   power: [0.7, 0.0, 0.0],
   armor: [0.7, 0.7, 0.0],
   boss: [0.7, 0.0, 0.7],
+  mortar: [0.85, 0.45, 0.1],
+  rail: [0.22, 0.48, 0.88],
+  bulwark: [0.62, 0.42, 0.2],
+  guard: [0.3, 0.55, 0.62],
+  marshal: [0.52, 0.28, 0.82],
+  crown: [0.82, 0.22, 0.34],
 };
 
 const TRACK_RGB = [0.2, 0.2, 0.2];
@@ -50,6 +77,8 @@ const TRACK_LOOP_STRAIGHT = 2 * TRACK_LOOP_HALF;
 const TRACK_LOOP_ARC = Math.PI * TRACK_LOOP_RADIUS;
 const TRACK_LOOP_LENGTH = 2 * TRACK_LOOP_STRAIGHT + 2 * TRACK_LOOP_ARC;
 const BARREL_POSITION_Z = -0.8;
+const RAIL_BARREL_POSITION_Z = -0.95;
+const MUZZLE_Z = 2.4;
 const RECOIL_TIME = 0.18;
 const RECOIL_DEPTH = 0.28;
 
@@ -60,6 +89,12 @@ const KIND_MODEL_PROFILES = {
   power: { chassis: [0.98, 1.04, 0.96], turret: [1.26, 0.95, 1.12] },
   armor: { chassis: [0.96, 1.1, 0.98], turret: [1, 1, 1] },
   boss: { chassis: [1, 1.08, 1], turret: [1.1, 1, 1.1] },
+  mortar: { chassis: [1, 0.94, 1.06], turret: [0.92, 0.82, 0.92] },
+  rail: { chassis: [0.9, 0.96, 1.02], turret: [0.8, 0.9, 0.82] },
+  bulwark: { chassis: [1.14, 1.1, 1.02], turret: [1.04, 1, 1.02] },
+  guard: { chassis: [1.2, 1.04, 1], turret: [1.22, 0.95, 1.08] },
+  marshal: { chassis: [1, 1.08, 1.02], turret: [0.92, 1, 0.92] },
+  crown: { chassis: [1.06, 1, 1.06], turret: [0.62, 0.58, 0.62] },
 };
 
 function setSubtreeVisible(node, visible) {
@@ -132,6 +167,13 @@ const TANK_GEOMETRIES = {
   armorTurret: null,
   bossLauncherRack: null,
   bossLauncherTube: null,
+  mortarCup: null,
+  mortarBore: null,
+  mortarStabilizer: null,
+  railBarrel: null,
+  railProng: null,
+  bulwarkPlate: null,
+  bulwarkWing: null,
   smoke: new Map(),
 };
 
@@ -195,6 +237,41 @@ function tankBossLauncherTubeGeometry() {
   return TANK_GEOMETRIES.bossLauncherTube;
 }
 
+function tankMortarCupGeometry() {
+  if (!TANK_GEOMETRIES.mortarCup) TANK_GEOMETRIES.mortarCup = new CylinderGeometry(0.38, 0.3, 0.62, 10);
+  return TANK_GEOMETRIES.mortarCup;
+}
+
+function tankMortarBoreGeometry() {
+  if (!TANK_GEOMETRIES.mortarBore) TANK_GEOMETRIES.mortarBore = new CylinderGeometry(0.2, 0.2, 0.1, 10);
+  return TANK_GEOMETRIES.mortarBore;
+}
+
+function tankMortarStabilizerGeometry() {
+  if (!TANK_GEOMETRIES.mortarStabilizer) TANK_GEOMETRIES.mortarStabilizer = new BoxGeometry(0.44, 0.24, 0.44);
+  return TANK_GEOMETRIES.mortarStabilizer;
+}
+
+function tankRailBarrelGeometry() {
+  if (!TANK_GEOMETRIES.railBarrel) TANK_GEOMETRIES.railBarrel = new CylinderGeometry(0.085, 0.085, 2.9, 8);
+  return TANK_GEOMETRIES.railBarrel;
+}
+
+function tankRailProngGeometry() {
+  if (!TANK_GEOMETRIES.railProng) TANK_GEOMETRIES.railProng = new BoxGeometry(0.18, 0.18, 0.95);
+  return TANK_GEOMETRIES.railProng;
+}
+
+function tankBulwarkPlateGeometry() {
+  if (!TANK_GEOMETRIES.bulwarkPlate) TANK_GEOMETRIES.bulwarkPlate = new BoxGeometry(2.3, 0.5, 0.26);
+  return TANK_GEOMETRIES.bulwarkPlate;
+}
+
+function tankBulwarkWingGeometry() {
+  if (!TANK_GEOMETRIES.bulwarkWing) TANK_GEOMETRIES.bulwarkWing = new BoxGeometry(0.72, 0.62, 0.22);
+  return TANK_GEOMETRIES.bulwarkWing;
+}
+
 function attachmentLeaf(mesh) {
   mesh.castShadow = false;
   mesh.receiveShadow = true;
@@ -239,6 +316,84 @@ function addBossLauncher(turret, material, tag) {
     tube.rotation.x = Math.PI / 2;
     tube.position.set(side, 0.52, 0.05);
     turret.add(tube);
+  }
+}
+
+function addMortarCup(turret, cupMaterial, boreMaterial, tag, height, z, scaleY = 1) {
+  const cup = attachmentLeaf(new Mesh(tankMortarCupGeometry(), cupMaterial));
+  cup.name = `MortarCup_${tag}`;
+  cup.scale.y = scaleY;
+  cup.position.set(0, height, z);
+  turret.add(cup);
+  const bore = attachmentLeaf(new Mesh(tankMortarBoreGeometry(), boreMaterial));
+  bore.name = `MortarBore_${tag}`;
+  bore.position.set(0, height + 0.29 * scaleY, z);
+  turret.add(bore);
+}
+
+function addMortarStabilizers(model, material, tag) {
+  for (const [side, end] of [[-1, "L"], [1, "R"]]) {
+    for (const z of [-0.72, 0.72]) {
+      const stabilizer = attachmentLeaf(new Mesh(tankMortarStabilizerGeometry(), material));
+      stabilizer.name = `MortarStabilizer_${tag}_${end}_${z < 0 ? "F" : "B"}`;
+      stabilizer.position.set(side * 1.04, 0.34, z);
+      model.add(stabilizer);
+    }
+  }
+}
+
+function addRailFork(turret, material, tag) {
+  for (const side of [-1, 1]) {
+    const prong = attachmentLeaf(new Mesh(tankRailProngGeometry(), material));
+    prong.name = `RailProng_${tag}_${side < 0 ? "L" : "R"}`;
+    prong.position.set(side * 0.24, 0, -2.62);
+    prong.rotation.y = side * 0.38;
+    turret.add(prong);
+  }
+}
+
+function addBulwarkArmor(model, material, tag) {
+  const plate = attachmentLeaf(new Mesh(tankBulwarkPlateGeometry(), material));
+  plate.name = `BulwarkPlate_${tag}`;
+  plate.position.set(0, 0.14, -1.04);
+  model.add(plate);
+  for (const side of [-1, 1]) {
+    const wing = attachmentLeaf(new Mesh(tankBulwarkWingGeometry(), material));
+    wing.name = `BulwarkWing_${tag}_${side < 0 ? "L" : "R"}`;
+    wing.position.set(side * 1.0, 0.3, -0.5);
+    wing.rotation.y = side * 0.55;
+    model.add(wing);
+  }
+}
+
+function addGuardSecondBarrel(turret, material, tag) {
+  const second = attachmentLeaf(new Mesh(tankBarrelGeometry(), material));
+  second.name = `TwinBarrel_${tag}`;
+  second.rotation.x = Math.PI / 2;
+  second.position.set(0.32, 0, BARREL_POSITION_Z);
+  turret.add(second);
+}
+
+function addMarshalRack(turret, rackMaterial, tubeMaterial, tag) {
+  const rack = attachmentLeaf(new Mesh(tankBossLauncherRackGeometry(), rackMaterial));
+  rack.name = `MarshalRack_${tag}`;
+  rack.position.set(0, 0.38, 0.26);
+  turret.add(rack);
+  const tube = attachmentLeaf(new Mesh(tankBossLauncherTubeGeometry(), tubeMaterial));
+  tube.name = `MarshalTube_${tag}`;
+  tube.rotation.x = Math.PI / 2;
+  tube.position.set(0, 0.64, 0.2);
+  turret.add(tube);
+}
+
+function addCrownLobes(turret, material, tag) {
+  for (let index = 0; index < 3; index += 1) {
+    const angle = (Math.PI * 2 * index) / 3;
+    const lobe = attachmentLeaf(new Mesh(tankTurretBaseGeometry(), material));
+    lobe.name = `CrownLobe_${tag}_${index}`;
+    lobe.scale.setScalar(0.46);
+    lobe.position.set(Math.cos(angle) * 0.42, 0, Math.sin(angle) * 0.42);
+    turret.add(lobe);
   }
 }
 
@@ -413,22 +568,41 @@ export function createTankModel(kind) {
   turret.position.set(0, 0.6, 0);
   model.add(turret);
 
-  const turretBase = new Mesh(kind === "armor" ? tankArmorTurretGeometry() : tankTurretBaseGeometry(), turretMaterial);
+  const turretBase = new Mesh(
+    kind === "armor" || kind === "guard" ? tankArmorTurretGeometry() : tankTurretBaseGeometry(),
+    turretMaterial,
+  );
   turretBase.name = `TurretBase_${tag}`;
   turretBase.scale.set(profile.turret[0], profile.turret[1], profile.turret[2]);
   turretBase.castShadow = true;
   turretBase.receiveShadow = true;
-  const barrel = new Mesh(tankBarrelGeometry(), turretMaterial);
+  const barrelHomeZ = kind === "rail" ? RAIL_BARREL_POSITION_Z : BARREL_POSITION_Z;
+  const barrel = new Mesh(kind === "rail" ? tankRailBarrelGeometry() : tankBarrelGeometry(), turretMaterial);
   barrel.name = `Barrel_${tag}`;
   barrel.castShadow = true;
   barrel.receiveShadow = true;
   barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0, BARREL_POSITION_Z);
+  barrel.position.set(0, 0, barrelHomeZ);
   turret.add(turretBase, barrel);
   if (kind === "fast") addFastRearWing(model, chassisMaterial, tag);
   if (kind === "power") addPowerMuzzle(barrel, trackMaterial, tag);
   if (kind === "armor") addArmorPlates(model, turretMaterial, tag);
   if (isBoss) addBossLauncher(turret, trackMaterial, tag);
+  if (kind === "mortar") {
+    addMortarCup(turret, turretMaterial, trackMaterial, tag, 0.5, 0.3);
+    addMortarStabilizers(model, trackMaterial, tag);
+  }
+  if (kind === "rail") addRailFork(turret, chassisMaterial, tag);
+  if (kind === "bulwark") addBulwarkArmor(model, turretMaterial, tag);
+  if (kind === "guard") {
+    barrel.position.x = -0.32;
+    addGuardSecondBarrel(turret, turretMaterial, tag);
+  }
+  if (kind === "marshal") addMarshalRack(turret, trackMaterial, turretMaterial, tag);
+  if (kind === "crown") {
+    addCrownLobes(turret, turretMaterial, tag);
+    addMortarCup(turret, turretMaterial, trackMaterial, tag, 0.28, 0, 0.55);
+  }
 
   const bandMaterial = new MeshStandardMaterial({
     color: 0xfff3c4,
@@ -471,7 +645,7 @@ export function createTankModel(kind) {
 
   const shootPoint = new Group();
   shootPoint.name = `ShootPoint_${tag}`;
-  shootPoint.position.set(0, -1.6, 0);
+  shootPoint.position.set(-barrel.position.x, -(MUZZLE_Z + barrelHomeZ), 0);
   barrel.add(shootPoint);
 
   let missileLaunchPoint = null;
@@ -708,7 +882,7 @@ export function createTankModel(kind) {
     if (recoilClock > 0) {
       recoilClock = Math.max(0, recoilClock - dt);
       const t = 1 - recoilClock / RECOIL_TIME;
-      barrel.position.z = BARREL_POSITION_Z + RECOIL_DEPTH * Math.sin(Math.PI * t);
+      barrel.position.z = barrelHomeZ + RECOIL_DEPTH * Math.sin(Math.PI * t);
       changed = true;
     }
     if (carrierType !== null) {

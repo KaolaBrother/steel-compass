@@ -12,7 +12,7 @@ import {
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createCampaign } from "/slice/campaign.mjs";
-import { BONUS_VISUALS, createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
+import { BOUNDARY_INNER_FACE, BONUS_VISUALS, createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { createTankModel, facingYaw } from "./tank-models.mjs";
@@ -192,6 +192,82 @@ function poseMissileWarning(visual, warning) {
   visual.markerMaterial.opacity = 0.35 + pulse * 0.65;
   visual.ringMaterial.opacity = 0.4 + pulse * 0.45;
   visual.marker.position.y = 2.3 + (1 - fraction) * 0.35;
+}
+
+function makeSpecialWarning() {
+  const root = new Group();
+  const ringMaterial = new MeshStandardMaterial({
+    color: 0xffa030,
+    emissive: 0xff7800,
+    emissiveIntensity: 2.4,
+    transparent: true,
+    opacity: 0.85,
+    roughness: 0.4,
+  });
+  const ring = new Mesh(flatRingGeometry(1, 0.86, 32), ringMaterial);
+  ring.castShadow = false;
+  ring.receiveShadow = false;
+  const laneMaterial = new MeshStandardMaterial({
+    color: 0x50c0ff,
+    emissive: 0x1890ff,
+    emissiveIntensity: 2.6,
+    transparent: true,
+    opacity: 0.75,
+    roughness: 0.4,
+  });
+  const lane = new Mesh(cachedGeometry("special:lane", () => new BoxGeometry(0.5, 0.06, 1)), laneMaterial);
+  lane.castShadow = false;
+  lane.receiveShadow = false;
+  const markerMaterial = new MeshStandardMaterial({
+    color: 0xff4030,
+    emissive: 0xff2000,
+    emissiveIntensity: 3,
+    transparent: true,
+    opacity: 1,
+    roughness: 0.3,
+  });
+  const marker = new Mesh(cachedGeometry("warning:marker", () => new BoxGeometry(0.4, 0.4, 0.4)), markerMaterial);
+  marker.rotation.y = Math.PI / 4;
+  marker.castShadow = false;
+  marker.receiveShadow = false;
+  root.add(ring, lane, marker);
+  return { root, ring, ringMaterial, lane, laneMaterial, marker, markerMaterial };
+}
+
+function railLaneLength(enemy, direction) {
+  const face = BOUNDARY_INNER_FACE;
+  let best = Infinity;
+  if (direction.x > 0) best = Math.min(best, (face - enemy.x) / direction.x);
+  else if (direction.x < 0) best = Math.min(best, (-face - enemy.x) / direction.x);
+  if (direction.y > 0) best = Math.min(best, (face - enemy.y) / direction.y);
+  else if (direction.y < 0) best = Math.min(best, (-face - enemy.y) / direction.y);
+  return Math.max(0.5, best - 1.0);
+}
+
+function poseSpecialWarning(visual, enemy, attack) {
+  const fraction = Math.max(0, attack.remaining / attack.duration);
+  const pulse = 1 - Math.abs(1 - (((attack.duration - attack.remaining) * (4 + (1 - fraction) * 8)) % 2));
+  visual.ringMaterial.opacity = 0.4 + pulse * 0.45;
+  visual.laneMaterial.opacity = 0.35 + pulse * 0.45;
+  visual.markerMaterial.opacity = 0.35 + pulse * 0.65;
+  visual.ring.visible = attack.kind === "mortar";
+  visual.lane.visible = attack.kind === "rail" || attack.lane === true;
+  if (attack.kind === "mortar" && attack.aim) {
+    visual.root.position.set(attack.aim.x, GROUND_TOP, attack.aim.y);
+    visual.root.rotation.y = 0;
+    visual.ring.scale.setScalar(0.5 + (1 - fraction) * 0.5);
+    visual.marker.position.set(0, 1.6 + (1 - fraction) * 0.5, 0);
+    return;
+  }
+  visual.root.position.set(enemy.x, GROUND_TOP, enemy.y);
+  const facing = attack.direction ?? enemy.direction;
+  visual.root.rotation.y = facingYaw(facing.x, facing.y);
+  visual.marker.position.set(0, 1.9 + (1 - fraction) * 0.45, 0);
+  if (visual.lane.visible && attack.direction) {
+    const length = railLaneLength(enemy, attack.direction);
+    visual.lane.scale.z = length;
+    visual.lane.position.set(0, 0.08, -(1.0 + length / 2));
+  }
 }
 
 function makeBonusBox(type, id) {
@@ -395,6 +471,19 @@ function enemySnapshot(enemy) {
     alive: enemy.alive,
     shotCount: enemy.shotCount,
     missileCooldown: enemy.missileCooldown,
+    encounter: enemy.encounter ?? null,
+    phase: enemy.duel?.phase ?? null,
+    attack: enemy.attack
+      ? {
+          kind: enemy.attack.kind,
+          stage: enemy.attack.stage,
+          remaining: enemy.attack.remaining,
+          duration: enemy.attack.duration,
+          aim: enemy.attack.aim ? { ...enemy.attack.aim } : null,
+          direction: enemy.attack.direction ? { ...enemy.attack.direction } : null,
+          lane: enemy.attack.lane === true,
+        }
+      : null,
   };
 }
 
@@ -452,6 +541,7 @@ async function main() {
   const fxLeaves = new Map();
   let missileWarningMesh = null;
   let wardPip = null;
+  let specialWarningMesh = null;
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
 
   function aspect() {
@@ -489,6 +579,10 @@ async function main() {
     if (missileWarningMesh) {
       app.scene.remove(missileWarningMesh.root);
       missileWarningMesh = null;
+    }
+    if (specialWarningMesh) {
+      app.scene.remove(specialWarningMesh.root);
+      specialWarningMesh = null;
     }
     airSupportViews.clear();
     for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
@@ -1204,6 +1298,19 @@ async function main() {
       } else if (missileWarningMesh) {
         app.scene.remove(missileWarningMesh.root);
         missileWarningMesh = null;
+        dirty = true;
+      }
+      const attacker = slice.enemies.find((enemy) => enemy.attack && enemy.attack.stage === "aim");
+      if (attacker) {
+        if (!specialWarningMesh) {
+          specialWarningMesh = makeSpecialWarning();
+          app.scene.add(specialWarningMesh.root);
+        }
+        poseSpecialWarning(specialWarningMesh, attacker, attacker.attack);
+        dirty = true;
+      } else if (specialWarningMesh) {
+        app.scene.remove(specialWarningMesh.root);
+        specialWarningMesh = null;
         dirty = true;
       }
       liveExplosions.clear();

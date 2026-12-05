@@ -41,6 +41,7 @@ export const GODOT_FALLBACK_BOUNDS = Object.freeze({
 
 const EPSILON = 1e-9;
 const customRngs = new WeakMap();
+const seededRngStates = new WeakMap();
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -60,12 +61,31 @@ function stepMulberry32(state) {
 }
 
 export function createSeededRng(seed) {
-  let state = (seed >>> 0);
-  return () => {
-    const out = stepMulberry32(state);
-    state = out.state;
+  const box = { state: seed >>> 0 };
+  const rng = () => {
+    const out = stepMulberry32(box.state);
+    box.state = out.state;
     return out.value;
   };
+  seededRngStates.set(rng, box);
+  return rng;
+}
+
+export function getSeededRngState(rng) {
+  const box = seededRngStates.get(rng);
+  return box ? box.state : null;
+}
+
+export function getBomberPassRng(pass) {
+  return customRngs.get(pass) ?? null;
+}
+
+export function bindBomberPassRng(pass, rng) {
+  if (typeof rng === "function") {
+    customRngs.set(pass, rng);
+  } else {
+    customRngs.delete(pass);
+  }
 }
 
 function drawUnit(pass, overrideRng) {

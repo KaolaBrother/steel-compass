@@ -5,6 +5,7 @@ import {
   BOSS_AI,
   ENEMY_AI,
   ENEMY_VARIANTS,
+  SPECIAL_ATTACKS,
   TANK_HALF_EXTENT,
   WALL_HALF_EXTENT,
   createSlice,
@@ -18,6 +19,7 @@ import { PICKUPS } from "./encounters.mjs";
 const LEVEL1 = STAGES[0];
 const EPS = 1e-6;
 const FRAMES = [1 / 30, 1 / 60];
+const ORDINARY_VARIANTS = Object.keys(ENEMY_VARIANTS).filter((variant) => !SPECIAL_ATTACKS[variant]);
 
 function cell(column, row) {
   return cellCenter(column, row);
@@ -52,7 +54,8 @@ test("variant constants match the Godot meta table", () => {
 
 test("an enemy drives at its variant speed along the forced direction", () => {
   for (const dt of FRAMES) {
-    for (const [variant, props] of Object.entries(ENEMY_VARIANTS)) {
+    for (const variant of ORDINARY_VARIANTS) {
+      const props = ENEMY_VARIANTS[variant];
       const start = cell(2, 0);
       const slice = enemySlice(
         { variant, x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
@@ -127,7 +130,7 @@ test("the boundary ring pins a moving enemy at the inner face", () => {
 
 test("aimed fire is think-bound with per-variant bullet damage", () => {
   for (const dt of FRAMES) {
-    for (const variant of Object.keys(ENEMY_VARIANTS)) {
+    for (const variant of ORDINARY_VARIANTS) {
       const start = cell(0, 0);
       const slice = enemySlice(
         { variant, x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
@@ -222,7 +225,8 @@ test("enemy bullets damage walls by the variant damage value", () => {
 
 test("enemy bullets hit the player with the variant damage value", () => {
   for (const dt of FRAMES) {
-    for (const [variant, props] of Object.entries(ENEMY_VARIANTS)) {
+    for (const variant of ORDINARY_VARIANTS) {
+      const props = ENEMY_VARIANTS[variant];
       const start = cell(0, 0);
       const slice = enemySlice(
         { variant, x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },

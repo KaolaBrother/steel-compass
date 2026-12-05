@@ -151,6 +151,60 @@ same step into `enemy-destroyed` plus an `enemy-explosion` effect that emits
 `enemy-cleanup` after 2.0 s. `counters` gains `enemiesSpawned`,
 `enemyShotsFired` and `enemiesDestroyed`.
 
+## Specialist enemies
+
+`SPECIAL_ATTACKS` names three opt-in variants — `mortar`, `rail` and
+`bulwark` — registered in `ENEMY_VARIANTS` beside the ordinary four. They
+spawn only by explicit ID (`spawnEnemy(slice, {variant: "mortar", ...})` or a
+`createSlice({enemies: [...]})` spec): the wave variant draw stays limited to
+the four regulars plus the boss chance, so they never appear until a roster
+activates them. Each replaces the aimed-shot think with a telegraphed
+pattern; on `slice.enemies` it rides the same spawn, move, freeze, sweep and
+reap paths as any enemy.
+
+An in-flight pattern lives on the enemy as serializable state:
+`enemy.attack = { kind, stage, remaining, duration, aim, direction }` —
+`stage` is `"aim"` (the visible windup) then `"recover"` (the committed
+cooldown), `aim` holds the mortar's captured tile `{column, row, x, y}` (a
+point `{x, y}` off-stage) and `direction` the rail lane or bulwark facing
+locked at decision time. While `attack` is set the enemy stops moving,
+thinking and turning; the freeze gate suspends the clock like any enemy
+clock, and reaping a dead owner emits `special-windup-cancelled` with cause
+`"enemy-destroyed"`. Losing the player mid-windup cancels with
+`"player-inactive"`; a live target is required to start one.
+
+Only one hostile special pattern exists arena-wide at a time: a pending
+boss `missileWarning`, a flying enemy-faction missile or one `"aim"`-stage
+attack occupies the shared slot. Specialists decide in `slice.enemies` order
+at their think tick and simply do not start while the slot is taken — a
+deferred attack is never queued, so the aim it finally captures reflects the
+live state at its own start, not the moment it first wanted to fire.
+
+- `mortar` (2 HP): marks the player's current tile for 1.4 s
+  (`special-windup-started` with the captured `aim`), then the arc lands one
+  `mortar-impact` on that tile for 1 player damage — the mark never follows
+  the player, the arc clears cover, the lob can only hurt the player (never
+  walls or the eagle), and a sidestep off the marked tile dodges it. The
+  event reports `hit`, `damage`, `blocked` and `targetHealth`; a lethal lob
+  runs the same `resolvePlayerDestroyed` books as a shot death. Recover
+  2.0 s.
+- `rail` (2 HP): requires the player inside a cardinal lane (perpendicular
+  offset within `laneHalf` = the tank half-extent); it locks the nearer lane
+  and holds the guide for 1.2 s, then fires one straight ordinary shell
+  along the locked direction (`enemy-shot-fired` with `special: "rail"`) at
+  the shared shell speed — walls, boundary and cover rules apply, so
+  crossing the line or standing behind brick dodges it. A player outside
+  every lane is never acquired. Recover 2.0 s.
+- `bulwark` (3 HP): locks its facing onto the player for 1.2 s, fires a
+  normal straight shot (`special: "bulwark"`) and stays committed for 1.5 s
+  after — it only reorients outside the commitment, so a player can circle
+  it freely. Its front plate glances ordinary rounds (`tank-hit` with
+  `blocked: true`, `glanced: true`, `damage: 0`) when the shot direction
+  opposes the facing by more than `glanceDot` (-0.5); flanks and the rear
+  take normal damage, and rounds with `damage > 1` deal their marked damage
+  straight through. Blast damage (missiles, bomber blasts) rides the
+  existing `takeDamage` path and ignores the plate.
+
 ## Boss tanks
 
 `ENEMY_VARIANTS.boss` carries the `tank_generator.gd` BOSS meta — speed 2.25,
@@ -207,6 +261,61 @@ material, glow light and animation constants, and `BONUS_VISUALS` gives each
 type its symbol name and color (gold/blue/red/cyan/green/purple plus the
 amber `stacked-shells` and teal `battlement` icons), matching
 `_get_bonus_color`.
+
+### Boss duels
+
+`BOSS_DUELS` names the three encounter-ID'd bosses from
+[`encounters.mjs`](encounters.mjs) — `guard` (Bridge Guard, 6 HP, roster
+final at stage 4), `marshal` (Missile Marshal, 9 HP, stage 7) and `crown`
+(Citadel Crown, 12 HP, stage 10). Spawning
+`spawnEnemy(slice, {variant: "boss", encounter: "guard"})` — or the matching
+`createSlice({enemies: [...]})` spec — validates the ID, attaches
+`enemy.encounter` and `enemy.duel = {encounter, phase, pendingPhase, cycle}`,
+and defaults `health`/`maxHealth` to the duel's authored HP unless
+`options.health` overrides it. Any other variant rejects `encounter`. A duel
+boss keeps every shared path — vulnerability to ordinary fire in every stage,
+reap, score, bonus drop — and adds the encounter to `boss-destroyed`; its
+`duel` state and in-flight `attack` serialize through the campaign snapshot.
+
+A duel replaces the think/gunfire loop with a commitment cycle: each tick the
+boss is not in a commitment, `duel.cycle` picks the next turn from
+`spec.phases[duel.phase]`, starts it and emits `duel-commitment-started` (or
+`special-windup-started` for the warned kinds). While `enemy.attack` is set
+the boss holds position and facing — it rotates only to lock a lane at aim
+time and moves only inside a `reposition` commitment — and no default random
+gunfire or collision shot can fire. A boss under a duel never thinks, so it
+never opens the regular missile think; its `missile` turns replay the same
+windup/cooldown/warning-slot/flight rules directly. Losing the player
+mid-`"aim"` cancels the windup with `player-inactive`; an in-flight missile
+warning cancels the same way, and the missile turn simply retries on its next
+cycle. While the player is inactive no new turn is selected.
+
+HP thresholds are one-way and queued: crossing a threshold during a
+commitment records `duel.pendingPhase`; when the commitment ends the boss
+spends a `BOSS_DUEL.phaseCue` (1.0 s) `"phase-cue"` commitment — firing
+nothing — then emits `boss-phase-changed`, adopts the phase and resets the
+cycle. Damage that skips thresholds lands on the latest phase with a single
+cue; a kill during the cue still runs the single-destroy path with no phase
+change.
+
+- `guard` — `guard-shot`: marks the player's dominant cardinal lane for
+  1.2 s (`lane: true` + the locked `direction`), then fires one straight
+  shell (`special: "guard-shot"`); recover 1.8 s. At 3 HP `guard-double`
+  adds a second shell down the same locked lane 0.35 s later, then recovers
+  2.0 s.
+- `marshal` — `marshal-shot` is the same 1.2 s warned shell (2 damage) with
+  a 2.0 s recovery, alternated with 1.0 s `reposition` moves. At 5 HP the
+  cycle becomes shot → reposition → `missile` → reposition: the missile turn
+  reuses the #54 windup (1.0 s `missile-warning-started`), the 8.0 s
+  launch-to-launch cooldown and the arena warning slot, and counts as
+  eligible only when the cooldown has cleared, the player is active and the
+  slot is free — an ineligible turn spends a 2.0 s `recover` commitment and
+  retries next cycle; a launched missile still recovers 2.0 s.
+- `crown` — `rail` is a locked cardinal lane windup (1.2 s) firing the rail
+  shell (2 damage) then a 2.0 s recovery. At 8 HP it alternates rail with
+  `mortar` (the specialist 1.4 s marked tile, 1 damage). At 4 HP the cycle is
+  rail → mortar → missile, each followed by its 2.0 s opening; warning
+  durations never shorten.
 
 ## Wave and outcome
 
@@ -412,6 +521,18 @@ game-over panel), `game-over` picks its message from `cause`
 destroyed and the static `用时: 01:45` the Godot scene never updates.
 `campaign.state` is replaced only when one of those values changes, so a
 renderer can diff by identity.
+
+### Snapshots
+
+`captureCampaignSnapshot(campaign)` (also `campaign.capture()`) returns a
+detached, JSON-serializable v1 snapshot (`SNAPSHOT_VERSION = 1`) for `playing`,
+`paused` and non-final `level-complete` checkpoints. `restoreCampaignSnapshot(snapshot, options)`
+(and in-place `campaign.restore(snapshot)`) validates version, shape, stage
+layout, cell keys, numeric domains and entity links before rebuilding the live
+stage wall `Map`, entity damage handlers, missile/shot links, seeded RNG state
+and shared bomber-pass RNG bindings. Rejected restores throw `SnapshotError`
+without mutating the current campaign. Opaque custom test RNGs continue working
+for normal stepping and throw `SnapshotError("unsupported-rng")` on capture.
 
 ## Fixtures
 
