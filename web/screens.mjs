@@ -112,9 +112,10 @@ export function createScreens(root, options = {}) {
   const hudStats = document.createElement("div");
   hudStats.className = "hud-stats";
   hudBar.append(hudStats);
-  makeField(hudStats, "hud-score", "div", "hud-stat");
-  makeField(hudStats, "hud-lives", "div", "hud-stat");
-  makeField(hudStats, "hud-enemies", "div", "hud-stat");
+  makeField(hudStats, "hud-lives", "div", "hud-stat hud-stat-lives");
+  makeField(hudStats, "hud-stage", "div", "hud-stat hud-stat-stage");
+  makeField(hudStats, "hud-score", "div", "hud-stat hud-stat-score");
+  makeField(hudStats, "hud-enemies", "div", "hud-stat hud-stat-enemies");
   const hudActions = document.createElement("div");
   hudActions.className = "hud-actions";
   hudBar.append(hudActions);
@@ -197,6 +198,7 @@ export function createScreens(root, options = {}) {
     for (const key of PANEL_KEYS) {
       panels.get(key).hidden = !view.panels[key];
     }
+    hudBar.classList.toggle("hud-danger", view.danger === true);
     for (const [id, text] of Object.entries(view.fields)) {
       const element = fields.get(id);
       if (!element) {

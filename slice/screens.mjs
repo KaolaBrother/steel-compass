@@ -45,6 +45,7 @@ export const LABELS = Object.freeze({
   score: "分数",
   lives: "生命",
   enemies: "剩余敌方坦克",
+  stage: "关卡",
   finalScore: "最终分数",
   statScore: "得分",
   tanksDestroyed: "摧毁坦克",
@@ -80,6 +81,8 @@ export const LEVELS = Object.freeze(
 );
 
 export const DEFAULT_TIME_SECONDS = 105;
+
+export const HUD_DANGER_LIVES = 5;
 
 export function formatDuration(seconds) {
   const total = Number.isFinite(seconds) ? Math.max(0, Math.trunc(seconds)) : 0;
@@ -166,8 +169,9 @@ export function screenView(state) {
     "menu-quit": LABELS.quit,
     "level-select-title": LABELS.levelSelect,
     "level-select-back": LABELS.back,
-    "hud-score": field(LABELS.score, current.score),
     "hud-lives": field(LABELS.lives, current.lives),
+    "hud-stage": field(LABELS.stage, stageLabel(current.level)),
+    "hud-score": field(LABELS.score, current.score),
     "hud-enemies": field(LABELS.enemies, current.enemies),
     "hud-pause": LABELS.pause,
     "hud-bonus": current.bonus ?? "",
@@ -193,10 +197,12 @@ export function screenView(state) {
   for (const option of LEVELS) {
     fields[`level-${option.level}`] = option.label;
   }
+  const respawning = current.countdown?.label === LABELS.respawning;
   return {
     screen,
     level: current.level,
     levelLabel: stageLabel(current.level),
+    danger: respawning || current.lives <= HUD_DANGER_LIVES,
     panels,
     fields,
   };

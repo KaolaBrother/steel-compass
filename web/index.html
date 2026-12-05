@@ -11,8 +11,9 @@
   #hud .ok { color: #8fd18f; }
   #hud .err { color: #e08080; }
   #pad { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #pad button, #fire, #special button { touch-action: none; user-select: none; -webkit-user-select: none; border: 1px solid #2c3a47; border-radius: 8px; background: rgba(10, 14, 18, 0.72); color: #d7dee6; font: 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  #pad button:active, #fire:active, #special button:active { background: rgba(60, 90, 120, 0.85); }
+  #pad button, #fire, #special button { touch-action: none; user-select: none; -webkit-user-select: none; border: 1px solid rgba(44, 58, 71, 0.55); border-radius: 8px; background: rgba(10, 14, 18, 0.34); color: #d7dee6; font: 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #pad button.pressed, #pad button:active, #fire.pressed, #fire:active, #special button.pressed, #special button:active { border-color: #ffc845; background: rgba(255, 200, 69, 0.28); color: #ffe9ad; }
+  #pad button:focus-visible, #fire:focus-visible, #special button:focus-visible { outline: 2px solid #ffc845; outline-offset: 2px; }
   #pad [data-dir="up"] { grid-column: 2; grid-row: 1; }
   #pad [data-dir="left"] { grid-column: 1; grid-row: 2; }
   #pad [data-dir="right"] { grid-column: 3; grid-row: 2; }

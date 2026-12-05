@@ -168,6 +168,8 @@ function makeSmoke(kind, tag) {
     });
     const puff = new Mesh(smokePuffGeometry(size), material);
     puff.name = `SmokePuff_${kind}_${tag}_${i}`;
+    puff.castShadow = false;
+    puff.receiveShadow = false;
     puff.position.set(Math.sin(i * 2.4) * 0.14, i * 0.16, Math.cos(i * 2.4) * 0.12);
     group.add(puff);
     puffs.push({ mesh: puff, baseX: puff.position.x, phase: i * 0.37 });
@@ -238,14 +240,20 @@ export function createTankModel(kind) {
 
   const chassis = new Mesh(tankChassisGeometry(), chassisMaterial);
   chassis.name = `Chassis_${tag}`;
+  chassis.castShadow = true;
+  chassis.receiveShadow = true;
   model.add(chassis);
 
   const trackGeometry = tankTrackGeometry();
   const leftTrack = new Mesh(trackGeometry, trackMaterial);
   leftTrack.name = `LeftTrack_${tag}`;
+  leftTrack.castShadow = true;
+  leftTrack.receiveShadow = true;
   leftTrack.position.set(-TRACK_SIDE_X, TRACK_CENTER_Y, 0);
   const rightTrack = new Mesh(trackGeometry, trackMaterial);
   rightTrack.name = `RightTrack_${tag}`;
+  rightTrack.castShadow = true;
+  rightTrack.receiveShadow = true;
   rightTrack.position.set(TRACK_SIDE_X, TRACK_CENTER_Y, 0);
   model.add(leftTrack, rightTrack);
 
@@ -255,6 +263,8 @@ export function createTankModel(kind) {
     for (let i = 0; i < TRACK_PAD_COUNT; i += 1) {
       const pad = new Mesh(trackPadGeometry, trackMaterial);
       pad.name = `TrackPad_${tag}_${side < 0 ? "L" : "R"}_${i}`;
+      pad.castShadow = false;
+      pad.receiveShadow = false;
       model.add(pad);
       trackPads.push({ mesh: pad, side, phase: i / TRACK_PAD_COUNT });
     }
@@ -276,8 +286,12 @@ export function createTankModel(kind) {
 
   const turretBase = new Mesh(tankTurretBaseGeometry(), turretMaterial);
   turretBase.name = `TurretBase_${tag}`;
+  turretBase.castShadow = true;
+  turretBase.receiveShadow = true;
   const barrel = new Mesh(tankBarrelGeometry(), turretMaterial);
   barrel.name = `Barrel_${tag}`;
+  barrel.castShadow = true;
+  barrel.receiveShadow = true;
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0, BARREL_POSITION_Z);
   turret.add(turretBase, barrel);
