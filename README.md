@@ -74,6 +74,8 @@ the route decision, the emulation profiles and the theoretical low-end tablet an
 - Destructible brick, indestructible steel, water, tree cover and the eagle base
 - Six bonus boxes: invincibility (10 s), eagle shield (60 s rapid fire), missile strike
   (10 homing missiles), freeze enemies (10 s), extra life, air support (bomber pass)
+- Per-stage looping ElevenLabs background music stored locally for offline playback, unlocked
+  by the first input gesture and controlled with the shared sound toggle
 - Procedural vrpai meshes and instanced stage scenery; no imported models
 
 ## Project structure
