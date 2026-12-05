@@ -343,6 +343,17 @@ returns a cell centre and `elementAt(stage, column, row)` the element there, or
 `null` outside the grid. Cell values are element names, so the sheets stay
 independent of any engine or renderer.
 
+## Encounters
+
+`encounters.mjs` carries the authored ten-stage encounter tables from issue
+#59: `ENCOUNTERS` names each level's ordered `roster` of unit ids (`UNITS`:
+basic, fast, power, armor, mortar, rail, bulwark; `BOSSES`: guard, marshal,
+crown — each boss one final roster slot that enters alone), its `maxActive`
+cap and `spawnInterval` seconds between successful admissions, and its
+`carriers` — one-based spawn ordinals that carry exactly one `PICKUPS` id
+until destroyed. The tables are data only; nothing reads them until the
+campaign scheduler lands.
+
 ## Bomber pass
 
 `bomber-pass.mjs` reproduces `scripts/bomber.gd` and `scripts/bomb.gd` from a
