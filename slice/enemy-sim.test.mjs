@@ -13,6 +13,7 @@ import {
   stepSlice,
 } from "./game-slice.mjs";
 import { STAGES, cellCenter } from "./stage-layouts.mjs";
+import { PICKUPS } from "./encounters.mjs";
 
 const LEVEL1 = STAGES[0];
 const EPS = 1e-6;
@@ -408,4 +409,62 @@ test("spawnEnemy validates input and registers on the slice", () => {
   assert.throws(() => spawnEnemy(slice, { variant: "basic", direction: "north" }), /cardinal name or non-zero vector/);
   assert.throws(() => spawnEnemy(slice, { variant: "basic", direction: { x: 0, y: 0 } }), /cardinal name or non-zero vector/);
   assert.throws(() => freezeEnemy(slice, "enemy-9", 1), /unknown enemy/);
+});
+
+test("spawnEnemy accepts every pickup id as a carrier reward and rejects unknown ones", () => {
+  const slice = enemySlice({ variant: "basic", x: 0, y: -12 });
+  for (const pickup of PICKUPS) {
+    const enemy = spawnEnemy(slice, { variant: "basic", x: 2, y: -6, carrier: pickup });
+    assert.equal(enemy.carrier, pickup);
+  }
+  assert.equal(slice.enemies[0].carrier, null, "a plain enemy carries no reward");
+  assert.throws(() => spawnEnemy(slice, { variant: "basic", carrier: "rail-gun" }), /unknown carrier reward/);
+  assert.throws(() => spawnEnemy(slice, { variant: "basic", carrier: "" }), /unknown carrier reward/);
+});
+
+test("a carrier enemy drops exactly its carried pickup on death", () => {
+  for (const dt of FRAMES) {
+    const slice = enemySlice(
+      { variant: "fast", x: 6, y: -6, carrier: "eagle-ward", direction: "left", directionChangeTime: 99 },
+      { player: { x: 0, y: 0, invincible: 60 }, rng: rngQueue([]) },
+    );
+    const [enemy] = slice.enemies;
+    enemy.takeDamage(enemy.health);
+    const events = run(slice, dt, dt);
+    const spawned = events.find((event) => event.type === "bonus-spawned");
+    assert.ok(spawned, "carrier death drops its reward");
+    assert.equal(spawned.enemy, enemy.id);
+    assert.equal(spawned.bonusType, "eagle-ward");
+    assert.equal(slice.bonuses.length, 1);
+    assert.equal(slice.bonuses[0].type, "eagle-ward");
+    assert.equal(slice.bonuses[0].x, enemy.x);
+    assert.equal(slice.bonuses[0].y, enemy.y);
+    assert.equal(slice.counters.bonusesSpawned, 1);
+  }
+});
+
+test("a plain enemy death drops nothing while a carrier boss drops its reward over the random table", () => {
+  for (const dt of FRAMES) {
+    const plain = enemySlice(
+      { variant: "basic", x: 6, y: -6, direction: "left", directionChangeTime: 99 },
+      { player: { x: 0, y: 0, invincible: 60 }, rng: rngQueue([]) },
+    );
+    plain.enemies[0].takeDamage(plain.enemies[0].health);
+    const plainEvents = run(plain, dt, dt);
+    assert.equal(plainEvents.some((event) => event.type === "bonus-spawned"), false);
+    assert.equal(plain.bonuses.length, 0);
+    assert.equal(plain.counters.bonusesSpawned, 0);
+
+    const boss = enemySlice(
+      { variant: "boss", x: 6, y: -6, carrier: "heavy-shell", direction: "left", directionChangeTime: 99 },
+      { player: { x: 0, y: 0, invincible: 60 }, rng: rngQueue([]) },
+    );
+    boss.enemies[0].takeDamage(99);
+    const bossEvents = run(boss, dt, dt);
+    const drops = bossEvents.filter((event) => event.type === "bonus-spawned");
+    assert.equal(drops.length, 1);
+    assert.equal(drops[0].bonusType, "heavy-shell", "the carrier reward wins over the random boss table");
+    assert.equal(boss.bonuses[0].type, "heavy-shell");
+    assert.equal(boss.counters.bossesDestroyed, 1);
+  }
 });

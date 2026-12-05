@@ -49,6 +49,7 @@ async function main() {
   const closeKind = params.get("kind") ?? "player";
   const closeAngle = params.get("angle") ?? "high";
   const damageSpec = params.get("damage") ?? "";
+  const carrierSpec = params.get("carrier") ?? "";
   const bossHue = params.get("bossHue");
   if (params.get("hud") === "0") hud.style.display = "none";
 
@@ -105,6 +106,21 @@ async function main() {
   if (bossHue !== null && bossHue !== undefined && tanks.has("boss")) {
     tanks.get("boss").setBossHueOffset(Number(bossHue));
   }
+  const carrierAll = [];
+  const carrierByKind = {};
+  for (const part of carrierSpec.split(",").filter(Boolean)) {
+    const [first, second] = part.split(":");
+    if (second === undefined) carrierAll.push(first);
+    else carrierByKind[first] = second;
+  }
+  const appliedCarriers = {};
+  for (const [kind, tank] of tanks) {
+    const type = carrierByKind[kind] ?? carrierAll[0];
+    if (type) {
+      tank.setCarrier(type);
+      appliedCarriers[kind] = type;
+    }
+  }
   if (view === "damage" || params.get("cycle") === "0") {
     tanks.get("boss")?.setCycling(false);
   }
@@ -149,7 +165,7 @@ async function main() {
     lastTick = now;
     let dirty = false;
     for (const tank of tanks.values()) {
-      if (tank.hasSmoke() || tank.isCycling()) {
+      if (tank.hasSmoke() || tank.isCycling() || tank.hasCarrier()) {
         tank.update(dt);
         dirty = true;
       }
@@ -181,6 +197,13 @@ async function main() {
       flush();
       return true;
     },
+    setCarrier(kind, type) {
+      const tank = tanks.get(kind);
+      if (!tank) return false;
+      tank.setCarrier(type);
+      flush();
+      return true;
+    },
     frame() {
       return typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
     },
@@ -192,6 +215,7 @@ async function main() {
     face,
     kinds: [...tanks.keys()],
     damage,
+    carriers: appliedCarriers,
     pinRevision: pin.source.revision,
     packages: pin.packages,
     userAgent: navigator.userAgent,
@@ -210,7 +234,7 @@ async function main() {
 
   say([
     `tank preview ${view} face=${face} kinds=${[...tanks.keys()].join(",")}`,
-    `damage ${damageSpec || "none"}  bossHue=${bossHue ?? "cycling"}`,
+    `damage ${damageSpec || "none"}  carrier ${carrierSpec || "none"}  bossHue=${bossHue ?? "cycling"}`,
     `pin ${pin.source.revision.slice(0, 12)}  sdk ${pin.packages["@vrpai/sdk"].version}  first frame #${firstFrame}`,
   ]);
 }

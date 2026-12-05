@@ -399,6 +399,98 @@ test("HUD timed buff labels cover all six pickups, pause, death and stage exit",
   assert.deepEqual(campaign.state.buffs, []);
 });
 
+test("simultaneous buffs, refreshed countdowns, ward cues, cap recharge and retry restore", () => {
+  const campaign = createCampaign({ enemySeed: 1 });
+  campaign.action({ type: ACTIONS.start });
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+  campaign.slice.enemies.length = 0;
+  run(campaign, 1.1);
+
+  assert.deepEqual(campaign.state.buffs, []);
+  assert.equal(campaign.state.countdown, null);
+  assert.equal(screenView(campaign.state).fields["hud-countdown"], "");
+
+  collectBonus(campaign, "invincibility");
+  collectBonus(campaign, "eagle-shield");
+  assert.deepEqual(
+    campaign.state.buffs.map((entry) => entry.label),
+    [LABELS.buffInvincibility, LABELS.buffTripleFire],
+  );
+  let view = screenView(campaign.state);
+  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[56]/);
+  assert.match(view.fields["hud-countdown"], /三连发: 00:0[78]/);
+  assert.ok(view.fields["hud-countdown"].includes(" · "));
+
+  run(campaign, 2.0);
+  const decayed = campaign.state.buffs.find((entry) => entry.label === LABELS.buffInvincibility);
+  assert.ok(decayed.seconds < 4.5, `invincibility decayed to ${decayed.seconds}`);
+  collectBonus(campaign, "invincibility");
+  const refreshed = campaign.state.buffs.find((entry) => entry.label === LABELS.buffInvincibility);
+  assert.ok(refreshed.seconds > 5.5, `recollected invincibility shows ${refreshed.seconds}`);
+  view = screenView(campaign.state);
+  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[56]/);
+
+  run(campaign, 3.2);
+  assert.equal(campaign.state.bonus, null, "the collection banner expired while buffs persist");
+  view = screenView(campaign.state);
+  assert.equal(view.fields["hud-bonus"], "", "no collection animation replays on restore");
+  assert.ok(campaign.state.buffs.length > 0);
+  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[0-5]/);
+
+  collectBonus(campaign, "eagle-ward");
+  assert.equal(campaign.state.eagleWard, true);
+  view = screenView(campaign.state);
+  assert.equal(view.fields["hud-ward"], "基地护盾");
+  assert.equal(view.fields["hud-ward-pip"], "◆");
+
+  const slice = campaign.slice;
+  const eagle = [...slice.stage.walls.values()].find((wall) => wall.element === "eagle");
+  assert.ok(eagle, "stage has an eagle wall");
+  for (let i = 0; i < 2; i += 1) {
+    campaign.step(
+      { fireShot: { x: eagle.x, y: eagle.y - 3.0, direction: "down", faction: "enemy", damage: 1 } },
+      DT,
+    );
+    run(campaign, 0.3);
+  }
+  const casing = slice.stage.walls.get(`${eagle.column},${eagle.row - 1}`);
+  assert.equal(casing?.alive !== true, true, "the casing brick above the eagle is gone");
+
+  const impact = campaign.step(
+    { fireShot: { x: eagle.x, y: eagle.y - 1.4, direction: "down", faction: "enemy", damage: 1 } },
+    DT,
+  );
+  const absorbed = [...impact, ...run(campaign, 0.4)].find((event) => event.type === "eagle-ward-absorbed");
+  assert.ok(absorbed, "the ward absorbed the lethal eagle impact");
+  assert.equal(slice.eagleWard, false, "the ward is consumed");
+  assert.equal(eagle.alive, true);
+  view = screenView(campaign.state);
+  assert.equal(view.fields["hud-ward"], "");
+  assert.equal(view.fields["hud-ward-pip"], "");
+
+  collectBonus(campaign, "missile-strike");
+  collectBonus(campaign, "missile-strike");
+  assert.equal(campaign.state.abilities.missileStrike.count, 2);
+  collectBonus(campaign, "missile-strike");
+  assert.equal(campaign.state.abilities.missileStrike.count, 2, "recharge at cap keeps two");
+  assert.equal(campaign.state.bonus, `${LABELS.abilityMissileStrike} ${LABELS.abilityChargeFull}`);
+
+  collectBonus(campaign, "heavy-shell");
+  assert.equal(campaign.state.heavyShell, 3);
+  campaign.slice.lives = 1;
+  forcePlayerDestroyed(campaign);
+  assert.equal(campaign.state.screen, SCREENS.gameOver);
+  campaign.action({ type: ACTIONS.retry });
+  assert.equal(campaign.state.screen, SCREENS.playing);
+  assert.deepEqual(campaign.state.buffs, []);
+  assert.equal(campaign.state.heavyShell, 0);
+  assert.equal(campaign.state.eagleWard, false);
+  assert.equal(campaign.state.abilities.missileStrike.count, 0);
+  assert.equal(screenView(campaign.state).fields["hud-ward-pip"], "");
+  assert.equal(screenView(campaign.state).fields["hud-shells"], "");
+});
+
 test("ability charges carry through pause, respawn and Continue, and reset on every fresh entry", () => {
   const campaign = createCampaign({ enemySeed: 1 });
   campaign.action({ type: ACTIONS.start });

@@ -196,6 +196,14 @@
   font-weight: 500;
 }
 
+.hud-pip-ward {
+  color: #66ffcc;
+  font-size: clamp(10px, 1.4vw, 13px);
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 0 8px rgba(102, 255, 204, 0.9), 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
 .hud-danger .hud-stats {
   border-color: #ff5a48;
   background: rgba(56, 10, 8, 0.72);
