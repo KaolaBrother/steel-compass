@@ -20,6 +20,7 @@ import {
   createTankTarget,
 } from "./game-slice.mjs";
 import { SCREENS } from "./screens.mjs";
+import { ENCOUNTERS } from "./encounters.mjs";
 import { STAGES, TILE_RULES } from "./stage-layouts.mjs";
 
 export const SNAPSHOT_VERSION = 1;
@@ -477,6 +478,9 @@ export function captureCampaignSnapshot(input) {
             },
         respawnTimer: slice.wave.respawnTimer === null ? null : cleanNumber(slice.wave.respawnTimer),
         completeTimer: slice.wave.completeTimer === null ? null : cleanNumber(slice.wave.completeTimer),
+        encounter: slice.wave.encounter == null
+          ? null
+          : { level: slice.wave.encounter.level, revision: slice.wave.encounter.revision },
       },
       abilityCharges: {
         missileStrike: slice.abilityCharges.missileStrike,
@@ -847,8 +851,23 @@ function restoreWave(raw, screen, player) {
     fail("invalid-wave", "level-complete checkpoint cannot have a pending completeTimer");
   }
 
+  let encounter = null;
+  if (raw.encounter !== null && raw.encounter !== undefined) {
+    assertPlainObject(raw.encounter, "slice.wave.encounter");
+    const level = assertPositiveInt(raw.encounter.level, "slice.wave.encounter.level");
+    const revision = assertPositiveInt(raw.encounter.revision, "slice.wave.encounter.revision");
+    encounter = ENCOUNTERS.find((entry) => entry.level === level) ?? null;
+    if (encounter === null || encounter.revision !== revision) {
+      fail("invalid-wave", `slice.wave.encounter ${level}@${revision} is not an authored roster`);
+    }
+  }
+  const remaining = assertNonNegativeInt(raw.remaining, "slice.wave.remaining");
+  if (encounter !== null && remaining > encounter.roster.length) {
+    fail("invalid-wave", `slice.wave.remaining ${remaining} exceeds the encounter roster`);
+  }
+
   return {
-    remaining: assertNonNegativeInt(raw.remaining, "slice.wave.remaining"),
+    remaining,
     active: assertNonNegativeInt(raw.active, "slice.wave.active"),
     timer: assertFinite(raw.timer, "slice.wave.timer"),
     maxActive: assertPositiveInt(raw.maxActive, "slice.wave.maxActive"),
@@ -860,6 +879,7 @@ function restoreWave(raw, screen, player) {
     playerSpawn,
     respawnTimer,
     completeTimer,
+    encounter,
   };
 }
 
