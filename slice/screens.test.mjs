@@ -92,17 +92,32 @@ test("the level select lists the ten named stages and a back control", () => {
   }
 });
 
-test("the gameplay HUD shows score, lives, remaining enemies and pause", () => {
+test("the gameplay HUD shows lives, stage, score, remaining enemies and pause", () => {
   const view = screenView({ screen: SCREENS.playing, score: 1334, lives: 7, enemies: 4, level: 3 });
   assert.equal(view.panels.hud, true);
   assert.equal(view.panels.title, false);
   assert.equal(view.panels.menu, false);
   assert.equal(view.fields.title, "3D坦克大战");
-  assert.equal(view.fields["hud-score"], "分数: 1334");
   assert.equal(view.fields["hud-lives"], "生命: 7");
+  assert.equal(view.fields["hud-stage"], "关卡: 第三关 - 防御阵地");
+  assert.equal(view.fields["hud-score"], "分数: 1334");
   assert.equal(view.fields["hud-enemies"], "剩余敌方坦克: 4");
   assert.equal(view.fields["hud-pause"], "暂停");
   assert.equal(view.level, 3);
+});
+
+test("the HUD danger flag follows the respawn countdown and low lives", () => {
+  assert.equal(screenView({ screen: SCREENS.playing, lives: 30 }).danger, false);
+  assert.equal(
+    screenView({ screen: SCREENS.playing, lives: 30, countdown: { label: LABELS.respawning, seconds: 2 } }).danger,
+    true,
+  );
+  assert.equal(
+    screenView({ screen: SCREENS.playing, lives: 30, countdown: { label: "快枪手模式", seconds: 45 } }).danger,
+    false,
+  );
+  assert.equal(screenView({ screen: SCREENS.playing, lives: 5 }).danger, true);
+  assert.equal(screenView({ screen: SCREENS.playing, lives: 6 }).danger, false);
 });
 
 test("transient bonus and countdown labels appear only when supplied", () => {

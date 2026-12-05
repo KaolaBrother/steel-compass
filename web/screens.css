@@ -167,15 +167,42 @@
 .hud-stats {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 8px 12px;
-  border: 1px solid rgba(58, 79, 102, 0.55);
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid rgba(58, 79, 102, 0.4);
   border-radius: 10px;
-  background: rgba(8, 12, 18, 0.6);
-  font-size: clamp(14px, 2.1vw, 18px);
+  background: rgba(8, 12, 18, 0.45);
+  font-size: clamp(13px, 1.9vw, 16px);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.6);
+}
+
+.hud-stat-lives {
+  font-size: clamp(16px, 2.4vw, 20px);
+  font-weight: 800;
+}
+
+.hud-stat-stage {
+  color: #9fb0c2;
+  font-size: clamp(12px, 1.7vw, 14px);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.hud-stat-enemies {
+  color: #7e8fa3;
+  font-size: clamp(11px, 1.6vw, 13px);
+  font-weight: 500;
+}
+
+.hud-danger .hud-stats {
+  border-color: #ff5a48;
+  background: rgba(56, 10, 8, 0.72);
+}
+
+.hud-danger .hud-stat-lives {
+  color: #ffb3a8;
 }
 
 .hud-actions {
@@ -213,12 +240,20 @@
   right: max(14px, env(safe-area-inset-right));
   margin: 0;
   padding: 4px 10px;
+  border: 1px solid rgba(58, 79, 102, 0.55);
   border-radius: 8px;
   background: rgba(8, 12, 18, 0.6);
   color: #ff9a3c;
   font-size: clamp(13px, 1.9vw, 17px);
   font-variant-numeric: tabular-nums;
+  font-weight: 700;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+.hud-danger .hud-countdown {
+  border-color: #ff8a7a;
+  background: #a4160a;
+  color: #ffffff;
 }
 
 #screens .panel-pause,
@@ -370,5 +405,44 @@ body[data-screen]:not([data-screen="playing"]) #special {
 
   .panel-level-select {
     padding-top: clamp(84px, 16vh, 130px);
+  }
+}
+
+@media (max-height: 480px) {
+  .hud {
+    gap: 8px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .hud-stats {
+    gap: 1px;
+    padding: 4px 8px;
+  }
+
+  .hud-stat-lives {
+    font-size: 15px;
+  }
+
+  .hud-stat-stage {
+    font-size: 12px;
+  }
+
+  .hud-stat-enemies {
+    font-size: 11px;
+  }
+
+  #screens .button-pause,
+  #screens .button-mute {
+    min-width: 72px;
+    min-height: 36px;
+    padding: 0.35em 0.9em;
+    font-size: 14px;
+  }
+
+  .hud-countdown {
+    top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+    padding: 3px 8px;
+    font-size: 13px;
   }
 }
