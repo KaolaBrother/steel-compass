@@ -570,8 +570,8 @@ export function buildStageScene(stage, grid, app) {
     const sweepX = maxX - minX >= maxZ - minZ;
     const crossLength = sweepX ? maxZ - minZ : maxX - minX;
     const geometry = sweepX
-      ? boxGeometry(SCENERY.glint.width, SCENERY.glint.height, crossLength)
-      : boxGeometry(crossLength, SCENERY.glint.height, SCENERY.glint.width);
+      ? uv2BoxGeometry(SCENERY.glint.width, SCENERY.glint.height, crossLength)
+      : uv2BoxGeometry(crossLength, SCENERY.glint.height, SCENERY.glint.width);
     const mesh = new Mesh(geometry, glintMaterial());
     mesh.name = `water:glint:${index}`;
     mesh.position.set((minX + maxX) / 2, SCENERY.glint.lift, (minZ + maxZ) / 2);

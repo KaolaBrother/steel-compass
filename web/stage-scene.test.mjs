@@ -124,6 +124,12 @@ test("water glints sweep each contiguous cluster and clear on dispose", () => {
       assert.equal(mesh._type, "Mesh");
       assert.equal(mesh.material, glints[0].material);
       assert.equal(mesh.material.transparent, true);
+      const pos = mesh.geometry.getAttribute("position");
+      const uv2 = mesh.geometry.getAttribute("uv2");
+      assert.ok(pos && uv2);
+      assert.equal(uv2.itemSize, 2);
+      assert.equal(uv2.count, pos.count);
+      assert.equal(mesh.geometry._toJSON().uvs2.length, pos.count * 2);
     }
     const before = glints[0].position.x;
     assert.equal(built.update(1.5), true);
