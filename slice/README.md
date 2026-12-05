@@ -413,6 +413,18 @@ destroyed and the static `用时: 01:45` the Godot scene never updates.
 `campaign.state` is replaced only when one of those values changes, so a
 renderer can diff by identity.
 
+### Snapshots
+
+`captureCampaignSnapshot(campaign)` (also `campaign.capture()`) returns a
+detached, JSON-serializable v1 snapshot (`SNAPSHOT_VERSION = 1`) for `playing`,
+`paused` and non-final `level-complete` checkpoints. `restoreCampaignSnapshot(snapshot, options)`
+(and in-place `campaign.restore(snapshot)`) validates version, shape, stage
+layout, cell keys, numeric domains and entity links before rebuilding the live
+stage wall `Map`, entity damage handlers, missile/shot links, seeded RNG state
+and shared bomber-pass RNG bindings. Rejected restores throw `SnapshotError`
+without mutating the current campaign. Opaque custom test RNGs continue working
+for normal stepping and throw `SnapshotError("unsupported-rng")` on capture.
+
 ## Fixtures
 
 `fixtures/*.json` name a starting `slice` and a `script` of timed input
