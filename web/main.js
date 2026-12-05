@@ -22,6 +22,7 @@ import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createAudio } from "./audio.mjs";
 import { flatCardGeometry, flatRingGeometry } from "./fx-cards.mjs";
+import { createCombatFx } from "./combat-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
@@ -413,6 +414,7 @@ async function main() {
   const bonusMeshes = new Map();
   const airSupportViews = new Map();
   const fxLeaves = new Map();
+  const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
 
   function aspect() {
     return canvas.width / Math.max(1, canvas.height);
@@ -446,6 +448,7 @@ async function main() {
     airSupportViews.clear();
     for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
     fxLeaves.clear();
+    combatFx.clear();
   }
 
   let sliceRebound = false;
@@ -640,6 +643,10 @@ async function main() {
       }
       return input.run(script).then(sliceSnapshot);
     },
+  };
+
+  window.__vrpaiCombatFx = {
+    snapshot: () => ({ ...combatFx.snapshot(), commits: commitSeq }),
   };
 
   window.__vrpaiStage = {
@@ -947,6 +954,7 @@ async function main() {
         }
       }
       audio.playEvents(events);
+      if (combatFx.handleEvents(events)) dirty = true;
       const impactTriggered = cameraFeedback.triggerEvents(events);
       const cameraStep = cameraFeedback.step(dt);
       if ((impactTriggered || cameraStep.changed) && view) {
@@ -1055,7 +1063,7 @@ async function main() {
       }
       liveExplosions.clear();
       for (const effect of slice.effects) {
-        if (effect.type !== "missile-explosion" && effect.type !== "enemy-explosion") continue;
+        if (effect.type !== "missile-explosion") continue;
         liveExplosions.add(effect.id);
         let visual = explosionMeshes.get(effect.id);
         if (!visual) {
@@ -1135,6 +1143,7 @@ async function main() {
           dirty = true;
         }
       }
+      if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
     reflect();
