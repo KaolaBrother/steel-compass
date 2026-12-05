@@ -6,10 +6,20 @@ import {
   MeshStandardMaterial,
   SphereGeometry,
 } from "@vrpai/sdk";
+import { PICKUPS } from "../slice/encounters.mjs";
+import { createPickupGlyph } from "./pickup-symbols.mjs";
 
 export const TANK_CLASSIC_KINDS = Object.freeze(["basic", "fast", "power", "armor"]);
 export const TANK_SPECIALIST_KINDS = Object.freeze(["mortar", "rail", "bulwark"]);
 export const TANK_STAGE_BOSS_KINDS = Object.freeze(["guard", "marshal", "crown"]);
+const STAGE_BOSS_KIND_SET = new Set(TANK_STAGE_BOSS_KINDS);
+
+export function tankModelKindForEnemy(enemy) {
+  if (enemy?.variant === "boss" && STAGE_BOSS_KIND_SET.has(enemy.encounter)) {
+    return enemy.encounter;
+  }
+  return enemy?.variant ?? "basic";
+}
 export const TANK_FAMILY_KINDS = Object.freeze([
   ...TANK_CLASSIC_KINDS,
   ...TANK_SPECIALIST_KINDS,
@@ -94,6 +104,20 @@ const KIND_MODEL_PROFILES = {
   marshal: { chassis: [1, 1.08, 1.02], turret: [0.92, 1, 0.92] },
   crown: { chassis: [1.06, 1, 1.06], turret: [0.62, 0.58, 0.62] },
 };
+
+function setSubtreeVisible(node, visible) {
+  let changed = false;
+  if (node._type !== "Group" && node.visible !== visible) {
+    node.visible = visible;
+    changed = true;
+  }
+  if (node.children) {
+    for (const child of node.children) {
+      if (setSubtreeVisible(child, visible)) changed = true;
+    }
+  }
+  return changed;
+}
 
 function hexOf(rgb) {
   return (
@@ -588,6 +612,45 @@ export function createTankModel(kind) {
     addMortarCup(turret, turretMaterial, trackMaterial, tag, 0.28, 0, 0.55);
   }
 
+  const bandMaterial = new MeshStandardMaterial({
+    color: 0xfff3c4,
+    emissive: 0xffd75e,
+    emissiveIntensity: 1.5,
+    roughness: 0.45,
+    metalness: 0.1,
+  });
+  materials.push(bandMaterial);
+
+  const carrierBadge = new Group();
+  carrierBadge.name = `CarrierBadge_${tag}`;
+  const carrierBand = new Group();
+  carrierBand.name = `CarrierBand_${tag}`;
+  carrierBand.scale.set(profile.chassis[0], profile.chassis[1], profile.chassis[2]);
+  const bandSide = new BoxGeometry(0.1, 0.14, 2.15);
+  const bandFront = new BoxGeometry(2.05, 0.14, 0.1);
+  for (const side of [-1, 1]) {
+    const sideBar = new Mesh(bandSide, bandMaterial);
+    sideBar.name = `CarrierBandSide_${tag}_${side < 0 ? "L" : "R"}`;
+    sideBar.position.set(side * 0.93, 0.1, 0);
+    sideBar.castShadow = false;
+    sideBar.receiveShadow = false;
+    carrierBand.add(sideBar);
+    const frontBar = new Mesh(bandFront, bandMaterial);
+    frontBar.name = `CarrierBandFront_${tag}_${side < 0 ? "B" : "F"}`;
+    frontBar.position.set(0, 0.1, side * 1.03);
+    frontBar.castShadow = false;
+    frontBar.receiveShadow = false;
+    carrierBand.add(frontBar);
+  }
+  carrierBadge.add(carrierBand);
+
+  const carrierGlyph = new Group();
+  carrierGlyph.name = `CarrierGlyph_${tag}`;
+  carrierGlyph.position.set(0, 1.7, 0);
+  carrierBadge.add(carrierGlyph);
+  model.add(carrierBadge);
+  setSubtreeVisible(carrierBadge, false);
+
   const shootPoint = new Group();
   shootPoint.name = `ShootPoint_${tag}`;
   shootPoint.position.set(-barrel.position.x, -(MUZZLE_Z + barrelHomeZ), 0);
@@ -609,6 +672,8 @@ export function createTankModel(kind) {
   let bossHueApplied = false;
   let frozen = false;
   let damageRatio = 0;
+  let carrierType = null;
+  let carrierClock = 0;
   let recoilClock = 0;
   let lastChassisColor = chassisMaterial.color;
   let lastTurretColor = turretMaterial.color;
@@ -797,6 +862,24 @@ export function createTankModel(kind) {
     cycling = Boolean(next) && isBoss;
   }
 
+  function setCarrier(type) {
+    const next = typeof type === "string" && PICKUPS.includes(type) ? type : null;
+    if (next === carrierType) return false;
+    carrierType = next;
+    setSubtreeVisible(carrierBadge, next !== null);
+    if (next !== null) {
+      for (const child of [...carrierGlyph.children]) carrierGlyph.remove(child);
+      const glyph = createPickupGlyph(next, `${next}_${tag}`);
+      glyph.scale.setScalar(0.8);
+      carrierGlyph.add(glyph);
+    }
+    return true;
+  }
+
+  function hasCarrier() {
+    return carrierType !== null;
+  }
+
   function update(dt) {
     if (!Number.isFinite(dt) || dt <= 0) return false;
     let changed = false;
@@ -808,6 +891,12 @@ export function createTankModel(kind) {
       recoilClock = Math.max(0, recoilClock - dt);
       const t = 1 - recoilClock / RECOIL_TIME;
       barrel.position.z = barrelHomeZ + RECOIL_DEPTH * Math.sin(Math.PI * t);
+      changed = true;
+    }
+    if (carrierType !== null) {
+      carrierClock += dt;
+      carrierGlyph.rotation.y = carrierClock * 2.4;
+      carrierGlyph.position.y = 1.7 + Math.sin(carrierClock * 2.2) * 0.06;
       changed = true;
     }
     if (!isBoss || !cycling || frozen) return changed;
@@ -835,6 +924,8 @@ export function createTankModel(kind) {
     missileLaunchPoint,
     setDamage,
     setFrozen,
+    setCarrier,
+    hasCarrier,
     setBossHueOffset,
     setCycling,
     advance,

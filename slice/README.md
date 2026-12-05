@@ -262,6 +262,61 @@ type its symbol name and color (gold/blue/red/cyan/green/purple plus the
 amber `stacked-shells` and teal `battlement` icons), matching
 `_get_bonus_color`.
 
+### Boss duels
+
+`BOSS_DUELS` names the three encounter-ID'd bosses from
+[`encounters.mjs`](encounters.mjs) — `guard` (Bridge Guard, 6 HP, roster
+final at stage 4), `marshal` (Missile Marshal, 9 HP, stage 7) and `crown`
+(Citadel Crown, 12 HP, stage 10). Spawning
+`spawnEnemy(slice, {variant: "boss", encounter: "guard"})` — or the matching
+`createSlice({enemies: [...]})` spec — validates the ID, attaches
+`enemy.encounter` and `enemy.duel = {encounter, phase, pendingPhase, cycle}`,
+and defaults `health`/`maxHealth` to the duel's authored HP unless
+`options.health` overrides it. Any other variant rejects `encounter`. A duel
+boss keeps every shared path — vulnerability to ordinary fire in every stage,
+reap, score, bonus drop — and adds the encounter to `boss-destroyed`; its
+`duel` state and in-flight `attack` serialize through the campaign snapshot.
+
+A duel replaces the think/gunfire loop with a commitment cycle: each tick the
+boss is not in a commitment, `duel.cycle` picks the next turn from
+`spec.phases[duel.phase]`, starts it and emits `duel-commitment-started` (or
+`special-windup-started` for the warned kinds). While `enemy.attack` is set
+the boss holds position and facing — it rotates only to lock a lane at aim
+time and moves only inside a `reposition` commitment — and no default random
+gunfire or collision shot can fire. A boss under a duel never thinks, so it
+never opens the regular missile think; its `missile` turns replay the same
+windup/cooldown/warning-slot/flight rules directly. Losing the player
+mid-`"aim"` cancels the windup with `player-inactive`; an in-flight missile
+warning cancels the same way, and the missile turn simply retries on its next
+cycle. While the player is inactive no new turn is selected.
+
+HP thresholds are one-way and queued: crossing a threshold during a
+commitment records `duel.pendingPhase`; when the commitment ends the boss
+spends a `BOSS_DUEL.phaseCue` (1.0 s) `"phase-cue"` commitment — firing
+nothing — then emits `boss-phase-changed`, adopts the phase and resets the
+cycle. Damage that skips thresholds lands on the latest phase with a single
+cue; a kill during the cue still runs the single-destroy path with no phase
+change.
+
+- `guard` — `guard-shot`: marks the player's dominant cardinal lane for
+  1.2 s (`lane: true` + the locked `direction`), then fires one straight
+  shell (`special: "guard-shot"`); recover 1.8 s. At 3 HP `guard-double`
+  adds a second shell down the same locked lane 0.35 s later, then recovers
+  2.0 s.
+- `marshal` — `marshal-shot` is the same 1.2 s warned shell (2 damage) with
+  a 2.0 s recovery, alternated with 1.0 s `reposition` moves. At 5 HP the
+  cycle becomes shot → reposition → `missile` → reposition: the missile turn
+  reuses the #54 windup (1.0 s `missile-warning-started`), the 8.0 s
+  launch-to-launch cooldown and the arena warning slot, and counts as
+  eligible only when the cooldown has cleared, the player is active and the
+  slot is free — an ineligible turn spends a 2.0 s `recover` commitment and
+  retries next cycle; a launched missile still recovers 2.0 s.
+- `crown` — `rail` is a locked cardinal lane windup (1.2 s) firing the rail
+  shell (2 damage) then a 2.0 s recovery. At 8 HP it alternates rail with
+  `mortar` (the specialist 1.4 s marked tile, 1 damage). At 4 HP the cycle is
+  rail → mortar → missile, each followed by its 2.0 s opening; warning
+  durations never shorten.
+
 ## Wave and outcome
 
 `createSlice({stage, wave: true})` — or `wave: {...}` with overrides — replays

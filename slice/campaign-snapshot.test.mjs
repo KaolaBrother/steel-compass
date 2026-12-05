@@ -492,6 +492,83 @@ test("round-trip preserves a specialist windup, its locked aim and a tagged shot
   compareBranches(campaign, restored, 120);
 });
 
+test("round-trip preserves a duel boss phase, cycle and in-flight commitment", () => {
+  const campaign = createCampaign({ enemySeed: 0x63d0e10 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  const slice = campaign.slice;
+
+  const boss = spawnEnemy(slice, {
+    variant: "boss",
+    encounter: "guard",
+    x: slice.player.x,
+    y: slice.player.y - 10,
+    direction: "down",
+  });
+  for (let i = 0; i < 50; i += 1) campaign.step({}, DT);
+  assert.ok(boss.attack, "a commitment is in flight at capture");
+
+  const wire = jsonRoundTrip(campaign.capture());
+  const wireBoss = wire.slice.enemies.find((enemy) => enemy.id === boss.id);
+  assert.equal(wireBoss.encounter, "guard");
+  assert.ok(wireBoss.duel, "the duel state is on the wire");
+
+  const restored = restoreCampaignSnapshot(wire, { enemySeed: 0x63d0e10 });
+  const restoredBoss = restored.slice.enemies.find((enemy) => enemy.id === boss.id);
+  assert.deepEqual(restoredBoss.duel, boss.duel);
+  assert.deepEqual(restoredBoss.attack, boss.attack);
+  compareBranches(campaign, restored, 120);
+});
+
+test("corrupt duel fields fail validation without mutating the campaign", () => {
+  const campaign = createCampaign({ enemySeed: 0x63d0e11 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  const slice = campaign.slice;
+  spawnEnemy(slice, {
+    variant: "boss",
+    encounter: "guard",
+    x: slice.player.x,
+    y: slice.player.y - 10,
+    direction: "down",
+  });
+  spawnEnemy(slice, { variant: "basic", x: slice.player.x + 4, y: slice.player.y - 4, direction: "left" });
+  campaign.step({}, DT);
+  const wire = jsonRoundTrip(campaign.capture());
+  const wireBoss = wire.slice.enemies.find((enemy) => enemy.encounter === "guard");
+  const ordinary = wire.slice.enemies.find((enemy) => enemy.alive && enemy.variant !== "boss");
+  assert.ok(ordinary, "expected an ordinary enemy on the wire");
+  assert.ok(wireBoss?.attack, "expected a captured duel commitment");
+
+  const replaceEnemies = (mutate) => ({
+    ...wire,
+    slice: {
+      ...wire.slice,
+      enemies: wire.slice.enemies.map(mutate),
+    },
+  });
+  const seeds = { enemySeed: 0x63d0e11 };
+  assert.throws(
+    () => restoreCampaignSnapshot(replaceEnemies((e) => (e.id === wireBoss.id ? { ...e, duel: null } : e)), seeds),
+    SnapshotError,
+  );
+  assert.throws(
+    () => restoreCampaignSnapshot(replaceEnemies((e) => (e.id === wireBoss.id ? { ...e, encounter: "bogus" } : e)), seeds),
+    SnapshotError,
+  );
+  assert.throws(
+    () => restoreCampaignSnapshot(
+      replaceEnemies((e) => (e.id === wireBoss.id ? { ...e, attack: { ...e.attack, kind: "nonsense" } } : e)),
+      seeds,
+    ),
+    SnapshotError,
+  );
+  assert.throws(
+    () => restoreCampaignSnapshot(replaceEnemies((e) => (e.id === ordinary.id ? { ...e, encounter: "guard" } : e)), seeds),
+    SnapshotError,
+  );
+  const clean = restoreCampaignSnapshot(jsonRoundTrip(wire), seeds);
+  assert.equal(clean.slice.enemies.find((e) => e.id === wireBoss.id).duel.encounter, "guard");
+});
+
 test("corrupt specialist attack and shot tags fail validation without mutating the campaign", () => {
   const campaign = createCampaign({ enemySeed: 0x51ce1de });
   campaign.action({ type: ACTIONS.selectLevel, level: 4 });

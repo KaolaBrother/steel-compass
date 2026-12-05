@@ -211,14 +211,17 @@ test("the HUD exposes the Heavy Shell count and the Eagle Ward pip", () => {
   const quiet = screenView({ screen: SCREENS.playing });
   assert.equal(quiet.fields["hud-shells"], "");
   assert.equal(quiet.fields["hud-ward"], "");
+  assert.equal(quiet.fields["hud-ward-pip"], "");
 
   const armed = screenView({ screen: SCREENS.playing, heavyShell: 2, eagleWard: true });
   assert.equal(armed.fields["hud-shells"], "重型炮弹 ×2");
   assert.equal(armed.fields["hud-ward"], "基地护盾");
+  assert.equal(armed.fields["hud-ward-pip"], "◆");
 
   const empty = screenView({ screen: SCREENS.playing, heavyShell: 0, eagleWard: false });
   assert.equal(empty.fields["hud-shells"], "");
   assert.equal(empty.fields["hud-ward"], "");
+  assert.equal(empty.fields["hud-ward-pip"], "");
 });
 
 test("invalid screens, stages and values are refused", () => {
@@ -320,4 +323,70 @@ test("the action vocabulary covers every menu control", () => {
     "select-level",
     "start",
   ]);
+});
+
+test("the boss HUD exposes name, remaining/max HP, phase marks and the one-second phase cue", () => {
+  const calm = screenView({ screen: SCREENS.playing });
+  assert.equal(calm.boss, null);
+  assert.equal(calm.fields["hud-boss-name"], "");
+  assert.equal(calm.fields["hud-boss-hp"], "");
+  assert.equal(calm.fields["hud-boss-phase"], "");
+  assert.equal(calm.fields["hud-boss-cue"], "");
+
+  const crown = screenView({
+    screen: SCREENS.playing,
+    boss: {
+      encounter: "crown",
+      name: "Citadel Crown",
+      health: 8,
+      maxHealth: 12,
+      phase: 0,
+      phaseCount: 3,
+      thresholds: [8, 4],
+      phaseCue: { nextPhase: 1, remaining: 0.4, duration: 1.0 },
+    },
+  });
+  assert.equal(crown.fields["hud-boss-name"], "Citadel Crown");
+  assert.equal(crown.fields["hud-boss-hp"], "8/12");
+  assert.equal(crown.fields["hud-boss-phase"], "P1→P2");
+  assert.equal(crown.fields["hud-boss-cue"], "PHASE 2");
+  assert.equal(crown.boss.ratio, 8 / 12);
+  assert.deepEqual(crown.boss.marks, [
+    { threshold: 8, ratio: 8 / 12, phase: 2, crossed: true },
+    { threshold: 4, ratio: 4 / 12, phase: 3, crossed: false },
+  ]);
+  assert.equal(Math.round(crown.boss.phaseCue.progress * 100), 60);
+
+  const lost = screenView({
+    screen: SCREENS.gameOver,
+    boss: {
+      encounter: "guard",
+      name: "Bridge Guard",
+      health: 3,
+      maxHealth: 6,
+      phase: 1,
+      phaseCount: 2,
+      thresholds: [3],
+      phaseCue: null,
+    },
+  });
+  assert.equal(lost.boss, null);
+  assert.equal(lost.fields["hud-boss-name"], "");
+
+  assert.throws(() => createScreenState({ boss: { encounter: "guard" } }), TypeError);
+  assert.throws(
+    () => createScreenState({
+      boss: {
+        encounter: "guard",
+        name: "Bridge Guard",
+        health: 3,
+        maxHealth: 6,
+        phase: 0,
+        phaseCount: 2,
+        thresholds: [6],
+        phaseCue: null,
+      },
+    }),
+    TypeError,
+  );
 });

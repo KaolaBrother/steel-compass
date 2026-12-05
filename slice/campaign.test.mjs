@@ -91,7 +91,7 @@ test("level select opens and returns without touching the run", () => {
   assert.equal(campaign.state.level, 3);
   assert.equal(campaign.state.score, 0);
   assert.equal(campaign.state.lives, 30);
-  assert.equal(campaign.state.enemies, 20);
+  assert.equal(campaign.state.enemies, 9);
 });
 
 test("start always begins level 1 and a level pick starts that level", () => {
@@ -172,7 +172,7 @@ test("the pause button on game over restarts the same level fresh", () => {
   assert.equal(campaign.state.level, 4);
   assert.equal(campaign.state.score, 0);
   assert.equal(campaign.state.lives, 30);
-  assert.equal(campaign.state.enemies, 20);
+  assert.equal(campaign.state.enemies, 8);
   assert.notEqual(campaign.slice, finished);
 });
 
@@ -189,7 +189,7 @@ test("retry on game over restarts the same level fresh", () => {
   assert.equal(campaign.state.level, 4);
   assert.equal(campaign.state.score, 0);
   assert.equal(campaign.state.lives, 30);
-  assert.equal(campaign.state.enemies, 20);
+  assert.equal(campaign.state.enemies, 8);
   assert.equal(campaign.state.countdown, null);
   assert.notEqual(campaign.slice, finished);
 });
@@ -236,7 +236,7 @@ test("level complete shows the statistics and continue carries score and lives",
   assert.ok(events.some((event) => event.type === "level-complete"));
   assert.equal(campaign.state.screen, SCREENS.levelComplete);
   assert.equal(campaign.state.stats.score, campaign.slice.score);
-  assert.equal(campaign.state.stats.tanksDestroyed, 20);
+  assert.equal(campaign.state.stats.tanksDestroyed, 6);
   assert.equal(campaign.state.stats.timeSeconds, 105);
   const carried = { score: campaign.slice.score, lives: campaign.slice.lives };
   campaign.action({ type: ACTIONS.continue });
@@ -244,7 +244,7 @@ test("level complete shows the statistics and continue carries score and lives",
   assert.equal(campaign.state.level, 2);
   assert.equal(campaign.slice.score, carried.score);
   assert.equal(campaign.slice.lives, carried.lives);
-  assert.equal(campaign.state.enemies, 20);
+  assert.equal(campaign.state.enemies, 8);
 });
 
 test("continue on stage ten exits to the menu", () => {
@@ -399,6 +399,98 @@ test("HUD timed buff labels cover all six pickups, pause, death and stage exit",
   assert.deepEqual(campaign.state.buffs, []);
 });
 
+test("simultaneous buffs, refreshed countdowns, ward cues, cap recharge and retry restore", () => {
+  const campaign = createCampaign({ enemySeed: 1 });
+  campaign.action({ type: ACTIONS.start });
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+  campaign.slice.enemies.length = 0;
+  run(campaign, 1.1);
+
+  assert.deepEqual(campaign.state.buffs, []);
+  assert.equal(campaign.state.countdown, null);
+  assert.equal(screenView(campaign.state).fields["hud-countdown"], "");
+
+  collectBonus(campaign, "invincibility");
+  collectBonus(campaign, "eagle-shield");
+  assert.deepEqual(
+    campaign.state.buffs.map((entry) => entry.label),
+    [LABELS.buffInvincibility, LABELS.buffTripleFire],
+  );
+  let view = screenView(campaign.state);
+  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[56]/);
+  assert.match(view.fields["hud-countdown"], /三连发: 00:0[78]/);
+  assert.ok(view.fields["hud-countdown"].includes(" · "));
+
+  run(campaign, 2.0);
+  const decayed = campaign.state.buffs.find((entry) => entry.label === LABELS.buffInvincibility);
+  assert.ok(decayed.seconds < 4.5, `invincibility decayed to ${decayed.seconds}`);
+  collectBonus(campaign, "invincibility");
+  const refreshed = campaign.state.buffs.find((entry) => entry.label === LABELS.buffInvincibility);
+  assert.ok(refreshed.seconds > 5.5, `recollected invincibility shows ${refreshed.seconds}`);
+  view = screenView(campaign.state);
+  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[56]/);
+
+  run(campaign, 3.2);
+  assert.equal(campaign.state.bonus, null, "the collection banner expired while buffs persist");
+  view = screenView(campaign.state);
+  assert.equal(view.fields["hud-bonus"], "", "no collection animation replays on restore");
+  assert.ok(campaign.state.buffs.length > 0);
+  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[0-5]/);
+
+  collectBonus(campaign, "eagle-ward");
+  assert.equal(campaign.state.eagleWard, true);
+  view = screenView(campaign.state);
+  assert.equal(view.fields["hud-ward"], "基地护盾");
+  assert.equal(view.fields["hud-ward-pip"], "◆");
+
+  const slice = campaign.slice;
+  const eagle = [...slice.stage.walls.values()].find((wall) => wall.element === "eagle");
+  assert.ok(eagle, "stage has an eagle wall");
+  for (let i = 0; i < 2; i += 1) {
+    campaign.step(
+      { fireShot: { x: eagle.x, y: eagle.y - 3.0, direction: "down", faction: "enemy", damage: 1 } },
+      DT,
+    );
+    run(campaign, 0.3);
+  }
+  const casing = slice.stage.walls.get(`${eagle.column},${eagle.row - 1}`);
+  assert.equal(casing?.alive !== true, true, "the casing brick above the eagle is gone");
+
+  const impact = campaign.step(
+    { fireShot: { x: eagle.x, y: eagle.y - 1.4, direction: "down", faction: "enemy", damage: 1 } },
+    DT,
+  );
+  const absorbed = [...impact, ...run(campaign, 0.4)].find((event) => event.type === "eagle-ward-absorbed");
+  assert.ok(absorbed, "the ward absorbed the lethal eagle impact");
+  assert.equal(slice.eagleWard, false, "the ward is consumed");
+  assert.equal(eagle.alive, true);
+  view = screenView(campaign.state);
+  assert.equal(view.fields["hud-ward"], "");
+  assert.equal(view.fields["hud-ward-pip"], "");
+
+  collectBonus(campaign, "missile-strike");
+  collectBonus(campaign, "missile-strike");
+  assert.equal(campaign.state.abilities.missileStrike.count, 2);
+  collectBonus(campaign, "missile-strike");
+  assert.equal(campaign.state.abilities.missileStrike.count, 2, "recharge at cap keeps two");
+  assert.equal(campaign.state.bonus, `${LABELS.abilityMissileStrike} ${LABELS.abilityChargeFull}`);
+
+  collectBonus(campaign, "heavy-shell");
+  assert.equal(campaign.state.heavyShell, 3);
+  campaign.slice.lives = 1;
+  forcePlayerDestroyed(campaign);
+  assert.equal(campaign.state.screen, SCREENS.gameOver);
+  campaign.action({ type: ACTIONS.retry });
+  assert.equal(campaign.state.screen, SCREENS.playing);
+  assert.deepEqual(campaign.state.buffs, []);
+  assert.equal(campaign.state.heavyShell, 0);
+  assert.equal(campaign.state.eagleWard, false);
+  assert.equal(campaign.state.abilities.missileStrike.count, 0);
+  assert.equal(screenView(campaign.state).fields["hud-ward-pip"], "");
+  assert.equal(screenView(campaign.state).fields["hud-shells"], "");
+});
+
 test("ability charges carry through pause, respawn and Continue, and reset on every fresh entry", () => {
   const campaign = createCampaign({ enemySeed: 1 });
   campaign.action({ type: ACTIONS.start });
@@ -502,4 +594,60 @@ test("the HUD warning follows the windup through pause, resume and cancel", () =
   assert.ok(events.some((event) => event.type === "missile-warning-cancelled"));
   assert.equal(campaign.state.warning, null);
   assert.equal(screenView(campaign.state).fields["hud-warning"], "");
+});
+
+test("the boss HUD tracks phase change cue, freeze hold, restore rebind and lethal hit", () => {
+  const campaign = createCampaign({ enemySeed: 1 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+
+  const boss = spawnEnemy(campaign.slice, {
+    variant: "boss",
+    encounter: "guard",
+    x: 0,
+    y: -8,
+    direction: "down",
+  });
+  campaign.sync();
+  assert.equal(campaign.state.boss.name, "Bridge Guard");
+  assert.equal(campaign.state.boss.health, 6);
+  assert.equal(campaign.state.boss.maxHealth, 6);
+  assert.equal(campaign.state.boss.phase, 0);
+  assert.deepEqual(campaign.state.boss.thresholds, [3]);
+  assert.equal(campaign.state.boss.phaseCue, null);
+
+  boss.health = 3;
+  boss.attack = null;
+  run(campaign, DT);
+  assert.ok(campaign.state.boss.phaseCue !== null);
+  assert.equal(campaign.state.boss.phaseCue.nextPhase, 1);
+  assert.equal(campaign.state.boss.phaseCue.duration, 1.0);
+  assert.equal(screenView(campaign.state).fields["hud-boss-cue"], "PHASE 2");
+
+  const cueAtFreeze = campaign.state.boss.phaseCue.remaining;
+  boss.frozen = true;
+  boss.frozenTimer = 4;
+  run(campaign, 0.3);
+  assert.equal(campaign.state.boss.phaseCue.remaining, cueAtFreeze);
+
+  const snapshot = campaign.capture();
+  const restored = createCampaign({ enemySeed: 1 });
+  restored.restore(snapshot);
+  assert.equal(restored.state.boss.name, "Bridge Guard");
+  assert.equal(restored.state.boss.health, 3);
+  assert.equal(restored.state.boss.phaseCue.nextPhase, 1);
+  assert.equal(restored.state.boss.phaseCue.remaining, cueAtFreeze);
+
+  boss.frozen = false;
+  boss.frozenTimer = 0;
+  run(campaign, 1.1);
+  assert.equal(campaign.state.boss.phase, 1);
+  assert.equal(campaign.state.boss.phaseCue, null);
+  assert.equal(screenView(campaign.state).fields["hud-boss-phase"], "P2/2");
+
+  boss.takeDamage(boss.health);
+  run(campaign, DT);
+  assert.equal(campaign.state.boss, null);
+  assert.equal(screenView(campaign.state).fields["hud-boss-name"], "");
 });
