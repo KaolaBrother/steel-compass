@@ -179,10 +179,14 @@
 }
 
 .hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   pointer-events: auto;
 }
 
-#screens .button-pause {
+#screens .button-pause,
+#screens .button-mute {
   min-width: 86px;
   min-height: 44px;
   padding: 0.45em 1.1em;

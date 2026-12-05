@@ -7,6 +7,8 @@ import {
   screenView,
 } from "/slice/screens.mjs";
 
+export const TOGGLE_SOUND_ACTION = "toggle-sound";
+
 const PANEL_KEYS = [
   "title",
   "menu",
@@ -117,6 +119,7 @@ export function createScreens(root, options = {}) {
   hudActions.className = "hud-actions";
   hudBar.append(hudActions);
   makeControl(hudActions, "hud-pause", LABELS.pause, { type: ACTIONS.pause }, "button-pause");
+  makeControl(hudActions, "hud-mute", LABELS.sound, { type: TOGGLE_SOUND_ACTION }, "button-mute");
   makeField(hud, "hud-bonus", "p", "hud-bonus");
   makeField(hud, "hud-countdown", "p", "hud-countdown");
 
@@ -311,6 +314,7 @@ export function createScreens(root, options = {}) {
     press,
     navigate,
     confirm,
+    control: (id) => controls.get(id) ?? null,
     state: currentState,
     actions: () => actions.map((action) => ({ ...action })),
   };

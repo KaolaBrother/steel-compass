@@ -32,6 +32,8 @@ export const LABELS = Object.freeze({
   resume: "继续游戏",
   menu: "返回主菜单",
   continue: "继续",
+  sound: "音效",
+  soundMuted: "已静音",
   paused: "游戏暂停",
   gameOver: "游戏结束",
   levelComplete: "关卡完成！",
