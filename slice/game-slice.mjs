@@ -523,15 +523,15 @@ export function stepSlice(slice, action = {}, dt) {
   if (action.missileStrike) startMissileStrike(slice, events, at);
   if (action.airSupport) callAirSupport(slice, events, at);
   if (slice.wave) stepWave(slice, dt, events, at);
-  stepEnemies(slice, dt, events, at);
-  stepShots(slice, dt, events, at);
-  reapEnemies(slice, events, at);
-  stepEffects(slice, dt, events, at);
-  stepHomingMissiles(slice, dt, events, at);
-  stepBonuses(slice, dt, events, at);
-  stepBonusEffects(slice, dt, events, at);
-  stepMissileStrike(slice, dt, events, at);
-  stepAirSupport(slice, dt, events, at);
+  if (slice.outcome === null) stepEnemies(slice, dt, events, at);
+  if (slice.outcome === null) stepShots(slice, dt, events, at);
+  if (slice.outcome === null) reapEnemies(slice, events, at);
+  if (slice.outcome === null) stepEffects(slice, dt, events, at);
+  if (slice.outcome === null) stepHomingMissiles(slice, dt, events, at);
+  if (slice.outcome === null) stepBonuses(slice, dt, events, at);
+  if (slice.outcome === null) stepBonusEffects(slice, dt, events, at);
+  if (slice.outcome === null) stepMissileStrike(slice, dt, events, at);
+  if (slice.outcome === null) stepAirSupport(slice, dt, events, at);
   slice.time += dt;
   return events;
 }
@@ -595,6 +595,7 @@ function clampMove(slice, axis, candidate) {
 function stepShots(slice, dt, events, at) {
   const moved = [];
   for (const shot of [...slice.shots]) {
+    if (slice.outcome !== null) break;
     const nx = shot.x + shot.dx * shot.speed * dt;
     const ny = shot.y + shot.dy * shot.speed * dt;
     const contact = shotContact(slice, shot, nx, ny);
@@ -631,7 +632,7 @@ function stepShots(slice, dt, events, at) {
       resolveWallHit(slice, contact.wall, cx, cy, shot, events, at);
     }
   }
-  stepShotPairs(slice, moved, events, at);
+  if (slice.outcome === null) stepShotPairs(slice, moved, events, at);
 }
 
 function removeShot(slice, shot) {
@@ -680,19 +681,51 @@ function tankContact(shot, tank, nx, ny) {
   return segmentContact(shot.x, shot.y, nx, ny, tank.x - hw, tank.y - hd, hw * 2, hd * 2);
 }
 
+function applyPlayerDamage(slice, damage) {
+  const player = slice.player;
+  if (!player || player.active === false) {
+    return { blocked: false, applied: 0, health: player?.health ?? 0, destroyed: false };
+  }
+  if (player.invincible > 0) {
+    return { blocked: true, applied: 0, health: player.health, destroyed: false };
+  }
+  if (typeof player.takeDamage === "function") {
+    player.takeDamage(damage);
+  } else {
+    player.health -= damage;
+  }
+  const destroyed = player.health <= 0 || player.active === false;
+  if (destroyed) {
+    player.active = false;
+  } else {
+    player.invincible = PLAYER_TANK.hitInvincible;
+  }
+  return { blocked: false, applied: damage, health: player.health, destroyed };
+}
+
 function damageTank(slice, tank, shot, cx, cy, events, at) {
-  const target = tank === slice.player ? "player" : (tank.name ?? tank.id ?? "tank");
-  const blocked = tank === slice.player && tank.invincible > 0;
-  if (!blocked) {
+  const isPlayer = tank === slice.player;
+  const target = isPlayer ? "player" : (tank.name ?? tank.id ?? "tank");
+  let blocked = false;
+  let appliedDamage = shot.damage;
+  let health;
+  let destroyed = false;
+  if (isPlayer) {
+    const result = applyPlayerDamage(slice, shot.damage);
+    blocked = result.blocked;
+    appliedDamage = result.applied;
+    health = result.health;
+    destroyed = result.destroyed;
+  } else {
     if (typeof tank.takeDamage === "function") {
       tank.takeDamage(shot.damage);
     } else {
       tank.health -= shot.damage;
       if (tank.health <= 0) tank.active = false;
     }
-    if (tank === slice.player && tank.health > 0) tank.invincible = PLAYER_TANK.hitInvincible;
+    health = tank.health;
+    destroyed = tank.health <= 0 || tank.active === false;
   }
-  const destroyed = !blocked && (tank.health <= 0 || tank.active === false);
   events.push({
     type: "tank-hit",
     at: at(),
@@ -700,15 +733,15 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
     y: cy,
     target,
     faction: tank.faction ?? null,
-    damage: blocked ? 0 : shot.damage,
-    health: tank.health,
+    damage: appliedDamage,
+    health,
     blocked,
     destroyed,
   });
   if (!destroyed) return;
   slice.counters.tanksDestroyed += 1;
   events.push({ type: "tank-destroyed", at: at(), x: cx, y: cy, target, faction: tank.faction ?? null });
-  if (tank === slice.player && slice.wave) resolvePlayerDestroyed(slice, events, at);
+  if (isPlayer) resolvePlayerDestroyed(slice, events, at);
 }
 
 function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
@@ -743,8 +776,7 @@ function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
   if (wall.element === "brick") slice.counters.bricksRemoved += 1;
   events.push({ type: "wall-destroyed", at: at(), element: wall.element, column: wall.column, row: wall.row, x: cx, y: cy, source: shot.faction ?? null, enemy: shot.enemy ?? null });
   if (wall.element === "eagle") {
-    slice.outcome = "game-over";
-    events.push({ type: "game-over", at: at(), cause: "eagle", ...(slice.wave ? waveRecord(slice) : {}) });
+    enterGameOver(slice, "eagle", events, at);
   }
 }
 
@@ -1035,7 +1067,7 @@ export function callAirSupport(slice, events = [], at = () => slice.time) {
   return entry;
 }
 
-function bomberTargets(slice) {
+function bomberTargets(slice, onPlayerDestroyed) {
   const targets = [];
   const player = slice.player;
   if (player && player.active !== false) {
@@ -1050,14 +1082,9 @@ function bomberTargets(slice) {
       set health(value) { player.health = value; },
       get invincible() { return player.invincible > 0; },
       takeDamage: (damage) => {
-        if (player.invincible > 0) return player.health;
-        player.health -= damage;
-        if (player.health <= 0) {
-          player.active = false;
-        } else {
-          player.invincible = PLAYER_TANK.hitInvincible;
-        }
-        return player.health;
+        const result = applyPlayerDamage(slice, damage);
+        if (result.destroyed && typeof onPlayerDestroyed === "function") onPlayerDestroyed();
+        return result.health;
       },
     });
   }
@@ -1081,19 +1108,19 @@ function bomberTargets(slice) {
 
 function stepAirSupport(slice, dt, events, at) {
   for (const entry of [...slice.bomberPasses]) {
-    const player = slice.player;
-    const stepEvents = stepBomberPass(entry.pass, dt, bomberTargets(slice));
+    if (slice.outcome !== null) break;
     let playerDown = false;
+    const stepEvents = stepBomberPass(entry.pass, dt, bomberTargets(slice, () => {
+      playerDown = true;
+    }));
     for (const event of stepEvents) {
       const { at: passAt, ...rest } = event;
-      if (rest.type === "target-damaged" && rest.kind === "player" && rest.destroyed) {
-        playerDown = true;
-      }
       events.push({ ...rest, at: at(), pass: entry.id });
     }
-    if (playerDown && player && player.active === false && slice.wave && slice.outcome === null) {
+    if (playerDown) {
       resolvePlayerDestroyed(slice, events, at);
     }
+    if (slice.outcome !== null) break;
     if (isBomberPassComplete(entry.pass)) {
       const index = slice.bomberPasses.indexOf(entry);
       if (index >= 0) slice.bomberPasses.splice(index, 1);
@@ -1372,14 +1399,24 @@ function respawnWavePlayer(slice, events, at) {
 }
 
 function resolvePlayerDestroyed(slice, events, at) {
+  if (!slice.wave || slice.outcome !== null) return;
   slice.lives -= 1;
   events.push({ type: "player-destroyed", at: at(), x: slice.player.x, y: slice.player.y, ...waveRecord(slice) });
   if (slice.lives <= 0) {
-    slice.outcome = "game-over";
-    events.push({ type: "game-over", at: at(), cause: "lives", ...waveRecord(slice) });
+    enterGameOver(slice, "lives", events, at);
     return;
   }
   slice.wave.respawnTimer = slice.wave.respawnDelay;
+}
+
+function enterGameOver(slice, cause, events, at) {
+  if (slice.outcome !== null) return;
+  slice.outcome = "game-over";
+  if (slice.wave) {
+    slice.wave.respawnTimer = null;
+    slice.wave.completeTimer = null;
+  }
+  events.push({ type: "game-over", at: at(), cause, ...(slice.wave ? waveRecord(slice) : {}) });
 }
 
 function waveRecord(slice) {
@@ -1458,6 +1495,7 @@ function boundaryContact(x0, y0, x1, y1, face) {
 
 function stepHomingMissiles(slice, dt, events, at) {
   for (const missile of [...slice.missiles]) {
+    if (slice.outcome !== null) break;
     missile.lifetime -= dt;
     if (missile.lifetime <= 0) {
       finishMissile(slice, missile, "lifetime");
@@ -1520,8 +1558,20 @@ function stepHomingMissiles(slice, dt, events, at) {
       missile.x = sx + (nx - sx) * contact;
       missile.y = sy + (ny - sy) * contact;
       missile.altitude = sa + (na - sa) * contact;
-      const blocked = missile.target === slice.player && slice.player.invincible > 0;
-      const targetHealth = blocked ? missile.target.health : damageTarget(missile.target, missile.damage);
+      const isPlayer = missile.target === slice.player;
+      let blocked = false;
+      let appliedDamage = missile.damage;
+      let targetHealth;
+      let playerDestroyed = false;
+      if (isPlayer) {
+        const result = applyPlayerDamage(slice, missile.damage);
+        blocked = result.blocked;
+        appliedDamage = result.applied;
+        targetHealth = result.health;
+        playerDestroyed = result.destroyed;
+      } else {
+        targetHealth = damageTarget(missile.target, missile.damage);
+      }
       slice.counters.missileHits += 1;
       finishMissile(slice, missile, "target");
       events.push({
@@ -1531,10 +1581,13 @@ function stepHomingMissiles(slice, dt, events, at) {
         x: missile.x,
         y: missile.y,
         altitude: missile.altitude,
-        damage: blocked ? 0 : missile.damage,
+        damage: appliedDamage,
         blocked,
         targetHealth,
       });
+      if (playerDestroyed) {
+        resolvePlayerDestroyed(slice, events, at);
+      }
       continue;
     }
     missile.x = nx;
