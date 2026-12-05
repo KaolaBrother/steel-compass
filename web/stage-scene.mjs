@@ -296,9 +296,11 @@ function partGeometry(part) {
   throw new Error(`unsupported scenery part: ${part.shape}`);
 }
 
-function partMesh(tile, part, index) {
+function partMesh(tile, part, index, shadows = {}) {
   const mesh = new Mesh(partGeometry(part), partMaterial({ ...part, kind: tile.kind }));
   mesh.name = `${tile.kind}:${tile.column}:${tile.row}:${index}`;
+  mesh.castShadow = Boolean(shadows.castShadow);
+  mesh.receiveShadow = Boolean(shadows.receiveShadow);
   mesh.position.set(tile.x + part.x, part.y, tile.z + part.z);
   if (part.rotationZ) mesh.rotation.z = part.rotationZ;
   return mesh;
@@ -325,13 +327,17 @@ function treeInstances(tiles) {
   return { trunks, crowns };
 }
 
-function sharedMeshes(namePrefix, instances, geometry, materialOf) {
+function sharedMeshes(namePrefix, instances, geometry, materialOf, shadows = {}) {
   const sharedMaterial = materialOf();
+  const castShadow = Boolean(shadows.castShadow);
+  const receiveShadow = Boolean(shadows.receiveShadow);
   const meshes = [];
   for (let index = 0; index < instances.length; index += 1) {
     const instance = instances[index];
     const mesh = new Mesh(geometry, sharedMaterial);
     mesh.name = instance.name ?? `${namePrefix}:${index}`;
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = receiveShadow;
     const { position, scale = UNIT_SCALE } = instance;
     mesh.position.set(position.x, position.y, position.z);
     if (scale !== UNIT_SCALE) mesh.scale.set(scale.x, scale.y, scale.z);
@@ -349,6 +355,8 @@ function getShell(app, plan) {
       material("ground", () => new MeshStandardMaterial({ color: 0xffffff, map: groundTexture(), roughness: 1 })),
     );
     ground.name = "ground";
+    ground.castShadow = false;
+    ground.receiveShadow = true;
     ground.position.set(0, SCENERY.ground.y, 0);
     app.scene.add(ground);
     objects.push(ground);
@@ -371,6 +379,7 @@ function getShell(app, plan) {
         horizontal.map((item) => item.entry),
         boxGeometry(sample.width, sample.height, sample.depth),
         steelMaterial,
+        { castShadow: false, receiveShadow: true },
       )) {
         app.scene.add(mesh);
         objects.push(mesh);
@@ -383,6 +392,7 @@ function getShell(app, plan) {
         vertical.map((item) => item.entry),
         boxGeometry(sample.width, sample.height, sample.depth),
         steelMaterial,
+        { castShadow: false, receiveShadow: true },
       )) {
         app.scene.add(mesh);
         objects.push(mesh);
@@ -440,8 +450,11 @@ export function buildStageScene(stage, grid, app) {
       continue;
     }
     const tileObjects = [];
+    const tileShadows = tile.kind === "eagle"
+      ? { castShadow: false, receiveShadow: true }
+      : { castShadow: false, receiveShadow: false };
     for (const [index, part] of tile.parts.entries()) {
-      tileObjects.push(add(partMesh(tile, part, index)));
+      tileObjects.push(add(partMesh(tile, part, index, tileShadows)));
     }
     cells.set(`${tile.column},${tile.row}`, { tile, objects: tileObjects });
   }
@@ -457,6 +470,7 @@ export function buildStageScene(stage, grid, app) {
       })),
       partGeometry(sample),
       brickMaterial,
+      { castShadow: false, receiveShadow: true },
     );
     for (let index = 0; index < brickTiles.length; index += 1) {
       const tile = brickTiles[index];
@@ -475,6 +489,7 @@ export function buildStageScene(stage, grid, app) {
       })),
       partGeometry(sample),
       steelMaterial,
+      { castShadow: false, receiveShadow: true },
     );
     for (let index = 0; index < steelTiles.length; index += 1) {
       const tile = steelTiles[index];
@@ -493,6 +508,7 @@ export function buildStageScene(stage, grid, app) {
       })),
       uv2BoxGeometry(sample.width, sample.height, sample.depth),
       waterMaterial,
+      { castShadow: false, receiveShadow: false },
     );
     for (let index = 0; index < waterTiles.length; index += 1) {
       const tile = waterTiles[index];
@@ -507,6 +523,7 @@ export function buildStageScene(stage, grid, app) {
       treePlates,
       partGeometry(sample),
       () => plainMaterial(`part:${colorHex(sample.color)}`, sample.color, { roughness: sample.roughness ?? 0.85 }),
+      { castShadow: false, receiveShadow: true },
     )) {
       add(mesh);
     }
@@ -519,6 +536,7 @@ export function buildStageScene(stage, grid, app) {
       trunks,
       cylinderGeometry(SCENERY.tree.trunkRadius, SCENERY.tree.trunkRadius, SCENERY.tree.trunkHeight),
       () => plainMaterial("tree:trunk", SCENERY.colors.trunk, { roughness: 0.95 }),
+      { castShadow: false, receiveShadow: false },
     )) {
       add(mesh);
     }
@@ -527,6 +545,7 @@ export function buildStageScene(stage, grid, app) {
       crowns,
       sphereGeometry(SCENERY.tree.crownRadius),
       () => plainMaterial("tree:crown", SCENERY.colors.trees, { roughness: 0.8 }),
+      { castShadow: false, receiveShadow: false },
     )) {
       add(mesh);
     }

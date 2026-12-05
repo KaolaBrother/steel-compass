@@ -1,11 +1,8 @@
 import {
-  AmbientLight,
   App,
   BoxGeometry,
   CylinderGeometry,
-  DirectionalLight,
   Group,
-  HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -26,6 +23,8 @@ import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createAudio } from "./audio.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
+import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
+import { createCameraFeedback } from "./camera-feedback.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -330,12 +329,8 @@ async function main() {
   const camera = new PerspectiveCamera(SCENERY.frame.fov, 1, SCENERY.frame.near, SCENERY.frame.far);
   app.setCamera(camera);
 
-  const sun = new DirectionalLight(0xfff0dd, 3.2);
-  sun.position.set(6, 10, 8);
-  sun.target.set(0, 1.5, 0);
-  app.scene.add(sun);
-  app.scene.add(new AmbientLight(0xaec4e8, 0.9));
-  app.scene.add(new HemisphereLight(0x9fb8e8, 0x3a4a3a, 1.0));
+  const lighting = applyBattlefieldLighting(engine);
+  const cameraFeedback = createCameraFeedback();
 
   const log = [];
   function note(type, detail) {
@@ -367,12 +362,7 @@ async function main() {
   function applyFrame() {
     if (!stageScene) return;
     view = frameView(stageScene.plan, aspect());
-    camera.fov = view.fov;
-    camera.aspect = view.aspect;
-    camera.near = view.near;
-    camera.far = view.far;
-    camera.position.set(view.position.x, view.position.y, view.position.z);
-    camera.lookAt(view.target.x, view.target.y, view.target.z);
+    cameraFeedback.applyToCamera(camera, view);
     app.setCamera(camera);
   }
 
@@ -398,6 +388,7 @@ async function main() {
     if (campaign.slice === boundSlice) return;
     boundSlice = campaign.slice;
     sliceRebound = true;
+    cameraFeedback.reset();
     if (stageScene) {
       stageScene.dispose();
       stageScene = null;
@@ -440,7 +431,14 @@ async function main() {
   reflect = () => {
     syncScreens();
     rebindSlice();
-    if (!isPlaying()) input.override(null);
+    if (!isPlaying()) {
+      input.override(null);
+      if (cameraFeedback.reset() && view) {
+        cameraFeedback.applyToCamera(camera, view);
+        app.setCamera(camera);
+        sliceRebound = true;
+      }
+    }
   };
 
   function stageSnapshot() {
@@ -766,6 +764,13 @@ async function main() {
         }
       }
       audio.playEvents(events);
+      const impactTriggered = cameraFeedback.triggerEvents(events);
+      const cameraStep = cameraFeedback.step(dt);
+      if ((impactTriggered || cameraStep.changed) && view) {
+        cameraFeedback.applyToCamera(camera, view);
+        app.setCamera(camera);
+        dirty = true;
+      }
       const facing = FACING[slice.player.direction];
       const nextPlayerVisible = slice.player.active !== false;
       if (playerVisible !== nextPlayerVisible) {
@@ -950,6 +955,13 @@ async function main() {
   }
   requestAnimationFrame(tick);
 
+  window.__vrpaiLighting = {
+    initial: lighting,
+    apply: (overrides) => applyBattlefieldLighting(engine, overrides),
+    read: () => readEngineLightingState(engine),
+  };
+  window.__vrpaiCameraFeedback = cameraFeedback;
+
   Object.assign(report, {
     state: "ready",
     pinRevision: pin.source.revision,
@@ -965,6 +977,11 @@ async function main() {
     stage: { enumerable: true, get: stageSnapshot },
     slice: { enumerable: true, get: sliceSnapshot },
     screens: { enumerable: true, get: () => screens.snapshot() },
+    lighting: {
+      enumerable: true,
+      get: () => ({ ...lighting, live: readEngineLightingState(engine) }),
+    },
+    cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
     frameNow: {
       enumerable: true,
       get() {

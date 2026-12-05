@@ -105,6 +105,23 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
     for (const mesh of enemySpawns) {
       assert.equal(mesh.geometry, enemySpawns[0].geometry);
       assert.equal(mesh.material, enemySpawns[0].material);
+      assert.equal(mesh.castShadow, false);
+    }
+
+    const ground = built.objects.find((obj) => obj.name === "ground");
+    assert.ok(ground);
+    assert.equal(ground.castShadow, false);
+    assert.equal(ground.receiveShadow, true);
+    for (const entry of [...bricks, ...steels]) {
+      assert.equal(entry.mesh.castShadow, false);
+      assert.equal(entry.mesh.receiveShadow, true);
+    }
+    for (const entry of waters) {
+      assert.equal(entry.mesh.castShadow, false);
+      assert.equal(entry.mesh.receiveShadow, false);
+    }
+    for (const mesh of [...trunks, ...crowns, ...plates]) {
+      assert.equal(mesh.castShadow, false);
     }
 
     built.dispose();

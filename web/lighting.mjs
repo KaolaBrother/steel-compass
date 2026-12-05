@@ -1,0 +1,205 @@
+export const TONE_MAPPING = Object.freeze({
+  none: 0,
+  linear: 1,
+  reinhard: 2,
+  cineon: 3,
+  acesFilmic: 4,
+  custom: 5,
+  agx: 6,
+  neutral: 7,
+});
+
+export const BATTLEFIELD_LIGHTING = Object.freeze({
+  sun: Object.freeze({
+    azimuthDeg: 32,
+    elevationDeg: 46,
+    intensity: 2.9,
+    color: Object.freeze([1.0, 0.94, 0.85]),
+  }),
+  ambient: Object.freeze([0.07, 0.085, 0.11]),
+  hemisphere: Object.freeze({
+    sky: Object.freeze([0.42, 0.56, 0.82]),
+    ground: Object.freeze([0.14, 0.14, 0.12]),
+    intensity: 0.45,
+  }),
+  shadow: Object.freeze({
+    enabled: true,
+    target: Object.freeze([0, 0, 0]),
+    frustum: Object.freeze({
+      left: -17,
+      right: 17,
+      top: 17,
+      bottom: -17,
+      near: 1,
+      far: 60,
+    }),
+    bias: -0.0015,
+    softness: 1.5,
+  }),
+  postFx: Object.freeze({
+    bloomIntensity: 0.0,
+    bloomThreshold: 1.2,
+    bloomRadius: 0.4,
+    toneMapping: TONE_MAPPING.acesFilmic,
+    exposure: 1.0,
+  }),
+  fog: Object.freeze({
+    density: 0,
+    depthFogEnabled: false,
+  }),
+});
+
+function mergeConfig(base, overrides = {}) {
+  return {
+    sun: { ...base.sun, ...(overrides.sun ?? {}) },
+    ambient: overrides.ambient ?? base.ambient,
+    hemisphere: { ...base.hemisphere, ...(overrides.hemisphere ?? {}) },
+    shadow: {
+      ...base.shadow,
+      ...(overrides.shadow ?? {}),
+      frustum: { ...base.shadow.frustum, ...(overrides.shadow?.frustum ?? {}) },
+    },
+    postFx: { ...base.postFx, ...(overrides.postFx ?? {}) },
+    fog: { ...base.fog, ...(overrides.fog ?? {}) },
+  };
+}
+
+export function readEngineLightingState(engineModule) {
+  if (!engineModule) return null;
+  const frustumRaw = typeof engineModule.get_shadow_frustum === "function"
+    ? engineModule.get_shadow_frustum()
+    : null;
+  const targetRaw = typeof engineModule.get_shadow_target === "function"
+    ? engineModule.get_shadow_target()
+    : null;
+  return {
+    shadowEnabled: typeof engineModule.get_shadow_enabled === "function"
+      ? engineModule.get_shadow_enabled()
+      : null,
+    shadowMapSize: typeof engineModule.get_shadow_map_size === "function"
+      ? engineModule.get_shadow_map_size()
+      : null,
+    shadowFrustum: frustumRaw ? Array.from(frustumRaw) : null,
+    shadowTarget: targetRaw ? Array.from(targetRaw) : null,
+    bloomThreshold: typeof engineModule.get_bloom_threshold === "function"
+      ? engineModule.get_bloom_threshold()
+      : null,
+    bloomRadius: typeof engineModule.get_bloom_radius === "function"
+      ? engineModule.get_bloom_radius()
+      : null,
+    toneMapping: typeof engineModule.get_tone_mapping === "function"
+      ? engineModule.get_tone_mapping()
+      : null,
+    fogDensity: typeof engineModule.get_fog_density === "function"
+      ? engineModule.get_fog_density()
+      : null,
+    depthFogEnabled: typeof engineModule.get_depth_fog_enabled === "function"
+      ? engineModule.get_depth_fog_enabled()
+      : null,
+  };
+}
+
+export function applyBattlefieldLighting(engineModule, overrides = {}) {
+  const config = mergeConfig(BATTLEFIELD_LIGHTING, overrides);
+  const applied = {
+    sunDirection: false,
+    sunColor: false,
+    ambient: false,
+    hemisphere: false,
+    shadowEnabled: false,
+    shadowTarget: false,
+    shadowFrustum: false,
+    shadowBias: false,
+    shadowSoftness: false,
+    bloomIntensity: false,
+    bloomThreshold: false,
+    bloomRadius: false,
+    toneMapping: false,
+    exposure: false,
+    fog: false,
+  };
+  if (engineModule) {
+    if (typeof engineModule.set_sun_direction === "function") {
+      engineModule.set_sun_direction(config.sun.azimuthDeg, config.sun.elevationDeg, config.sun.intensity);
+      applied.sunDirection = true;
+    }
+    if (typeof engineModule.set_sun_color === "function") {
+      const result = engineModule.set_sun_color(config.sun.color[0], config.sun.color[1], config.sun.color[2]);
+      applied.sunColor = result !== false;
+    }
+    if (typeof engineModule.set_ambient_color === "function") {
+      engineModule.set_ambient_color(config.ambient[0], config.ambient[1], config.ambient[2]);
+      applied.ambient = true;
+    }
+    if (typeof engineModule.set_hemisphere_light === "function") {
+      engineModule.set_hemisphere_light(
+        config.hemisphere.sky[0],
+        config.hemisphere.sky[1],
+        config.hemisphere.sky[2],
+        config.hemisphere.ground[0],
+        config.hemisphere.ground[1],
+        config.hemisphere.ground[2],
+        config.hemisphere.intensity,
+      );
+      applied.hemisphere = true;
+    }
+    if (typeof engineModule.set_shadow_enabled === "function") {
+      engineModule.set_shadow_enabled(Boolean(config.shadow.enabled));
+      applied.shadowEnabled = true;
+    }
+    if (typeof engineModule.set_shadow_target === "function") {
+      const result = engineModule.set_shadow_target(
+        config.shadow.target[0],
+        config.shadow.target[1],
+        config.shadow.target[2],
+      );
+      applied.shadowTarget = result !== false;
+    }
+    if (typeof engineModule.set_shadow_frustum === "function") {
+      const f = config.shadow.frustum;
+      const result = engineModule.set_shadow_frustum(f.left, f.right, f.top, f.bottom, f.near, f.far);
+      applied.shadowFrustum = result !== false;
+    }
+    if (typeof engineModule.set_shadow_bias === "function") {
+      engineModule.set_shadow_bias(config.shadow.bias);
+      applied.shadowBias = true;
+    }
+    if (typeof engineModule.set_shadow_softness === "function") {
+      engineModule.set_shadow_softness(config.shadow.softness);
+      applied.shadowSoftness = true;
+    }
+    if (typeof engineModule.set_bloom_intensity === "function") {
+      engineModule.set_bloom_intensity(config.postFx.bloomIntensity);
+      applied.bloomIntensity = true;
+    }
+    if (typeof engineModule.set_bloom_threshold === "function") {
+      engineModule.set_bloom_threshold(config.postFx.bloomThreshold);
+      applied.bloomThreshold = true;
+    }
+    if (typeof engineModule.set_bloom_radius === "function") {
+      engineModule.set_bloom_radius(config.postFx.bloomRadius);
+      applied.bloomRadius = true;
+    }
+    if (typeof engineModule.set_tone_mapping === "function") {
+      engineModule.set_tone_mapping(config.postFx.toneMapping);
+      applied.toneMapping = true;
+    }
+    if (typeof engineModule.set_exposure === "function") {
+      engineModule.set_exposure(config.postFx.exposure);
+      applied.exposure = true;
+    }
+    if (typeof engineModule.set_fog_density === "function") {
+      engineModule.set_fog_density(config.fog.density);
+      applied.fog = true;
+    }
+    if (typeof engineModule.set_depth_fog_enabled === "function") {
+      engineModule.set_depth_fog_enabled(Boolean(config.fog.depthFogEnabled));
+      applied.fog = true;
+    }
+  }
+  return {
+    config,
+    applied,
+    readback: readEngineLightingState(engineModule),
+  };
+}
