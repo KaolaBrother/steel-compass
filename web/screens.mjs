@@ -119,6 +119,7 @@ export function createScreens(root, options = {}) {
   makeField(hudStats, "hud-abilities", "div", "hud-stat hud-stat-abilities");
   makeField(hudStats, "hud-shells", "div", "hud-stat hud-stat-shells");
   makeField(hudStats, "hud-ward", "div", "hud-stat hud-stat-ward");
+  makeField(hudStats, "hud-ward-pip", "div", "hud-stat hud-pip hud-pip-ward");
   const hudActions = document.createElement("div");
   hudActions.className = "hud-actions";
   hudBar.append(hudActions);

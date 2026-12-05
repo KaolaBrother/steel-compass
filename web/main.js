@@ -26,6 +26,7 @@ import { createCombatFx } from "./combat-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
 import { createCameraFeedback } from "./camera-feedback.mjs";
@@ -269,69 +270,7 @@ function poseSpecialWarning(visual, enemy, attack) {
   }
 }
 
-function makeBonusSymbol(type, shellMaterial) {
-  const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
-  const material = cachedMaterial(`bonus:sym:${type}`, () => new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.2, roughness: 0.25 }));
-  const group = new Group();
-  const add = (geometry, x = 0, y = 0, z = 0, rz = 0, mat = material) => {
-    const mesh = new Mesh(geometry, mat);
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.position.set(x, y, z);
-    if (rz) mesh.rotation.z = rz;
-    group.add(mesh);
-  };
-  switch (type) {
-    case "invincibility":
-      add(cachedGeometry("bonus:inv:outer", () => new SphereGeometry(0.3, 16, 12)));
-      add(cachedGeometry("bonus:inv:inner", () => new SphereGeometry(0.25, 16, 12)), 0, 0, -0.1, 0, shellMaterial);
-      break;
-    case "eagle-shield": {
-      const wing = cachedGeometry("bonus:shield:wing", () => new BoxGeometry(0.3, 0.4, 0.1));
-      add(cachedGeometry("bonus:shield:base", () => new BoxGeometry(0.5, 0.1, 0.1)), 0, -0.2, 0);
-      add(wing, -0.2, 0, 0, Math.PI / 6);
-      add(wing, 0.2, 0, 0, -Math.PI / 6);
-      break;
-    }
-    case "missile-strike": {
-      const fin = cachedGeometry("bonus:strike:fin", () => new BoxGeometry(0.2, 0.1, 0.05));
-      add(cachedGeometry("bonus:strike:body", () => new CylinderGeometry(0.1, 0.1, 0.5, 12)));
-      add(cachedGeometry("bonus:strike:head", () => new SphereGeometry(0.1, 12, 8)), 0, 0.25, 0);
-      add(fin, 0.1, -0.15, 0);
-      add(fin, -0.1, -0.15, 0);
-      break;
-    }
-    case "freeze-enemies": {
-      const bar = cachedGeometry("bonus:freeze:bar", () => new BoxGeometry(0.5, 0.05, 0.05));
-      add(cachedGeometry("bonus:freeze:core", () => new SphereGeometry(0.05, 10, 8)));
-      add(bar);
-      add(bar, 0, 0, 0, Math.PI / 3);
-      add(bar, 0, 0, 0, (2 * Math.PI) / 3);
-      break;
-    }
-    case "extra-life": {
-      const lobe = cachedGeometry("bonus:life:lobe", () => new SphereGeometry(0.2, 12, 10));
-      add(lobe, -0.1, 0.1, 0);
-      add(lobe, 0.1, 0.1, 0);
-      add(cachedGeometry("bonus:life:base", () => new BoxGeometry(0.4, 0.4, 0.1)), 0, -0.1, 0, Math.PI / 4);
-      break;
-    }
-    case "air-support": {
-      const dot = cachedGeometry("bonus:air:dot", () => new SphereGeometry(0.05, 8, 6));
-      add(cachedGeometry("bonus:air:body", () => new BoxGeometry(0.35, 0.08, 0.15)), 0, 0.05, 0);
-      add(cachedGeometry("bonus:air:wing", () => new BoxGeometry(0.1, 0.02, 0.4)), 0, 0.1, 0);
-      add(dot, 0, -0.1, 0);
-      add(dot, 0.15, -0.15, 0);
-      add(dot, -0.15, -0.15, 0);
-      break;
-    }
-    default:
-      break;
-  }
-  return group;
-}
-
-function makeBonusBox(type) {
+function makeBonusBox(type, id) {
   const root = new Group();
   const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
   const boxMaterial = cachedMaterial(`bonus:shell:${type}`, () => new MeshStandardMaterial({
@@ -345,10 +284,44 @@ function makeBonusBox(type) {
   shell.castShadow = false;
   shell.receiveShadow = false;
   root.add(shell);
-  const symbol = makeBonusSymbol(type, boxMaterial);
+  const symbol = createPickupGlyph(type, id);
   symbol.position.set(0, 0, -0.51);
   root.add(symbol);
   return root;
+}
+
+function eagleTileTop(tile) {
+  let top = 0;
+  for (const part of tile.parts) {
+    const half = part.shape === "sphere" ? part.radius : part.height / 2;
+    top = Math.max(top, part.y + half);
+  }
+  return top;
+}
+
+function makeWardPip() {
+  const root = new Group();
+  root.name = "EagleWardPip";
+  const material = new MeshStandardMaterial({
+    color: 0x66ffcc,
+    emissive: 0x2ee6a8,
+    emissiveIntensity: 2.4,
+    roughness: 0.3,
+    transparent: true,
+    opacity: 0.95,
+  });
+  const gem = new Mesh(cachedGeometry("wardpip:gem", () => new SphereGeometry(0.5, 14, 10)), material);
+  gem.name = "WardPipGem";
+  gem.scale.set(1, 1.3, 1);
+  gem.position.y = 0.8;
+  gem.castShadow = false;
+  gem.receiveShadow = false;
+  const halo = new Mesh(flatRingGeometry(1.55, 1.3, 28), material);
+  halo.name = "WardPipHalo";
+  halo.castShadow = false;
+  halo.receiveShadow = false;
+  root.add(gem, halo);
+  return { root, gem, material };
 }
 
 function makeExplosion() {
@@ -481,6 +454,7 @@ function enemySnapshot(enemy) {
   return {
     id: enemy.id,
     variant: enemy.variant,
+    carrier: enemy.carrier ?? null,
     x: enemy.x,
     y: enemy.y,
     direction: { x: enemy.direction.x, y: enemy.direction.y },
@@ -566,6 +540,7 @@ async function main() {
   const airSupportViews = new Map();
   const fxLeaves = new Map();
   let missileWarningMesh = null;
+  let wardPip = null;
   let specialWarningMesh = null;
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
 
@@ -627,6 +602,10 @@ async function main() {
       stageScene = null;
     }
     clearEffects();
+    if (wardPip) {
+      removeSubtree(app.scene, wardPip.view.root);
+      wardPip = null;
+    }
     view = null;
     if (boundSlice === null) {
       stage = null;
@@ -638,6 +617,16 @@ async function main() {
     }
     stage = STAGES[campaign.level - 1];
     stageScene = buildStageScene(stage, GRID, app);
+    const eagleWall = [...boundSlice.stage.walls.values()].find((wall) => wall.element === "eagle");
+    if (eagleWall) {
+      const eagleTile = stageScene.plan.tiles.find((entry) => entry.kind === "eagle");
+      const top = eagleTile ? eagleTileTop(eagleTile) : 2;
+      const pip = makeWardPip();
+      pip.root.position.set(eagleWall.x, top + 0.95, eagleWall.y);
+      app.scene.add(pip.root);
+      setSubtreeVisible(pip.root, false);
+      wardPip = { view: pip, wall: eagleWall, shown: false };
+    }
     if (!player) {
       player = makePlayer();
       app.scene.add(player.root);
@@ -1271,12 +1260,30 @@ async function main() {
         }
         if (tank.setDamage(enemy.health, enemy.maxHealth)) dirty = true;
         if (tank.setFrozen(enemy.frozen === true)) dirty = true;
+        if (tank.setCarrier(enemy.carrier ?? null)) dirty = true;
         if (tank.update(dt)) dirty = true;
       }
       for (const [id, tank] of enemyMeshes) {
         if (!liveEnemies.has(id)) {
           tank.dispose();
           enemyMeshes.delete(id);
+          dirty = true;
+        }
+      }
+      if (wardPip) {
+        const warded = slice.eagleWard === true && wardPip.wall.alive !== false;
+        if (wardPip.shown !== warded) {
+          setSubtreeVisible(wardPip.view.root, warded);
+          wardPip.shown = warded;
+          dirty = true;
+        }
+        if (warded) {
+          const pulse = 2.2 + Math.sin(slice.time * 4) * 0.7;
+          if (wardPip.view.material.emissiveIntensity !== pulse) {
+            wardPip.view.material.emissiveIntensity = pulse;
+            dirty = true;
+          }
+          wardPip.view.gem.position.y = 0.8 + Math.sin(slice.time * 2.6) * 0.06;
           dirty = true;
         }
       }
@@ -1341,7 +1348,7 @@ async function main() {
         const spin = bonus.spin ?? 0;
         const vis = bonus.visible !== false;
         if (!box) {
-          box = makeBonusBox(bonus.type);
+          box = makeBonusBox(bonus.type, bonus.id);
           bonusMeshes.set(bonus.id, box);
           app.scene.add(box);
           box.position.set(bonus.x, by, bonus.y);

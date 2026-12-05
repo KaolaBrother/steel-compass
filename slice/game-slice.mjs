@@ -1,5 +1,5 @@
 import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
-import { BOSSES, ENCOUNTERS } from "./encounters.mjs";
+import { BOSSES, ENCOUNTERS, PICKUPS } from "./encounters.mjs";
 import {
   createBomberPass,
   createSeededRng,
@@ -487,6 +487,10 @@ export function spawnEnemy(slice, options = {}) {
   if (!props) {
     throw new Error(`unknown enemy variant: ${variant}`);
   }
+  const carrier = options.carrier ?? null;
+  if (carrier !== null && !PICKUPS.includes(carrier)) {
+    throw new Error(`unknown carrier reward: ${carrier}`);
+  }
   const readyPick = randomEnemyDirection(slice);
   const direction = normalizeEnemyDirection(options.direction) ?? readyPick;
   slice.counters.enemiesSpawned += 1;
@@ -494,6 +498,7 @@ export function spawnEnemy(slice, options = {}) {
   const enemy = {
     id: `enemy-${slice.counters.enemiesSpawned}`,
     variant,
+    carrier,
     x: options.x ?? 0,
     y: options.y ?? 0,
     direction,
@@ -1180,9 +1185,8 @@ function reapEnemies(slice, events, at) {
         encounter: enemy.encounter ?? null,
         ...(slice.wave ? waveRecord(slice) : {}),
       });
-      if (!slice.wave?.encounter) spawnBonusDrop(slice, enemy, events, at);
     }
-    if (enemy.carrier !== undefined) {
+    if (enemy.carrier !== null || (enemy.variant === "boss" && !slice.wave?.encounter)) {
       spawnBonusDrop(slice, enemy, events, at, enemy.carrier);
     }
     if (
@@ -1194,14 +1198,14 @@ function reapEnemies(slice, events, at) {
   }
 }
 
-function spawnBonusDrop(slice, enemy, events, at, type) {
+function spawnBonusDrop(slice, enemy, events, at, reward = null) {
   const next = slice.counters.bonusesSpawned + 1;
   slice.counters.bonusesSpawned = next;
   const bonus = {
     id: `bonus-${next}`,
     x: enemy.x,
     y: enemy.y,
-    type: type ?? BONUS_TYPES[Math.floor(enemyRoll(slice) * BONUS_TYPES.length) % BONUS_TYPES.length],
+    type: reward ?? BONUS_TYPES[Math.floor(enemyRoll(slice) * BONUS_TYPES.length) % BONUS_TYPES.length],
     lifetime: BONUS.lifetime,
     collected: false,
     age: 0,
@@ -2197,9 +2201,8 @@ function attemptWaveSpawn(slice, events, at) {
     events.push({ type: "enemy-spawn-blocked", at: at(), ...waveRecord(slice) });
     return;
   }
-  const enemy = spawnEnemy(slice, { ...spec, x: point.x, y: point.y });
+  const enemy = spawnEnemy(slice, { ...spec, carrier: carrier?.pickup ?? null, x: point.x, y: point.y });
   enemy.fromWave = true;
-  if (carrier !== null) enemy.carrier = carrier.pickup;
   wave.remaining -= 1;
   wave.active += 1;
   events.push({
@@ -2211,7 +2214,7 @@ function attemptWaveSpawn(slice, events, at) {
     y: point.y,
     column: point.column,
     row: point.row,
-    carrier: enemy.carrier ?? null,
+    carrier: enemy.carrier,
     ...waveRecord(slice),
   });
 }
