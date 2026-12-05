@@ -1,3 +1,9 @@
+import {
+  SNAPSHOT_VERSION,
+  SnapshotError,
+  captureCampaignSnapshot,
+  hydrateCampaignSnapshot,
+} from "./campaign-snapshot.mjs";
 import { abilityStatuses, createSlice, stepSlice, WAVE } from "./game-slice.mjs";
 import {
   ACTIONS,
@@ -10,6 +16,8 @@ import {
   createScreenState,
 } from "./screens.mjs";
 import { STAGES } from "./stage-layouts.mjs";
+
+export { SNAPSHOT_VERSION, SnapshotError, captureCampaignSnapshot };
 
 export function createCampaign(options = {}) {
   const campaign = {
@@ -74,6 +82,8 @@ export function createCampaign(options = {}) {
       bonus: null,
       countdown: null,
       buffs: [],
+      heavyShell: 0,
+      eagleWard: false,
       abilities: null,
     });
   }
@@ -221,6 +231,8 @@ export function createCampaign(options = {}) {
       warning,
       countdown,
       buffs,
+      heavyShell: slice.heavyShell ?? 0,
+      eagleWard: slice.eagleWard === true,
       abilities: abilityStatuses(slice),
     };
     if (
@@ -228,6 +240,8 @@ export function createCampaign(options = {}) {
       || patch.score !== state.score
       || patch.lives !== state.lives
       || patch.enemies !== state.enemies
+      || patch.heavyShell !== state.heavyShell
+      || patch.eagleWard !== state.eagleWard
       || patch.gameOverMessage !== state.gameOverMessage
       || patch.bonus !== state.bonus
       || patch.warning !== state.warning
@@ -244,10 +258,61 @@ export function createCampaign(options = {}) {
     return events;
   }
 
-  return {
+  function buildScreenStateFrom(hydrated) {
+    const slice = hydrated.slice;
+    const isComplete = hydrated.screen === SCREENS.levelComplete;
+    const respawnTimer = isComplete ? null : (slice.wave?.respawnTimer ?? null);
+    const buffs = !isComplete && respawnTimer === null ? activeBuffs(slice) : [];
+    const countdown = respawnTimer !== null
+      ? { label: LABELS.respawning, seconds: respawnTimer }
+      : buffs.length > 0
+        ? { label: buffs[0].label, seconds: buffs[0].seconds }
+        : null;
+    const bonus = isComplete ? null : (hydrated.bonusBanner?.text ?? null);
+    const warning = !isComplete && slice.missileWarning !== null ? LABELS.missileWarning : null;
+    const enemies = slice.wave ? slice.wave.remaining + slice.wave.active : 0;
+    return createScreenState({
+      screen: hydrated.screen,
+      level: hydrated.level,
+      score: slice.score,
+      lives: slice.lives,
+      enemies,
+      bonus,
+      warning,
+      countdown,
+      buffs,
+      heavyShell: slice.heavyShell ?? 0,
+      eagleWard: slice.eagleWard === true,
+      abilities: abilityStatuses(slice),
+      stats: {
+        score: hydrated.stats.score,
+        tanksDestroyed: hydrated.stats.tanksDestroyed,
+        timeSeconds: hydrated.stats.timeSeconds,
+      },
+    });
+  }
+
+  function capture() {
+    return captureCampaignSnapshot(campaign);
+  }
+
+  function restore(snapshot) {
+    const hydrated = hydrateCampaignSnapshot(snapshot);
+    const nextState = buildScreenStateFrom(hydrated);
+    campaign.level = hydrated.level;
+    campaign.slice = hydrated.slice;
+    campaign.maxEnemies = hydrated.maxEnemies;
+    campaign.bonusBanner = hydrated.bonusBanner;
+    campaign.state = nextState;
+    return handle;
+  }
+
+  const handle = {
     campaign,
     action,
     step,
+    capture,
+    restore,
     get state() {
       return campaign.state;
     },
@@ -258,4 +323,11 @@ export function createCampaign(options = {}) {
       return campaign.slice;
     },
   };
+
+  return handle;
+}
+
+export function restoreCampaignSnapshot(snapshot, options = {}) {
+  const handle = createCampaign(options);
+  return handle.restore(snapshot);
 }

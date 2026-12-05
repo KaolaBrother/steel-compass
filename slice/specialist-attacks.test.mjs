@@ -5,6 +5,7 @@ import {
   SPECIAL_ATTACKS,
   WAVE,
   createSlice,
+  fireShot,
   freezeEnemy,
   launchHomingMissile,
   spawnEnemy,
@@ -294,6 +295,13 @@ test("frontal ordinary rounds glance off the bulwark plate; sides, rear, heavy l
     events = run(slice, 0.5, dt);
     const heavy = events.find((event) => event.type === "tank-hit");
     assert.ok(heavy && heavy.damage === 2 && !heavy.glanced, "expected the heavy lead to pierce");
+    assert.equal(enemy.health, 1);
+    enemy.health = 3;
+    const flagged = fireShot(slice, { x: 0, y: -3, direction: "down", damage: 1, speed: 15, source: slice.player, faction: "player" });
+    flagged.enemyDamage = 2;
+    events = run(slice, 0.5, dt);
+    const pierced = events.find((event) => event.type === "tank-hit");
+    assert.ok(pierced && pierced.damage === 2 && !pierced.glanced, "expected a flagged heavy round to pierce");
     assert.equal(enemy.health, 1);
     const missile = launchHomingMissile(slice, {
       position: { x: 0, y: -4, altitude: 0.5 },

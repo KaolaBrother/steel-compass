@@ -83,14 +83,16 @@ test("strike and presentation constants match the traced Godot values", () => {
 });
 
 test("every reachable bonus type has a generated visual recipe", () => {
-  assert.deepEqual(Object.keys(BONUS_VISUALS).sort(), [...BONUS_TYPES].sort());
-  for (const type of BONUS_TYPES) {
+  for (const type of [...BONUS_TYPES, "heavy-shell", "eagle-ward"]) {
     const visual = BONUS_VISUALS[type];
+    assert.ok(visual, `visual recipe for ${type}`);
     assert.equal(typeof visual.symbol, "string");
     assert.equal(typeof visual.color, "number");
   }
   assert.equal(BONUS_VISUALS["missile-strike"].symbol, "missile");
   assert.equal(BONUS_VISUALS["air-support"].symbol, "bomber");
+  assert.equal(BONUS_VISUALS["heavy-shell"].symbol, "stacked-shells");
+  assert.equal(BONUS_VISUALS["eagle-ward"].symbol, "battlement");
 });
 
 test("a live bonus spins, bobs within the traced amplitude and blinks under five seconds", () => {
@@ -142,7 +144,7 @@ test("collecting each reachable type once applies its effect and visual", () => 
       }
     }
     assert.equal(slice.counters.bonusesCollected, BONUS_TYPES.length);
-    assert.ok(slice.player.invincible > 9 && slice.player.invincible <= 10, `invincible ${slice.player.invincible}`);
+    assert.ok(slice.player.invincible > 5 && slice.player.invincible <= 6, `invincible ${slice.player.invincible}`);
     assert.equal(slice.player.rapidFire, true);
     assert.deepEqual(slice.abilityCharges, { missileStrike: 1, airSupport: 1 });
     assert.equal(slice.missileStrike, null, "a banked pickup never starts the strike");

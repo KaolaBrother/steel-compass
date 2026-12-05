@@ -340,17 +340,33 @@ test("HUD timed buff labels cover all six pickups, pause, death and stage exit",
     assert.equal(view.fields["hud-bonus"], expected);
     if (type === "invincibility") {
       assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffInvincibility));
-      assert.match(view.fields["hud-countdown"], /无敌保护: 00:10/);
+      assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[56]/);
     } else if (type === "eagle-shield") {
       assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffTripleFire));
-      assert.match(view.fields["hud-countdown"], /三连发: 00:59/);
+      assert.match(view.fields["hud-countdown"], /三连发: 00:0[78]/);
       assert.doesNotMatch(view.fields["hud-bonus"], /护盾/);
       assert.doesNotMatch(view.fields["hud-countdown"], /护盾/);
     } else if (type === "freeze-enemies") {
       assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffFreeze));
-      assert.match(view.fields["hud-countdown"], /冰冻敌军: 00:10/);
+      assert.match(view.fields["hud-countdown"], /冰冻敌军: 00:0[34]/);
     }
   }
+
+  const heavy = dropAndCollect(campaign, "heavy-shell");
+  assert.ok(heavy.some((event) => event.type === "bonus-collected" && event.bonusType === "heavy-shell"));
+  assert.equal(campaign.state.bonus, BONUS_HUD_MESSAGES["heavy-shell"]);
+  let view = screenView(campaign.state);
+  assert.equal(view.fields["hud-bonus"], BONUS_HUD_MESSAGES["heavy-shell"]);
+  assert.equal(view.fields["hud-shells"], "重型炮弹 ×3");
+  assert.equal(view.fields["hud-ward"], "");
+
+  const ward = dropAndCollect(campaign, "eagle-ward");
+  assert.ok(ward.some((event) => event.type === "bonus-collected" && event.bonusType === "eagle-ward"));
+  assert.equal(campaign.state.bonus, BONUS_HUD_MESSAGES["eagle-ward"]);
+  view = screenView(campaign.state);
+  assert.equal(view.fields["hud-bonus"], BONUS_HUD_MESSAGES["eagle-ward"]);
+  assert.equal(view.fields["hud-ward"], "基地护盾");
+  assert.equal(view.fields["hud-shells"], "重型炮弹 ×3");
 
   const beforePause = campaign.state.buffs.map((entry) => ({ ...entry }));
   const bannerBeforePause = campaign.state.bonus;

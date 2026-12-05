@@ -1,0 +1,908 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  SNAPSHOT_VERSION,
+  SnapshotError,
+  captureCampaignSnapshot,
+  createCampaign,
+  restoreCampaignSnapshot,
+} from "./campaign.mjs";
+import { createBomberPass, createSeededRng } from "./bomber-pass.mjs";
+import {
+  ABILITY,
+  BONUS,
+  applyBonusEffect,
+  callAirSupport,
+  fireShot,
+  launchHomingMissile,
+  spawnEnemy,
+  startMissileStrike,
+} from "./game-slice.mjs";
+import { ACTIONS, SCREENS, screenView } from "./screens.mjs";
+
+const DT = 1 / 30;
+const VERIFY_STEPS = 180;
+
+function jsonRoundTrip(snapshot) {
+  return JSON.parse(JSON.stringify(snapshot));
+}
+
+function scriptedInput(step) {
+  const dirs = ["up", "right", "down", "left", null];
+  const direction = dirs[Math.floor(step / 12) % dirs.length];
+  const input = { direction };
+  if (step % 15 === 0) input.fire = true;
+  if (step === 40) input.missileStrike = true;
+  if (step === 75) input.airSupport = true;
+  return input;
+}
+
+function compareBranches(live, restored, steps = VERIFY_STEPS, inputAt = scriptedInput) {
+  assert.deepEqual(restored.state, live.state);
+  assert.deepEqual(screenView(restored.state), screenView(live.state));
+  assert.deepEqual(restored.capture(), live.capture());
+
+  for (let i = 0; i < steps; i += 1) {
+    const input = inputAt(i);
+    const expectedEvents = live.step(input, DT);
+    const actualEvents = restored.step(input, DT);
+    assert.deepEqual(actualEvents, expectedEvents, `events diverged at step ${i}`);
+    assert.deepEqual(restored.state, live.state, `screen state diverged at step ${i}`);
+  }
+
+  if (
+    live.state.screen === SCREENS.playing
+    || live.state.screen === SCREENS.paused
+    || (live.state.screen === SCREENS.levelComplete && live.level < 10)
+  ) {
+    assert.deepEqual(restored.capture(), live.capture());
+  }
+}
+
+test("capture produces a detached versioned snapshot and restore yields an immediately usable campaign", () => {
+  const campaign = createCampaign({ enemySeed: 0x13579bdf });
+  campaign.action({ type: ACTIONS.selectLevel, level: 3 });
+  for (let i = 0; i < 20; i += 1) {
+    campaign.step({ direction: "up", fire: i % 10 === 0 }, DT);
+  }
+
+  const snap = campaign.capture();
+  assert.equal(snap.version, SNAPSHOT_VERSION);
+  assert.equal(snap.screen, SCREENS.playing);
+  assert.equal(snap.level, 3);
+  assert.deepEqual(snap, captureCampaignSnapshot(campaign));
+  assert.deepEqual(snap, captureCampaignSnapshot(campaign.campaign));
+
+  const copy = jsonRoundTrip(snap);
+  snap.slice.score = 999999;
+  snap.slice.player.x = -999;
+  snap.slice.enemies.length = 0;
+  assert.notEqual(campaign.slice.score, 999999);
+  assert.notEqual(campaign.slice.player.x, -999);
+
+  const beforeStep = jsonRoundTrip(campaign.capture());
+  const restored = restoreCampaignSnapshot(copy, { enemySeed: 0x13579bdf });
+  assert.ok(restored.slice.stage.walls instanceof Map);
+  assert.equal(restored.level, 3);
+  assert.deepEqual(restored.state, campaign.state);
+  assert.deepEqual(screenView(restored.state), screenView(campaign.state));
+
+  campaign.step({ direction: "right", fire: true }, DT);
+  assert.deepEqual(copy, beforeStep);
+});
+
+test("round-trip preserves removed/damaged walls, shots, wave spawns and RNG over 180 steps", () => {
+  const campaign = createCampaign({ enemySeed: 0x2468ace0 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 1 });
+
+  const walls = campaign.slice.stage.walls;
+  const brick = [...walls.values()].find((wall) => wall.element === "brick");
+  const brickDamaged = [...walls.values()].find((wall) => wall.element === "brick" && wall !== brick);
+  const steel = [...walls.values()].find((wall) => wall.element === "steel");
+  brick.alive = false;
+  brick.health = 0;
+  brickDamaged.health = 1;
+  steel.missileHits = 1;
+  campaign.slice.counters.wallsRemoved += 1;
+  campaign.slice.counters.bricksRemoved += 1;
+
+  for (let i = 0; i < 110; i += 1) {
+    campaign.step({ direction: i < 40 ? "up" : "left", fire: i % 16 === 0 }, DT);
+  }
+
+  const wire = jsonRoundTrip(campaign.capture());
+  assert.ok(Object.keys(wire.slice.stage.wallChanges).length >= 3);
+
+  const restored = restoreCampaignSnapshot(wire, { enemySeed: 0x2468ace0 });
+  const restoredWalls = restored.slice.stage.walls;
+  assert.ok(restoredWalls instanceof Map);
+  assert.equal(restoredWalls.size, walls.size);
+  assert.equal(restoredWalls.get(`${brick.column},${brick.row}`).alive, false);
+  assert.equal(restoredWalls.get(`${brickDamaged.column},${brickDamaged.row}`).health, 1);
+  assert.equal(restoredWalls.get(`${steel.column},${steel.row}`).missileHits, 1);
+
+  compareBranches(campaign, restored);
+});
+
+test("round-trip preserves hit invincibility and mid-respawn countdown over 180 steps", () => {
+  const campaign = createCampaign({ enemySeed: 0x55aa1234 });
+  campaign.action({ type: ACTIONS.start });
+  campaign.slice.player.invincible = 0;
+  campaign.slice.player.invincibleSource = null;
+
+  campaign.step(
+    {
+      fireShot: {
+        x: campaign.slice.player.x,
+        y: campaign.slice.player.y - 1.2,
+        direction: "down",
+        faction: "enemy",
+        damage: 1,
+      },
+    },
+    DT,
+  );
+  for (let i = 0; i < 6; i += 1) {
+    campaign.step({ direction: "left" }, DT);
+  }
+  assert.equal(campaign.slice.player.health, 2);
+  assert.equal(campaign.slice.player.invincibleSource, "hit");
+
+  const hitRestored = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x55aa1234 });
+  compareBranches(campaign, hitRestored, 60);
+
+  campaign.slice.player.invincible = 0;
+  campaign.slice.player.invincibleSource = null;
+  for (let i = 0; i < 30 && campaign.slice.player.active !== false; i += 1) {
+    campaign.step(
+      {
+        fireShot: {
+          x: campaign.slice.player.x,
+          y: campaign.slice.player.y - 1.2,
+          direction: "down",
+          faction: "enemy",
+          damage: 3,
+        },
+      },
+      DT,
+    );
+  }
+  assert.equal(campaign.slice.player.active, false);
+  assert.ok(campaign.slice.wave.respawnTimer > 0);
+  for (let i = 0; i < 15; i += 1) {
+    campaign.step({}, DT);
+  }
+
+  const respawnRestored = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x55aa1234 });
+  assert.equal(respawnRestored.slice.player.active, false);
+  assert.equal(respawnRestored.state.countdown.label, campaign.state.countdown.label);
+  compareBranches(campaign, respawnRestored);
+});
+
+test("round-trip preserves active pickups, buffs, rapid-fire bursts, frozen enemies, banner and earned charges over 180 steps", () => {
+  const campaign = createCampaign({ enemySeed: 0x99887766 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 2 });
+
+  for (let i = 0; i < 95; i += 1) {
+    campaign.step({}, DT);
+  }
+  assert.ok(campaign.slice.enemies.length > 0);
+
+  const collect = (type) => {
+    campaign.slice.bonuses.push({
+      id: `bonus-setup-${type}-${campaign.slice.time}`,
+      x: campaign.slice.player.x,
+      y: campaign.slice.player.y,
+      type,
+      lifetime: BONUS.lifetime,
+      collected: false,
+      age: 0,
+      spin: 0,
+      bob: 0,
+      visible: true,
+    });
+    campaign.step({}, DT);
+  };
+
+  collect("invincibility");
+  collect("eagle-shield");
+  collect("freeze-enemies");
+  collect("heavy-shell");
+  collect("eagle-ward");
+  collect("missile-strike");
+  collect("air-support");
+  collect("missile-strike");
+
+  campaign.slice.bonuses.push({
+    id: "bonus-field-1",
+    x: 8,
+    y: 8,
+    type: "extra-life",
+    lifetime: 4.5,
+    collected: false,
+    age: 10.5,
+    spin: 10.5,
+    bob: 0.2,
+    visible: true,
+  });
+
+  campaign.step({ direction: "up", fire: true }, DT);
+  campaign.step({ direction: "up" }, DT);
+  assert.ok(campaign.slice.pendingBursts.length > 0);
+  assert.ok(campaign.campaign.bonusBanner !== null);
+  assert.equal(campaign.slice.heavyShell, 2);
+  assert.equal(campaign.slice.eagleWard, true);
+  assert.equal(campaign.slice.abilityCharges.missileStrike, 2);
+  assert.equal(campaign.slice.abilityCharges.airSupport, 1);
+
+  const wire = jsonRoundTrip(campaign.capture());
+  const restored = restoreCampaignSnapshot(wire, { enemySeed: 0x99887766 });
+  assert.equal(restored.slice.heavyShell, 2);
+  assert.equal(restored.slice.eagleWard, true);
+  assert.equal(restored.state.heavyShell, 2);
+  assert.equal(restored.state.eagleWard, true);
+  compareBranches(campaign, restored);
+});
+
+test("round-trip preserves boss AI, missile warning, homing missiles, missile strike, shared bomber RNG and unresolved impacts over 180 steps", () => {
+  const campaign = createCampaign({ enemySeed: 0x0badc0de });
+  campaign.action({ type: ACTIONS.selectLevel, level: 5 });
+  const slice = campaign.slice;
+
+  const boss = spawnEnemy(slice, {
+    variant: "boss",
+    x: slice.player.x,
+    y: slice.player.y - 10,
+    direction: "down",
+    shotCount: 2,
+    missileCooldown: 0,
+    thinkTime: 0.01,
+  });
+  const liveEnemy = spawnEnemy(slice, {
+    variant: "armor",
+    x: -8,
+    y: -8,
+    direction: "right",
+  });
+  const doomedEnemy = spawnEnemy(slice, {
+    variant: "basic",
+    x: 8,
+    y: -8,
+    direction: "left",
+  });
+  doomedEnemy.fromWave = true;
+  slice.wave.active += 1;
+
+  applyBonusEffect(slice, "missile-strike");
+  applyBonusEffect(slice, "air-support");
+  startMissileStrike(slice);
+  callAirSupport(slice);
+
+  launchHomingMissile(slice, {
+    position: { x: boss.x, y: boss.y, altitude: 1.1 },
+    target: slice.player,
+    source: boss,
+    damage: 1,
+    speed: 7,
+    lifetime: 4,
+    phase: "homing",
+    heading: { x: 0, y: 10, altitude: -1.1 },
+    guidance: { turnRate: (Math.PI / 180) * 45, window: 0.75 },
+  });
+
+  for (let i = 0; i < 82; i += 1) {
+    campaign.step({ direction: i % 20 < 10 ? "left" : "right", fire: i % 12 === 0 }, DT);
+  }
+
+  const freshVictim = spawnEnemy(slice, {
+    variant: "basic",
+    x: 6,
+    y: -4,
+    direction: "left",
+  });
+  launchHomingMissile(slice, {
+    position: { x: freshVictim.x, y: freshVictim.y - 1.5, altitude: 1.5 },
+    target: freshVictim,
+    source: slice.player,
+    damage: 2,
+    phase: "homing",
+    heading: { x: 0, y: 1, altitude: -0.5 },
+  });
+  fireShot(slice, {
+    x: slice.player.x,
+    y: slice.player.y - 2,
+    direction: "up",
+    source: slice.player,
+    faction: "player",
+    damage: 1,
+  });
+
+  doomedEnemy.takeDamage(doomedEnemy.health);
+  assert.equal(doomedEnemy.alive, false);
+  assert.ok(slice.enemies.includes(doomedEnemy));
+
+  const wire = jsonRoundTrip(campaign.capture());
+  assert.ok(wire.slice.bomberPasses.length > 0);
+  assert.ok(wire.slice.bomberPasses[0].pass.bombs.length > 0);
+  assert.ok(wire.slice.bomberPasses[0].pass.explosions.length > 0);
+  assert.ok(wire.slice.missiles.length > 0);
+  assert.ok(wire.slice.shots.length > 0);
+  assert.ok(wire.slice.missileStrike !== null);
+
+  const restored = restoreCampaignSnapshot(wire, { enemySeed: 0x0badc0de });
+
+  const restoredLive = restored.slice.enemies.find((entry) => entry.id === liveEnemy.id);
+  if (restoredLive) {
+    assert.equal(typeof restoredLive.takeDamage, "function");
+  }
+  for (const missile of restored.slice.missiles) {
+    if (missile.source && missile.source.faction === "player") {
+      assert.equal(missile.source, restored.slice.player);
+    }
+    if (missile.target && missile.target.faction === "player") {
+      assert.equal(missile.target, restored.slice.player);
+    }
+  }
+
+  let sawMissileImpact = false;
+  let sawEnemyReap = false;
+  let sawBombExplosion = false;
+  for (let i = 0; i < VERIFY_STEPS; i += 1) {
+    const input = scriptedInput(i);
+    const expectedEvents = campaign.step(input, DT);
+    const actualEvents = restored.step(input, DT);
+    assert.deepEqual(actualEvents, expectedEvents, `events diverged at step ${i}`);
+    assert.deepEqual(restored.state, campaign.state, `screen state diverged at step ${i}`);
+    for (const event of actualEvents) {
+      if (event.type === "missile-impact") sawMissileImpact = true;
+      if (event.type === "enemy-destroyed" && event.enemy === doomedEnemy.id) sawEnemyReap = true;
+      if (event.type === "bomb-exploded") sawBombExplosion = true;
+    }
+  }
+  assert.equal(sawMissileImpact, true);
+  assert.equal(sawEnemyReap, true);
+  assert.equal(sawBombExplosion, true);
+  if (campaign.state.screen === SCREENS.playing) {
+    assert.deepEqual(restored.capture(), campaign.capture());
+  }
+});
+
+test("round-trip preserves boss missile warning, lost missile target, lost missile source and cancelled warning conventions", () => {
+  const campaign = createCampaign({ enemySeed: 0x7777aaaa });
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  const slice = campaign.slice;
+
+  const warningBoss = spawnEnemy(slice, {
+    variant: "boss",
+    x: slice.player.x,
+    y: slice.player.y - 8,
+    direction: "down",
+    shotCount: 2,
+    missileCooldown: 0,
+    thinkTime: 0.01,
+  });
+  const targetEnemy = spawnEnemy(slice, { variant: "basic", x: 6, y: -6 });
+  const deadSourceBoss = spawnEnemy(slice, { variant: "boss", x: -6, y: -6 });
+
+  campaign.step({}, DT);
+  assert.ok(slice.missileWarning !== null);
+  assert.equal(slice.missileWarning.enemy, warningBoss);
+
+  const strikeMissile = launchHomingMissile(slice, {
+    position: { x: slice.player.x, y: slice.player.y, altitude: 1.5 },
+    target: targetEnemy,
+    source: slice.player,
+    phase: "launch",
+  });
+  const orphanBossMissile = launchHomingMissile(slice, {
+    position: { x: deadSourceBoss.x, y: deadSourceBoss.y, altitude: 1.1 },
+    target: slice.player,
+    source: deadSourceBoss,
+    phase: "homing",
+    heading: { x: 1, y: 0, altitude: 0 },
+    guidance: { turnRate: 0.5, window: 0.75 },
+  });
+
+  targetEnemy.takeDamage(targetEnemy.health);
+  deadSourceBoss.takeDamage(deadSourceBoss.health);
+  campaign.step({}, DT);
+
+  assert.equal(slice.enemies.includes(targetEnemy), false);
+  assert.equal(slice.enemies.includes(deadSourceBoss), false);
+  assert.equal(strikeMissile.phase, "launch");
+  assert.equal(strikeMissile.targetLost, false);
+  assert.equal(orphanBossMissile.source, deadSourceBoss);
+
+  const wire = jsonRoundTrip(campaign.capture());
+  const restored = restoreCampaignSnapshot(wire, { enemySeed: 0x7777aaaa });
+  assert.equal(restored.slice.missileWarning.enemy, restored.slice.enemies.find((e) => e.id === warningBoss.id));
+  compareBranches(campaign, restored);
+});
+
+test("round-trip preserves warning cancellation when boss is reaped on the same tick", () => {
+  const campaign = createCampaign({ enemySeed: 0x10203040 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  const slice = campaign.slice;
+
+  const boss = spawnEnemy(slice, {
+    variant: "boss",
+    x: slice.player.x,
+    y: slice.player.y - 6,
+    direction: "down",
+    health: 1,
+    shotCount: 2,
+    missileCooldown: 0,
+    thinkTime: 0.01,
+  });
+  fireShot(slice, {
+    x: boss.x,
+    y: boss.y + 0.5,
+    direction: "up",
+    source: slice.player,
+    faction: "player",
+    damage: 1,
+  });
+  campaign.step({}, DT);
+
+  assert.equal(slice.enemies.includes(boss), false);
+  assert.ok(slice.missileWarning !== null);
+
+  const restored = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x10203040 });
+  compareBranches(campaign, restored, 60);
+});
+
+test("round-trip preserves paused checkpoint and resumes identically for 180 steps", () => {
+  const campaign = createCampaign({ enemySeed: 0xfeedface });
+  campaign.action({ type: ACTIONS.selectLevel, level: 3 });
+  for (let i = 0; i < 60; i += 1) {
+    campaign.step(scriptedInput(i), DT);
+  }
+  campaign.action({ type: ACTIONS.pause });
+  assert.equal(campaign.state.screen, SCREENS.paused);
+
+  const wire = jsonRoundTrip(campaign.capture());
+  const restored = restoreCampaignSnapshot(wire, { enemySeed: 0xfeedface });
+  assert.equal(restored.state.screen, SCREENS.paused);
+  assert.deepEqual(restored.state, campaign.state);
+  assert.deepEqual(restored.step({ direction: "up", fire: true }, DT), []);
+  assert.equal(restored.slice.time, campaign.slice.time);
+
+  campaign.action({ type: ACTIONS.resume });
+  restored.action({ type: ACTIONS.resume });
+  compareBranches(campaign, restored);
+});
+
+test("round-trip preserves non-final level-complete checkpoint and carries score, lives and charges into next stage", () => {
+  const campaign = createCampaign({ enemySeed: 0xabcdef01 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 2 });
+  campaign.slice.score = 1700;
+  campaign.slice.lives = 12;
+  campaign.slice.abilityCharges.missileStrike = 2;
+  campaign.slice.abilityCharges.airSupport = 1;
+
+  campaign.slice.wave.remaining = 0;
+  const last = spawnEnemy(campaign.slice, { variant: "basic", x: 0, y: -10 });
+  last.fromWave = true;
+  campaign.slice.wave.active += 1;
+  last.takeDamage(last.health);
+  for (let i = 0; i < 80 && campaign.state.screen !== SCREENS.levelComplete; i += 1) {
+    campaign.step({}, DT);
+  }
+  assert.equal(campaign.state.screen, SCREENS.levelComplete);
+  assert.equal(campaign.level, 2);
+
+  const wire = jsonRoundTrip(campaign.capture());
+  const restored = restoreCampaignSnapshot(wire, { enemySeed: 0xabcdef01 });
+  assert.equal(restored.state.screen, SCREENS.levelComplete);
+  assert.deepEqual(restored.state, campaign.state);
+  assert.deepEqual(screenView(restored.state), screenView(campaign.state));
+
+  campaign.action({ type: ACTIONS.continue });
+  restored.action({ type: ACTIONS.continue });
+  assert.equal(restored.level, 3);
+  assert.equal(restored.slice.score, campaign.slice.score);
+  assert.equal(restored.slice.lives, 12);
+  assert.deepEqual(restored.slice.abilityCharges, { missileStrike: 2, airSupport: 1 });
+
+  compareBranches(campaign, restored);
+});
+
+test("older v1 snapshot lacking abilityCharges restores zero charges", () => {
+  const campaign = createCampaign();
+  campaign.action({ type: ACTIONS.start });
+  campaign.step({}, DT);
+
+  const wire = jsonRoundTrip(campaign.capture());
+  delete wire.slice.abilityCharges;
+
+  const restored = restoreCampaignSnapshot(wire);
+  assert.deepEqual(restored.slice.abilityCharges, { missileStrike: 0, airSupport: 0 });
+  assert.equal(restored.state.abilities.missileStrike.count, 0);
+  assert.equal(restored.state.abilities.airSupport.count, 0);
+});
+
+test("injected-RNG callers keep working while opaque RNG capture fails explicitly", () => {
+  const customCampaign = createCampaign({ rng: () => 0.25 });
+  customCampaign.action({ type: ACTIONS.start });
+  const events = customCampaign.step({ direction: "up", fire: true }, DT);
+  assert.ok(Array.isArray(events));
+
+  assert.throws(
+    () => customCampaign.capture(),
+    (error) => error instanceof SnapshotError && error.code === "unsupported-rng",
+  );
+
+  const seededCampaign = createCampaign({ enemySeed: 42 });
+  seededCampaign.action({ type: ACTIONS.start });
+  seededCampaign.slice.bomberPasses.push({
+    id: "air-support-opaque",
+    pass: createBomberPass({ bounds: seededCampaign.slice.bounds, rng: () => 0.5 }),
+  });
+  assert.throws(
+    () => seededCampaign.capture(),
+    (error) => error instanceof SnapshotError && error.code === "unsupported-rng",
+  );
+});
+
+test("independent seeded bomber passes preserve their own RNG stream across round-trip", () => {
+  const campaign = createCampaign({ enemySeed: 1234 });
+  campaign.action({ type: ACTIONS.start });
+  campaign.slice.bomberPasses.push({
+    id: "air-support-pass-seeded",
+    pass: createBomberPass({ bounds: campaign.slice.bounds, seed: 9001 }),
+  });
+  campaign.slice.bomberPasses.push({
+    id: "air-support-separate-seeded",
+    pass: createBomberPass({ bounds: campaign.slice.bounds, rng: createSeededRng(7777) }),
+  });
+  for (let i = 0; i < 20; i += 1) {
+    campaign.step({}, DT);
+  }
+
+  const restored = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 1234 });
+  compareBranches(campaign, restored, 120);
+});
+
+test("non-saveable screens reject capture", () => {
+  const campaign = createCampaign();
+  assert.throws(
+    () => campaign.capture(),
+    (error) => error instanceof SnapshotError && error.code === "invalid-checkpoint",
+  );
+
+  campaign.action({ type: ACTIONS.levelSelect });
+  assert.throws(
+    () => campaign.capture(),
+    (error) => error instanceof SnapshotError && error.code === "invalid-checkpoint",
+  );
+
+  campaign.action({ type: ACTIONS.selectLevel, level: 10 });
+  campaign.slice.wave.remaining = 0;
+  const last = spawnEnemy(campaign.slice, { variant: "basic", x: 0, y: -10 });
+  last.fromWave = true;
+  campaign.slice.wave.active += 1;
+  last.takeDamage(last.health);
+  for (let i = 0; i < 80 && campaign.state.screen !== SCREENS.levelComplete; i += 1) {
+    campaign.step({}, DT);
+  }
+  assert.equal(campaign.state.screen, SCREENS.levelComplete);
+  assert.throws(
+    () => campaign.capture(),
+    (error) => error instanceof SnapshotError && error.code === "invalid-checkpoint",
+  );
+
+  campaign.action({ type: ACTIONS.selectLevel, level: 1 });
+  const eagle = [...campaign.slice.stage.walls.values()].find((wall) => wall.element === "eagle");
+  fireShot(campaign.slice, { x: eagle.x, y: eagle.y - 0.4, direction: "down", faction: "player", damage: 1 });
+  for (let i = 0; i < 20 && campaign.state.screen !== SCREENS.gameOver; i += 1) {
+    campaign.step({}, DT);
+  }
+  assert.equal(campaign.state.screen, SCREENS.gameOver);
+  assert.throws(
+    () => campaign.capture(),
+    (error) => error instanceof SnapshotError && error.code === "invalid-checkpoint",
+  );
+});
+
+test("corrupt, version-mismatched and impossible-reference snapshots fail without mutating the current campaign", () => {
+  const live = createCampaign({ enemySeed: 0x31415926 });
+  live.action({ type: ACTIONS.selectLevel, level: 3 });
+  for (let i = 0; i < 35; i += 1) {
+    live.step({ direction: "up", fire: i % 10 === 0 }, DT);
+  }
+
+  const valid = jsonRoundTrip(live.capture());
+  const originalSlice = live.slice;
+  const originalState = live.state;
+  const originalLevel = live.level;
+  const originalSnapshot = jsonRoundTrip(live.capture());
+
+  const badCases = [
+    ["null root", null, "invalid-shape"],
+    ["array root", [], "invalid-shape"],
+    ["unknown version 2", { ...valid, version: 2 }, "unsupported-version"],
+    ["string version", { ...valid, version: "1" }, "unsupported-version"],
+    ["menu screen", { ...valid, screen: SCREENS.menu }, "invalid-checkpoint"],
+    ["game-over screen", { ...valid, screen: SCREENS.gameOver }, "invalid-checkpoint"],
+    [
+      "final stage level-complete",
+      {
+        ...valid,
+        screen: SCREENS.levelComplete,
+        level: 10,
+        bonusBanner: null,
+        slice: {
+          ...valid.slice,
+          outcome: "level-complete",
+          stage: { level: 10, table: "LEVEL_10_MAP", wallChanges: {} },
+        },
+      },
+      "invalid-checkpoint",
+    ],
+    ["out-of-range level", { ...valid, level: 11 }, "invalid-stage"],
+    [
+      "mismatched stage table",
+      {
+        ...valid,
+        slice: { ...valid.slice, stage: { ...valid.slice.stage, table: "LEVEL_1_MAP" } },
+      },
+      "invalid-stage",
+    ],
+    [
+      "malformed wall key",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          stage: {
+            ...valid.slice.stage,
+            wallChanges: { "01,2": { alive: false, health: 0, missileHits: 0 } },
+          },
+        },
+      },
+      "invalid-wall-key",
+    ],
+    [
+      "wall key on empty cell",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          stage: {
+            ...valid.slice.stage,
+            wallChanges: { "0,0": { alive: false, health: 0, missileHits: 0 } },
+          },
+        },
+      },
+      "invalid-wall-key",
+    ],
+    [
+      "destroyed eagle wall",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          stage: {
+            ...valid.slice.stage,
+            wallChanges: { "6,12": { alive: false, health: 0, missileHits: 0 } },
+          },
+        },
+      },
+      "invalid-wall-state",
+    ],
+    [
+      "invalid ability charges over cap",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          abilityCharges: { missileStrike: ABILITY.maxCharges + 1, airSupport: 0 },
+        },
+      },
+      "invalid-ability-charges",
+    ],
+    [
+      "invalid negative ability charges",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          abilityCharges: { missileStrike: 0, airSupport: -1 },
+        },
+      },
+      "invalid-ability-charges",
+    ],
+    [
+      "zero lives in live checkpoint",
+      { ...valid, slice: { ...valid.slice, lives: 0 } },
+      "invalid-number",
+    ],
+    [
+      "NaN slice time",
+      { ...valid, slice: { ...valid.slice, time: Number.NaN } },
+      "invalid-number",
+    ],
+    [
+      "invalid rng state",
+      { ...valid, slice: { ...valid.slice, rng: { type: "mulberry32", state: -1 } } },
+      "invalid-rng",
+    ],
+    [
+      "wave active mismatch",
+      { ...valid, slice: { ...valid.slice, wave: { ...valid.slice.wave, active: 99 } } },
+      "invalid-wave",
+    ],
+    [
+      "inactive player without respawnTimer",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          player: {
+            ...valid.slice.player,
+            active: false,
+            health: 0,
+            invincible: 0,
+            invincibleSource: null,
+            rapidFire: false,
+          },
+          wave: { ...valid.slice.wave, respawnTimer: null },
+        },
+      },
+      "invalid-wave",
+    ],
+    [
+      "shot referencing missing enemy",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          shots: [
+            {
+              id: "shot-bad",
+              x: 0,
+              y: 0,
+              dx: 1,
+              dy: 0,
+              direction: "right",
+              speed: 15,
+              damage: 1,
+              lifetime: 2,
+              source: { kind: "enemy", id: "enemy-does-not-exist" },
+              faction: "enemy",
+              enemy: "enemy-does-not-exist",
+            },
+          ],
+        },
+      },
+      "invalid-reference",
+    ],
+    [
+      "missile targeting missing enemy",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          missiles: [
+            {
+              id: "missile-bad",
+              x: 0,
+              y: 0,
+              altitude: 2,
+              dx: 0,
+              dy: 0,
+              dAltitude: 1,
+              speed: 12,
+              damage: 2,
+              lifetime: 5,
+              initialHeight: 3,
+              turnRate: 2,
+              collisionRadius: 0.2,
+              explosionRadius: 1.6,
+              phase: "launch",
+              target: { kind: "enemy", id: "enemy-missing" },
+              source: { kind: "player" },
+              targetLost: false,
+              age: 0,
+              guidance: null,
+            },
+          ],
+        },
+      },
+      "invalid-reference",
+    ],
+    [
+      "missileWarning referencing non-existent enemy",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          missileWarning: {
+            enemy: { kind: "enemy", id: "enemy-missing" },
+            remaining: 0.5,
+            duration: 1.0,
+          },
+        },
+      },
+      "invalid-reference",
+    ],
+    [
+      "missileWarning referencing regular non-boss enemy",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          missileWarning: {
+            enemy: { kind: "enemy", id: valid.slice.enemies[0].id },
+            remaining: 0.5,
+            duration: 1.0,
+          },
+        },
+      },
+      "invalid-reference",
+    ],
+    [
+      "missileStrike with launched >= max",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          missileStrike: { timer: 0, launched: 10, max: 10 },
+        },
+      },
+      "invalid-missile-strike",
+    ],
+    [
+      "expired effect in slice.effects",
+      {
+        ...valid,
+        slice: {
+          ...valid.slice,
+          effects: [
+            {
+              id: "eff-1",
+              type: "enemy-explosion",
+              enemy: "enemy-1",
+              x: 0,
+              y: 0,
+              age: 2,
+              lifetime: 2,
+            },
+          ],
+        },
+      },
+      "invalid-effect",
+    ],
+  ];
+
+  for (const [label, payload, expectedCode] of badCases) {
+    assert.throws(
+      () => live.restore(payload),
+      (error) => error instanceof SnapshotError && error.code === expectedCode,
+      `expected ${expectedCode} for ${label}`,
+    );
+    assert.equal(live.slice, originalSlice, `slice replaced on rejected ${label}`);
+    assert.equal(live.state, originalState, `state replaced on rejected ${label}`);
+    assert.equal(live.level, originalLevel, `level mutated on rejected ${label}`);
+    assert.deepEqual(live.capture(), originalSnapshot, `campaign mutated on rejected ${label}`);
+  }
+});
+
+test("in-place campaign.restore replaces an existing campaign atomically when valid", () => {
+  const source = createCampaign({ enemySeed: 0x11223344 });
+  source.action({ type: ACTIONS.selectLevel, level: 4 });
+  for (let i = 0; i < 50; i += 1) {
+    source.step(scriptedInput(i), DT);
+  }
+  const wire = jsonRoundTrip(source.capture());
+
+  const target = createCampaign({ enemySeed: 0x11223344 });
+  target.action({ type: ACTIONS.selectLevel, level: 1 });
+  target.step({ direction: "right", fire: true }, DT);
+
+  const returned = target.restore(wire);
+  assert.equal(returned, target);
+  assert.equal(target.level, 4);
+  compareBranches(source, target);
+});

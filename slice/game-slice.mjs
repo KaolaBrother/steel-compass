@@ -97,10 +97,13 @@ export const BONUS = Object.freeze({
 });
 
 export const BONUS_EFFECT = Object.freeze({
-  invincibilityDuration: 10,
-  rapidFireDuration: 60,
+  invincibilityDuration: 6,
+  rapidFireDuration: 8,
   rapidFireBurstDelay: 0.1,
-  freezeDuration: 10,
+  freezeDuration: 4,
+  freezeBossDuration: 2,
+  heavyShellCount: 3,
+  heavyShellBonusDamage: 1,
 });
 
 export const BONUS_PRESENTATION = Object.freeze({
@@ -121,6 +124,8 @@ export const BONUS_VISUALS = Object.freeze({
   "freeze-enemies": Object.freeze({ symbol: "snowflake", color: 0x00ccff }),
   "extra-life": Object.freeze({ symbol: "heart", color: 0x00ff00 }),
   "air-support": Object.freeze({ symbol: "bomber", color: 0xff00ff }),
+  "heavy-shell": Object.freeze({ symbol: "stacked-shells", color: 0xffaa33 }),
+  "eagle-ward": Object.freeze({ symbol: "battlement", color: 0x66ffcc }),
 });
 
 export const MISSILE_STRIKE = Object.freeze({
@@ -219,6 +224,8 @@ export function createSlice(options = {}) {
     bonuses: [],
     activeBonuses: [],
     pendingBursts: [],
+    heavyShell: options.heavyShell ?? 0,
+    eagleWard: options.eagleWard === true,
     missileStrike: null,
     missileWarning: null,
     bomberPasses: [],
@@ -290,7 +297,7 @@ function stageBounds() {
   };
 }
 
-function buildStageState(stage) {
+export function buildStageState(stage) {
   if (!stage || !Array.isArray(stage.cells)) {
     throw new Error("a stage slice needs the shared stage cells");
   }
@@ -397,6 +404,19 @@ export function launchHomingMissile(slice, options = {}) {
   return missile;
 }
 
+export function attachEnemyTakeDamage(enemy) {
+  enemy.takeDamage = (amount) => {
+    if (!enemy.alive) return enemy.health;
+    enemy.health -= amount;
+    if (enemy.health <= 0) {
+      enemy.alive = false;
+      enemy.active = false;
+    }
+    return enemy.health;
+  };
+  return enemy;
+}
+
 export function spawnEnemy(slice, options = {}) {
   if (!slice || !Array.isArray(slice.enemies) || !Array.isArray(slice.effects) || !slice.counters) {
     throw new Error("spawnEnemy requires a slice created by createSlice");
@@ -437,15 +457,7 @@ export function spawnEnemy(slice, options = {}) {
     enemy.shotCount = options.shotCount ?? 0;
     enemy.missileCooldown = options.missileCooldown ?? 0;
   }
-  enemy.takeDamage = (amount) => {
-    if (!enemy.alive) return enemy.health;
-    enemy.health -= amount;
-    if (enemy.health <= 0) {
-      enemy.alive = false;
-      enemy.active = false;
-    }
-    return enemy.health;
-  };
+  attachEnemyTakeDamage(enemy);
   slice.enemies.push(enemy);
   return enemy;
 }
@@ -543,11 +555,14 @@ export function stepSlice(slice, action = {}, dt) {
   }
   if (action.fire && player.active !== false && slice.fireCooldown <= 0) {
     slice.fireCooldown = slice.fireRate;
+    const heavy = slice.heavyShell > 0;
+    if (heavy) slice.heavyShell -= 1;
     const shot = fireShot(slice, {
       direction: player.direction,
       source: player,
       damage: player.damage,
     });
+    if (heavy) shot.enemyDamage = player.damage + BONUS_EFFECT.heavyShellBonusDamage;
     events.push({ type: "shot-fired", at: at(), x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
     if (player.rapidFire) {
       slice.pendingBursts.push(
@@ -757,6 +772,13 @@ function applyPlayerDamage(slice, damage) {
     player.invincible = 0;
     player.invincibleSource = null;
     player.rapidFire = false;
+    slice.heavyShell = 0;
+    for (const entry of [...slice.activeBonuses]) {
+      if (entry.type === "rapid-fire") {
+        const index = slice.activeBonuses.indexOf(entry);
+        if (index >= 0) slice.activeBonuses.splice(index, 1);
+      }
+    }
   } else {
     player.invincible = PLAYER_TANK.hitInvincible;
     player.invincibleSource = "hit";
@@ -778,10 +800,11 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
     health = result.health;
     destroyed = result.destroyed;
   } else {
+    const damage = shot.enemyDamage ?? shot.damage;
     if (tank.variant === "bulwark") {
       const facing = directionVector(tank.direction);
       const dot = facing === null ? 0 : shot.dx * facing.x + shot.dy * facing.y;
-      if (dot < SPECIAL_ATTACKS.bulwark.glanceDot && shot.damage <= 1) {
+      if (dot < SPECIAL_ATTACKS.bulwark.glanceDot && damage <= 1) {
         events.push({
           type: "tank-hit",
           at: at(),
@@ -799,12 +822,13 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
       }
     }
     if (typeof tank.takeDamage === "function") {
-      tank.takeDamage(shot.damage);
+      tank.takeDamage(damage);
     } else {
-      tank.health -= shot.damage;
+      tank.health -= damage;
       if (tank.health <= 0) tank.active = false;
     }
     health = tank.health;
+    appliedDamage = damage;
     destroyed = tank.health <= 0 || tank.active === false;
   }
   events.push({
@@ -943,11 +967,18 @@ function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
     return;
   }
   let destroyed = false;
+  let warded = false;
   if (wall.destructible) {
-    wall.health -= shot.damage;
-    if (wall.health <= 0) {
-      wall.alive = false;
-      destroyed = true;
+    const damage = shot.damage;
+    if (wall.health - damage <= 0 && wall.element === "eagle" && slice.eagleWard === true) {
+      slice.eagleWard = false;
+      warded = true;
+    } else {
+      wall.health -= damage;
+      if (wall.health <= 0) {
+        wall.alive = false;
+        destroyed = true;
+      }
     }
   }
   events.push({
@@ -959,11 +990,24 @@ function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
     x: cx,
     y: cy,
     health: wall.health,
-    damaged: wall.destructible,
+    damaged: wall.destructible && !warded,
     destroyed,
     source: shot.faction ?? null,
     enemy: shot.enemy ?? null,
   });
+  if (warded) {
+    events.push({
+      type: "eagle-ward-absorbed",
+      at: at(),
+      column: wall.column,
+      row: wall.row,
+      x: cx,
+      y: cy,
+      source: shot.faction ?? null,
+      enemy: shot.enemy ?? null,
+    });
+    return;
+  }
   if (!destroyed) return;
   slice.counters.wallsRemoved += 1;
   if (wall.element === "brick") slice.counters.bricksRemoved += 1;
@@ -1140,35 +1184,52 @@ export function applyBonusEffect(slice, type, events = [], at = () => slice.time
   const player = slice.player;
   let applied = null;
   switch (type) {
-    case "invincibility":
+    case "invincibility": {
       player.invincible = BONUS_EFFECT.invincibilityDuration;
       player.invincibleSource = "pickup";
-      slice.activeBonuses.push({ type, timer: BONUS_EFFECT.invincibilityDuration });
+      const entry = slice.activeBonuses.find((bonus) => bonus.type === "invincibility");
+      if (entry) entry.timer = BONUS_EFFECT.invincibilityDuration;
+      else slice.activeBonuses.push({ type, timer: BONUS_EFFECT.invincibilityDuration });
       applied = { bonusType: type, effect: type, duration: BONUS_EFFECT.invincibilityDuration };
       break;
-    case "eagle-shield":
+    }
+    case "eagle-shield": {
       if (!player.rapidFire) {
         player.savedFireCooldown = slice.fireCooldown;
         player.rapidFire = true;
       }
-      slice.activeBonuses.push({ type: "rapid-fire", timer: BONUS_EFFECT.rapidFireDuration });
+      const entry = slice.activeBonuses.find((bonus) => bonus.type === "rapid-fire");
+      if (entry) entry.timer = BONUS_EFFECT.rapidFireDuration;
+      else slice.activeBonuses.push({ type: "rapid-fire", timer: BONUS_EFFECT.rapidFireDuration });
       applied = { bonusType: type, effect: "rapid-fire", duration: BONUS_EFFECT.rapidFireDuration };
       break;
+    }
     case "freeze-enemies": {
       const targets = [];
       for (const enemy of slice.enemies) {
         if (!enemy.alive) continue;
-        freezeEnemy(slice, enemy, BONUS_EFFECT.freezeDuration);
+        const duration = enemy.variant === "boss" ? BONUS_EFFECT.freezeBossDuration : BONUS_EFFECT.freezeDuration;
+        freezeEnemy(slice, enemy, duration);
         targets.push(enemy.id);
       }
       slice.activeBonuses.push({ type, timer: BONUS_EFFECT.freezeDuration, targets });
-      applied = { bonusType: type, effect: type, duration: BONUS_EFFECT.freezeDuration };
+      applied = { bonusType: type, effect: type, duration: BONUS_EFFECT.freezeDuration, bossDuration: BONUS_EFFECT.freezeBossDuration };
       break;
     }
     case "extra-life":
       if (slice.wave) slice.lives += 1;
       applied = { bonusType: type, effect: type, lives: slice.lives ?? null };
       break;
+    case "heavy-shell":
+      slice.heavyShell = BONUS_EFFECT.heavyShellCount;
+      applied = { bonusType: type, effect: type, count: slice.heavyShell };
+      break;
+    case "eagle-ward": {
+      const already = slice.eagleWard === true;
+      slice.eagleWard = true;
+      applied = { bonusType: type, effect: type, active: true, stacked: already };
+      break;
+    }
     case "missile-strike":
     case "air-support": {
       const ability = ABILITY.bonuses[type];

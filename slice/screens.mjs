@@ -38,10 +38,14 @@ export const LABELS = Object.freeze({
   buffInvincibility: "无敌保护",
   buffTripleFire: "三连发",
   buffFreeze: "冰冻敌军",
-  bonusInvincibility: "无敌保护！持续10秒",
-  bonusTripleFire: "三连发激活！持续60秒",
-  bonusFreeze: "敌军冰冻！持续10秒",
+  buffHeavyShell: "重型炮弹",
+  buffEagleWard: "基地护盾",
+  bonusInvincibility: "无敌保护！持续6秒",
+  bonusTripleFire: "三连发激活！持续8秒",
+  bonusFreeze: "敌军冰冻！持续4秒",
   bonusExtraLife: "获得额外生命！",
+  bonusHeavyShell: "重型炮弹已装填 ×3！",
+  bonusEagleWard: "基地护盾已激活！",
   abilityMissileStrike: "导弹打击",
   abilityAirSupport: "空中支援",
   abilityFull: "已满",
@@ -107,6 +111,8 @@ export const BONUS_HUD_MESSAGES = Object.freeze({
   "eagle-shield": LABELS.bonusTripleFire,
   "freeze-enemies": LABELS.bonusFreeze,
   "extra-life": LABELS.bonusExtraLife,
+  "heavy-shell": LABELS.bonusHeavyShell,
+  "eagle-ward": LABELS.bonusEagleWard,
 });
 
 export const ABILITY_NAMES = Object.freeze({
@@ -207,6 +213,8 @@ export function createScreenState(patch = {}) {
         : (() => {
             throw new TypeError("invalid buffs");
           })(),
+    heavyShell: patch.heavyShell ?? 0,
+    eagleWard: patch.eagleWard ?? false,
     gameOverMessage: patch.gameOverMessage ?? LABELS.tankDestroyed,
     stats: {
       score: patch.stats?.score ?? score,
@@ -225,6 +233,12 @@ export function createScreenState(patch = {}) {
     if (!Number.isFinite(state[key])) {
       throw new TypeError(`invalid ${key}: ${state[key]}`);
     }
+  }
+  if (!Number.isInteger(state.heavyShell) || state.heavyShell < 0) {
+    throw new TypeError(`invalid heavyShell: ${state.heavyShell}`);
+  }
+  if (typeof state.eagleWard !== "boolean") {
+    throw new TypeError(`invalid eagleWard: ${state.eagleWard}`);
   }
   if (state.bonus !== null && typeof state.bonus !== "string") {
     throw new TypeError(`invalid bonus: ${state.bonus}`);
@@ -283,6 +297,8 @@ export function screenView(state) {
     "hud-score": field(LABELS.score, current.score),
     "hud-enemies": field(LABELS.enemies, current.enemies),
     "hud-abilities": `${abilityField(current.abilities.missileStrike)} · ${abilityField(current.abilities.airSupport)}`,
+    "hud-shells": current.heavyShell > 0 ? `${LABELS.buffHeavyShell} ×${current.heavyShell}` : "",
+    "hud-ward": current.eagleWard ? LABELS.buffEagleWard : "",
     "hud-pause": LABELS.pause,
     "hud-bonus": current.bonus ?? "",
     "hud-countdown": countdownText,
