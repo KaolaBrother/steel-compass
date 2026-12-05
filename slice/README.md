@@ -92,7 +92,19 @@ target disappear; the missile then continues on its current direction until it
 hits the ground or its lifetime expires.
 
 Target contact is swept against the target collision box expanded by the
-missile radius. A hit applies 2 damage, emits `missile-impact` with the final
+missile radius. In a stage slice the same 3D segment is swept against every
+collision-enabled live wall cell and the boundary ring, and the earliest
+terrain or target contact wins. Wall reachability comes from the generated
+collider heights and passability: brick and steel span the 1.5-unit cell-wall
+collider, water only its 0.5-unit surface, the eagle its 2.0-unit collider and
+trees stay unreachable because their collision shape is disabled. A terrain
+contact emits the stage `wall-hit` record with the firing source, emits
+`missile-wall-impact` and removes the flight object immediately. A brick is
+removed outright; steel records `missileHits`, survives the first contact and
+is removed by the second. Other wall health and the ordinary shot damage rules
+are unchanged.
+
+A target hit applies 2 damage, emits `missile-impact` with the final
 health and removes the flight object immediately, matching the Godot
 `take_damage` + `queue_free` ownership. Ground and lifetime removal emit
 `missile-ground-impact` and `missile-expired`. Every removal leaves a

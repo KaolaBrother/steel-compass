@@ -512,6 +512,7 @@ async function main() {
             column: wall.column,
             row: wall.row,
             health: wall.health,
+            missileHits: wall.missileHits,
             alive: wall.alive,
           }))
         : null,

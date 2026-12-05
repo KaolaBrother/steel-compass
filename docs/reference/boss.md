@@ -64,7 +64,7 @@ Wall bodies are 1.5 high (brick/steel), 0.5 (water) or 2.0 (trees/eagle) (`map_g
 - The missile gate is `shot_count >= 2` checked at every think and reset on launch; the 6.0 s cooldown is independent of the gun cooldown and pauses while frozen.
 - The drop is one bonus box at the exact death position with a uniform six-way type roll; the slice needs the spawned event, the 15 s lifetime and player collection, not the effect application.
 - Colour cycling, damage visuals, smoke and the explosion nodes are rendering concerns; the port records the destroy/bonus events and the 2.0 s explosion cleanup, not the visuals.
-- Wall contact during the missile dive is a shared-flight behaviour the slice does not model (the missile sweep covers only its target); controlled encounters should keep the missile line clear.
+- Wall contact during the missile dive is shared-flight behaviour; the slice sweeps the same 3D segment against reachable stage colliders and the target, so controlled encounters must account for intervening walls.
 
 ## Source index
 
