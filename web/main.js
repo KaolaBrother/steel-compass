@@ -194,7 +194,7 @@ function poseMissileWarning(visual, warning) {
   visual.marker.position.y = 2.3 + (1 - fraction) * 0.35;
 }
 
-function makeBonusBox(type) {
+function makeBonusBox(type, id) {
   const root = new Group();
   const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
   const boxMaterial = cachedMaterial(`bonus:shell:${type}`, () => new MeshStandardMaterial({
@@ -208,7 +208,7 @@ function makeBonusBox(type) {
   shell.castShadow = false;
   shell.receiveShadow = false;
   root.add(shell);
-  const symbol = createPickupGlyph(type);
+  const symbol = createPickupGlyph(type, id);
   symbol.position.set(0, 0, -0.51);
   root.add(symbol);
   return root;
@@ -234,13 +234,13 @@ function makeWardPip() {
     transparent: true,
     opacity: 0.95,
   });
-  const gem = new Mesh(cachedGeometry("wardpip:gem", () => new SphereGeometry(0.22, 14, 10)), material);
+  const gem = new Mesh(cachedGeometry("wardpip:gem", () => new SphereGeometry(0.5, 14, 10)), material);
   gem.name = "WardPipGem";
   gem.scale.set(1, 1.3, 1);
-  gem.position.y = 0.4;
+  gem.position.y = 0.8;
   gem.castShadow = false;
   gem.receiveShadow = false;
-  const halo = new Mesh(flatRingGeometry(0.62, 0.48, 28), material);
+  const halo = new Mesh(flatRingGeometry(1.55, 1.3, 28), material);
   halo.name = "WardPipHalo";
   halo.castShadow = false;
   halo.receiveShadow = false;
@@ -528,10 +528,10 @@ async function main() {
       const eagleTile = stageScene.plan.tiles.find((entry) => entry.kind === "eagle");
       const top = eagleTile ? eagleTileTop(eagleTile) : 2;
       const pip = makeWardPip();
-      pip.root.position.set(eagleWall.x, top + 0.7, eagleWall.y);
-      pip.root.visible = false;
+      pip.root.position.set(eagleWall.x, top + 0.95, eagleWall.y);
       app.scene.add(pip.root);
-      wardPip = { view: pip, wall: eagleWall };
+      setSubtreeVisible(pip.root, false);
+      wardPip = { view: pip, wall: eagleWall, shown: false };
     }
     if (!player) {
       player = makePlayer();
@@ -1178,8 +1178,9 @@ async function main() {
       }
       if (wardPip) {
         const warded = slice.eagleWard === true && wardPip.wall.alive !== false;
-        if (wardPip.view.root.visible !== warded) {
-          wardPip.view.root.visible = warded;
+        if (wardPip.shown !== warded) {
+          setSubtreeVisible(wardPip.view.root, warded);
+          wardPip.shown = warded;
           dirty = true;
         }
         if (warded) {
@@ -1188,7 +1189,7 @@ async function main() {
             wardPip.view.material.emissiveIntensity = pulse;
             dirty = true;
           }
-          wardPip.view.gem.position.y = 0.4 + Math.sin(slice.time * 2.6) * 0.05;
+          wardPip.view.gem.position.y = 0.8 + Math.sin(slice.time * 2.6) * 0.06;
           dirty = true;
         }
       }
@@ -1240,7 +1241,7 @@ async function main() {
         const spin = bonus.spin ?? 0;
         const vis = bonus.visible !== false;
         if (!box) {
-          box = makeBonusBox(bonus.type);
+          box = makeBonusBox(bonus.type, bonus.id);
           bonusMeshes.set(bonus.id, box);
           app.scene.add(box);
           box.position.set(bonus.x, by, bonus.y);

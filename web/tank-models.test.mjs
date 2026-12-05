@@ -11,23 +11,33 @@ function glyphOf(tank) {
   return badge?.children.find((child) => child.name.startsWith("CarrierGlyph_"));
 }
 
+function badgeShown(badge) {
+  let shown = false;
+  const visit = (node) => {
+    if (node._type !== "Group" && node.visible) shown = true;
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(badge);
+  return shown;
+}
+
 test("every tank kind carries a hidden badge that arms only for valid rewards", () => {
   for (const kind of TANK_KINDS) {
     const tank = createTankModel(kind);
     const badge = badgeOf(tank);
     assert.ok(badge, `${kind} has a carrier badge`);
-    assert.equal(badge.visible, false);
+    assert.equal(badgeShown(badge), false);
     assert.equal(tank.hasCarrier(), false);
 
     assert.equal(tank.setCarrier("eagle-ward"), true);
-    assert.equal(badge.visible, true);
+    assert.equal(badgeShown(badge), true);
     assert.equal(tank.hasCarrier(), true);
     assert.ok(glyphOf(tank).children.length > 0, "the reward glyph is attached");
 
     assert.equal(tank.setCarrier("eagle-ward"), false, "same reward is a no-op");
     assert.equal(tank.setCarrier("heavy-shell"), true, "a new reward swaps the glyph");
     assert.equal(tank.setCarrier(null), true);
-    assert.equal(badge.visible, false);
+    assert.equal(badgeShown(badge), false);
     assert.equal(tank.hasCarrier(), false);
     assert.equal(tank.setCarrier(null), false);
     assert.equal(tank.setCarrier("rail-gun"), false, "unknown rewards never arm");

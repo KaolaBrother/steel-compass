@@ -62,6 +62,20 @@ const KIND_MODEL_PROFILES = {
   boss: { chassis: [1, 1.08, 1], turret: [1.1, 1, 1.1] },
 };
 
+function setSubtreeVisible(node, visible) {
+  let changed = false;
+  if (node._type !== "Group" && node.visible !== visible) {
+    node.visible = visible;
+    changed = true;
+  }
+  if (node.children) {
+    for (const child of node.children) {
+      if (setSubtreeVisible(child, visible)) changed = true;
+    }
+  }
+  return changed;
+}
+
 function hexOf(rgb) {
   return (
     (Math.round(Math.max(0, Math.min(1, rgb[0])) * 255) << 16)
@@ -427,7 +441,6 @@ export function createTankModel(kind) {
 
   const carrierBadge = new Group();
   carrierBadge.name = `CarrierBadge_${tag}`;
-  carrierBadge.visible = false;
   const carrierBand = new Group();
   carrierBand.name = `CarrierBand_${tag}`;
   carrierBand.scale.set(profile.chassis[0], profile.chassis[1], profile.chassis[2]);
@@ -454,6 +467,7 @@ export function createTankModel(kind) {
   carrierGlyph.position.set(0, 1.7, 0);
   carrierBadge.add(carrierGlyph);
   model.add(carrierBadge);
+  setSubtreeVisible(carrierBadge, false);
 
   const shootPoint = new Group();
   shootPoint.name = `ShootPoint_${tag}`;
@@ -670,10 +684,10 @@ export function createTankModel(kind) {
     const next = typeof type === "string" && PICKUPS.includes(type) ? type : null;
     if (next === carrierType) return false;
     carrierType = next;
-    carrierBadge.visible = next !== null;
+    setSubtreeVisible(carrierBadge, next !== null);
     if (next !== null) {
       for (const child of [...carrierGlyph.children]) carrierGlyph.remove(child);
-      const glyph = createPickupGlyph(next);
+      const glyph = createPickupGlyph(next, `${next}_${tag}`);
       glyph.scale.setScalar(0.8);
       carrierGlyph.add(glyph);
     }

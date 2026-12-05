@@ -47,10 +47,10 @@ function coreMaterial(type) {
   return material;
 }
 
-export function createPickupGlyph(type) {
+export function createPickupGlyph(type, key = "") {
   const material = symbolMaterial(type);
   const group = new Group();
-  group.name = `PickupGlyph_${type}`;
+  group.name = `PickupGlyph_${type}${key ? `_${key}` : ""}`;
   const add = (geometry, x = 0, y = 0, z = 0, rz = 0, mat = material) => {
     const mesh = new Mesh(geometry, mat);
     mesh.name = `${group.name}:${group.children.length}`;

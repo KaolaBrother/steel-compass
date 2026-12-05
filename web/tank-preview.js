@@ -200,7 +200,9 @@ async function main() {
     setCarrier(kind, type) {
       const tank = tanks.get(kind);
       if (!tank) return false;
-      tank.setCarrier(type);
+      if (!tank.setCarrier(type)) return false;
+      if (type) appliedCarriers[kind] = type;
+      else delete appliedCarriers[kind];
       flush();
       return true;
     },
