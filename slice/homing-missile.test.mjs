@@ -54,6 +54,34 @@ test("homing missile constants match the Godot projectile", () => {
   assert.equal(HOMING_MISSILE.turnRate, 2);
   assert.equal(HOMING_MISSILE.collisionRadius, 0.2);
   assert.equal(HOMING_MISSILE.explosionLifetime, 1);
+  assert.equal(HOMING_MISSILE.explosionRadius, 1.6);
+});
+
+test("missile explosion effect records the configured blast radius", () => {
+  const slice = createSlice();
+  const target = createMissileTarget({ x: 18, y: 2, health: 1 });
+  const missile = launchHomingMissile(slice, { target, explosionRadius: 2.4 });
+  assert.equal(missile.explosionRadius, 2.4);
+  let effect = null;
+  for (let tick = 0; tick < 300 && !effect; tick += 1) {
+    stepSlice(slice, {}, 1 / 60);
+    effect = slice.effects.find((entry) => entry.type === "missile-explosion") ?? null;
+  }
+  assert.ok(effect, "expected a missile-explosion effect record");
+  assert.equal(effect.radius, 2.4);
+});
+
+test("missile explosion effect defaults to the shared blast radius", () => {
+  const slice = createSlice();
+  const target = createMissileTarget({ x: 18, y: 2, health: 1 });
+  launchHomingMissile(slice, { target });
+  let effect = null;
+  for (let tick = 0; tick < 300 && !effect; tick += 1) {
+    stepSlice(slice, {}, 1 / 60);
+    effect = slice.effects.find((entry) => entry.type === "missile-explosion") ?? null;
+  }
+  assert.ok(effect, "expected a missile-explosion effect record");
+  assert.equal(effect.radius, HOMING_MISSILE.explosionRadius);
 });
 
 test("homing missile replay hits a moving target, applies two damage and cleans up at 30 and 60 fps", () => {
