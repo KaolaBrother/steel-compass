@@ -1,23 +1,55 @@
 import {
   AmbientLight,
   App,
+  Box3,
   DirectionalLight,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  Vector3,
 } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
-import { createTankModel, TANK_KINDS } from "./tank-models.mjs";
+import {
+  createTankModel,
+  TANK_FAMILY_KINDS,
+  TANK_KIND_LABELS,
+} from "./tank-models.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
 window.__vrpaiReport = report;
 
-const MAX_HEALTH = { player: 3, basic: 1, fast: 1, power: 2, armor: 3, boss: 4 };
+const MAX_HEALTH = {
+  player: 3,
+  basic: 1,
+  fast: 1,
+  power: 2,
+  armor: 3,
+  boss: 4,
+  mortar: 2,
+  rail: 2,
+  bulwark: 3,
+  guard: 6,
+  marshal: 9,
+  crown: 12,
+};
+const LINEUP_KINDS = Object.freeze(["player", "basic", "fast", "power", "armor", "boss"]);
 const LINEUP_X = { player: -10, basic: -6, fast: -2, power: 2, armor: 6, boss: 10 };
+const FAMILY_X = Object.freeze({
+  basic: -15.2,
+  fast: -12,
+  power: -8.8,
+  armor: -5.6,
+  mortar: -1.6,
+  rail: 1.6,
+  bulwark: 4.8,
+  guard: 8.8,
+  marshal: 12,
+  crown: 15.2,
+});
 
 function say(lines) {
   hud.textContent = lines.join("\n");
@@ -30,16 +62,45 @@ function gameViewCamera(canvas) {
   return camera;
 }
 
-function closeupCamera(canvas, x, z, angle) {
+function closeupCamera(canvas, tank, angle) {
+  tank.root.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(tank.root);
+  const size = box.getSize(new Vector3());
+  const center = box.getCenter(new Vector3());
+  const fit = Math.min(1.3, Math.max(1, Math.max(size.x, size.z) / 2.9));
   const camera = new PerspectiveCamera(50, canvas.clientWidth / Math.max(1, canvas.clientHeight), 0.1, 500);
   if (angle === "low") {
-    camera.position.set(x + 2.6, 1.9, z + 2.6);
-    camera.lookAt(x, 0.55, z);
+    camera.position.set(center.x + 2.6 * fit, 1.9 * fit + 0.15, center.z + 2.6 * fit);
+    camera.lookAt(center.x, 0.55, center.z);
   } else {
-    camera.position.set(x, 6.4, z + 1.7);
-    camera.lookAt(x, 0, z);
+    camera.position.set(center.x, 6.4 * fit, center.z + 1.7 * fit);
+    camera.lookAt(center.x, 0, center.z);
   }
   return camera;
+}
+
+const GRAY_ROLE = Object.freeze([0.78, 0.5, 0.16]);
+
+function grayHex(value) {
+  const channel = Math.round(Math.max(0, Math.min(1, value)) * 255);
+  return (channel << 16) | (channel << 8) | channel;
+}
+
+function collectModelCounts(root) {
+  const materials = new Set();
+  const geometries = new Set();
+  const casters = [];
+  let meshes = 0;
+  (function walk(node) {
+    if (node.isMesh) {
+      meshes += 1;
+      materials.add(node.material);
+      geometries.add(node.geometry);
+      if (node.castShadow) casters.push(node.name);
+    }
+    for (const child of node.children ?? []) walk(child);
+  })(root);
+  return { meshes, materials: materials.size, geometries: geometries.size, shadowCasters: casters.length, casters };
 }
 
 async function main() {
@@ -50,6 +111,7 @@ async function main() {
   const closeAngle = params.get("angle") ?? "high";
   const damageSpec = params.get("damage") ?? "";
   const bossHue = params.get("bossHue");
+  let grayscale = params.get("gray") === "1";
   if (params.get("hud") === "0") hud.style.display = "none";
 
   const pin = await fetch("/vendor/vrpai-pin.json").then((r) => r.json());
@@ -66,51 +128,107 @@ async function main() {
   app.scene.add(new AmbientLight(0xaec4e8, 1.6));
   app.scene.add(new HemisphereLight(0xbdd0f0, 0x5a6a5a, 1.4));
 
-  const ground = new Mesh(
-    new PlaneGeometry(40, 40),
-    new MeshStandardMaterial({ color: 0x2e4433, roughness: 1 }),
-  );
+  const groundMaterial = new MeshStandardMaterial({ color: 0x2e4433, roughness: 1 });
+  const ground = new Mesh(new PlaneGeometry(40, 40), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   app.scene.add(ground);
 
   const tanks = new Map();
-  const kinds = view === "closeup" ? [closeKind] : TANK_KINDS;
-  for (const kind of kinds) {
+  const grayOriginals = new Map();
+  const log = [];
+  const rebuildLog = [];
+  const effectiveDamage = damageSpec || (view === "damage" ? "power:1,armor:1,boss:1" : "");
+  const damage = {};
+
+  function note(type, detail) {
+    log.push({ t: Math.round(performance.now()), type, ...detail });
+    if (log.length > 200) log.splice(0, log.length - 200);
+  }
+
+  function lineupKinds() {
+    if (view === "closeup") return [closeKind];
+    if (view === "family") return TANK_FAMILY_KINDS;
+    return LINEUP_KINDS;
+  }
+
+  function positionOf(kind) {
+    if (view === "closeup") return 0;
+    if (view === "family") return FAMILY_X[kind];
+    return LINEUP_X[kind];
+  }
+
+  function addTank(key, kind, x) {
     const tank = createTankModel(kind);
-    const x = view === "closeup" ? 0 : LINEUP_X[kind];
     tank.root.position.set(x, 0, 0);
     if (face === "front") tank.root.rotation.y = Math.PI;
     app.scene.add(tank.root);
-    tanks.set(kind, tank);
+    tanks.set(key, tank);
+    return tank;
   }
-  if (view === "damage") {
-    for (const [suffix, x, hp] of [["h2", -14, 2], ["h1", 14, 1]]) {
-      const extra = createTankModel("player");
-      extra.root.position.set(x, 0, 0);
-      extra.setDamage(hp, MAX_HEALTH.player);
-      app.scene.add(extra.root);
-      tanks.set(`player_${suffix}`, extra);
+
+  function buildTanks() {
+    for (const kind of lineupKinds()) addTank(kind, kind, positionOf(kind));
+    if (view === "damage") {
+      for (const [suffix, x, hp] of [["h2", -14, 2], ["h1", 14, 1]]) {
+        addTank(`player_${suffix}`, "player", x).setDamage(hp, MAX_HEALTH.player);
+      }
     }
   }
 
-  const damage = {};
-  const effectiveDamage = damageSpec || (view === "damage" ? "power:1,armor:1,boss:1" : "");
-  for (const part of effectiveDamage.split(",")) {
-    const [kind, hp] = part.split(":");
-    if (tanks.has(kind) && hp !== undefined) {
-      damage[kind] = Number(hp);
-      tanks.get(kind).setDamage(Number(hp), MAX_HEALTH[kind]);
+  function applyConfiguredDamage() {
+    for (const key of Object.keys(damage)) delete damage[key];
+    for (const part of effectiveDamage.split(",")) {
+      const [kind, hp] = part.split(":");
+      if (tanks.has(kind) && hp !== undefined) {
+        damage[kind] = Number(hp);
+        tanks.get(kind).setDamage(Number(hp), MAX_HEALTH[kind]);
+      }
+    }
+    if (bossHue !== null && bossHue !== undefined && tanks.has("boss")) {
+      tanks.get("boss").setBossHueOffset(Number(bossHue));
+    }
+    if (view === "damage" || params.get("cycle") === "0" || grayscale) {
+      tanks.get("boss")?.setCycling(false);
     }
   }
-  if (bossHue !== null && bossHue !== undefined && tanks.has("boss")) {
-    tanks.get("boss").setBossHueOffset(Number(bossHue));
+
+  function setMaterialGray(material, on, value) {
+    if (on) {
+      if (!grayOriginals.has(material)) {
+        grayOriginals.set(material, {
+          color: material.color,
+          emissive: material.emissive ?? 0,
+          emissiveIntensity: material.emissiveIntensity,
+        });
+      }
+      material.color = grayHex(value);
+      material.emissive = 0;
+      material.emissiveIntensity = 0;
+    } else if (grayOriginals.has(material)) {
+      const original = grayOriginals.get(material);
+      material.color = original.color;
+      material.emissive = original.emissive;
+      material.emissiveIntensity = original.emissiveIntensity;
+    }
   }
-  if (view === "damage" || params.get("cycle") === "0") {
-    tanks.get("boss")?.setCycling(false);
+
+  function applyGrayscale(on) {
+    for (const tank of tanks.values()) {
+      tank.materials.forEach((material, index) => {
+        setMaterialGray(material, on, GRAY_ROLE[index] ?? GRAY_ROLE[1]);
+      });
+    }
+    setMaterialGray(groundMaterial, on, 0.055);
+    if (on) tanks.get("boss")?.setCycling(false);
+    grayscale = on;
   }
+
+  buildTanks();
+  applyConfiguredDamage();
+  if (grayscale) applyGrayscale(true);
 
   const camera = view === "closeup"
-    ? closeupCamera(canvas, 0, 0, closeAngle)
+    ? closeupCamera(canvas, tanks.get(closeKind), closeAngle)
     : gameViewCamera(canvas);
   app.setCamera(camera);
 
@@ -137,12 +255,6 @@ async function main() {
       });
   }
 
-  const log = [];
-  function note(type, detail) {
-    log.push({ t: Math.round(performance.now()), type, ...detail });
-    if (log.length > 200) log.splice(0, log.length - 200);
-  }
-
   let lastTick = performance.now();
   function tick(now) {
     const dt = Math.min((now - lastTick) / 1000, 0.1);
@@ -159,18 +271,106 @@ async function main() {
   }
   requestAnimationFrame(tick);
 
+  function tankState(key, tank) {
+    tank.root.updateMatrixWorld(true);
+    const muzzle = tank.shootPoint.getWorldPosition(new Vector3());
+    const yaw = tank.root.rotation.y;
+    let trackPad = null;
+    (function findPad(node) {
+      if (trackPad) return;
+      if (node.isMesh && node.name.startsWith("TrackPad_")) {
+        const point = node.getWorldPosition(new Vector3());
+        trackPad = { x: point.x, y: point.y, z: point.z };
+        return;
+      }
+      for (const child of node.children ?? []) findPad(child);
+    })(tank.root);
+    return {
+      kind: tank.kind,
+      key,
+      position: { x: tank.root.position.x, y: tank.root.position.y, z: tank.root.position.z },
+      yaw,
+      forward: { x: -Math.sin(yaw), z: -Math.cos(yaw) },
+      muzzle: { x: muzzle.x, y: muzzle.y, z: muzzle.z },
+      trackPad,
+      attached: tank.root.parent === app.scene,
+      materialColors: tank.materials.map((material) => material.color),
+      ...collectModelCounts(tank.root),
+    };
+  }
+
+  function states() {
+    return [...tanks.entries()].map(([key, tank]) => tankState(key, tank));
+  }
+
+  function survey() {
+    const entries = states();
+    const geometries = new Set();
+    for (const tank of tanks.values()) {
+      for (const geometry of collectGeometrySet(tank.root)) geometries.add(geometry);
+    }
+    return {
+      view,
+      face,
+      grayscale,
+      kinds: [...tanks.keys()],
+      sceneChildren: app.scene.children.length,
+      uniqueGeometries: geometries.size,
+      meshTotal: entries.reduce((sum, entry) => sum + entry.meshes, 0),
+      states: entries,
+    };
+  }
+
+  function collectGeometrySet(root) {
+    const geometries = new Set();
+    (function walk(node) {
+      if (node.isMesh) geometries.add(node.geometry);
+      for (const child of node.children ?? []) walk(child);
+    })(root);
+    return geometries;
+  }
+
+  async function rebuild() {
+    const previous = [...tanks.values()];
+    for (const tank of previous) tank.dispose();
+    const stillAttached = previous.filter((tank) => tank.root.parent !== null).length;
+    tanks.clear();
+    buildTanks();
+    applyConfiguredDamage();
+    if (grayscale) applyGrayscale(true);
+    await app.commit();
+    const entry = {
+      rebuild: rebuildLog.length + 1,
+      disposed: previous.length,
+      stillAttached,
+      ...survey(),
+    };
+    rebuildLog.push(entry);
+    note("rebuild", { rebuild: entry.rebuild, sceneChildren: entry.sceneChildren, meshTotal: entry.meshTotal });
+    return entry;
+  }
+
   window.__tankPreview = {
     app,
-    kinds: [...tanks.keys()],
-    state: () => [...tanks.entries()].map(([kind, t]) => ({
-      kind,
-      position: { x: t.root.position.x, y: t.root.position.y, z: t.root.position.z },
-      yaw: t.root.rotation.y,
-    })),
+    kinds: () => [...tanks.keys()],
+    frames: () => rebuildLog.length,
+    state: states,
+    survey,
+    async rebuild() {
+      const entry = await rebuild();
+      return {
+        rebuild: entry.rebuild,
+        disposed: entry.disposed,
+        stillAttached: entry.stillAttached,
+        sceneChildren: entry.sceneChildren,
+        meshTotal: entry.meshTotal,
+        kinds: entry.kinds,
+      };
+    },
     setDamage(kind, health) {
       const tank = tanks.get(kind);
       if (!tank) return false;
-      tank.setDamage(health, MAX_HEALTH[kind]);
+      tank.setDamage(health, MAX_HEALTH[tank.kind]);
       flush();
       return true;
     },
@@ -181,6 +381,18 @@ async function main() {
       flush();
       return true;
     },
+    setGrayscale(on) {
+      applyGrayscale(Boolean(on));
+      flush();
+      return grayscale;
+    },
+    advance(kind, distance) {
+      const tank = tanks.get(kind);
+      if (!tank) return false;
+      const moved = tank.advance(distance);
+      flush();
+      return moved;
+    },
     frame() {
       return typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
     },
@@ -190,7 +402,9 @@ async function main() {
     state: "ready",
     view,
     face,
+    grayscale,
     kinds: [...tanks.keys()],
+    family: view === "family" ? TANK_FAMILY_KINDS : null,
     damage,
     pinRevision: pin.source.revision,
     packages: pin.packages,
@@ -206,10 +420,17 @@ async function main() {
         return typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
       },
     },
+    survey: {
+      enumerable: true,
+      get() {
+        return survey();
+      },
+    },
   });
 
   say([
-    `tank preview ${view} face=${face} kinds=${[...tanks.keys()].join(",")}`,
+    `tank preview ${view} face=${face} gray=${grayscale ? "on" : "off"} kinds=${[...tanks.keys()].join(",")}`,
+    `labels ${[...tanks.values()].map((tank) => TANK_KIND_LABELS[tank.kind]).join(",")}`,
     `damage ${damageSpec || "none"}  bossHue=${bossHue ?? "cycling"}`,
     `pin ${pin.source.revision.slice(0, 12)}  sdk ${pin.packages["@vrpai/sdk"].version}  first frame #${firstFrame}`,
   ]);
