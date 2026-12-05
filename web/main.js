@@ -17,12 +17,13 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createCampaign } from "/slice/campaign.mjs";
 import { BONUS_VISUALS, createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
-import { ACTIONS, SCREENS } from "/slice/screens.mjs";
+import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { createTankModel, facingYaw } from "./tank-models.mjs";
 import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
-import { createScreens } from "./screens.mjs";
+import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
+import { createAudio } from "./audio.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 
@@ -33,16 +34,29 @@ window.__vrpaiReport = report;
 const campaign = createCampaign();
 window.__vrpaiCampaign = campaign;
 
+const audio = createAudio();
+window.__vrpaiAudio = audio;
+
 let reflect = () => {};
 
 const screens = createScreens(document.getElementById("screens"), { onAction: handleScreenAction });
 window.__vrpaiScreens = screens;
+
+function syncSoundButton() {
+  const button = screens.control("hud-mute");
+  if (button) button.textContent = audio.muted ? LABELS.soundMuted : LABELS.sound;
+}
 
 function isPlaying() {
   return campaign.state.screen === SCREENS.playing;
 }
 
 function handleScreenAction(action) {
+  if (action.type === TOGGLE_SOUND_ACTION) {
+    audio.setMuted(!audio.muted);
+    syncSoundButton();
+    return;
+  }
   campaign.action(action);
   reflect();
 }
@@ -612,6 +626,12 @@ async function main() {
     navigate: (direction) => screens.navigate(direction),
     confirm: () => screens.confirm(),
   });
+  const unlockAudio = () => audio.unlock();
+  window.addEventListener("pointerdown", unlockAudio, { passive: true });
+  window.addEventListener("keydown", unlockAudio);
+  window.addEventListener("click", unlockAudio);
+  document.addEventListener("visibilitychange", () => audio.setBackgrounded(document.hidden));
+  syncSoundButton();
 
   let committing = false;
   let wantCommit = false;
@@ -736,6 +756,7 @@ async function main() {
           if (stageScene.removeCell(`${event.column},${event.row}`)) dirty = true;
         }
       }
+      audio.playEvents(events);
       const facing = FACING[slice.player.direction];
       const nextPlayerVisible = slice.player.active !== false;
       if (playerVisible !== nextPlayerVisible) {
