@@ -194,31 +194,48 @@ export function bindGamepad(input, { active = () => true, navigate = () => {}, c
 
 const PAD_ACTIONS = { "missile-strike": "missileStrike", "air-support": "airSupport" };
 
+function markPressed(el, pressed) {
+  el.classList.toggle("pressed", pressed);
+}
+
 export function bindPad(input, pad, fireButton, specials) {
   for (const el of pad.querySelectorAll("[data-dir]")) {
     const d = el.dataset.dir;
     el.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       el.setPointerCapture?.(event.pointerId);
+      markPressed(el, true);
       input.press(d);
     });
     const up = (event) => {
       event.preventDefault();
+      markPressed(el, false);
       input.release(d);
     };
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
+    el.addEventListener("lostpointercapture", () => markPressed(el, false));
   }
   fireButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    markPressed(fireButton, true);
     input.fire();
   });
+  const fireUp = () => markPressed(fireButton, false);
+  fireButton.addEventListener("pointerup", fireUp);
+  fireButton.addEventListener("pointercancel", fireUp);
+  fireButton.addEventListener("lostpointercapture", fireUp);
   for (const el of specials?.querySelectorAll("[data-action]") ?? []) {
     const name = PAD_ACTIONS[el.dataset.action];
     if (!name) continue;
     el.addEventListener("pointerdown", (event) => {
       event.preventDefault();
+      markPressed(el, true);
       input[name]?.();
     });
+    const specialUp = () => markPressed(el, false);
+    el.addEventListener("pointerup", specialUp);
+    el.addEventListener("pointercancel", specialUp);
+    el.addEventListener("lostpointercapture", specialUp);
   }
 }
