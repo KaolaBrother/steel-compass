@@ -94,3 +94,66 @@ test("pass view counts expose parts and zero lights, and cleanup removes every n
   view.dispose();
   assert.equal(scene.children.length, 0);
 });
+
+test("overlapping bomber pass views assign unique ground cue names without throwing", () => {
+  const scene = new Scene();
+  const first = createBomberPassView(scene, { groundY: -0.55, id: "air-support-1" });
+  const second = createBomberPassView(scene, { groundY: -0.55, id: "air-support-2" });
+  const unnamedFirst = createBomberPassView(scene, { groundY: -0.55 });
+  const unnamedSecond = createBomberPassView(scene, { groundY: -0.55 });
+
+  first.sync(livePass({ bomber: { active: true, position: { x: 0, y: 8, z: 0 }, yaw: 0 } }));
+  second.sync(livePass({ bomber: { active: true, position: { x: 2, y: 8, z: 2 }, yaw: 0 } }));
+  unnamedFirst.sync(livePass({ bomber: { active: true, position: { x: 4, y: 8, z: 4 }, yaw: 0 } }));
+  unnamedSecond.sync(livePass({ bomber: { active: true, position: { x: 6, y: 8, z: 6 }, yaw: 0 } }));
+
+  const cueNames = scene.children.map((c) => c.name).filter((n) => n && n.startsWith("bomber:ground-cue"));
+  assert.equal(cueNames.length, 4);
+  assert.equal(new Set(cueNames).size, 4);
+
+  first.dispose();
+  second.dispose();
+  unnamedFirst.dispose();
+  unnamedSecond.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test("explosion visuals carry uv2 on every transparent mesh and reuse pre-warmed pooled slots on bomb landing", () => {
+  const scene = new Scene();
+  const view = createBomberPassView(scene, { groundY: -0.55, explosionPoolSize: 3 });
+
+  for (let frame = 0; frame < 4; frame += 1) {
+    view.sync(livePass({
+      bombs: [{ id: 1, position: { x: 1, y: 6 - frame, z: 2 }, rotationZ: frame * 0.2 }],
+    }));
+  }
+  const sceneNodesBeforeImpact = scene.children.length;
+
+  view.sync(livePass({
+    bombs: [],
+    explosions: [
+      { id: 10, position: { x: 1, y: 0, z: 2 }, age: 0, duration: 1, maxRadius: 3, radius: 0.1, emissionEnergy: 3 },
+    ],
+  }));
+  assert.equal(scene.children.length, sceneNodesBeforeImpact);
+  assert.equal(view.counts().bombs, 0);
+  assert.equal(view.counts().explosions, 1);
+
+  view.sync(livePass({
+    bombs: [{ id: 2, position: { x: 3, y: 5, z: 2 }, rotationZ: 0.1 }],
+    explosions: [
+      { id: 11, position: { x: 3, y: 0, z: 2 }, age: 0, duration: 1, maxRadius: 3, radius: 0.1, emissionEnergy: 3 },
+    ],
+  }));
+  assert.equal(scene.children.length, sceneNodesBeforeImpact);
+  assert.equal(view.counts().bombs, 1);
+  assert.equal(view.counts().explosions, 1);
+
+  const visual = createExplosionVisual({ position: { x: 0, y: 0, z: 0 }, radius: 0.1 }, { groundY: -0.55 });
+  for (const mesh of [visual.flash, visual.ring, visual.scorch, ...visual.debris]) {
+    assert.ok(mesh.geometry.getAttribute("uv2"), "transparent blast mesh must have uv2 attribute");
+  }
+
+  view.dispose();
+  assert.equal(scene.children.length, 0);
+});

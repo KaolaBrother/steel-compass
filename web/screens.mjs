@@ -116,6 +116,7 @@ export function createScreens(root, options = {}) {
   makeField(hudStats, "hud-stage", "div", "hud-stat hud-stat-stage");
   makeField(hudStats, "hud-score", "div", "hud-stat hud-stat-score");
   makeField(hudStats, "hud-enemies", "div", "hud-stat hud-stat-enemies");
+  makeField(hudStats, "hud-abilities", "div", "hud-stat hud-stat-abilities");
   const hudActions = document.createElement("div");
   hudActions.className = "hud-actions";
   hudBar.append(hudActions);
@@ -239,6 +240,10 @@ export function createScreens(root, options = {}) {
       ...state,
       stats: { ...state.stats },
       buffs: state.buffs.map((entry) => ({ ...entry })),
+      abilities: {
+        missileStrike: { ...state.abilities.missileStrike },
+        airSupport: { ...state.abilities.airSupport },
+      },
     };
   }
 

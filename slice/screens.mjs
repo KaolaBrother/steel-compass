@@ -40,10 +40,14 @@ export const LABELS = Object.freeze({
   buffFreeze: "冰冻敌军",
   bonusInvincibility: "无敌保护！持续10秒",
   bonusTripleFire: "三连发激活！持续60秒",
-  bonusMissileStrike: "导弹打击启动！",
   bonusFreeze: "敌军冰冻！持续10秒",
   bonusExtraLife: "获得额外生命！",
-  bonusAirSupport: "空中支援到达！",
+  abilityMissileStrike: "导弹打击",
+  abilityAirSupport: "空中支援",
+  abilityFull: "已满",
+  abilityBusy: "进行中",
+  abilityNoTarget: "无目标",
+  abilityNoPlayer: "阵亡",
   sound: "音效",
   soundMuted: "已静音",
   paused: "游戏暂停",
@@ -98,11 +102,34 @@ export const BONUS_BANNER_DURATION = 3.0;
 export const BONUS_HUD_MESSAGES = Object.freeze({
   invincibility: LABELS.bonusInvincibility,
   "eagle-shield": LABELS.bonusTripleFire,
-  "missile-strike": LABELS.bonusMissileStrike,
   "freeze-enemies": LABELS.bonusFreeze,
   "extra-life": LABELS.bonusExtraLife,
-  "air-support": LABELS.bonusAirSupport,
 });
+
+export const ABILITY_NAMES = Object.freeze({
+  missileStrike: LABELS.abilityMissileStrike,
+  airSupport: LABELS.abilityAirSupport,
+});
+
+const ABILITY_REASON_MESSAGES = Object.freeze({
+  busy: LABELS.abilityBusy,
+  "no-target": LABELS.abilityNoTarget,
+  "no-player": LABELS.abilityNoPlayer,
+});
+
+export function abilityBanner(ability, count, full) {
+  const name = ABILITY_NAMES[ability];
+  if (name === undefined) return null;
+  return full === true ? `${name}${LABELS.abilityFull}！` : `${name} ×${count}`;
+}
+
+export function abilityField(entry) {
+  if (!entry) return "";
+  const name = ABILITY_NAMES[entry.ability];
+  if (name === undefined) return "";
+  const reason = entry.usable || entry.reason === "empty" ? null : ABILITY_REASON_MESSAGES[entry.reason];
+  return `${name} ×${entry.count}${reason ? `（${reason}）` : ""}`;
+}
 
 export function formatDuration(seconds) {
   const total = Number.isFinite(seconds) ? Math.max(0, Math.trunc(seconds)) : 0;
@@ -119,6 +146,30 @@ export function stageLabel(level) {
   return stage.label;
 }
 
+const ABILITY_KEYS = Object.freeze(["missileStrike", "airSupport"]);
+
+function normalizeAbilities(input) {
+  const abilities = {};
+  for (const key of ABILITY_KEYS) {
+    const entry = input?.[key];
+    if (entry === undefined || entry === null) {
+      abilities[key] = { ability: key, count: 0, usable: false, reason: "empty" };
+      continue;
+    }
+    if (
+      typeof entry !== "object"
+      || !Number.isInteger(entry.count)
+      || entry.count < 0
+      || typeof entry.usable !== "boolean"
+      || (entry.reason !== null && typeof entry.reason !== "string")
+    ) {
+      throw new TypeError(`invalid abilities.${key}`);
+    }
+    abilities[key] = { ability: key, count: entry.count, usable: entry.usable, reason: entry.reason };
+  }
+  return abilities;
+}
+
 export function createScreenState(patch = {}) {
   const score = patch.score ?? 0;
   const state = {
@@ -129,6 +180,7 @@ export function createScreenState(patch = {}) {
     enemies: patch.enemies ?? 20,
     bonus: patch.bonus ?? null,
     countdown: patch.countdown ?? null,
+    abilities: normalizeAbilities(patch.abilities),
     buffs: patch.buffs === undefined
       ? []
       : Array.isArray(patch.buffs)
@@ -218,6 +270,7 @@ export function screenView(state) {
     "hud-stage": field(LABELS.stage, stageLabel(current.level)),
     "hud-score": field(LABELS.score, current.score),
     "hud-enemies": field(LABELS.enemies, current.enemies),
+    "hud-abilities": `${abilityField(current.abilities.missileStrike)} · ${abilityField(current.abilities.airSupport)}`,
     "hud-pause": LABELS.pause,
     "hud-bonus": current.bonus ?? "",
     "hud-countdown": countdownText,
@@ -247,6 +300,7 @@ export function screenView(state) {
     level: current.level,
     levelLabel: stageLabel(current.level),
     danger: respawning || current.lives <= HUD_DANGER_LIVES,
+    abilities: current.abilities,
     panels,
     fields,
   };

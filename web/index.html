@@ -21,6 +21,7 @@
   #fire { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 96px; height: 96px; border-radius: 50%; font-size: 16px; }
   #special { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 108px); display: flex; flex-direction: column; gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
   #special button { width: 96px; height: 44px; font-size: 12px; letter-spacing: 0.08em; }
+  #special button:disabled { opacity: 0.45; }
 </style>
 <link rel="stylesheet" href="/screens.css">
 <script type="importmap">
