@@ -83,6 +83,8 @@ export function createCampaign(options = {}) {
       else if (state.screen === SCREENS.gameOver) enter(state.level, freshRun());
     } else if (type === ACTIONS.resume) {
       if (state.screen === SCREENS.paused) show(SCREENS.playing);
+    } else if (type === ACTIONS.retry) {
+      if (state.screen === SCREENS.gameOver) enter(state.level, freshRun());
     } else if (type === ACTIONS.menu) {
       toMenu();
     } else if (type === ACTIONS.continue) {
@@ -118,6 +120,7 @@ export function createCampaign(options = {}) {
         };
       }
     }
+    const respawnTimer = slice.wave?.respawnTimer ?? null;
     const state = campaign.state;
     const patch = {
       ...state,
@@ -125,6 +128,7 @@ export function createCampaign(options = {}) {
       score: slice.score,
       lives: slice.lives,
       enemies: hudEnemies(),
+      countdown: respawnTimer === null ? null : { label: LABELS.respawning, seconds: respawnTimer },
     };
     if (
       patch.screen !== state.screen
@@ -132,6 +136,7 @@ export function createCampaign(options = {}) {
       || patch.lives !== state.lives
       || patch.enemies !== state.enemies
       || patch.gameOverMessage !== state.gameOverMessage
+      || patch.countdown?.seconds !== state.countdown?.seconds
       || patch.stats.score !== state.stats.score
       || patch.stats.tanksDestroyed !== state.stats.tanksDestroyed
       || patch.stats.timeSeconds !== state.stats.timeSeconds

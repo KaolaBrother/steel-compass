@@ -142,6 +142,7 @@ test("game over reports the final score and the loss message", () => {
   assert.equal(tank.fields["gameover-title"], "游戏结束");
   assert.equal(tank.fields["gameover-message"], "坦克被摧毁！");
   assert.equal(tank.fields["gameover-final-score"], "最终分数: 1334");
+  assert.equal(tank.fields["gameover-retry"], "重试");
   assert.equal(tank.fields["gameover-menu"], "返回主菜单");
   assert.equal(tank.fields["hud-lives"], "生命: 0");
 
@@ -205,6 +206,7 @@ test("the action vocabulary covers every menu control", () => {
     "pause",
     "quit",
     "resume",
+    "retry",
     "select-level",
     "start",
   ]);
