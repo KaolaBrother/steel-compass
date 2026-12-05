@@ -32,6 +32,7 @@ import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
 import { createCameraFeedback } from "./camera-feedback.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
+import { createContinueFlow } from "./continue-flow.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -39,6 +40,13 @@ window.__vrpaiReport = report;
 
 const campaign = createCampaign();
 window.__vrpaiCampaign = campaign;
+const continueFlow = createContinueFlow({
+  campaign,
+  search: window.location.search,
+  now: () => performance.now(),
+});
+window.__vrpaiContinue = continueFlow;
+let flushInput = () => {};
 
 const audio = createAudio();
 window.__vrpaiAudio = audio;
@@ -72,7 +80,8 @@ function handleScreenAction(action) {
     syncSoundButton();
     return;
   }
-  campaign.action(action);
+  const outcome = continueFlow.action(action);
+  if (outcome.restored) flushInput();
   reflect();
 }
 
@@ -435,6 +444,7 @@ async function main() {
   }
 
   const input = createInput(note);
+  flushInput = () => input.flush();
 
   let stage = null;
   let stageScene = null;
@@ -792,10 +802,15 @@ async function main() {
     }
   }
 
+  let lastContinueLabel = null;
   function syncScreens() {
-    if (campaign.state !== lastRendered) {
+    const continueSummary = continueFlow.summary();
+    screens.setContinueRun(continueSummary);
+    const continueLabel = continueSummary?.label ?? null;
+    if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel) {
       screens.render(campaign.state);
       lastRendered = campaign.state;
+      lastContinueLabel = continueLabel;
     }
     syncSpecialButtons(campaign.state.abilities);
   }
@@ -915,7 +930,7 @@ async function main() {
   const search = window.location.search;
   const initialLevel = stageLevelFromSearch(search);
   if (new URLSearchParams(search).has("stage") || new URLSearchParams(search).has("level")) {
-    campaign.action({ type: ACTIONS.selectLevel, level: initialLevel });
+    continueFlow.action({ type: ACTIONS.selectLevel, level: initialLevel });
   }
   reflect();
 
@@ -1003,7 +1018,7 @@ async function main() {
       if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > STAGES.length) {
         return Promise.reject(new RangeError(`unknown stage: ${levelNumber}`));
       }
-      campaign.action({ type: ACTIONS.selectLevel, level: levelNumber });
+      continueFlow.action({ type: ACTIONS.selectLevel, level: levelNumber });
       reflect();
       return settledCommit().then(stageSnapshot);
     },
@@ -1305,6 +1320,7 @@ async function main() {
           }
         }
       }
+      continueFlow.afterStep(events);
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
@@ -1319,6 +1335,7 @@ async function main() {
       if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
+    continueFlow.update();
     reflect();
     if (sliceRebound) {
       sliceRebound = false;

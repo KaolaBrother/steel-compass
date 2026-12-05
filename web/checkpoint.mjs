@@ -42,6 +42,11 @@ export function createCheckpointSaver(options = {}) {
   let writes = 0;
   let clears = 0;
   let lastError = null;
+  let captureMs = 0;
+  let writeMs = 0;
+  let lastCaptureMs = 0;
+  let lastWriteMs = 0;
+  let maxWriteMs = 0;
 
   function rememberError(err) {
     lastError = String(err?.message ?? err);
@@ -54,6 +59,7 @@ export function createCheckpointSaver(options = {}) {
       return false;
     }
     const tick = dirtyTick;
+    const captureStarted = now();
     let captured;
     try {
       captures += 1;
@@ -63,6 +69,9 @@ export function createCheckpointSaver(options = {}) {
       dirtySince = now();
       return false;
     }
+    const captureEnded = now();
+    lastCaptureMs = Math.max(0, captureEnded - captureStarted);
+    captureMs += lastCaptureMs;
     let text;
     try {
       text = stringify({ v: CHECKPOINT_VERSION, tick, state: captured });
@@ -71,6 +80,7 @@ export function createCheckpointSaver(options = {}) {
       dirtySince = now();
       return false;
     }
+    const writeStarted = now();
     try {
       storage.setItem(key, text);
     } catch (err) {
@@ -78,6 +88,10 @@ export function createCheckpointSaver(options = {}) {
       dirtySince = now();
       return false;
     }
+    const writeEnded = now();
+    lastWriteMs = Math.max(0, writeEnded - writeStarted);
+    writeMs += lastWriteMs;
+    maxWriteMs = Math.max(maxWriteMs, lastWriteMs);
     dirty = false;
     savedTick = tick;
     writes += 1;
@@ -206,6 +220,13 @@ export function createCheckpointSaver(options = {}) {
       writes,
       clears,
       lastError,
+      durations: {
+        captureMs,
+        writeMs,
+        lastCaptureMs,
+        lastWriteMs,
+        maxWriteMs,
+      },
       storageAvailable: storage !== null,
     };
   }

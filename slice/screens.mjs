@@ -20,12 +20,13 @@ export const ACTIONS = Object.freeze({
   resume: "resume",
   menu: "menu",
   continue: "continue",
+  continueSaved: "continue-saved",
   retry: "retry",
 });
 
 export const LABELS = Object.freeze({
   title: "3D坦克大战",
-  start: "开始游戏",
+  start: "开始新游戏",
   levelSelect: "选择关卡",
   quit: "退出游戏",
   back: "返回",

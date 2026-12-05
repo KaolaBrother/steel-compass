@@ -29,6 +29,7 @@ export function createScreens(root, options = {}) {
   const panels = new Map();
   const controls = new Map();
   let state = createScreenState({ screen: SCREENS.menu });
+  let continueRun = null;
   let mounted = false;
 
   root.textContent = "";
@@ -79,6 +80,7 @@ export function createScreens(root, options = {}) {
   const menuActions = document.createElement("nav");
   menuActions.className = "menu-actions";
   menu.append(menuActions);
+  makeControl(menuActions, "menu-continue", LABELS.resume, { type: ACTIONS.continueSaved }, "button-primary");
   makeControl(menuActions, "menu-start", LABELS.start, { type: ACTIONS.start }, "button-primary");
   makeControl(menuActions, "menu-level-select", LABELS.levelSelect, { type: ACTIONS.levelSelect });
   makeControl(menuActions, "menu-quit", LABELS.quit, { type: ACTIONS.quit });
@@ -299,6 +301,15 @@ export function createScreens(root, options = {}) {
         element.hidden = hidden;
       }
     }
+    const continueElement = fields.get("menu-continue");
+    const continueText = continueRun?.label ?? LABELS.resume;
+    if (continueElement.textContent !== continueText) {
+      continueElement.textContent = continueText;
+    }
+    const continueHidden = view.screen !== SCREENS.menu || continueRun === null;
+    if (continueElement.hidden !== continueHidden) {
+      continueElement.hidden = continueHidden;
+    }
     if (mounted && previous !== view.screen) {
       const active = document.activeElement;
       if (view.screen === SCREENS.playing) {
@@ -319,6 +330,10 @@ export function createScreens(root, options = {}) {
       ...patch,
       stats: { ...state.stats, ...(patch.stats ?? {}) },
     });
+  }
+
+  function setContinueRun(summary) {
+    continueRun = summary === null || summary === undefined ? null : { ...summary };
   }
 
   function currentState() {
@@ -353,6 +368,7 @@ export function createScreens(root, options = {}) {
       screen: view.screen,
       panels: PANEL_KEYS.filter((key) => !panels.get(key).hidden),
       fields: visibleFields,
+      continueRun: continueRun === null ? null : { ...continueRun },
       boss: view.boss,
       controls: visibleControls().map((element) => ({
         id: element.dataset.control,
@@ -421,6 +437,7 @@ export function createScreens(root, options = {}) {
     root,
     render,
     show,
+    setContinueRun,
     snapshot,
     press,
     navigate,
