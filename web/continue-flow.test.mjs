@@ -236,6 +236,12 @@ test("pause, player damage, pickup and enemy kills write immediate settled check
   const enemyWrite = storageWrites(h.storage);
   h.flow.afterStep([{ type: "boss-destroyed" }]);
   assert.ok(storageWrites(h.storage) > enemyWrite);
+  const bossWrite = storageWrites(h.storage);
+  h.flow.afterStep([{ type: "missile-strike-started" }]);
+  assert.ok(storageWrites(h.storage) > bossWrite);
+  const strikeWrite = storageWrites(h.storage);
+  h.flow.afterStep([{ type: "air-support-called" }]);
+  assert.ok(storageWrites(h.storage) > strikeWrite);
 });
 
 function storageWrites(storage) {

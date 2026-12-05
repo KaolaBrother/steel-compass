@@ -599,6 +599,10 @@ body[data-screen]:not([data-screen="playing"]) #special {
     width: min(330px, 86vw);
     min-width: 0;
   }
+
+  .hud-warning {
+    top: calc(max(12px, env(safe-area-inset-top)) + 234px);
+  }
 }
 
 @media (max-width: 400px) {
