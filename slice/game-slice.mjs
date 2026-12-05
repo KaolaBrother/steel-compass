@@ -1,4 +1,5 @@
 import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
+import { PICKUPS } from "./encounters.mjs";
 import {
   createBomberPass,
   createSeededRng,
@@ -469,6 +470,10 @@ export function spawnEnemy(slice, options = {}) {
   if (!props) {
     throw new Error(`unknown enemy variant: ${variant}`);
   }
+  const carrier = options.carrier ?? null;
+  if (carrier !== null && !PICKUPS.includes(carrier)) {
+    throw new Error(`unknown carrier reward: ${carrier}`);
+  }
   const readyPick = randomEnemyDirection(slice);
   const direction = normalizeEnemyDirection(options.direction) ?? readyPick;
   slice.counters.enemiesSpawned += 1;
@@ -476,6 +481,7 @@ export function spawnEnemy(slice, options = {}) {
   const enemy = {
     id: `enemy-${slice.counters.enemiesSpawned}`,
     variant,
+    carrier,
     x: options.x ?? 0,
     y: options.y ?? 0,
     direction,
@@ -1162,7 +1168,9 @@ function reapEnemies(slice, events, at) {
         encounter: enemy.encounter ?? null,
         ...(slice.wave ? waveRecord(slice) : {}),
       });
-      spawnBonusDrop(slice, enemy, events, at);
+    }
+    if (enemy.carrier !== null || enemy.variant === "boss") {
+      spawnBonusDrop(slice, enemy, events, at, enemy.carrier);
     }
     if (
       slice.wave && slice.outcome === null && slice.wave.completeTimer === null
@@ -1173,14 +1181,14 @@ function reapEnemies(slice, events, at) {
   }
 }
 
-function spawnBonusDrop(slice, enemy, events, at) {
+function spawnBonusDrop(slice, enemy, events, at, reward = null) {
   const next = slice.counters.bonusesSpawned + 1;
   slice.counters.bonusesSpawned = next;
   const bonus = {
     id: `bonus-${next}`,
     x: enemy.x,
     y: enemy.y,
-    type: BONUS_TYPES[Math.floor(enemyRoll(slice) * BONUS_TYPES.length) % BONUS_TYPES.length],
+    type: reward ?? BONUS_TYPES[Math.floor(enemyRoll(slice) * BONUS_TYPES.length) % BONUS_TYPES.length],
     lifetime: BONUS.lifetime,
     collected: false,
     age: 0,

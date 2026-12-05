@@ -5,6 +5,7 @@ import {
   getBomberPassRng,
   getSeededRngState,
 } from "./bomber-pass.mjs";
+import { PICKUPS } from "./encounters.mjs";
 import {
   ABILITY,
   BONUS_TYPES,
@@ -37,6 +38,7 @@ const VALID_DUEL_ATTACK_STAGES = new Set(["aim", "volley", "recover", "missile",
 const DUEL_ATTACK_KINDS = new Set([...Object.keys(DUEL_ATTACKS), "phase-cue"]);
 const VALID_MISSILE_CAUSES = new Set(["target", "wall", "ground", "lifetime"]);
 const VALID_BONUS_TYPES = new Set([...BONUS_TYPES, ...Object.keys(BONUS_VISUALS)]);
+const VALID_CARRIERS = new Set(PICKUPS);
 const VALID_BOMBER_SIDES = new Set([...BOMBER_CONFIG.sides, "custom"]);
 const VALID_SHOT_FACTIONS = new Set(["player", "enemy"]);
 const COUNTER_KEYS = Object.freeze([
@@ -520,6 +522,7 @@ export function captureCampaignSnapshot(input) {
           active: enemy.active,
           faction: enemy.faction,
           fromWave: Boolean(enemy.fromWave),
+          carrier: enemy.carrier ?? null,
         };
         if (enemy.variant === "boss") {
           captured.shotCount = enemy.shotCount;
@@ -938,6 +941,10 @@ function restoreEnemies(raw, player) {
     }
     const fromWave = assertBoolean(entry.fromWave, `${path}.fromWave`);
     if (fromWave) waveCount += 1;
+    const carrier = entry.carrier ?? null;
+    if (carrier !== null && !VALID_CARRIERS.has(carrier)) {
+      fail("invalid-enemy", `${path}.carrier is not a known pickup: ${carrier}`);
+    }
 
     const enemy = {
       id,
@@ -959,6 +966,7 @@ function restoreEnemies(raw, player) {
       alive,
       active,
       faction: "enemy",
+      carrier,
       takeDamage: null,
       attack: null,
     };

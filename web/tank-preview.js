@@ -110,6 +110,7 @@ async function main() {
   const closeKind = params.get("kind") ?? "player";
   const closeAngle = params.get("angle") ?? "high";
   const damageSpec = params.get("damage") ?? "";
+  const carrierSpec = params.get("carrier") ?? "";
   const bossHue = params.get("bossHue");
   let grayscale = params.get("gray") === "1";
   if (params.get("hud") === "0") hud.style.display = "none";
@@ -139,6 +140,14 @@ async function main() {
   const rebuildLog = [];
   const effectiveDamage = damageSpec || (view === "damage" ? "power:1,armor:1,boss:1" : "");
   const damage = {};
+  const carrierAll = [];
+  const carrierByKind = {};
+  for (const part of carrierSpec.split(",").filter(Boolean)) {
+    const [first, second] = part.split(":");
+    if (second === undefined) carrierAll.push(first);
+    else carrierByKind[first] = second;
+  }
+  const appliedCarriers = {};
 
   function note(type, detail) {
     log.push({ t: Math.round(performance.now()), type, ...detail });
@@ -212,6 +221,14 @@ async function main() {
     }
   }
 
+  function applyCarriers() {
+    for (const key of Object.keys(appliedCarriers)) delete appliedCarriers[key];
+    for (const [key, tank] of tanks) {
+      const type = carrierByKind[key] ?? carrierAll[0];
+      if (type && tank.setCarrier(type)) appliedCarriers[key] = type;
+    }
+  }
+
   function applyGrayscale(on) {
     for (const tank of tanks.values()) {
       tank.materials.forEach((material, index) => {
@@ -225,6 +242,7 @@ async function main() {
 
   buildTanks();
   applyConfiguredDamage();
+  applyCarriers();
   if (grayscale) applyGrayscale(true);
 
   const camera = view === "closeup"
@@ -261,7 +279,7 @@ async function main() {
     lastTick = now;
     let dirty = false;
     for (const tank of tanks.values()) {
-      if (tank.hasSmoke() || tank.isCycling()) {
+      if (tank.hasSmoke() || tank.isCycling() || tank.hasCarrier()) {
         tank.update(dt);
         dirty = true;
       }
@@ -337,6 +355,7 @@ async function main() {
     tanks.clear();
     buildTanks();
     applyConfiguredDamage();
+    applyCarriers();
     if (grayscale) applyGrayscale(true);
     await app.commit();
     const entry = {
@@ -381,6 +400,15 @@ async function main() {
       flush();
       return true;
     },
+    setCarrier(kind, type) {
+      const tank = tanks.get(kind);
+      if (!tank) return false;
+      if (!tank.setCarrier(type)) return false;
+      if (type) appliedCarriers[kind] = type;
+      else delete appliedCarriers[kind];
+      flush();
+      return true;
+    },
     setGrayscale(on) {
       applyGrayscale(Boolean(on));
       flush();
@@ -406,6 +434,7 @@ async function main() {
     kinds: [...tanks.keys()],
     family: view === "family" ? TANK_FAMILY_KINDS : null,
     damage,
+    carriers: appliedCarriers,
     pinRevision: pin.source.revision,
     packages: pin.packages,
     userAgent: navigator.userAgent,
@@ -431,7 +460,7 @@ async function main() {
   say([
     `tank preview ${view} face=${face} gray=${grayscale ? "on" : "off"} kinds=${[...tanks.keys()].join(",")}`,
     `labels ${[...tanks.values()].map((tank) => TANK_KIND_LABELS[tank.kind]).join(",")}`,
-    `damage ${damageSpec || "none"}  bossHue=${bossHue ?? "cycling"}`,
+    `damage ${damageSpec || "none"}  carrier ${carrierSpec || "none"}  bossHue=${bossHue ?? "cycling"}`,
     `pin ${pin.source.revision.slice(0, 12)}  sdk ${pin.packages["@vrpai/sdk"].version}  first frame #${firstFrame}`,
   ]);
 }
