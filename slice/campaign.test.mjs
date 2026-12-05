@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createCampaign } from "./campaign.mjs";
-import { fireShot, spawnEnemy } from "./game-slice.mjs";
-import { ACTIONS, LABELS, SCREENS } from "./screens.mjs";
+import { BONUS, BONUS_TYPES, fireShot, spawnEnemy } from "./game-slice.mjs";
+import { ACTIONS, BONUS_HUD_MESSAGES, LABELS, SCREENS, screenView } from "./screens.mjs";
 
 const DT = 1 / 30;
 
@@ -285,4 +285,85 @@ test("score and enemies track the live wave", () => {
   run(campaign, DT);
   assert.equal(campaign.state.score, before + (enemy.variant === "boss" ? 400 : 100));
   assert.equal(campaign.state.enemies, slice.wave.remaining + slice.wave.active);
+});
+
+test("HUD timed buff labels cover all six pickups, pause, death and stage exit", () => {
+  function dropAndCollect(campaign, type) {
+    const slice = campaign.slice;
+    slice.bonuses.push({
+      id: `bonus-hud-${type}-${slice.time}`,
+      x: slice.player.x,
+      y: slice.player.y,
+      type,
+      lifetime: BONUS.lifetime,
+      collected: false,
+    });
+    return campaign.step({}, DT);
+  }
+
+  const campaign = createCampaign({ enemySeed: 1 });
+  campaign.action({ type: ACTIONS.start });
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+  campaign.slice.enemies.length = 0;
+
+  assert.equal(campaign.slice.player.invincibleSource, "spawn");
+  assert.equal(campaign.state.countdown, null);
+  assert.deepEqual(campaign.state.buffs, []);
+
+  run(campaign, 1.1);
+  assert.equal(campaign.slice.player.invincible, 0);
+
+  for (const type of BONUS_TYPES) {
+    if (type === "freeze-enemies") {
+      spawnEnemy(campaign.slice, { variant: "basic", x: 6, y: 6, direction: "left", directionChangeTime: 99 });
+    }
+    const events = dropAndCollect(campaign, type);
+    assert.ok(events.some((event) => event.type === "bonus-collected" && event.bonusType === type));
+    assert.equal(campaign.state.bonus, BONUS_HUD_MESSAGES[type]);
+    const view = screenView(campaign.state);
+    assert.equal(view.fields["hud-bonus"], BONUS_HUD_MESSAGES[type]);
+    if (type === "invincibility") {
+      assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffInvincibility));
+      assert.match(view.fields["hud-countdown"], /无敌保护: 00:10/);
+    } else if (type === "eagle-shield") {
+      assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffTripleFire));
+      assert.match(view.fields["hud-countdown"], /三连发: 00:59/);
+      assert.doesNotMatch(view.fields["hud-bonus"], /护盾/);
+      assert.doesNotMatch(view.fields["hud-countdown"], /护盾/);
+    } else if (type === "freeze-enemies") {
+      assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffFreeze));
+      assert.match(view.fields["hud-countdown"], /冰冻敌军: 00:10/);
+    }
+  }
+
+  const beforePause = campaign.state.buffs.map((entry) => ({ ...entry }));
+  const bannerBeforePause = campaign.state.bonus;
+  campaign.action({ type: ACTIONS.pause });
+  run(campaign, 2.0);
+  assert.deepEqual(campaign.state.buffs, beforePause);
+  assert.equal(campaign.state.bonus, bannerBeforePause);
+  campaign.action({ type: ACTIONS.resume });
+  run(campaign, 0.5);
+  assert.ok(campaign.state.buffs[0].seconds < beforePause[0].seconds);
+
+  campaign.slice.player.invincible = 0;
+  campaign.slice.player.invincibleSource = null;
+  forcePlayerDestroyed(campaign);
+  assert.equal(campaign.state.bonus, null);
+  assert.equal(campaign.state.countdown.label, LABELS.respawning);
+  assert.deepEqual(campaign.state.buffs, []);
+
+  run(campaign, 2.2);
+  assert.equal(campaign.slice.player.active, true);
+  assert.equal(campaign.slice.player.invincibleSource, "spawn");
+  assert.equal(campaign.state.buffs.some((entry) => entry.label === LABELS.buffTripleFire), false);
+  assert.equal(campaign.state.buffs.some((entry) => entry.label === LABELS.buffInvincibility), false);
+
+  dropAndCollect(campaign, "eagle-shield");
+  assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffTripleFire));
+  campaign.action({ type: ACTIONS.menu });
+  assert.equal(campaign.state.bonus, null);
+  assert.equal(campaign.state.countdown, null);
+  assert.deepEqual(campaign.state.buffs, []);
 });

@@ -161,6 +161,7 @@ export function createSlice(options = {}) {
   if (!DIRECTIONS[direction]) {
     throw new Error(`unknown player direction: ${direction}`);
   }
+  const invincible = player.invincible ?? PLAYER_TANK.spawnInvincible;
   const slice = {
     time: 0,
     player: {
@@ -173,7 +174,8 @@ export function createSlice(options = {}) {
       width: player.width ?? TANK_HALF_EXTENT * 2,
       depth: player.depth ?? TANK_HALF_EXTENT * 2,
       active: player.active ?? true,
-      invincible: player.invincible ?? PLAYER_TANK.spawnInvincible,
+      invincible,
+      invincibleSource: invincible > 0 ? (player.invincibleSource ?? "spawn") : null,
       rapidFire: player.rapidFire ?? false,
       savedFireCooldown: 0,
     },
@@ -480,6 +482,7 @@ export function stepSlice(slice, action = {}, dt) {
   }
   const player = slice.player;
   if (player.invincible > 0) player.invincible = Math.max(0, player.invincible - dt);
+  if (player.invincible <= 0) player.invincibleSource = null;
   if (slice.fireCooldown > 0) slice.fireCooldown = Math.max(0, slice.fireCooldown - dt);
   const direction = action.direction ?? null;
   if (direction !== null && player.active !== false) {
@@ -702,8 +705,12 @@ function applyPlayerDamage(slice, damage) {
   const destroyed = player.health <= 0 || player.active === false;
   if (destroyed) {
     player.active = false;
+    player.invincible = 0;
+    player.invincibleSource = null;
+    player.rapidFire = false;
   } else {
     player.invincible = PLAYER_TANK.hitInvincible;
+    player.invincibleSource = "hit";
   }
   return { blocked: false, applied: damage, health: player.health, destroyed };
 }
@@ -1042,6 +1049,7 @@ export function applyBonusEffect(slice, type, events = [], at = () => slice.time
   switch (type) {
     case "invincibility":
       player.invincible = BONUS_EFFECT.invincibilityDuration;
+      player.invincibleSource = "pickup";
       slice.activeBonuses.push({ type, timer: BONUS_EFFECT.invincibilityDuration });
       applied = { bonusType: type, effect: type, duration: BONUS_EFFECT.invincibilityDuration };
       break;
@@ -1501,6 +1509,7 @@ function respawnWavePlayer(slice, events, at) {
   player.damage = PLAYER_TANK.damage;
   player.active = true;
   player.invincible = PLAYER_TANK.spawnInvincible;
+  player.invincibleSource = "spawn";
   player.rapidFire = false;
   player.savedFireCooldown = 0;
   slice.fireCooldown = 0;

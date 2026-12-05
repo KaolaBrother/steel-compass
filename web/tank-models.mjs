@@ -29,6 +29,11 @@ const KIND_RGB = {
 
 const TRACK_RGB = [0.2, 0.2, 0.2];
 const DAMAGE_RGB = [0.8, 0.2, 0.2];
+const FROST_RGB = [0.55, 0.9, 1.0];
+const FROST_BLEND = 0.28;
+const FROST_EMISSIVE = 0x2a7fa0;
+const FROST_EMISSIVE_INTENSITY = 0.45;
+const BOSS_FROST_EMISSIVE_INTENSITY = 0.85;
 const BOSS_HUE_INTERVAL = 0.05;
 const BOSS_HUE_STEP = 0.01;
 const BOSS_HUE_SATURATION = 0.8;
@@ -60,6 +65,14 @@ function darkened(rgb, amount) {
 
 function lightened(rgb, amount) {
   return rgb.map((c) => c + (1 - c) * amount);
+}
+
+function mixRgb(a, b, amount) {
+  return [
+    a[0] + (b[0] - a[0]) * amount,
+    a[1] + (b[1] - a[1]) * amount,
+    a[2] + (b[2] - a[2]) * amount,
+  ];
 }
 
 function hsv(h, s, v) {
@@ -314,12 +327,15 @@ export function createTankModel(kind) {
   let hueOffset = 0;
   let hueClock = 0;
   let cycling = isBoss;
+  let bossHueApplied = false;
+  let frozen = false;
   let damageRatio = 0;
   let recoilClock = 0;
   let lastChassisColor = chassisMaterial.color;
   let lastTurretColor = turretMaterial.color;
   let lastTrackColor = trackMaterial.color;
-  let lastEmissive = isBoss ? chassisMaterial.emissive : null;
+  let lastEmissive = isBoss ? chassisMaterial.emissive : 0;
+  let lastEmissiveIntensity = chassisMaterial.emissiveIntensity;
   let lastHealth = null;
   let lastMaxHealth = null;
 
@@ -338,6 +354,23 @@ export function createTankModel(kind) {
     if (lastTrackColor !== trackHex) {
       trackMaterial.color = trackHex;
       lastTrackColor = trackHex;
+      changed = true;
+    }
+    return changed;
+  }
+
+  function setEmissive(emissiveHex, intensity) {
+    let changed = false;
+    if (lastEmissive !== emissiveHex) {
+      chassisMaterial.emissive = emissiveHex;
+      turretMaterial.emissive = emissiveHex;
+      lastEmissive = emissiveHex;
+      changed = true;
+    }
+    if (lastEmissiveIntensity !== intensity) {
+      chassisMaterial.emissiveIntensity = intensity;
+      turretMaterial.emissiveIntensity = intensity;
+      lastEmissiveIntensity = intensity;
       changed = true;
     }
     return changed;
@@ -365,28 +398,75 @@ export function createTankModel(kind) {
     return true;
   }
 
-  function applyBaseColors() {
-    return setColors(hexOf(baseRgb), hexOf(darkened(baseRgb, 0.2)), hexOf(TRACK_RGB));
-  }
-
-  function applyDamageColors(ratio) {
-    const hex = hexOf(damageColor(ratio));
-    return setColors(hex, hex, hex);
-  }
-
-  function applyBossHue(offset) {
-    const rgb = hsv(offset, BOSS_HUE_SATURATION, BOSS_HUE_VALUE);
-    const tinted = damageRatio > 0 ? darkened(rgb, damageRatio * BOSS_DAMAGE_DARKEN) : rgb;
-    const hex = hexOf(tinted);
-    let changed = setColors(hex, hex, hex);
-    const emission = hexOf(lightened(tinted, 0.5));
-    if (lastEmissive !== emission) {
-      chassisMaterial.emissive = emission;
-      turretMaterial.emissive = emission;
-      lastEmissive = emission;
-      changed = true;
+  function resolveAppearance() {
+    if (isBoss) {
+      if (bossHueApplied) {
+        const rgb = hsv(hueOffset, BOSS_HUE_SATURATION, BOSS_HUE_VALUE);
+        const tinted = damageRatio > 0 ? darkened(rgb, damageRatio * BOSS_DAMAGE_DARKEN) : rgb;
+        return {
+          chassis: tinted,
+          turret: tinted,
+          track: tinted,
+          emissiveRgb: lightened(tinted, 0.5),
+          emissiveIntensity: 1.0,
+        };
+      }
+      if (damageRatio > 0) {
+        const damaged = damageColor(damageRatio);
+        return {
+          chassis: damaged,
+          turret: damaged,
+          track: damaged,
+          emissiveRgb: lightened(baseRgb, 0.5),
+          emissiveIntensity: 1.0,
+        };
+      }
+      return {
+        chassis: baseRgb,
+        turret: darkened(baseRgb, 0.2),
+        track: TRACK_RGB,
+        emissiveRgb: lightened(baseRgb, 0.5),
+        emissiveIntensity: 1.0,
+      };
     }
-    return changed;
+    if (damageRatio > 0) {
+      const damaged = damageColor(damageRatio);
+      return {
+        chassis: damaged,
+        turret: damaged,
+        track: damaged,
+        emissiveRgb: null,
+        emissiveIntensity: 1.0,
+      };
+    }
+    return {
+      chassis: baseRgb,
+      turret: darkened(baseRgb, 0.2),
+      track: TRACK_RGB,
+      emissiveRgb: null,
+      emissiveIntensity: 1.0,
+    };
+  }
+
+  function applyAppearance() {
+    const base = resolveAppearance();
+    const chassisRgb = frozen ? mixRgb(base.chassis, FROST_RGB, FROST_BLEND) : base.chassis;
+    const turretRgb = frozen ? mixRgb(base.turret, FROST_RGB, FROST_BLEND) : base.turret;
+    const trackRgb = frozen ? mixRgb(base.track, FROST_RGB, FROST_BLEND) : base.track;
+    const colorChanged = setColors(hexOf(chassisRgb), hexOf(turretRgb), hexOf(trackRgb));
+    let emissiveHex = base.emissiveRgb ? hexOf(base.emissiveRgb) : 0;
+    let emissiveIntensity = base.emissiveIntensity;
+    if (frozen) {
+      if (base.emissiveRgb) {
+        emissiveHex = hexOf(mixRgb(base.emissiveRgb, FROST_RGB, 0.35));
+        emissiveIntensity = BOSS_FROST_EMISSIVE_INTENSITY;
+      } else {
+        emissiveHex = FROST_EMISSIVE;
+        emissiveIntensity = FROST_EMISSIVE_INTENSITY;
+      }
+    }
+    const emissiveChanged = setEmissive(emissiveHex, emissiveIntensity);
+    return colorChanged || emissiveChanged;
   }
 
   function setDamage(health, maxHealth = 3) {
@@ -399,22 +479,18 @@ export function createTankModel(kind) {
       return setSmoke(null);
     }
     const ratio = Math.max(0, Math.min(1, 1 - health / Math.max(1, maxHealth)));
-    if (isBoss) {
-      damageRatio = ratio;
-      const colorChanged = cycling
-        ? applyBossHue(hueOffset)
-        : ratio > 0 ? applyDamageColors(ratio) : applyBaseColors();
-      const smokeChanged = ratio <= 0 ? setSmoke(null) : ratio > 0.5 ? setSmoke("damaged") : false;
-      return colorChanged || smokeChanged;
-    }
-    if (ratio <= 0) {
-      const colorChanged = applyBaseColors();
-      const smokeChanged = setSmoke(null);
-      return colorChanged || smokeChanged;
-    }
-    const colorChanged = applyDamageColors(ratio);
-    const smokeChanged = ratio > 0.5 ? setSmoke("damaged") : false;
+    damageRatio = ratio;
+    if (isBoss && cycling) bossHueApplied = true;
+    const colorChanged = applyAppearance();
+    const smokeChanged = ratio <= 0 ? setSmoke(null) : ratio > 0.5 ? setSmoke("damaged") : false;
     return colorChanged || smokeChanged;
+  }
+
+  function setFrozen(next) {
+    const target = Boolean(next);
+    if (frozen === target) return false;
+    frozen = target;
+    return applyAppearance();
   }
 
   function advance(distance) {
@@ -432,7 +508,10 @@ export function createTankModel(kind) {
   function setBossHueOffset(offset) {
     cycling = false;
     hueOffset = offset;
-    if (isBoss) applyBossHue(offset);
+    if (isBoss) {
+      bossHueApplied = true;
+      applyAppearance();
+    }
   }
 
   function setCycling(next) {
@@ -452,13 +531,14 @@ export function createTankModel(kind) {
       barrel.position.z = BARREL_POSITION_Z + RECOIL_DEPTH * Math.sin(Math.PI * t);
       changed = true;
     }
-    if (!isBoss || !cycling) return changed;
+    if (!isBoss || !cycling || frozen) return changed;
     hueClock += dt;
     while (hueClock >= BOSS_HUE_INTERVAL) {
       hueClock -= BOSS_HUE_INTERVAL;
       hueOffset += BOSS_HUE_STEP;
       if (hueOffset > 1) hueOffset = 0;
-      if (applyBossHue(hueOffset)) changed = true;
+      bossHueApplied = true;
+      if (applyAppearance()) changed = true;
     }
     return changed;
   }
@@ -475,6 +555,7 @@ export function createTankModel(kind) {
     shootPoint,
     missileLaunchPoint,
     setDamage,
+    setFrozen,
     setBossHueOffset,
     setCycling,
     advance,
@@ -482,6 +563,7 @@ export function createTankModel(kind) {
     update,
     hasSmoke: () => smoke !== null,
     isCycling: () => cycling,
+    isFrozen: () => frozen,
     dispose,
     materials,
   };

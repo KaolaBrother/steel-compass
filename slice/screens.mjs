@@ -35,6 +35,15 @@ export const LABELS = Object.freeze({
   continue: "继续",
   retry: "重试",
   respawning: "重生中",
+  buffInvincibility: "无敌保护",
+  buffTripleFire: "三连发",
+  buffFreeze: "冰冻敌军",
+  bonusInvincibility: "无敌保护！持续10秒",
+  bonusTripleFire: "三连发激活！持续60秒",
+  bonusMissileStrike: "导弹打击启动！",
+  bonusFreeze: "敌军冰冻！持续10秒",
+  bonusExtraLife: "获得额外生命！",
+  bonusAirSupport: "空中支援到达！",
   sound: "音效",
   soundMuted: "已静音",
   paused: "游戏暂停",
@@ -84,6 +93,17 @@ export const DEFAULT_TIME_SECONDS = 105;
 
 export const HUD_DANGER_LIVES = 5;
 
+export const BONUS_BANNER_DURATION = 3.0;
+
+export const BONUS_HUD_MESSAGES = Object.freeze({
+  invincibility: LABELS.bonusInvincibility,
+  "eagle-shield": LABELS.bonusTripleFire,
+  "missile-strike": LABELS.bonusMissileStrike,
+  "freeze-enemies": LABELS.bonusFreeze,
+  "extra-life": LABELS.bonusExtraLife,
+  "air-support": LABELS.bonusAirSupport,
+});
+
 export function formatDuration(seconds) {
   const total = Number.isFinite(seconds) ? Math.max(0, Math.trunc(seconds)) : 0;
   const minutes = Math.floor(total / 60);
@@ -109,6 +129,23 @@ export function createScreenState(patch = {}) {
     enemies: patch.enemies ?? 20,
     bonus: patch.bonus ?? null,
     countdown: patch.countdown ?? null,
+    buffs: patch.buffs === undefined
+      ? []
+      : Array.isArray(patch.buffs)
+        ? patch.buffs.map((entry) => {
+            if (
+              entry === null
+              || typeof entry !== "object"
+              || typeof entry.label !== "string"
+              || !Number.isFinite(entry.seconds)
+            ) {
+              throw new TypeError("invalid buff");
+            }
+            return { label: entry.label, seconds: entry.seconds };
+          })
+        : (() => {
+            throw new TypeError("invalid buffs");
+          })(),
     gameOverMessage: patch.gameOverMessage ?? LABELS.tankDestroyed,
     stats: {
       score: patch.stats?.score ?? score,
@@ -162,6 +199,14 @@ export function screenView(state) {
     levelComplete: screen === SCREENS.levelComplete,
     failure: screen === SCREENS.failure,
   };
+  const respawning = current.countdown?.label === LABELS.respawning;
+  const countdownText = respawning
+    ? `${current.countdown.label}: ${formatDuration(current.countdown.seconds)}`
+    : current.buffs.length > 0
+      ? current.buffs.map((entry) => `${entry.label}: ${formatDuration(entry.seconds)}`).join(" · ")
+      : current.countdown === null
+        ? ""
+        : `${current.countdown.label}: ${formatDuration(current.countdown.seconds)}`;
   const fields = {
     title: LABELS.title,
     "menu-start": LABELS.start,
@@ -175,7 +220,7 @@ export function screenView(state) {
     "hud-enemies": field(LABELS.enemies, current.enemies),
     "hud-pause": LABELS.pause,
     "hud-bonus": current.bonus ?? "",
-    "hud-countdown": current.countdown === null ? "" : `${current.countdown.label}: ${formatDuration(current.countdown.seconds)}`,
+    "hud-countdown": countdownText,
     "pause-title": LABELS.paused,
     "pause-resume": LABELS.resume,
     "pause-menu": LABELS.menu,
@@ -197,7 +242,6 @@ export function screenView(state) {
   for (const option of LEVELS) {
     fields[`level-${option.level}`] = option.label;
   }
-  const respawning = current.countdown?.label === LABELS.respawning;
   return {
     screen,
     level: current.level,
