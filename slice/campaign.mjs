@@ -74,6 +74,8 @@ export function createCampaign(options = {}) {
       bonus: null,
       countdown: null,
       buffs: [],
+      heavyShell: 0,
+      eagleWard: false,
       abilities: null,
     });
   }
@@ -221,6 +223,8 @@ export function createCampaign(options = {}) {
       warning,
       countdown,
       buffs,
+      heavyShell: slice.heavyShell ?? 0,
+      eagleWard: slice.eagleWard === true,
       abilities: abilityStatuses(slice),
     };
     if (
@@ -228,6 +232,8 @@ export function createCampaign(options = {}) {
       || patch.score !== state.score
       || patch.lives !== state.lives
       || patch.enemies !== state.enemies
+      || patch.heavyShell !== state.heavyShell
+      || patch.eagleWard !== state.eagleWard
       || patch.gameOverMessage !== state.gameOverMessage
       || patch.bonus !== state.bonus
       || patch.warning !== state.warning

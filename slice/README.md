@@ -204,7 +204,8 @@ renderers: `age`, `spin` (the 1.0 rad/s turntable), `bob` (the ±0.3 sine at
 2.0 rad/s) and `visible` (solid while `lifetime >= 5`, then the recorded
 blink until expiry). `BONUS_PRESENTATION` holds the traced box size, silver
 material, glow light and animation constants, and `BONUS_VISUALS` gives each
-type its symbol name and color (gold/blue/red/cyan/green/purple), matching
+type its symbol name and color (gold/blue/red/cyan/green/purple plus the
+amber `stacked-shells` and teal `battlement` icons), matching
 `_get_bonus_color`.
 
 ## Wave and outcome
@@ -248,39 +249,55 @@ and banks the two chargeable pickups;
 `bonus-effect-applied` with the box `bonusType`, the runtime `effect` and its
 `duration`, or `lives` for the instant one.
 
-Timed collections append `slice.activeBonuses` entries exactly like the Godot
-`active_bonuses` registry: repeats of the same type stack independent timers
-and nothing caps a type at one. Each step ticks the registry and an expired
-entry emits `bonus-effect-expired` with the entry `type`. The recorded Godot
-quirk is kept: a second `eagle-shield` collection while rapid fire is active
-adds an entry without re-saving the cooldown, so the first entry's expiry
-still ends the effect.
+Timed collections append `slice.activeBonuses` entries like the Godot
+`active_bonuses` registry. `invincibility` and `rapid-fire` repeats refill
+the single live entry instead of stacking a second timer, so no earlier
+collection's clock can cancel the refreshed buff; other types still stack
+independent entries. Each step ticks the registry and an expired entry emits
+`bonus-effect-expired` with the entry `type`.
 
-- `invincibility` sets `player.invincible` to 10 s (`_set_invincibility`);
-  damage is blocked by the existing invincibility rule and the flag decays on
-  its own clock, so expiry only removes the bookkeeping entry — matching the
-  Godot branch that does nothing. Re-collecting resets the timer to 10 s. The
-  model blink is rendering and is not ported.
-- `eagle-shield` is the 60 s rapid fire (`is_rapid_fire_active`): it saves the
-  current `fireCooldown` on the player and arms `player.rapidFire`. Each
-  `action.fire` press then fires the normal shot plus two burst rounds
-  scheduled on `slice.pendingBursts` at +0.1 s and +0.2 s, fired from the
-  player's live position and facing like `_fire_single_shot`; the press
-  cadence stays `fireRate` 0.5 s. A pending burst is cancelled if the flag
-  cleared or the tank is gone by its due tick, matching the Godot timer's
-  `is_rapid_fire_active` and `is_instance_valid` gates. Expiry writes the
-  saved cooldown back and clears the flag, so the next press fires one round.
-- `freeze-enemies` calls `freezeEnemy` for 10 s on every enemy alive at
-  collection (`targets` records their ids); enemies spawned afterwards are not
-  frozen, and a re-collection restarts a frozen tank's own timer. The Godot
-  blue tint is a one-way material change and is rendering, not slice state.
+- `invincibility` sets `player.invincible` to 6 s; damage is blocked by the
+  existing invincibility rule and the flag decays on its own clock, so expiry
+  only removes the bookkeeping entry. Re-collecting refreshes the timer to a
+  full 6 s. The model blink is rendering and is not ported.
+- `eagle-shield` is the 8 s triple fire: it saves the current `fireCooldown`
+  on the player and arms `player.rapidFire`. Each `action.fire` press then
+  fires the normal shot plus two burst rounds scheduled on
+  `slice.pendingBursts` at +0.1 s and +0.2 s, fired from the player's live
+  position and facing like `_fire_single_shot`; the press cadence stays
+  `fireRate` 0.5 s. A pending burst is cancelled if the flag cleared or the
+  tank is gone by its due tick, matching the Godot timer's
+  `is_rapid_fire_active` and `is_instance_valid` gates. A repeat collection
+  refills the 8 s window. Expiry writes the saved cooldown back and clears
+  the flag, so the next press fires one round.
+- `freeze-enemies` calls `freezeEnemy` for 4 s on every normal enemy alive
+  at collection and 2 s on a boss (`targets` records their ids); frozen
+  tanks pause their attack windup and cooldown, enemies spawned afterwards
+  are not frozen, in-flight shots continue, and a re-collection restarts a
+  frozen tank's own timer. The Godot blue tint is a one-way material change
+  and is rendering, not slice state.
 - `extra-life` adds one to `slice.lives` when a wave owns the lives count.
+- `heavy-shell` refills `slice.heavyShell` to
+  `BONUS_EFFECT.heavyShellCount` (3). Each player trigger pull that actually
+  fires debits one and stores `player.damage + BONUS_EFFECT.heavyShellBonusDamage`
+  on the lead shot's `enemyDamage`, so the bonus reaches enemy tanks only —
+  walls see the round's base `damage` and there is no terrain penetration —
+  while burst follow-ups never carry it. Blocked pulls never debit and the
+  HUD reads the count from `slice.heavyShell`.
+- `eagle-ward` sets the single `slice.eagleWard` flag; a repeat reports
+  `stacked: true` and cannot raise a second pip. When an `eagle` wall would
+  take a lethal hit the ward absorbs it — the wall keeps its health, the
+  flag is consumed and `eagle-ward-absorbed` is emitted; the next lethal
+  impact resolves normally. It never repairs walls or revives a fallen
+  eagle.
 
 Respawn and stage change follow the trace: a respawned or continued player is
 a fresh tank (`rapidFire` cleared, `invincible` back to the 1 s spawn
-protection, bursts dead), and a fresh slice starts with an empty registry, so
-no timed effect carries into Continue or Restart while stale entries simply
-expire on their own clocks.
+protection, bursts dead); player death also drops `heavyShell` and the
+rapid-fire registry entry while the stage's `eagleWard` survives respawn. A
+fresh slice starts with an empty registry, `heavyShell` 0 and `eagleWard`
+false, so no timed effect carries into Continue or Restart while stale
+entries simply expire on their own clocks.
 
 ## Special attacks
 
