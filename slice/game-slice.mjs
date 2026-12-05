@@ -115,6 +115,14 @@ export const MISSILE_STRIKE = Object.freeze({
   damage: 2,
 });
 
+export const ABILITY = Object.freeze({
+  maxCharges: 2,
+  bonuses: Object.freeze({
+    "missile-strike": "missileStrike",
+    "air-support": "airSupport",
+  }),
+});
+
 export const WAVE = Object.freeze({
   total: 20,
   maxActive: 4,
@@ -198,6 +206,10 @@ export function createSlice(options = {}) {
     pendingBursts: [],
     missileStrike: null,
     bomberPasses: [],
+    abilityCharges: {
+      missileStrike: options.abilityCharges?.missileStrike ?? 0,
+      airSupport: options.abilityCharges?.airSupport ?? 0,
+    },
     bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
     playerSpeed: options.playerSpeed ?? PLAYER_TANK.speed,
     shotSpeed: options.shotSpeed ?? SHOT.speed,
@@ -528,8 +540,8 @@ export function stepSlice(slice, action = {}, dt) {
       targetPresent: targetPresent(missile.target),
     });
   }
-  if (action.missileStrike) startMissileStrike(slice, events, at);
-  if (action.airSupport) callAirSupport(slice, events, at);
+  if (action.missileStrike) requestAbility(slice, "missileStrike", events, at);
+  if (action.airSupport) requestAbility(slice, "airSupport", events, at);
   if (slice.wave) stepWave(slice, dt, events, at);
   if (slice.outcome === null) stepEnemies(slice, dt, events, at);
   if (slice.outcome === null) stepShots(slice, dt, events, at);
@@ -1034,8 +1046,16 @@ function stepBonuses(slice, dt, events, at) {
       bonus.collected = true;
       removeBonus(slice, bonus);
       slice.counters.bonusesCollected += 1;
-      events.push({ type: "bonus-collected", at: at(), id: bonus.id, x: bonus.x, y: bonus.y, bonusType: bonus.type });
+      const collected = { type: "bonus-collected", at: at(), id: bonus.id, x: bonus.x, y: bonus.y, bonusType: bonus.type };
+      events.push(collected);
+      const mark = events.length;
       applyBonusEffect(slice, bonus.type, events, at);
+      const applied = events.slice(mark).find((event) => event.type === "bonus-effect-applied");
+      if (applied?.ability !== undefined) {
+        collected.ability = applied.ability;
+        collected.count = applied.count;
+        collected.full = applied.full;
+      }
     }
   }
 }
@@ -1077,12 +1097,11 @@ export function applyBonusEffect(slice, type, events = [], at = () => slice.time
       applied = { bonusType: type, effect: type, lives: slice.lives ?? null };
       break;
     case "missile-strike":
-      startMissileStrike(slice, events, at);
-      applied = { bonusType: type, effect: type, missiles: MISSILE_STRIKE.count };
-      break;
     case "air-support": {
-      const entry = callAirSupport(slice, events, at);
-      applied = { bonusType: type, effect: type, pass: entry.id, side: entry.pass.bomber.side };
+      const ability = ABILITY.bonuses[type];
+      const full = slice.abilityCharges[ability] >= ABILITY.maxCharges;
+      if (!full) slice.abilityCharges[ability] += 1;
+      applied = { bonusType: type, effect: "ability-charge", ability, count: slice.abilityCharges[ability], full };
       break;
     }
     default:
@@ -1190,6 +1209,44 @@ export function callAirSupport(slice, events = [], at = () => slice.time) {
     altitude: entry.pass.bomber.position.y,
   });
   return entry;
+}
+
+export function abilityStatus(slice, ability) {
+  if (ability !== "missileStrike" && ability !== "airSupport") {
+    throw new Error(`unknown ability: ${ability}`);
+  }
+  const count = slice?.abilityCharges?.[ability] ?? 0;
+  if (!slice || slice.outcome !== null || slice.player.active === false) {
+    return { ability, count, usable: false, reason: "no-player" };
+  }
+  if (count <= 0) {
+    return { ability, count, usable: false, reason: "empty" };
+  }
+  if (ability === "missileStrike") {
+    if (slice.missileStrike !== null) return { ability, count, usable: false, reason: "busy" };
+    if (!slice.enemies.some((enemy) => enemy.alive)) return { ability, count, usable: false, reason: "no-target" };
+  } else if (slice.bomberPasses.length > 0) {
+    return { ability, count, usable: false, reason: "busy" };
+  }
+  return { ability, count, usable: true, reason: null };
+}
+
+export function abilityStatuses(slice) {
+  return {
+    missileStrike: abilityStatus(slice, "missileStrike"),
+    airSupport: abilityStatus(slice, "airSupport"),
+  };
+}
+
+function requestAbility(slice, ability, events, at) {
+  const status = abilityStatus(slice, ability);
+  if (!status.usable) {
+    events.push({ type: "ability-request-denied", at: at(), ability, reason: status.reason, count: status.count });
+    return;
+  }
+  slice.abilityCharges[ability] -= 1;
+  if (ability === "missileStrike") startMissileStrike(slice, events, at);
+  else callAirSupport(slice, events, at);
 }
 
 function bomberTargets(slice, onPlayerDestroyed) {

@@ -60,6 +60,10 @@ test("a fresh screen state carries the reference defaults", () => {
   assert.equal(state.enemies, 20);
   assert.equal(state.gameOverMessage, LABELS.tankDestroyed);
   assert.deepEqual(state.stats, { score: 0, tanksDestroyed: 20, timeSeconds: 105 });
+  assert.deepEqual(state.abilities, {
+    missileStrike: { ability: "missileStrike", count: 0, usable: false, reason: "empty" },
+    airSupport: { ability: "airSupport", count: 0, usable: false, reason: "empty" },
+  });
 });
 
 test("the menu shows the title and its three controls only", () => {
@@ -212,6 +216,8 @@ test("invalid screens, stages and values are refused", () => {
   assert.throws(() => createScreenState({ countdown: { label: "x" } }), TypeError);
   assert.throws(() => createScreenState({ buffs: "nope" }), TypeError);
   assert.throws(() => createScreenState({ buffs: [{ label: "x" }] }), TypeError);
+  assert.throws(() => createScreenState({ abilities: { missileStrike: { count: "x" } } }), TypeError);
+  assert.throws(() => createScreenState({ abilities: { airSupport: { count: 1, usable: "yes" } } }), TypeError);
 });
 
 test("timed buff labels render accurately in the HUD and yield to respawn countdown", () => {
@@ -244,6 +250,31 @@ test("timed buff labels render accurately in the HUD and yield to respawn countd
   });
   assert.equal(respawning.fields["hud-countdown"], "重生中: 00:01");
   assert.equal(respawning.danger, true);
+});
+
+test("the HUD exposes ability counts with usability reasons for all controls", () => {
+  const view = screenView({
+    screen: SCREENS.playing,
+    abilities: {
+      missileStrike: { ability: "missileStrike", count: 2, usable: false, reason: "busy" },
+      airSupport: { ability: "airSupport", count: 0, usable: false, reason: "empty" },
+    },
+  });
+  assert.equal(view.fields["hud-abilities"], "导弹打击 ×2（进行中） · 空中支援 ×0");
+  assert.deepEqual(view.abilities.missileStrike, {
+    ability: "missileStrike",
+    count: 2,
+    usable: false,
+    reason: "busy",
+  });
+  const denied = screenView({
+    screen: SCREENS.playing,
+    abilities: {
+      missileStrike: { ability: "missileStrike", count: 1, usable: false, reason: "no-target" },
+      airSupport: { ability: "airSupport", count: 1, usable: false, reason: "no-player" },
+    },
+  });
+  assert.equal(denied.fields["hud-abilities"], "导弹打击 ×1（无目标） · 空中支援 ×1（阵亡）");
 });
 
 test("the action vocabulary covers every menu control", () => {
