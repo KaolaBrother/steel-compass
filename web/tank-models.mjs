@@ -7,7 +7,7 @@ import {
   SphereGeometry,
 } from "@vrpai/sdk";
 
-export const TANK_KINDS = Object.freeze(["player", "basic", "fast", "power", "armor", "boss"]);
+export const TANK_KINDS = Object.freeze(["player", "basic", "fast", "power", "armor", "boss", "mortar", "rail", "bulwark"]);
 
 export const TANK_KIND_LABELS = Object.freeze({
   player: "PLAYER",
@@ -16,6 +16,9 @@ export const TANK_KIND_LABELS = Object.freeze({
   power: "POWER",
   armor: "ARMOR",
   boss: "BOSS",
+  mortar: "MORTAR",
+  rail: "RAIL",
+  bulwark: "BULWARK",
 });
 
 const KIND_RGB = {
@@ -25,6 +28,9 @@ const KIND_RGB = {
   power: [0.7, 0.0, 0.0],
   armor: [0.7, 0.7, 0.0],
   boss: [0.7, 0.0, 0.7],
+  mortar: [0.8, 0.5, 0.1],
+  rail: [0.2, 0.4, 0.85],
+  bulwark: [0.55, 0.55, 0.65],
 };
 
 const TRACK_RGB = [0.2, 0.2, 0.2];
@@ -58,6 +64,9 @@ const KIND_MODEL_PROFILES = {
   power: { chassis: [0.98, 1.04, 0.96], turret: [1.26, 0.95, 1.12] },
   armor: { chassis: [0.96, 1.1, 0.98], turret: [1, 1, 1] },
   boss: { chassis: [1, 1.08, 1], turret: [1.1, 1, 1.1] },
+  mortar: { chassis: [1.05, 1.02, 1.1], turret: [1.2, 1.15, 1.2] },
+  rail: { chassis: [0.9, 0.95, 1.15], turret: [0.85, 0.9, 1.3] },
+  bulwark: { chassis: [1.15, 1.12, 1.15], turret: [1.25, 0.95, 1.2] },
 };
 
 function hexOf(rgb) {
@@ -410,8 +419,8 @@ export function createTankModel(kind) {
   barrel.position.set(0, 0, BARREL_POSITION_Z);
   turret.add(turretBase, barrel);
   if (kind === "fast") addFastRearWing(model, chassisMaterial, tag);
-  if (kind === "power") addPowerMuzzle(barrel, trackMaterial, tag);
-  if (kind === "armor") addArmorPlates(model, turretMaterial, tag);
+  if (kind === "power" || kind === "mortar") addPowerMuzzle(barrel, trackMaterial, tag);
+  if (kind === "armor" || kind === "bulwark") addArmorPlates(model, turretMaterial, tag);
   if (isBoss) addBossLauncher(turret, trackMaterial, tag);
 
   const shootPoint = new Group();

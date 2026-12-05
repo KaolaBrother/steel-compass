@@ -151,6 +151,60 @@ same step into `enemy-destroyed` plus an `enemy-explosion` effect that emits
 `enemy-cleanup` after 2.0 s. `counters` gains `enemiesSpawned`,
 `enemyShotsFired` and `enemiesDestroyed`.
 
+## Specialist enemies
+
+`SPECIAL_ATTACKS` names three opt-in variants — `mortar`, `rail` and
+`bulwark` — registered in `ENEMY_VARIANTS` beside the ordinary four. They
+spawn only by explicit ID (`spawnEnemy(slice, {variant: "mortar", ...})` or a
+`createSlice({enemies: [...]})` spec): the wave variant draw stays limited to
+the four regulars plus the boss chance, so they never appear until a roster
+activates them. Each replaces the aimed-shot think with a telegraphed
+pattern; on `slice.enemies` it rides the same spawn, move, freeze, sweep and
+reap paths as any enemy.
+
+An in-flight pattern lives on the enemy as serializable state:
+`enemy.attack = { kind, stage, remaining, duration, aim, direction }` —
+`stage` is `"aim"` (the visible windup) then `"recover"` (the committed
+cooldown), `aim` holds the mortar's captured tile `{column, row, x, y}` (a
+point `{x, y}` off-stage) and `direction` the rail lane or bulwark facing
+locked at decision time. While `attack` is set the enemy stops moving,
+thinking and turning; the freeze gate suspends the clock like any enemy
+clock, and reaping a dead owner emits `special-windup-cancelled` with cause
+`"enemy-destroyed"`. Losing the player mid-windup cancels with
+`"player-inactive"`; a live target is required to start one.
+
+Only one hostile special pattern exists arena-wide at a time: a pending
+boss `missileWarning`, a flying enemy-faction missile or one `"aim"`-stage
+attack occupies the shared slot. Specialists decide in `slice.enemies` order
+at their think tick and simply do not start while the slot is taken — a
+deferred attack is never queued, so the aim it finally captures reflects the
+live state at its own start, not the moment it first wanted to fire.
+
+- `mortar` (2 HP): marks the player's current tile for 1.4 s
+  (`special-windup-started` with the captured `aim`), then the arc lands one
+  `mortar-impact` on that tile for 1 player damage — the mark never follows
+  the player, the arc clears cover, the lob can only hurt the player (never
+  walls or the eagle), and a sidestep off the marked tile dodges it. The
+  event reports `hit`, `damage`, `blocked` and `targetHealth`; a lethal lob
+  runs the same `resolvePlayerDestroyed` books as a shot death. Recover
+  2.0 s.
+- `rail` (2 HP): requires the player inside a cardinal lane (perpendicular
+  offset within `laneHalf` = the tank half-extent); it locks the nearer lane
+  and holds the guide for 1.2 s, then fires one straight ordinary shell
+  along the locked direction (`enemy-shot-fired` with `special: "rail"`) at
+  the shared shell speed — walls, boundary and cover rules apply, so
+  crossing the line or standing behind brick dodges it. A player outside
+  every lane is never acquired. Recover 2.0 s.
+- `bulwark` (3 HP): locks its facing onto the player for 1.2 s, fires a
+  normal straight shot (`special: "bulwark"`) and stays committed for 1.5 s
+  after — it only reorients outside the commitment, so a player can circle
+  it freely. Its front plate glances ordinary rounds (`tank-hit` with
+  `blocked: true`, `glanced: true`, `damage: 0`) when the shot direction
+  opposes the facing by more than `glanceDot` (-0.5); flanks and the rear
+  take normal damage, and rounds with `damage > 1` deal their marked damage
+  straight through. Blast damage (missiles, bomber blasts) rides the
+  existing `takeDamage` path and ignores the plate.
+
 ## Boss tanks
 
 `ENEMY_VARIANTS.boss` carries the `tank_generator.gd` BOSS meta — speed 2.25,
