@@ -210,6 +210,40 @@ test("invalid screens, stages and values are refused", () => {
   assert.throws(() => createScreenState({ score: Number.NaN }), TypeError);
   assert.throws(() => createScreenState({ bonus: 7 }), TypeError);
   assert.throws(() => createScreenState({ countdown: { label: "x" } }), TypeError);
+  assert.throws(() => createScreenState({ buffs: "nope" }), TypeError);
+  assert.throws(() => createScreenState({ buffs: [{ label: "x" }] }), TypeError);
+});
+
+test("timed buff labels render accurately in the HUD and yield to respawn countdown", () => {
+  const single = screenView({
+    screen: SCREENS.playing,
+    bonus: LABELS.bonusTripleFire,
+    countdown: { label: LABELS.buffTripleFire, seconds: 59.8 },
+    buffs: [{ label: LABELS.buffTripleFire, seconds: 59.8 }],
+  });
+  assert.equal(single.fields["hud-bonus"], "三连发激活！持续60秒");
+  assert.equal(single.fields["hud-countdown"], "三连发: 00:59");
+  assert.equal(single.danger, false);
+
+  const stacked = screenView({
+    screen: SCREENS.playing,
+    countdown: { label: LABELS.buffInvincibility, seconds: 8.4 },
+    buffs: [
+      { label: LABELS.buffInvincibility, seconds: 8.4 },
+      { label: LABELS.buffTripleFire, seconds: 54.2 },
+      { label: LABELS.buffFreeze, seconds: 6.1 },
+    ],
+  });
+  assert.equal(stacked.fields["hud-countdown"], "无敌保护: 00:08 · 三连发: 00:54 · 冰冻敌军: 00:06");
+  assert.equal(stacked.danger, false);
+
+  const respawning = screenView({
+    screen: SCREENS.playing,
+    countdown: { label: LABELS.respawning, seconds: 1.5 },
+    buffs: [{ label: LABELS.buffFreeze, seconds: 6.1 }],
+  });
+  assert.equal(respawning.fields["hud-countdown"], "重生中: 00:01");
+  assert.equal(respawning.danger, true);
 });
 
 test("the action vocabulary covers every menu control", () => {

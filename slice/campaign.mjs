@@ -1,6 +1,8 @@
 import { createSlice, stepSlice, WAVE } from "./game-slice.mjs";
 import {
   ACTIONS,
+  BONUS_BANNER_DURATION,
+  BONUS_HUD_MESSAGES,
   DEFAULT_TIME_SECONDS,
   LABELS,
   SCREENS,
@@ -14,6 +16,7 @@ export function createCampaign(options = {}) {
     level: 1,
     slice: null,
     maxEnemies: 0,
+    bonusBanner: null,
   };
 
   function sliceOptions() {
@@ -30,6 +33,7 @@ export function createCampaign(options = {}) {
 
   function enter(level, run) {
     campaign.level = level;
+    campaign.bonusBanner = null;
     campaign.slice = createSlice({
       stage: level,
       wave: { score: run.score, lives: run.lives },
@@ -59,7 +63,14 @@ export function createCampaign(options = {}) {
   function toMenu() {
     campaign.slice = null;
     campaign.maxEnemies = 0;
-    campaign.state = createScreenState({ ...campaign.state, screen: SCREENS.menu });
+    campaign.bonusBanner = null;
+    campaign.state = createScreenState({
+      ...campaign.state,
+      screen: SCREENS.menu,
+      bonus: null,
+      countdown: null,
+      buffs: [],
+    });
   }
 
   function show(screen) {
@@ -96,20 +107,72 @@ export function createCampaign(options = {}) {
     return campaign.state;
   }
 
+  function activeBuffs(slice) {
+    const buffs = [];
+    const player = slice.player;
+    if (player && player.active !== false) {
+      if (player.invincible > 0 && player.invincibleSource === "pickup") {
+        buffs.push({ label: LABELS.buffInvincibility, seconds: player.invincible });
+      }
+      if (player.rapidFire) {
+        let rapidTimer = Number.POSITIVE_INFINITY;
+        for (const entry of slice.activeBonuses) {
+          if (entry.type === "rapid-fire" && entry.timer > 0 && entry.timer < rapidTimer) {
+            rapidTimer = entry.timer;
+          }
+        }
+        if (Number.isFinite(rapidTimer)) {
+          buffs.push({ label: LABELS.buffTripleFire, seconds: rapidTimer });
+        }
+      }
+    }
+    let freezeTimer = 0;
+    for (const enemy of slice.enemies) {
+      if (enemy.alive && enemy.frozen && enemy.frozenTimer > freezeTimer) {
+        freezeTimer = enemy.frozenTimer;
+      }
+    }
+    if (freezeTimer > 0) {
+      buffs.push({ label: LABELS.buffFreeze, seconds: freezeTimer });
+    }
+    return buffs;
+  }
+
+  function sameBuffs(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (a[i].label !== b[i].label || a[i].seconds !== b[i].seconds) return false;
+    }
+    return true;
+  }
+
   function step(input, dt) {
     const slice = campaign.slice;
     if (campaign.state.screen !== SCREENS.playing || slice === null || slice.outcome !== null) {
       return [];
     }
     const events = stepSlice(slice, input, dt);
+    if (campaign.bonusBanner !== null) {
+      campaign.bonusBanner.timer -= dt;
+      if (campaign.bonusBanner.timer <= 0) campaign.bonusBanner = null;
+    }
     let transition = null;
     for (const event of events) {
-      if (event.type === "game-over") {
+      if (event.type === "bonus-collected") {
+        const message = BONUS_HUD_MESSAGES[event.bonusType] ?? null;
+        if (message !== null) {
+          campaign.bonusBanner = { text: message, timer: BONUS_BANNER_DURATION };
+        }
+      } else if (event.type === "player-destroyed") {
+        campaign.bonusBanner = null;
+      } else if (event.type === "game-over") {
+        campaign.bonusBanner = null;
         transition = {
           screen: SCREENS.gameOver,
           gameOverMessage: event.cause === "eagle" ? LABELS.eagleDestroyed : LABELS.tankDestroyed,
         };
       } else if (event.type === "level-complete") {
+        campaign.bonusBanner = null;
         transition = {
           screen: SCREENS.levelComplete,
           stats: {
@@ -120,7 +183,14 @@ export function createCampaign(options = {}) {
         };
       }
     }
-    const respawnTimer = slice.wave?.respawnTimer ?? null;
+    const respawnTimer = transition === null ? (slice.wave?.respawnTimer ?? null) : null;
+    const buffs = transition === null && respawnTimer === null ? activeBuffs(slice) : [];
+    const countdown = respawnTimer !== null
+      ? { label: LABELS.respawning, seconds: respawnTimer }
+      : buffs.length > 0
+        ? { label: buffs[0].label, seconds: buffs[0].seconds }
+        : null;
+    const bonus = transition === null ? (campaign.bonusBanner?.text ?? null) : null;
     const state = campaign.state;
     const patch = {
       ...state,
@@ -128,7 +198,9 @@ export function createCampaign(options = {}) {
       score: slice.score,
       lives: slice.lives,
       enemies: hudEnemies(),
-      countdown: respawnTimer === null ? null : { label: LABELS.respawning, seconds: respawnTimer },
+      bonus,
+      countdown,
+      buffs,
     };
     if (
       patch.screen !== state.screen
@@ -136,7 +208,10 @@ export function createCampaign(options = {}) {
       || patch.lives !== state.lives
       || patch.enemies !== state.enemies
       || patch.gameOverMessage !== state.gameOverMessage
+      || patch.bonus !== state.bonus
+      || patch.countdown?.label !== state.countdown?.label
       || patch.countdown?.seconds !== state.countdown?.seconds
+      || !sameBuffs(patch.buffs, state.buffs)
       || patch.stats.score !== state.stats.score
       || patch.stats.tanksDestroyed !== state.stats.tanksDestroyed
       || patch.stats.timeSeconds !== state.stats.timeSeconds
