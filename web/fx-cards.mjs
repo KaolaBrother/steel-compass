@@ -133,3 +133,61 @@ export function flatCardGeometry(width, depth) {
   geometries.set(key, geometry);
   return geometry;
 }
+
+export function uv2SphereGeometry(radius = 1, widthSegments = 16, heightSegments = 12) {
+  const wSegs = Math.max(3, Math.floor(widthSegments));
+  const hSegs = Math.max(2, Math.floor(heightSegments));
+  const key = `uv2sphere:${radius}:${wSegs}:${hSegs}`;
+  if (geometries.has(key)) return geometries.get(key);
+  const stride = wSegs + 1;
+  const vertCount = stride * (hSegs + 1);
+  const positions = new Float32Array(vertCount * 3);
+  const normals = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const uv2s = new Float32Array(vertCount * 2);
+  let p = 0;
+  let u = 0;
+  for (let iy = 0; iy <= hSegs; iy += 1) {
+    const v = iy / hSegs;
+    const theta = v * Math.PI;
+    const sinTheta = Math.sin(theta);
+    const cosTheta = Math.cos(theta);
+    for (let ix = 0; ix <= wSegs; ix += 1) {
+      const s = ix / wSegs;
+      const phi = s * Math.PI * 2;
+      const nx = -Math.cos(phi) * sinTheta;
+      const ny = cosTheta;
+      const nz = Math.sin(phi) * sinTheta;
+      positions[p] = nx * radius;
+      positions[p + 1] = ny * radius;
+      positions[p + 2] = nz * radius;
+      normals[p] = nx;
+      normals[p + 1] = ny;
+      normals[p + 2] = nz;
+      p += 3;
+      uvs[u] = s;
+      uvs[u + 1] = 1 - v;
+      u += 2;
+    }
+  }
+  const indexList = [];
+  for (let iy = 0; iy < hSegs; iy += 1) {
+    for (let ix = 0; ix < wSegs; ix += 1) {
+      const a = iy * stride + ix + 1;
+      const b = iy * stride + ix;
+      const c = (iy + 1) * stride + ix;
+      const d = (iy + 1) * stride + ix + 1;
+      if (iy !== 0) indexList.push(a, b, d);
+      if (iy !== hSegs - 1) indexList.push(b, c, d);
+    }
+  }
+  const indices = new Uint16Array(indexList);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv2", new BufferAttribute(uv2s, 2));
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  geometries.set(key, geometry);
+  return geometry;
+}

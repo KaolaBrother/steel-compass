@@ -6,13 +6,14 @@ import {
   MeshStandardMaterial,
   SphereGeometry,
 } from "@vrpai/sdk";
-import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
+import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 
+const DEFAULT_EXPLOSION_POOL_SIZE = 6;
 let sharedBomberAssets = null;
 let sharedBombAssets = null;
-let sharedFlashGeometry = null;
 let sharedCueMaterial = null;
+let nextGroundCueSeq = 0;
 
 function bomberAssets() {
   if (!sharedBomberAssets) {
@@ -41,8 +42,7 @@ function bombAssets() {
 }
 
 function flashGeometry() {
-  if (!sharedFlashGeometry) sharedFlashGeometry = new SphereGeometry(1, 16, 12);
-  return sharedFlashGeometry;
+  return uv2SphereGeometry(1, 16, 12);
 }
 
 function cueMaterial() {
@@ -59,9 +59,34 @@ function cueMaterial() {
   return sharedCueMaterial;
 }
 
-export function createGroundCue() {
+function setSubtreeVisible(node, visible) {
+  let changed = false;
+  if (node._type !== "Group" && node.visible !== visible) {
+    node.visible = visible;
+    changed = true;
+  }
+  if (node.children) {
+    for (const child of node.children) {
+      if (setSubtreeVisible(child, visible)) changed = true;
+    }
+  }
+  return changed;
+}
+
+function resolveGroundCueName(scene, id) {
+  if (id !== undefined && id !== null && String(id) !== "") {
+    return `bomber:ground-cue:${id}`;
+  }
+  const base = "bomber:ground-cue";
+  const taken = Array.isArray(scene?.children) && scene.children.some((child) => child.name === base);
+  if (!taken) return base;
+  nextGroundCueSeq += 1;
+  return `${base}:${nextGroundCueSeq}`;
+}
+
+export function createGroundCue(name = "bomber:ground-cue") {
   const mesh = new Mesh(flatRingGeometry(1, 0.55, 24), cueMaterial());
-  mesh.name = "bomber:ground-cue";
+  mesh.name = name;
   return mesh;
 }
 
@@ -195,10 +220,68 @@ export function removeSubtree(parent, node) {
 
 export function createBomberPassView(scene, options = {}) {
   const groundY = options.groundY ?? 0;
+  const viewId = options.id;
+  const explosionPoolTarget = options.explosionPoolSize ?? DEFAULT_EXPLOSION_POOL_SIZE;
   let bomberMesh = null;
+  let bomberVisible = false;
   let groundCue = null;
-  const bombMeshes = new Map();
-  const explosionVisuals = new Map();
+  let groundCueVisible = false;
+  const bombPool = [];
+  const bombSlots = new Map();
+  const explosionPool = [];
+  const explosionSlots = new Map();
+
+  function acquireBombSlot() {
+    for (const slot of bombPool) {
+      if (!slot.inUse) {
+        slot.inUse = true;
+        setSubtreeVisible(slot.mesh, true);
+        return slot;
+      }
+    }
+    const mesh = createBombMesh();
+    scene.add(mesh);
+    const slot = { mesh, inUse: true };
+    bombPool.push(slot);
+    return slot;
+  }
+
+  function releaseBombSlot(slot) {
+    slot.inUse = false;
+    setSubtreeVisible(slot.mesh, false);
+  }
+
+  function allocateExplosionSlot(initialState, visible) {
+    const visual = createExplosionVisual(initialState, { groundY });
+    if (initialState?.position) {
+      visual.root.position.set(initialState.position.x, initialState.position.y, initialState.position.z);
+    }
+    if (!visible) setSubtreeVisible(visual.root, false);
+    scene.add(visual.root);
+    const slot = { visual, inUse: visible };
+    explosionPool.push(slot);
+    return slot;
+  }
+
+  function acquireExplosionSlot(explosion) {
+    for (const slot of explosionPool) {
+      if (!slot.inUse) {
+        slot.inUse = true;
+        const visual = slot.visual;
+        visual.root.position.set(explosion.position.x, explosion.position.y, explosion.position.z);
+        visual.ring.position.y = groundY - (explosion.position.y ?? 0) + 0.03;
+        visual.scorch.position.y = visual.ring.position.y - 0.005;
+        setSubtreeVisible(visual.root, true);
+        return slot;
+      }
+    }
+    return allocateExplosionSlot(explosion, true);
+  }
+
+  function releaseExplosionSlot(slot) {
+    slot.inUse = false;
+    setSubtreeVisible(slot.visual.root, false);
+  }
 
   function sync(pass) {
     let dirty = false;
@@ -207,12 +290,22 @@ export function createBomberPassView(scene, options = {}) {
       if (!bomberMesh) {
         bomberMesh = createBomberMesh();
         scene.add(bomberMesh);
+        bomberVisible = true;
+        dirty = true;
+      } else if (!bomberVisible) {
+        setSubtreeVisible(bomberMesh, true);
+        bomberVisible = true;
         dirty = true;
       }
       if (!groundCue) {
-        groundCue = createGroundCue();
+        groundCue = createGroundCue(resolveGroundCueName(scene, viewId));
         groundCue.scale.set(1.4, 1, 1.4);
         scene.add(groundCue);
+        groundCueVisible = true;
+        dirty = true;
+      } else if (!groundCueVisible) {
+        groundCue.visible = true;
+        groundCueVisible = true;
         dirty = true;
       }
       const p = pass.bomber.position;
@@ -228,15 +321,19 @@ export function createBomberPassView(scene, options = {}) {
         groundCue.position.set(p.x, groundY + 0.03, p.z);
         dirty = true;
       }
-    } else {
-      if (bomberMesh) {
-        removeSubtree(scene, bomberMesh);
-        bomberMesh = null;
+      if (explosionPool.length < explosionPoolTarget) {
+        allocateExplosionSlot({ position: { x: 0, y: 0, z: 0 }, radius: 0.1 }, false);
         dirty = true;
       }
-      if (groundCue) {
-        scene.remove(groundCue);
-        groundCue = null;
+    } else {
+      if (bomberMesh && bomberVisible) {
+        setSubtreeVisible(bomberMesh, false);
+        bomberVisible = false;
+        dirty = true;
+      }
+      if (groundCue && groundCueVisible) {
+        groundCue.visible = false;
+        groundCueVisible = false;
         dirty = true;
       }
     }
@@ -244,13 +341,13 @@ export function createBomberPassView(scene, options = {}) {
     const activeBombIds = new Set();
     for (const bomb of pass?.bombs ?? []) {
       activeBombIds.add(bomb.id);
-      let mesh = bombMeshes.get(bomb.id);
-      if (!mesh) {
-        mesh = createBombMesh();
-        scene.add(mesh);
-        bombMeshes.set(bomb.id, mesh);
+      let slot = bombSlots.get(bomb.id);
+      if (!slot) {
+        slot = acquireBombSlot();
+        bombSlots.set(bomb.id, slot);
         dirty = true;
       }
+      const mesh = slot.mesh;
       const p = bomb.position;
       if (mesh.position.x !== p.x || mesh.position.y !== p.y || mesh.position.z !== p.z) {
         mesh.position.set(p.x, p.y, p.z);
@@ -261,10 +358,10 @@ export function createBomberPassView(scene, options = {}) {
         dirty = true;
       }
     }
-    for (const [id, mesh] of bombMeshes.entries()) {
+    for (const [id, slot] of bombSlots.entries()) {
       if (!activeBombIds.has(id)) {
-        removeSubtree(scene, mesh);
-        bombMeshes.delete(id);
+        releaseBombSlot(slot);
+        bombSlots.delete(id);
         dirty = true;
       }
     }
@@ -272,20 +369,18 @@ export function createBomberPassView(scene, options = {}) {
     const activeExplosionIds = new Set();
     for (const explosion of pass?.explosions ?? []) {
       activeExplosionIds.add(explosion.id);
-      let visual = explosionVisuals.get(explosion.id);
-      if (!visual) {
-        visual = createExplosionVisual(explosion, { groundY });
-        visual.root.position.set(explosion.position.x, explosion.position.y, explosion.position.z);
-        scene.add(visual.root);
-        explosionVisuals.set(explosion.id, visual);
+      let slot = explosionSlots.get(explosion.id);
+      if (!slot) {
+        slot = acquireExplosionSlot(explosion);
+        explosionSlots.set(explosion.id, slot);
         dirty = true;
       }
-      if (syncExplosionVisual(visual, explosion)) dirty = true;
+      if (syncExplosionVisual(slot.visual, explosion)) dirty = true;
     }
-    for (const [id, visual] of explosionVisuals.entries()) {
+    for (const [id, slot] of explosionSlots.entries()) {
       if (!activeExplosionIds.has(id)) {
-        removeSubtree(scene, visual.root);
-        explosionVisuals.delete(id);
+        releaseExplosionSlot(slot);
+        explosionSlots.delete(id);
         dirty = true;
       }
     }
@@ -295,14 +390,14 @@ export function createBomberPassView(scene, options = {}) {
 
   function counts() {
     let blastParts = 0;
-    for (const visual of explosionVisuals.values()) {
-      blastParts += 3 + visual.debris.length;
+    for (const slot of explosionSlots.values()) {
+      blastParts += 3 + slot.visual.debris.length;
     }
     return {
-      bomber: bomberMesh ? 1 : 0,
-      groundCue: groundCue ? 1 : 0,
-      bombs: bombMeshes.size,
-      explosions: explosionVisuals.size,
+      bomber: bomberVisible ? 1 : 0,
+      groundCue: groundCueVisible ? 1 : 0,
+      bombs: bombSlots.size,
+      explosions: explosionSlots.size,
       blastParts,
       lights: 0,
     };
@@ -313,23 +408,27 @@ export function createBomberPassView(scene, options = {}) {
     if (bomberMesh) {
       removeSubtree(scene, bomberMesh);
       bomberMesh = null;
+      bomberVisible = false;
       dirty = true;
     }
     if (groundCue) {
       scene.remove(groundCue);
       groundCue = null;
+      groundCueVisible = false;
       dirty = true;
     }
-    for (const mesh of bombMeshes.values()) {
-      removeSubtree(scene, mesh);
+    for (const slot of bombPool) {
+      removeSubtree(scene, slot.mesh);
       dirty = true;
     }
-    bombMeshes.clear();
-    for (const visual of explosionVisuals.values()) {
-      removeSubtree(scene, visual.root);
+    bombPool.length = 0;
+    bombSlots.clear();
+    for (const slot of explosionPool) {
+      removeSubtree(scene, slot.visual.root);
       dirty = true;
     }
-    explosionVisuals.clear();
+    explosionPool.length = 0;
+    explosionSlots.clear();
     return dirty;
   }
 
