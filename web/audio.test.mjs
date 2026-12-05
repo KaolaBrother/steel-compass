@@ -190,6 +190,21 @@ test("each event group maps to a distinct cue and repeats dedupe per batch", () 
   assert.equal(audio.snapshot().voices, 7);
 });
 
+test("a boss missile warning plays its own cue once per warning and stays mute-aware", () => {
+  const audio = makeAudio();
+  audio.unlock();
+  audio.playEvents([{ type: "missile-warning-started" }, { type: "missile-warning-started" }]);
+  assert.equal(audio.snapshot().voices, 1);
+  const built = liveContext().sources.length;
+  assert.equal(built, 2);
+  audio.setMuted(true);
+  audio.playEvents([{ type: "missile-warning-started" }]);
+  assert.equal(liveContext().sources.length, built);
+  audio.setMuted(false);
+  audio.playEvents([{ type: "missile-warning-started" }]);
+  assert.equal(audio.snapshot().recent.at(-1), "warning");
+});
+
 test("a missile wall impact uses the destroy cue", () => {
   const audio = makeAudio();
   audio.unlock();

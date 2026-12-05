@@ -209,6 +209,7 @@ export function createCampaign(options = {}) {
         ? { label: buffs[0].label, seconds: buffs[0].seconds }
         : null;
     const bonus = transition === null ? (campaign.bonusBanner?.text ?? null) : null;
+    const warning = transition === null && slice.missileWarning !== null ? LABELS.missileWarning : null;
     const state = campaign.state;
     const patch = {
       ...state,
@@ -217,6 +218,7 @@ export function createCampaign(options = {}) {
       lives: slice.lives,
       enemies: hudEnemies(),
       bonus,
+      warning,
       countdown,
       buffs,
       abilities: abilityStatuses(slice),
@@ -228,6 +230,7 @@ export function createCampaign(options = {}) {
       || patch.enemies !== state.enemies
       || patch.gameOverMessage !== state.gameOverMessage
       || patch.bonus !== state.bonus
+      || patch.warning !== state.warning
       || patch.countdown?.label !== state.countdown?.label
       || patch.countdown?.seconds !== state.countdown?.seconds
       || !sameBuffs(patch.buffs, state.buffs)

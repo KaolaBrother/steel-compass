@@ -124,6 +124,7 @@ export function createScreens(root, options = {}) {
   makeControl(hudActions, "hud-mute", LABELS.sound, { type: TOGGLE_SOUND_ACTION }, "button-mute");
   makeField(hud, "hud-bonus", "p", "hud-bonus");
   makeField(hud, "hud-countdown", "p", "hud-countdown");
+  makeField(hud, "hud-warning", "p", "hud-warning");
 
   const pause = makePanel("pause", "panel-pause");
   const pauseCard = document.createElement("div");

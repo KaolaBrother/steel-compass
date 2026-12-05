@@ -41,18 +41,27 @@ export function createInput(note = () => {}) {
     note("fire", {});
   }
   function missileStrike() {
-    strikeQueued += 1;
+    if (strikeQueued < 1) strikeQueued += 1;
     note("missile-strike", {});
   }
   function airSupport() {
-    supportQueued += 1;
+    if (supportQueued < 1) supportQueued += 1;
     note("air-support", {});
+  }
+  function flush() {
+    const before = direction();
+    held.length = 0;
+    queued = 0;
+    strikeQueued = 0;
+    supportQueued = 0;
+    if (before !== null) note("direction", { direction: null });
   }
   return {
     direction,
     press,
     release,
     override,
+    flush,
     fire,
     missileStrike,
     airSupport,
@@ -68,12 +77,14 @@ export function createInput(note = () => {}) {
     state() {
       return { held: [...held], queued, strikeQueued, supportQueued };
     },
-    async run(script) {
+    async run(script, active = () => true) {
       for (const segment of script) {
-        override(segment.direction ?? null);
-        if (segment.fire) fire();
-        if (segment.missileStrike) missileStrike();
-        if (segment.airSupport) airSupport();
+        if (active()) {
+          override(segment.direction ?? null);
+          if (segment.fire) fire();
+          if (segment.missileStrike) missileStrike();
+          if (segment.airSupport) airSupport();
+        }
         note("segment", {
           for: segment.for,
           direction: segment.direction ?? null,

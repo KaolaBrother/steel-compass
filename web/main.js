@@ -565,13 +565,17 @@ async function main() {
   const specialButtons = [...document.querySelectorAll("#special [data-action]")].map((element) => ({
     element,
     ability: SPECIAL_ABILITY[element.dataset.action],
+    name: element.getAttribute("aria-label") ?? element.textContent,
     label: element.textContent,
   }));
   function syncSpecialButtons(abilities) {
-    for (const { element, ability, label } of specialButtons) {
+    for (const { element, ability, name, label } of specialButtons) {
       const status = abilities?.[ability];
       if (!status) continue;
       element.textContent = `${label} ×${status.count}`;
+      const reason = status.usable || status.reason === "empty" ? null : status.reason.replaceAll("-", " ");
+      const accessible = `${name}, ${status.count} charge${status.count === 1 ? "" : "s"}${reason ? `, ${reason}` : ""}`;
+      if (element.getAttribute("aria-label") !== accessible) element.setAttribute("aria-label", accessible);
       if (element.disabled !== !status.usable) {
         element.disabled = !status.usable;
         if (element.disabled) element.classList.remove("pressed");
@@ -592,7 +596,7 @@ async function main() {
     rebindSlice();
     syncBgm();
     if (!isPlaying()) {
-      input.override(null);
+      input.flush();
       if (cameraFeedback.reset() && view) {
         cameraFeedback.applyToCamera(camera, view);
         app.setCamera(camera);
@@ -731,9 +735,13 @@ async function main() {
     snapshot: () => campaign.slice?.shots.map((shot) => ({ ...shot })) ?? [],
   };
   window.__vrpaiDrive = {
-    press: (d) => input.press(d),
+    press: (d) => {
+      if (isPlaying()) input.press(d);
+    },
     release: (d) => input.release(d),
-    fire: () => input.fire(),
+    fire: () => {
+      if (isPlaying()) input.fire();
+    },
     state: () => input.state(),
     snapshot: sliceSnapshot,
     run(script) {
@@ -743,7 +751,7 @@ async function main() {
           return Promise.reject(new TypeError(`unknown direction: ${segment.direction}`));
         }
       }
-      return input.run(script).then(sliceSnapshot);
+      return input.run(script, isPlaying).then(sliceSnapshot);
     },
   };
 
