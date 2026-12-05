@@ -105,9 +105,12 @@ d-pad and left stick (0.5 deadzone) to the four directions and button 0
 screens, with d-pad/stick moving the focus — the `ui_*` bindings of the
 Godot input map. Pause stays pointer-only through the `暂停` button, which
 also carries the recorded game-over restart quirk (same level, score 0,
-lives 30); `继续` on the completion screen carries score and lives into the
-next stage and exits to the menu on stage ten. The gameplay HUD binds its
-`分数`/`生命`/`剩余敌方坦克` fields to the live wave state.
+lives 30); the game-over panel adds an explicit `重试` button with the same
+restart, reachable by touch, a focused Enter/Space and gamepad confirm.
+While `wave.respawnTimer` runs the HUD shows a `重生中` countdown instead of
+the game-over panel. `继续` on the completion screen carries score and lives
+into the next stage and exits to the menu on stage ten. The gameplay HUD
+binds its `分数`/`生命`/`剩余敌方坦克` fields to the live wave state.
 
 The slice simulates the shared stage cells: walls block tank movement and
 shots by the recorded tile rules, destructible cells take damage per hit,

@@ -20,6 +20,7 @@ export const ACTIONS = Object.freeze({
   resume: "resume",
   menu: "menu",
   continue: "continue",
+  retry: "retry",
 });
 
 export const LABELS = Object.freeze({
@@ -32,6 +33,8 @@ export const LABELS = Object.freeze({
   resume: "继续游戏",
   menu: "返回主菜单",
   continue: "继续",
+  retry: "重试",
+  respawning: "重生中",
   sound: "音效",
   soundMuted: "已静音",
   paused: "游戏暂停",
@@ -175,6 +178,7 @@ export function screenView(state) {
     "gameover-title": LABELS.gameOver,
     "gameover-message": current.gameOverMessage,
     "gameover-final-score": field(LABELS.finalScore, current.score),
+    "gameover-retry": LABELS.retry,
     "gameover-menu": LABELS.menu,
     "complete-title": LABELS.levelComplete,
     "complete-score": field(LABELS.statScore, current.stats.score),

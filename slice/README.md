@@ -327,7 +327,8 @@ completion statistics.
 always enters level 1; `select-level` enters the picked stage; both reset
 score 0 / lives 30; `pause` toggles playing/paused and — on the game-over
 screen, matching the unbound Godot restart handler — restarts the same level
-fresh; `menu` clears the world back to the menu; `continue` on level-complete
+fresh; `retry` exposes that same-level fresh start as its own game-over
+action; `menu` clears the world back to the menu; `continue` on level-complete
 advances `level + 1` with the run's score and lives carried into the new
 slice, and exits to the menu on stage ten. `quit` is unhandled (a browser
 cannot quit).
@@ -336,7 +337,9 @@ cannot quit).
 `playing` (a pause freezes the world like the Godot paused tree) and folds
 the result back into the screen state: `score`, `lives` and `enemies`
 (`wave.remaining + wave.active`, the Godot `enemy_count + active_enemies`
-label) refresh each step, `game-over` picks its message from `cause`
+label) refresh each step, a pending `wave.respawnTimer` surfaces as the
+`countdown` line (`重生中` plus the remaining seconds, distinct from the
+game-over panel), `game-over` picks its message from `cause`
 (`"eagle"` / `"lives"`, lives untouched on the eagle loss) and
 `level-complete` fills the statistics — live score, `maxEnemies - remaining`
 destroyed and the static `用时: 01:45` the Godot scene never updates.

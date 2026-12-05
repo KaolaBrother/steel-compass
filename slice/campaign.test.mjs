@@ -163,6 +163,56 @@ test("the pause button on game over restarts the same level fresh", () => {
   assert.notEqual(campaign.slice, finished);
 });
 
+test("retry on game over restarts the same level fresh", () => {
+  const campaign = createCampaign();
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  campaign.slice.score = 800;
+  campaign.slice.lives = 1;
+  forcePlayerDestroyed(campaign);
+  const finished = campaign.slice;
+  assert.equal(campaign.state.screen, SCREENS.gameOver);
+  campaign.action({ type: ACTIONS.retry });
+  assert.equal(campaign.state.screen, SCREENS.playing);
+  assert.equal(campaign.state.level, 4);
+  assert.equal(campaign.state.score, 0);
+  assert.equal(campaign.state.lives, 30);
+  assert.equal(campaign.state.enemies, 20);
+  assert.equal(campaign.state.countdown, null);
+  assert.notEqual(campaign.slice, finished);
+});
+
+test("retry is ignored outside the game-over screen", () => {
+  const campaign = createCampaign();
+  campaign.action({ type: ACTIONS.selectLevel, level: 5 });
+  const slice = campaign.slice;
+  campaign.action({ type: ACTIONS.retry });
+  assert.equal(campaign.state.screen, SCREENS.playing);
+  assert.equal(campaign.slice, slice);
+  campaign.action({ type: ACTIONS.pause });
+  campaign.action({ type: ACTIONS.retry });
+  assert.equal(campaign.state.screen, SCREENS.paused);
+  assert.equal(campaign.slice, slice);
+});
+
+test("a pending respawn surfaces a countdown that clears on respawn", () => {
+  const campaign = createCampaign();
+  campaign.action({ type: ACTIONS.start });
+  forcePlayerDestroyed(campaign);
+  assert.equal(campaign.state.countdown.label, LABELS.respawning);
+  assert.ok(campaign.state.countdown.seconds > 0);
+  run(campaign, 1.0);
+  const remaining = campaign.state.countdown;
+  assert.equal(remaining.label, LABELS.respawning);
+  assert.ok(remaining.seconds > 0 && remaining.seconds < 2.0);
+  campaign.action({ type: ACTIONS.pause });
+  run(campaign, 0.5);
+  assert.equal(campaign.slice.wave.respawnTimer, remaining.seconds);
+  campaign.action({ type: ACTIONS.resume });
+  run(campaign, 2.0);
+  assert.equal(campaign.slice.player.active, true);
+  assert.equal(campaign.state.countdown, null);
+});
+
 test("level complete shows the statistics and continue carries score and lives", () => {
   const campaign = createCampaign();
   campaign.action({ type: ACTIONS.start });
