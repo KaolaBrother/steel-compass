@@ -806,7 +806,7 @@ function restorePlayer(raw) {
   };
 }
 
-function restoreWave(raw, screen, player) {
+function restoreWave(raw, screen, player, expectedLevel) {
   assertPlainObject(raw, "slice.wave");
   if (!Array.isArray(raw.spawns)) {
     fail("invalid-shape", "slice.wave.spawns must be an array");
@@ -859,6 +859,9 @@ function restoreWave(raw, screen, player) {
     encounter = ENCOUNTERS.find((entry) => entry.level === level) ?? null;
     if (encounter === null || encounter.revision !== revision) {
       fail("invalid-wave", `slice.wave.encounter ${level}@${revision} is not an authored roster`);
+    }
+    if (level !== expectedLevel) {
+      fail("invalid-wave", `slice.wave.encounter level ${level} does not belong to stage ${expectedLevel}`);
     }
   }
   const remaining = assertNonNegativeInt(raw.remaining, "slice.wave.remaining");
@@ -1088,9 +1091,12 @@ function restoreSpecialAttack(entry, path) {
     direction,
   };
   if (duel) {
-    restored.shots = attack.shots === undefined || attack.shots === null
-      ? []
-      : attack.shots.map((shot, index) => assertNonNegative(shot, `${attackPath}.shots[${index}]`));
+    if (attack.shots !== undefined) {
+      if (!Array.isArray(attack.shots)) {
+        fail("invalid-shape", `${attackPath}.shots must be an array`);
+      }
+      restored.shots = attack.shots.map((shot, index) => assertNonNegative(shot, `${attackPath}.shots[${index}]`));
+    }
     if (attack.lane !== undefined) restored.lane = assertBoolean(attack.lane, `${attackPath}.lane`);
     if (attack.phase !== undefined && attack.phase !== null) {
       restored.phase = assertNonNegativeInt(attack.phase, `${attackPath}.phase`);
@@ -1719,7 +1725,7 @@ export function hydrateCampaignSnapshot(snapshot) {
     ? false
     : assertBoolean(s.eagleWard, "slice.eagleWard");
   const player = restorePlayer(s.player);
-  const wave = restoreWave(s.wave, snapshot.screen, player);
+  const wave = restoreWave(s.wave, snapshot.screen, player, level);
   const tanks = restoreTanks(s.tanks);
   const { enemies, enemyById, waveCount } = restoreEnemies(s.enemies, player);
   if (wave.active !== waveCount) {
