@@ -55,8 +55,10 @@ procedural geometry and canvas materials:
 
 The scale and colours were extracted from the retired Godot baseline's map and wall
 generators (`6851309373bef27f97ce7b3b9e4a8c2073305904`); trees keep that generator's five-tree
-scatter, inset and 0.8-1.2 scale range, and their cells stay passable cover. The
-tree trunks and crowns of a stage are two instanced meshes. Spawn markers are
+scatter, inset and 0.8-1.2 scale range, and their cells stay passable cover. Each
+scenery kind shares its procedural geometry and material across plain meshes, and
+transparent water supplies an explicit `uv2` vertex stream so WebKit WebGPU draws
+it without hitting the 8-byte fallback stream. Spawn markers are
 flat discs at ground level and are never obstacles.
 
 The plan keeps the generator's steel metalness and roughness (0.8 / 0.2) for
