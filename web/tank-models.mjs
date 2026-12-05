@@ -33,6 +33,18 @@ const BOSS_HUE_INTERVAL = 0.05;
 const BOSS_HUE_STEP = 0.01;
 const BOSS_HUE_SATURATION = 0.8;
 const BOSS_HUE_VALUE = 0.8;
+const BOSS_DAMAGE_DARKEN = 0.55;
+const TRACK_SIDE_X = 0.8;
+const TRACK_CENTER_Y = -0.3;
+const TRACK_PAD_COUNT = 10;
+const TRACK_LOOP_RADIUS = 0.24;
+const TRACK_LOOP_HALF = 1.1;
+const TRACK_LOOP_STRAIGHT = 2 * TRACK_LOOP_HALF;
+const TRACK_LOOP_ARC = Math.PI * TRACK_LOOP_RADIUS;
+const TRACK_LOOP_LENGTH = 2 * TRACK_LOOP_STRAIGHT + 2 * TRACK_LOOP_ARC;
+const BARREL_POSITION_Z = -0.8;
+const RECOIL_TIME = 0.18;
+const RECOIL_DEPTH = 0.28;
 
 function hexOf(rgb) {
   return (
@@ -72,6 +84,7 @@ const SMOKE_DEFS = {
 const TANK_GEOMETRIES = {
   chassis: null,
   track: null,
+  trackPad: null,
   turretBase: null,
   barrel: null,
   smoke: new Map(),
@@ -92,9 +105,41 @@ function tankTurretBaseGeometry() {
   return TANK_GEOMETRIES.turretBase;
 }
 
+function tankTrackPadGeometry() {
+  if (!TANK_GEOMETRIES.trackPad) TANK_GEOMETRIES.trackPad = new BoxGeometry(0.46, 0.08, 0.34);
+  return TANK_GEOMETRIES.trackPad;
+}
+
 function tankBarrelGeometry() {
   if (!TANK_GEOMETRIES.barrel) TANK_GEOMETRIES.barrel = new CylinderGeometry(0.2, 0.2, 1.5, 8);
   return TANK_GEOMETRIES.barrel;
+}
+
+function trackLoopPoint(travel) {
+  let s = ((travel % TRACK_LOOP_LENGTH) + TRACK_LOOP_LENGTH) % TRACK_LOOP_LENGTH;
+  if (s < TRACK_LOOP_STRAIGHT) {
+    return { y: -TRACK_LOOP_RADIUS, z: -TRACK_LOOP_HALF + s, rot: 0 };
+  }
+  s -= TRACK_LOOP_STRAIGHT;
+  if (s < TRACK_LOOP_ARC) {
+    const a = s / TRACK_LOOP_RADIUS;
+    return {
+      y: -TRACK_LOOP_RADIUS * Math.cos(a),
+      z: TRACK_LOOP_HALF + TRACK_LOOP_RADIUS * Math.sin(a),
+      rot: -a,
+    };
+  }
+  s -= TRACK_LOOP_ARC;
+  if (s < TRACK_LOOP_STRAIGHT) {
+    return { y: TRACK_LOOP_RADIUS, z: TRACK_LOOP_HALF - s, rot: Math.PI };
+  }
+  s -= TRACK_LOOP_STRAIGHT;
+  const a = s / TRACK_LOOP_RADIUS;
+  return {
+    y: TRACK_LOOP_RADIUS * Math.cos(a),
+    z: -TRACK_LOOP_HALF - TRACK_LOOP_RADIUS * Math.sin(a),
+    rot: Math.PI - a,
+  };
 }
 
 function smokePuffGeometry(size) {
@@ -198,11 +243,31 @@ export function createTankModel(kind) {
   const trackGeometry = tankTrackGeometry();
   const leftTrack = new Mesh(trackGeometry, trackMaterial);
   leftTrack.name = `LeftTrack_${tag}`;
-  leftTrack.position.set(-0.8, -0.3, 0);
+  leftTrack.position.set(-TRACK_SIDE_X, TRACK_CENTER_Y, 0);
   const rightTrack = new Mesh(trackGeometry, trackMaterial);
   rightTrack.name = `RightTrack_${tag}`;
-  rightTrack.position.set(0.8, -0.3, 0);
+  rightTrack.position.set(TRACK_SIDE_X, TRACK_CENTER_Y, 0);
   model.add(leftTrack, rightTrack);
+
+  const trackPadGeometry = tankTrackPadGeometry();
+  const trackPads = [];
+  for (const side of [-TRACK_SIDE_X, TRACK_SIDE_X]) {
+    for (let i = 0; i < TRACK_PAD_COUNT; i += 1) {
+      const pad = new Mesh(trackPadGeometry, trackMaterial);
+      pad.name = `TrackPad_${tag}_${side < 0 ? "L" : "R"}_${i}`;
+      model.add(pad);
+      trackPads.push({ mesh: pad, side, phase: i / TRACK_PAD_COUNT });
+    }
+  }
+  let trackTravel = 0;
+  function layoutTrackPads() {
+    for (const pad of trackPads) {
+      const point = trackLoopPoint(trackTravel + pad.phase * TRACK_LOOP_LENGTH);
+      pad.mesh.position.set(pad.side, TRACK_CENTER_Y + point.y, point.z);
+      pad.mesh.rotation.x = point.rot;
+    }
+  }
+  layoutTrackPads();
 
   const turret = new Group();
   turret.name = `Turret_${tag}`;
@@ -214,7 +279,7 @@ export function createTankModel(kind) {
   const barrel = new Mesh(tankBarrelGeometry(), turretMaterial);
   barrel.name = `Barrel_${tag}`;
   barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0, -0.8);
+  barrel.position.set(0, 0, BARREL_POSITION_Z);
   turret.add(turretBase, barrel);
 
   const shootPoint = new Group();
@@ -235,6 +300,8 @@ export function createTankModel(kind) {
   let hueOffset = 0;
   let hueClock = 0;
   let cycling = isBoss;
+  let damageRatio = 0;
+  let recoilClock = 0;
   let lastChassisColor = chassisMaterial.color;
   let lastTurretColor = turretMaterial.color;
   let lastTrackColor = trackMaterial.color;
@@ -295,9 +362,10 @@ export function createTankModel(kind) {
 
   function applyBossHue(offset) {
     const rgb = hsv(offset, BOSS_HUE_SATURATION, BOSS_HUE_VALUE);
-    const hex = hexOf(rgb);
+    const tinted = damageRatio > 0 ? darkened(rgb, damageRatio * BOSS_DAMAGE_DARKEN) : rgb;
+    const hex = hexOf(tinted);
     let changed = setColors(hex, hex, hex);
-    const emission = hexOf(lightened(rgb, 0.5));
+    const emission = hexOf(lightened(tinted, 0.5));
     if (lastEmissive !== emission) {
       chassisMaterial.emissive = emission;
       turretMaterial.emissive = emission;
@@ -317,6 +385,14 @@ export function createTankModel(kind) {
       return setSmoke(null);
     }
     const ratio = Math.max(0, Math.min(1, 1 - health / Math.max(1, maxHealth)));
+    if (isBoss) {
+      damageRatio = ratio;
+      const colorChanged = cycling
+        ? applyBossHue(hueOffset)
+        : ratio > 0 ? applyDamageColors(ratio) : applyBaseColors();
+      const smokeChanged = ratio <= 0 ? setSmoke(null) : ratio > 0.5 ? setSmoke("damaged") : false;
+      return colorChanged || smokeChanged;
+    }
     if (ratio <= 0) {
       const colorChanged = applyBaseColors();
       const smokeChanged = setSmoke(null);
@@ -325,6 +401,18 @@ export function createTankModel(kind) {
     const colorChanged = applyDamageColors(ratio);
     const smokeChanged = ratio > 0.5 ? setSmoke("damaged") : false;
     return colorChanged || smokeChanged;
+  }
+
+  function advance(distance) {
+    if (!Number.isFinite(distance) || distance === 0) return false;
+    trackTravel += distance;
+    layoutTrackPads();
+    return true;
+  }
+
+  function recoil() {
+    recoilClock = RECOIL_TIME;
+    return true;
   }
 
   function setBossHueOffset(offset) {
@@ -342,6 +430,12 @@ export function createTankModel(kind) {
     let changed = false;
     if (smoke) {
       updateSmoke(smoke, dt);
+      changed = true;
+    }
+    if (recoilClock > 0) {
+      recoilClock = Math.max(0, recoilClock - dt);
+      const t = 1 - recoilClock / RECOIL_TIME;
+      barrel.position.z = BARREL_POSITION_Z + RECOIL_DEPTH * Math.sin(Math.PI * t);
       changed = true;
     }
     if (!isBoss || !cycling) return changed;
@@ -369,6 +463,8 @@ export function createTankModel(kind) {
     setDamage,
     setBossHueOffset,
     setCycling,
+    advance,
+    recoil,
     update,
     hasSmoke: () => smoke !== null,
     isCycling: () => cycling,
