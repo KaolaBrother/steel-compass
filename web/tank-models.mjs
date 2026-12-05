@@ -46,6 +46,15 @@ const BARREL_POSITION_Z = -0.8;
 const RECOIL_TIME = 0.18;
 const RECOIL_DEPTH = 0.28;
 
+const KIND_MODEL_PROFILES = {
+  player: { chassis: [1, 1, 1], turret: [1, 1, 1] },
+  basic: { chassis: [1, 1, 1], turret: [1, 1, 1] },
+  fast: { chassis: [0.78, 0.72, 1], turret: [0.68, 0.75, 0.68] },
+  power: { chassis: [0.98, 1.04, 0.96], turret: [1.26, 0.95, 1.12] },
+  armor: { chassis: [0.96, 1.1, 0.98], turret: [1, 1, 1] },
+  boss: { chassis: [1, 1.08, 1], turret: [1.1, 1, 1.1] },
+};
+
 function hexOf(rgb) {
   return (
     (Math.round(Math.max(0, Math.min(1, rgb[0])) * 255) << 16)
@@ -87,6 +96,13 @@ const TANK_GEOMETRIES = {
   trackPad: null,
   turretBase: null,
   barrel: null,
+  fastRearWing: null,
+  powerMuzzle: null,
+  armorSkirt: null,
+  armorFrontPlate: null,
+  armorTurret: null,
+  bossLauncherRack: null,
+  bossLauncherTube: null,
   smoke: new Map(),
 };
 
@@ -113,6 +129,82 @@ function tankTrackPadGeometry() {
 function tankBarrelGeometry() {
   if (!TANK_GEOMETRIES.barrel) TANK_GEOMETRIES.barrel = new CylinderGeometry(0.2, 0.2, 1.5, 8);
   return TANK_GEOMETRIES.barrel;
+}
+
+function tankFastRearWingGeometry() {
+  if (!TANK_GEOMETRIES.fastRearWing) TANK_GEOMETRIES.fastRearWing = new BoxGeometry(1.9, 0.16, 0.32);
+  return TANK_GEOMETRIES.fastRearWing;
+}
+
+function tankPowerMuzzleGeometry() {
+  if (!TANK_GEOMETRIES.powerMuzzle) TANK_GEOMETRIES.powerMuzzle = new CylinderGeometry(0.42, 0.42, 0.5, 8);
+  return TANK_GEOMETRIES.powerMuzzle;
+}
+
+function tankArmorSkirtGeometry() {
+  if (!TANK_GEOMETRIES.armorSkirt) TANK_GEOMETRIES.armorSkirt = new BoxGeometry(0.3, 0.5, 1.9);
+  return TANK_GEOMETRIES.armorSkirt;
+}
+
+function tankArmorFrontPlateGeometry() {
+  if (!TANK_GEOMETRIES.armorFrontPlate) TANK_GEOMETRIES.armorFrontPlate = new BoxGeometry(1.55, 0.42, 0.22);
+  return TANK_GEOMETRIES.armorFrontPlate;
+}
+
+function tankArmorTurretGeometry() {
+  if (!TANK_GEOMETRIES.armorTurret) TANK_GEOMETRIES.armorTurret = new BoxGeometry(1.35, 0.45, 1.1);
+  return TANK_GEOMETRIES.armorTurret;
+}
+
+function tankBossLauncherRackGeometry() {
+  if (!TANK_GEOMETRIES.bossLauncherRack) TANK_GEOMETRIES.bossLauncherRack = new BoxGeometry(0.86, 0.22, 0.58);
+  return TANK_GEOMETRIES.bossLauncherRack;
+}
+
+function tankBossLauncherTubeGeometry() {
+  if (!TANK_GEOMETRIES.bossLauncherTube) TANK_GEOMETRIES.bossLauncherTube = new CylinderGeometry(0.16, 0.16, 0.92, 8);
+  return TANK_GEOMETRIES.bossLauncherTube;
+}
+
+function addFastRearWing(model, material, tag) {
+  const wing = new Mesh(tankFastRearWingGeometry(), material);
+  wing.name = `FastRearWing_${tag}`;
+  wing.position.set(0, 0.3, 1.0);
+  model.add(wing);
+}
+
+function addPowerMuzzle(barrel, material, tag) {
+  const muzzle = new Mesh(tankPowerMuzzleGeometry(), material);
+  muzzle.name = `PowerMuzzle_${tag}`;
+  muzzle.position.set(0, -0.58, 0);
+  barrel.add(muzzle);
+}
+
+function addArmorPlates(model, material, tag) {
+  for (const side of [-0.84, 0.84]) {
+    const skirt = new Mesh(tankArmorSkirtGeometry(), material);
+    skirt.name = `ArmorSkirt_${tag}_${side < 0 ? "L" : "R"}`;
+    skirt.position.set(side, -0.15, 0);
+    model.add(skirt);
+  }
+  const front = new Mesh(tankArmorFrontPlateGeometry(), material);
+  front.name = `ArmorFrontPlate_${tag}`;
+  front.position.set(0, 0, -1.02);
+  model.add(front);
+}
+
+function addBossLauncher(turret, material, tag) {
+  const rack = new Mesh(tankBossLauncherRackGeometry(), material);
+  rack.name = `BossLauncherRack_${tag}`;
+  rack.position.set(0, 0.34, 0.28);
+  turret.add(rack);
+  for (const side of [-0.22, 0.22]) {
+    const tube = new Mesh(tankBossLauncherTubeGeometry(), material);
+    tube.name = `BossLauncherTube_${tag}_${side < 0 ? "L" : "R"}`;
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(side, 0.52, 0.05);
+    turret.add(tube);
+  }
 }
 
 function trackLoopPoint(travel) {
@@ -203,6 +295,7 @@ export function createTankModel(kind) {
     throw new Error(`unknown tank kind: ${kind}`);
   }
   const baseRgb = KIND_RGB[kind];
+  const profile = KIND_MODEL_PROFILES[kind];
   const isBoss = kind === "boss";
   const tag = ++tankSeq;
 
@@ -238,6 +331,7 @@ export function createTankModel(kind) {
 
   const chassis = new Mesh(tankChassisGeometry(), chassisMaterial);
   chassis.name = `Chassis_${tag}`;
+  chassis.scale.set(profile.chassis[0], profile.chassis[1], profile.chassis[2]);
   model.add(chassis);
 
   const trackGeometry = tankTrackGeometry();
@@ -274,13 +368,18 @@ export function createTankModel(kind) {
   turret.position.set(0, 0.6, 0);
   model.add(turret);
 
-  const turretBase = new Mesh(tankTurretBaseGeometry(), turretMaterial);
+  const turretBase = new Mesh(kind === "armor" ? tankArmorTurretGeometry() : tankTurretBaseGeometry(), turretMaterial);
   turretBase.name = `TurretBase_${tag}`;
+  turretBase.scale.set(profile.turret[0], profile.turret[1], profile.turret[2]);
   const barrel = new Mesh(tankBarrelGeometry(), turretMaterial);
   barrel.name = `Barrel_${tag}`;
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0, BARREL_POSITION_Z);
   turret.add(turretBase, barrel);
+  if (kind === "fast") addFastRearWing(model, chassisMaterial, tag);
+  if (kind === "power") addPowerMuzzle(barrel, trackMaterial, tag);
+  if (kind === "armor") addArmorPlates(model, turretMaterial, tag);
+  if (isBoss) addBossLauncher(turret, trackMaterial, tag);
 
   const shootPoint = new Group();
   shootPoint.name = `ShootPoint_${tag}`;
