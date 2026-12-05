@@ -134,6 +134,20 @@ function groundTexture() {
     g.lineTo(512, offset);
     g.stroke();
   }
+  const pxPerUnit = 512 / SCENERY.ground.width;
+  const rimMargin = ((SCENERY.ground.width - SCENERY.boundary.span) / 2) * pxPerUnit;
+  const wallMargin = ((SCENERY.ground.width - SCENERY.boundary.span - SCENERY.boundary.offset * 2) / 2) * pxPerUnit;
+  const apronCenter = (rimMargin + wallMargin) / 2;
+  g.strokeStyle = "rgba(0,0,0,0.22)";
+  g.lineWidth = rimMargin - wallMargin;
+  g.strokeRect(apronCenter, apronCenter, 512 - apronCenter * 2, 512 - apronCenter * 2);
+  g.strokeStyle = "rgba(0,0,0,0.5)";
+  g.lineWidth = 2.5;
+  g.strokeRect(rimMargin, rimMargin, 512 - rimMargin * 2, 512 - rimMargin * 2);
+  g.strokeStyle = "rgba(255,255,255,0.1)";
+  g.lineWidth = 1.4;
+  const bevelMargin = rimMargin - 2.6;
+  g.strokeRect(bevelMargin, bevelMargin, 512 - bevelMargin * 2, 512 - bevelMargin * 2);
   const texture = new CanvasTexture(canvas);
   textures.set("ground", texture);
   return texture;
@@ -198,6 +212,45 @@ function waterMaterial() {
     metalness: SCENERY.waterMetallic,
     roughness: SCENERY.waterRoughness,
   }));
+}
+
+function glintMaterial() {
+  return material("water:glint", () => new MeshStandardMaterial({
+    color: colorValue(SCENERY.glint.color),
+    emissive: colorValue(SCENERY.glint.color),
+    emissiveIntensity: 0.7,
+    transparent: true,
+    opacity: SCENERY.glint.opacity,
+    roughness: 0.2,
+    metalness: 0.2,
+  }));
+}
+
+function waterClusters(waterTiles) {
+  const byCell = new Map(waterTiles.map((tile) => [`${tile.column},${tile.row}`, tile]));
+  const visited = new Set();
+  const clusters = [];
+  for (const tile of waterTiles) {
+    const key = `${tile.column},${tile.row}`;
+    if (visited.has(key)) continue;
+    const cluster = [];
+    const queue = [tile];
+    visited.add(key);
+    while (queue.length > 0) {
+      const next = queue.pop();
+      cluster.push(next);
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const neighborKey = `${next.column + dc},${next.row + dr}`;
+        const neighbor = byCell.get(neighborKey);
+        if (neighbor && !visited.has(neighborKey)) {
+          visited.add(neighborKey);
+          queue.push(neighbor);
+        }
+      }
+    }
+    clusters.push(cluster);
+  }
+  return clusters;
 }
 
 function plainMaterial(name, color, options = {}) {
@@ -348,6 +401,7 @@ export function buildStageScene(stage, grid, app) {
   const plan = planStage(stage, grid);
   const shell = getShell(app, plan);
   const stageObjects = [];
+  let glintTime = 0;
   const cells = new Map();
   const add = (object) => {
     app.scene.add(object);
@@ -447,6 +501,38 @@ export function buildStageScene(stage, grid, app) {
     }
   }
 
+  const glints = [];
+  const half = SCENERY.footprint / 2;
+  for (const [index, cluster] of waterClusters(waterTiles).entries()) {
+    let minX = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let minZ = Number.POSITIVE_INFINITY;
+    let maxZ = Number.NEGATIVE_INFINITY;
+    for (const tile of cluster) {
+      minX = Math.min(minX, tile.x - half);
+      maxX = Math.max(maxX, tile.x + half);
+      minZ = Math.min(minZ, tile.z - half);
+      maxZ = Math.max(maxZ, tile.z + half);
+    }
+    const sweepX = maxX - minX >= maxZ - minZ;
+    const crossLength = sweepX ? maxZ - minZ : maxX - minX;
+    const geometry = sweepX
+      ? uv2BoxGeometry(SCENERY.glint.width, SCENERY.glint.height, crossLength)
+      : uv2BoxGeometry(crossLength, SCENERY.glint.height, SCENERY.glint.width);
+    const mesh = new Mesh(geometry, glintMaterial());
+    mesh.name = `water:glint:${index}`;
+    mesh.position.set((minX + maxX) / 2, SCENERY.glint.lift, (minZ + maxZ) / 2);
+    const edge = SCENERY.glint.width / 2 + SCENERY.glint.edge;
+    glints.push({
+      mesh,
+      axis: sweepX ? "x" : "z",
+      from: (sweepX ? minX : minZ) + edge,
+      to: (sweepX ? maxX : maxZ) - edge,
+      phase: index * 1.7,
+    });
+    add(mesh);
+  }
+
   if (treePlates.length > 0) {
     const sample = treePlates[0].part;
     for (const mesh of sharedMeshes(
@@ -518,6 +604,17 @@ export function buildStageScene(stage, grid, app) {
     plan,
     objects,
     cells,
+    update(dt) {
+      if (glints.length === 0) return false;
+      glintTime += dt;
+      for (const glint of glints) {
+        const u = 0.5 - 0.5 * Math.cos(glintTime * SCENERY.glint.speed + glint.phase);
+        const p = glint.from + (glint.to - glint.from) * u;
+        if (glint.axis === "x") glint.mesh.position.x = p;
+        else glint.mesh.position.z = p;
+      }
+      return true;
+    },
     remove(object) {
       const stageIndex = stageObjects.indexOf(object);
       if (stageIndex >= 0) stageObjects.splice(stageIndex, 1);
