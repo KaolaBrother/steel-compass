@@ -503,3 +503,59 @@ test("the HUD warning follows the windup through pause, resume and cancel", () =
   assert.equal(campaign.state.warning, null);
   assert.equal(screenView(campaign.state).fields["hud-warning"], "");
 });
+
+test("the boss HUD tracks phase change cue, freeze hold, restore rebind and lethal hit", () => {
+  const campaign = createCampaign({ enemySeed: 1 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+
+  const boss = spawnEnemy(campaign.slice, {
+    variant: "boss",
+    encounter: "guard",
+    x: 0,
+    y: -8,
+    direction: "down",
+  });
+  campaign.sync();
+  assert.equal(campaign.state.boss.name, "Bridge Guard");
+  assert.equal(campaign.state.boss.health, 6);
+  assert.equal(campaign.state.boss.maxHealth, 6);
+  assert.equal(campaign.state.boss.phase, 0);
+  assert.deepEqual(campaign.state.boss.thresholds, [3]);
+  assert.equal(campaign.state.boss.phaseCue, null);
+
+  boss.health = 3;
+  boss.attack = null;
+  run(campaign, DT);
+  assert.ok(campaign.state.boss.phaseCue !== null);
+  assert.equal(campaign.state.boss.phaseCue.nextPhase, 1);
+  assert.equal(campaign.state.boss.phaseCue.duration, 1.0);
+  assert.equal(screenView(campaign.state).fields["hud-boss-cue"], "PHASE 2");
+
+  const cueAtFreeze = campaign.state.boss.phaseCue.remaining;
+  boss.frozen = true;
+  boss.frozenTimer = 4;
+  run(campaign, 0.3);
+  assert.equal(campaign.state.boss.phaseCue.remaining, cueAtFreeze);
+
+  const snapshot = campaign.capture();
+  const restored = createCampaign({ enemySeed: 1 });
+  restored.restore(snapshot);
+  assert.equal(restored.state.boss.name, "Bridge Guard");
+  assert.equal(restored.state.boss.health, 3);
+  assert.equal(restored.state.boss.phaseCue.nextPhase, 1);
+  assert.equal(restored.state.boss.phaseCue.remaining, cueAtFreeze);
+
+  boss.frozen = false;
+  boss.frozenTimer = 0;
+  run(campaign, 1.1);
+  assert.equal(campaign.state.boss.phase, 1);
+  assert.equal(campaign.state.boss.phaseCue, null);
+  assert.equal(screenView(campaign.state).fields["hud-boss-phase"], "P2/2");
+
+  boss.takeDamage(boss.health);
+  run(campaign, DT);
+  assert.equal(campaign.state.boss, null);
+  assert.equal(screenView(campaign.state).fields["hud-boss-name"], "");
+});

@@ -10,6 +10,14 @@ import {
 export const TANK_CLASSIC_KINDS = Object.freeze(["basic", "fast", "power", "armor"]);
 export const TANK_SPECIALIST_KINDS = Object.freeze(["mortar", "rail", "bulwark"]);
 export const TANK_STAGE_BOSS_KINDS = Object.freeze(["guard", "marshal", "crown"]);
+const STAGE_BOSS_KIND_SET = new Set(TANK_STAGE_BOSS_KINDS);
+
+export function tankModelKindForEnemy(enemy) {
+  if (enemy?.variant === "boss" && STAGE_BOSS_KIND_SET.has(enemy.encounter)) {
+    return enemy.encounter;
+  }
+  return enemy?.variant ?? "basic";
+}
 export const TANK_FAMILY_KINDS = Object.freeze([
   ...TANK_CLASSIC_KINDS,
   ...TANK_SPECIALIST_KINDS,

@@ -127,6 +127,47 @@ export function createScreens(root, options = {}) {
   makeField(hud, "hud-bonus", "p", "hud-bonus");
   makeField(hud, "hud-countdown", "p", "hud-countdown");
   makeField(hud, "hud-warning", "p", "hud-warning");
+  const bossHud = document.createElement("div");
+  bossHud.className = "hud-boss";
+  bossHud.dataset.bossHud = "true";
+  bossHud.hidden = true;
+  hud.append(bossHud);
+  const bossHeader = document.createElement("div");
+  bossHeader.className = "hud-boss-header";
+  bossHud.append(bossHeader);
+  makeField(bossHeader, "hud-boss-name", "span", "hud-boss-name");
+  const bossMeta = document.createElement("div");
+  bossMeta.className = "hud-boss-meta";
+  bossHeader.append(bossMeta);
+  makeField(bossMeta, "hud-boss-phase", "span", "hud-boss-phase");
+  makeField(bossMeta, "hud-boss-hp", "span", "hud-boss-hp");
+  const bossTrack = document.createElement("div");
+  bossTrack.className = "hud-boss-track";
+  bossTrack.dataset.bossTrack = "true";
+  bossHud.append(bossTrack);
+  const bossFill = document.createElement("div");
+  bossFill.className = "hud-boss-fill";
+  bossFill.dataset.bossFill = "true";
+  bossTrack.append(bossFill);
+  const bossMarks = document.createElement("div");
+  bossMarks.className = "hud-boss-marks";
+  bossMarks.dataset.bossMarks = "true";
+  bossTrack.append(bossMarks);
+  const bossCueWrap = document.createElement("div");
+  bossCueWrap.className = "hud-boss-cue-wrap";
+  bossCueWrap.dataset.bossCueWrap = "true";
+  bossCueWrap.hidden = true;
+  bossHud.append(bossCueWrap);
+  makeField(bossCueWrap, "hud-boss-cue", "span", "hud-boss-cue");
+  const bossCueTrack = document.createElement("div");
+  bossCueTrack.className = "hud-boss-cue-track";
+  bossCueWrap.append(bossCueTrack);
+  const bossCueBar = document.createElement("div");
+  bossCueBar.className = "hud-boss-cue-bar";
+  bossCueBar.dataset.bossCueBar = "true";
+  bossCueTrack.append(bossCueBar);
+  let lastBossMarksKey = "";
+  let bossMarkNodes = [];
 
   const pause = makePanel("pause", "panel-pause");
   const pauseCard = document.createElement("div");
@@ -203,6 +244,47 @@ export function createScreens(root, options = {}) {
       panels.get(key).hidden = !view.panels[key];
     }
     hudBar.classList.toggle("hud-danger", view.danger === true);
+    const boss = view.boss;
+    const hideBoss = boss === null;
+    if (bossHud.hidden !== hideBoss) {
+      bossHud.hidden = hideBoss;
+    }
+    if (boss !== null) {
+      bossHud.dataset.encounter = boss.encounter;
+      bossHud.dataset.phase = String(boss.phase + 1);
+      bossHud.dataset.phaseCue = boss.phaseCue ? "active" : "idle";
+      bossHud.classList.toggle("hud-boss-cue-active", boss.phaseCue !== null);
+      bossFill.style.width = `${(boss.ratio * 100).toFixed(2)}%`;
+      const marksKey = `${boss.encounter}:${boss.maxHealth}:${boss.thresholds.join(",")}`;
+      if (marksKey !== lastBossMarksKey) {
+        bossMarks.textContent = "";
+        bossMarkNodes = boss.marks.map((mark) => {
+          const node = document.createElement("span");
+          node.className = "hud-boss-mark";
+          node.dataset.bossMark = String(mark.phase);
+          node.dataset.threshold = String(mark.threshold);
+          node.style.left = `${(mark.ratio * 100).toFixed(2)}%`;
+          bossMarks.append(node);
+          return node;
+        });
+        lastBossMarksKey = marksKey;
+      }
+      for (let i = 0; i < bossMarkNodes.length; i += 1) {
+        const crossed = boss.marks[i].crossed;
+        bossMarkNodes[i].dataset.crossed = crossed ? "true" : "false";
+        bossMarkNodes[i].classList.toggle("is-crossed", crossed);
+      }
+      const hideCue = boss.phaseCue === null;
+      if (bossCueWrap.hidden !== hideCue) {
+        bossCueWrap.hidden = hideCue;
+      }
+      if (boss.phaseCue !== null) {
+        bossCueBar.style.width = `${((1 - boss.phaseCue.progress) * 100).toFixed(2)}%`;
+      }
+    } else {
+      bossHud.classList.remove("hud-boss-cue-active");
+      bossCueWrap.hidden = true;
+    }
     for (const [id, text] of Object.entries(view.fields)) {
       const element = fields.get(id);
       if (!element) {
@@ -243,6 +325,13 @@ export function createScreens(root, options = {}) {
       ...state,
       stats: { ...state.stats },
       buffs: state.buffs.map((entry) => ({ ...entry })),
+      boss: state.boss
+        ? {
+            ...state.boss,
+            thresholds: [...state.boss.thresholds],
+            phaseCue: state.boss.phaseCue ? { ...state.boss.phaseCue } : null,
+          }
+        : null,
       abilities: {
         missileStrike: { ...state.abilities.missileStrike },
         airSupport: { ...state.abilities.airSupport },
@@ -263,6 +352,7 @@ export function createScreens(root, options = {}) {
       screen: view.screen,
       panels: PANEL_KEYS.filter((key) => !panels.get(key).hidden),
       fields: visibleFields,
+      boss: view.boss,
       controls: visibleControls().map((element) => ({
         id: element.dataset.control,
         label: element.textContent,
