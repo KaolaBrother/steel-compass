@@ -80,7 +80,7 @@ test("the menu shows the title and its three controls only", () => {
     failure: false,
   });
   assert.equal(view.fields.title, "3D坦克大战");
-  assert.equal(view.fields["menu-start"], "开始游戏");
+  assert.equal(view.fields["menu-start"], "开始新游戏");
   assert.equal(view.fields["menu-level-select"], "选择关卡");
   assert.equal(view.fields["menu-quit"], "退出游戏");
 });
@@ -310,6 +310,7 @@ test("the action vocabulary covers every menu control", () => {
   assert.deepEqual(Object.values(ACTIONS).sort(), [
     "back",
     "continue",
+    "continue-saved",
     "level-select",
     "menu",
     "pause",

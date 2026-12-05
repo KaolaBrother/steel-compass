@@ -314,11 +314,13 @@ function treeInstances(tiles) {
       const scale = { x: tree.scale.x, y: tree.scale.y, z: tree.scale.z };
       trunks.push({
         name: `trees:trunk:${tile.column}:${tile.row}:${index}`,
+        cellKey: `${tile.column},${tile.row}`,
         position: { x: tree.x, y: tree.trunk.y, z: tree.z },
         scale,
       });
       crowns.push({
         name: `trees:crown:${tile.column}:${tile.row}:${index}`,
+        cellKey: `${tile.column},${tile.row}`,
         position: { x: tree.x, y: tree.crown.y, z: tree.z },
         scale,
       });
@@ -440,9 +442,11 @@ export function buildStageScene(stage, grid, app) {
     }
     if (tile.kind === "trees") {
       treeTiles.push(tile);
+      cells.set(`${tile.column},${tile.row}`, { tile, objects: [] });
       for (const [index, part] of tile.parts.entries()) {
         treePlates.push({
           name: `trees:plate:${tile.column}:${tile.row}:${index}`,
+          cellKey: `${tile.column},${tile.row}`,
           position: { x: tile.x + part.x, y: part.y, z: tile.z + part.z },
           scale: UNIT_SCALE,
           part,
@@ -551,36 +555,42 @@ export function buildStageScene(stage, grid, app) {
 
   if (treePlates.length > 0) {
     const sample = treePlates[0].part;
-    for (const mesh of sharedMeshes(
+    const meshes = sharedMeshes(
       "trees:plate",
       treePlates,
       partGeometry(sample),
       () => plainMaterial(`part:${colorHex(sample.color)}`, sample.color, { roughness: sample.roughness ?? 0.85 }),
       { castShadow: false, receiveShadow: true },
-    )) {
+    );
+    for (const [index, mesh] of meshes.entries()) {
       add(mesh);
+      cells.get(treePlates[index].cellKey)?.objects.push(mesh);
     }
   }
 
   if (treeTiles.length > 0) {
     const { trunks, crowns } = treeInstances(treeTiles);
-    for (const mesh of sharedMeshes(
+    const trunkMeshes = sharedMeshes(
       "trees:trunk",
       trunks,
       cylinderGeometry(SCENERY.tree.trunkRadius, SCENERY.tree.trunkRadius, SCENERY.tree.trunkHeight),
       () => plainMaterial("tree:trunk", SCENERY.colors.trunk, { roughness: 0.95 }),
       { castShadow: false, receiveShadow: false },
-    )) {
+    );
+    for (const [index, mesh] of trunkMeshes.entries()) {
       add(mesh);
+      cells.get(trunks[index].cellKey)?.objects.push(mesh);
     }
-    for (const mesh of sharedMeshes(
+    const crownMeshes = sharedMeshes(
       "trees:crown",
       crowns,
       sphereGeometry(SCENERY.tree.crownRadius),
       () => plainMaterial("tree:crown", SCENERY.colors.trees, { roughness: 0.8 }),
       { castShadow: false, receiveShadow: false },
-    )) {
+    );
+    for (const [index, mesh] of crownMeshes.entries()) {
       add(mesh);
+      cells.get(crowns[index].cellKey)?.objects.push(mesh);
     }
   }
 

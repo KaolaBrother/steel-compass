@@ -30,6 +30,7 @@ import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
 import { createCameraFeedback } from "./camera-feedback.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
+import { createContinueFlow } from "./continue-flow.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -37,6 +38,13 @@ window.__vrpaiReport = report;
 
 const campaign = createCampaign();
 window.__vrpaiCampaign = campaign;
+const continueFlow = createContinueFlow({
+  campaign,
+  search: window.location.search,
+  now: () => performance.now(),
+});
+window.__vrpaiContinue = continueFlow;
+let flushInput = () => {};
 
 const audio = createAudio();
 window.__vrpaiAudio = audio;
@@ -70,7 +78,8 @@ function handleScreenAction(action) {
     syncSoundButton();
     return;
   }
-  campaign.action(action);
+  const outcome = continueFlow.action(action);
+  if (outcome.restored) flushInput();
   reflect();
 }
 
@@ -545,6 +554,7 @@ async function main() {
   }
 
   const input = createInput(note);
+  flushInput = () => input.flush();
 
   let stage = null;
   let stageScene = null;
@@ -564,6 +574,12 @@ async function main() {
   const fxLeaves = new Map();
   let missileWarningMesh = null;
   let specialWarningMesh = null;
+  const liveShots = new Set();
+  const liveMissiles = new Set();
+  const liveEnemies = new Set();
+  const liveExplosions = new Set();
+  const liveBonuses = new Set();
+  const livePasses = new Set();
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
 
   function aspect() {
@@ -613,6 +629,227 @@ async function main() {
     combatFx.clear();
   }
 
+  function syncSliceVisuals(slice, dt) {
+    let dirty = false;
+    if (slice.stage && stageScene) {
+      for (const wall of slice.stage.walls.values()) {
+        if (!wall.alive && stageScene.removeCell(`${wall.column},${wall.row}`)) dirty = true;
+      }
+    }
+      const facing = FACING[slice.player.direction];
+      const nextPlayerVisible = slice.player.active !== false;
+      if (playerVisible !== nextPlayerVisible) {
+        setSubtreeVisible(player.root, nextPlayerVisible);
+        playerVisible = nextPlayerVisible;
+        dirty = true;
+      }
+      const playerDx = slice.player.x - player.root.position.x;
+      const playerDz = slice.player.y - player.root.position.z;
+      if (playerDx !== 0 || playerDz !== 0) {
+        player.root.position.set(slice.player.x, GROUND_TOP, slice.player.y);
+        player.advance(Math.hypot(playerDx, playerDz));
+        dirty = true;
+      }
+      if (lastFacing !== slice.player.direction) {
+        player.root.rotation.y = facingYaw(facing.x, facing.z);
+        lastFacing = slice.player.direction;
+        dirty = true;
+      }
+      if (player.setDamage(slice.player.health)) dirty = true;
+      if (player.update(dt)) dirty = true;
+      liveShots.clear();
+      for (const shot of slice.shots) {
+        liveShots.add(shot.id);
+        let mesh = shotMeshes.get(shot.id);
+        if (!mesh) {
+          mesh = makeShot();
+          shotMeshes.set(shot.id, mesh);
+          app.scene.add(mesh);
+          mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
+          dirty = true;
+        } else if (mesh.position.x !== shot.x || mesh.position.z !== shot.y) {
+          mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
+          dirty = true;
+        }
+      }
+      for (const [id, mesh] of shotMeshes) {
+        if (!liveShots.has(id)) {
+          app.scene.remove(mesh);
+          shotMeshes.delete(id);
+          dirty = true;
+        }
+      }
+      liveMissiles.clear();
+      for (const missile of slice.missiles) {
+        liveMissiles.add(missile.id);
+        let missileParts = missileMeshes.get(missile.id);
+        if (!missileParts) {
+          missileParts = makeMissile();
+          missileMeshes.set(missile.id, missileParts);
+          for (const part of missileParts) app.scene.add(part.mesh);
+        }
+        poseMissile(missileParts, missile);
+        syncMissileTrail(missile);
+        dirty = true;
+      }
+      for (const [id, parts] of missileMeshes) {
+        if (!liveMissiles.has(id)) {
+          for (const part of parts) app.scene.remove(part.mesh);
+          missileMeshes.delete(id);
+          dropMissileTrail(id);
+          dirty = true;
+        }
+      }
+      liveEnemies.clear();
+      for (const enemy of slice.enemies) {
+        liveEnemies.add(enemy.id);
+        let tank = enemyMeshes.get(enemy.id);
+        if (!tank) {
+          tank = createTankModel(enemy.variant);
+          enemyMeshes.set(enemy.id, tank);
+          app.scene.add(tank.root);
+          tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
+          tank.root.rotation.y = facingYaw(enemy.direction.x, enemy.direction.y);
+          dirty = true;
+        } else {
+          const enemyDx = enemy.x - tank.root.position.x;
+          const enemyDz = enemy.y - tank.root.position.z;
+          if (enemyDx !== 0 || enemyDz !== 0) {
+            tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
+            tank.advance(Math.hypot(enemyDx, enemyDz));
+            dirty = true;
+          }
+          const yaw = facingYaw(enemy.direction.x, enemy.direction.y);
+          if (tank.root.rotation.y !== yaw) {
+            tank.root.rotation.y = yaw;
+            dirty = true;
+          }
+        }
+        if (tank.setDamage(enemy.health, enemy.maxHealth)) dirty = true;
+        if (tank.setFrozen(enemy.frozen === true)) dirty = true;
+        if (tank.update(dt)) dirty = true;
+      }
+      for (const [id, tank] of enemyMeshes) {
+        if (!liveEnemies.has(id)) {
+          tank.dispose();
+          enemyMeshes.delete(id);
+          dirty = true;
+        }
+      }
+      const warning = slice.missileWarning;
+      if (warning && warning.enemy) {
+        if (!missileWarningMesh) {
+          missileWarningMesh = makeMissileWarning();
+          app.scene.add(missileWarningMesh.root);
+        }
+        poseMissileWarning(missileWarningMesh, warning);
+        dirty = true;
+      } else if (missileWarningMesh) {
+        app.scene.remove(missileWarningMesh.root);
+        missileWarningMesh = null;
+        dirty = true;
+      }
+      const attacker = slice.enemies.find((enemy) => enemy.attack && enemy.attack.stage === "aim");
+      if (attacker) {
+        if (!specialWarningMesh) {
+          specialWarningMesh = makeSpecialWarning();
+          app.scene.add(specialWarningMesh.root);
+        }
+        poseSpecialWarning(specialWarningMesh, attacker, attacker.attack);
+        dirty = true;
+      } else if (specialWarningMesh) {
+        app.scene.remove(specialWarningMesh.root);
+        specialWarningMesh = null;
+        dirty = true;
+      }
+      liveExplosions.clear();
+      for (const effect of slice.effects) {
+        if (effect.type !== "missile-explosion") continue;
+        liveExplosions.add(effect.id);
+        let visual = explosionMeshes.get(effect.id);
+        if (!visual) {
+          visual = effect.type === "missile-explosion"
+            ? makeMissileImpact(effect)
+            : { kind: "enemy", mesh: makeExplosion() };
+          explosionMeshes.set(effect.id, visual);
+          app.scene.add(visual.root ?? visual.mesh);
+        }
+        if (visual.kind === "missile") {
+          poseMissileImpact(visual, effect);
+        } else {
+          poseExplosion(visual.mesh, effect);
+        }
+        dirty = true;
+      }
+      for (const [id, visual] of explosionMeshes) {
+        if (!liveExplosions.has(id)) {
+          if (visual.root) removeSubtree(app.scene, visual.root);
+          else app.scene.remove(visual.mesh);
+          explosionMeshes.delete(id);
+          dirty = true;
+        }
+      }
+      liveBonuses.clear();
+      for (const bonus of slice.bonuses) {
+        liveBonuses.add(bonus.id);
+        let box = bonusMeshes.get(bonus.id);
+        const by = GROUND_TOP + 0.5 + (bonus.bob ?? 0);
+        const spin = bonus.spin ?? 0;
+        const vis = bonus.visible !== false;
+        if (!box) {
+          box = makeBonusBox(bonus.type);
+          bonusMeshes.set(bonus.id, box);
+          app.scene.add(box);
+          box.position.set(bonus.x, by, bonus.y);
+          box.rotation.y = spin;
+          box.userData.shown = vis;
+          if (!vis) setSubtreeVisible(box, false);
+          dirty = true;
+        } else {
+          if (box.position.x !== bonus.x || box.position.y !== by || box.position.z !== bonus.y) {
+            box.position.set(bonus.x, by, bonus.y);
+            dirty = true;
+          }
+          if (box.rotation.y !== spin) {
+            box.rotation.y = spin;
+            dirty = true;
+          }
+          if (box.userData.shown !== vis) {
+            setSubtreeVisible(box, vis);
+            box.userData.shown = vis;
+            dirty = true;
+          }
+        }
+      }
+      for (const [id, box] of bonusMeshes) {
+        if (!liveBonuses.has(id)) {
+          removeSubtree(app.scene, box);
+          bonusMeshes.delete(id);
+          dirty = true;
+        }
+      }
+      livePasses.clear();
+      for (const entry of slice.bomberPasses) {
+        livePasses.add(entry.id);
+        let passView = airSupportViews.get(entry.id);
+        if (!passView) {
+          passView = createBomberPassView(app.scene, { groundY: GROUND_TOP, id: entry.id });
+          airSupportViews.set(entry.id, passView);
+        }
+        if (passView.sync(entry.pass)) dirty = true;
+      }
+      for (const [id, passView] of airSupportViews) {
+        if (!livePasses.has(id)) {
+          passView.dispose();
+          airSupportViews.delete(id);
+          dirty = true;
+        }
+      }
+      if (pickupFx.sync(slice, dt)) dirty = true;
+      if (combatFx.update(dt)) dirty = true;
+    return dirty;
+  }
+
   let sliceRebound = false;
   function rebindSlice() {
     if (campaign.slice === boundSlice) return;
@@ -648,8 +885,8 @@ async function main() {
     player.root.position.set(boundSlice.player.x, GROUND_TOP, boundSlice.player.y);
     player.root.rotation.y = facingYaw(facing.x, facing.z);
     lastFacing = boundSlice.player.direction;
-    pickupFx.sync(boundSlice, 0);
     applyFrame();
+    syncSliceVisuals(boundSlice, 0);
   }
 
   const SPECIAL_ABILITY = { "missile-strike": "missileStrike", "air-support": "airSupport" };
@@ -674,10 +911,15 @@ async function main() {
     }
   }
 
+  let lastContinueLabel = null;
   function syncScreens() {
-    if (campaign.state !== lastRendered) {
+    const continueSummary = continueFlow.summary();
+    screens.setContinueRun(continueSummary);
+    const continueLabel = continueSummary?.label ?? null;
+    if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel) {
       screens.render(campaign.state);
       lastRendered = campaign.state;
+      lastContinueLabel = continueLabel;
     }
     syncSpecialButtons(campaign.state.abilities);
   }
@@ -788,7 +1030,7 @@ async function main() {
   const search = window.location.search;
   const initialLevel = stageLevelFromSearch(search);
   if (new URLSearchParams(search).has("stage") || new URLSearchParams(search).has("level")) {
-    campaign.action({ type: ACTIONS.selectLevel, level: initialLevel });
+    continueFlow.action({ type: ACTIONS.selectLevel, level: initialLevel });
   }
   reflect();
 
@@ -858,7 +1100,7 @@ async function main() {
       if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > STAGES.length) {
         return Promise.reject(new RangeError(`unknown stage: ${levelNumber}`));
       }
-      campaign.action({ type: ACTIONS.selectLevel, level: levelNumber });
+      continueFlow.action({ type: ACTIONS.selectLevel, level: levelNumber });
       reflect();
       return settledCommit().then(stageSnapshot);
     },
@@ -1099,13 +1341,6 @@ async function main() {
     };
   }
 
-  const liveShots = new Set();
-  const liveMissiles = new Set();
-  const liveEnemies = new Set();
-  const liveExplosions = new Set();
-  const liveBonuses = new Set();
-  const livePasses = new Set();
-
   const interactive = { armedAtMs: Math.round(performance.now()), firstFrameCounter: null, firstFrameAtMs: null };
   let lastTick = performance.now();
   function tick(now) {
@@ -1167,6 +1402,7 @@ async function main() {
           }
         }
       }
+      continueFlow.afterStep(events);
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
@@ -1177,219 +1413,13 @@ async function main() {
         app.setCamera(camera);
         dirty = true;
       }
-      const facing = FACING[slice.player.direction];
-      const nextPlayerVisible = slice.player.active !== false;
-      if (playerVisible !== nextPlayerVisible) {
-        setSubtreeVisible(player.root, nextPlayerVisible);
-        playerVisible = nextPlayerVisible;
-        dirty = true;
-      }
-      const playerDx = slice.player.x - player.root.position.x;
-      const playerDz = slice.player.y - player.root.position.z;
-      if (playerDx !== 0 || playerDz !== 0) {
-        player.root.position.set(slice.player.x, GROUND_TOP, slice.player.y);
-        player.advance(Math.hypot(playerDx, playerDz));
-        dirty = true;
-      }
-      if (lastFacing !== slice.player.direction) {
-        player.root.rotation.y = facingYaw(facing.x, facing.z);
-        lastFacing = slice.player.direction;
-        dirty = true;
-      }
-      if (player.setDamage(slice.player.health)) dirty = true;
-      if (player.update(dt)) dirty = true;
-      liveShots.clear();
-      for (const shot of slice.shots) {
-        liveShots.add(shot.id);
-        let mesh = shotMeshes.get(shot.id);
-        if (!mesh) {
-          mesh = makeShot();
-          shotMeshes.set(shot.id, mesh);
-          app.scene.add(mesh);
-          mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
-          dirty = true;
-        } else if (mesh.position.x !== shot.x || mesh.position.z !== shot.y) {
-          mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
-          dirty = true;
-        }
-      }
-      for (const [id, mesh] of shotMeshes) {
-        if (!liveShots.has(id)) {
-          app.scene.remove(mesh);
-          shotMeshes.delete(id);
-          dirty = true;
-        }
-      }
-      liveMissiles.clear();
-      for (const missile of slice.missiles) {
-        liveMissiles.add(missile.id);
-        let missileParts = missileMeshes.get(missile.id);
-        if (!missileParts) {
-          missileParts = makeMissile();
-          missileMeshes.set(missile.id, missileParts);
-          for (const part of missileParts) app.scene.add(part.mesh);
-        }
-        poseMissile(missileParts, missile);
-        syncMissileTrail(missile);
-        dirty = true;
-      }
-      for (const [id, parts] of missileMeshes) {
-        if (!liveMissiles.has(id)) {
-          for (const part of parts) app.scene.remove(part.mesh);
-          missileMeshes.delete(id);
-          dropMissileTrail(id);
-          dirty = true;
-        }
-      }
-      liveEnemies.clear();
-      for (const enemy of slice.enemies) {
-        liveEnemies.add(enemy.id);
-        let tank = enemyMeshes.get(enemy.id);
-        if (!tank) {
-          tank = createTankModel(enemy.variant);
-          enemyMeshes.set(enemy.id, tank);
-          app.scene.add(tank.root);
-          tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
-          tank.root.rotation.y = facingYaw(enemy.direction.x, enemy.direction.y);
-          dirty = true;
-        } else {
-          const enemyDx = enemy.x - tank.root.position.x;
-          const enemyDz = enemy.y - tank.root.position.z;
-          if (enemyDx !== 0 || enemyDz !== 0) {
-            tank.root.position.set(enemy.x, GROUND_TOP, enemy.y);
-            tank.advance(Math.hypot(enemyDx, enemyDz));
-            dirty = true;
-          }
-          const yaw = facingYaw(enemy.direction.x, enemy.direction.y);
-          if (tank.root.rotation.y !== yaw) {
-            tank.root.rotation.y = yaw;
-            dirty = true;
-          }
-        }
-        if (tank.setDamage(enemy.health, enemy.maxHealth)) dirty = true;
-        if (tank.setFrozen(enemy.frozen === true)) dirty = true;
-        if (tank.update(dt)) dirty = true;
-      }
-      for (const [id, tank] of enemyMeshes) {
-        if (!liveEnemies.has(id)) {
-          tank.dispose();
-          enemyMeshes.delete(id);
-          dirty = true;
-        }
-      }
-      const warning = slice.missileWarning;
-      if (warning && warning.enemy) {
-        if (!missileWarningMesh) {
-          missileWarningMesh = makeMissileWarning();
-          app.scene.add(missileWarningMesh.root);
-        }
-        poseMissileWarning(missileWarningMesh, warning);
-        dirty = true;
-      } else if (missileWarningMesh) {
-        app.scene.remove(missileWarningMesh.root);
-        missileWarningMesh = null;
-        dirty = true;
-      }
-      const attacker = slice.enemies.find((enemy) => enemy.attack && enemy.attack.stage === "aim");
-      if (attacker) {
-        if (!specialWarningMesh) {
-          specialWarningMesh = makeSpecialWarning();
-          app.scene.add(specialWarningMesh.root);
-        }
-        poseSpecialWarning(specialWarningMesh, attacker, attacker.attack);
-        dirty = true;
-      } else if (specialWarningMesh) {
-        app.scene.remove(specialWarningMesh.root);
-        specialWarningMesh = null;
-        dirty = true;
-      }
-      liveExplosions.clear();
-      for (const effect of slice.effects) {
-        if (effect.type !== "missile-explosion") continue;
-        liveExplosions.add(effect.id);
-        let visual = explosionMeshes.get(effect.id);
-        if (!visual) {
-          visual = effect.type === "missile-explosion"
-            ? makeMissileImpact(effect)
-            : { kind: "enemy", mesh: makeExplosion() };
-          explosionMeshes.set(effect.id, visual);
-          app.scene.add(visual.root ?? visual.mesh);
-        }
-        if (visual.kind === "missile") {
-          poseMissileImpact(visual, effect);
-        } else {
-          poseExplosion(visual.mesh, effect);
-        }
-        dirty = true;
-      }
-      for (const [id, visual] of explosionMeshes) {
-        if (!liveExplosions.has(id)) {
-          if (visual.root) removeSubtree(app.scene, visual.root);
-          else app.scene.remove(visual.mesh);
-          explosionMeshes.delete(id);
-          dirty = true;
-        }
-      }
-      liveBonuses.clear();
-      for (const bonus of slice.bonuses) {
-        liveBonuses.add(bonus.id);
-        let box = bonusMeshes.get(bonus.id);
-        const by = GROUND_TOP + 0.5 + (bonus.bob ?? 0);
-        const spin = bonus.spin ?? 0;
-        const vis = bonus.visible !== false;
-        if (!box) {
-          box = makeBonusBox(bonus.type);
-          bonusMeshes.set(bonus.id, box);
-          app.scene.add(box);
-          box.position.set(bonus.x, by, bonus.y);
-          box.rotation.y = spin;
-          box.userData.shown = vis;
-          if (!vis) setSubtreeVisible(box, false);
-          dirty = true;
-        } else {
-          if (box.position.x !== bonus.x || box.position.y !== by || box.position.z !== bonus.y) {
-            box.position.set(bonus.x, by, bonus.y);
-            dirty = true;
-          }
-          if (box.rotation.y !== spin) {
-            box.rotation.y = spin;
-            dirty = true;
-          }
-          if (box.userData.shown !== vis) {
-            setSubtreeVisible(box, vis);
-            box.userData.shown = vis;
-            dirty = true;
-          }
-        }
-      }
-      for (const [id, box] of bonusMeshes) {
-        if (!liveBonuses.has(id)) {
-          removeSubtree(app.scene, box);
-          bonusMeshes.delete(id);
-          dirty = true;
-        }
-      }
-      livePasses.clear();
-      for (const entry of slice.bomberPasses) {
-        livePasses.add(entry.id);
-        let passView = airSupportViews.get(entry.id);
-        if (!passView) {
-          passView = createBomberPassView(app.scene, { groundY: GROUND_TOP, id: entry.id });
-          airSupportViews.set(entry.id, passView);
-        }
-        if (passView.sync(entry.pass)) dirty = true;
-      }
-      for (const [id, passView] of airSupportViews) {
-        if (!livePasses.has(id)) {
-          passView.dispose();
-          airSupportViews.delete(id);
-          dirty = true;
-        }
-      }
-      if (pickupFx.sync(slice, dt)) dirty = true;
-      if (combatFx.update(dt)) dirty = true;
+    }
+    if (boundSlice) {
+      const visualDt = isPlaying() ? dt : 0;
+      if (syncSliceVisuals(boundSlice, visualDt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
+    continueFlow.update();
     reflect();
     if (sliceRebound) {
       sliceRebound = false;

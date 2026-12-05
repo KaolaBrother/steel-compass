@@ -116,14 +116,33 @@ frame, and `flush()` covers explicit points such as returning to the menu.
 `clear()` removes the record for terminal or replaced runs and cancels pending
 dirty state so stale work can neither resurrect a deleted run nor overwrite its
 replacement; `dispose()` detaches the page listeners. `snapshot()` exposes
-capture/write counters, the saved tick and the last guarded error for tests and
-QA.
+capture/write counters, cumulative and last capture/write durations, the saved
+tick and the last guarded error for tests and QA.
+
+`continue-flow.mjs` owns the ordinary-boot save lifecycle. On a non-query boot it
+loads and validates the checkpoint through the slice codec before the menu is
+presented; a valid run adds a distinct 继续游戏 menu action labelled with the
+saved stage, score and lives, while missing, malformed or incompatible data
+leaves the ordinary fresh menu usable. Choosing Continue hydrates the saved
+simulation at its stored tick and leaves a paused checkpoint paused. 开始新游戏
+and an explicit stage choice clear then replace the record; merely opening or
+leaving level select does not. Returning to the menu flushes the live slice
+before it is dropped. Final-stage completion and game over remove the save,
+including any pending periodic write. Query-booted `?stage=N`/`?level=N`
+sessions are isolated and perform no checkpoint lookup, write or clear.
+
+Restoring a run rebinds the scene from the slice before presentation: removed
+or damaged wall cells are applied to the new stage scene, and player visibility
+and facing, active enemies, pickups, live shots, missiles, warnings, bomber and
+effect ages are synchronized directly from state with neutral input. Impact,
+collection, sound and damage events are not replayed to reconstruct that frame.
 
 ## Stage selection
 
 The page boots to the campaign menu. Start and the level-select action load
 their stage into the playing screen; `?stage=N` (or `?level=N`) opens stage N
-directly. `window.__vrpaiStage` gives the same control to scripted checks, and
+directly in an isolated session that does not use the ordinary checkpoint.
+`window.__vrpaiStage` gives the same control to scripted checks, and
 `select` also switches the screen to playing at that stage:
 
 ```js

@@ -220,7 +220,7 @@ test("dispose hides shell meshes, removes stage meshes, and supports stage chang
       const next = buildStageScene(stage, GRID, app);
       const shellMeshes = app.scene.children.slice(0, 5);
       assert.equal(shellMeshes.every((obj) => obj.visible === true), true);
-      assert.equal(next.cells.size, stage.cells.flat().filter((e) => e === "brick" || e === "steel" || e === "water" || e === "eagle").length);
+      assert.equal(next.cells.size, stage.cells.flat().filter((e) => e === "brick" || e === "steel" || e === "water" || e === "trees" || e === "eagle").length);
       next.dispose();
       assert.equal(app.scene.children.length, 5);
       assert.equal(app.scene.children.every((obj) => obj.visible === false), true);
