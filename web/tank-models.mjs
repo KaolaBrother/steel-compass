@@ -78,7 +78,7 @@ const BOSS_HUE_VALUE = 0.8;
 const BOSS_DAMAGE_DARKEN = 0.55;
 const TRACK_SIDE_X = 0.8;
 const TRACK_CENTER_Y = -0.3;
-const TRACK_PAD_COUNT = 10;
+const TRACK_PAD_COUNT = 2;
 const TRACK_LOOP_RADIUS = 0.24;
 const TRACK_LOOP_HALF = 1.1;
 const TRACK_LOOP_STRAIGHT = 2 * TRACK_LOOP_HALF;
@@ -182,8 +182,11 @@ const TANK_GEOMETRIES = {
   railProng: null,
   bulwarkPlate: null,
   bulwarkWing: null,
+  carrierBandSide: null,
+  carrierBandFront: null,
   smoke: new Map(),
 };
+let sharedBandMaterial = null;
 
 function tankChassisGeometry() {
   if (!TANK_GEOMETRIES.chassis) TANK_GEOMETRIES.chassis = new BoxGeometry(1.8, 0.8, 2.0);
@@ -612,13 +615,16 @@ export function createTankModel(kind) {
     addMortarCup(turret, turretMaterial, trackMaterial, tag, 0.28, 0, 0.55);
   }
 
-  const bandMaterial = new MeshStandardMaterial({
-    color: 0xfff3c4,
-    emissive: 0xffd75e,
-    emissiveIntensity: 1.5,
-    roughness: 0.45,
-    metalness: 0.1,
-  });
+  if (!sharedBandMaterial) {
+    sharedBandMaterial = new MeshStandardMaterial({
+      color: 0xfff3c4,
+      emissive: 0xffd75e,
+      emissiveIntensity: 1.5,
+      roughness: 0.45,
+      metalness: 0.1,
+    });
+  }
+  const bandMaterial = sharedBandMaterial;
   materials.push(bandMaterial);
 
   const carrierBadge = new Group();
@@ -626,8 +632,10 @@ export function createTankModel(kind) {
   const carrierBand = new Group();
   carrierBand.name = `CarrierBand_${tag}`;
   carrierBand.scale.set(profile.chassis[0], profile.chassis[1], profile.chassis[2]);
-  const bandSide = new BoxGeometry(0.1, 0.14, 2.15);
-  const bandFront = new BoxGeometry(2.05, 0.14, 0.1);
+  if (!TANK_GEOMETRIES.carrierBandSide) TANK_GEOMETRIES.carrierBandSide = new BoxGeometry(0.1, 0.14, 2.15);
+  if (!TANK_GEOMETRIES.carrierBandFront) TANK_GEOMETRIES.carrierBandFront = new BoxGeometry(2.05, 0.14, 0.1);
+  const bandSide = TANK_GEOMETRIES.carrierBandSide;
+  const bandFront = TANK_GEOMETRIES.carrierBandFront;
   for (const side of [-1, 1]) {
     const sideBar = new Mesh(bandSide, bandMaterial);
     sideBar.name = `CarrierBandSide_${tag}_${side < 0 ? "L" : "R"}`;

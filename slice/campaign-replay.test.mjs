@@ -550,3 +550,71 @@ test("a wave-format save without a roster keeps its legacy schedule through the 
   const wire2 = jsonRoundTrip(restored.capture());
   assert.equal(wire2.slice.wave.encounter, null);
 });
+
+test("stage ten matches continuous events across carrier, spent Ward and Crown phase transition", () => {
+  const seed = 0x1068;
+  const live = authoredCampaign(10, seed);
+  driveUntil(
+    live,
+    (c) => c.slice.enemies.some((enemy) => enemy.carrier === "eagle-ward"),
+    Math.round(12 / DT),
+  );
+  const carrier = live.slice.enemies.find((enemy) => enemy.carrier === "eagle-ward");
+  assert.ok(carrier, "stage 10 eagle-ward carrier never entered");
+
+  const carrierRestored = restoreCampaignSnapshot(jsonRoundTrip(live.capture()), { enemySeed: seed });
+  compareBranches(live, carrierRestored, 60, passiveInput);
+
+  carrier.takeDamage(carrier.health);
+  live.step({}, DT);
+  const drop = live.slice.bonuses.find((bonus) => bonus.type === "eagle-ward");
+  assert.ok(drop, "stage 10 eagle-ward drop missing");
+  live.slice.player.x = drop.x;
+  live.slice.player.y = drop.y;
+  live.step({}, DT);
+  assert.equal(live.slice.eagleWard, true);
+
+  const eagle = [...live.slice.stage.walls.values()].find((wall) => wall.element === "eagle");
+  fireShot(live.slice, {
+    x: eagle.x,
+    y: eagle.y - 1.05,
+    direction: "down",
+    faction: "enemy",
+    damage: 2,
+    speed: 20,
+  });
+  const absorb = live.step({}, DT);
+  assert.ok(absorb.some((event) => event.type === "eagle-ward-absorbed"));
+  assert.equal(live.slice.eagleWard, false);
+  assert.equal(eagle.alive, true);
+
+  const wardRestored = restoreCampaignSnapshot(jsonRoundTrip(live.capture()), { enemySeed: seed });
+  compareBranches(live, wardRestored, 90, passiveInput);
+
+  for (const enemy of [...live.slice.enemies]) enemy.takeDamage(enemy.health);
+  live.slice.wave.remaining = 1;
+  driveUntil(live, (c) => c.slice.enemies.some((enemy) => enemy.encounter === "crown"), Math.round(10 / DT));
+  const crown = live.slice.enemies.find((enemy) => enemy.encounter === "crown");
+  assert.ok(crown, "stage 10 Crown never entered");
+  crown.takeDamage(crown.health - 8);
+  driveUntil(live, () => crown.attack?.kind === "phase-cue", Math.round(8 / DT));
+  assert.equal(crown.attack?.kind, "phase-cue");
+
+  const bossRestored = restoreCampaignSnapshot(jsonRoundTrip(live.capture()), { enemySeed: seed });
+  compareBranches(live, bossRestored, 120, scriptedInput);
+
+  let liveCompletes = 0;
+  let restoredCompletes = 0;
+  const liveCrown = live.slice.enemies.find((enemy) => enemy.encounter === "crown");
+  const restoredCrown = bossRestored.slice.enemies.find((enemy) => enemy.encounter === "crown");
+  if (liveCrown?.alive) liveCrown.takeDamage(liveCrown.health);
+  if (restoredCrown?.alive) restoredCrown.takeDamage(restoredCrown.health);
+  for (let i = 0; i < Math.round(5 / DT); i += 1) {
+    liveCompletes += live.step({}, DT).filter((event) => event.type === "level-complete").length;
+    restoredCompletes += bossRestored.step({}, DT).filter((event) => event.type === "level-complete").length;
+  }
+  assert.equal(liveCompletes, 1);
+  assert.equal(restoredCompletes, 1);
+  assert.equal(live.state.screen, SCREENS.levelComplete);
+  assert.equal(bossRestored.state.screen, SCREENS.levelComplete);
+});

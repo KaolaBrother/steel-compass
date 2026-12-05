@@ -1,12 +1,13 @@
 import {
   BoxGeometry,
+  BufferAttribute,
   CanvasTexture,
   CylinderGeometry,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
 } from "@vrpai/sdk";
-import { uv2BoxGeometry } from "./fx-cards.mjs";
+import { mergeUv2Geometries, uv2BoxGeometry, uv2CylinderGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { SCENERY, colorHex, colorValue, planStage } from "./stage-plan.mjs";
 
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -306,29 +307,6 @@ function partMesh(tile, part, index, shadows = {}) {
   return mesh;
 }
 
-function treeInstances(tiles) {
-  const trunks = [];
-  const crowns = [];
-  for (const tile of tiles) {
-    for (const [index, tree] of tile.trees.entries()) {
-      const scale = { x: tree.scale.x, y: tree.scale.y, z: tree.scale.z };
-      trunks.push({
-        name: `trees:trunk:${tile.column}:${tile.row}:${index}`,
-        cellKey: `${tile.column},${tile.row}`,
-        position: { x: tree.x, y: tree.trunk.y, z: tree.z },
-        scale,
-      });
-      crowns.push({
-        name: `trees:crown:${tile.column}:${tile.row}:${index}`,
-        cellKey: `${tile.column},${tile.row}`,
-        position: { x: tree.x, y: tree.crown.y, z: tree.z },
-        scale,
-      });
-    }
-  }
-  return { trunks, crowns };
-}
-
 function sharedMeshes(namePrefix, instances, geometry, materialOf, shadows = {}) {
   const sharedMaterial = materialOf();
   const castShadow = Boolean(shadows.castShadow);
@@ -415,6 +393,7 @@ export function buildStageScene(stage, grid, app) {
   const stageObjects = [];
   let glintTime = 0;
   const cells = new Map();
+  const removedCells = new Map();
   const add = (object) => {
     app.scene.add(object);
     stageObjects.push(object);
@@ -553,44 +532,95 @@ export function buildStageScene(stage, grid, app) {
     add(mesh);
   }
 
-  if (treePlates.length > 0) {
-    const sample = treePlates[0].part;
-    const meshes = sharedMeshes(
-      "trees:plate",
-      treePlates,
-      partGeometry(sample),
-      () => plainMaterial(`part:${colorHex(sample.color)}`, sample.color, { roughness: sample.roughness ?? 0.85 }),
-      { castShadow: false, receiveShadow: true },
-    );
-    for (const [index, mesh] of meshes.entries()) {
-      add(mesh);
-      cells.get(treePlates[index].cellKey)?.objects.push(mesh);
-    }
-  }
-
   if (treeTiles.length > 0) {
-    const { trunks, crowns } = treeInstances(treeTiles);
-    const trunkMeshes = sharedMeshes(
-      "trees:trunk",
-      trunks,
-      cylinderGeometry(SCENERY.tree.trunkRadius, SCENERY.tree.trunkRadius, SCENERY.tree.trunkHeight),
-      () => plainMaterial("tree:trunk", SCENERY.colors.trunk, { roughness: 0.95 }),
-      { castShadow: false, receiveShadow: false },
-    );
-    for (const [index, mesh] of trunkMeshes.entries()) {
-      add(mesh);
-      cells.get(trunks[index].cellKey)?.objects.push(mesh);
-    }
-    const crownMeshes = sharedMeshes(
-      "trees:crown",
-      crowns,
-      sphereGeometry(SCENERY.tree.crownRadius),
-      () => plainMaterial("tree:crown", SCENERY.colors.trees, { roughness: 0.8 }),
-      { castShadow: false, receiveShadow: false },
-    );
-    for (const [index, mesh] of crownMeshes.entries()) {
-      add(mesh);
-      cells.get(crowns[index].cellKey)?.objects.push(mesh);
+    const trunkBase = uv2CylinderGeometry(SCENERY.tree.trunkRadius, SCENERY.tree.trunkRadius, SCENERY.tree.trunkHeight, 8);
+    const crownBase = uv2SphereGeometry(SCENERY.tree.crownRadius, 10, 6);
+    const plateSample = treePlates[0]?.part;
+    const plateBase = plateSample
+      ? uv2BoxGeometry(plateSample.width, plateSample.height, plateSample.depth)
+      : null;
+    const trunkMat = plainMaterial("tree:trunk", SCENERY.colors.trunk, { roughness: 0.95 });
+    const crownMat = plainMaterial("tree:crown", SCENERY.colors.trees, { roughness: 0.8 });
+    for (const tile of treeTiles) {
+      const cellKey = `${tile.column},${tile.row}`;
+      const cellEntry = cells.get(cellKey);
+      const trunkGeoKey = `tree:trunk:${stage.level}:${cellKey}`;
+      let trunkGeo = geometries.get(trunkGeoKey);
+      if (!trunkGeo) {
+        const trunkTransforms = tile.trees.map((tree) => ({
+          x: tree.x - tile.x,
+          y: tree.trunk.y,
+          z: tree.z - tile.z,
+          sx: tree.scale.x,
+          sy: tree.scale.y,
+          sz: tree.scale.z,
+        }));
+        const trunksOnly = mergeUv2Geometries(trunkBase, trunkTransforms);
+        if (plateBase && tile.parts[0]) {
+          const p = tile.parts[0];
+          const plateOnly = mergeUv2Geometries(plateBase, [{ x: p.x, y: p.y, z: p.z }]);
+          const pA = trunksOnly.getAttribute("position").array;
+          const nA = trunksOnly.getAttribute("normal").array;
+          const uA = trunksOnly.getAttribute("uv").array;
+          const iA = trunksOnly.getIndex().array;
+          const pB = plateOnly.getAttribute("position").array;
+          const nB = plateOnly.getAttribute("normal").array;
+          const uB = plateOnly.getAttribute("uv").array;
+          const iB = plateOnly.getIndex().array;
+          const vA = pA.length / 3;
+          const pos = new Float32Array(pA.length + pB.length);
+          pos.set(pA, 0);
+          pos.set(pB, pA.length);
+          const norm = new Float32Array(nA.length + nB.length);
+          norm.set(nA, 0);
+          norm.set(nB, nA.length);
+          const uv = new Float32Array(uA.length + uB.length);
+          uv.set(uA, 0);
+          uv.set(uB, uA.length);
+          const uv2 = new Float32Array(uv.length);
+          const idx = new Uint16Array(iA.length + iB.length);
+          idx.set(iA, 0);
+          for (let k = 0; k < iB.length; k += 1) idx[iA.length + k] = iB[k] + vA;
+          trunkGeo = trunksOnly;
+          trunkGeo.setAttribute("position", new BufferAttribute(pos, 3));
+          trunkGeo.setAttribute("normal", new BufferAttribute(norm, 3));
+          trunkGeo.setAttribute("uv", new BufferAttribute(uv, 2));
+          trunkGeo.setAttribute("uv2", new BufferAttribute(uv2, 2));
+          trunkGeo.setIndex(new BufferAttribute(idx, 1));
+        } else {
+          trunkGeo = trunksOnly;
+        }
+        geometries.set(trunkGeoKey, trunkGeo);
+      }
+      const trunkMesh = new Mesh(trunkGeo, trunkMat);
+      trunkMesh.name = `trees:trunk:${tile.column}:${tile.row}`;
+      trunkMesh.castShadow = false;
+      trunkMesh.receiveShadow = true;
+      trunkMesh.position.set(tile.x, 0, tile.z);
+      add(trunkMesh);
+      cellEntry?.objects.push(trunkMesh);
+
+      const crownTransforms = tile.trees.map((tree) => ({
+        x: tree.x - tile.x,
+        y: tree.crown.y,
+        z: tree.z - tile.z,
+        sx: tree.scale.x,
+        sy: tree.scale.y,
+        sz: tree.scale.z,
+      }));
+      const crownGeoKey = `tree:crown:${stage.level}:${cellKey}`;
+      let crownGeo = geometries.get(crownGeoKey);
+      if (!crownGeo) {
+        crownGeo = mergeUv2Geometries(crownBase, crownTransforms);
+        geometries.set(crownGeoKey, crownGeo);
+      }
+      const crownMesh = new Mesh(crownGeo, crownMat);
+      crownMesh.name = `trees:crown:${tile.column}:${tile.row}`;
+      crownMesh.castShadow = false;
+      crownMesh.receiveShadow = false;
+      crownMesh.position.set(tile.x, 0, tile.z);
+      add(crownMesh);
+      cellEntry?.objects.push(crownMesh);
     }
   }
 
@@ -666,7 +696,22 @@ export function buildStageScene(stage, grid, app) {
         }
       }
       cells.delete(key);
+      removedCells.set(key, entry);
       return true;
+    },
+    reset() {
+      for (const [key, entry] of removedCells) {
+        if (entry.mesh) {
+          entry.mesh.visible = true;
+        } else if (entry.objects) {
+          for (const object of entry.objects) {
+            add(object);
+            objects.push(object);
+          }
+        }
+        cells.set(key, entry);
+      }
+      removedCells.clear();
     },
     dispose() {
       for (const object of stageObjects.splice(0)) app.scene.remove(object);
@@ -675,6 +720,7 @@ export function buildStageScene(stage, grid, app) {
       }
       objects.length = 0;
       cells.clear();
+      removedCells.clear();
     },
   };
 }

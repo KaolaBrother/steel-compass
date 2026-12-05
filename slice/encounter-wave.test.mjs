@@ -186,6 +186,95 @@ test("blocked markers leave the entry pending and retry at the authored interval
   }
 });
 
+test("blocking, clearing and defeating the remaining roster settles stage completion once", () => {
+  for (const dt of DTS) {
+    for (const level of [1, 10]) {
+      const encounter = ENCOUNTERS[level - 1];
+      const stage = STAGES[level - 1];
+      const slice = createSlice({
+        stage,
+        wave: { encounter: level },
+        enemySeed: 400 + level,
+        player: { invincible: 1e9 },
+      });
+      const blockers = stage.spawns.enemy.map((point) => createTankTarget({ x: point.x, y: point.y }));
+      slice.tanks.push(...blockers);
+
+      const initialBlocked = [];
+      let completes = 0;
+      for (let i = 0; i < Math.round((encounter.spawnInterval * 2.5) / dt); i += 1) {
+        const events = stepSlice(slice, {}, dt);
+        initialBlocked.push(...eventsOfType(events, "enemy-spawn-blocked"));
+        completes += eventsOfType(events, "level-complete").length;
+      }
+      assert.ok(initialBlocked.length >= 2, `stage ${level} initial block count ${initialBlocked.length}`);
+      assert.equal(slice.wave.remaining, encounter.roster.length);
+      assert.equal(slice.wave.active, 0);
+      assert.equal(slice.outcome, null);
+      assert.equal(completes, 0);
+
+      for (const tank of blockers) tank.active = false;
+      const spawned = [];
+      const pauseAt = Math.max(2, encounter.roster.length - 2);
+      const maxSteps = Math.round((encounter.roster.length * encounter.spawnInterval + 40) / dt);
+      for (let i = 0; i < maxSteps && spawned.length < pauseAt; i += 1) {
+        const events = stepSlice(slice, {}, dt);
+        completes += eventsOfType(events, "level-complete").length;
+        for (const event of eventsOfType(events, "enemy-spawned")) {
+          const enemy = slice.enemies.find((entry) => entry.id === event.enemy);
+          spawned.push({ variant: event.variant, encounter: enemy?.encounter ?? null });
+        }
+        for (const enemy of [...slice.enemies]) enemy.takeDamage(enemy.health);
+      }
+      for (let i = 0; i < Math.round(1 / dt) && slice.wave.active > 0; i += 1) {
+        completes += eventsOfType(stepSlice(slice, {}, dt), "level-complete").length;
+      }
+      assert.equal(spawned.length, pauseAt);
+      assert.equal(slice.wave.remaining, encounter.roster.length - pauseAt);
+      assert.equal(slice.outcome, null);
+      assert.equal(completes, 0);
+
+      for (const tank of blockers) tank.active = true;
+      const midBlocked = [];
+      for (let i = 0; i < Math.round((encounter.spawnInterval * 2.5) / dt); i += 1) {
+        const events = stepSlice(slice, {}, dt);
+        midBlocked.push(...eventsOfType(events, "enemy-spawn-blocked"));
+        completes += eventsOfType(events, "level-complete").length;
+      }
+      assert.ok(midBlocked.length >= 2, `stage ${level} mid-wave block count ${midBlocked.length}`);
+      assert.equal(slice.wave.remaining, encounter.roster.length - pauseAt);
+      assert.equal(slice.wave.active, 0);
+      assert.equal(slice.outcome, null);
+      assert.equal(completes, 0);
+
+      for (const tank of blockers) tank.active = false;
+      for (let i = 0; i < maxSteps && completes === 0; i += 1) {
+        const events = stepSlice(slice, {}, dt);
+        completes += eventsOfType(events, "level-complete").length;
+        for (const event of eventsOfType(events, "enemy-spawned")) {
+          const enemy = slice.enemies.find((entry) => entry.id === event.enemy);
+          spawned.push({ variant: event.variant, encounter: enemy?.encounter ?? null });
+        }
+        for (const enemy of [...slice.enemies]) enemy.takeDamage(enemy.health);
+      }
+      for (let i = 0; i < Math.round(2 / dt); i += 1) {
+        completes += eventsOfType(stepSlice(slice, {}, dt), "level-complete").length;
+      }
+      assert.deepEqual(
+        spawned.map((entry) => entry.variant),
+        encounter.roster.map((unit) => (BOSSES[unit] ? "boss" : unit)),
+      );
+      if (level === 10) {
+        assert.equal(spawned[spawned.length - 1].encounter, "crown");
+      }
+      assert.equal(slice.wave.remaining, 0);
+      assert.equal(slice.wave.active, 0);
+      assert.equal(slice.outcome, "level-complete");
+      assert.equal(completes, 1);
+    }
+  }
+});
+
 test("a living escort leaves the boss admission pending until the field is empty", () => {
   for (const dt of DTS) {
     const slice = createSlice({

@@ -191,3 +191,100 @@ export function uv2SphereGeometry(radius = 1, widthSegments = 16, heightSegments
   geometries.set(key, geometry);
   return geometry;
 }
+
+export function uv2CylinderGeometry(radiusTop, radiusBottom, height, radialSegments = 8) {
+  const segs = Math.max(3, Math.floor(radialSegments));
+  const key = `uv2cyl:${radiusTop}:${radiusBottom}:${height}:${segs}`;
+  if (geometries.has(key)) return geometries.get(key);
+  const halfH = height / 2;
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+  const stride = segs + 1;
+  for (let row = 0; row <= 1; row += 1) {
+    const y = row === 0 ? halfH : -halfH;
+    const r = row === 0 ? radiusTop : radiusBottom;
+    for (let i = 0; i <= segs; i += 1) {
+      const u = i / segs;
+      const theta = u * Math.PI * 2;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      positions.push(r * sinT, y, r * cosT);
+      normals.push(sinT, 0, cosT);
+      uvs.push(u, 1 - row);
+    }
+  }
+  for (let i = 0; i < segs; i += 1) {
+    const a = i;
+    const b = i + stride;
+    const c = i + stride + 1;
+    const d = i + 1;
+    indices.push(a, b, d, b, c, d);
+  }
+  const vertCount = positions.length / 3;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
+  geometry.setAttribute("uv2", new BufferAttribute(new Float32Array(vertCount * 2), 2));
+  geometry.setIndex(new BufferAttribute(new Uint16Array(indices), 1));
+  geometries.set(key, geometry);
+  return geometry;
+}
+
+export function mergeUv2Geometries(baseGeometry, transforms) {
+  const srcPos = baseGeometry.getAttribute("position").array;
+  const srcNorm = baseGeometry.getAttribute("normal").array;
+  const srcUv = baseGeometry.getAttribute("uv").array;
+  const srcIdx = baseGeometry.getIndex().array;
+  const vertCount = srcPos.length / 3;
+  const idxCount = srcIdx.length;
+  const count = transforms.length;
+  const positions = new Float32Array(vertCount * count * 3);
+  const normals = new Float32Array(vertCount * count * 3);
+  const uvs = new Float32Array(vertCount * count * 2);
+  const uv2s = new Float32Array(vertCount * count * 2);
+  const indices = new Uint16Array(idxCount * count);
+  for (let t = 0; t < count; t += 1) {
+    const item = transforms[t];
+    const sx = item.sx ?? 1;
+    const sy = item.sy ?? 1;
+    const sz = item.sz ?? 1;
+    const tx = item.x ?? 0;
+    const ty = item.y ?? 0;
+    const tz = item.z ?? 0;
+    const vBase = t * vertCount;
+    const pBase = vBase * 3;
+    const uBase = vBase * 2;
+    for (let v = 0; v < vertCount; v += 1) {
+      const sp = v * 3;
+      const dp = pBase + sp;
+      positions[dp] = srcPos[sp] * sx + tx;
+      positions[dp + 1] = srcPos[sp + 1] * sy + ty;
+      positions[dp + 2] = srcPos[sp + 2] * sz + tz;
+      const nx = srcNorm[sp] / sx;
+      const ny = srcNorm[sp + 1] / sy;
+      const nz = srcNorm[sp + 2] / sz;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      normals[dp] = nx / nl;
+      normals[dp + 1] = ny / nl;
+      normals[dp + 2] = nz / nl;
+      const su = v * 2;
+      const du = uBase + su;
+      uvs[du] = srcUv[su];
+      uvs[du + 1] = srcUv[su + 1];
+    }
+    const iBase = t * idxCount;
+    for (let k = 0; k < idxCount; k += 1) {
+      indices[iBase + k] = srcIdx[k] + vBase;
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv2", new BufferAttribute(uv2s, 2));
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  return geometry;
+}

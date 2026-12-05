@@ -78,17 +78,15 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
 
     const trunks = built.objects.filter((obj) => obj.name.startsWith("trees:trunk:"));
     const crowns = built.objects.filter((obj) => obj.name.startsWith("trees:crown:"));
-    const plates = built.objects.filter((obj) => obj.name.startsWith("trees:plate:"));
-    assert.equal(plates.length, built.plan.counts.trees);
-    assert.equal(trunks.length, built.plan.counts.trees * 5);
-    assert.equal(crowns.length, built.plan.counts.trees * 5);
+    assert.equal(trunks.length, built.plan.counts.trees);
+    assert.equal(crowns.length, built.plan.counts.trees);
     for (const mesh of trunks) {
-      assert.equal(mesh.geometry, trunks[0].geometry);
       assert.equal(mesh.material, trunks[0].material);
+      assert.ok(mesh.geometry.getAttribute("uv2"));
     }
     for (const mesh of crowns) {
-      assert.equal(mesh.geometry, crowns[0].geometry);
       assert.equal(mesh.material, crowns[0].material);
+      assert.ok(mesh.geometry.getAttribute("uv2"));
     }
 
     const boundaryH = built.objects.filter((obj) => obj.name === "boundary-north" || obj.name === "boundary-south");
@@ -120,7 +118,7 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
       assert.equal(entry.mesh.castShadow, false);
       assert.equal(entry.mesh.receiveShadow, false);
     }
-    for (const mesh of [...trunks, ...crowns, ...plates]) {
+    for (const mesh of [...trunks, ...crowns]) {
       assert.equal(mesh.castShadow, false);
     }
 
@@ -229,6 +227,15 @@ test("dispose hides shell meshes, removes stage meshes, and supports stage chang
     const retried = buildStageScene(STAGES[0], GRID, app);
     assert.equal(retried.cells.has("5,11"), true);
     assert.equal(retried.cells.get("5,11").mesh.visible, true);
+    retried.removeCell("5,11");
+    retried.removeCell("6,12");
+    assert.equal(retried.cells.has("5,11"), false);
+    assert.equal(retried.cells.has("6,12"), false);
+    retried.reset();
+    assert.equal(retried.cells.has("5,11"), true);
+    assert.equal(retried.cells.get("5,11").mesh.visible, true);
+    assert.equal(retried.cells.has("6,12"), true);
+    assert.equal(retried.cells.get("6,12").objects.every((part) => app.scene.children.includes(part)), true);
     assert.equal(app.scene.children.slice(0, 5).every((obj) => obj.visible === true), true);
     retried.dispose();
   } finally {

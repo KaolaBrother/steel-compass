@@ -728,16 +728,17 @@ async function main() {
     boundSlice = campaign.slice;
     sliceRebound = true;
     cameraFeedback.reset();
-    if (stageScene) {
+    const sameStage = boundSlice !== null && stageScene !== null && stage?.level === campaign.level;
+    if (!sameStage && stageScene) {
       stageScene.dispose();
       stageScene = null;
     }
     clearEffects();
-    if (wardPip) {
+    if (!sameStage && wardPip) {
       removeSubtree(app.scene, wardPip.view.root);
       wardPip = null;
     }
-    view = null;
+    if (!sameStage) view = null;
     if (boundSlice === null) {
       stage = null;
       if (player && playerVisible) {
@@ -746,21 +747,33 @@ async function main() {
       }
       return;
     }
-    stage = STAGES[campaign.level - 1];
-    stageScene = buildStageScene(stage, GRID, app);
+    if (sameStage) {
+      stageScene.reset();
+    } else {
+      stage = STAGES[campaign.level - 1];
+      stageScene = buildStageScene(stage, GRID, app);
+    }
     if (boundSlice.stage) {
       for (const wall of boundSlice.stage.walls.values()) {
         if (!wall.alive) stageScene.removeCell(`${wall.column},${wall.row}`);
       }
       const eagleWall = [...boundSlice.stage.walls.values()].find((wall) => wall.element === "eagle");
       if (eagleWall) {
-        const eagleTile = stageScene.plan.tiles.find((entry) => entry.kind === "eagle");
-        const top = eagleTile ? eagleTileTop(eagleTile) : 2;
-        const pip = makeWardPip();
-        pip.root.position.set(eagleWall.x, top + 0.95, eagleWall.y);
-        app.scene.add(pip.root);
-        setSubtreeVisible(pip.root, false);
-        wardPip = { view: pip, wall: eagleWall, shown: false };
+        if (wardPip) {
+          wardPip.wall = eagleWall;
+          if (wardPip.shown) {
+            setSubtreeVisible(wardPip.view.root, false);
+            wardPip.shown = false;
+          }
+        } else {
+          const eagleTile = stageScene.plan.tiles.find((entry) => entry.kind === "eagle");
+          const top = eagleTile ? eagleTileTop(eagleTile) : 2;
+          const pip = makeWardPip();
+          pip.root.position.set(eagleWall.x, top + 0.95, eagleWall.y);
+          app.scene.add(pip.root);
+          setSubtreeVisible(pip.root, false);
+          wardPip = { view: pip, wall: eagleWall, shown: false };
+        }
       }
     }
     if (!player) {
@@ -1199,26 +1212,24 @@ async function main() {
     for (let i = 0; i < points.length; i += 1) {
       let card = trail.cards[i];
       if (!card) {
+        const channels = trailChannels(i);
         card = new Mesh(
           flatCardGeometry(1, 1),
           new MeshStandardMaterial({
             color: 0xff7800,
             emissive: 0xff3d00,
-            emissiveIntensity: 3,
+            emissiveIntensity: channels.emissiveIntensity,
             transparent: true,
-            opacity: 0.8,
+            opacity: channels.opacity,
             roughness: 0.4,
           }),
         );
+        card.scale.set(channels.size, 1, channels.size);
         trail.cards[i] = card;
         app.scene.add(card);
       }
-      const channels = trailChannels(i);
-      card.visible = true;
+      if (!card.visible) card.visible = true;
       card.position.set(points[i].x, points[i].y, points[i].z);
-      card.scale.set(channels.size, 1, channels.size);
-      card.material.opacity = channels.opacity;
-      card.material.emissiveIntensity = channels.emissiveIntensity;
     }
     for (let i = points.length; i < trail.cards.length; i += 1) {
       trail.cards[i].visible = false;
