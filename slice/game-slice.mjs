@@ -1,4 +1,5 @@
 import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
+import { BOSSES, ENCOUNTERS } from "./encounters.mjs";
 import {
   createBomberPass,
   createSeededRng,
@@ -292,20 +293,36 @@ export function createSlice(options = {}) {
   return slice;
 }
 
+function resolveWaveEncounter(spec) {
+  if (spec === null || spec === undefined) return null;
+  const level = typeof spec === "number" ? spec : spec.level;
+  const encounter = ENCOUNTERS.find((entry) => entry.level === level);
+  if (!encounter) throw new Error(`unknown wave encounter level: ${level}`);
+  if (typeof spec === "object" && spec.revision !== undefined && spec.revision !== encounter.revision) {
+    throw new Error(`wave encounter ${level} revision ${spec.revision} does not match authored ${encounter.revision}`);
+  }
+  return encounter;
+}
+
 function attachWave(slice, options, stage) {
   const spec = options.wave;
   if (spec === undefined || spec === null) return;
   const wave = spec === true ? {} : spec;
+  const encounter = resolveWaveEncounter(wave.encounter);
   const markers = wave.spawns ?? (stage ? stage.spawns.enemy : []);
   const playerMarker = wave.playerSpawn ?? (stage && stage.spawns.player.length > 0 ? stage.spawns.player[0] : null);
+  const remaining = wave.remaining ?? wave.total ?? (encounter ? encounter.roster.length : WAVE.total);
+  if (encounter && remaining > encounter.roster.length) {
+    throw new Error(`wave remaining ${remaining} exceeds the encounter roster of ${encounter.roster.length}`);
+  }
   slice.score = wave.score ?? 0;
   slice.lives = wave.lives ?? WAVE.lives;
   slice.wave = {
-    remaining: wave.remaining ?? wave.total ?? WAVE.total,
+    remaining,
     active: 0,
     timer: wave.timer ?? 0,
-    maxActive: wave.maxActive ?? WAVE.maxActive,
-    interval: wave.interval ?? WAVE.spawnInterval,
+    maxActive: wave.maxActive ?? encounter?.maxActive ?? WAVE.maxActive,
+    interval: wave.interval ?? encounter?.spawnInterval ?? WAVE.spawnInterval,
     clearRadius: wave.clearRadius ?? WAVE.clearRadius,
     respawnDelay: wave.respawnDelay ?? WAVE.respawnDelay,
     completeDelay: wave.completeDelay ?? WAVE.completeDelay,
@@ -313,6 +330,7 @@ function attachWave(slice, options, stage) {
     playerSpawn: playerMarker ? { x: playerMarker.x, y: playerMarker.y } : null,
     respawnTimer: null,
     completeTimer: null,
+    encounter,
   };
   if (playerMarker && options.player?.x === undefined && options.player?.y === undefined) {
     slice.player.x = playerMarker.x;
@@ -1162,7 +1180,10 @@ function reapEnemies(slice, events, at) {
         encounter: enemy.encounter ?? null,
         ...(slice.wave ? waveRecord(slice) : {}),
       });
-      spawnBonusDrop(slice, enemy, events, at);
+      if (!slice.wave?.encounter) spawnBonusDrop(slice, enemy, events, at);
+    }
+    if (enemy.carrier !== undefined) {
+      spawnBonusDrop(slice, enemy, events, at, enemy.carrier);
     }
     if (
       slice.wave && slice.outcome === null && slice.wave.completeTimer === null
@@ -1173,14 +1194,14 @@ function reapEnemies(slice, events, at) {
   }
 }
 
-function spawnBonusDrop(slice, enemy, events, at) {
+function spawnBonusDrop(slice, enemy, events, at, type) {
   const next = slice.counters.bonusesSpawned + 1;
   slice.counters.bonusesSpawned = next;
   const bonus = {
     id: `bonus-${next}`,
     x: enemy.x,
     y: enemy.y,
-    type: BONUS_TYPES[Math.floor(enemyRoll(slice) * BONUS_TYPES.length) % BONUS_TYPES.length],
+    type: type ?? BONUS_TYPES[Math.floor(enemyRoll(slice) * BONUS_TYPES.length) % BONUS_TYPES.length],
     lifetime: BONUS.lifetime,
     collected: false,
     age: 0,
@@ -2150,7 +2171,20 @@ function stepWave(slice, dt, events, at) {
 
 function attemptWaveSpawn(slice, events, at) {
   const wave = slice.wave;
-  const variant = enemyRoll(slice) < WAVE.bossChance ? "boss" : waveVariant(enemyRoll(slice));
+  const encounter = wave.encounter ?? null;
+  let spec;
+  let carrier = null;
+  if (encounter !== null) {
+    const index = encounter.roster.length - wave.remaining;
+    if (index < 0 || index >= encounter.roster.length) return;
+    const unit = encounter.roster[index];
+    const boss = BOSSES[unit] ?? null;
+    if (boss !== null && boss.alone && slice.enemies.some((enemy) => enemy.alive)) return;
+    spec = boss !== null ? { variant: "boss", encounter: unit } : { variant: unit };
+    carrier = encounter.carriers.find((entry) => entry.ordinal === index + 1) ?? null;
+  } else {
+    spec = { variant: enemyRoll(slice) < WAVE.bossChance ? "boss" : waveVariant(enemyRoll(slice)) };
+  }
   const order = [...wave.spawns];
   for (let i = order.length - 1; i > 0; i -= 1) {
     const j = Math.floor(enemyRoll(slice) * (i + 1)) % (i + 1);
@@ -2163,19 +2197,21 @@ function attemptWaveSpawn(slice, events, at) {
     events.push({ type: "enemy-spawn-blocked", at: at(), ...waveRecord(slice) });
     return;
   }
-  const enemy = spawnEnemy(slice, { variant, x: point.x, y: point.y });
+  const enemy = spawnEnemy(slice, { ...spec, x: point.x, y: point.y });
   enemy.fromWave = true;
+  if (carrier !== null) enemy.carrier = carrier.pickup;
   wave.remaining -= 1;
   wave.active += 1;
   events.push({
     type: "enemy-spawned",
     at: at(),
     enemy: enemy.id,
-    variant,
+    variant: enemy.variant,
     x: point.x,
     y: point.y,
     column: point.column,
     row: point.row,
+    carrier: enemy.carrier ?? null,
     ...waveRecord(slice),
   });
 }
