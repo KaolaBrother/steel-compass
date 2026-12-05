@@ -113,6 +113,36 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
   }
 });
 
+test("water glints sweep each contiguous cluster and clear on dispose", () => {
+  const restore = installCanvasStub();
+  try {
+    const app = makeApp();
+    const built = buildStageScene(STAGES[0], GRID, app);
+    const glints = built.objects.filter((obj) => obj.name.startsWith("water:glint:"));
+    assert.equal(glints.length, 1);
+    for (const mesh of glints) {
+      assert.equal(mesh._type, "Mesh");
+      assert.equal(mesh.material, glints[0].material);
+      assert.equal(mesh.material.transparent, true);
+    }
+    const before = glints[0].position.x;
+    assert.equal(built.update(1.5), true);
+    assert.notEqual(glints[0].position.x, before);
+    built.dispose();
+    assert.equal(app.scene.children.filter((obj) => obj.name.startsWith("water:glint:")).length, 0);
+
+    const wide = buildStageScene(STAGES[3], GRID, app);
+    assert.equal(wide.objects.filter((obj) => obj.name.startsWith("water:glint:")).length, 4);
+    wide.dispose();
+    const noWater = buildStageScene({ level: 99, table: "TEST", cells: STAGES[0].cells.map((row) => row.map((cell) => (cell === "water" ? "empty" : cell))), base: null }, GRID, app);
+    assert.equal(noWater.objects.filter((obj) => obj.name.startsWith("water:glint:")).length, 0);
+    assert.equal(noWater.update(1.5), false);
+    noWater.dispose();
+  } finally {
+    restore();
+  }
+});
+
 test("removeCell hides only the destroyed brick and leaves its neighbors intact", () => {
   const restore = installCanvasStub();
   try {

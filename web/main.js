@@ -940,6 +940,7 @@ async function main() {
         }
       }
     }
+    if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
     reflect();
     if (sliceRebound) {
       sliceRebound = false;
