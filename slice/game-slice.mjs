@@ -146,6 +146,7 @@ export const HOMING_MISSILE = Object.freeze({
   turnRate: 2,
   collisionRadius: 0.2,
   explosionLifetime: 1,
+  explosionRadius: 1.6,
   targetWidth: 1.8,
   targetDepth: 1.8,
   targetHeight: 1.5,
@@ -339,6 +340,7 @@ export function launchHomingMissile(slice, options = {}) {
     initialHeight: options.initialHeight ?? HOMING_MISSILE.initialHeight,
     turnRate: options.turnRate ?? HOMING_MISSILE.turnRate,
     collisionRadius: options.collisionRadius ?? HOMING_MISSILE.collisionRadius,
+    explosionRadius: options.explosionRadius ?? HOMING_MISSILE.explosionRadius,
     phase: "launch",
     target,
     source: options.source ?? null,
@@ -1788,6 +1790,7 @@ function finishMissile(slice, missile, cause) {
     x: missile.x,
     y: missile.y,
     altitude: missile.altitude,
+    radius: missile.explosionRadius ?? HOMING_MISSILE.explosionRadius,
     age: 0,
     lifetime: HOMING_MISSILE.explosionLifetime,
   });

@@ -4,13 +4,15 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
-  PointLight,
   SphereGeometry,
 } from "@vrpai/sdk";
+import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
+import { BLAST, blastChannels } from "./blast-fx.mjs";
 
 let sharedBomberAssets = null;
 let sharedBombAssets = null;
-let sharedExplosionGeometry = null;
+let sharedFlashGeometry = null;
+let sharedCueMaterial = null;
 
 function bomberAssets() {
   if (!sharedBomberAssets) {
@@ -38,9 +40,29 @@ function bombAssets() {
   return sharedBombAssets;
 }
 
-function explosionSphereGeometry() {
-  if (!sharedExplosionGeometry) sharedExplosionGeometry = new SphereGeometry(1, 16, 12);
-  return sharedExplosionGeometry;
+function flashGeometry() {
+  if (!sharedFlashGeometry) sharedFlashGeometry = new SphereGeometry(1, 16, 12);
+  return sharedFlashGeometry;
+}
+
+function cueMaterial() {
+  if (!sharedCueMaterial) {
+    sharedCueMaterial = new MeshStandardMaterial({
+      color: 0xff4030,
+      emissive: 0xff4030,
+      emissiveIntensity: 1.6,
+      transparent: true,
+      opacity: 0.4,
+      roughness: 0.5,
+    });
+  }
+  return sharedCueMaterial;
+}
+
+export function createGroundCue() {
+  const mesh = new Mesh(flatRingGeometry(1, 0.55, 24), cueMaterial());
+  mesh.name = "bomber:ground-cue";
+  return mesh;
 }
 
 export function createBomberMesh() {
@@ -88,27 +110,80 @@ export function createBombMesh() {
   return root;
 }
 
-export function createExplosionVisual(initialState) {
+export function createExplosionVisual(initialState, options = {}) {
+  const groundY = options.groundY ?? 0;
   const root = new Group();
-  const material = new MeshStandardMaterial({
+
+  const flashMaterial = new MeshStandardMaterial({
     color: 0xff8000,
     emissive: 0xff8000,
     emissiveIntensity: initialState?.emissionEnergy ?? 3.0,
+    transparent: true,
+    opacity: 1,
     roughness: 0.35,
   });
-  const sphere = new Mesh(explosionSphereGeometry(), material);
-  const r = initialState?.radius ?? 0.1;
-  sphere.scale.set(r, r, r);
+  const flash = new Mesh(flashGeometry(), flashMaterial);
+  flash.scale.setScalar(Math.max(0.01, initialState?.radius ?? 0.1));
 
-  const light = new PointLight(
-    0xff8000,
-    initialState?.lightEnergy ?? 8.0,
-    initialState?.lightRange ?? 5.0,
-  );
-  light.position.set(0, 0.5, 0);
+  const ringMaterial = new MeshStandardMaterial({
+    color: 0xffa050,
+    emissive: 0xff7830,
+    emissiveIntensity: 2.4,
+    transparent: true,
+    opacity: BLAST.ringOpacity,
+    roughness: 0.5,
+  });
+  const ring = new Mesh(flatRingGeometry(1, BLAST.ringInner, 28), ringMaterial);
+  ring.position.y = groundY - (initialState?.position?.y ?? 0) + 0.03;
 
-  root.add(sphere, light);
-  return { root, sphere, material, light };
+  const scorchMaterial = new MeshStandardMaterial({
+    color: 0x14100c,
+    emissive: 0x000000,
+    transparent: true,
+    opacity: BLAST.scorchOpacity,
+    roughness: 1,
+  });
+  const scorch = new Mesh(flatCardGeometry(1, 1), scorchMaterial);
+  scorch.position.y = ring.position.y - 0.005;
+
+  const debrisMaterial = new MeshStandardMaterial({
+    color: 0x2a1a10,
+    emissive: 0xff5000,
+    emissiveIntensity: 0.6,
+    transparent: true,
+    roughness: 0.9,
+  });
+  const debris = [];
+  for (let i = 0; i < BLAST.debrisCount; i += 1) {
+    const chip = new Mesh(uv2BoxGeometry(BLAST.debrisSize, BLAST.debrisSize, BLAST.debrisSize), debrisMaterial);
+    debris.push(chip);
+    root.add(chip);
+  }
+
+  root.add(flash, ring, scorch);
+  return { root, flash, flashMaterial, ring, ringMaterial, scorch, scorchMaterial, debris, debrisMaterial };
+}
+
+export function syncExplosionVisual(visual, explosion) {
+  const channels = blastChannels(explosion.age ?? 0, explosion.duration ?? 1, explosion.maxRadius ?? 1, {
+    seed: explosion.id ?? 0,
+    simRadius: explosion.radius,
+  });
+  visual.flash.scale.setScalar(channels.flash.scale);
+  visual.flashMaterial.emissiveIntensity = explosion.emissionEnergy ?? channels.flash.emissiveIntensity;
+  visual.flashMaterial.opacity = channels.flash.opacity;
+  visual.ring.scale.set(channels.ring.radius, 1, channels.ring.radius);
+  visual.ringMaterial.opacity = channels.ring.opacity;
+  visual.scorch.scale.set(channels.scorch.scale, 1, channels.scorch.scale);
+  visual.scorchMaterial.opacity = channels.scorch.opacity;
+  for (let i = 0; i < visual.debris.length; i += 1) {
+    const chip = visual.debris[i];
+    const d = channels.debris[i];
+    chip.position.set(d.x, d.y, d.z);
+    chip.rotation.set(d.spin, d.spin * 0.7, 0);
+  }
+  visual.debrisMaterial.opacity = channels.debrisOpacity;
+  return true;
 }
 
 export function removeSubtree(parent, node) {
@@ -118,8 +193,10 @@ export function removeSubtree(parent, node) {
   parent.remove(node);
 }
 
-export function createBomberPassView(scene) {
+export function createBomberPassView(scene, options = {}) {
+  const groundY = options.groundY ?? 0;
   let bomberMesh = null;
+  let groundCue = null;
   const bombMeshes = new Map();
   const explosionVisuals = new Map();
 
@@ -132,6 +209,12 @@ export function createBomberPassView(scene) {
         scene.add(bomberMesh);
         dirty = true;
       }
+      if (!groundCue) {
+        groundCue = createGroundCue();
+        groundCue.scale.set(1.4, 1, 1.4);
+        scene.add(groundCue);
+        dirty = true;
+      }
       const p = pass.bomber.position;
       if (bomberMesh.position.x !== p.x || bomberMesh.position.y !== p.y || bomberMesh.position.z !== p.z) {
         bomberMesh.position.set(p.x, p.y, p.z);
@@ -141,10 +224,21 @@ export function createBomberPassView(scene) {
         bomberMesh.rotation.y = pass.bomber.yaw;
         dirty = true;
       }
-    } else if (bomberMesh) {
-      removeSubtree(scene, bomberMesh);
-      bomberMesh = null;
-      dirty = true;
+      if (groundCue.position.x !== p.x || groundCue.position.z !== p.z) {
+        groundCue.position.set(p.x, groundY + 0.03, p.z);
+        dirty = true;
+      }
+    } else {
+      if (bomberMesh) {
+        removeSubtree(scene, bomberMesh);
+        bomberMesh = null;
+        dirty = true;
+      }
+      if (groundCue) {
+        scene.remove(groundCue);
+        groundCue = null;
+        dirty = true;
+      }
     }
 
     const activeBombIds = new Set();
@@ -180,25 +274,13 @@ export function createBomberPassView(scene) {
       activeExplosionIds.add(explosion.id);
       let visual = explosionVisuals.get(explosion.id);
       if (!visual) {
-        visual = createExplosionVisual(explosion);
+        visual = createExplosionVisual(explosion, { groundY });
         visual.root.position.set(explosion.position.x, explosion.position.y, explosion.position.z);
         scene.add(visual.root);
         explosionVisuals.set(explosion.id, visual);
         dirty = true;
       }
-      const r = Math.max(0.01, explosion.radius);
-      if (visual.sphere.scale.x !== r) {
-        visual.sphere.scale.set(r, r, r);
-        dirty = true;
-      }
-      if (visual.material.emissiveIntensity !== explosion.emissionEnergy) {
-        visual.material.emissiveIntensity = explosion.emissionEnergy;
-        dirty = true;
-      }
-      if (visual.light.intensity !== explosion.lightEnergy) {
-        visual.light.intensity = explosion.lightEnergy;
-        dirty = true;
-      }
+      if (syncExplosionVisual(visual, explosion)) dirty = true;
     }
     for (const [id, visual] of explosionVisuals.entries()) {
       if (!activeExplosionIds.has(id)) {
@@ -212,10 +294,17 @@ export function createBomberPassView(scene) {
   }
 
   function counts() {
+    let blastParts = 0;
+    for (const visual of explosionVisuals.values()) {
+      blastParts += 3 + visual.debris.length;
+    }
     return {
       bomber: bomberMesh ? 1 : 0,
+      groundCue: groundCue ? 1 : 0,
       bombs: bombMeshes.size,
       explosions: explosionVisuals.size,
+      blastParts,
+      lights: 0,
     };
   }
 
@@ -224,6 +313,11 @@ export function createBomberPassView(scene) {
     if (bomberMesh) {
       removeSubtree(scene, bomberMesh);
       bomberMesh = null;
+      dirty = true;
+    }
+    if (groundCue) {
+      scene.remove(groundCue);
+      groundCue = null;
       dirty = true;
     }
     for (const mesh of bombMeshes.values()) {
