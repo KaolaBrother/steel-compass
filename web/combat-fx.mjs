@@ -2,7 +2,7 @@ import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { DIRECTIONS } from "../slice/game-slice.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 
-export const COMBAT_FX_CAP = Object.freeze({ box: 64, card: 32 });
+export const COMBAT_FX_CAP = Object.freeze({ box: 32, card: 16 });
 
 const PRIORITY = Object.freeze({
   tracer: 1,
