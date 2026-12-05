@@ -288,7 +288,7 @@ function stageBounds() {
   };
 }
 
-function buildStageState(stage) {
+export function buildStageState(stage) {
   if (!stage || !Array.isArray(stage.cells)) {
     throw new Error("a stage slice needs the shared stage cells");
   }
@@ -395,6 +395,19 @@ export function launchHomingMissile(slice, options = {}) {
   return missile;
 }
 
+export function attachEnemyTakeDamage(enemy) {
+  enemy.takeDamage = (amount) => {
+    if (!enemy.alive) return enemy.health;
+    enemy.health -= amount;
+    if (enemy.health <= 0) {
+      enemy.alive = false;
+      enemy.active = false;
+    }
+    return enemy.health;
+  };
+  return enemy;
+}
+
 export function spawnEnemy(slice, options = {}) {
   if (!slice || !Array.isArray(slice.enemies) || !Array.isArray(slice.effects) || !slice.counters) {
     throw new Error("spawnEnemy requires a slice created by createSlice");
@@ -434,15 +447,7 @@ export function spawnEnemy(slice, options = {}) {
     enemy.shotCount = options.shotCount ?? 0;
     enemy.missileCooldown = options.missileCooldown ?? 0;
   }
-  enemy.takeDamage = (amount) => {
-    if (!enemy.alive) return enemy.health;
-    enemy.health -= amount;
-    if (enemy.health <= 0) {
-      enemy.alive = false;
-      enemy.active = false;
-    }
-    return enemy.health;
-  };
+  attachEnemyTakeDamage(enemy);
   slice.enemies.push(enemy);
   return enemy;
 }
