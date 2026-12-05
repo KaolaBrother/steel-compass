@@ -21,7 +21,9 @@ import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createAudio } from "./audio.mjs";
-import { flatCardGeometry } from "./fx-cards.mjs";
+import { flatCardGeometry, flatRingGeometry } from "./fx-cards.mjs";
+import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
+import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
@@ -124,7 +126,6 @@ function makeShot() {
 function makeMissile() {
   const bodyMaterial = cachedMaterial("missile:body", () => new MeshStandardMaterial({ color: 0xb30000, roughness: 0.45, metalness: 0.25 }));
   const headMaterial = cachedMaterial("missile:head", () => new MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.28, metalness: 0.65 }));
-  const flameMaterial = cachedMaterial("missile:flame", () => new MeshStandardMaterial({ color: 0xff7800, emissive: 0xff3d00, emissiveIntensity: 3, roughness: 0.25 }));
   const finX = cachedGeometry("missile:finX", () => new BoxGeometry(0.05, 0.3, 0.3));
   const finZ = cachedGeometry("missile:finZ", () => new BoxGeometry(0.3, 0.3, 0.05));
   const parts = [];
@@ -138,7 +139,6 @@ function makeMissile() {
   add(finX, bodyMaterial, -0.2, -0.3, 0);
   add(finZ, bodyMaterial, 0, -0.3, 0.2);
   add(finZ, bodyMaterial, 0, -0.3, -0.2);
-  add(cachedGeometry("missile:flame", () => new CylinderGeometry(0.1, 0.1, 0.5, 12)), flameMaterial, 0, -0.6, 0);
   return parts;
 }
 
@@ -220,6 +220,41 @@ function makeExplosion() {
   );
 }
 
+function makeMissileImpact(effect) {
+  const root = new Group();
+  const flashMaterial = new MeshStandardMaterial({
+    color: 0xffd090,
+    emissive: 0xff6a00,
+    emissiveIntensity: BLAST.flashEmissive,
+    transparent: true,
+    opacity: 1,
+    roughness: 0.3,
+  });
+  const flash = new Mesh(cachedGeometry("blast:sphere", () => new SphereGeometry(1, 18, 10)), flashMaterial);
+  flash.position.set(effect.x, effect.altitude ?? GROUND_TOP + 0.55, effect.y);
+  const ringMaterial = new MeshStandardMaterial({
+    color: 0xffa050,
+    emissive: 0xff7830,
+    emissiveIntensity: 2.4,
+    transparent: true,
+    opacity: BLAST.ringOpacity,
+    roughness: 0.5,
+  });
+  const ring = new Mesh(flatRingGeometry(1, BLAST.ringInner, 24), ringMaterial);
+  ring.position.set(effect.x, GROUND_TOP + 0.03, effect.y);
+  root.add(flash, ring);
+  return { kind: "missile", root, flash, flashMaterial, ring, ringMaterial };
+}
+
+function poseMissileImpact(visual, effect) {
+  const channels = blastChannels(effect.age, effect.lifetime, effect.radius ?? 1);
+  visual.flash.scale.setScalar(channels.flash.scale);
+  visual.flashMaterial.opacity = channels.flash.opacity;
+  visual.flashMaterial.emissiveIntensity = channels.flash.emissiveIntensity;
+  visual.ring.scale.set(channels.ring.radius, 1, channels.ring.radius);
+  visual.ringMaterial.opacity = channels.ring.opacity;
+}
+
 function makeFxLeaf(id, options = {}) {
   const color = options.color ?? 0xffc845;
   const width = options.width ?? 1.4;
@@ -298,6 +333,7 @@ function effectSnapshot(effect) {
     x: effect.x,
     y: effect.y,
     altitude: effect.altitude,
+    radius: effect.radius ?? null,
     age: effect.age,
     lifetime: effect.lifetime,
   };
@@ -371,6 +407,7 @@ async function main() {
   let lastRendered = null;
   const shotMeshes = new Map();
   const missileMeshes = new Map();
+  const missileTrails = new Map();
   const explosionMeshes = new Map();
   const enemyMeshes = new Map();
   const bonusMeshes = new Map();
@@ -395,7 +432,11 @@ async function main() {
       for (const part of parts) app.scene.remove(part.mesh);
     }
     missileMeshes.clear();
-    for (const mesh of explosionMeshes.values()) app.scene.remove(mesh);
+    for (const trail of missileTrails.values()) {
+      for (const card of trail.cards) app.scene.remove(card);
+    }
+    missileTrails.clear();
+    for (const visual of explosionMeshes.values()) app.scene.remove(visual.root ?? visual.mesh);
     explosionMeshes.clear();
     for (const tank of enemyMeshes.values()) tank.dispose();
     enemyMeshes.clear();
@@ -761,6 +802,85 @@ async function main() {
   window.addEventListener("resize", scheduleViewport);
   window.addEventListener("orientationchange", scheduleViewport);
 
+  function syncMissileTrail(missile) {
+    let trail = missileTrails.get(missile.id);
+    if (!trail) {
+      trail = { sampler: createTrailSampler(), cards: [] };
+      missileTrails.set(missile.id, trail);
+    }
+    const length = Math.hypot(missile.dx, missile.dAltitude, missile.dy);
+    const dir = length > 0
+      ? { x: missile.dx / length, y: missile.dAltitude / length, z: missile.dy / length }
+      : MISSILE_FORWARD;
+    trail.sampler.push({
+      x: missile.x - dir.x * MISSILE_TRAIL.tail,
+      y: missile.altitude - dir.y * MISSILE_TRAIL.tail,
+      z: missile.y - dir.z * MISSILE_TRAIL.tail,
+    });
+    const points = trail.sampler.points();
+    for (let i = 0; i < points.length; i += 1) {
+      let card = trail.cards[i];
+      if (!card) {
+        card = new Mesh(
+          flatCardGeometry(1, 1),
+          new MeshStandardMaterial({
+            color: 0xff7800,
+            emissive: 0xff3d00,
+            emissiveIntensity: 3,
+            transparent: true,
+            opacity: 0.8,
+            roughness: 0.4,
+          }),
+        );
+        trail.cards[i] = card;
+        app.scene.add(card);
+      }
+      const channels = trailChannels(i);
+      card.visible = true;
+      card.position.set(points[i].x, points[i].y, points[i].z);
+      card.scale.set(channels.size, 1, channels.size);
+      card.material.opacity = channels.opacity;
+      card.material.emissiveIntensity = channels.emissiveIntensity;
+    }
+    for (let i = points.length; i < trail.cards.length; i += 1) {
+      trail.cards[i].visible = false;
+    }
+  }
+
+  function dropMissileTrail(id) {
+    const trail = missileTrails.get(id);
+    if (!trail) return;
+    for (const card of trail.cards) app.scene.remove(card);
+    missileTrails.delete(id);
+  }
+
+  function effectCounts() {
+    let trailCards = 0;
+    for (const trail of missileTrails.values()) trailCards += trail.cards.length;
+    let passBombs = 0;
+    let passExplosions = 0;
+    let passParts = 0;
+    let passCues = 0;
+    for (const passView of airSupportViews.values()) {
+      const c = passView.counts();
+      passBombs += c.bombs;
+      passExplosions += c.explosions;
+      passParts += c.blastParts;
+      passCues += c.groundCue;
+    }
+    return {
+      missiles: missileMeshes.size,
+      trailCards,
+      trailCap: MISSILE_TRAIL.cap,
+      bomberPasses: airSupportViews.size,
+      bombs: passBombs,
+      explosions: passExplosions,
+      blastParts: passParts,
+      groundCues: passCues,
+      lights: 0,
+    };
+  }
+
   const liveShots = new Set();
   const liveMissiles = new Set();
   const liveEnemies = new Set();
@@ -887,12 +1007,14 @@ async function main() {
           for (const part of missileParts) app.scene.add(part.mesh);
         }
         poseMissile(missileParts, missile);
+        syncMissileTrail(missile);
         dirty = true;
       }
       for (const [id, parts] of missileMeshes) {
         if (!liveMissiles.has(id)) {
           for (const part of parts) app.scene.remove(part.mesh);
           missileMeshes.delete(id);
+          dropMissileTrail(id);
           dirty = true;
         }
       }
@@ -935,18 +1057,24 @@ async function main() {
       for (const effect of slice.effects) {
         if (effect.type !== "missile-explosion" && effect.type !== "enemy-explosion") continue;
         liveExplosions.add(effect.id);
-        let explosionMesh = explosionMeshes.get(effect.id);
-        if (!explosionMesh) {
-          explosionMesh = makeExplosion();
-          explosionMeshes.set(effect.id, explosionMesh);
-          app.scene.add(explosionMesh);
+        let visual = explosionMeshes.get(effect.id);
+        if (!visual) {
+          visual = effect.type === "missile-explosion"
+            ? makeMissileImpact(effect)
+            : { kind: "enemy", mesh: makeExplosion() };
+          explosionMeshes.set(effect.id, visual);
+          app.scene.add(visual.root ?? visual.mesh);
         }
-        poseExplosion(explosionMesh, effect);
+        if (visual.kind === "missile") {
+          poseMissileImpact(visual, effect);
+        } else {
+          poseExplosion(visual.mesh, effect);
+        }
         dirty = true;
       }
-      for (const [id, mesh] of explosionMeshes) {
+      for (const [id, visual] of explosionMeshes) {
         if (!liveExplosions.has(id)) {
-          app.scene.remove(mesh);
+          app.scene.remove(visual.root ?? visual.mesh);
           explosionMeshes.delete(id);
           dirty = true;
         }
@@ -995,7 +1123,7 @@ async function main() {
         livePasses.add(entry.id);
         let passView = airSupportViews.get(entry.id);
         if (!passView) {
-          passView = createBomberPassView(app.scene);
+          passView = createBomberPassView(app.scene, { groundY: GROUND_TOP });
           airSupportViews.set(entry.id, passView);
         }
         if (passView.sync(entry.pass)) dirty = true;
@@ -1046,6 +1174,7 @@ async function main() {
       get: () => ({ ...lighting, live: readEngineLightingState(engine) }),
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
+    effects: { enumerable: true, get: effectCounts },
     frameNow: {
       enumerable: true,
       get() {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Scene } from "@vrpai/sdk";
 import { GRID, STAGES } from "../slice/stage-layouts.mjs";
-import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
+import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 
 function installCanvasStub() {
@@ -84,6 +84,33 @@ test("flatCardGeometry carries the WKWebView-safe position/normal/uv/uv2/index l
 
   assert.equal(flatCardGeometry(1.4, 2.2), card);
   assert.notEqual(flatCardGeometry(1.4, 2.4), card);
+});
+
+test("flatRingGeometry carries the WKWebView-safe annulus layout in both windings", () => {
+  const ring = flatRingGeometry(1, 0.74, 12);
+  const pos = ring.getAttribute("position");
+  const normal = ring.getAttribute("normal");
+  const uv = ring.getAttribute("uv");
+  const uv2 = ring.getAttribute("uv2");
+  assert.ok(pos && normal && uv && uv2);
+  assert.equal(pos.count, 24);
+  for (let vertex = 0; vertex < pos.count; vertex += 1) {
+    assert.equal(normal.getY(vertex), 1);
+    const radius = Math.hypot(pos.getX(vertex), pos.getZ(vertex));
+    assert.ok(Math.abs(radius - 1) < 1e-6 || Math.abs(radius - 0.74) < 1e-6);
+  }
+  assert.equal(uv.count, pos.count);
+  assert.equal(uv2.count, pos.count);
+  assert.equal(uv2.array.length, pos.count * 2);
+  assert.equal(ring.getIndex().count, 144);
+
+  const wire = ring._toJSON();
+  assert.equal(wire.shape, "custom_mesh");
+  assert.equal(wire.uvs2.length, pos.count * 2);
+  assert.equal(wire.indices.length, 144);
+
+  assert.equal(flatRingGeometry(1, 0.74, 12), ring);
+  assert.notEqual(flatRingGeometry(1, 0.74, 24), ring);
 });
 
 test("uv2BoxGeometry stays the shared cached custom_mesh layout", () => {
