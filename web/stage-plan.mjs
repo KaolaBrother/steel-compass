@@ -21,8 +21,8 @@ export const SCENERY = Object.freeze({
     y: -0.6,
     columns: 13,
     rows: 13,
-    color: Object.freeze({ r: 0.3, g: 0.3, b: 0.3 }),
-    gridColor: Object.freeze({ r: 0.2, g: 0.2, b: 0.2 }),
+    color: Object.freeze({ r: 0.22, g: 0.22, b: 0.24 }),
+    gridColor: Object.freeze({ r: 0.34, g: 0.34, b: 0.38 }),
     gridLine: 0.02,
   }),
   boundary: Object.freeze({
@@ -36,20 +36,20 @@ export const SCENERY = Object.freeze({
   colors: Object.freeze({
     brick: Object.freeze({ r: 0.7, g: 0.3, b: 0.2 }),
     steel: Object.freeze({ r: 0.5, g: 0.5, b: 0.6 }),
-    steelEdge: Object.freeze({ r: 0.6, g: 0.6, b: 0.68 }),
+    steelEdge: Object.freeze({ r: 0.72, g: 0.72, b: 0.8 }),
     water: Object.freeze({ r: 0.2, g: 0.4, b: 0.8 }),
     trees: Object.freeze({ r: 0.2, g: 0.5, b: 0.2 }),
     trunk: Object.freeze({ r: 0.4, g: 0.3, b: 0.2 }),
     treeGround: Object.freeze({ r: 0.3, g: 0.2, b: 0.1 }),
     eagle: Object.freeze({ r: 0.8, g: 0.7, b: 0.2 }),
-    eagleHead: Object.freeze({ r: 0.64, g: 0.56, b: 0.16 }),
-    eagleBase: Object.freeze({ r: 0.3, g: 0.3, b: 0.3 }),
+    eagleHead: Object.freeze({ r: 0.92, g: 0.88, b: 0.7 }),
+    eagleBase: Object.freeze({ r: 0.24, g: 0.24, b: 0.3 }),
     playerSpawn: Object.freeze({ r: 0, g: 1, b: 0 }),
     enemySpawn: Object.freeze({ r: 1, g: 0, b: 0 }),
   }),
   waterOpacity: 0.7,
   waterMetallic: 0.1,
-  waterRoughness: 0,
+  waterRoughness: 0.35,
   steelMetallic: 0.8,
   steelRoughness: 0.2,
   steelRenderMetalness: 0.35,
@@ -57,12 +57,12 @@ export const SCENERY = Object.freeze({
   tree: Object.freeze({
     count: 5,
     inset: 0.3,
-    scaleMin: 0.8,
-    scaleMax: 1.2,
+    scaleMin: 0.7,
+    scaleMax: 1.35,
     trunkRadius: 0.1,
     trunkHeight: 0.5,
     crownRadius: 0.4,
-    crownY: 0.6,
+    crownY: 0.55,
     plateThickness: 0.1,
   }),
   spawnMarker: Object.freeze({ radius: 0.5, height: 0.02, lift: 0.02 }),
@@ -219,24 +219,24 @@ function tileParts(kind, x, z, color) {
         },
         {
           shape: "box",
-          width: SCENERY.footprint * 0.6,
-          height: height * 0.1,
-          depth: SCENERY.footprint * 0.4,
-          x: -SCENERY.footprint * 0.4,
-          y: 0,
+          width: SCENERY.footprint * 0.72,
+          height: height * 0.08,
+          depth: SCENERY.footprint * 0.34,
+          x: -SCENERY.footprint * 0.42,
+          y: height * 0.04,
           z: 0,
-          rotationZ: (20 * Math.PI) / 180,
+          rotationZ: (32 * Math.PI) / 180,
           color: SCENERY.colors.eagle,
         },
         {
           shape: "box",
-          width: SCENERY.footprint * 0.6,
-          height: height * 0.1,
-          depth: SCENERY.footprint * 0.4,
-          x: SCENERY.footprint * 0.4,
-          y: 0,
+          width: SCENERY.footprint * 0.72,
+          height: height * 0.08,
+          depth: SCENERY.footprint * 0.34,
+          x: SCENERY.footprint * 0.42,
+          y: height * 0.04,
           z: 0,
-          rotationZ: (-20 * Math.PI) / 180,
+          rotationZ: (-32 * Math.PI) / 180,
           color: SCENERY.colors.eagle,
         },
       ],
@@ -244,7 +244,8 @@ function tileParts(kind, x, z, color) {
   }
   if (kind === "trees") {
     const height = SCENERY.heights.trees;
-    const seed = Math.trunc(SCENERY.footprint * 1000 + SCENERY.footprint * 100);
+    const seed = Math.trunc(SCENERY.footprint * 1000 + SCENERY.footprint * 100)
+      + Math.round((x + 64) * 97 + (z + 64) * 389);
     const random = mulberry32(seed);
     const trees = [];
     const inset = SCENERY.footprint / 2 - SCENERY.tree.inset;

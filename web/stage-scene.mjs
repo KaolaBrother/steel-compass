@@ -38,8 +38,8 @@ function brickTexture() {
       g.fillRect(x, y, 2 + (index % 4), 1 + (index % 3));
     }
     const course = height / 8;
-    g.strokeStyle = "#cbbfa8";
-    g.lineWidth = 2;
+    g.strokeStyle = "#4a3a30";
+    g.lineWidth = 3;
     for (let row = 0; row <= 8; row += 1) {
       g.beginPath();
       g.moveTo(0, row * course);
@@ -55,6 +55,14 @@ function brickTexture() {
         g.lineTo(x, (row + 1) * course);
         g.stroke();
       }
+    }
+    g.strokeStyle = "rgba(255,220,190,0.35)";
+    g.lineWidth = 1;
+    for (let row = 0; row < 8; row += 1) {
+      g.beginPath();
+      g.moveTo(0, row * course + 2);
+      g.lineTo(width, row * course + 2);
+      g.stroke();
     }
     g.fillStyle = "rgba(255,255,255,0.08)";
     g.fillRect(0, 0, width, 3);
@@ -73,8 +81,20 @@ function steelTexture() {
     g.strokeStyle = "rgba(0,0,0,0.35)";
     g.lineWidth = 2;
     g.strokeRect(8, 8, width - 16, height - 16);
-    g.fillStyle = "rgba(255,255,255,0.12)";
+    g.fillStyle = "rgba(255,255,255,0.28)";
     g.fillRect(8, 8, width - 16, 3);
+    g.strokeStyle = "rgba(255,255,255,0.3)";
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(14, height - 18);
+    g.lineTo(width * 0.45, 14);
+    g.stroke();
+    g.strokeStyle = "rgba(255,255,255,0.16)";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(width * 0.42, height - 12);
+    g.lineTo(width - 12, height * 0.5);
+    g.stroke();
     for (const [x, y] of [[16, 16], [width - 16, 16], [16, height - 16], [width - 16, height - 16], [width / 2, height / 2]]) {
       g.beginPath();
       g.arc(x, y, 4, 0, Math.PI * 2);
@@ -120,6 +140,30 @@ function groundTexture() {
   return texture;
 }
 
+function waterTexture() {
+  return canvasTexture("water", (g, width, height) => {
+    g.fillStyle = colorHex(SCENERY.colors.water);
+    g.fillRect(0, 0, width, height);
+    const band = height / 8;
+    for (let row = 0; row < 8; row += 1) {
+      const offset = row % 2 === 0 ? 0 : width / 8;
+      g.fillStyle = "rgba(0,0,60,0.22)";
+      g.fillRect(0, row * band, width, 2);
+      g.fillStyle = "rgba(190,220,255,0.5)";
+      for (let column = 0; column < 4; column += 1) {
+        const x = column * (width / 4) + offset + 8;
+        g.fillRect(x % width, row * band + band / 2 - 1, 14, 3);
+      }
+    }
+    for (let index = 0; index < 60; index += 1) {
+      const x = (index * 61 + 23) % width;
+      const y = (index * 83 + 11) % height;
+      g.fillStyle = "rgba(200,230,255,0.28)";
+      g.fillRect(x, y, 3, 1);
+    }
+  });
+}
+
 function material(name, create) {
   if (materials.has(name)) return materials.get(name);
   const created = create();
@@ -139,9 +183,8 @@ function steelMaterial() {
   return material("steel", () => new MeshStandardMaterial({
     color: 0xffffff,
     map: steelTexture(),
-    emissive: 0xffffff,
-    emissiveMap: steelTexture(),
-    emissiveIntensity: 0.06,
+    emissive: colorValue(SCENERY.colors.steelEdge),
+    emissiveIntensity: 0.12,
     metalness: SCENERY.steelRenderMetalness,
     roughness: SCENERY.steelRenderRoughness,
   }));
@@ -149,7 +192,8 @@ function steelMaterial() {
 
 function waterMaterial() {
   return material("water", () => new MeshStandardMaterial({
-    color: colorValue(SCENERY.colors.water),
+    color: 0xffffff,
+    map: waterTexture(),
     transparent: true,
     opacity: SCENERY.waterOpacity,
     metalness: SCENERY.waterMetallic,

@@ -42,12 +42,12 @@ const REFERENCE = {
   tree: {
     count: 5,
     inset: 0.3,
-    scaleMin: 0.8,
-    scaleMax: 1.2,
+    scaleMin: 0.7,
+    scaleMax: 1.35,
     trunkRadius: 0.1,
     trunkHeight: 0.5,
     crownRadius: 0.4,
-    crownY: 0.6,
+    crownY: 0.55,
   },
   waterAlpha: 0.7,
 };
@@ -118,7 +118,7 @@ test("materials match the reference colors and transparency", () => {
   assert.equal(SCENERY.steelMetallic, 0.8);
   assert.equal(SCENERY.steelRoughness, 0.2);
   assert.equal(SCENERY.waterMetallic, 0.1);
-  assert.equal(SCENERY.waterRoughness, 0);
+  assert.equal(SCENERY.waterRoughness, 0.35);
   assert.equal(colorHex(SCENERY.colors.brick), "#b34d33");
   assert.equal(colorHex(SCENERY.colors.water), "#3366cc");
 });
@@ -147,7 +147,7 @@ test("trees keep the reference scatter, scale and cover rules", () => {
         assert.ok(tree.crown.y + tree.crown.radius * tree.scale.y <= 0.5 + REFERENCE.tree.scaleMax);
       }
       assert.ok(tile.concealment.canopyTop > tile.concealment.canopyBottom);
-      assert.ok(tile.concealment.canopyTop <= 1.7);
+      assert.ok(tile.concealment.canopyTop <= 1.8);
       assert.equal(tile.concealment.passable, true);
       assert.equal(tile.concealment.trees, REFERENCE.tree.count);
     }
