@@ -9,7 +9,9 @@ import {
   ABILITY,
   BONUS_TYPES,
   BONUS_VISUALS,
+  BOSS_DUELS,
   DIRECTIONS,
+  DUEL_ATTACKS,
   ENEMY_VARIANTS,
   SPECIAL_ATTACKS,
   attachEnemyTakeDamage,
@@ -31,6 +33,8 @@ const VALID_CHECKPOINT_SCREENS = new Set([
 const VALID_INVINCIBLE_SOURCES = new Set(["spawn", "hit", "pickup"]);
 const VALID_MISSILE_PHASES = new Set(["launch", "homing"]);
 const VALID_ATTACK_STAGES = new Set(["aim", "recover"]);
+const VALID_DUEL_ATTACK_STAGES = new Set(["aim", "volley", "recover", "missile", "move", "cue"]);
+const DUEL_ATTACK_KINDS = new Set([...Object.keys(DUEL_ATTACKS), "phase-cue"]);
 const VALID_MISSILE_CAUSES = new Set(["target", "wall", "ground", "lifetime"]);
 const VALID_BONUS_TYPES = new Set([...BONUS_TYPES, ...Object.keys(BONUS_VISUALS)]);
 const VALID_BOMBER_SIDES = new Set([...BOMBER_CONFIG.sides, "custom"]);
@@ -520,6 +524,14 @@ export function captureCampaignSnapshot(input) {
         if (enemy.variant === "boss") {
           captured.shotCount = enemy.shotCount;
           captured.missileCooldown = cleanNumber(enemy.missileCooldown);
+          if (enemy.encounter !== undefined) {
+            captured.encounter = enemy.encounter;
+            captured.duel = {
+              phase: enemy.duel.phase,
+              pendingPhase: enemy.duel.pendingPhase,
+              cycle: enemy.duel.cycle,
+            };
+          }
         }
         if (enemy.attack !== null && enemy.attack !== undefined) {
           captured.attack = {
@@ -542,6 +554,11 @@ export function captureCampaignSnapshot(input) {
                   y: cleanNumber(enemy.attack.direction.y),
                 },
           };
+          if (enemy.attack.shots !== undefined) {
+            captured.attack.shots = enemy.attack.shots.map((shot) => cleanNumber(shot));
+          }
+          if (enemy.attack.lane !== undefined) captured.attack.lane = enemy.attack.lane;
+          if (enemy.attack.phase !== undefined) captured.attack.phase = enemy.attack.phase;
         }
         return captured;
       }),
@@ -949,8 +966,37 @@ function restoreEnemies(raw, player) {
     if (entry.variant === "boss") {
       enemy.shotCount = assertNonNegativeInt(entry.shotCount, `${path}.shotCount`);
       enemy.missileCooldown = assertFinite(entry.missileCooldown, `${path}.missileCooldown`);
+      if (entry.encounter !== undefined && entry.encounter !== null) {
+        if (typeof entry.encounter !== "string" || !BOSS_DUELS[entry.encounter]) {
+          fail("invalid-enemy", `${path}.encounter is not an authored duel: ${entry.encounter}`);
+        }
+        assertPlainObject(entry.duel, `${path}.duel`);
+        const spec = BOSS_DUELS[entry.encounter];
+        const phase = assertNonNegativeInt(entry.duel.phase, `${path}.duel.phase`);
+        if (phase >= spec.phases.length) {
+          fail("invalid-enemy", `${path}.duel.phase is out of range for ${entry.encounter}`);
+        }
+        let pendingPhase = null;
+        if (entry.duel.pendingPhase !== null && entry.duel.pendingPhase !== undefined) {
+          pendingPhase = assertNonNegativeInt(entry.duel.pendingPhase, `${path}.duel.pendingPhase`);
+          if (pendingPhase <= phase || pendingPhase >= spec.phases.length) {
+            fail("invalid-enemy", `${path}.duel.pendingPhase is invalid: ${pendingPhase}`);
+          }
+        }
+        enemy.encounter = entry.encounter;
+        enemy.duel = {
+          encounter: entry.encounter,
+          phase,
+          pendingPhase,
+          cycle: assertNonNegativeInt(entry.duel.cycle, `${path}.duel.cycle`),
+        };
+      } else if (entry.duel !== undefined && entry.duel !== null) {
+        fail("invalid-enemy", `${path}.duel without an encounter`);
+      }
     } else if (entry.shotCount !== undefined || entry.missileCooldown !== undefined) {
       fail("invalid-enemy", `${path} non-boss enemy cannot carry boss missile fields`);
+    } else if (entry.encounter !== undefined || entry.duel !== undefined) {
+      fail("invalid-enemy", `${path} non-boss enemy cannot carry duel fields`);
     }
     enemy.attack = restoreSpecialAttack(entry, path);
     attachEnemyTakeDamage(enemy);
@@ -963,17 +1009,27 @@ function restoreEnemies(raw, player) {
 
 function restoreSpecialAttack(entry, path) {
   if (entry.attack === undefined || entry.attack === null) return null;
-  if (!SPECIAL_ATTACKS[entry.variant]) {
+  const duel = entry.variant === "boss" && BOSS_DUELS[entry.encounter] !== undefined;
+  if (!duel && !SPECIAL_ATTACKS[entry.variant]) {
     fail("invalid-enemy", `${path}.attack on a non-specialist variant`);
   }
   const attackPath = `${path}.attack`;
   assertPlainObject(entry.attack, attackPath);
   const attack = entry.attack;
-  if (attack.kind !== entry.variant) {
-    fail("invalid-enemy", `${attackPath}.kind must match the variant`);
-  }
-  if (!VALID_ATTACK_STAGES.has(attack.stage)) {
-    fail("invalid-enemy", `${attackPath}.stage is invalid: ${attack.stage}`);
+  if (duel) {
+    if (!DUEL_ATTACK_KINDS.has(attack.kind)) {
+      fail("invalid-enemy", `${attackPath}.kind is not a duel attack: ${attack.kind}`);
+    }
+    if (!VALID_DUEL_ATTACK_STAGES.has(attack.stage)) {
+      fail("invalid-enemy", `${attackPath}.stage is invalid: ${attack.stage}`);
+    }
+  } else {
+    if (attack.kind !== entry.variant) {
+      fail("invalid-enemy", `${attackPath}.kind must match the variant`);
+    }
+    if (!VALID_ATTACK_STAGES.has(attack.stage)) {
+      fail("invalid-enemy", `${attackPath}.stage is invalid: ${attack.stage}`);
+    }
   }
   let aim = null;
   if (attack.aim !== null && attack.aim !== undefined) {
@@ -995,7 +1051,7 @@ function restoreSpecialAttack(entry, path) {
     }
     direction = { x: dx, y: dy };
   }
-  return {
+  const restored = {
     kind: attack.kind,
     stage: attack.stage,
     remaining: assertNonNegative(attack.remaining, `${attackPath}.remaining`),
@@ -1003,6 +1059,16 @@ function restoreSpecialAttack(entry, path) {
     aim,
     direction,
   };
+  if (duel) {
+    restored.shots = attack.shots === undefined || attack.shots === null
+      ? []
+      : attack.shots.map((shot, index) => assertNonNegative(shot, `${attackPath}.shots[${index}]`));
+    if (attack.lane !== undefined) restored.lane = assertBoolean(attack.lane, `${attackPath}.lane`);
+    if (attack.phase !== undefined && attack.phase !== null) {
+      restored.phase = assertNonNegativeInt(attack.phase, `${attackPath}.phase`);
+    }
+  }
+  return restored;
 }
 
 function resolveEntityRef(ref, path, { player, enemyById, tanks, allowLostEnemy, allowLostTarget }) {
@@ -1111,7 +1177,7 @@ function restoreShots(raw, refs) {
       shot.enemyDamage = assertPositive(entry.enemyDamage, `${path}.enemyDamage`);
     }
     if (entry.special !== undefined && entry.special !== null) {
-      if (typeof entry.special !== "string" || !SPECIAL_ATTACKS[entry.special]) {
+      if (typeof entry.special !== "string" || (!SPECIAL_ATTACKS[entry.special] && !DUEL_ATTACK_KINDS.has(entry.special))) {
         fail("invalid-shot", `${path}.special is unknown: ${entry.special}`);
       }
       shot.special = entry.special;

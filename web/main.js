@@ -250,7 +250,7 @@ function poseSpecialWarning(visual, enemy, attack) {
   visual.laneMaterial.opacity = 0.35 + pulse * 0.45;
   visual.markerMaterial.opacity = 0.35 + pulse * 0.65;
   visual.ring.visible = attack.kind === "mortar";
-  visual.lane.visible = attack.kind === "rail";
+  visual.lane.visible = attack.kind === "rail" || attack.lane === true;
   if (attack.kind === "mortar" && attack.aim) {
     visual.root.position.set(attack.aim.x, GROUND_TOP, attack.aim.y);
     visual.root.rotation.y = 0;
@@ -262,7 +262,7 @@ function poseSpecialWarning(visual, enemy, attack) {
   const facing = attack.direction ?? enemy.direction;
   visual.root.rotation.y = facingYaw(facing.x, facing.y);
   visual.marker.position.set(0, 1.9 + (1 - fraction) * 0.45, 0);
-  if (attack.kind === "rail" && attack.direction) {
+  if (visual.lane.visible && attack.direction) {
     const length = railLaneLength(enemy, attack.direction);
     visual.lane.scale.z = length;
     visual.lane.position.set(0, 0.08, -(1.0 + length / 2));
@@ -497,6 +497,8 @@ function enemySnapshot(enemy) {
     alive: enemy.alive,
     shotCount: enemy.shotCount,
     missileCooldown: enemy.missileCooldown,
+    encounter: enemy.encounter ?? null,
+    phase: enemy.duel?.phase ?? null,
     attack: enemy.attack
       ? {
           kind: enemy.attack.kind,
@@ -505,6 +507,7 @@ function enemySnapshot(enemy) {
           duration: enemy.attack.duration,
           aim: enemy.attack.aim ? { ...enemy.attack.aim } : null,
           direction: enemy.attack.direction ? { ...enemy.attack.direction } : null,
+          lane: enemy.attack.lane === true,
         }
       : null,
   };
