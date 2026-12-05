@@ -11,6 +11,7 @@ import {
   BONUS_VISUALS,
   DIRECTIONS,
   ENEMY_VARIANTS,
+  SPECIAL_ATTACKS,
   attachEnemyTakeDamage,
   buildStageState,
   createTankTarget,
@@ -29,6 +30,7 @@ const VALID_CHECKPOINT_SCREENS = new Set([
 ]);
 const VALID_INVINCIBLE_SOURCES = new Set(["spawn", "hit", "pickup"]);
 const VALID_MISSILE_PHASES = new Set(["launch", "homing"]);
+const VALID_ATTACK_STAGES = new Set(["aim", "recover"]);
 const VALID_MISSILE_CAUSES = new Set(["target", "wall", "ground", "lifetime"]);
 const VALID_BONUS_TYPES = new Set([...BONUS_TYPES, ...Object.keys(BONUS_VISUALS)]);
 const VALID_BOMBER_SIDES = new Set([...BOMBER_CONFIG.sides, "custom"]);
@@ -519,6 +521,28 @@ export function captureCampaignSnapshot(input) {
           captured.shotCount = enemy.shotCount;
           captured.missileCooldown = cleanNumber(enemy.missileCooldown);
         }
+        if (enemy.attack !== null && enemy.attack !== undefined) {
+          captured.attack = {
+            kind: enemy.attack.kind,
+            stage: enemy.attack.stage,
+            remaining: cleanNumber(enemy.attack.remaining),
+            duration: cleanNumber(enemy.attack.duration),
+            aim: enemy.attack.aim === null
+              ? null
+              : {
+                  column: enemy.attack.aim.column,
+                  row: enemy.attack.aim.row,
+                  x: cleanNumber(enemy.attack.aim.x),
+                  y: cleanNumber(enemy.attack.aim.y),
+                },
+            direction: enemy.attack.direction === null
+              ? null
+              : {
+                  x: cleanNumber(enemy.attack.direction.x),
+                  y: cleanNumber(enemy.attack.direction.y),
+                },
+          };
+        }
         return captured;
       }),
       shots: slice.shots.map((shot) => {
@@ -540,6 +564,9 @@ export function captureCampaignSnapshot(input) {
         };
         if (shot.enemyDamage !== undefined) {
           captured.enemyDamage = cleanNumber(shot.enemyDamage);
+        }
+        if (shot.special !== undefined && shot.special !== null) {
+          captured.special = shot.special;
         }
         return captured;
       }),
@@ -916,6 +943,7 @@ function restoreEnemies(raw, player) {
       active,
       faction: "enemy",
       takeDamage: null,
+      attack: null,
     };
     if (fromWave) enemy.fromWave = true;
     if (entry.variant === "boss") {
@@ -924,12 +952,57 @@ function restoreEnemies(raw, player) {
     } else if (entry.shotCount !== undefined || entry.missileCooldown !== undefined) {
       fail("invalid-enemy", `${path} non-boss enemy cannot carry boss missile fields`);
     }
+    enemy.attack = restoreSpecialAttack(entry, path);
     attachEnemyTakeDamage(enemy);
     enemies.push(enemy);
     enemyById.set(id, enemy);
   }
 
   return { enemies, enemyById, waveCount };
+}
+
+function restoreSpecialAttack(entry, path) {
+  if (entry.attack === undefined || entry.attack === null) return null;
+  if (!SPECIAL_ATTACKS[entry.variant]) {
+    fail("invalid-enemy", `${path}.attack on a non-specialist variant`);
+  }
+  const attackPath = `${path}.attack`;
+  assertPlainObject(entry.attack, attackPath);
+  const attack = entry.attack;
+  if (attack.kind !== entry.variant) {
+    fail("invalid-enemy", `${attackPath}.kind must match the variant`);
+  }
+  if (!VALID_ATTACK_STAGES.has(attack.stage)) {
+    fail("invalid-enemy", `${attackPath}.stage is invalid: ${attack.stage}`);
+  }
+  let aim = null;
+  if (attack.aim !== null && attack.aim !== undefined) {
+    assertPlainObject(attack.aim, `${attackPath}.aim`);
+    aim = {
+      column: assertNonNegativeInt(attack.aim.column, `${attackPath}.aim.column`),
+      row: assertNonNegativeInt(attack.aim.row, `${attackPath}.aim.row`),
+      x: assertFinite(attack.aim.x, `${attackPath}.aim.x`),
+      y: assertFinite(attack.aim.y, `${attackPath}.aim.y`),
+    };
+  }
+  let direction = null;
+  if (attack.direction !== null && attack.direction !== undefined) {
+    assertPlainObject(attack.direction, `${attackPath}.direction`);
+    const dx = assertFinite(attack.direction.x, `${attackPath}.direction.x`);
+    const dy = assertFinite(attack.direction.y, `${attackPath}.direction.y`);
+    if (Math.hypot(dx, dy) <= 0) {
+      fail("invalid-enemy", `${attackPath}.direction must be a non-zero vector`);
+    }
+    direction = { x: dx, y: dy };
+  }
+  return {
+    kind: attack.kind,
+    stage: attack.stage,
+    remaining: assertNonNegative(attack.remaining, `${attackPath}.remaining`),
+    duration: assertPositive(attack.duration, `${attackPath}.duration`),
+    aim,
+    direction,
+  };
 }
 
 function resolveEntityRef(ref, path, { player, enemyById, tanks, allowLostEnemy, allowLostTarget }) {
@@ -1036,6 +1109,12 @@ function restoreShots(raw, refs) {
     }
     if (entry.enemyDamage !== undefined) {
       shot.enemyDamage = assertPositive(entry.enemyDamage, `${path}.enemyDamage`);
+    }
+    if (entry.special !== undefined && entry.special !== null) {
+      if (typeof entry.special !== "string" || !SPECIAL_ATTACKS[entry.special]) {
+        fail("invalid-shot", `${path}.special is unknown: ${entry.special}`);
+      }
+      shot.special = entry.special;
     }
     return shot;
   });

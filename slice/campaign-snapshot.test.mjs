@@ -452,6 +452,117 @@ test("round-trip preserves warning cancellation when boss is reaped on the same 
   compareBranches(campaign, restored, 60);
 });
 
+test("round-trip preserves a specialist windup, its locked aim and a tagged shot", () => {
+  const campaign = createCampaign({ enemySeed: 0x51ce0de });
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  const slice = campaign.slice;
+
+  const mortar = spawnEnemy(slice, {
+    variant: "mortar",
+    x: slice.player.x,
+    y: slice.player.y - 8,
+    direction: "down",
+    thinkTime: 0.01,
+  });
+  spawnEnemy(slice, {
+    variant: "rail",
+    x: slice.player.x - 4,
+    y: slice.player.y,
+    direction: "right",
+    thinkTime: 0.01,
+  });
+  campaign.step({}, DT);
+  assert.equal(mortar.attack?.kind, "mortar");
+  assert.equal(mortar.attack?.stage, "aim");
+  const shell = fireShot(slice, {
+    x: mortar.x,
+    y: mortar.y,
+    direction: "down",
+    source: mortar,
+    faction: "enemy",
+    damage: 1,
+    speed: 8,
+  });
+  shell.special = "rail";
+
+  const restored = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x51ce0de });
+  const restoredMortar = restored.slice.enemies.find((enemy) => enemy.id === mortar.id);
+  assert.deepEqual(restoredMortar.attack, mortar.attack);
+  assert.equal(restored.slice.shots.find((shot) => shot.id === shell.id).special, "rail");
+  compareBranches(campaign, restored, 120);
+});
+
+test("corrupt specialist attack and shot tags fail validation without mutating the campaign", () => {
+  const campaign = createCampaign({ enemySeed: 0x51ce1de });
+  campaign.action({ type: ACTIONS.selectLevel, level: 4 });
+  const slice = campaign.slice;
+  spawnEnemy(slice, {
+    variant: "mortar",
+    x: slice.player.x,
+    y: slice.player.y - 8,
+    direction: "down",
+    thinkTime: 0.01,
+  });
+  campaign.step({ fire: true }, DT);
+  const wire = jsonRoundTrip(campaign.capture());
+  const specialist = wire.slice.enemies.find((enemy) => enemy.attack);
+  const ordinary = wire.slice.enemies.find((enemy) => enemy.alive && !enemy.attack && enemy.variant !== "boss");
+  assert.ok(specialist, "expected a captured windup");
+  assert.ok(ordinary, "expected an ordinary enemy");
+  assert.ok(wire.slice.shots.length > 0, "expected a captured shot");
+
+  const replaceEnemies = (mutate) => ({
+    ...wire,
+    slice: {
+      ...wire.slice,
+      enemies: wire.slice.enemies.map((enemy) => (enemy === mutate ? { ...enemy, attack: { kind: enemy.variant, stage: "aim", remaining: 1, duration: 1, aim: null, direction: null } } : enemy)),
+    },
+  });
+  const badCases = [
+    ["attack on an ordinary variant", replaceEnemies(ordinary), "invalid-enemy"],
+    [
+      "kind mismatched to variant",
+      {
+        ...wire,
+        slice: {
+          ...wire.slice,
+          enemies: wire.slice.enemies.map((enemy) => (enemy === specialist ? { ...enemy, attack: { ...enemy.attack, kind: "rail" } } : enemy)),
+        },
+      },
+      "invalid-enemy",
+    ],
+    [
+      "unknown attack stage",
+      {
+        ...wire,
+        slice: {
+          ...wire.slice,
+          enemies: wire.slice.enemies.map((enemy) => (enemy === specialist ? { ...enemy, attack: { ...enemy.attack, stage: "charge" } } : enemy)),
+        },
+      },
+      "invalid-enemy",
+    ],
+    [
+      "unknown shot special",
+      {
+        ...wire,
+        slice: {
+          ...wire.slice,
+          shots: wire.slice.shots.map((shot, index) => (index === 0 ? { ...shot, special: "plasma" } : shot)),
+        },
+      },
+      "invalid-shot",
+    ],
+  ];
+  for (const [label, mutated, expectedCode] of badCases) {
+    assert.throws(
+      () => restoreCampaignSnapshot(jsonRoundTrip(mutated), { enemySeed: 0x51ce1de }),
+      (error) => error instanceof SnapshotError && error.code === expectedCode,
+      label,
+    );
+  }
+});
+
 test("round-trip preserves paused checkpoint and resumes identically for 180 steps", () => {
   const campaign = createCampaign({ enemySeed: 0xfeedface });
   campaign.action({ type: ACTIONS.selectLevel, level: 3 });
