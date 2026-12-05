@@ -503,11 +503,30 @@ async function main() {
     applyFrame();
   }
 
+  const SPECIAL_ABILITY = { "missile-strike": "missileStrike", "air-support": "airSupport" };
+  const specialButtons = [...document.querySelectorAll("#special [data-action]")].map((element) => ({
+    element,
+    ability: SPECIAL_ABILITY[element.dataset.action],
+    label: element.textContent,
+  }));
+  function syncSpecialButtons(abilities) {
+    for (const { element, ability, label } of specialButtons) {
+      const status = abilities?.[ability];
+      if (!status) continue;
+      element.textContent = `${label} ×${status.count}`;
+      if (element.disabled !== !status.usable) {
+        element.disabled = !status.usable;
+        if (element.disabled) element.classList.remove("pressed");
+      }
+    }
+  }
+
   function syncScreens() {
     if (campaign.state !== lastRendered) {
       screens.render(campaign.state);
       lastRendered = campaign.state;
     }
+    syncSpecialButtons(campaign.state.abilities);
   }
 
   reflect = () => {
@@ -585,6 +604,7 @@ async function main() {
       bonuses: slice.bonuses.map((bonus) => ({ ...bonus })),
       missileStrike: slice.missileStrike ? { ...slice.missileStrike } : null,
       bomberPasses: slice.bomberPasses.map((entry) => ({ id: entry.id, side: entry.pass.bomber.side })),
+      abilityCharges: { ...slice.abilityCharges },
       outcome: slice.outcome,
       walls: slice.stage
         ? [...slice.stage.walls.values()].map((wall) => ({

@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createCampaign } from "./campaign.mjs";
-import { BONUS, BONUS_TYPES, fireShot, spawnEnemy } from "./game-slice.mjs";
-import { ACTIONS, BONUS_HUD_MESSAGES, LABELS, SCREENS, screenView } from "./screens.mjs";
+import { ABILITY, BONUS, BONUS_TYPES, fireShot, spawnEnemy } from "./game-slice.mjs";
+import { ACTIONS, BONUS_HUD_MESSAGES, LABELS, SCREENS, abilityBanner, screenView } from "./screens.mjs";
 
 const DT = 1 / 30;
 
@@ -55,6 +55,19 @@ function forcePlayerDestroyed(campaign) {
     );
   }
   assert.equal(slice.player.active, false);
+}
+
+function collectBonus(campaign, type) {
+  const slice = campaign.slice;
+  slice.bonuses.push({
+    id: `bonus-test-${type}-${slice.time}`,
+    x: slice.player.x,
+    y: slice.player.y,
+    type,
+    lifetime: BONUS.lifetime,
+    collected: false,
+  });
+  return campaign.step({}, DT);
 }
 
 test("boot lands on the menu at level 1 with fresh counters", () => {
@@ -320,9 +333,11 @@ test("HUD timed buff labels cover all six pickups, pause, death and stage exit",
     }
     const events = dropAndCollect(campaign, type);
     assert.ok(events.some((event) => event.type === "bonus-collected" && event.bonusType === type));
-    assert.equal(campaign.state.bonus, BONUS_HUD_MESSAGES[type]);
+    const ability = ABILITY.bonuses[type];
+    const expected = ability !== undefined ? abilityBanner(ability, 1, false) : BONUS_HUD_MESSAGES[type];
+    assert.equal(campaign.state.bonus, expected);
     const view = screenView(campaign.state);
-    assert.equal(view.fields["hud-bonus"], BONUS_HUD_MESSAGES[type]);
+    assert.equal(view.fields["hud-bonus"], expected);
     if (type === "invincibility") {
       assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffInvincibility));
       assert.match(view.fields["hud-countdown"], /无敌保护: 00:10/);
@@ -366,4 +381,83 @@ test("HUD timed buff labels cover all six pickups, pause, death and stage exit",
   assert.equal(campaign.state.bonus, null);
   assert.equal(campaign.state.countdown, null);
   assert.deepEqual(campaign.state.buffs, []);
+});
+
+test("ability charges carry through pause, respawn and Continue, and reset on every fresh entry", () => {
+  const campaign = createCampaign({ enemySeed: 1 });
+  campaign.action({ type: ACTIONS.start });
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+
+  collectBonus(campaign, "missile-strike");
+  collectBonus(campaign, "air-support");
+  collectBonus(campaign, "air-support");
+  assert.deepEqual(campaign.slice.abilityCharges, { missileStrike: 1, airSupport: 2 });
+  assert.equal(campaign.state.abilities.missileStrike.count, 1);
+  assert.equal(campaign.state.abilities.airSupport.count, 2);
+  assert.equal(campaign.state.abilities.airSupport.usable, true);
+  const view = screenView(campaign.state);
+  assert.equal(view.fields["hud-abilities"], "导弹打击 ×1（无目标） · 空中支援 ×2");
+
+  campaign.action({ type: ACTIONS.pause });
+  assert.deepEqual(campaign.state.abilities.airSupport, {
+    ability: "airSupport",
+    count: 2,
+    usable: true,
+    reason: null,
+  }, "pause keeps the bank and its usability");
+  campaign.action({ type: ACTIONS.resume });
+
+  forcePlayerDestroyed(campaign);
+  const respawn = run(campaign, 2.5);
+  assert.ok(respawn.some((event) => event.type === "player-respawned"));
+  assert.deepEqual(campaign.slice.abilityCharges, { missileStrike: 1, airSupport: 2 }, "respawn keeps the bank");
+  assert.equal(campaign.state.abilities.missileStrike.count, 1);
+
+  forceLevelComplete(campaign);
+  run(campaign, 2.5);
+  assert.equal(campaign.state.screen, SCREENS.levelComplete);
+  campaign.action({ type: ACTIONS.continue });
+  assert.equal(campaign.state.screen, SCREENS.playing);
+  assert.equal(campaign.state.level, 2);
+  assert.deepEqual(campaign.slice.abilityCharges, { missileStrike: 1, airSupport: 2 }, "normal progression keeps the bank");
+  assert.equal(campaign.state.abilities.missileStrike.count, 1);
+  assert.equal(campaign.state.abilities.missileStrike.reason, "no-target", "the fresh stage has no enemy yet");
+
+  campaign.action({ type: ACTIONS.start });
+  assert.equal(campaign.state.level, 1);
+  assert.deepEqual(campaign.slice.abilityCharges, { missileStrike: 0, airSupport: 0 }, "New Game starts empty");
+  assert.deepEqual(campaign.state.abilities.missileStrike, {
+    ability: "missileStrike",
+    count: 0,
+    usable: false,
+    reason: "empty",
+  });
+});
+
+test("fresh stage selection and game-over retry start with empty banks", () => {
+  const campaign = createCampaign({ enemySeed: 1 });
+  campaign.action({ type: ACTIONS.start });
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+  collectBonus(campaign, "missile-strike");
+  assert.equal(campaign.slice.abilityCharges.missileStrike, 1);
+
+  campaign.action({ type: ACTIONS.menu });
+  campaign.action({ type: ACTIONS.levelSelect });
+  campaign.action({ type: ACTIONS.selectLevel, level: 5 });
+  assert.equal(campaign.state.level, 5);
+  assert.deepEqual(campaign.slice.abilityCharges, { missileStrike: 0, airSupport: 0 }, "a fresh stage pick starts empty");
+  assert.equal(campaign.state.abilities.missileStrike.count, 0);
+
+  campaign.slice.wave.spawns = [];
+  campaign.slice.wave.timer = 999;
+  collectBonus(campaign, "missile-strike");
+  campaign.slice.lives = 1;
+  forcePlayerDestroyed(campaign);
+  assert.equal(campaign.state.screen, SCREENS.gameOver);
+  campaign.action({ type: ACTIONS.retry });
+  assert.equal(campaign.state.screen, SCREENS.playing);
+  assert.equal(campaign.state.level, 5);
+  assert.deepEqual(campaign.slice.abilityCharges, { missileStrike: 0, airSupport: 0 }, "retry starts empty");
 });

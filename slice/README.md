@@ -226,8 +226,9 @@ outcome. Every wave and outcome event carries the post-update `score`,
 ## Pickup effects
 
 `applyBonusEffect(slice, type, events?, at?)` replays
-`game_manager._apply_bonus_effect` for all six
-effects of [`docs/reference/pickup-effects.md`](../docs/reference/pickup-effects.md);
+`game_manager._apply_bonus_effect` for the four immediate
+effects of [`docs/reference/pickup-effects.md`](../docs/reference/pickup-effects.md)
+and banks the two chargeable pickups;
 `stepBonuses` calls it on every `bonus-collected`. Each applied effect emits
 `bonus-effect-applied` with the box `bonusType`, the runtime `effect` and its
 `duration`, or `lives` for the instant one.
@@ -268,8 +269,31 @@ expire on their own clocks.
 
 ## Special attacks
 
-- `missile-strike` starts `slice.missileStrike` through `startMissileStrike`
-  (also reachable as `action.missileStrike` on a step): the first missile
+`missile-strike` and `air-support` pickups no longer fire on collection: each
+banks one use into `slice.abilityCharges` (`{ missileStrike, airSupport }`,
+the one authoritative pair in simulation state, starting at 0 and capped at
+`ABILITY.maxCharges` = 2 per ability). The collection is normal at capacity —
+the box is consumed and the applied record reports `full: true`. Both
+`bonus-collected` and `bonus-effect-applied` (`effect: "ability-charge"`)
+carry the `ability`, the resulting `count` and `full`, so every control
+surface can render the bank.
+
+`action.missileStrike` / `action.airSupport` are spend requests: granted only
+during active play with a live player and a positive count, Strike also
+needing a live enemy and no strike sequence in progress, Support needing no
+active friendly bomber pass. A granted request subtracts exactly one charge
+and starts the attack below; a denied request emits `ability-request-denied`
+with `ability`, `count` and `reason` (`no-player`, `empty`, `busy`,
+`no-target`) and is consumed on the spot — nothing is deferred and no charge
+is lost. The two abilities stay independent. `abilityStatus(slice, ability)`
+and `abilityStatuses(slice)` report `count`, `usable` and `reason`; the
+campaign copies them into `state.abilities` for the keyboard and touch
+controls, and snapshot owners serialize the two integers with the slice.
+Charges survive respawn, pause and Continue; New Game, a fresh stage pick and
+game-over Retry start empty.
+
+- `missile-strike` activation starts `slice.missileStrike` through
+  `startMissileStrike`: the first missile
   launches immediately from the player position at altitude 1.5, then one
   launch every 2.0 s until `MISSILE_STRIKE.count` (10) are out, each homing
   on a random live enemy with damage 2 — matching `_apply_missile_strike`
@@ -280,7 +304,7 @@ expire on their own clocks.
   `strike: true` plus its `strikeLaunched`/`strikeMax` progress;
   `missile-strike-complete` ends the sequence. `action.missileStrike` is
   also how the browser binds its M key.
-- `air-support` calls `callAirSupport` (also `action.airSupport`), pushing a
+- `air-support` spends call `callAirSupport` (`action.airSupport`), pushing a
   `slice.bomberPasses` entry that flies a `bomber-pass.mjs` pass over the
   playfield `slice.bounds`. Godot's `_get_map_bounds` reads the `walls`
   group — which no node joins, so the pass always falls back to a ±20 extent

@@ -1,4 +1,4 @@
-import { createSlice, stepSlice, WAVE } from "./game-slice.mjs";
+import { abilityStatuses, createSlice, stepSlice, WAVE } from "./game-slice.mjs";
 import {
   ACTIONS,
   BONUS_BANNER_DURATION,
@@ -6,6 +6,7 @@ import {
   DEFAULT_TIME_SECONDS,
   LABELS,
   SCREENS,
+  abilityBanner,
   createScreenState,
 } from "./screens.mjs";
 import { STAGES } from "./stage-layouts.mjs";
@@ -37,6 +38,7 @@ export function createCampaign(options = {}) {
     campaign.slice = createSlice({
       stage: level,
       wave: { score: run.score, lives: run.lives },
+      abilityCharges: run.abilityCharges,
       ...sliceOptions(),
     });
     campaign.maxEnemies = campaign.slice.wave.remaining;
@@ -46,6 +48,7 @@ export function createCampaign(options = {}) {
       score: campaign.slice.score,
       lives: campaign.slice.lives,
       enemies: hudEnemies(),
+      abilities: abilityStatuses(campaign.slice),
     });
   }
 
@@ -57,6 +60,7 @@ export function createCampaign(options = {}) {
     return {
       score: campaign.slice?.score ?? 0,
       lives: campaign.slice?.lives ?? WAVE.lives,
+      abilityCharges: campaign.slice ? { ...campaign.slice.abilityCharges } : undefined,
     };
   }
 
@@ -70,6 +74,7 @@ export function createCampaign(options = {}) {
       bonus: null,
       countdown: null,
       buffs: [],
+      abilities: null,
     });
   }
 
@@ -146,6 +151,17 @@ export function createCampaign(options = {}) {
     return true;
   }
 
+  function sameAbilities(a, b) {
+    for (const key of ["missileStrike", "airSupport"]) {
+      const left = a[key];
+      const right = b[key];
+      if (left.count !== right.count || left.usable !== right.usable || left.reason !== right.reason) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function step(input, dt) {
     const slice = campaign.slice;
     if (campaign.state.screen !== SCREENS.playing || slice === null || slice.outcome !== null) {
@@ -159,7 +175,9 @@ export function createCampaign(options = {}) {
     let transition = null;
     for (const event of events) {
       if (event.type === "bonus-collected") {
-        const message = BONUS_HUD_MESSAGES[event.bonusType] ?? null;
+        const message = event.ability !== undefined
+          ? abilityBanner(event.ability, event.count, event.full)
+          : (BONUS_HUD_MESSAGES[event.bonusType] ?? null);
         if (message !== null) {
           campaign.bonusBanner = { text: message, timer: BONUS_BANNER_DURATION };
         }
@@ -201,6 +219,7 @@ export function createCampaign(options = {}) {
       bonus,
       countdown,
       buffs,
+      abilities: abilityStatuses(slice),
     };
     if (
       patch.screen !== state.screen
@@ -212,6 +231,7 @@ export function createCampaign(options = {}) {
       || patch.countdown?.label !== state.countdown?.label
       || patch.countdown?.seconds !== state.countdown?.seconds
       || !sameBuffs(patch.buffs, state.buffs)
+      || !sameAbilities(patch.abilities, state.abilities)
       || patch.stats.score !== state.stats.score
       || patch.stats.tanksDestroyed !== state.stats.tanksDestroyed
       || patch.stats.timeSeconds !== state.stats.timeSeconds

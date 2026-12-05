@@ -64,25 +64,33 @@ test("collecting a box applies its effect on the same step", () => {
   }
 });
 
-test("missile-strike and air-support apply through the bonus dispatch", () => {
+test("missile-strike and air-support bank charges through the bonus dispatch", () => {
   for (const dt of FRAMES) {
     const strikeSlice = createSlice({ player: { x: 0, y: 0 }, rng: rngQueue([]) });
     const strikeEvents = collectBonus(strikeSlice, "missile-strike", dt);
     const strikeApplied = strikeEvents.find((event) => event.type === "bonus-effect-applied");
     assert.ok(strikeApplied, "expected bonus-effect-applied for missile-strike");
-    assert.equal(strikeApplied.effect, "missile-strike");
-    assert.equal(strikeApplied.missiles, 10);
-    assert.ok(strikeEvents.some((event) => event.type === "missile-strike-started"));
-    assert.equal(strikeSlice.missiles.length, 0, "no enemies means the sequence stalls without a launch");
-    assert.ok(strikeSlice.missileStrike !== null);
+    assert.equal(strikeApplied.effect, "ability-charge");
+    assert.equal(strikeApplied.ability, "missileStrike");
+    assert.equal(strikeApplied.count, 1);
+    assert.equal(strikeApplied.full, false);
+    const strikeCollected = strikeEvents.find((event) => event.type === "bonus-collected");
+    assert.equal(strikeCollected.ability, "missileStrike");
+    assert.equal(strikeCollected.count, 1);
+    assert.equal(strikeCollected.full, false);
+    assert.equal(strikeEvents.some((event) => event.type === "missile-strike-started"), false);
+    assert.equal(strikeSlice.missileStrike, null, "banking never starts the sequence");
+    assert.equal(strikeSlice.abilityCharges.missileStrike, 1);
     assert.equal(strikeSlice.activeBonuses.length, 0);
     const airSlice = createSlice({ player: { x: 0, y: 0 }, rng: rngQueue([]) });
     const airEvents = collectBonus(airSlice, "air-support", dt);
     const airApplied = airEvents.find((event) => event.type === "bonus-effect-applied");
     assert.ok(airApplied, "expected bonus-effect-applied for air-support");
-    assert.equal(airApplied.effect, "air-support");
-    assert.ok(airEvents.some((event) => event.type === "air-support-called"));
-    assert.equal(airSlice.bomberPasses.length, 1);
+    assert.equal(airApplied.effect, "ability-charge");
+    assert.equal(airApplied.ability, "airSupport");
+    assert.equal(airEvents.some((event) => event.type === "air-support-called"), false);
+    assert.equal(airSlice.bomberPasses.length, 0, "banking never starts the pass");
+    assert.equal(airSlice.abilityCharges.airSupport, 1);
     assert.equal(airSlice.activeBonuses.length, 0);
   }
 });

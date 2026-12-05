@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ABILITY,
   BONUS,
   BONUS_PRESENTATION,
   BONUS_TYPES,
   BONUS_VISUALS,
   MISSILE_STRIKE,
-  applyBonusEffect,
+  abilityStatuses,
   callAirSupport,
   createSlice,
   spawnEnemy,
@@ -132,12 +133,20 @@ test("collecting each reachable type once applies its effect and visual", () => 
       assert.ok(collected && collected.bonusType === type, `collected ${type}`);
       assert.ok(applied && applied.bonusType === type, `applied ${type}`);
       assert.ok(BONUS_VISUALS[type], `visual recipe for ${type}`);
+      const ability = ABILITY.bonuses[type];
+      if (ability !== undefined) {
+        assert.equal(collected.ability, ability);
+        assert.equal(collected.count, 1);
+        assert.equal(collected.full, false);
+        assert.equal(applied.effect, "ability-charge");
+      }
     }
     assert.equal(slice.counters.bonusesCollected, BONUS_TYPES.length);
     assert.ok(slice.player.invincible > 9 && slice.player.invincible <= 10, `invincible ${slice.player.invincible}`);
     assert.equal(slice.player.rapidFire, true);
-    assert.ok(slice.missileStrike !== null);
-    assert.equal(slice.bomberPasses.length, 1);
+    assert.deepEqual(slice.abilityCharges, { missileStrike: 1, airSupport: 1 });
+    assert.equal(slice.missileStrike, null, "a banked pickup never starts the strike");
+    assert.equal(slice.bomberPasses.length, 0, "a banked pickup never starts the pass");
     assert.equal(slice.lives, 31);
     assert.equal(slice.score, 400, "collections grant no score by themselves");
   }
@@ -151,9 +160,11 @@ test("missile-strike fires ten missiles two seconds apart then completes", () =>
         { variant: "fast", x: 6, y: 6, direction: "left", directionChangeTime: 99, speed: 0 },
       ],
       player: { x: 0, y: 0, invincible: 60 },
+      abilityCharges: { missileStrike: 1 },
       rng: rngQueue([]),
     });
     const first = run(slice, dt, dt, { missileStrike: true });
+    assert.equal(slice.abilityCharges.missileStrike, 0, "the request spends exactly one charge");
     assert.ok(first.some((event) => event.type === "missile-strike-started"));
     const launches = first.filter((event) => event.type === "missile-launched" && event.strike === true);
     assert.equal(launches.length, 1, "the first missile fires immediately");
@@ -178,7 +189,7 @@ test("missile-strike fires ten missiles two seconds apart then completes", () =>
   }
 });
 
-test("a second trigger while the strike runs is consumed without restarting", () => {
+test("a second trigger while the strike runs is denied and keeps the charge", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       enemies: [{ variant: "basic", x: -4, y: -4, direction: "right", directionChangeTime: 99, speed: 0 }],
@@ -196,7 +207,17 @@ test("a second trigger while the strike runs is consumed without restarting", ()
     assert.equal(relaunch[0].strikeLaunched, 3);
     assert.equal(slice.counters.missileStrikes, 1);
     const collect = collectBonus(slice, "missile-strike", dt);
-    assert.ok(collect.some((event) => event.type === "bonus-effect-applied"));
+    const applied = collect.find((event) => event.type === "bonus-effect-applied");
+    assert.ok(applied);
+    assert.equal(applied.effect, "ability-charge");
+    assert.equal(slice.abilityCharges.missileStrike, 1);
+    assert.equal(slice.missileStrike.launched, 3);
+    const denied = run(slice, dt, dt, { missileStrike: true });
+    const refusal = denied.find((event) => event.type === "ability-request-denied");
+    assert.ok(refusal, "a trigger during the running sequence is denied");
+    assert.equal(refusal.ability, "missileStrike");
+    assert.equal(refusal.reason, "busy");
+    assert.equal(slice.abilityCharges.missileStrike, 1, "a denied request keeps the charge");
     assert.equal(slice.missileStrike.launched, 3);
   }
 });
@@ -242,8 +263,13 @@ test("a strike missile whose target disappears flies on and lands", () => {
 
 test("air-support spawns a bomber pass that drops bombs on the playfield", () => {
   for (const dt of FRAMES) {
-    const slice = createSlice({ player: { x: 0, y: 0, invincible: 60 }, rng: rngQueue([]) });
+    const slice = createSlice({
+      player: { x: 0, y: 0, invincible: 60 },
+      abilityCharges: { airSupport: 1 },
+      rng: rngQueue([]),
+    });
     const events = run(slice, dt, dt, { airSupport: true });
+    assert.equal(slice.abilityCharges.airSupport, 0, "the request spends exactly one charge");
     const called = events.find((event) => event.type === "air-support-called");
     assert.ok(called, "expected air-support-called");
     assert.equal(called.id, "air-support-1");
@@ -355,8 +381,8 @@ test("stage change and restart leave no strike or air-support state behind", () 
       player: { invincible: 60 },
       rng: rngQueue([]),
     });
-    applyBonusEffect(run1, "missile-strike");
-    applyBonusEffect(run1, "air-support");
+    startMissileStrike(run1);
+    callAirSupport(run1);
     run(run1, 1, dt);
     assert.ok(run1.missiles.length >= 1 || run1.missileStrike !== null);
     assert.equal(run1.bomberPasses.length, 1);
@@ -364,13 +390,225 @@ test("stage change and restart leave no strike or air-support state behind", () 
     assert.equal(next.missileStrike, null);
     assert.equal(next.bomberPasses.length, 0);
     assert.equal(next.missiles.length, 0);
+    assert.deepEqual(next.abilityCharges, { missileStrike: 0, airSupport: 0 });
     const nextEvents = run(next, 6, dt);
     assert.equal(nextEvents.some((event) => event.type === "missile-launched"), false);
     assert.equal(nextEvents.some((event) => event.type === "bomb-dropped"), false);
     const fresh = createSlice({ stage: LEVEL1, wave: true, rng: rngQueue([]) });
     assert.equal(fresh.missileStrike, null);
     assert.equal(fresh.bomberPasses.length, 0);
+    assert.deepEqual(fresh.abilityCharges, { missileStrike: 0, airSupport: 0 });
     assert.equal(fresh.counters.missileStrikes, 0);
     assert.equal(fresh.counters.airSupportCalled, 0);
   }
+});
+
+test("a real boss drop collects into the bank and reports count and full", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      enemies: [{ variant: "boss", x: 0, y: 0, directionChangeTime: 99, speed: 0, thinkTime: 99, fireCooldown: 99 }],
+      player: { x: 0, y: 0, invincible: 60 },
+      rng: rngQueue([0, 0.4]),
+    });
+    slice.enemies[0].takeDamage(99);
+    const events = stepSlice(slice, {}, dt);
+    const spawned = events.find((event) => event.type === "bonus-spawned");
+    assert.ok(spawned, "the boss death drops a bonus");
+    assert.equal(spawned.bonusType, "missile-strike");
+    const collected = events.find((event) => event.type === "bonus-collected");
+    assert.ok(collected, "the standing player collects it the same step");
+    assert.equal(collected.bonusType, "missile-strike");
+    assert.equal(collected.ability, "missileStrike");
+    assert.equal(collected.count, 1);
+    assert.equal(collected.full, false);
+    assert.equal(slice.abilityCharges.missileStrike, 1);
+    assert.equal(slice.missileStrike, null, "collection alone never starts the attack");
+    assert.equal(slice.counters.missileStrikes, 0);
+  }
+});
+
+test("each ability banks to two independently and over-cap collections report full", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({ player: { x: 0, y: 0, invincible: 60 }, rng: rngQueue([]) });
+    for (const [step, count, full] of [[1, 1, false], [2, 2, false], [3, 2, true]]) {
+      const events = collectBonus(slice, "missile-strike", dt);
+      const collected = events.find((event) => event.type === "bonus-collected");
+      assert.equal(collected.count, count, `collection ${step} reports count ${count}`);
+      assert.equal(collected.full, full);
+      const applied = events.find((event) => event.type === "bonus-effect-applied");
+      assert.equal(applied.count, count);
+      assert.equal(applied.full, full);
+    }
+    assert.equal(slice.abilityCharges.missileStrike, ABILITY.maxCharges);
+    assert.equal(slice.abilityCharges.airSupport, 0, "the other ability is unaffected");
+    const support = collectBonus(slice, "air-support", dt);
+    const supportCollected = support.find((event) => event.type === "bonus-collected");
+    assert.equal(supportCollected.count, 1);
+    assert.equal(supportCollected.full, false);
+    assert.equal(slice.abilityCharges.airSupport, 1);
+    assert.equal(slice.abilityCharges.missileStrike, ABILITY.maxCharges);
+    assert.equal(slice.counters.bonusesCollected, 4, "over-cap pickups still collect normally");
+  }
+});
+
+test("empty request spam is denied each press without spending or attacking", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      enemies: [{ variant: "basic", x: -4, y: -4, direction: "right", directionChangeTime: 99, speed: 0 }],
+      player: { x: 0, y: 0, invincible: 60 },
+      rng: rngQueue([]),
+    });
+    for (let i = 0; i < 4; i += 1) {
+      const events = stepSlice(slice, { missileStrike: true, airSupport: true }, dt);
+      const denials = events.filter((event) => event.type === "ability-request-denied");
+      assert.equal(denials.length, 2);
+      assert.deepEqual(denials.map((denial) => denial.reason), ["empty", "empty"]);
+    }
+    assert.deepEqual(slice.abilityCharges, { missileStrike: 0, airSupport: 0 });
+    assert.equal(slice.missileStrike, null);
+    assert.equal(slice.bomberPasses.length, 0);
+    assert.equal(slice.counters.missileStrikes, 0);
+    assert.equal(slice.counters.airSupportCalled, 0);
+  }
+});
+
+test("a denied request is consumed: a later pickup does not activate without a fresh request", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      enemies: [{ variant: "basic", x: -4, y: -4, direction: "right", directionChangeTime: 99, speed: 0 }],
+      player: { x: 0, y: 0, invincible: 60 },
+      rng: rngQueue([]),
+    });
+    const denied = stepSlice(slice, { missileStrike: true }, dt);
+    assert.ok(denied.some((event) => event.type === "ability-request-denied" && event.reason === "empty"));
+    collectBonus(slice, "missile-strike", dt);
+    assert.equal(slice.abilityCharges.missileStrike, 1);
+    const tail = run(slice, 0.5, dt);
+    assert.equal(tail.some((event) => event.type === "missile-strike-started"), false, "no deferred activation");
+    assert.equal(slice.missileStrike, null);
+    const spend = stepSlice(slice, { missileStrike: true }, dt);
+    assert.ok(spend.some((event) => event.type === "missile-strike-started"));
+    assert.equal(slice.abilityCharges.missileStrike, 0);
+  }
+});
+
+test("support requests are denied while a bomber pass is active", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      player: { x: 0, y: 0, invincible: 60 },
+      abilityCharges: { airSupport: 2 },
+      rng: rngQueue([]),
+    });
+    const first = stepSlice(slice, { airSupport: true }, dt);
+    assert.ok(first.some((event) => event.type === "air-support-called"));
+    assert.equal(slice.abilityCharges.airSupport, 1);
+    const second = stepSlice(slice, { airSupport: true }, dt);
+    const denied = second.find((event) => event.type === "ability-request-denied");
+    assert.ok(denied, "a request during the pass is denied");
+    assert.equal(denied.ability, "airSupport");
+    assert.equal(denied.reason, "busy");
+    assert.equal(slice.abilityCharges.airSupport, 1, "a denied request keeps the charge");
+    assert.equal(slice.bomberPasses.length, 1);
+    assert.equal(slice.counters.airSupportCalled, 1);
+  }
+});
+
+test("a strike request needs a live enemy and keeps its charge without one", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      player: { x: 0, y: 0, invincible: 60 },
+      abilityCharges: { missileStrike: 1 },
+      rng: rngQueue([]),
+    });
+    const denied = stepSlice(slice, { missileStrike: true }, dt);
+    const refusal = denied.find((event) => event.type === "ability-request-denied");
+    assert.ok(refusal, "no live enemy denies the request");
+    assert.equal(refusal.reason, "no-target");
+    assert.equal(refusal.count, 1);
+    assert.equal(slice.abilityCharges.missileStrike, 1);
+    assert.equal(slice.missileStrike, null);
+    spawnEnemy(slice, { variant: "basic", x: -4, y: -4, direction: "right", directionChangeTime: 99, speed: 0 });
+    const granted = stepSlice(slice, { missileStrike: true }, dt);
+    assert.ok(granted.some((event) => event.type === "missile-strike-started"));
+    assert.equal(slice.abilityCharges.missileStrike, 0);
+  }
+});
+
+test("a request while the player is down is denied and costs nothing", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } },
+      player: { x: 0, y: 0, invincible: 0 },
+      abilityCharges: { missileStrike: 1, airSupport: 1 },
+      rng: rngQueue([]),
+    });
+    slice.player.active = false;
+    const events = stepSlice(slice, { missileStrike: true, airSupport: true }, dt);
+    const denials = events.filter((event) => event.type === "ability-request-denied");
+    assert.equal(denials.length, 2);
+    assert.ok(denials.every((denial) => denial.reason === "no-player"));
+    assert.deepEqual(slice.abilityCharges, { missileStrike: 1, airSupport: 1 });
+    assert.equal(slice.missileStrike, null);
+    assert.equal(slice.bomberPasses.length, 0);
+  }
+});
+
+test("simultaneous valid requests spend both charges independently", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      enemies: [{ variant: "basic", x: -4, y: -4, direction: "right", directionChangeTime: 99, speed: 0 }],
+      player: { x: 0, y: 0, invincible: 60 },
+      abilityCharges: { missileStrike: 1, airSupport: 1 },
+      rng: rngQueue([]),
+    });
+    const events = stepSlice(slice, { missileStrike: true, airSupport: true }, dt);
+    assert.ok(events.some((event) => event.type === "missile-strike-started"));
+    assert.ok(events.some((event) => event.type === "air-support-called"));
+    assert.deepEqual(slice.abilityCharges, { missileStrike: 0, airSupport: 0 });
+    assert.ok(slice.missileStrike !== null);
+    assert.equal(slice.bomberPasses.length, 1);
+  }
+});
+
+test("a banked charge activates on request and completes the full strike", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      enemies: [{ variant: "basic", x: -4, y: -4, direction: "right", directionChangeTime: 99, speed: 0 }],
+      player: { x: 0, y: 0, invincible: 60 },
+      rng: rngQueue([]),
+    });
+    collectBonus(slice, "missile-strike", dt);
+    assert.equal(slice.abilityCharges.missileStrike, 1);
+    const start = stepSlice(slice, { missileStrike: true }, dt);
+    assert.ok(start.some((event) => event.type === "missile-strike-started"));
+    assert.equal(slice.abilityCharges.missileStrike, 0);
+    const flight = run(slice, 21, dt);
+    const launches = [...start, ...flight].filter((event) => event.type === "missile-launched" && event.strike === true);
+    assert.equal(launches.length, 10, "the earned activation fires all ten missiles");
+    assert.ok(flight.some((event) => event.type === "missile-strike-complete" && event.launched === 10));
+    assert.equal(slice.missileStrike, null);
+  }
+});
+
+test("abilityStatuses reports count, usability and reason per ability", () => {
+  const slice = createSlice({ player: { x: 0, y: 0, invincible: 60 }, rng: rngQueue([]) });
+  assert.deepEqual(abilityStatuses(slice), {
+    missileStrike: { ability: "missileStrike", count: 0, usable: false, reason: "empty" },
+    airSupport: { ability: "airSupport", count: 0, usable: false, reason: "empty" },
+  });
+  slice.abilityCharges.missileStrike = 1;
+  slice.abilityCharges.airSupport = 1;
+  let statuses = abilityStatuses(slice);
+  assert.equal(statuses.missileStrike.usable, false);
+  assert.equal(statuses.missileStrike.reason, "no-target");
+  assert.equal(statuses.airSupport.usable, true);
+  assert.equal(statuses.airSupport.reason, null);
+  spawnEnemy(slice, { variant: "basic", x: -4, y: -4, direction: "right", directionChangeTime: 99, speed: 0 });
+  statuses = abilityStatuses(slice);
+  assert.equal(statuses.missileStrike.usable, true);
+  assert.equal(statuses.missileStrike.reason, null);
+  slice.player.active = false;
+  statuses = abilityStatuses(slice);
+  assert.equal(statuses.missileStrike.reason, "no-player");
+  assert.equal(statuses.airSupport.reason, "no-player");
 });
