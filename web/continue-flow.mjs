@@ -13,6 +13,8 @@ const BOUNDARY_EVENTS = new Set([
   "player-destroyed",
   "player-respawned",
   "bonus-collected",
+  "missile-strike-started",
+  "air-support-called",
   "enemy-destroyed",
   "boss-destroyed",
   "level-complete",

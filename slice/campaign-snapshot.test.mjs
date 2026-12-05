@@ -1094,3 +1094,195 @@ test("in-place campaign.restore replaces an existing campaign atomically when va
   assert.equal(target.level, 4);
   compareBranches(source, target);
 });
+
+test("round-trip immediately after earning and spending abilities resumes mid-strike and mid-pass without re-consuming or replacing", () => {
+  const campaign = createCampaign({ enemySeed: 0x57ab11e });
+  campaign.action({ type: ACTIONS.selectLevel, level: 3 });
+  const slice = campaign.slice;
+
+  spawnEnemy(slice, { variant: "armor", x: -8, y: -8, direction: "right", health: 20 });
+  spawnEnemy(slice, { variant: "armor", x: 8, y: -8, direction: "left", health: 20 });
+
+  const dropAndCollect = (type, tag) => {
+    slice.bonuses.push({
+      id: `bonus-earn-${tag}`,
+      x: slice.player.x,
+      y: slice.player.y,
+      type,
+      lifetime: BONUS.lifetime,
+      collected: false,
+      age: 0,
+      spin: 0,
+      bob: 0,
+      visible: true,
+    });
+    const events = campaign.step({}, DT);
+    assert.ok(events.some((event) => event.type === "bonus-collected" && event.bonusType === type));
+  };
+
+  dropAndCollect("missile-strike", "ms1");
+  assert.deepEqual(slice.abilityCharges, { missileStrike: 1, airSupport: 0 });
+  const afterEarnStrike = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x57ab11e });
+  assert.deepEqual(afterEarnStrike.slice.abilityCharges, { missileStrike: 1, airSupport: 0 });
+  assert.equal(afterEarnStrike.state.abilities.missileStrike.count, 1);
+  assert.equal(afterEarnStrike.state.abilities.airSupport.count, 0);
+
+  dropAndCollect("missile-strike", "ms2");
+  dropAndCollect("air-support", "as1");
+  dropAndCollect("air-support", "as2");
+  assert.deepEqual(slice.abilityCharges, { missileStrike: 2, airSupport: 2 });
+  const afterEarnBoth = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x57ab11e });
+  assert.deepEqual(afterEarnBoth.slice.abilityCharges, { missileStrike: 2, airSupport: 2 });
+
+  const spendStrikeEvents = campaign.step({ missileStrike: true }, DT);
+  assert.ok(spendStrikeEvents.some((event) => event.type === "missile-strike-started"));
+  assert.deepEqual(slice.abilityCharges, { missileStrike: 1, airSupport: 2 });
+  assert.equal(slice.counters.missileStrikes, 1);
+  assert.ok(slice.missileStrike !== null);
+
+  const immediatelyAfterSpendStrike = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x57ab11e });
+  assert.deepEqual(immediatelyAfterSpendStrike.slice.abilityCharges, { missileStrike: 1, airSupport: 2 });
+  assert.equal(immediatelyAfterSpendStrike.slice.counters.missileStrikes, 1);
+  assert.deepEqual(immediatelyAfterSpendStrike.slice.missileStrike, slice.missileStrike);
+
+  const spendSupportEvents = campaign.step({ airSupport: true }, DT);
+  immediatelyAfterSpendStrike.step({ airSupport: true }, DT);
+  assert.ok(spendSupportEvents.some((event) => event.type === "air-support-called"));
+  assert.deepEqual(slice.abilityCharges, { missileStrike: 1, airSupport: 1 });
+  assert.equal(slice.counters.airSupportCalled, 1);
+  assert.equal(slice.bomberPasses.length, 1);
+
+  for (let i = 0; i < 65; i += 1) {
+    const expected = campaign.step({}, DT);
+    const actual = immediatelyAfterSpendStrike.step({}, DT);
+    assert.deepEqual(actual, expected, `immediate-spend branch diverged at step ${i}`);
+  }
+  assert.ok(slice.missileStrike !== null && slice.missileStrike.launched >= 2);
+  assert.equal(slice.bomberPasses.length, 1);
+
+  const midEffectWire = jsonRoundTrip(campaign.capture());
+  const midEffectRestored = restoreCampaignSnapshot(midEffectWire, { enemySeed: 0x57ab11e });
+  assert.deepEqual(midEffectRestored.slice.abilityCharges, { missileStrike: 1, airSupport: 1 });
+  assert.equal(midEffectRestored.slice.counters.missileStrikes, 1);
+  assert.equal(midEffectRestored.slice.counters.airSupportCalled, 1);
+
+  let sawStrikeComplete = false;
+  let sawSupportComplete = false;
+  for (let i = 0; i < 620; i += 1) {
+    if (slice.enemies.filter((enemy) => enemy.alive).length === 0 && slice.missileStrike !== null) {
+      spawnEnemy(slice, { variant: "armor", x: 0, y: -8, direction: "down", health: 20 });
+      spawnEnemy(midEffectRestored.slice, { variant: "armor", x: 0, y: -8, direction: "down", health: 20 });
+    }
+    const expected = campaign.step({}, DT);
+    const actual = midEffectRestored.step({}, DT);
+    assert.deepEqual(actual, expected, `mid-effect branch diverged at step ${i}`);
+    assert.deepEqual(midEffectRestored.state, campaign.state, `mid-effect state diverged at step ${i}`);
+    for (const event of actual) {
+      if (event.type === "missile-strike-complete") sawStrikeComplete = true;
+      if (event.type === "air-support-complete") sawSupportComplete = true;
+    }
+    if (sawStrikeComplete && sawSupportComplete) break;
+  }
+  assert.equal(sawStrikeComplete, true);
+  assert.equal(sawSupportComplete, true);
+  assert.equal(midEffectRestored.slice.missileStrike, null);
+  assert.equal(midEffectRestored.slice.bomberPasses.length, 0);
+  assert.deepEqual(midEffectRestored.slice.abilityCharges, { missileStrike: 1, airSupport: 1 });
+  assert.equal(midEffectRestored.slice.counters.missileStrikes, 1);
+  assert.equal(midEffectRestored.slice.counters.airSupportCalled, 1);
+});
+
+test("invalid abilityCharges shapes and values are rejected without mutating live state", () => {
+  const live = createCampaign({ enemySeed: 0x57c0de });
+  live.action({ type: ACTIONS.selectLevel, level: 2 });
+  live.step({}, DT);
+  const valid = jsonRoundTrip(live.capture());
+  const baseline = jsonRoundTrip(live.capture());
+
+  const invalidInventory = [
+    ["null abilityCharges", null, "invalid-shape"],
+    ["array abilityCharges", [1, 1], "invalid-shape"],
+    ["float missileStrike", { missileStrike: 1.5, airSupport: 0 }, "invalid-ability-charges"],
+    ["string airSupport", { missileStrike: 0, airSupport: "1" }, "invalid-ability-charges"],
+    ["missing airSupport key", { missileStrike: 1 }, "invalid-ability-charges"],
+    ["negative missileStrike", { missileStrike: -1, airSupport: 0 }, "invalid-ability-charges"],
+    ["over-cap airSupport", { missileStrike: 0, airSupport: ABILITY.maxCharges + 1 }, "invalid-ability-charges"],
+  ];
+
+  for (const [label, abilityCharges, expectedCode] of invalidInventory) {
+    assert.throws(
+      () => live.restore({ ...valid, slice: { ...valid.slice, abilityCharges } }),
+      (error) => error instanceof SnapshotError && error.code === expectedCode,
+      label,
+    );
+    assert.deepEqual(live.capture(), baseline, `live campaign mutated on ${label}`);
+  }
+});
+
+test("mid-combat resume preserves hostile boss windup, cooldown and remaining guidance window identically", () => {
+  const campaign = createCampaign({ enemySeed: 0x57b055 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 1 });
+  const slice = campaign.slice;
+  slice.player.invincible = 0;
+  slice.player.invincibleSource = null;
+  slice.player.x = 0;
+  slice.player.y = 4;
+  slice.stage.walls.forEach((wall) => {
+    if (wall.element === "brick") {
+      wall.alive = false;
+      wall.health = 0;
+    }
+  });
+
+  const boss = spawnEnemy(slice, {
+    variant: "boss",
+    x: 0,
+    y: -6,
+    direction: "down",
+    shotCount: 2,
+    missileCooldown: 0,
+    thinkTime: 0.01,
+    fireCooldown: 99,
+  });
+
+  for (let i = 0; i < 12; i += 1) {
+    campaign.step({}, DT);
+  }
+  assert.ok(slice.missileWarning !== null);
+  assert.ok(slice.missileWarning.remaining > 0.4 && slice.missileWarning.remaining < slice.missileWarning.duration);
+
+  const windupRestored = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x57b055 });
+  assert.equal(windupRestored.slice.missileWarning.remaining, slice.missileWarning.remaining);
+  assert.equal(windupRestored.slice.missileWarning.duration, slice.missileWarning.duration);
+
+  let launchedAt = null;
+  for (let i = 0; i < 40; i += 1) {
+    const expected = campaign.step({}, DT);
+    const actual = windupRestored.step({}, DT);
+    assert.deepEqual(actual, expected, `windup branch diverged at step ${i}`);
+    if (actual.some((event) => event.type === "missile-launched")) {
+      launchedAt = i;
+      break;
+    }
+  }
+  assert.ok(launchedAt !== null, "expected boss missile to launch after preserved windup");
+  assert.ok(boss.missileCooldown > 7.5);
+  assert.equal(windupRestored.slice.enemies.find((entry) => entry.id === boss.id).missileCooldown, boss.missileCooldown);
+
+  for (let i = 0; i < 10; i += 1) {
+    campaign.step({ direction: "right" }, DT);
+  }
+  const activeMissile = slice.missiles.find((entry) => entry.guidance !== null);
+  assert.ok(activeMissile, "expected guided boss missile in flight");
+  assert.ok(activeMissile.age > 0.2 && activeMissile.age < activeMissile.guidance.window);
+  assert.ok(boss.missileCooldown > 7 && boss.missileCooldown < 8);
+
+  const guidanceRestored = restoreCampaignSnapshot(jsonRoundTrip(campaign.capture()), { enemySeed: 0x57b055 });
+  const restoredMissile = guidanceRestored.slice.missiles.find((entry) => entry.id === activeMissile.id);
+  const restoredBoss = guidanceRestored.slice.enemies.find((entry) => entry.id === boss.id);
+  assert.equal(restoredMissile.age, activeMissile.age);
+  assert.deepEqual(restoredMissile.guidance, activeMissile.guidance);
+  assert.equal(restoredBoss.missileCooldown, boss.missileCooldown);
+
+  compareBranches(campaign, guidanceRestored, 120, (step) => ({ direction: step < 30 ? "right" : null }));
+});
