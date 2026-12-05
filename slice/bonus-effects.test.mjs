@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   BONUS,
   BONUS_EFFECT,
+  WALL_HALF_EXTENT,
   applyBonusEffect,
   createSlice,
   spawnEnemy,
@@ -39,11 +40,14 @@ function collectBonus(slice, type, dt) {
   return stepSlice(slice, {}, dt);
 }
 
-test("effect constants match the traced Godot values", () => {
-  assert.equal(BONUS_EFFECT.invincibilityDuration, 10);
-  assert.equal(BONUS_EFFECT.rapidFireDuration, 60);
+test("effect constants carry the rebalanced pickup windows", () => {
+  assert.equal(BONUS_EFFECT.invincibilityDuration, 6);
+  assert.equal(BONUS_EFFECT.rapidFireDuration, 8);
   assert.equal(BONUS_EFFECT.rapidFireBurstDelay, 0.1);
-  assert.equal(BONUS_EFFECT.freezeDuration, 10);
+  assert.equal(BONUS_EFFECT.freezeDuration, 4);
+  assert.equal(BONUS_EFFECT.freezeBossDuration, 2);
+  assert.equal(BONUS_EFFECT.heavyShellCount, 3);
+  assert.equal(BONUS_EFFECT.heavyShellBonusDamage, 1);
 });
 
 test("collecting a box applies its effect on the same step", () => {
@@ -57,7 +61,7 @@ test("collecting a box applies its effect on the same step", () => {
     assert.equal(collected.bonusType, "invincibility");
     assert.equal(applied.bonusType, "invincibility");
     assert.equal(applied.effect, "invincibility");
-    assert.equal(applied.duration, 10);
+    assert.equal(applied.duration, 6);
     assert.ok(events.indexOf(applied) > events.indexOf(collected));
     assert.equal(slice.counters.bonusesCollected, 1);
     assert.equal(slice.player.invincible, BONUS_EFFECT.invincibilityDuration);
@@ -95,7 +99,7 @@ test("missile-strike and air-support bank charges through the bonus dispatch", (
   }
 });
 
-test("invincibility protects for 10 s then decays", () => {
+test("invincibility protects for 6 s then decays", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ player: { x: 0, y: 0, invincible: 0, health: 3 }, rng: rngQueue([]) });
     applyBonusEffect(slice, "invincibility");
@@ -109,12 +113,12 @@ test("invincibility protects for 10 s then decays", () => {
     assert.equal(hit.blocked, true);
     assert.equal(hit.damage, 0);
     assert.equal(slice.player.health, 3);
-    const tail = run(slice, 10.2, dt);
+    const tail = run(slice, 6.2, dt);
     assert.equal(slice.player.invincible, 0);
     const expired = tail.find((event) => event.type === "bonus-effect-expired");
     assert.ok(expired, "expected the registry entry to expire");
     assert.equal(expired.effect, "invincibility");
-    assert.ok(expired.at >= 10 - EPS && expired.at <= 10 + 2 * dt + EPS, `expired at ${expired.at}`);
+    assert.ok(expired.at >= 6 - EPS && expired.at <= 6 + 2 * dt + EPS, `expired at ${expired.at}`);
     const hurt = run(slice, 0.5, dt, {
       fireShot: { x: -6, y: 0, direction: "right", faction: "enemy", damage: 1 },
     });
@@ -126,19 +130,24 @@ test("invincibility protects for 10 s then decays", () => {
   }
 });
 
-test("a second invincibility resets the timer to a full 10 s", () => {
+test("a second invincibility refreshes to a full 6 s across the original expiry", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ player: { x: 0, y: 0, invincible: 0 }, rng: rngQueue([]) });
     applyBonusEffect(slice, "invincibility");
     run(slice, 5, dt);
-    assert.ok(slice.player.invincible <= 5 + EPS && slice.player.invincible > 0);
+    assert.ok(slice.player.invincible <= 1 + EPS && slice.player.invincible > 0);
     applyBonusEffect(slice, "invincibility");
     assert.equal(slice.player.invincible, BONUS_EFFECT.invincibilityDuration);
-    assert.equal(slice.activeBonuses.length, 2);
+    run(slice, 6.2, dt);
+    assert.equal(slice.player.invincible, 0);
+    const events = collectBonus(slice, "invincibility", dt);
+    assert.ok(events.some((event) => event.type === "bonus-collected" && event.bonusType === "invincibility"));
+    assert.equal(slice.player.invincible, BONUS_EFFECT.invincibilityDuration);
+    assert.equal(slice.player.invincibleSource, "pickup");
   }
 });
 
-test("eagle-shield applies 60 s rapid fire: one press fires three rounds on the 0.5 s cadence", () => {
+test("eagle-shield applies 8 s triple fire: one press fires three rounds on the 0.5 s cadence", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ player: { x: 0, y: 0, direction: "right", invincible: 0 }, rng: rngQueue([]) });
     applyBonusEffect(slice, "eagle-shield");
@@ -188,21 +197,28 @@ test("rapid-fire presses inside the cooldown stay lost and expiry restores the s
   }
 });
 
-test("stacked rapid-fire collections end the effect at the first entry's expiry", () => {
+test("a repeated eagle-shield refills the 8 s window and no earlier timer can cancel it", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ player: { x: 0, y: 0, invincible: 0 }, rng: rngQueue([]) });
     applyBonusEffect(slice, "eagle-shield");
-    run(slice, 30, dt);
+    run(slice, 5, dt);
     applyBonusEffect(slice, "eagle-shield");
-    assert.equal(slice.activeBonuses.length, 2);
-    const tail = run(slice, 30.2, dt);
-    assert.equal(slice.player.rapidFire, false, "first entry expiry ends the effect");
-    const expiries = tail.filter((event) => event.type === "bonus-effect-expired" && event.effect === "rapid-fire");
-    assert.equal(expiries.length >= 1, true);
-    const tail2 = run(slice, 30.2, dt);
-    const second = tail2.find((event) => event.type === "bonus-effect-expired" && event.effect === "rapid-fire");
-    assert.ok(second, "the second stacked entry still expires on its own clock");
-    assert.equal(slice.player.rapidFire, false);
+    assert.equal(slice.player.rapidFire, true);
+    assert.equal(slice.activeBonuses.length, 1, "a repeat refills the same registry entry");
+    assert.ok(slice.activeBonuses[0].timer > 8 - EPS - 2 * dt && slice.activeBonuses[0].timer <= 8 + EPS);
+    const mid = run(slice, 3.6, dt);
+    assert.equal(slice.player.rapidFire, true, "past the first collection's original expiry");
+    assert.equal(
+      mid.some((event) => event.type === "bonus-effect-expired" && event.effect === "rapid-fire"),
+      false,
+      "no earlier timer fires at the original expiry",
+    );
+    run(slice, 4.6, dt);
+    assert.equal(slice.player.rapidFire, false, "the refreshed 8 s window ends it");
+    assert.equal(slice.activeBonuses.length, 0);
+    const events = collectBonus(slice, "eagle-shield", dt);
+    assert.ok(events.some((event) => event.type === "bonus-collected" && event.bonusType === "eagle-shield"));
+    assert.equal(slice.player.rapidFire, true, "a fresh collection re-arms after expiry");
   }
 });
 
@@ -219,36 +235,42 @@ test("a pending burst round is cancelled when the player dies or rapid fire ends
   }
 });
 
-test("freeze-enemies freezes every live enemy for 10 s and spares later spawns", () => {
+test("freeze-enemies freezes every live enemy for 4 s, a boss for 2 s, and spares later spawns", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       enemies: [
         { variant: "basic", x: -6, y: -6, direction: "right", directionChangeTime: 99 },
         { variant: "fast", x: 6, y: 6, direction: "left", directionChangeTime: 99 },
+        { variant: "boss", x: 0, y: -10, direction: "down", directionChangeTime: 99 },
       ],
       player: { x: 0, y: 0, invincible: 60 },
       rng: rngQueue([]),
     });
-    const [first, second] = slice.enemies;
+    const [first, second, boss] = slice.enemies;
     const events = collectBonus(slice, "freeze-enemies", dt);
     const applied = events.find((event) => event.type === "bonus-effect-applied");
     assert.ok(applied, "expected bonus-effect-applied");
     assert.equal(applied.effect, "freeze-enemies");
-    assert.equal(applied.duration, 10);
+    assert.equal(applied.duration, 4);
+    assert.equal(applied.bossDuration, 2);
     assert.equal(first.frozen, true);
     assert.equal(second.frozen, true);
-    assert.ok(first.frozenTimer > 9 && first.frozenTimer <= 10 + EPS, `frozenTimer ${first.frozenTimer}`);
-    assert.deepEqual(slice.activeBonuses[0].targets, [first.id, second.id]);
+    assert.equal(boss.frozen, true);
+    assert.ok(first.frozenTimer > 3 && first.frozenTimer <= 4 + EPS, `frozenTimer ${first.frozenTimer}`);
+    assert.ok(boss.frozenTimer > 1 && boss.frozenTimer <= 2 + EPS, `boss frozenTimer ${boss.frozenTimer}`);
+    assert.deepEqual(slice.activeBonuses[0].targets, [first.id, second.id, boss.id]);
     const [x0, y0] = [first.x, first.y];
     const during = run(slice, 1.5, dt);
     assert.equal(first.x, x0);
     assert.equal(first.y, y0);
     assert.equal(during.some((event) => event.type === "enemy-shot-fired"), false);
     const late = spawnEnemy(slice, { variant: "basic", x: 2, y: 2, direction: "right", directionChangeTime: 99 });
-    run(slice, 0.5, dt);
+    run(slice, 0.7, dt);
     assert.equal(late.frozen, false);
     assert.ok(late.x > 2, "the late spawn keeps driving");
-    const tail = run(slice, 8.6, dt);
+    assert.equal(boss.frozen, false, "the boss's two seconds are up while normals stay frozen");
+    assert.equal(first.frozen, true);
+    const tail = run(slice, 2.2, dt);
     const expired = tail.find((event) => event.type === "bonus-effect-expired" && event.effect === "freeze-enemies");
     assert.ok(expired, "expected the registry entry to expire");
     assert.equal(first.frozen, false);
@@ -266,10 +288,10 @@ test("freeze re-applied to a frozen enemy restarts its own timer", () => {
     });
     const [enemy] = slice.enemies;
     applyBonusEffect(slice, "freeze-enemies");
-    run(slice, 6, dt);
-    assert.ok(enemy.frozenTimer <= 4 + EPS, `frozenTimer ${enemy.frozenTimer}`);
+    run(slice, 2, dt);
+    assert.ok(enemy.frozenTimer <= 2 + EPS, `frozenTimer ${enemy.frozenTimer}`);
     applyBonusEffect(slice, "freeze-enemies");
-    assert.ok(enemy.frozenTimer > 9, `re-freeze refreshes to 10, got ${enemy.frozenTimer}`);
+    assert.ok(enemy.frozenTimer > 3, `re-freeze refreshes to 4, got ${enemy.frozenTimer}`);
     assert.equal(slice.activeBonuses.length, 2);
   }
 });
@@ -303,7 +325,7 @@ test("collecting the timed effects never touches score or lives", () => {
   }
 });
 
-test("a destroyed player respawns without rapid fire while its registry entry dies silently", () => {
+test("a destroyed player respawns with heavy shells and triple fire cleared while the stage ward holds", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } },
@@ -311,22 +333,36 @@ test("a destroyed player respawns without rapid fire while its registry entry di
       rng: rngQueue([]),
     });
     applyBonusEffect(slice, "eagle-shield");
+    collectBonus(slice, "heavy-shell", dt);
+    collectBonus(slice, "eagle-ward", dt);
     assert.equal(slice.player.rapidFire, true);
+    assert.equal(slice.heavyShell, 3);
+    assert.equal(slice.eagleWard, true);
     slice.player.health = 1;
     const hit = run(slice, 0.5, dt, {
       fireShot: { x: slice.player.x - 3, y: slice.player.y, direction: "right", faction: "enemy", damage: 1 },
     });
     assert.ok(hit.some((event) => event.type === "player-destroyed"), "expected player-destroyed");
     assert.equal(slice.lives, 29);
+    assert.equal(slice.heavyShell, 0, "death clears Heavy Shell");
+    assert.equal(slice.eagleWard, true, "death preserves the stage Ward");
+    assert.equal(
+      slice.activeBonuses.some((entry) => entry.type === "rapid-fire"),
+      false,
+      "death removes the triple-fire registry entry",
+    );
     const respawn = run(slice, 2.2, dt);
     const respawned = respawn.find((event) => event.type === "player-respawned");
     assert.ok(respawned, "expected player-respawned");
     assert.equal(respawned.invincible, 1.0);
     assert.equal(slice.player.rapidFire, false);
-    const tail = run(slice, 58.5, dt);
-    const expired = tail.find((event) => event.type === "bonus-effect-expired" && event.effect === "rapid-fire");
-    assert.ok(expired, "the stale entry still expires on its own clock");
-    assert.equal(slice.player.rapidFire, false);
+    assert.equal(slice.eagleWard, true, "the ward survives the respawn too");
+    const tail = run(slice, 8.5, dt);
+    assert.equal(
+      tail.some((event) => event.type === "bonus-effect-expired" && event.effect === "rapid-fire"),
+      false,
+      "no stale triple-fire expiry follows the death",
+    );
     assert.equal(slice.fireCooldown, 0);
   }
 });
@@ -344,6 +380,8 @@ test("stage change and restart leave no timed effect active", () => {
     applyBonusEffect(run1, "freeze-enemies");
     run1.score = 1500;
     run1.lives = 7;
+    applyBonusEffect(run1, "heavy-shell");
+    applyBonusEffect(run1, "eagle-ward");
     const next = createSlice({ stage: LEVEL2, wave: { score: run1.score, lives: run1.lives }, rng: rngQueue([]) });
     assert.equal(next.score, 1500);
     assert.equal(next.lives, 7);
@@ -351,6 +389,8 @@ test("stage change and restart leave no timed effect active", () => {
     assert.equal(next.player.rapidFire, false);
     assert.equal(next.activeBonuses.length, 0);
     assert.equal(next.pendingBursts.length, 0);
+    assert.equal(next.heavyShell, 0, "stage advance clears the shell count");
+    assert.equal(next.eagleWard, false, "stage advance clears the Ward");
     const nextEvents = run(next, 2, dt);
     assert.equal(nextEvents.some((event) => event.type === "bonus-effect-expired"), false);
     assert.equal(next.enemies.every((enemy) => !enemy.frozen), true);
@@ -359,6 +399,8 @@ test("stage change and restart leave no timed effect active", () => {
     assert.equal(fresh.lives, 30);
     assert.equal(fresh.player.rapidFire, false);
     assert.equal(fresh.activeBonuses.length, 0);
+    assert.equal(fresh.heavyShell, 0);
+    assert.equal(fresh.eagleWard, false);
   }
 });
 
@@ -390,7 +432,7 @@ test("invincibleSource distinguishes spawn, hit grace and pickup immunity throug
     assert.equal(slice.player.invincible, BONUS_EFFECT.invincibilityDuration);
     assert.equal(slice.player.invincibleSource, "pickup");
 
-    run(slice, 10.2, dt);
+    run(slice, 6.2, dt);
     assert.equal(slice.player.invincible, 0);
     assert.equal(slice.player.invincibleSource, null);
 
@@ -409,5 +451,183 @@ test("invincibleSource distinguishes spawn, hit grace and pickup immunity throug
     assert.equal(slice.player.active, true);
     assert.ok(slice.player.invincible > 0);
     assert.equal(slice.player.invincibleSource, "spawn");
+  }
+});
+
+test("heavy-shell collection arms three heavy pulls and a repeat refills to three", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({ player: { x: 0, y: 0, direction: "right", invincible: 0 }, rng: rngQueue([]) });
+    const events = collectBonus(slice, "heavy-shell", dt);
+    assert.ok(events.some((event) => event.type === "bonus-collected" && event.bonusType === "heavy-shell"));
+    const applied = events.find((event) => event.type === "bonus-effect-applied");
+    assert.ok(applied, "expected bonus-effect-applied");
+    assert.equal(applied.effect, "heavy-shell");
+    assert.equal(applied.count, 3);
+    assert.equal(slice.heavyShell, 3);
+    stepSlice(slice, { fire: true }, dt);
+    assert.equal(slice.heavyShell, 2);
+    applyBonusEffect(slice, "heavy-shell");
+    assert.equal(slice.heavyShell, 3, "a repeat refills to three");
+  }
+});
+
+test("heavy pulls debit once per burst, boost the lead round only, and blocked pulls never debit", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({
+      enemies: [{ variant: "armor", x: 8, y: 0, direction: "left", directionChangeTime: 99, speed: 0, thinkTime: 99, fireCooldown: 99, health: 40 }],
+      player: { x: 0, y: 0, direction: "right", invincible: 0, health: 20 },
+      rng: rngQueue([]),
+    });
+    const armor = slice.enemies[0];
+    const all = [];
+    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "heavy-shell");
+    all.push(...stepSlice(slice, { fire: true }, dt));
+    assert.equal(slice.heavyShell, 2, "one debit for the whole burst");
+    const lead = slice.shots[0];
+    assert.equal(lead.enemyDamage, 2, "the lead round stores the +1 damage");
+    all.push(...run(slice, 0.3, dt));
+    const burstShots = slice.shots.filter((shot) => shot !== lead);
+    assert.equal(burstShots.length, 2, "the burst adds two follow-up rounds");
+    assert.equal(slice.heavyShell, 2, "burst rounds never debit");
+    for (const shot of burstShots) assert.equal(shot.enemyDamage, undefined, "only the lead round is heavy");
+    const blocked = stepSlice(slice, { fire: true }, dt);
+    all.push(...blocked);
+    assert.equal(blocked.some((event) => event.type === "shot-fired"), false, "the cooldown blocks the pull");
+    assert.equal(slice.heavyShell, 2, "a blocked pull never debits");
+    all.push(...run(slice, 0.6, dt));
+    all.push(...stepSlice(slice, { fire: true }, dt));
+    assert.equal(slice.heavyShell, 1);
+    all.push(...run(slice, 0.6, dt));
+    all.push(...stepSlice(slice, { fire: true }, dt));
+    assert.equal(slice.heavyShell, 0);
+    all.push(...run(slice, 0.6, dt));
+    all.push(...stepSlice(slice, { fire: true }, dt));
+    all.push(...run(slice, 0.8, dt));
+    const hits = all.filter((event) => event.type === "tank-hit" && event.target === armor.id);
+    assert.ok(hits.some((event) => event.damage === 2), "a heavy lead round dealt +1 to the enemy");
+    assert.ok(hits.some((event) => event.damage === 1), "ordinary rounds still deal base damage");
+  }
+});
+
+test("a fired round deals only its base damage to terrain", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({ stage: LEVEL1, wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } }, player: { invincible: 0 }, rng: rngQueue([]) });
+    const brick = [...slice.stage.walls.values()].find((wall) => wall.element === "brick" && wall.alive);
+    assert.ok(brick, "stage has a live brick");
+    const fired = stepSlice(slice, {
+      fireShot: { x: brick.x, y: brick.y - WALL_HALF_EXTENT - 0.05, direction: "down", faction: "player", damage: 1 },
+    }, dt);
+    const events = [...fired, ...run(slice, 0.2, dt)];
+    const hit = events.find((event) => event.type === "wall-hit" && event.column === brick.column && event.row === brick.row);
+    assert.ok(hit, "the round hit the brick");
+    assert.equal(brick.health, 1, "a normal round does its base damage");
+    assert.equal(brick.alive, true);
+  }
+});
+
+test("a heavy pull's stored damage never penetrates terrain", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({ stage: LEVEL1, wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } }, player: { direction: "right", invincible: 0 }, rng: rngQueue([]) });
+    const brick = [...slice.stage.walls.values()].find((wall) => wall.element === "brick" && wall.alive);
+    assert.ok(brick, "stage has a live brick");
+    applyBonusEffect(slice, "heavy-shell");
+    const fired = stepSlice(slice, { fire: true }, dt);
+    assert.equal(slice.heavyShell, 2);
+    const lead = slice.shots[0];
+    assert.equal(lead.enemyDamage, 2, "the lead round stores the +1 damage");
+    lead.x = brick.x;
+    lead.y = brick.y - WALL_HALF_EXTENT - 0.05;
+    lead.dx = 0;
+    lead.dy = 1;
+    lead.direction = "down";
+    const events = [...fired, ...run(slice, 0.2, dt)];
+    const hit = events.find((event) => event.type === "wall-hit" && event.column === brick.column && event.row === brick.row);
+    assert.ok(hit, "the heavy lead round hit the brick");
+    assert.equal(hit.destroyed, false, "the heavy round cannot penetrate the wall");
+    assert.equal(brick.health, 1, "terrain takes only base damage");
+    assert.equal(brick.alive, true);
+  }
+});
+
+test("eagle-ward collection raises a single non-stacking ward", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({ stage: LEVEL1, wave: true, rng: rngQueue([]) });
+    const events = collectBonus(slice, "eagle-ward", dt);
+    const applied = events.find((event) => event.type === "bonus-effect-applied");
+    assert.ok(applied);
+    assert.equal(applied.effect, "eagle-ward");
+    assert.equal(applied.active, true);
+    assert.equal(applied.stacked, false);
+    assert.equal(slice.eagleWard, true);
+    const again = collectBonus(slice, "eagle-ward", dt);
+    const reapplied = again.find((event) => event.type === "bonus-effect-applied");
+    assert.equal(reapplied.stacked, true, "a second ward cannot stack");
+    assert.equal(slice.eagleWard, true, "still a single pip");
+  }
+});
+
+function breachEagleCasing(slice, dt) {
+  const eagle = [...slice.stage.walls.values()].find((wall) => wall.element === "eagle");
+  assert.ok(eagle, "stage has an eagle wall");
+  for (let i = 0; i < 2; i += 1) {
+    stepSlice(slice, {
+      fireShot: { x: eagle.x, y: eagle.y - 3.0, direction: "down", faction: "enemy", damage: 1 },
+    }, dt);
+    run(slice, 0.3, dt);
+  }
+  const casing = slice.stage.walls.get(`${eagle.column},${eagle.row - 1}`);
+  assert.equal(casing?.alive !== true, true, "the casing brick above the eagle is gone");
+  return eagle;
+}
+
+test("the ward absorbs the first otherwise lethal eagle impact and the eagle falls to the second", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({ stage: LEVEL1, wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } }, player: { invincible: 0 }, rng: rngQueue([]) });
+    const eagle = breachEagleCasing(slice, dt);
+    applyBonusEffect(slice, "eagle-ward");
+    const fired = stepSlice(slice, {
+      fireShot: { x: eagle.x, y: eagle.y - 1.4, direction: "down", faction: "enemy", damage: 1 },
+    }, dt);
+    const first = [...fired, ...run(slice, 0.3, dt)];
+    const absorbed = first.find((event) => event.type === "eagle-ward-absorbed");
+    assert.ok(absorbed, "the ward absorbed the impact");
+    assert.equal(absorbed.column, eagle.column);
+    assert.equal(absorbed.row, eagle.row);
+    assert.equal(eagle.alive, true);
+    assert.equal(eagle.health, 1);
+    assert.equal(slice.eagleWard, false, "the ward is consumed");
+    assert.equal(slice.outcome, null);
+    const fired2 = stepSlice(slice, {
+      fireShot: { x: eagle.x, y: eagle.y - 1.4, direction: "down", faction: "enemy", damage: 1 },
+    }, dt);
+    const second = [...fired2, ...run(slice, 0.3, dt)];
+    assert.equal(second.some((event) => event.type === "eagle-ward-absorbed"), false);
+    assert.ok(second.some((event) => event.type === "wall-destroyed" && event.element === "eagle"));
+    const over = second.find((event) => event.type === "game-over");
+    assert.ok(over, "the second hit ends the run");
+    assert.equal(over.cause, "eagle");
+    assert.equal(eagle.alive, false);
+    assert.equal(slice.lives, 30, "eagle loss never touches lives");
+  }
+});
+
+test("two distinct simultaneous eagle impacts resolve independently under one ward", () => {
+  for (const dt of FRAMES) {
+    const slice = createSlice({ stage: LEVEL1, wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } }, player: { invincible: 0 }, rng: rngQueue([]) });
+    const eagle = breachEagleCasing(slice, dt);
+    applyBonusEffect(slice, "eagle-ward");
+    const events = run(slice, 0.4, dt, {
+      fireShot: [
+        { x: eagle.x, y: eagle.y - 1.4, direction: "down", faction: "enemy", damage: 1 },
+        { x: eagle.x, y: eagle.y - 1.4, direction: "down", faction: "enemy", damage: 1 },
+      ],
+    });
+    assert.equal(events.filter((event) => event.type === "eagle-ward-absorbed").length, 1, "one impact is absorbed");
+    assert.ok(events.some((event) => event.type === "wall-destroyed" && event.element === "eagle"), "the other resolves normally");
+    const over = events.find((event) => event.type === "game-over");
+    assert.ok(over);
+    assert.equal(over.cause, "eagle");
+    assert.equal(eagle.alive, false);
   }
 });

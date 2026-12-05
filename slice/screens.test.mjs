@@ -207,7 +207,24 @@ test("level-complete statistics reuse the run score by default", () => {
   assert.equal(view.fields["complete-time"], "用时: 01:45");
 });
 
+test("the HUD exposes the Heavy Shell count and the Eagle Ward pip", () => {
+  const quiet = screenView({ screen: SCREENS.playing });
+  assert.equal(quiet.fields["hud-shells"], "");
+  assert.equal(quiet.fields["hud-ward"], "");
+
+  const armed = screenView({ screen: SCREENS.playing, heavyShell: 2, eagleWard: true });
+  assert.equal(armed.fields["hud-shells"], "重型炮弹 ×2");
+  assert.equal(armed.fields["hud-ward"], "基地护盾");
+
+  const empty = screenView({ screen: SCREENS.playing, heavyShell: 0, eagleWard: false });
+  assert.equal(empty.fields["hud-shells"], "");
+  assert.equal(empty.fields["hud-ward"], "");
+});
+
 test("invalid screens, stages and values are refused", () => {
+  assert.throws(() => createScreenState({ heavyShell: -1 }), TypeError);
+  assert.throws(() => createScreenState({ heavyShell: 1.5 }), TypeError);
+  assert.throws(() => createScreenState({ eagleWard: 1 }), TypeError);
   assert.throws(() => createScreenState({ screen: "nope" }), TypeError);
   assert.throws(() => createScreenState({ level: 0 }), RangeError);
   assert.throws(() => createScreenState({ level: 11 }), RangeError);
@@ -229,7 +246,7 @@ test("timed buff labels render accurately in the HUD and yield to respawn countd
     countdown: { label: LABELS.buffTripleFire, seconds: 59.8 },
     buffs: [{ label: LABELS.buffTripleFire, seconds: 59.8 }],
   });
-  assert.equal(single.fields["hud-bonus"], "三连发激活！持续60秒");
+  assert.equal(single.fields["hud-bonus"], "三连发激活！持续8秒");
   assert.equal(single.fields["hud-countdown"], "三连发: 00:59");
   assert.equal(single.danger, false);
 
