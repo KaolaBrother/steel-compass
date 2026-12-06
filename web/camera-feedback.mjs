@@ -19,6 +19,12 @@ const DEFAULT_CONFIG = Object.freeze({
   zRatio: 0.72,
 });
 
+export const PEAK_OFFSET = Object.freeze({
+  x: DEFAULT_CONFIG.maxAmplitude,
+  y: 0,
+  z: DEFAULT_CONFIG.maxAmplitude * DEFAULT_CONFIG.zRatio,
+});
+
 function defaultReducedMotion() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   return Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches);

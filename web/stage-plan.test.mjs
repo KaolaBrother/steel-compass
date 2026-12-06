@@ -8,6 +8,7 @@ import {
   stageLevelFromSearch,
 } from "./stage-plan.mjs";
 import { GRID, STAGES, cellCenter } from "../slice/stage-layouts.mjs";
+import { BOSSES, ENCOUNTERS } from "../slice/encounters.mjs";
 
 const REFERENCE = {
   columns: 13,
@@ -226,6 +227,177 @@ test("the camera fits the playable bounds at every viewport", () => {
         const ndcX = (rel.x * right.x + rel.y * right.y + rel.z * right.z) / (depth * view.tanX);
         const ndcY = (rel.x * up.x + rel.y * up.y + rel.z * up.z) / (depth * view.tanY);
         assert.ok(Math.abs(ndcX) <= 1 && Math.abs(ndcY) <= 1);
+      }
+    }
+  }
+});
+
+function hull(points) {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower = [];
+  for (const point of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) lower.pop();
+    lower.push(point);
+  }
+  const upper = [];
+  for (const point of [...sorted].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop();
+    upper.push(point);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+function rectsTouch(polygon, rect) {
+  const axes = [{ x: 1, y: 0 }, { x: 0, y: 1 }];
+  for (let index = 0; index < polygon.length; index += 1) {
+    const next = polygon[(index + 1) % polygon.length];
+    const edge = { x: next.x - polygon[index].x, y: next.y - polygon[index].y };
+    const length = Math.hypot(edge.x, edge.y) || 1;
+    axes.push({ x: -edge.y / length, y: edge.x / length });
+  }
+  const corners = [
+    { x: rect.x, y: rect.y },
+    { x: rect.x + rect.w, y: rect.y },
+    { x: rect.x, y: rect.y + rect.h },
+    { x: rect.x + rect.w, y: rect.y + rect.h },
+  ];
+  for (const axis of axes) {
+    const poly = polygon.map((point) => point.x * axis.x + point.y * axis.y);
+    const box = corners.map((point) => point.x * axis.x + point.y * axis.y);
+    if (Math.min(Math.max(...poly), Math.max(...box)) - Math.max(Math.min(...poly), Math.min(...box)) <= 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function cssPoint(view, world) {
+  const rel = { x: world.x - view.position.x, y: world.y - view.position.y, z: world.z - view.position.z };
+  const forward = {
+    x: (view.target.x - view.position.x) / view.distance,
+    y: (view.target.y - view.position.y) / view.distance,
+    z: (view.target.z - view.position.z) / view.distance,
+  };
+  const right = { x: 1, y: 0, z: 0 };
+  const up = {
+    x: right.y * forward.z - right.z * forward.y,
+    y: right.z * forward.x - right.x * forward.z,
+    z: right.x * forward.y - right.y * forward.x,
+  };
+  const depth = rel.x * forward.x + rel.y * forward.y + rel.z * forward.z;
+  const ndcX = (rel.x * right.x + rel.y * right.y + rel.z * right.z) / (depth * view.tanX);
+  const ndcY = (rel.x * up.x + rel.y * up.y + rel.z * up.z) / (depth * view.tanY);
+  return {
+    x: ((ndcX + 1) * view.viewport.width) / 2,
+    y: ((1 - ndcY) * view.viewport.height) / 2,
+    depth,
+  };
+}
+
+function rowWidth(view, z) {
+  const left = cssPoint(view, { x: view.frame.x + view.frame.w / 2 - 13, y: 0, z });
+  const right = cssPoint(view, { x: view.frame.x + view.frame.w / 2 + 13, y: 0, z });
+  return right.x - left.x;
+}
+
+test("the camera fits around measured HUD rectangles", () => {
+  const layouts = [
+    {
+      name: "landscape phone",
+      width: 956,
+      height: 440,
+      obstacles: [
+        { x: 14, y: 8, w: 272, h: 190 },
+        { x: 790, y: 8, w: 152, h: 70 },
+        { x: 16, y: 244, w: 180, h: 180 },
+        { x: 844, y: 220, w: 96, h: 96 },
+        { x: 844, y: 328, w: 96, h: 96 },
+      ],
+      boss: { x: 328, y: 8, w: 300, h: 67 },
+    },
+    {
+      name: "portrait phone",
+      width: 440,
+      height: 956,
+      obstacles: [
+        { x: 14, y: 8, w: 272, h: 190 },
+        { x: 274, y: 8, w: 152, h: 70 },
+        { x: 16, y: 760, w: 180, h: 180 },
+        { x: 328, y: 844, w: 96, h: 96 },
+        { x: 328, y: 736, w: 96, h: 96 },
+      ],
+      boss: { x: 55, y: 180, w: 330, h: 70 },
+    },
+    {
+      name: "tablet",
+      width: 1280,
+      height: 800,
+      obstacles: [
+        { x: 14, y: 8, w: 272, h: 145 },
+        { x: 1096, y: 8, w: 180, h: 44 },
+      ],
+      boss: { x: 490, y: 8, w: 300, h: 67 },
+    },
+  ];
+  const bossLevels = new Set(
+    ENCOUNTERS.filter((entry) => entry.roster.some((unit) => unit in BOSSES)).map(
+      (entry) => entry.level,
+    ),
+  );
+  for (const stage of STAGES) {
+    const plan = planStage(stage, GRID);
+    for (const layout of layouts) {
+      const { width, height } = layout;
+      const bossStage = bossLevels.has(stage.level) && layout.boss;
+      const obstacles = bossStage ? [...layout.obstacles, layout.boss] : layout.obstacles;
+      const view = frameView(plan, width / height, {
+        viewport: { width, height },
+        obstacles,
+        shake: { x: 0.45, y: 0, z: 0.45 * 0.72 },
+      });
+      assert.ok(view.distance > 0, `${stage.level} ${layout.name} distance`);
+      assert.ok(Math.abs(view.position.x - view.target.x) < 1e-9, "camera stays on the north axis");
+      const polygon = hull(view.polygon);
+      for (const point of polygon) {
+        assert.ok(point.x >= 4 - 1e-6 && point.x <= width - 4 + 1e-6, `${layout.name} x ${point.x}`);
+        assert.ok(point.y >= 4 - 1e-6 && point.y <= height - 4 + 1e-6, `${layout.name} y ${point.y}`);
+      }
+      const minDepth = Math.min(...view.projected.map((point) => point.depth));
+      const upZ = Math.sin((view.elevation * Math.PI) / 180);
+      const shakeX = (0.45 * width) / (2 * minDepth * view.tanX);
+      const shakeY = (0.45 * 0.72 * upZ * height) / (2 * minDepth * view.tanY);
+      for (const rect of obstacles) {
+        const inflated = { x: rect.x - 4, y: rect.y - 4, w: rect.w + 8, h: rect.h + 8 };
+        assert.ok(!rectsTouch(polygon, inflated), `${layout.name} overlaps ${JSON.stringify(rect)}`);
+        for (const [dx, dy] of [[shakeX, shakeY], [shakeX, -shakeY], [-shakeX, shakeY], [-shakeX, -shakeY]]) {
+          const shaken = polygon.map((point) => ({ x: point.x + dx, y: point.y + dy }));
+          assert.ok(
+            !rectsTouch(shaken, inflated),
+            `${stage.level} ${layout.name} peak shake ${dx.toFixed(1)},${dy.toFixed(1)} hits ${JSON.stringify(rect)}`,
+          );
+          for (const point of shaken) {
+            assert.ok(point.x >= 4 - 1e-6 && point.x <= width - 4 + 1e-6, "shake clips x edge");
+            assert.ok(point.y >= 4 - 1e-6 && point.y <= height - 4 + 1e-6, "shake clips y edge");
+          }
+        }
+      }
+      for (const point of view.projected) {
+        assert.ok(point.depth > view.near);
+      }
+      const far = rowWidth(view, plan.bounds.y);
+      const near = rowWidth(view, plan.bounds.y + plan.bounds.h);
+      assert.ok(near / far <= 1.25, `${stage.level} ${layout.name} ratio ${near / far}`);
+      if (!bossStage) {
+        const baseline = frameView(plan, width / height, { fov: 50, elevation: 55 });
+        const baselineFar = rowWidth(
+          { ...baseline, viewport: { width, height } },
+          plan.bounds.y,
+        );
+        assert.ok(
+          far / 13 >= baselineFar / 13 - 1e-6,
+          `${stage.level} ${layout.name} far tile ${far / 13} < ${baselineFar / 13}`,
+        );
       }
     }
   }
