@@ -668,3 +668,21 @@ body[data-screen]:not([data-screen="playing"]) #special {
     height: 9px;
   }
 }
+
+@media (max-height: 560px) {
+  #screens .panel-game-title {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+
+  .game-title {
+    font-size: clamp(1.4rem, 4.6vw, 2.4rem);
+  }
+
+  .panel-menu {
+    padding-top: max(96px, env(safe-area-inset-top));
+  }
+
+  .menu-actions {
+    gap: 10px;
+  }
+}
