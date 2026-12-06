@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bindGamepad, createInput } from "./input.mjs";
+import { bindGamepad, bindPad, createInput } from "./input.mjs";
 
 function padFixture() {
   return {
@@ -210,6 +210,134 @@ test("the left stick keeps the half dead zone", () => {
   } finally {
     restore();
   }
+});
+
+function fakeElement(rect) {
+  const listeners = new Map();
+  const classes = new Set();
+  const el = {
+    dataset: {},
+    listeners,
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatch(type, event) {
+      for (const fn of listeners.get(type) ?? []) fn({ preventDefault() {}, ...event });
+    },
+    classList: {
+      toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+      contains: (name) => classes.has(name),
+    },
+    getBoundingClientRect: () => rect,
+    setPointerCapture() {},
+    releasePointerCapture() {},
+  };
+  return el;
+}
+
+function padDom() {
+  const pad = fakeElement({ left: 16, top: 194, right: 196, bottom: 374 });
+  const arrows = {
+    up: fakeElement({ left: 78, top: 194, right: 134, bottom: 250 }),
+    left: fakeElement({ left: 16, top: 256, right: 72, bottom: 312 }),
+    right: fakeElement({ left: 140, top: 256, right: 196, bottom: 312 }),
+    down: fakeElement({ left: 78, top: 318, right: 134, bottom: 374 }),
+  };
+  for (const [d, el] of Object.entries(arrows)) el.dataset.dir = d;
+  pad.querySelectorAll = (sel) => (sel === "[data-dir]" ? Object.values(arrows) : []);
+  const fire = fakeElement({ left: 732, top: 278, right: 828, bottom: 374 });
+  const special = fakeElement({ left: 732, top: 170, right: 828, bottom: 266 });
+  special.querySelectorAll = () => [];
+  return { pad, arrows, fire, special };
+}
+
+const touch = (pointerId, x, y) => ({ pointerId, clientX: x, clientY: y, pointerType: "touch" });
+
+test("a thumb drag across the pad switches direction and keeps it through gutters", () => {
+  const { pad, arrows, fire, special } = padDom();
+  const input = createInput();
+  bindPad(input, pad, fire, special);
+
+  arrows.up.dispatch("pointerdown", touch(1, 106, 222));
+  assert.equal(input.action().direction, "up");
+  assert.equal(arrows.up.classList.contains("pressed"), true);
+
+  arrows.up.dispatch("pointermove", touch(1, 106, 253));
+  assert.equal(input.direction(), "up");
+  assert.equal(arrows.up.classList.contains("pressed"), true);
+
+  arrows.up.dispatch("pointermove", touch(1, 168, 284));
+  assert.equal(input.direction(), "right");
+  assert.equal(arrows.up.classList.contains("pressed"), false);
+  assert.equal(arrows.right.classList.contains("pressed"), true);
+
+  arrows.up.dispatch("pointermove", touch(1, 106, 315));
+  assert.equal(input.direction(), "right");
+
+  arrows.up.dispatch("pointermove", touch(1, 106, 346));
+  assert.equal(input.direction(), "down");
+
+  arrows.up.dispatch("pointermove", touch(1, 44, 284));
+  assert.equal(input.direction(), "left");
+  assert.equal(arrows.down.classList.contains("pressed"), false);
+  assert.equal(arrows.left.classList.contains("pressed"), true);
+
+  arrows.up.dispatch("pointerup", touch(1, 44, 284));
+  assert.equal(input.direction(), null);
+  for (const el of Object.values(arrows)) assert.equal(el.classList.contains("pressed"), false);
+});
+
+test("dragging outside the pad releases until the stroke ends", () => {
+  const { pad, arrows, fire, special } = padDom();
+  const input = createInput();
+  bindPad(input, pad, fire, special);
+
+  arrows.up.dispatch("pointerdown", touch(2, 106, 222));
+  arrows.up.dispatch("pointermove", touch(2, 400, 120));
+  assert.equal(input.direction(), null);
+  for (const el of Object.values(arrows)) assert.equal(el.classList.contains("pressed"), false);
+
+  arrows.up.dispatch("pointermove", touch(2, 106, 346));
+  assert.equal(input.direction(), "down");
+  assert.equal(arrows.down.classList.contains("pressed"), true);
+
+  arrows.up.dispatch("pointercancel", touch(2, 106, 346));
+  assert.equal(input.direction(), null);
+  assert.equal(arrows.down.classList.contains("pressed"), false);
+});
+
+test("capture loss releases the held direction, not only the highlight", () => {
+  const { pad, arrows, fire, special } = padDom();
+  const input = createInput();
+  bindPad(input, pad, fire, special);
+
+  arrows.up.dispatch("pointerdown", touch(3, 106, 222));
+  arrows.up.dispatch("pointermove", touch(3, 168, 284));
+  assert.equal(input.direction(), "right");
+
+  arrows.up.dispatch("lostpointercapture", touch(3, 168, 284));
+  assert.equal(input.direction(), null);
+  for (const el of Object.values(arrows)) assert.equal(el.classList.contains("pressed"), false);
+});
+
+test("a second finger fires and steers independently of the first", () => {
+  const { pad, arrows, fire, special } = padDom();
+  const input = createInput();
+  bindPad(input, pad, fire, special);
+
+  arrows.up.dispatch("pointerdown", touch(1, 106, 222));
+  fire.dispatch("pointerdown", touch(2, 780, 326));
+  assert.deepEqual(input.action(), { direction: "up", fire: true, missileStrike: false, airSupport: false });
+  assert.equal(input.direction(), "up");
+  fire.dispatch("pointerup", touch(2, 780, 326));
+
+  arrows.left.dispatch("pointerdown", touch(2, 44, 284));
+  assert.equal(input.direction(), "left");
+  arrows.up.dispatch("pointerup", touch(1, 106, 222));
+  assert.equal(input.direction(), "left");
+  arrows.left.dispatch("pointerup", touch(2, 44, 284));
+  assert.equal(input.direction(), null);
 });
 
 test("flush drops held directions and every queued request", () => {

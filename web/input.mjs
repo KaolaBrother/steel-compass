@@ -210,22 +210,59 @@ function markPressed(el, pressed) {
 }
 
 export function bindPad(input, pad, fireButton, specials) {
-  for (const el of pad.querySelectorAll("[data-dir]")) {
+  const arrows = [...pad.querySelectorAll("[data-dir]")];
+  const pointers = new Map();
+  const containsPoint = (el, x, y) => {
+    const r = el.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+  const syncPressed = () => {
+    const held = new Set(pointers.values());
+    for (const el of arrows) markPressed(el, held.has(el.dataset.dir));
+  };
+  const releaseDirection = (d) => {
+    for (const held of pointers.values()) {
+      if (held === d) return;
+    }
+    input.release(d);
+  };
+  const drop = (event) => {
+    event.preventDefault();
+    if (!pointers.has(event.pointerId)) return;
+    const current = pointers.get(event.pointerId);
+    pointers.delete(event.pointerId);
+    if (current !== null) releaseDirection(current);
+    syncPressed();
+  };
+  for (const el of arrows) {
     const d = el.dataset.dir;
     el.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       el.setPointerCapture?.(event.pointerId);
-      markPressed(el, true);
+      pointers.set(event.pointerId, d);
       input.press(d);
+      syncPressed();
     });
-    const up = (event) => {
-      event.preventDefault();
-      markPressed(el, false);
-      input.release(d);
-    };
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
-    el.addEventListener("lostpointercapture", () => markPressed(el, false));
+    el.addEventListener("pointermove", (event) => {
+      if (!pointers.has(event.pointerId)) return;
+      const current = pointers.get(event.pointerId);
+      const target = arrows.find((arrow) => containsPoint(arrow, event.clientX, event.clientY));
+      if (target) {
+        const next = target.dataset.dir;
+        if (next !== current) {
+          pointers.set(event.pointerId, next);
+          input.press(next);
+          if (current !== null) releaseDirection(current);
+        }
+      } else if (current !== null && !containsPoint(pad, event.clientX, event.clientY)) {
+        pointers.set(event.pointerId, null);
+        releaseDirection(current);
+      }
+      syncPressed();
+    });
+    el.addEventListener("pointerup", drop);
+    el.addEventListener("pointercancel", drop);
+    el.addEventListener("lostpointercapture", drop);
   }
   fireButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
