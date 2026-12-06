@@ -15,6 +15,7 @@ import { createCampaign } from "/slice/campaign.mjs";
 import { BONUS_VISUALS, createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
+import { BOSSES, ENCOUNTERS } from "/slice/encounters.mjs";
 import { createTankModel, facingYaw, tankModelKindForEnemy } from "./tank-models.mjs";
 import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
@@ -30,7 +31,7 @@ import { buildStageScene } from "./stage-scene.mjs";
 import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
-import { createCameraFeedback } from "./camera-feedback.mjs";
+import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 
@@ -476,9 +477,99 @@ async function main() {
     return canvas.width / Math.max(1, canvas.height);
   }
 
+  function stageHasBoss(level) {
+    const encounter = ENCOUNTERS.find((entry) => entry.level === level);
+    return Boolean(encounter?.roster.some((unit) => unit in BOSSES));
+  }
+
+  function cssRect(element) {
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
+  }
+
+  function gameplayChrome() {
+    const restores = [];
+    const reveal = (element, probe) => {
+      if (!element) return;
+      if (element.hidden) {
+        element.hidden = false;
+        restores.push(() => {
+          element.hidden = true;
+        });
+      }
+      if (probe !== undefined && element.textContent === "") {
+        element.textContent = probe;
+        restores.push(() => {
+          element.textContent = "";
+        });
+      }
+    };
+    const previousScreen = document.body.dataset.screen;
+    document.body.dataset.screen = "playing";
+    restores.push(() => {
+      document.body.dataset.screen = previousScreen;
+    });
+    reveal(document.querySelector(".panel-hud"));
+    const stats = document.querySelector(".hud-stats");
+    for (const field of stats ? [...stats.children] : []) {
+      reveal(field, "88");
+    }
+    const boss = document.querySelector(".hud-boss");
+    const hasBoss = stage !== null && stageHasBoss(stage.level);
+    if (hasBoss) {
+      reveal(boss);
+      for (const node of boss ? [...boss.querySelectorAll("[hidden]")] : []) {
+        reveal(node, "88");
+      }
+      for (const node of boss ? [...boss.querySelectorAll("span")] : []) {
+        reveal(node, "88");
+      }
+    }
+    const obstacles = [
+      stats,
+      document.querySelector(".hud-actions"),
+      document.getElementById("pad"),
+      document.getElementById("fire"),
+      document.getElementById("special"),
+      hasBoss ? boss : null,
+    ]
+      .map(cssRect)
+      .filter((rect) => rect !== null && rect.w > 0 && rect.h > 0);
+    const probe = document.createElement("div");
+    probe.style.cssText =
+      "position:absolute;visibility:hidden;pointer-events:none;" +
+      "padding-top:env(safe-area-inset-top,0px);" +
+      "padding-right:env(safe-area-inset-right,0px);" +
+      "padding-bottom:env(safe-area-inset-bottom,0px);" +
+      "padding-left:env(safe-area-inset-left,0px);";
+    document.body.append(probe);
+    const style = getComputedStyle(probe);
+    const px = (value) => {
+      const parsed = Number.parseFloat(value);
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+    const insets = {
+      top: px(style.paddingTop),
+      right: px(style.paddingRight),
+      bottom: px(style.paddingBottom),
+      left: px(style.paddingLeft),
+    };
+    probe.remove();
+    for (const restore of restores.reverse()) restore();
+    return { obstacles, insets };
+  }
+
   function applyFrame() {
     if (!stageScene) return;
-    view = frameView(stageScene.plan, aspect());
+    const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
+    const chrome = gameplayChrome();
+    view = frameView(stageScene.plan, aspect(), {
+      viewport,
+      obstacles: chrome.obstacles,
+      insets: chrome.insets,
+      shake: PEAK_OFFSET,
+    });
     cameraFeedback.applyToCamera(camera, view);
     app.setCamera(camera);
   }
@@ -885,6 +976,12 @@ async function main() {
             distance: view.distance,
             coverage: view.coverage,
             frame: { ...view.frame },
+            shift: view.shift ? { ...view.shift } : null,
+            clearance: view.clearance ?? null,
+            margins: view.margins ? { ...view.margins } : null,
+            canvas: view.canvas ? { ...view.canvas } : null,
+            obstacles: view.obstacles ? view.obstacles.map((rect) => ({ ...rect })) : null,
+            polygon: view.polygon ? view.polygon.map((point) => ({ ...point })) : null,
           }
         : null,
       visible: view

@@ -75,7 +75,7 @@ export const SCENERY = Object.freeze({
     plateThickness: 0.1,
   }),
   spawnMarker: Object.freeze({ radius: 0.5, height: 0.02, lift: 0.02 }),
-  frame: Object.freeze({ fov: 50, elevation: 55, margin: 2.5, height: 2, near: 0.1, far: 500 }),
+  frame: Object.freeze({ fov: 36, elevation: 68, margin: 2.5, height: 2, near: 0.1, far: 500, clearance: 4 }),
   rules: Object.freeze(
     Object.fromEntries(
       Object.entries(TILE_RULES).map(([kind, rule]) => [
@@ -424,7 +424,78 @@ function dot(a, b) {
   return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-export function frameView(plan, aspect, options = {}) {
+function hullPoints(points) {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower = [];
+  for (const point of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) lower.pop();
+    lower.push(point);
+  }
+  const upper = [];
+  for (const point of [...sorted].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop();
+    upper.push(point);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+function rectSeparation(polygon, rect) {
+  const axes = [{ x: 1, y: 0 }, { x: 0, y: 1 }];
+  for (let index = 0; index < polygon.length; index += 1) {
+    const next = polygon[(index + 1) % polygon.length];
+    const edge = { x: next.x - polygon[index].x, y: next.y - polygon[index].y };
+    const length = Math.hypot(edge.x, edge.y) || 1;
+    axes.push({ x: -edge.y / length, y: edge.x / length });
+  }
+  let best = null;
+  const rectCorners = [
+    { x: rect.x, y: rect.y },
+    { x: rect.x + rect.w, y: rect.y },
+    { x: rect.x, y: rect.y + rect.h },
+    { x: rect.x + rect.w, y: rect.y + rect.h },
+  ];
+  for (const axis of axes) {
+    let polyMin = Number.POSITIVE_INFINITY;
+    let polyMax = Number.NEGATIVE_INFINITY;
+    for (const point of polygon) {
+      const along = point.x * axis.x + point.y * axis.y;
+      if (along < polyMin) polyMin = along;
+      if (along > polyMax) polyMax = along;
+    }
+    let rectMin = Number.POSITIVE_INFINITY;
+    let rectMax = Number.NEGATIVE_INFINITY;
+    for (const point of rectCorners) {
+      const along = point.x * axis.x + point.y * axis.y;
+      if (along < rectMin) rectMin = along;
+      if (along > rectMax) rectMax = along;
+    }
+    const overlap = Math.min(polyMax, rectMax) - Math.max(polyMin, rectMin);
+    if (overlap <= 0) return null;
+    const sign = polyMin + polyMax > rectMin + rectMax ? 1 : -1;
+    if (!best || overlap < best.depth) {
+      best = { depth: overlap, x: axis.x * sign, y: axis.y * sign };
+    }
+  }
+  return best;
+}
+
+function frameCorners(frame, height) {
+  const corners = [];
+  for (const y of [0, height]) {
+    for (const [x, z] of [
+      [frame.x, frame.y],
+      [frame.x + frame.w, frame.y],
+      [frame.x, frame.y + frame.h],
+      [frame.x + frame.w, frame.y + frame.h],
+    ]) {
+      corners.push({ x, y, z });
+    }
+  }
+  return corners;
+}
+
+function frameView(plan, aspect, options = {}) {
   const fov = options.fov ?? SCENERY.frame.fov;
   const elevation = ((options.elevation ?? SCENERY.frame.elevation) * Math.PI) / 180;
   const margin = options.margin ?? SCENERY.frame.margin;
@@ -450,62 +521,207 @@ export function frameView(plan, aspect, options = {}) {
     y: right.z * forward.x - right.x * forward.z,
     z: right.x * forward.y - right.y * forward.x,
   };
-  const corners = [];
-  for (const y of [0, height]) {
-    for (const [x, z] of [
-      [frame.x, frame.y],
-      [frame.x + frame.w, frame.y],
-      [frame.x, frame.y + frame.h],
-      [frame.x + frame.w, frame.y + frame.h],
-    ]) {
-      corners.push({ x, y, z });
-    }
-  }
+  const corners = frameCorners(frame, height);
   const tanY = Math.tan((fov * Math.PI) / 360);
   const tanX = tanY * aspect;
-  const view = (distance) => {
+  const viewport = options.viewport;
+  const obstacles = viewport && options.obstacles ? options.obstacles : null;
+  if (!obstacles) {
+    const view = (distance) => {
+      const position = {
+        x: target.x + direction.x * distance,
+        y: target.y + direction.y * distance,
+        z: target.z + direction.z * distance,
+      };
+      let worst = 0;
+      for (const corner of corners) {
+        const rel = { x: corner.x - position.x, y: corner.y - position.y, z: corner.z - position.z };
+        const depth = dot(rel, forward);
+        if (depth <= near) return Number.POSITIVE_INFINITY;
+        const ndcX = dot(rel, right) / (depth * tanX);
+        const ndcY = dot(rel, up) / (depth * tanY);
+        worst = Math.max(worst, Math.abs(ndcX), Math.abs(ndcY));
+      }
+      return worst;
+    };
+    let low = 0.001;
+    let high = far;
+    for (let index = 0; index < 60; index += 1) {
+      const middle = (low + high) / 2;
+      if (view(middle) > 0.98) low = middle;
+      else high = middle;
+    }
+    const distance = high;
     const position = {
       x: target.x + direction.x * distance,
       y: target.y + direction.y * distance,
       z: target.z + direction.z * distance,
     };
-    let worst = 0;
-    for (const corner of corners) {
+    const projected = corners.map((corner) => {
       const rel = { x: corner.x - position.x, y: corner.y - position.y, z: corner.z - position.z };
       const depth = dot(rel, forward);
-      if (depth <= near) return Number.POSITIVE_INFINITY;
-      const ndcX = dot(rel, right) / (depth * tanX);
-      const ndcY = dot(rel, up) / (depth * tanY);
-      worst = Math.max(worst, Math.abs(ndcX), Math.abs(ndcY));
-    }
-    return worst;
-  };
-  let low = 0.001;
-  let high = far;
-  for (let index = 0; index < 60; index += 1) {
-    const middle = (low + high) / 2;
-    if (view(middle) > 0.98) low = middle;
-    else high = middle;
-  }
-  const distance = high;
-  const position = {
-    x: target.x + direction.x * distance,
-    y: target.y + direction.y * distance,
-    z: target.z + direction.z * distance,
-  };
-  const projected = corners.map((corner) => {
-    const rel = { x: corner.x - position.x, y: corner.y - position.y, z: corner.z - position.z };
-    const depth = dot(rel, forward);
+      return {
+        x: dot(rel, right) / (depth * tanX),
+        y: dot(rel, up) / (depth * tanY),
+        depth,
+      };
+    });
+    const coverage = projected.reduce(
+      (worst, point) => Math.max(worst, Math.abs(point.x), Math.abs(point.y)),
+      0,
+    );
     return {
-      x: dot(rel, right) / (depth * tanX),
-      y: dot(rel, up) / (depth * tanY),
-      depth,
+      fov,
+      aspect,
+      near,
+      far,
+      elevation: (elevation * 180) / Math.PI,
+      margin,
+      distance,
+      target,
+      position,
+      shift: { x: 0, y: 0 },
+      frame,
+      corners,
+      projected,
+      coverage,
+      tanY,
+      tanX,
     };
+  }
+  const viewportWidth = viewport.width;
+  const viewportHeight = viewport.height;
+  if (!Number.isFinite(viewportWidth) || viewportWidth <= 0 || !Number.isFinite(viewportHeight) || viewportHeight <= 0) {
+    throw new Error(`frameView needs a positive viewport, got ${viewportWidth}x${viewportHeight}`);
+  }
+  const clearance = options.clearance ?? SCENERY.frame.clearance;
+  const insets = options.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const shake = options.shake ?? { x: 0, y: 0, z: 0 };
+  let margins = { x: clearance, y: clearance };
+  const makeConstraints = () => ({
+    canvas: {
+      x: Math.max(margins.x, insets.left ?? 0),
+      y: Math.max(margins.y, insets.top ?? 0),
+      w: viewportWidth - Math.max(margins.x, insets.left ?? 0) - Math.max(margins.x, insets.right ?? 0),
+      h: viewportHeight - Math.max(margins.y, insets.top ?? 0) - Math.max(margins.y, insets.bottom ?? 0),
+    },
+    inflated: obstacles.map((rect) => ({
+      x: rect.x - margins.x,
+      y: rect.y - margins.y,
+      w: rect.w + margins.x * 2,
+      h: rect.h + margins.y * 2,
+    })),
   });
+  let { canvas, inflated } = makeConstraints();
+  const projectCss = (distance, shiftX, shiftY) => {
+    const position = {
+      x: target.x + direction.x * distance + shiftX * right.x + shiftY * up.x,
+      y: target.y + direction.y * distance + shiftX * right.y + shiftY * up.y,
+      z: target.z + direction.z * distance + shiftX * right.z + shiftY * up.z,
+    };
+    return {
+      position,
+      points: corners.map((corner) => {
+        const rel = { x: corner.x - position.x, y: corner.y - position.y, z: corner.z - position.z };
+        const depth = dot(rel, forward);
+        const ndcX = dot(rel, right) / (depth * tanX);
+        const ndcY = dot(rel, up) / (depth * tanY);
+        return { x: ((ndcX + 1) * viewportWidth) / 2, y: ((1 - ndcY) * viewportHeight) / 2, depth };
+      }),
+    };
+  };
+  const displacement = (distance, shiftX, shiftY) => {
+    const { points } = projectCss(distance, shiftX, shiftY);
+    const polygon = hullPoints(points);
+    let moveX = 0;
+    let moveY = 0;
+    let blocked = false;
+    for (const point of points) {
+      if (point.depth <= near) blocked = true;
+    }
+    for (const rect of inflated) {
+      const separation = rectSeparation(polygon, rect);
+      if (separation) {
+        blocked = true;
+        moveX += separation.x * separation.depth;
+        moveY += separation.y * separation.depth;
+      }
+    }
+    let minX = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    for (const point of polygon) {
+      if (point.x < minX) minX = point.x;
+      if (point.x > maxX) maxX = point.x;
+      if (point.y < minY) minY = point.y;
+      if (point.y > maxY) maxY = point.y;
+    }
+    if (minX < canvas.x) { moveX += canvas.x - minX; blocked = true; }
+    if (maxX > canvas.x + canvas.w) { moveX -= maxX - (canvas.x + canvas.w); blocked = true; }
+    if (minY < canvas.y) { moveY += canvas.y - minY; blocked = true; }
+    if (maxY > canvas.y + canvas.h) { moveY -= maxY - (canvas.y + canvas.h); blocked = true; }
+    return { moveX, moveY, blocked, polygon };
+  };
+  let shiftX = 0;
+  let shiftY = 0;
+  const settle = (distance, iterations = 40) => {
+    for (let index = 0; index < iterations; index += 1) {
+      const step = displacement(distance, shiftX, shiftY);
+      if (!step.blocked) return step.polygon;
+      shiftX -= (step.moveX * 2 * distance * tanX) / viewportWidth;
+      shiftY += (step.moveY * 2 * distance * tanY) / viewportHeight;
+    }
+    return null;
+  };
+  let distance = far;
+  let polygon = null;
+  for (let pass = 0; pass < 3; pass += 1) {
+    ({ canvas, inflated } = makeConstraints());
+    let low = near + 0.001;
+    let high = far;
+    let bestPolygon = null;
+    for (let index = 0; index < 48; index += 1) {
+      const middle = (low + high) / 2;
+      const found = settle(middle);
+      if (found) {
+        high = middle;
+        bestPolygon = found;
+      } else {
+        low = middle;
+      }
+    }
+    distance = high;
+    const settled = settle(distance, 80) ?? bestPolygon;
+    const probe = projectCss(distance, shiftX, shiftY);
+    polygon = settled ?? hullPoints(probe.points);
+    const minDepth = Math.max(
+      near + 0.001,
+      Math.min(...probe.points.map((point) => point.depth)),
+    );
+    const next = {
+      x: clearance + (Math.abs(shake.x) * viewportWidth) / (2 * minDepth * tanX),
+      y: clearance
+        + ((Math.abs(shake.y) + Math.abs(shake.z * up.z)) * viewportHeight) / (2 * minDepth * tanY),
+    };
+    if (next.x <= margins.x && next.y <= margins.y) break;
+    margins = { x: Math.max(next.x, margins.x), y: Math.max(next.y, margins.y) };
+  }
+  const { position, points } = projectCss(distance, shiftX, shiftY);
+  const projected = points.map((point) => ({
+    x: (point.x * 2) / viewportWidth - 1,
+    y: 1 - (point.y * 2) / viewportHeight,
+    depth: point.depth,
+  }));
   const coverage = projected.reduce(
     (worst, point) => Math.max(worst, Math.abs(point.x), Math.abs(point.y)),
     0,
   );
+  const shiftedTarget = {
+    x: target.x + shiftX * right.x + shiftY * up.x,
+    y: target.y + shiftX * right.y + shiftY * up.y,
+    z: target.z + shiftX * right.z + shiftY * up.z,
+  };
   return {
     fov,
     aspect,
@@ -513,14 +729,23 @@ export function frameView(plan, aspect, options = {}) {
     far,
     elevation: (elevation * 180) / Math.PI,
     margin,
+    clearance,
     distance,
-    target,
+    target: shiftedTarget,
     position,
+    shift: { x: shiftX, y: shiftY },
     frame,
     corners,
     projected,
     coverage,
     tanY,
     tanX,
+    viewport: { width: viewportWidth, height: viewportHeight },
+    obstacles: obstacles.map((rect) => ({ ...rect })),
+    canvas,
+    margins: { ...margins },
+    polygon,
   };
 }
+
+export { frameView };
