@@ -702,6 +702,11 @@ function stepPendingBursts(slice, events, at) {
   }
 }
 
+export const CORRIDOR_ASSIST = Object.freeze({
+  threshold: GRID.cellSize * 0.3,
+  epsilon: 1e-9,
+});
+
 function movePlayer(slice, vector, dt) {
   const distance = slice.playerSpeed * dt;
   if (!slice.stage) {
@@ -709,37 +714,125 @@ function movePlayer(slice, vector, dt) {
     slice.player.y += vector.y * distance;
     return;
   }
-  if (vector.x !== 0) {
-    slice.player.x = clampMove(slice, "x", slice.player.x + vector.x * distance);
-  }
-  if (vector.y !== 0) {
-    slice.player.y = clampMove(slice, "y", slice.player.y + vector.y * distance);
+  if (vector.x !== 0) movePlayerAxis(slice, "x", Math.sign(vector.x), Math.abs(vector.x) * distance);
+  if (vector.y !== 0) movePlayerAxis(slice, "y", Math.sign(vector.y), Math.abs(vector.y) * distance);
+}
+
+function movePlayerAxis(slice, axis, dir, distance) {
+  const player = slice.player;
+  const lateral = axis === "x" ? "y" : "x";
+  const eps = CORRIDOR_ASSIST.epsilon;
+  const clip = clampContact(slice, axis, player[lateral], player[axis], player[axis] + dir * distance);
+  let budget = distance - Math.abs(clip.value - player[axis]);
+  player[axis] = clip.value;
+  if (clip.cause !== "wall") return;
+  while (budget > eps) {
+    const lane = corridorLane(slice, axis, dir, player[axis], player[lateral]);
+    if (lane === null) break;
+    const start = player[lateral];
+    const toward = Math.sign(lane - start);
+    if (toward === 0) break;
+    const release = lipRelease(slice, axis, dir, player[axis], start, toward) ?? lane;
+    const goal = toward > 0 ? Math.min(release, lane) : Math.max(release, lane);
+    const candidate = start + toward * Math.min(budget, Math.abs(goal - start));
+    const slid = clampMove(slice, lateral, player[axis], start, candidate);
+    const applied = Math.abs(slid - start);
+    if (applied <= eps) break;
+    player[lateral] = slid;
+    budget -= applied;
+    const ahead = clampMove(slice, axis, player[lateral], player[axis], player[axis] + dir * budget);
+    const gained = Math.abs(ahead - player[axis]);
+    player[axis] = ahead;
+    budget -= gained;
+    if (gained <= eps) break;
   }
 }
 
-function clampMove(slice, axis, candidate) {
+function corridorLane(slice, axis, dir, forward, lateral) {
+  const across = axis === "x" ? "y" : "x";
+  const eps = CORRIDOR_ASSIST.epsilon;
+  let best = null;
+  let tie = false;
+  for (let k = 0; k < GRID.columns; k += 1) {
+    const lane = (axis === "x" ? GRID.origin.y : GRID.origin.x) + k * GRID.cellSize;
+    const gap = Math.abs(lane - lateral);
+    if (gap <= eps || gap > CORRIDOR_ASSIST.threshold + eps) continue;
+    const sweep = clampMove(slice, across, forward, lateral, lane);
+    if (Math.abs(sweep - lane) > eps) continue;
+    const ahead = clampMove(slice, axis, lane, forward, forward + dir * GRID.cellSize);
+    if ((ahead - forward) * dir <= eps) continue;
+    if (best !== null && Math.abs(gap - Math.abs(best - lateral)) <= eps) {
+      tie = true;
+      continue;
+    }
+    if (best === null || gap < Math.abs(best - lateral)) {
+      best = lane;
+      tie = false;
+    }
+  }
+  return tie ? null : best;
+}
+
+function lipRelease(slice, axis, dir, forward, lateral, toward) {
   const reach = TANK_HALF_EXTENT + WALL_HALF_EXTENT;
-  let lo = TANK_HALF_EXTENT - BOUNDARY_INNER_FACE;
-  let hi = BOUNDARY_INNER_FACE - TANK_HALF_EXTENT;
-  const fixed = axis === "x" ? slice.player.y : slice.player.x;
-  const current = axis === "x" ? slice.player.x : slice.player.y;
+  const eps = CORRIDOR_ASSIST.epsilon;
+  let goal = null;
+  for (const wall of slice.stage.walls.values()) {
+    if (!wall.alive || wall.passable) continue;
+    const wl = axis === "x" ? wall.y : wall.x;
+    if (Math.abs(lateral - wl) >= reach) continue;
+    const wf = axis === "x" ? wall.x : wall.y;
+    const face = dir > 0 ? wf - reach : wf + reach;
+    if (Math.abs(face - forward) > eps) continue;
+    const point = wl + toward * (reach + eps);
+    if (goal === null || (point - lateral) * toward > (goal - lateral) * toward) goal = point;
+  }
+  return goal;
+}
+
+function clampMove(slice, axis, fixed, current, candidate) {
+  const bounds = clampBounds(slice, axis, fixed, current);
+  const lo = Math.max(bounds.edges[0], bounds.walls[0], bounds.tanks[0]);
+  const hi = Math.min(bounds.edges[1], bounds.walls[1], bounds.tanks[1]);
+  return Math.min(hi, Math.max(lo, candidate));
+}
+
+function clampContact(slice, axis, fixed, current, candidate) {
+  const bounds = clampBounds(slice, axis, fixed, current);
+  const lo = Math.max(bounds.edges[0], bounds.walls[0], bounds.tanks[0]);
+  const hi = Math.min(bounds.edges[1], bounds.walls[1], bounds.tanks[1]);
+  const value = Math.min(hi, Math.max(lo, candidate));
+  let cause = "free";
+  if (value < candidate) {
+    cause = bounds.walls[1] === hi ? "wall" : bounds.tanks[1] === hi ? "tank" : "bounds";
+  } else if (value > candidate) {
+    cause = bounds.walls[0] === lo ? "wall" : bounds.tanks[0] === lo ? "tank" : "bounds";
+  }
+  return { value, cause };
+}
+
+function clampBounds(slice, axis, fixed, current) {
+  const reach = TANK_HALF_EXTENT + WALL_HALF_EXTENT;
+  const edges = [TANK_HALF_EXTENT - BOUNDARY_INNER_FACE, BOUNDARY_INNER_FACE - TANK_HALF_EXTENT];
+  const walls = [-Infinity, Infinity];
   for (const wall of slice.stage.walls.values()) {
     if (!wall.alive || wall.passable) continue;
     const wallFixed = axis === "x" ? wall.y : wall.x;
-    if (Math.abs(fixed - wallFixed) >= reach) continue;
+    if (Math.abs(fixed - wallFixed) >= reach - CORRIDOR_ASSIST.epsilon) continue;
     const wallAxis = axis === "x" ? wall.x : wall.y;
-    if (current <= wallAxis) hi = Math.min(hi, wallAxis - reach);
-    else lo = Math.max(lo, wallAxis + reach);
+    if (current <= wallAxis) walls[1] = Math.min(walls[1], wallAxis - reach);
+    else walls[0] = Math.max(walls[0], wallAxis + reach);
   }
   const tankReach = TANK_HALF_EXTENT * 2;
+  const tanks = [-Infinity, Infinity];
   for (const blocker of tankBlockers(slice, slice.player)) {
     const blockerFixed = axis === "x" ? blocker.y : blocker.x;
-    if (Math.abs(fixed - blockerFixed) >= tankReach) continue;
+    if (Math.abs(fixed - blockerFixed) >= tankReach - CORRIDOR_ASSIST.epsilon) continue;
     const blockerAxis = axis === "x" ? blocker.x : blocker.y;
-    if (current <= blockerAxis) hi = Math.min(hi, blockerAxis - tankReach);
-    else lo = Math.max(lo, blockerAxis + tankReach);
+    if (current <= blockerAxis) tanks[1] = Math.min(tanks[1], blockerAxis - tankReach);
+    else tanks[0] = Math.max(tanks[0], blockerAxis + tankReach);
   }
-  return Math.min(hi, Math.max(lo, candidate));
+  return { edges, walls, tanks };
 }
 
 function stepShots(slice, dt, events, at) {
