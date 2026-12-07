@@ -36,8 +36,8 @@ const MAX_HEALTH = {
   marshal: 9,
   crown: 12,
 };
-const LINEUP_KINDS = Object.freeze(["player", "basic", "fast", "power", "armor", "boss"]);
-const LINEUP_X = { player: -10, basic: -6, fast: -2, power: 2, armor: 6, boss: 10 };
+const LINEUP_KINDS = Object.freeze(["player", "basic", "fast", "power", "armor"]);
+const LINEUP_X = { player: -8, basic: -4, fast: 0, power: 4, armor: 8 };
 const FAMILY_X = Object.freeze({
   basic: -15.2,
   fast: -12,
@@ -113,6 +113,7 @@ async function main() {
   const carrierSpec = params.get("carrier") ?? "";
   const bossHue = params.get("bossHue");
   let grayscale = params.get("gray") === "1";
+  const night = params.get("night") === "1";
   if (params.get("hud") === "0") hud.style.display = "none";
 
   const pin = await fetch("/vendor/vrpai-pin.json").then((r) => r.json());
@@ -122,14 +123,14 @@ async function main() {
 
   const app = new App({ renderer });
 
-  const sun = new DirectionalLight(0xfff0dd, 4.2);
+  const sun = new DirectionalLight(0xfff0dd, night ? 0.12 : 4.2);
   sun.position.set(6, 10, 8);
   sun.target.set(0, 1.5, 0);
   app.scene.add(sun);
-  app.scene.add(new AmbientLight(0xaec4e8, 1.6));
-  app.scene.add(new HemisphereLight(0xbdd0f0, 0x5a6a5a, 1.4));
+  app.scene.add(new AmbientLight(0xaec4e8, night ? 0.04 : 1.6));
+  app.scene.add(new HemisphereLight(0xbdd0f0, 0x5a6a5a, night ? 0.05 : 1.4));
 
-  const groundMaterial = new MeshStandardMaterial({ color: 0x2e4433, roughness: 1 });
+  const groundMaterial = new MeshStandardMaterial({ color: night ? 0x07100c : 0x2e4433, roughness: 1 });
   const ground = new Mesh(new PlaneGeometry(40, 40), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
   app.scene.add(ground);
@@ -170,6 +171,8 @@ async function main() {
     const tank = createTankModel(kind);
     tank.root.position.set(x, 0, 0);
     if (face === "front") tank.root.rotation.y = Math.PI;
+    else if (face === "left") tank.root.rotation.y = Math.PI / 2;
+    else if (face === "right") tank.root.rotation.y = -Math.PI / 2;
     app.scene.add(tank.root);
     tanks.set(key, tank);
     return tank;
@@ -331,6 +334,7 @@ async function main() {
       view,
       face,
       grayscale,
+      night,
       kinds: [...tanks.keys()],
       sceneChildren: app.scene.children.length,
       uniqueGeometries: geometries.size,
