@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { BOSSES, ENCOUNTERS, PICKUPS, UNITS } from "./encounters.mjs";
 import { STAGES } from "./stage-layouts.mjs";
 
+function entry(spec) {
+  const [unit, intent] = spec.split(":");
+  return { unit, intent };
+}
+
 const REFERENCE = [
   {
     level: 1,
@@ -37,15 +42,15 @@ const REFERENCE = [
   {
     level: 3,
     maxActive: 3,
-    spawnInterval: 3.5,
-    roster: [{ unit: "basic", intent: "raid" }, ..."mortar basic fast basic mortar power fast basic".split(" ")],
+    spawnInterval: 6,
+    roster: ["mortar:hunt", "basic:raid", "basic:raid", "fast:raid", "mortar:hunt", "basic:roam", "power:raid", "fast:raid", "basic:raid"].map(entry),
     carriers: [[1, "freeze-enemies"], [5, "missile-strike"], [7, "extra-life"]],
   },
   {
     level: 4,
     maxActive: 3,
-    spawnInterval: 3.5,
-    roster: [{ unit: "basic", intent: "raid" }, ..."fast power basic mortar fast basic guard".split(" ")],
+    spawnInterval: 4,
+    roster: [...["basic:raid", "basic:raid", "basic:hunt", "fast:raid", "mortar:hunt", "basic:raid", "fast:hunt"].map(entry), "guard"],
     carriers: [[2, "rapid-fire"], [5, "invincibility"]],
   },
   {
@@ -94,7 +99,7 @@ const REFERENCE = [
 
 const EXPECTED_TOTALS = [6, 8, 9, 8, 10, 12, 10, 14, 16, 13];
 
-const EXPECTED_REVISIONS = [2, 2, 1, 1, 1, 1, 1, 1, 1, 1];
+const EXPECTED_REVISIONS = [2, 2, 2, 2, 1, 1, 1, 1, 1, 1];
 
 const EXPECTED_INTRODUCTIONS = Object.freeze({
   basic: 1,

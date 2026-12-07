@@ -294,8 +294,8 @@ test("update hides the built scene outside a bound stage", () => {
     assert.equal(hq.snapshot().meshes.visible, 0);
     assert.equal(scene.children.filter((child) => child.visible).length, 0);
     bindStage(hq, 3);
-    assert.equal(hq.snapshot().gates, 5);
-    assert.equal(hq.snapshot().meshes.visible, 4 + 1 + 10);
+    assert.equal(hq.snapshot().gates, 3);
+    assert.equal(hq.snapshot().meshes.visible, 4 + 1 + 6);
     hq.update(null, 1 / 60);
     assert.equal(hq.snapshot().meshes.visible, 0);
   } finally {

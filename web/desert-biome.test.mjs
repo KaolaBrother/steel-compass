@@ -48,17 +48,11 @@ function makeApp() {
 test("canal crossings finds deck-worthy gates on stage 4", () => {
   const crossings = canalCrossings(STAGES[3].cells);
   const decks = crossings.filter((c) => c.deck);
-  assert.equal(decks.length, 2);
-  for (const deck of decks) {
-    assert.equal(deck.minR, 9);
-    assert.equal(deck.maxR, 9);
-    assert.equal(deck.width, 3);
-  }
-  assert.deepEqual(
-    decks.map((d) => d.centerX).sort((a, b) => a - b),
-    [-6, 6],
-  );
-  assert.equal(crossings.filter((c) => !c.deck).length, 2);
+  assert.equal(decks.length, 1);
+  const [deck] = decks;
+  assert.deepEqual([deck.minC, deck.maxC, deck.minR, deck.maxR, deck.width], [5, 7, 4, 5, 3]);
+  assert.equal(deck.centerX, 0);
+  assert.equal(crossings.filter((c) => !c.deck).length, 1);
 });
 
 test("canal crossings is empty without a water barrier", () => {
@@ -97,15 +91,12 @@ test("desert kit theme fine-tunes stage 3 and stage 4", () => {
 
   const base4 = stageTheme(4);
   const golden = kit.theme(4, base4, STAGES[3]);
-  assert.equal(golden.lamps.length, 2);
+  assert.equal(golden.lamps.length, 1);
   for (const lamp of golden.lamps) {
     assert.deepEqual(lamp.color, [1, 0.72, 0.4]);
-    assert.ok(Math.abs(lamp.z - 6) < 0.001);
+    assert.ok(Math.abs(lamp.z + 3) < 0.001);
   }
-  assert.deepEqual(
-    golden.lamps.map((l) => l.x).sort((a, b) => a - b),
-    [-6, 6],
-  );
+  assert.deepEqual(golden.lamps.map((l) => l.x), [0]);
   assert.equal(kit.theme(5, base4, STAGES[3]), base4);
 });
 
@@ -125,6 +116,10 @@ test("desert stage binds kit meshes within surround budget", () => {
     assert.ok(surround.includes("desert:beacon"));
     const surroundCount = surround.filter((n) => n === "desert:surround" || n === "desert:canal" || n === "desert:beacon").length;
     assert.ok(surroundCount <= 3);
+    const canal = built.objects.find((obj) => obj.name === "desert:canal").geometry.getAttribute("position");
+    const reach = Array.from({ length: canal.count }, (_, i) => canal.getX(i));
+    assert.ok(Math.min(...reach) < -14, "the canal does not leave the board to the west");
+    assert.ok(Math.max(...reach) > 14, "the canal does not leave the board to the east");
     const bridge = built.objects.find((obj) => obj.name === "desert:bridge");
     assert.ok(bridge.geometry.getAttribute("position").count > 0);
     const ground = built.objects.find((obj) => obj.name === "ground");

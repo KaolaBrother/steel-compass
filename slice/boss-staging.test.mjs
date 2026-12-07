@@ -57,7 +57,7 @@ function shellAt(slice, boss) {
   return ofType(stepSlice(slice, {}, DT), "tank-hit").find((event) => event.target === boss.id);
 }
 
-test("the last ordinary death announces the boss and it appears at the top-centre gate three seconds later", () => {
+test("the last ordinary death announces the boss and it appears at the bridge gate three seconds later", () => {
   const slice = createSlice({
     stage: STAGES[3],
     enemySeed: 1,
@@ -70,11 +70,11 @@ test("the last ordinary death announces the boss and it appears at the top-centr
   const events = drive(slice, (s) => bossOf(s) !== undefined, 10);
   const [incoming] = ofType(events, "boss-incoming");
   assert.equal(incoming.encounter, "guard");
-  assert.deepEqual([incoming.column, incoming.row], [6, 0]);
+  assert.deepEqual([incoming.column, incoming.row], [6, 3]);
   assert.equal(incoming.duration, BOSS_DUEL.incoming);
   const spawned = ofType(events, "enemy-spawned").find((event) => event.variant === "boss");
   assert.ok(Math.abs(spawned.at - incoming.at - BOSS_DUEL.incoming) <= 2 * DT + EPS);
-  assert.deepEqual([spawned.column, spawned.row], [6, 0]);
+  assert.deepEqual([spawned.column, spawned.row], [6, 3]);
 });
 
 test("an authored bossGate cell replaces the default gate", () => {
@@ -92,7 +92,8 @@ test("an idle player sees each boss leave the gate and reach its arena in 20 of 
       const events = drive(slice, (_, all) => all.some((event) => event.type === "duel-entrance-completed"), 12);
       const done = ofType(events, "duel-entrance-completed")[0];
       assert.ok(done, `${encounter} seed ${seed} never completed its entrance`);
-      assert.equal(done.y, GRID.origin.y + BOSS_DUEL.entranceCells * GRID.cellSize, `${encounter} seed ${seed}`);
+      const gateRow = STAGES[level - 1].bossGate?.row ?? 0;
+      assert.equal(done.y, GRID.origin.y + (gateRow + BOSS_DUEL.entranceCells) * GRID.cellSize, `${encounter} seed ${seed}`);
       assert.equal(ofType(events, "enemy-shot-fired").length, 0);
       assert.equal(ofType(events, "special-windup-started").length, 0);
     }

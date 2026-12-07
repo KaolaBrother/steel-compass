@@ -90,7 +90,7 @@ test("first roster entry of every encounter carries its authored opening intent"
   for (const encounter of ENCOUNTERS) {
     const head = encounter.roster[0];
     assert.equal(typeof head, "object");
-    assert.equal(head.intent, encounter.level === 1 ? "roam" : "raid");
+    assert.equal(head.intent, { 1: "roam", 3: "hunt" }[encounter.level] ?? "raid");
   }
 });
 
