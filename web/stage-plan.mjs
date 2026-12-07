@@ -21,8 +21,6 @@ export const SCENERY = Object.freeze({
     y: -0.6,
     columns: 13,
     rows: 13,
-    color: Object.freeze({ r: 0.22, g: 0.22, b: 0.24 }),
-    gridColor: Object.freeze({ r: 0.34, g: 0.34, b: 0.38 }),
     gridLine: 0.02,
   }),
   boundary: Object.freeze({

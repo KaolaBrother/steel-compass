@@ -41,16 +41,26 @@ export function checkpointSummary(snapshot) {
   }
   const level = snapshot.level;
   const score = snapshot.slice.score;
-  const lives = snapshot.slice.lives;
+  let lives = snapshot.slice.lives;
   if (!Number.isFinite(score) || !Number.isFinite(lives) || level < 1 || level > STAGES.length) {
     return null;
   }
+  let stageStart = false;
+  try {
+    const hydrated = hydrateCampaignSnapshot(snapshot);
+    stageStart = hydrated.stageStart === true;
+    lives = hydrated.slice.lives;
+  } catch {
+    stageStart = false;
+  }
+  const stage = stageStart ? `${stageLabel(level)}（${LABELS.stageRestart}）` : stageLabel(level);
   return {
     level,
     score,
     lives,
     screen: snapshot.screen,
-    label: `${LABELS.resume} · ${stageLabel(level)} · ${LABELS.score} ${score} · ${LABELS.lives} ${lives}`,
+    stageStart,
+    label: `${LABELS.resume} · ${stage} · ${LABELS.score} ${score} · ${LABELS.lives} ${lives}`,
   };
 }
 

@@ -9,12 +9,30 @@ import {
 } from "@vrpai/sdk";
 import { mergeUv2Geometries, uv2BoxGeometry, uv2CylinderGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { SCENERY, colorHex, colorValue, planStage } from "./stage-plan.mjs";
+import { stageTheme } from "./stage-themes.mjs";
+import { createTileWalls } from "./tile-walls.mjs";
 
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
 const textures = new Map();
 const materials = new Map();
 const geometries = new Map();
 const shells = new WeakMap();
+const SKIRT = Object.freeze({ size: 240, thickness: 0.1, drop: 0.02 });
+
+function mixColor(color, target, amount) {
+  return {
+    r: color.r + (target.r - color.r) * amount,
+    g: color.g + (target.g - color.g) * amount,
+    b: color.b + (target.b - color.b) * amount,
+  };
+}
+
+const WHITE = Object.freeze({ r: 1, g: 1, b: 1 });
+const BLACK = Object.freeze({ r: 0, g: 0, b: 0 });
+
+function paletteKey(palette) {
+  return Object.values(palette).map(colorHex).join("");
+}
 
 function canvasTexture(name, draw) {
   if (textures.has(name)) return textures.get(name);
@@ -27,55 +45,11 @@ function canvasTexture(name, draw) {
   return texture;
 }
 
-function brickTexture() {
-  return canvasTexture("brick", (g, width, height) => {
-    g.fillStyle = colorHex(SCENERY.colors.brick);
+function steelTexture(color) {
+  return canvasTexture(`steel:${colorHex(color)}`, (g, width, height) => {
+    g.fillStyle = colorHex(color);
     g.fillRect(0, 0, width, height);
-    for (let index = 0; index < 420; index += 1) {
-      const x = (index * 53 + 11) % width;
-      const y = (index * 97 + 7) % height;
-      g.fillStyle = index % 3 === 0 ? "rgba(0,0,0,0.20)" : "rgba(255,255,255,0.10)";
-      g.fillRect(x, y, 2 + (index % 4), 1 + (index % 3));
-    }
-    const course = height / 8;
-    g.strokeStyle = "#4a3a30";
-    g.lineWidth = 3;
-    for (let row = 0; row <= 8; row += 1) {
-      g.beginPath();
-      g.moveTo(0, row * course);
-      g.lineTo(width, row * course);
-      g.stroke();
-    }
-    for (let row = 0; row < 8; row += 1) {
-      const offset = row % 2 === 0 ? 0 : width / 8;
-      for (let column = 0; column <= 8; column += 1) {
-        const x = column * (width / 4) + offset;
-        g.beginPath();
-        g.moveTo(x, row * course);
-        g.lineTo(x, (row + 1) * course);
-        g.stroke();
-      }
-    }
-    g.strokeStyle = "rgba(255,220,190,0.35)";
-    g.lineWidth = 1;
-    for (let row = 0; row < 8; row += 1) {
-      g.beginPath();
-      g.moveTo(0, row * course + 2);
-      g.lineTo(width, row * course + 2);
-      g.stroke();
-    }
-    g.fillStyle = "rgba(255,255,255,0.08)";
-    g.fillRect(0, 0, width, 3);
-    g.fillStyle = "rgba(0,0,0,0.16)";
-    g.fillRect(0, height - 3, width, 3);
-  });
-}
-
-function steelTexture() {
-  return canvasTexture("steel", (g, width, height) => {
-    g.fillStyle = colorHex(SCENERY.colors.steel);
-    g.fillRect(0, 0, width, height);
-    g.strokeStyle = colorHex(SCENERY.colors.steelEdge);
+    g.strokeStyle = colorHex(mixColor(color, WHITE, 0.45));
     g.lineWidth = 6;
     g.strokeRect(3, 3, width - 6, height - 6);
     g.strokeStyle = "rgba(0,0,0,0.35)";
@@ -108,13 +82,14 @@ function steelTexture() {
   });
 }
 
-function groundTexture() {
-  if (textures.has("ground")) return textures.get("ground");
+function groundTexture(palette) {
+  const key = `ground:${colorHex(palette.ground)}`;
+  if (textures.has(key)) return textures.get(key);
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 512;
   const g = canvas.getContext("2d");
-  g.fillStyle = colorHex(SCENERY.ground.color);
+  g.fillStyle = colorHex(palette.ground);
   g.fillRect(0, 0, 512, 512);
   for (let index = 0; index < 2600; index += 1) {
     const x = (index * 73 + 17) % 512;
@@ -122,8 +97,8 @@ function groundTexture() {
     g.fillStyle = index % 2 === 0 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.05)";
     g.fillRect(x, y, 2, 2);
   }
-  g.strokeStyle = colorHex(SCENERY.ground.gridColor);
-  g.lineWidth = 2;
+  g.strokeStyle = colorHex(mixColor(palette.ground, BLACK, 0.1));
+  g.lineWidth = 1.5;
   for (let line = 0; line <= SCENERY.ground.columns; line += 1) {
     const offset = Math.round((line * 512) / SCENERY.ground.columns);
     g.beginPath();
@@ -150,13 +125,13 @@ function groundTexture() {
   const bevelMargin = rimMargin - 2.6;
   g.strokeRect(bevelMargin, bevelMargin, 512 - bevelMargin * 2, 512 - bevelMargin * 2);
   const texture = new CanvasTexture(canvas);
-  textures.set("ground", texture);
+  textures.set(key, texture);
   return texture;
 }
 
-function waterTexture() {
-  return canvasTexture("water", (g, width, height) => {
-    g.fillStyle = colorHex(SCENERY.colors.water);
+function waterTexture(color) {
+  return canvasTexture(`water:${colorHex(color)}`, (g, width, height) => {
+    g.fillStyle = colorHex(color);
     g.fillRect(0, 0, width, height);
     const band = height / 8;
     for (let row = 0; row < 8; row += 1) {
@@ -185,29 +160,21 @@ function material(name, create) {
   return created;
 }
 
-function brickMaterial() {
-  return material("brick", () => new MeshStandardMaterial({
+function steelMaterial(color) {
+  return material(`steel:${colorHex(color)}`, () => new MeshStandardMaterial({
     color: 0xffffff,
-    map: brickTexture(),
-    roughness: 0.9,
-  }));
-}
-
-function steelMaterial() {
-  return material("steel", () => new MeshStandardMaterial({
-    color: 0xffffff,
-    map: steelTexture(),
-    emissive: colorValue(SCENERY.colors.steelEdge),
+    map: steelTexture(color),
+    emissive: colorValue(mixColor(color, WHITE, 0.45)),
     emissiveIntensity: 0.12,
     metalness: SCENERY.steelRenderMetalness,
     roughness: SCENERY.steelRenderRoughness,
   }));
 }
 
-function waterMaterial() {
-  return material("water", () => new MeshStandardMaterial({
+function waterMaterial(color) {
+  return material(`water:${colorHex(color)}`, () => new MeshStandardMaterial({
     color: 0xffffff,
-    map: waterTexture(),
+    map: waterTexture(color),
     transparent: true,
     opacity: SCENERY.waterOpacity,
     metalness: SCENERY.waterMetallic,
@@ -258,10 +225,8 @@ function plainMaterial(name, color, options = {}) {
   return material(name, () => new MeshStandardMaterial({ color: colorValue(color), ...options }));
 }
 
-function partMaterial(part) {
-  if (part.texture === "brick") return brickMaterial();
-  if (part.texture === "steel") return steelMaterial();
-  if (part.kind === "water") return waterMaterial();
+function partMaterial(part, palette) {
+  if (part.kind === "water") return waterMaterial(palette.water);
   return plainMaterial(`part:${colorHex(part.color)}`, part.color, {
     roughness: part.roughness ?? 0.85,
     ...(part.emissive ? { emissive: colorValue(part.color) } : {}),
@@ -297,8 +262,8 @@ function partGeometry(part) {
   throw new Error(`unsupported scenery part: ${part.shape}`);
 }
 
-function partMesh(tile, part, index, shadows = {}) {
-  const mesh = new Mesh(partGeometry(part), partMaterial({ ...part, kind: tile.kind }));
+function partMesh(tile, part, index, palette, shadows = {}) {
+  const mesh = new Mesh(partGeometry(part), partMaterial({ ...part, kind: tile.kind }, palette));
   mesh.name = `${tile.kind}:${tile.column}:${tile.row}:${index}`;
   mesh.castShadow = Boolean(shadows.castShadow);
   mesh.receiveShadow = Boolean(shadows.receiveShadow);
@@ -326,13 +291,29 @@ function sharedMeshes(namePrefix, instances, geometry, materialOf, shadows = {})
   return meshes;
 }
 
-function getShell(app, plan) {
+function getShell(app, plan, palette) {
+  const key = paletteKey(palette);
   let shell = shells.get(app.scene);
+  if (shell && shell.key !== key) {
+    for (const object of shell.objects) app.scene.remove(object);
+    shell = null;
+  }
   if (!shell) {
     const objects = [];
+    const skirt = new Mesh(
+      boxGeometry(SKIRT.size, SKIRT.thickness, SKIRT.size),
+      plainMaterial(`skirt:${colorHex(palette.groundAccent)}`, palette.groundAccent, { roughness: 1 }),
+    );
+    skirt.name = "ground:skirt";
+    skirt.castShadow = false;
+    skirt.receiveShadow = false;
+    skirt.position.set(0, SCENERY.ground.y + (SCENERY.ground.thickness - SKIRT.thickness) / 2 - SKIRT.drop, 0);
+    app.scene.add(skirt);
+    objects.push(skirt);
+
     const ground = new Mesh(
       boxGeometry(SCENERY.ground.width, SCENERY.ground.thickness, SCENERY.ground.depth),
-      material("ground", () => new MeshStandardMaterial({ color: 0xffffff, map: groundTexture(), roughness: 1 })),
+      material(`ground:${colorHex(palette.ground)}`, () => new MeshStandardMaterial({ color: 0xffffff, map: groundTexture(palette), roughness: 1 })),
     );
     ground.name = "ground";
     ground.castShadow = false;
@@ -358,8 +339,8 @@ function getShell(app, plan) {
         "boundary:horizontal",
         horizontal.map((item) => item.entry),
         boxGeometry(sample.width, sample.height, sample.depth),
-        steelMaterial,
-        { castShadow: false, receiveShadow: true },
+        () => steelMaterial(palette.perimeter),
+        { castShadow: true, receiveShadow: true },
       )) {
         app.scene.add(mesh);
         objects.push(mesh);
@@ -371,14 +352,14 @@ function getShell(app, plan) {
         "boundary:vertical",
         vertical.map((item) => item.entry),
         boxGeometry(sample.width, sample.height, sample.depth),
-        steelMaterial,
-        { castShadow: false, receiveShadow: true },
+        () => steelMaterial(palette.perimeter),
+        { castShadow: true, receiveShadow: true },
       )) {
         app.scene.add(mesh);
         objects.push(mesh);
       }
     }
-    shell = { objects };
+    shell = { key, objects };
     shells.set(app.scene, shell);
   }
   for (const object of shell.objects) {
@@ -387,9 +368,10 @@ function getShell(app, plan) {
   return shell;
 }
 
-export function buildStageScene(stage, grid, app) {
+export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level)) {
   const plan = planStage(stage, grid);
-  const shell = getShell(app, plan);
+  const { palette } = theme;
+  const shell = getShell(app, plan, palette);
   const stageObjects = [];
   let glintTime = 0;
   const cells = new Map();
@@ -400,19 +382,14 @@ export function buildStageScene(stage, grid, app) {
     return object;
   };
 
-  const brickTiles = [];
-  const steelTiles = [];
+  const wallTiles = [];
   const waterTiles = [];
   const treeTiles = [];
   const treePlates = [];
 
   for (const tile of plan.tiles) {
-    if (tile.kind === "brick") {
-      brickTiles.push(tile);
-      continue;
-    }
-    if (tile.kind === "steel") {
-      steelTiles.push(tile);
+    if (tile.kind === "brick" || tile.kind === "steel") {
+      wallTiles.push(tile);
       continue;
     }
     if (tile.kind === "water") {
@@ -435,50 +412,29 @@ export function buildStageScene(stage, grid, app) {
     }
     const tileObjects = [];
     const tileShadows = tile.kind === "eagle"
-      ? { castShadow: false, receiveShadow: true }
+      ? { castShadow: true, receiveShadow: true }
       : { castShadow: false, receiveShadow: false };
     for (const [index, part] of tile.parts.entries()) {
-      tileObjects.push(add(partMesh(tile, part, index, tileShadows)));
+      tileObjects.push(add(partMesh(tile, part, index, palette, tileShadows)));
     }
     cells.set(`${tile.column},${tile.row}`, { tile, objects: tileObjects });
   }
 
-  if (brickTiles.length > 0) {
-    const sample = brickTiles[0].parts[0];
-    const brickMeshes = sharedMeshes(
-      "brick",
-      brickTiles.map((tile) => ({
-        name: `brick:${tile.column}:${tile.row}`,
-        position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
-        scale: UNIT_SCALE,
-      })),
-      partGeometry(sample),
-      brickMaterial,
-      { castShadow: false, receiveShadow: true },
-    );
-    for (let index = 0; index < brickTiles.length; index += 1) {
-      const tile = brickTiles[index];
-      cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(brickMeshes[index]) });
-    }
-  }
-
-  if (steelTiles.length > 0) {
-    const sample = steelTiles[0].parts[0];
-    const steelMeshes = sharedMeshes(
-      "steel",
-      steelTiles.map((tile) => ({
-        name: `steel:${tile.column}:${tile.row}`,
-        position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
-        scale: UNIT_SCALE,
-      })),
-      partGeometry(sample),
-      steelMaterial,
-      { castShadow: false, receiveShadow: true },
-    );
-    for (let index = 0; index < steelTiles.length; index += 1) {
-      const tile = steelTiles[index];
-      cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(steelMeshes[index]) });
-    }
+  const walls = createTileWalls({
+    biome: theme.biome,
+    palette,
+    add,
+    swap(previous, next) {
+      app.scene.remove(previous);
+      app.scene.add(next);
+      const stageIndex = stageObjects.indexOf(previous);
+      if (stageIndex >= 0) stageObjects[stageIndex] = next;
+      const index = objects.indexOf(previous);
+      if (index >= 0) objects[index] = next;
+    },
+  });
+  for (const tile of wallTiles) {
+    cells.set(`${tile.column},${tile.row}`, walls.place(tile));
   }
 
   if (waterTiles.length > 0) {
@@ -491,7 +447,7 @@ export function buildStageScene(stage, grid, app) {
         scale: UNIT_SCALE,
       })),
       uv2BoxGeometry(sample.width, sample.height, sample.depth),
-      waterMaterial,
+      () => waterMaterial(palette.water),
       { castShadow: false, receiveShadow: false },
     );
     for (let index = 0; index < waterTiles.length; index += 1) {
@@ -540,7 +496,7 @@ export function buildStageScene(stage, grid, app) {
       ? uv2BoxGeometry(plateSample.width, plateSample.height, plateSample.depth)
       : null;
     const trunkMat = plainMaterial("tree:trunk", SCENERY.colors.trunk, { roughness: 0.95 });
-    const crownMat = plainMaterial("tree:crown", SCENERY.colors.trees, { roughness: 0.8 });
+    const crownMat = plainMaterial(`tree:crown:${colorHex(palette.canopy)}`, palette.canopy, { roughness: 0.8 });
     for (const tile of treeTiles) {
       const cellKey = `${tile.column},${tile.row}`;
       const cellEntry = cells.get(cellKey);
@@ -616,7 +572,7 @@ export function buildStageScene(stage, grid, app) {
       }
       const crownMesh = new Mesh(crownGeo, crownMat);
       crownMesh.name = `trees:crown:${tile.column}:${tile.row}`;
-      crownMesh.castShadow = false;
+      crownMesh.castShadow = true;
       crownMesh.receiveShadow = false;
       crownMesh.position.set(tile.x, 0, tile.z);
       add(crownMesh);
@@ -663,6 +619,19 @@ export function buildStageScene(stage, grid, app) {
     plan,
     objects,
     cells,
+    walls,
+    updateWalls(state) {
+      const changed = walls.update(state);
+      if (changed) {
+        for (const [key, entry] of removedCells) {
+          if (walls.cells.has(key) && entry.mesh.visible) {
+            removedCells.delete(key);
+            cells.set(key, entry);
+          }
+        }
+      }
+      return changed;
+    },
     update(dt) {
       if (glints.length === 0) return false;
       glintTime += dt;
@@ -712,6 +681,7 @@ export function buildStageScene(stage, grid, app) {
         cells.set(key, entry);
       }
       removedCells.clear();
+      walls.reset();
     },
     dispose() {
       for (const object of stageObjects.splice(0)) app.scene.remove(object);

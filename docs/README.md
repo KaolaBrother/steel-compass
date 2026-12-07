@@ -9,3 +9,7 @@ Historical gameplay reference records were captured from the retired Godot 4.4 b
 - [reference/tiles.md](reference/tiles.md) — reference record of tile passability, bullet blocking/destruction, tree concealment and eagle destruction
 - [reference/waves.md](reference/waves.md) — reference record of the wave and outcome rules: spawn cadence and draw order, blocked-point retry, freed-slot refill, per-event score/lives/remaining counts, player death and respawn, eagle loss and the last-kill completion
 - [reference/vrpai-delivery-route.md](reference/vrpai-delivery-route.md) — confirmed vrpai browser WebGPU/WASM delivery route, same-revision three-target comparison (macOS, high-end iPhone tier, low-end Android tablet tier), WebGPU/budget constraints, and the retired Godot baseline revision
+
+Project rules:
+
+- [save-format.md](save-format.md) — the two version-1 snapshot reading rules (optional-with-default fields; stage-start resume)

@@ -29,10 +29,15 @@ import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trai
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
-import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
+import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
+import { STAGE_THEMES, stageTheme } from "./stage-themes.mjs";
+import { createLightPool } from "./light-pool.mjs";
+import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
+import { createRecords } from "./records.mjs";
+import { createTouchControls } from "./touch-controls.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -46,6 +51,8 @@ const continueFlow = createContinueFlow({
   now: () => performance.now(),
 });
 window.__vrpaiContinue = continueFlow;
+const records = createRecords({ search: window.location.search, checkpoint: continueFlow.summary() });
+window.__vrpaiRecords = records;
 let flushInput = () => {};
 
 const audio = createAudio();
@@ -406,6 +413,8 @@ async function adapterInfo() {
 async function main() {
   const pin = await fetch("/vendor/vrpai-pin.json").then((r) => r.json());
   const canvas = document.getElementById("scene");
+  await engine.default();
+  const shadowMap = requestShadowMapSize(engine);
   const renderer = new WebGPURenderer({ canvas, engine });
   await renderer.init();
 
@@ -413,7 +422,17 @@ async function main() {
   const camera = new PerspectiveCamera(SCENERY.frame.fov, 1, SCENERY.frame.near, SCENERY.frame.far);
   app.setCamera(camera);
 
-  const lighting = applyBattlefieldLighting(engine);
+  const quality = createQuality({ search: window.location.search });
+  const lightPool = createLightPool(engine, quality.preset);
+  let theme = null;
+  let lighting = null;
+  function bindTheme(next) {
+    theme = next;
+    lighting = applyStageTheme(engine, theme, quality.preset);
+    lightPool.setLamps(theme.lamps);
+    quality.reset();
+  }
+  bindTheme(STAGE_THEMES.menu);
   const cameraFeedback = createCameraFeedback();
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
 
@@ -508,7 +527,7 @@ async function main() {
       document.querySelector(".hud-actions"),
       document.getElementById("pad"),
       document.getElementById("fire"),
-      document.getElementById("special"),
+      ...document.querySelectorAll("#special [data-action]"),
       hasBoss ? boss : null,
     ]
       .map(cssRect)
@@ -754,6 +773,7 @@ async function main() {
     if (campaign.slice === boundSlice) return;
     boundSlice = campaign.slice;
     sliceRebound = true;
+    audio.setEngine(0);
     cameraFeedback.reset();
     const sameStage = boundSlice !== null && stageScene !== null && stage?.level === campaign.level;
     if (!sameStage && stageScene) {
@@ -766,6 +786,8 @@ async function main() {
       wardPip = null;
     }
     if (!sameStage) view = null;
+    const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    if (nextTheme !== theme) bindTheme(nextTheme);
     if (boundSlice === null) {
       stage = null;
       if (player && playerVisible) {
@@ -784,6 +806,7 @@ async function main() {
       for (const wall of boundSlice.stage.walls.values()) {
         if (!wall.alive) stageScene.removeCell(`${wall.column},${wall.row}`);
       }
+      stageScene.updateWalls(boundSlice.stage.walls);
       const eagleWall = [...boundSlice.stage.walls.values()].find((wall) => wall.element === "eagle");
       if (eagleWall) {
         if (wardPip) {
@@ -820,39 +843,24 @@ async function main() {
     applyFrame();
   }
 
-  const SPECIAL_ABILITY = { "missile-strike": "missileStrike", "air-support": "airSupport" };
-  const specialButtons = [...document.querySelectorAll("#special [data-action]")].map((element) => ({
-    element,
-    ability: SPECIAL_ABILITY[element.dataset.action],
-    name: element.getAttribute("aria-label") ?? element.textContent,
-    label: element.textContent,
-  }));
-  function syncSpecialButtons(abilities) {
-    for (const { element, ability, name, label } of specialButtons) {
-      const status = abilities?.[ability];
-      if (!status) continue;
-      element.textContent = `${label} ×${status.count}`;
-      const reason = status.usable || status.reason === "empty" ? null : status.reason.replaceAll("-", " ");
-      const accessible = `${name}, ${status.count} charge${status.count === 1 ? "" : "s"}${reason ? `, ${reason}` : ""}`;
-      if (element.getAttribute("aria-label") !== accessible) element.setAttribute("aria-label", accessible);
-      if (element.disabled !== !status.usable) {
-        element.disabled = !status.usable;
-        if (element.disabled) element.classList.remove("pressed");
-      }
-    }
-  }
+  const touchControls = createTouchControls({
+    pad: document.getElementById("pad"),
+    fire: document.getElementById("fire"),
+    special: document.getElementById("special"),
+  });
 
   let lastContinueLabel = null;
   function syncScreens() {
     const continueSummary = continueFlow.summary();
     screens.setContinueRun(continueSummary);
+    screens.setUnlockedThrough(records.unlockedThrough);
     const continueLabel = continueSummary?.label ?? null;
     if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel) {
       screens.render(campaign.state);
       lastRendered = campaign.state;
       lastContinueLabel = continueLabel;
     }
-    syncSpecialButtons(campaign.state.abilities);
+    touchControls.update(campaign.slice, campaign.state.abilities);
   }
 
   reflect = () => {
@@ -1116,6 +1124,12 @@ async function main() {
 
   say(["engine up — committing the stage scenery…"]);
   const result = await app.commit();
+  const clearedAt = engine.get_frame_counter();
+  await new Promise((resolve) => {
+    const wait = () => (engine.get_frame_counter() > clearedAt ? resolve() : requestAnimationFrame(wait));
+    requestAnimationFrame(wait);
+  });
+  lighting = applyStageTheme(engine, theme, quality.preset);
   const adapter = await adapterInfo();
   const firstFrame = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
 
@@ -1299,7 +1313,7 @@ async function main() {
       explosions: passExplosions,
       blastParts: passParts,
       groundCues: passCues,
-      lights: 0,
+      lights: lightPool.snapshot().enabled,
     };
   }
 
@@ -1307,7 +1321,8 @@ async function main() {
   let lastTick = performance.now();
   function tick(now) {
     try {
-      const dt = Math.min((now - lastTick) / 1000, 0.1);
+      const frameMs = now - lastTick;
+      const dt = Math.min(frameMs / 1000, 0.1);
       lastTick = now;
     if (interactive.firstFrameAtMs === null) {
       interactive.firstFrameCounter = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
@@ -1318,11 +1333,19 @@ async function main() {
     if (dt > 0 && isPlaying() && boundSlice) {
       const slice = boundSlice;
       let events;
+      const fromX = slice.player?.x ?? 0;
+      const fromY = slice.player?.y ?? 0;
       try {
         events = campaign.step(input.action(), dt);
       } catch (err) {
         note("slice-error", { error: String(err?.message ?? err) });
         events = [];
+      }
+      if (slice.player && slice.playerSpeed > 0) {
+        const moved = Math.hypot(slice.player.x - fromX, slice.player.y - fromY);
+        audio.setEngine(Math.min(1, moved / dt / slice.playerSpeed));
+      } else {
+        audio.setEngine(0);
       }
       for (const event of events) {
         note(event.type, {
@@ -1370,6 +1393,7 @@ async function main() {
         }
       }
       continueFlow.afterStep(events);
+      records.observe(campaign, events);
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
@@ -1380,10 +1404,17 @@ async function main() {
         app.setCamera(camera);
         dirty = true;
       }
+      if (slice.stage && stageScene.updateWalls(slice.stage.walls)) dirty = true;
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
+    if (isPlaying() && quality.update(frameMs)) {
+      lighting = applyStageTheme(engine, theme, quality.preset);
+      lightPool.setQuality(quality.preset);
+      note("quality-drop", quality.snapshot());
+    }
+    if (dt > 0) lightPool.update(dt);
     continueFlow.update();
     reflect();
     if (sliceRebound) {
@@ -1400,7 +1431,13 @@ async function main() {
   requestAnimationFrame(tick);
 
   window.__vrpaiLighting = {
-    initial: lighting,
+    shadowMap,
+    get current() {
+      return lighting;
+    },
+    theme: () => theme,
+    quality,
+    lights: lightPool,
     apply: (overrides) => applyBattlefieldLighting(engine, overrides),
     read: () => readEngineLightingState(engine),
   };
@@ -1424,7 +1461,7 @@ async function main() {
     screens: { enumerable: true, get: () => screens.snapshot() },
     lighting: {
       enumerable: true,
-      get: () => ({ ...lighting, live: readEngineLightingState(engine) }),
+      get: () => ({ ...lighting, shadowMap, quality: quality.snapshot(), lights: lightPool.snapshot(), live: readEngineLightingState(engine) }),
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },

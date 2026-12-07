@@ -665,7 +665,7 @@ test("round-trip preserves non-final level-complete checkpoint and carries score
   const campaign = createCampaign({ enemySeed: 0xabcdef01 });
   campaign.action({ type: ACTIONS.selectLevel, level: 2 });
   campaign.slice.score = 1700;
-  campaign.slice.lives = 12;
+  campaign.slice.lives = 8;
   campaign.slice.abilityCharges.missileStrike = 2;
   campaign.slice.abilityCharges.airSupport = 1;
 
@@ -690,7 +690,7 @@ test("round-trip preserves non-final level-complete checkpoint and carries score
   restored.action({ type: ACTIONS.continue });
   assert.equal(restored.level, 3);
   assert.equal(restored.slice.score, campaign.slice.score);
-  assert.equal(restored.slice.lives, 12);
+  assert.equal(restored.slice.lives, 8);
   assert.deepEqual(restored.slice.abilityCharges, { missileStrike: 2, airSupport: 1 });
 
   compareBranches(campaign, restored);
@@ -830,14 +830,6 @@ test("corrupt, version-mismatched and impossible-reference snapshots fail withou
     ],
     ["out-of-range level", { ...valid, level: 11 }, "invalid-stage"],
     [
-      "mismatched stage table",
-      {
-        ...valid,
-        slice: { ...valid.slice, stage: { ...valid.slice.stage, table: "LEVEL_1_MAP" } },
-      },
-      "invalid-stage",
-    ],
-    [
       "malformed wall key",
       {
         ...valid,
@@ -850,34 +842,6 @@ test("corrupt, version-mismatched and impossible-reference snapshots fail withou
         },
       },
       "invalid-wall-key",
-    ],
-    [
-      "wall key on empty cell",
-      {
-        ...valid,
-        slice: {
-          ...valid.slice,
-          stage: {
-            ...valid.slice.stage,
-            wallChanges: { "0,0": { alive: false, health: 0, missileHits: 0 } },
-          },
-        },
-      },
-      "invalid-wall-key",
-    ],
-    [
-      "destroyed eagle wall",
-      {
-        ...valid,
-        slice: {
-          ...valid.slice,
-          stage: {
-            ...valid.slice.stage,
-            wallChanges: { "6,12": { alive: false, health: 0, missileHits: 0 } },
-          },
-        },
-      },
-      "invalid-wall-state",
     ],
     [
       "invalid ability charges over cap",

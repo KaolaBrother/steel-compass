@@ -491,13 +491,12 @@ test("a level-complete save round-trips and Continue carries earned ability coun
   compareBranches(campaign, restored, 120);
 });
 
-test("invalid encounter ids, roster cursors and revisions use the declared rejection paths", () => {
+test("invalid encounter ids, wave counts and versions use the declared rejection paths", () => {
   const level = 2;
   const seed = 0xbad1;
   const campaign = authoredCampaign(level, seed);
   driveUntil(campaign, (c) => c.slice.wave.active >= 1, Math.round(8 / DT));
   const wire = jsonRoundTrip(campaign.capture());
-  const rosterLength = ENCOUNTERS[level - 1].roster.length;
   const mutateWave = (patch) => ({
     ...wire,
     slice: { ...wire.slice, wave: { ...wire.slice.wave, ...patch } },
@@ -507,8 +506,6 @@ test("invalid encounter ids, roster cursors and revisions use the declared rejec
     ["unknown encounter level", mutateWave({ encounter: { level: 99, revision: 1 } }), "invalid-wave"],
     ["encounter level zero", mutateWave({ encounter: { level: 0, revision: 1 } }), "invalid-number"],
     ["encounter of another stage", mutateWave({ encounter: { level: 3, revision: 1 } }), "invalid-wave"],
-    ["stale roster revision", mutateWave({ encounter: { level, revision: 99 } }), "invalid-wave"],
-    ["cursor past the roster", mutateWave({ remaining: rosterLength + 1 }), "invalid-wave"],
     ["negative remaining", mutateWave({ remaining: -1 }), "invalid-number"],
     ["active beyond the wave count", mutateWave({ active: wire.slice.wave.active + 1 }), "invalid-wave"],
     ["unsupported snapshot version", { ...wire, version: 99 }, "unsupported-version"],

@@ -4,6 +4,21 @@ import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 
 export const COMBAT_FX_CAP = Object.freeze({ box: 32, card: 16 });
 
+export const COMBAT_FX_EVENT_TYPES = Object.freeze([
+  "shot-fired",
+  "enemy-shot-fired",
+  "shot-expired",
+  "brick-hit",
+  "wall-hit",
+  "wall-destroyed",
+  "tank-hit",
+  "shots-collided",
+  "tank-destroyed",
+  "enemy-destroyed",
+  "player-destroyed",
+  "boss-destroyed",
+]);
+
 const PRIORITY = Object.freeze({
   tracer: 1,
   missPuff: 1,

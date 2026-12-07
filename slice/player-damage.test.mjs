@@ -1,3 +1,4 @@
+import { STAKES } from "./stakes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -145,9 +146,9 @@ for (const source of ["bullet", "missile", "bomber"]) {
       }
       const destroyed = killEvents.filter((event) => event.type === "player-destroyed");
       assert.equal(destroyed.length, 1, "exactly one player-destroyed event per lethal hit");
-      assert.equal(destroyed[0].lives, WAVE.lives - 1);
-      assert.equal(slice.lives, WAVE.lives - 1);
-      assert.equal(campaign.state.lives, WAVE.lives - 1);
+      assert.equal(destroyed[0].lives, STAKES.startLives - 1);
+      assert.equal(slice.lives, STAKES.startLives - 1);
+      assert.equal(campaign.state.lives, STAKES.startLives - 1);
       assert.equal(slice.player.active, false);
       assert.equal(campaign.state.screen, SCREENS.playing);
       assert.ok(slice.wave.respawnTimer !== null && slice.wave.respawnTimer <= WAVE.respawnDelay);
@@ -192,7 +193,7 @@ for (const source of ["bullet", "missile", "bomber"]) {
       assert.ok(sourceBlockedEvent(protectedEvents, source), `expected ${source} blocked during 1 s spawn protection`);
       assert.equal(slice.player.health, PLAYER_TANK.health);
       assert.equal(slice.player.active, true);
-      assert.equal(slice.lives, WAVE.lives - 1);
+      assert.equal(slice.lives, STAKES.startLives - 1);
 
       stepFor(campaign, 0.7, dt);
       assert.equal(slice.player.invincible, 0);
@@ -216,7 +217,7 @@ for (const source of ["bullet", "missile", "bomber"]) {
       const spawnBlocked = stepFor(shielded, 0.4, dt);
       assert.ok(sourceBlockedEvent(spawnBlocked, source), `${source} blocked during initial spawn protection`);
       assert.equal(shielded.slice.player.health, PLAYER_TANK.health);
-      assert.equal(shielded.slice.lives, WAVE.lives);
+      assert.equal(shielded.slice.lives, STAKES.startLives);
 
       const campaign = startQuietCampaign();
       const slice = campaign.slice;
@@ -228,7 +229,7 @@ for (const source of ["bullet", "missile", "bomber"]) {
       assert.ok(impact, `expected nonlethal ${source} impact`);
       assert.equal(slice.player.health, PLAYER_TANK.health - damage);
       assert.equal(slice.player.active, true);
-      assert.equal(slice.lives, WAVE.lives);
+      assert.equal(slice.lives, STAKES.startLives);
       assert.equal(slice.player.invincible, PLAYER_TANK.hitInvincible);
 
       deliverDamage(slice, source, PLAYER_TANK.health);
@@ -288,7 +289,7 @@ test("issue 31 reproduction: lethal homing missile at spawn respawns player thro
   assert.equal(events.filter((event) => event.type === "player-respawned").length, 1);
   assert.equal(slice.player.health, PLAYER_TANK.health);
   assert.equal(slice.player.active, true);
-  assert.equal(slice.lives, WAVE.lives - 1);
+  assert.equal(slice.lives, STAKES.startLives - 1);
   assert.equal(slice.wave.respawnTimer, null);
   assert.equal(campaign.state.screen, SCREENS.playing);
 });
@@ -312,7 +313,7 @@ test("homing missile preserves generic target behavior without touching player s
     assert.equal(genericTarget.health, 0);
     assert.equal(genericTarget.active, false);
     assert.equal(events.some((event) => event.type === "player-destroyed"), false);
-    assert.equal(slice.lives, WAVE.lives);
+    assert.equal(slice.lives, STAKES.startLives);
     assert.equal(slice.player.active, true);
   }
 });
@@ -331,7 +332,7 @@ test("eagle loss and simultaneous last-life + eagle loss enter Game Over once at
     assert.equal(eagleEvents.filter((event) => event.type === "game-over").length, 1);
     assert.equal(eagleEvents.find((event) => event.type === "game-over").cause, "eagle");
     assert.equal(s1.wave.respawnTimer, null);
-    assert.equal(s1.lives, WAVE.lives - 1);
+    assert.equal(s1.lives, STAKES.startLives - 1);
     assert.equal(eagleWhileRespawning.state.screen, SCREENS.gameOver);
     assert.equal(eagleWhileRespawning.state.gameOverMessage, LABELS.eagleDestroyed);
     assert.deepEqual(stepFor(eagleWhileRespawning, 3.0, dt), []);

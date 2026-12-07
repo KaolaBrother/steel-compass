@@ -17,13 +17,26 @@ import {
   SPECIAL_ATTACKS,
   attachEnemyTakeDamage,
   buildStageState,
+  createSlice,
   createTankTarget,
 } from "./game-slice.mjs";
 import { SCREENS } from "./screens.mjs";
+import { STAKES, createChain } from "./stakes.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
 import { STAGES, TILE_RULES } from "./stage-layouts.mjs";
 
 export const SNAPSHOT_VERSION = 1;
+
+export const SNAPSHOT_V1_DEFAULTS = Object.freeze({
+  abilityCharges: Object.freeze({ missileStrike: 0, airSupport: 0 }),
+  heavyShell: 0,
+  eagleWard: false,
+  chain: Object.freeze({ multiplier: 1, lastKillAt: null }),
+  livesLost: 0,
+  clearTime: null,
+  stageScore: 0,
+  stars: 0,
+});
 
 const UINT32_MAX = 0xffffffff;
 const CELL_KEY_PATTERN = /^(0|[1-9]\d*),(0|[1-9]\d*)$/;
@@ -186,9 +199,34 @@ function unwrapCampaign(input) {
   return input;
 }
 
-function findStage(level) {
+function findStage(level, stages = STAGES) {
   if (!Number.isInteger(level)) return null;
-  return STAGES.find((entry) => entry.level === level) ?? null;
+  return stages.find((entry) => entry.level === level) ?? null;
+}
+
+function contentHash(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+export function stageContentRevision(stage) {
+  const encounter = ENCOUNTERS.find((entry) => entry.level === stage.level) ?? null;
+  return contentHash(JSON.stringify({
+    cells: stage.cells,
+    encounter: encounter === null
+      ? null
+      : {
+          revision: encounter.revision,
+          maxActive: encounter.maxActive,
+          spawnInterval: encounter.spawnInterval,
+          roster: encounter.roster,
+          carriers: encounter.carriers,
+        },
+  }));
 }
 
 function captureEntitySource(slice, entity, allowLostEnemy) {
@@ -399,6 +437,8 @@ export function captureCampaignSnapshot(input) {
     };
   }
 
+  const authoredStage = findStage(slice.stage.level);
+
   return {
     version: SNAPSHOT_VERSION,
     screen: state.screen,
@@ -408,6 +448,9 @@ export function captureCampaignSnapshot(input) {
       score: cleanNumber(state.stats.score),
       tanksDestroyed: state.stats.tanksDestroyed,
       timeSeconds: cleanNumber(state.stats.timeSeconds),
+      stageScore: cleanNumber(state.stats.stageScore),
+      stars: state.stats.stars,
+      bonuses: { ...state.stats.bonuses },
     },
     bonusBanner: raw.bonusBanner === null
       ? null
@@ -420,6 +463,16 @@ export function captureCampaignSnapshot(input) {
       outcome: slice.outcome,
       score: cleanNumber(slice.score),
       lives: slice.lives,
+      entry: {
+        score: cleanNumber(slice.entry.score),
+        abilityCharges: { ...slice.entry.abilityCharges },
+      },
+      chain: {
+        multiplier: slice.chain.multiplier,
+        lastKillAt: slice.chain.lastKillAt,
+      },
+      livesLost: slice.livesLost,
+      clearTime: slice.clearTime,
       playerSpeed: cleanNumber(slice.playerSpeed),
       shotSpeed: cleanNumber(slice.shotSpeed),
       shotDamage: cleanNumber(slice.shotDamage),
@@ -438,6 +491,7 @@ export function captureCampaignSnapshot(input) {
       stage: {
         level: slice.stage.level,
         table: slice.stage.table,
+        revision: authoredStage === null ? undefined : stageContentRevision(authoredStage),
         wallChanges: captureWallChanges(slice.stage),
       },
       player: {
@@ -688,17 +742,22 @@ export function captureCampaignSnapshot(input) {
   };
 }
 
-function restoreStage(stageData, expectedLevel) {
+function restoreStage(stageData, expectedLevel, authored) {
   assertPlainObject(stageData, "slice.stage");
   if (stageData.level !== expectedLevel) {
     fail("invalid-stage", "slice.stage.level does not match snapshot.level");
   }
-  const authored = findStage(expectedLevel);
-  if (!authored) {
-    fail("invalid-stage", `unknown stage level: ${expectedLevel}`);
+  if (typeof stageData.table !== "string") {
+    fail("invalid-stage", "slice.stage.table must be a string");
   }
   if (stageData.table !== authored.table) {
-    fail("invalid-stage", `stage table ${stageData.table} does not match level ${expectedLevel}`);
+    return { stale: "table" };
+  }
+  if (stageData.revision !== undefined) {
+    const revision = assertNonNegativeInt(stageData.revision, "slice.stage.revision");
+    if (revision !== stageContentRevision(authored)) {
+      return { stale: "revision" };
+    }
   }
   assertPlainObject(stageData.wallChanges, "slice.stage.wallChanges");
 
@@ -709,7 +768,7 @@ function restoreStage(stageData, expectedLevel) {
     }
     const wall = rebuilt.walls.get(key);
     if (!wall) {
-      fail("invalid-wall-key", `wall cell ${key} does not exist in level ${expectedLevel}`);
+      return { stale: "wall-key" };
     }
     const change = stageData.wallChanges[key];
     assertPlainObject(change, `slice.stage.wallChanges[${key}]`);
@@ -717,37 +776,27 @@ function restoreStage(stageData, expectedLevel) {
     const health = assertFinite(change.health, `slice.stage.wallChanges[${key}].health`);
     const missileHits = assertNonNegativeInt(change.missileHits, `slice.stage.wallChanges[${key}].missileHits`);
     const rules = TILE_RULES[wall.element];
-    if (wall.element === "eagle" && !alive) {
-      fail("invalid-wall-state", "eagle cannot be destroyed in a live checkpoint");
-    }
-    if (wall.element === "water" && (!alive || missileHits !== 0)) {
-      fail("invalid-wall-state", `water cell ${key} cannot be destroyed or hit`);
-    }
-    if (!rules.destructible && health !== rules.health) {
-      fail("invalid-wall-state", `indestructible cell ${key} health must equal ${rules.health}`);
-    }
-    if (alive && (health <= 0 || health > rules.health)) {
-      fail("invalid-wall-state", `alive cell ${key} has invalid health ${health}`);
-    }
-    if (!alive && health > rules.health) {
-      fail("invalid-wall-state", `destroyed cell ${key} has invalid health ${health}`);
-    }
-    if (wall.element === "steel" && missileHits > 1) {
-      fail("invalid-wall-state", `steel cell ${key} has invalid missileHits ${missileHits}`);
-    }
-    if (wall.element !== "steel" && missileHits !== 0) {
-      fail("invalid-wall-state", `non-steel cell ${key} cannot have missileHits ${missileHits}`);
+    if (
+      (wall.element === "eagle" && !alive)
+      || (wall.element === "water" && (!alive || missileHits !== 0))
+      || (!rules.destructible && health !== rules.health)
+      || (alive && (health <= 0 || health > rules.health))
+      || (!alive && health > rules.health)
+      || (wall.element === "steel" && missileHits > 1)
+      || (wall.element !== "steel" && missileHits !== 0)
+    ) {
+      return { stale: "wall-state" };
     }
     wall.alive = alive;
     wall.health = health;
     wall.missileHits = missileHits;
   }
-  return rebuilt;
+  return { stage: rebuilt };
 }
 
 function restoreAbilityCharges(raw) {
   if (raw === undefined) {
-    return { missileStrike: 0, airSupport: 0 };
+    return { ...SNAPSHOT_V1_DEFAULTS.abilityCharges };
   }
   assertPlainObject(raw, "slice.abilityCharges");
   const result = {};
@@ -852,37 +901,43 @@ function restoreWave(raw, screen, player, expectedLevel) {
   }
 
   let encounter = null;
+  let stale = null;
   if (raw.encounter !== null && raw.encounter !== undefined) {
     assertPlainObject(raw.encounter, "slice.wave.encounter");
-    const level = assertPositiveInt(raw.encounter.level, "slice.wave.encounter.level");
+    const encounterLevel = assertPositiveInt(raw.encounter.level, "slice.wave.encounter.level");
     const revision = assertPositiveInt(raw.encounter.revision, "slice.wave.encounter.revision");
-    encounter = ENCOUNTERS.find((entry) => entry.level === level) ?? null;
-    if (encounter === null || encounter.revision !== revision) {
-      fail("invalid-wave", `slice.wave.encounter ${level}@${revision} is not an authored roster`);
+    encounter = ENCOUNTERS.find((entry) => entry.level === encounterLevel) ?? null;
+    if (encounterLevel !== expectedLevel) {
+      fail("invalid-wave", `slice.wave.encounter level ${encounterLevel} does not belong to stage ${expectedLevel}`);
     }
-    if (level !== expectedLevel) {
-      fail("invalid-wave", `slice.wave.encounter level ${level} does not belong to stage ${expectedLevel}`);
+    if (encounter === null || encounter.revision !== revision) {
+      stale = "encounter";
     }
   }
   const remaining = assertNonNegativeInt(raw.remaining, "slice.wave.remaining");
   if (encounter !== null && remaining > encounter.roster.length) {
-    fail("invalid-wave", `slice.wave.remaining ${remaining} exceeds the encounter roster`);
+    stale = "roster";
+  }
+  if (stale !== null) {
+    return { stale };
   }
 
   return {
-    remaining,
-    active: assertNonNegativeInt(raw.active, "slice.wave.active"),
-    timer: assertFinite(raw.timer, "slice.wave.timer"),
-    maxActive: assertPositiveInt(raw.maxActive, "slice.wave.maxActive"),
-    interval: assertPositive(raw.interval, "slice.wave.interval"),
-    clearRadius: assertNonNegative(raw.clearRadius, "slice.wave.clearRadius"),
-    respawnDelay: assertPositive(raw.respawnDelay, "slice.wave.respawnDelay"),
-    completeDelay: assertPositive(raw.completeDelay, "slice.wave.completeDelay"),
-    spawns,
-    playerSpawn,
-    respawnTimer,
-    completeTimer,
-    encounter,
+    wave: {
+      remaining,
+      active: assertNonNegativeInt(raw.active, "slice.wave.active"),
+      timer: assertFinite(raw.timer, "slice.wave.timer"),
+      maxActive: assertPositiveInt(raw.maxActive, "slice.wave.maxActive"),
+      interval: assertPositive(raw.interval, "slice.wave.interval"),
+      clearRadius: assertNonNegative(raw.clearRadius, "slice.wave.clearRadius"),
+      respawnDelay: assertPositive(raw.respawnDelay, "slice.wave.respawnDelay"),
+      completeDelay: assertPositive(raw.completeDelay, "slice.wave.completeDelay"),
+      spawns,
+      playerSpawn,
+      respawnTimer,
+      completeTimer,
+      encounter,
+    },
   };
 }
 
@@ -1650,8 +1705,61 @@ function restoreCounters(raw) {
   return counters;
 }
 
-export function hydrateCampaignSnapshot(snapshot) {
+function restoreStageStats(raw) {
+  const bonuses = raw.bonuses === undefined ? {} : raw.bonuses;
+  assertPlainObject(bonuses, "snapshot.stats.bonuses");
+  const flag = (key) => (bonuses[key] === undefined
+    ? false
+    : assertBoolean(bonuses[key], `snapshot.stats.bonuses.${key}`));
+  return {
+    stageScore: raw.stageScore === undefined
+      ? SNAPSHOT_V1_DEFAULTS.stageScore
+      : assertNonNegativeInt(raw.stageScore, "snapshot.stats.stageScore"),
+    stars: raw.stars === undefined
+      ? SNAPSHOT_V1_DEFAULTS.stars
+      : assertNonNegativeInt(raw.stars, "snapshot.stats.stars"),
+    bonuses: { noDeath: flag("noDeath"), underPar: flag("underPar"), fortress: flag("fortress") },
+  };
+}
+
+function restoreChain(raw) {
+  if (raw === undefined) return createChain();
+  assertPlainObject(raw, "slice.chain");
+  return {
+    multiplier: Math.min(assertPositiveInt(raw.multiplier, "slice.chain.multiplier"), STAKES.chainMax),
+    lastKillAt: raw.lastKillAt === null ? null : assertNonNegative(raw.lastKillAt, "slice.chain.lastKillAt"),
+  };
+}
+
+function restoreEntry(raw, score, abilityCharges) {
+  if (raw === undefined) return { score, abilityCharges: { ...abilityCharges } };
+  assertPlainObject(raw, "slice.entry");
+  return {
+    score: assertNonNegativeInt(raw.score, "slice.entry.score"),
+    abilityCharges: restoreAbilityCharges(raw.abilityCharges),
+  };
+}
+
+function stageStartHydration({ level, stats, score, lives, rngState, stage }) {
+  const slice = createSlice({
+    stage,
+    wave: { score, lives, encounter: level },
+    enemySeed: rngState,
+  });
+  return {
+    screen: SCREENS.playing,
+    level,
+    maxEnemies: slice.wave.remaining,
+    bonusBanner: null,
+    stats,
+    slice,
+    stageStart: true,
+  };
+}
+
+export function hydrateCampaignSnapshot(snapshot, options = {}) {
   assertPlainObject(snapshot, "snapshot");
+  const stages = options.stages ?? STAGES;
   if (snapshot.version !== SNAPSHOT_VERSION) {
     fail("unsupported-version", `unsupported snapshot version: ${snapshot.version}`);
   }
@@ -1659,10 +1767,10 @@ export function hydrateCampaignSnapshot(snapshot) {
     fail("invalid-checkpoint", `unsupported checkpoint screen: ${snapshot.screen}`);
   }
   const level = assertPositiveInt(snapshot.level, "snapshot.level", "invalid-stage");
-  if (level > STAGES.length) {
+  if (level > stages.length) {
     fail("invalid-stage", `unknown stage level: ${level}`);
   }
-  if (snapshot.screen === SCREENS.levelComplete && level >= STAGES.length) {
+  if (snapshot.screen === SCREENS.levelComplete && level >= stages.length) {
     fail("invalid-checkpoint", "final stage level-complete checkpoint is not supported");
   }
   const maxEnemies = assertNonNegativeInt(snapshot.maxEnemies, "snapshot.maxEnemies");
@@ -1672,6 +1780,7 @@ export function hydrateCampaignSnapshot(snapshot) {
     score: assertNonNegativeInt(snapshot.stats.score, "snapshot.stats.score"),
     tanksDestroyed: assertNonNegativeInt(snapshot.stats.tanksDestroyed, "snapshot.stats.tanksDestroyed"),
     timeSeconds: assertNonNegative(snapshot.stats.timeSeconds, "snapshot.stats.timeSeconds"),
+    ...restoreStageStats(snapshot.stats),
   };
 
   let bonusBanner = null;
@@ -1695,7 +1804,7 @@ export function hydrateCampaignSnapshot(snapshot) {
 
   const time = assertNonNegative(s.time, "slice.time");
   const score = assertNonNegativeInt(s.score, "slice.score");
-  const lives = assertPositiveInt(s.lives, "slice.lives");
+  const lives = Math.min(assertPositiveInt(s.lives, "slice.lives"), STAKES.maxLives);
   const playerSpeed = assertPositive(s.playerSpeed, "slice.playerSpeed");
   const shotSpeed = assertPositive(s.shotSpeed, "slice.shotSpeed");
   const shotDamage = assertPositive(s.shotDamage, "slice.shotDamage");
@@ -1715,17 +1824,29 @@ export function hydrateCampaignSnapshot(snapshot) {
     fail("invalid-rng", "slice.rng must be mulberry32 with a uint32 state");
   }
   const enemyRng = createSeededRng(s.rng.state);
+  const authored = findStage(level, stages);
+  if (authored === null) {
+    fail("invalid-stage", `unknown stage level: ${level}`);
+  }
 
-  const stage = restoreStage(s.stage, level);
+  const stageResult = restoreStage(s.stage, level, authored);
+  if (stageResult.stale !== undefined) {
+    return stageStartHydration({ level, stats, score, lives, rngState: s.rng.state, stage: authored });
+  }
+  const stage = stageResult.stage;
   const abilityCharges = restoreAbilityCharges(s.abilityCharges);
   const heavyShell = s.heavyShell === undefined
-    ? 0
+    ? SNAPSHOT_V1_DEFAULTS.heavyShell
     : assertNonNegativeInt(s.heavyShell, "slice.heavyShell");
   const eagleWard = s.eagleWard === undefined
-    ? false
+    ? SNAPSHOT_V1_DEFAULTS.eagleWard
     : assertBoolean(s.eagleWard, "slice.eagleWard");
   const player = restorePlayer(s.player);
-  const wave = restoreWave(s.wave, snapshot.screen, player, level);
+  const waveResult = restoreWave(s.wave, snapshot.screen, player, level);
+  if (waveResult.stale !== undefined) {
+    return stageStartHydration({ level, stats, score, lives, rngState: s.rng.state, stage: authored });
+  }
+  const wave = waveResult.wave;
   const tanks = restoreTanks(s.tanks);
   const { enemies, enemyById, waveCount } = restoreEnemies(s.enemies, player);
   if (wave.active !== waveCount) {
@@ -1775,6 +1896,14 @@ export function hydrateCampaignSnapshot(snapshot) {
     score,
     lives,
     wave,
+    entry: restoreEntry(s.entry, score, abilityCharges),
+    chain: restoreChain(s.chain),
+    livesLost: s.livesLost === undefined
+      ? SNAPSHOT_V1_DEFAULTS.livesLost
+      : assertNonNegativeInt(s.livesLost, "slice.livesLost"),
+    clearTime: s.clearTime === undefined || s.clearTime === null
+      ? SNAPSHOT_V1_DEFAULTS.clearTime
+      : assertNonNegative(s.clearTime, "slice.clearTime"),
   };
 
   return {
@@ -1784,5 +1913,6 @@ export function hydrateCampaignSnapshot(snapshot) {
     bonusBanner,
     stats,
     slice,
+    stageStart: false,
   };
 }
