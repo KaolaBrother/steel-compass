@@ -44,6 +44,7 @@ import { applyDestructionCamera, createDestructionFx } from "./destruction-fx.mj
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
+import { createStageFlow } from "./stage-flow.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
 import { createBattleScars } from "./battle-scars.mjs";
 
@@ -403,6 +404,16 @@ async function main() {
     quality.reset();
   }
   bindTheme(STAGE_THEMES.menu);
+  const stageFlow = createStageFlow({
+    campaign,
+    records,
+    view: screens.stage,
+    emit: handleScreenAction,
+    setSaturation: (value) => engine.set_saturation(value),
+    themeSaturation: () => theme.grade.saturation,
+    panelHeld: () => destructionFx.holdsGameOver(),
+  });
+  window.__vrpaiStageFlow = stageFlow;
   const cameraFeedback = createCameraFeedback();
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
   const eagleHq = createEagleHq(app.scene);
@@ -689,6 +700,7 @@ async function main() {
     if (nextTheme !== theme) bindTheme(nextTheme);
     feel.bind(nextTheme);
     screens.hud.bind();
+    stageFlow.bind(boundSlice);
     if (boundSlice === null) {
       stage = null;
       tileWater.clear();
@@ -1052,18 +1064,22 @@ async function main() {
   bindKeyboard(gameKeyboard, window, isPlaying);
   bindPad(gameKeyboard, document.getElementById("pad"), document.getElementById("fire"), document.getElementById("special"));
   const gamepad = bindGamepad(input, {
-    active: isPlaying,
-    navigate: (direction) => screens.navigate(direction),
-    confirm: () => screens.confirm(),
+    active: () => isPlaying() && !stageFlow.busy(),
+    navigate: (direction) => {
+      if (!stageFlow.busy()) screens.navigate(direction);
+    },
+    confirm: () => {
+      if (!stageFlow.busy()) screens.confirm();
+    },
   });
   const unlockAudio = () => {
     audio.unlock();
     bgm.unlock();
   };
-  window.addEventListener("pointerdown", unlockAudio, { passive: true });
-  window.addEventListener("touchstart", unlockAudio, { passive: true });
-  window.addEventListener("keydown", unlockAudio);
-  window.addEventListener("click", unlockAudio);
+  window.addEventListener("pointerdown", unlockAudio, { passive: true, capture: true });
+  window.addEventListener("touchstart", unlockAudio, { passive: true, capture: true });
+  window.addEventListener("keydown", unlockAudio, true);
+  window.addEventListener("click", unlockAudio, true);
   const setBackgrounded = (hidden) => {
     audio.setBackgrounded(hidden);
     bgm.setBackgrounded(hidden);
@@ -1231,7 +1247,7 @@ async function main() {
     gamepad.poll();
     let dirty = false;
     let frameEvents = [];
-    if (dt > 0 && isPlaying() && boundSlice) {
+    if (dt > 0 && isPlaying() && boundSlice && !stageFlow.holding()) {
       const slice = boundSlice;
       let events;
       const fromX = slice.player?.x ?? 0;
@@ -1333,6 +1349,7 @@ async function main() {
     if (dt > 0) lightPool.update(dt);
     continueFlow.update();
     reflect();
+    stageFlow.update(dt);
     screens.hud.update(dt, frameEvents);
     if (sliceRebound) {
       sliceRebound = false;

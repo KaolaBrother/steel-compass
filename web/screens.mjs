@@ -8,6 +8,7 @@ import {
 } from "/slice/screens.mjs";
 import { createHud } from "./hud.mjs";
 import { iconSvg } from "./icons.mjs";
+import { createControlHints, createIntroCard, createTallyView } from "./stage-panels.mjs";
 
 export const TOGGLE_SOUND_ACTION = "toggle-sound";
 
@@ -115,14 +116,6 @@ export function createScreens(root, options = {}) {
   pauseButton.innerHTML = iconSvg("pause");
   pauseButton.setAttribute("aria-label", LABELS.pause);
   const muteButton = makeControl(band.actions, "hud-mute", "", { type: TOGGLE_SOUND_ACTION }, "button-icon");
-  let muted = null;
-  function setMuted(next) {
-    if (next === muted) return;
-    muted = next;
-    muteButton.innerHTML = iconSvg(next ? "sound-off" : "sound-on");
-    muteButton.setAttribute("aria-label", next ? LABELS.soundMuted : LABELS.sound);
-  }
-  setMuted(false);
   makeField(hud, "hud-bonus", "p", "hud-bonus");
   makeField(hud, "hud-warning", "p", "hud-warning");
 
@@ -131,17 +124,37 @@ export function createScreens(root, options = {}) {
   pauseCard.className = "modal";
   pause.append(pauseCard);
   makeField(pauseCard, "pause-title", "h2", "modal-title");
-  makeControl(pauseCard, "pause-resume", LABELS.resume, { type: ACTIONS.resume }, "button-primary");
-  makeControl(pauseCard, "pause-menu", LABELS.menu, { type: ACTIONS.menu });
+  makeControl(pauseCard, "pause-resume", LABELS.continue, { type: ACTIONS.resume }, "button-primary");
+  makeControl(pauseCard, "pause-restart", LABELS.restart, { type: ACTIONS.restart });
+  makeControl(pauseCard, "pause-map", LABELS.map, { type: ACTIONS.levelSelect });
+  const pauseSound = makeControl(pauseCard, "pause-sound", "", { type: TOGGLE_SOUND_ACTION }, "button-sound");
+  const hints = createControlHints(pauseCard, { labels: LABELS });
+  let muted = null;
+  function setMuted(next) {
+    if (next === muted) return;
+    muted = next;
+    const name = next ? "sound-off" : "sound-on";
+    const label = next ? LABELS.soundMuted : LABELS.sound;
+    muteButton.innerHTML = iconSvg(name);
+    muteButton.setAttribute("aria-label", label);
+    pauseSound.innerHTML = `${iconSvg(name, 20)}<span>${label}</span>`;
+    pauseSound.setAttribute("aria-pressed", String(next));
+  }
+  setMuted(false);
 
   const gameOver = makePanel("gameOver", "panel-game-over");
   const gameOverCard = document.createElement("div");
   gameOverCard.className = "modal";
   gameOver.append(gameOverCard);
   makeField(gameOverCard, "gameover-title", "h2", "modal-title");
+  const cause = document.createElement("span");
+  cause.className = "gameover-cause";
+  cause.setAttribute("aria-hidden", "true");
+  gameOverCard.append(cause);
   makeField(gameOverCard, "gameover-message", "p", "modal-message");
-  makeField(gameOverCard, "gameover-final-score", "p", "score-line");
+  makeField(gameOverCard, "gameover-stage-score", "p", "score-line");
   makeControl(gameOverCard, "gameover-retry", LABELS.retry, { type: ACTIONS.retry }, "button-primary");
+  makeControl(gameOverCard, "gameover-map", LABELS.map, { type: ACTIONS.levelSelect });
   makeControl(gameOverCard, "gameover-menu", LABELS.menu, { type: ACTIONS.menu });
 
   const levelComplete = makePanel("levelComplete", "panel-level-complete");
@@ -149,17 +162,55 @@ export function createScreens(root, options = {}) {
   complete.className = "complete";
   levelComplete.append(complete);
   makeField(complete, "complete-title", "h2", "complete-title");
-  const completeStats = document.createElement("div");
-  completeStats.className = "stats";
-  complete.append(completeStats);
-  makeField(completeStats, "complete-score", "div");
-  makeField(completeStats, "complete-tanks", "div");
-  makeField(completeStats, "complete-time", "div");
-  const divider = document.createElement("div");
-  divider.className = "divider";
-  complete.append(divider);
-  makeControl(complete, "complete-continue", LABELS.continue, { type: ACTIONS.continue }, "button-primary");
-  makeControl(complete, "complete-menu", LABELS.menu, { type: ACTIONS.menu });
+  const tallyView = createTallyView(complete, { labels: LABELS });
+  const timeRow = document.createElement("div");
+  timeRow.className = "tally-time";
+  complete.append(timeRow);
+  makeField(timeRow, "complete-time", "span");
+  const timeBadge = document.createElement("span");
+  timeBadge.className = "tally-badge";
+  timeBadge.textContent = LABELS.newBest;
+  timeBadge.hidden = true;
+  timeRow.append(timeBadge);
+  const completeActions = document.createElement("div");
+  completeActions.className = "complete-actions";
+  complete.append(completeActions);
+  const resultControls = [
+    makeControl(completeActions, "complete-continue", LABELS.nextStage, { type: ACTIONS.continue }, "button-primary"),
+    makeControl(completeActions, "complete-retry", LABELS.replay, { type: ACTIONS.restart }),
+    makeControl(completeActions, "complete-map", LABELS.map, { type: ACTIONS.levelSelect }),
+  ];
+  let tallyModel = null;
+  let tallyReady = false;
+  function setTallyReady(ready) {
+    tallyReady = ready;
+    completeActions.dataset.ready = String(ready);
+    for (const control of resultControls) control.disabled = !ready;
+  }
+  setTallyReady(false);
+  const introCard = createIntroCard(root, { labels: LABELS });
+  const stage = {
+    showIntro: introCard.show,
+    hideIntro: introCard.hide,
+    setDevice: hints.setDevice,
+    showTally(model) {
+      tallyModel = model;
+      timeBadge.hidden = true;
+      setTallyReady(false);
+      tallyView.show(model);
+    },
+    paintTally(frame) {
+      tallyView.paint(frame);
+      timeBadge.hidden = !(frame.done && tallyModel.newBestTime);
+      if (frame.done && !tallyReady) {
+        setTallyReady(true);
+        resultControls[0].focus({ preventScroll: true });
+      }
+    },
+    resetTally() {
+      setTallyReady(false);
+    },
+  };
 
   const failure = makePanel("failure", "panel-failure");
   const failureCard = document.createElement("div");
@@ -206,6 +257,10 @@ export function createScreens(root, options = {}) {
       if (panel.hidden !== !view.panels[key]) panel.hidden = !view.panels[key];
     }
     band.render(view.hud);
+    if (cause.dataset.cause !== view.gameOverCause) {
+      cause.dataset.cause = view.gameOverCause;
+      cause.innerHTML = iconSvg(view.gameOverCause, 56);
+    }
     for (const [id, text] of Object.entries(view.fields)) {
       const element = fields.get(id);
       if (!element || id === "hud-pause") {
@@ -367,6 +422,7 @@ export function createScreens(root, options = {}) {
     setUnlockedThrough,
     setMuted,
     hud: band,
+    stage,
     snapshot,
     press,
     navigate,

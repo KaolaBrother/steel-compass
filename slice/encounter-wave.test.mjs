@@ -498,7 +498,7 @@ test("an unknown encounter level or stale revision is refused at attach", () => 
   );
   assert.throws(
     () => createSlice({ stage: STAGES[0], wave: { encounter: { level: 1, revision: 99 } } }),
-    /revision 99 does not match authored 1/,
+    /revision 99 does not match authored 2/,
   );
   assert.throws(
     () => createSlice({ stage: STAGES[0], wave: { encounter: 1, remaining: 7 } }),

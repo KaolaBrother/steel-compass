@@ -95,8 +95,8 @@ test("blocked points report enemy-spawn-blocked on each 3.0 s retry and spawn on
 
 test("the variant draw protocol is deterministic for a seed", () => {
   const wave = { total: 8, maxActive: 8, raidCap: 0 };
-  const a = createSlice({ stage: LEVEL1, wave, enemySeed: 11, player: { invincible: 1e9 } });
-  const b = createSlice({ stage: LEVEL1, wave, enemySeed: 11, player: { invincible: 1e9 } });
+  const a = createSlice({ stage: LEVEL1, wave, enemySeed: 11, player: { invincible: 1e9, x: -12, y: -6 } });
+  const b = createSlice({ stage: LEVEL1, wave, enemySeed: 11, player: { invincible: 1e9, x: -12, y: -6 } });
   const seqA = eventsOfType(run(a, 30), "enemy-spawned").map((e) => `${e.variant}@${e.x},${e.y}`);
   const seqB = eventsOfType(run(b, 30), "enemy-spawned").map((e) => `${e.variant}@${e.x},${e.y}`);
   assert.deepEqual(seqA, seqB);
@@ -128,7 +128,7 @@ test("player destruction costs a life and respawns at the marker after 2.0 s", (
   slice.player.invincible = 0;
   slice.player.health = 1;
   const events = run(slice, 0.3, {
-    fireShot: { x: -4, y: 11.2, direction: "down", faction: "enemy", speed: 15, damage: 1 },
+    fireShot: { x: -12, y: 11.2, direction: "down", faction: "enemy", speed: 15, damage: 1 },
   });
   const destroyed = eventsOfType(events, "player-destroyed");
   assert.equal(destroyed.length, 1);
@@ -140,7 +140,7 @@ test("player destruction costs a life and respawns at the marker after 2.0 s", (
   const after = run(slice, 0.6);
   const respawn = eventsOfType(after, "player-respawned");
   assert.equal(respawn.length, 1);
-  assert.equal(respawn[0].x, -4);
+  assert.equal(respawn[0].x, -12);
   assert.equal(respawn[0].y, 12);
   assert.equal(respawn[0].lives, 2);
   assert.equal(respawn[0].invincible, PLAYER_TANK.spawnInvincible);
@@ -156,7 +156,7 @@ test("the last life ends the wave in game-over with no respawn", () => {
   slice.player.invincible = 0;
   slice.player.health = 1;
   const events = run(slice, 0.3, {
-    fireShot: { x: -4, y: 11.2, direction: "down", faction: "enemy", speed: 15, damage: 1 },
+    fireShot: { x: -12, y: 11.2, direction: "down", faction: "enemy", speed: 15, damage: 1 },
   });
   const destroyed = eventsOfType(events, "player-destroyed")[0];
   assert.equal(destroyed.lives, 0);

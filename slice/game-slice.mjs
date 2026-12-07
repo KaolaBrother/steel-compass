@@ -12,6 +12,8 @@ import {
   STAKES,
   advanceChain,
   chainExpired,
+  createTally,
+  recordKill,
   createChain,
   enemyScore,
   gainLife,
@@ -349,6 +351,7 @@ function attachWave(slice, options, stage) {
   slice.lives = wave.lives ?? STAKES.startLives;
   slice.entry = { score: slice.score, abilityCharges: { ...slice.abilityCharges } };
   slice.chain = createChain();
+  slice.tally = createTally();
   slice.livesLost = 0;
   slice.clearTime = null;
   slice.wave = {
@@ -1339,7 +1342,9 @@ function reapEnemies(slice, events, at) {
     if (slice.wave) {
       if (enemy.fromWave && slice.wave.active > 0) slice.wave.active -= 1;
       if (advanceChain(slice.chain, at())) pushChain(slice, events, at, "kill");
-      slice.score += enemyScore(enemy.variant, enemy.encounter) * slice.chain.multiplier;
+      const value = enemyScore(enemy.variant, enemy.encounter);
+      slice.score += value * slice.chain.multiplier;
+      recordKill(slice.tally, enemy.encounter ?? enemy.variant, value, slice.chain.multiplier);
     }
     slice.effects.push({
       id: `${enemy.id}-explosion`,
