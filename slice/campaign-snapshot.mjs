@@ -25,7 +25,7 @@ import { STAKES, createChain, createTally } from "./stakes.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
 import { GRID, STAGES, TILE_RULES } from "./stage-layouts.mjs";
 import { setWallKind } from "./fortify.mjs";
-import { ENEMY_INTENTS, INTENT_FALLBACK, defaultRaidCap } from "./enemy-intent.mjs";
+import { ENEMY_INTENTS, INTENT_FALLBACK, defaultRaidCap, huntGoalCurrent } from "./enemy-intent.mjs";
 
 export const SNAPSHOT_VERSION = 1;
 
@@ -480,6 +480,9 @@ export function captureCampaignSnapshot(input) {
       eagleThreatAt: slice.eagleThreatAt === null || slice.eagleThreatAt === undefined
         ? null
         : cleanNumber(slice.eagleThreatAt),
+      ...(huntGoalCurrent(slice)
+        ? { huntGoal: { column: slice.huntGoal.column, row: slice.huntGoal.row, builtAt: cleanNumber(slice.huntGoal.builtAt) } }
+        : {}),
       score: cleanNumber(slice.score),
       lives: slice.lives,
       entry: {
@@ -783,6 +786,16 @@ export function captureCampaignSnapshot(input) {
       counters,
     },
   };
+}
+
+function restoreHuntGoal(raw) {
+  assertPlainObject(raw, "slice.huntGoal");
+  const column = assertNonNegativeInt(raw.column, "slice.huntGoal.column");
+  const row = assertNonNegativeInt(raw.row, "slice.huntGoal.row");
+  if (column >= GRID.columns || row >= GRID.rows) {
+    fail("invalid-stage", `slice.huntGoal is off the board: ${column},${row}`);
+  }
+  return { column, row, builtAt: assertNonNegative(raw.builtAt, "slice.huntGoal.builtAt") };
 }
 
 function restoreStage(stageData, expectedLevel, authored, fortify) {
@@ -2009,6 +2022,7 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
   const eagleThreatAt = s.eagleThreatAt === undefined || s.eagleThreatAt === null
     ? null
     : assertNonNegative(s.eagleThreatAt, "slice.eagleThreatAt");
+  const huntGoal = s.huntGoal === undefined ? null : restoreHuntGoal(s.huntGoal);
   const player = restorePlayer(s.player);
   const waveResult = restoreWave(s.wave, snapshot.screen, player, level);
   if (waveResult.stale !== undefined) {
@@ -2051,6 +2065,9 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
     eagleWard,
     fortify: fortify === null ? null : { timer: fortify.timer, cells: fortify.cells },
     eagleThreatAt,
+    ...(huntGoal === null
+      ? {}
+      : { huntGoal: { ...huntGoal, wallsRemoved: counters.wallsRemoved, wallRevision: stage.wallRevision ?? 0 } }),
     missileStrike,
     missileWarning,
     bomberPasses,

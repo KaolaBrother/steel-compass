@@ -65,6 +65,13 @@ export function enemyIdRank(enemy) {
   return match === null ? Number.MAX_SAFE_INTEGER : Number(match[1]);
 }
 
+export function huntGoalCurrent(slice) {
+  const goal = slice.huntGoal;
+  return Boolean(goal)
+    && goal.wallsRemoved === (slice.counters?.wallsRemoved ?? 0)
+    && goal.wallRevision === (slice.stage?.wallRevision ?? 0);
+}
+
 export function createEnemyIntent() {
   const states = new WeakMap();
 
@@ -160,16 +167,18 @@ export function createEnemyIntent() {
     }
     const player = slice.player;
     if (!player || player.active === false) return null;
-    const goal = cellOf(player.x, player.y);
-    const wallsRemoved = slice.counters?.wallsRemoved ?? 0;
+    if (!huntGoalCurrent(slice) || slice.time - slice.huntGoal.builtAt >= refreshInterval) {
+      slice.huntGoal = {
+        ...cellOf(player.x, player.y),
+        builtAt: slice.time,
+        wallsRemoved: slice.counters?.wallsRemoved ?? 0,
+        wallRevision: slice.stage.wallRevision ?? 0,
+      };
+    }
     const cached = state.fields.get("player");
-    if (
-      cached === undefined
-      || cached.builtWallsRemoved !== wallsRemoved
-      || cached.builtWallRevision !== (slice.stage.wallRevision ?? 0)
-      || slice.time - cached.builtAt >= refreshInterval
-    ) {
-      state.fields.set("player", buildField(slice, goal, "player"));
+    if (cached === undefined || cached.record !== slice.huntGoal) {
+      const { column, row } = slice.huntGoal;
+      state.fields.set("player", { ...buildField(slice, { column, row }, "player"), record: slice.huntGoal });
     }
     return state.fields.get("player");
   }

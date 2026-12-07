@@ -171,3 +171,13 @@ test("a save whose stage content is unchanged resumes exactly as before", () => 
   assert.equal(restored.slice.score, campaign.slice.score);
   assert.equal(restored.slice.time, campaign.slice.time);
 });
+
+test("saves from the old stages 9 and 10 land at stage start with their recorded score and lives", () => {
+  for (const [name, level] of [["v1-stage9-moonlit-harbour", 9], ["v1-stage10-last-siege", 10]]) {
+    const snapshot = loadFixture(name);
+    assert.equal(snapshot.screen, SCREENS.playing);
+    assert.ok(snapshot.slice.enemies.length > 0, `${name} is a mid-fight save`);
+    assert.notEqual(snapshot.slice.stage.revision, stageContentRevision(STAGES[level - 1]));
+    stageStartAsserts(hydrateCampaignSnapshot(snapshot), level, snapshot.slice.score, snapshot.slice.lives, `stage-${level} content revision`);
+  }
+});
