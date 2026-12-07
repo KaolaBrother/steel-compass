@@ -28,6 +28,7 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { createTileWater } from "./tile-water.mjs";
 import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
@@ -453,6 +454,7 @@ async function main() {
   bindTheme(STAGE_THEMES.menu);
   const cameraFeedback = createCameraFeedback();
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
+  const tileWater = createTileWater(app.scene);
 
   const log = [];
   function note(type, detail) {
@@ -851,6 +853,7 @@ async function main() {
     if (nextTheme !== theme) bindTheme(nextTheme);
     if (boundSlice === null) {
       stage = null;
+      tileWater.clear();
       if (player && playerVisible) {
         setSubtreeVisible(player.root, false);
         playerVisible = false;
@@ -862,6 +865,7 @@ async function main() {
     } else {
       stage = STAGES[campaign.level - 1];
       stageScene = buildStageScene(stage, GRID, app);
+      tileWater.bind(stageScene.plan, theme);
     }
     if (boundSlice.stage) {
       for (const wall of boundSlice.stage.walls.values()) {
@@ -1461,6 +1465,7 @@ async function main() {
       if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
+    if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
       lighting = applyStageTheme(engine, theme, quality.preset);
       lightPool.setQuality(quality.preset);
@@ -1495,6 +1500,7 @@ async function main() {
   };
   window.__vrpaiCameraFeedback = cameraFeedback;
   window.__vrpaiPickupFx = pickupFx;
+  window.__vrpaiTileWater = tileWater;
 
   Object.assign(report, {
     state: "ready",
@@ -1517,6 +1523,7 @@ async function main() {
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
+    tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },
     sceneStats: { enumerable: true, get: () => sceneMeshStats(app.scene) },
     effects: { enumerable: true, get: effectCounts },

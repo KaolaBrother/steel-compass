@@ -172,30 +172,6 @@ function groundTexture(palette) {
   return texture;
 }
 
-function waterTexture(color) {
-  return canvasTexture(`water:${colorHex(color)}`, (g, width, height) => {
-    g.fillStyle = colorHex(color);
-    g.fillRect(0, 0, width, height);
-    const band = height / 8;
-    for (let row = 0; row < 8; row += 1) {
-      const offset = row % 2 === 0 ? 0 : width / 8;
-      g.fillStyle = "rgba(0,0,60,0.22)";
-      g.fillRect(0, row * band, width, 2);
-      g.fillStyle = "rgba(190,220,255,0.5)";
-      for (let column = 0; column < 4; column += 1) {
-        const x = column * (width / 4) + offset + 8;
-        g.fillRect(x % width, row * band + band / 2 - 1, 14, 3);
-      }
-    }
-    for (let index = 0; index < 60; index += 1) {
-      const x = (index * 61 + 23) % width;
-      const y = (index * 83 + 11) % height;
-      g.fillStyle = "rgba(200,230,255,0.28)";
-      g.fillRect(x, y, 3, 1);
-    }
-  });
-}
-
 function material(name, create) {
   if (materials.has(name)) return materials.get(name);
   const created = create();
@@ -222,56 +198,6 @@ function steelMaterial(color) {
   }));
 }
 
-function waterMaterial(color) {
-  return material(`water:${colorHex(color)}`, () => new MeshStandardMaterial({
-    color: 0xffffff,
-    map: waterTexture(color),
-    transparent: true,
-    opacity: SCENERY.waterOpacity,
-    metalness: SCENERY.waterMetallic,
-    roughness: SCENERY.waterRoughness,
-  }));
-}
-
-function glintMaterial() {
-  return material("water:glint", () => new MeshStandardMaterial({
-    color: colorValue(SCENERY.glint.color),
-    emissive: colorValue(SCENERY.glint.color),
-    emissiveIntensity: 0.7,
-    transparent: true,
-    opacity: SCENERY.glint.opacity,
-    roughness: 0.2,
-    metalness: 0.2,
-  }));
-}
-
-function waterClusters(waterTiles) {
-  const byCell = new Map(waterTiles.map((tile) => [`${tile.column},${tile.row}`, tile]));
-  const visited = new Set();
-  const clusters = [];
-  for (const tile of waterTiles) {
-    const key = `${tile.column},${tile.row}`;
-    if (visited.has(key)) continue;
-    const cluster = [];
-    const queue = [tile];
-    visited.add(key);
-    while (queue.length > 0) {
-      const next = queue.pop();
-      cluster.push(next);
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const neighborKey = `${next.column + dc},${next.row + dr}`;
-        const neighbor = byCell.get(neighborKey);
-        if (neighbor && !visited.has(neighborKey)) {
-          visited.add(neighborKey);
-          queue.push(neighbor);
-        }
-      }
-    }
-    clusters.push(cluster);
-  }
-  return clusters;
-}
-
 function plainMaterial(name, color, options = {}) {
   return material(name, () => new MeshStandardMaterial({ color: colorValue(color), ...options }));
 }
@@ -279,7 +205,6 @@ function plainMaterial(name, color, options = {}) {
 function partMaterial(part, palette) {
   if (part.texture === "brick") return brickMaterial(palette);
   if (part.texture === "steel") return steelMaterial(palette.steel);
-  if (part.kind === "water") return waterMaterial(palette.water);
   return plainMaterial(`part:${colorHex(part.color)}`, part.color, {
     roughness: part.roughness ?? 0.85,
     ...(part.emissive ? { emissive: colorValue(part.color) } : {}),
@@ -426,7 +351,6 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
   const { palette } = theme;
   const shell = getShell(app, plan, palette);
   const stageObjects = [];
-  let glintTime = 0;
   const cells = new Map();
   const removedCells = new Map();
   const add = (object) => {
@@ -437,7 +361,6 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
 
   const brickTiles = [];
   const steelTiles = [];
-  const waterTiles = [];
   const treeTiles = [];
   const treePlates = [];
 
@@ -451,7 +374,6 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
       continue;
     }
     if (tile.kind === "water") {
-      waterTiles.push(tile);
       continue;
     }
     if (tile.kind === "trees") {
@@ -514,57 +436,6 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
       const tile = steelTiles[index];
       cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(steelMeshes[index]) });
     }
-  }
-
-  if (waterTiles.length > 0) {
-    const sample = waterTiles[0].parts[0];
-    const waterMeshes = sharedMeshes(
-      "water",
-      waterTiles.map((tile) => ({
-        name: `water:${tile.column}:${tile.row}`,
-        position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
-        scale: UNIT_SCALE,
-      })),
-      uv2BoxGeometry(sample.width, sample.height, sample.depth),
-      () => waterMaterial(palette.water),
-      { castShadow: false, receiveShadow: false },
-    );
-    for (let index = 0; index < waterTiles.length; index += 1) {
-      const tile = waterTiles[index];
-      cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(waterMeshes[index]) });
-    }
-  }
-
-  const glints = [];
-  const half = SCENERY.footprint / 2;
-  for (const [index, cluster] of waterClusters(waterTiles).entries()) {
-    let minX = Number.POSITIVE_INFINITY;
-    let maxX = Number.NEGATIVE_INFINITY;
-    let minZ = Number.POSITIVE_INFINITY;
-    let maxZ = Number.NEGATIVE_INFINITY;
-    for (const tile of cluster) {
-      minX = Math.min(minX, tile.x - half);
-      maxX = Math.max(maxX, tile.x + half);
-      minZ = Math.min(minZ, tile.z - half);
-      maxZ = Math.max(maxZ, tile.z + half);
-    }
-    const sweepX = maxX - minX >= maxZ - minZ;
-    const crossLength = sweepX ? maxZ - minZ : maxX - minX;
-    const geometry = sweepX
-      ? uv2BoxGeometry(SCENERY.glint.width, SCENERY.glint.height, crossLength)
-      : uv2BoxGeometry(crossLength, SCENERY.glint.height, SCENERY.glint.width);
-    const mesh = new Mesh(geometry, glintMaterial());
-    mesh.name = `water:glint:${index}`;
-    mesh.position.set((minX + maxX) / 2, SCENERY.glint.lift, (minZ + maxZ) / 2);
-    const edge = SCENERY.glint.width / 2 + SCENERY.glint.edge;
-    glints.push({
-      mesh,
-      axis: sweepX ? "x" : "z",
-      from: (sweepX ? minX : minZ) + edge,
-      to: (sweepX ? maxX : maxZ) - edge,
-      phase: index * 1.7,
-    });
-    add(mesh);
   }
 
   if (treeTiles.length > 0) {
@@ -698,16 +569,8 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
     plan,
     objects,
     cells,
-    update(dt) {
-      if (glints.length === 0) return false;
-      glintTime += dt;
-      for (const glint of glints) {
-        const u = 0.5 - 0.5 * Math.cos(glintTime * SCENERY.glint.speed + glint.phase);
-        const p = glint.from + (glint.to - glint.from) * u;
-        if (glint.axis === "x") glint.mesh.position.x = p;
-        else glint.mesh.position.z = p;
-      }
-      return true;
+    update() {
+      return false;
     },
     remove(object) {
       const stageIndex = stageObjects.indexOf(object);
