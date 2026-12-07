@@ -11,6 +11,7 @@ import {
   stageContentRevision,
 } from "./campaign-snapshot.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
+import { stage3MidFightOnCurrentContent } from "./fixtures/stage3-current.mjs";
 import { ACTIONS, SCREENS } from "./screens.mjs";
 import { STAGES } from "./stage-layouts.mjs";
 
@@ -36,7 +37,7 @@ function stageStartAsserts(hydrated, level, score, lives, label) {
 }
 
 test("the three committed v1 fixtures hydrate on the current layouts and re-capture is stable", () => {
-  const stage3 = loadFixture("v1-stage3-mid-fight");
+  const stage3 = stage3MidFightOnCurrentContent();
   const h3 = hydrateCampaignSnapshot(stage3);
   assert.equal(h3.stageStart, false);
   assert.equal(h3.level, 3);
@@ -49,8 +50,8 @@ test("the three committed v1 fixtures hydrate on the current layouts and re-capt
   );
   assert.equal(h3.slice.activeBonuses.length, 1);
   assert.equal(h3.slice.activeBonuses[0].type, "freeze-enemies");
-  assert.equal(h3.slice.stage.walls.get("4,5").alive, false);
-  assert.equal(h3.slice.stage.walls.get("1,1").missileHits, 1);
+  assert.equal(h3.slice.stage.walls.get("5,3").alive, false);
+  assert.equal(h3.slice.stage.walls.get("1,5").missileHits, 1);
 
   const stage7 = loadFixture("v1-stage7-marshal-duel");
   const h7 = hydrateCampaignSnapshot(stage7);
@@ -64,8 +65,12 @@ test("the three committed v1 fixtures hydrate on the current layouts and re-capt
   assert.notEqual(stage5.slice.stage.revision, stageContentRevision(STAGES[4]));
   stageStartAsserts(hydrateCampaignSnapshot(stage5), 5, 1050, 9, "stage-5 level-complete save");
 
-  for (const name of ["v1-stage3-mid-fight", "v1-stage7-marshal-duel", "v1-stage5-level-complete"]) {
-    const wire = jsonRoundTrip(restoreCampaignSnapshot(loadFixture(name)).capture());
+  for (const [name, fixture] of [
+    ["v1-stage3-mid-fight", stage3MidFightOnCurrentContent()],
+    ["v1-stage7-marshal-duel", stage7],
+    ["v1-stage5-level-complete", stage5],
+  ]) {
+    const wire = jsonRoundTrip(restoreCampaignSnapshot(fixture).capture());
     assert.equal(wire.version, SNAPSHOT_VERSION);
     const again = jsonRoundTrip(restoreCampaignSnapshot(wire).capture());
     assert.deepEqual(again, wire, `${name} capture did not reach a fixed point`);
@@ -73,7 +78,7 @@ test("the three committed v1 fixtures hydrate on the current layouts and re-capt
 });
 
 test("a swapped stage layout lands the matching fixture at the start of that stage with its score and lives", () => {
-  const snapshot = loadFixture("v1-stage3-mid-fight");
+  const snapshot = stage3MidFightOnCurrentContent();
   const swapped = STAGES.map((stage) => (stage.level === 3
     ? { ...stage, table: STAGES[3].table, cells: STAGES[3].cells }
     : stage));
@@ -84,7 +89,7 @@ test("a swapped stage layout lands the matching fixture at the start of that sta
 });
 
 test("every stale stage-content kind hydrates to stage start instead of throwing", () => {
-  const snapshot = loadFixture("v1-stage3-mid-fight");
+  const snapshot = stage3MidFightOnCurrentContent();
   const { score } = snapshot.slice;
   const cases = [
     ["revision differs", { ...snapshot, slice: { ...snapshot.slice, stage: { ...snapshot.slice.stage, revision: stageContentRevision(STAGES[2]) + 1 } } }],
@@ -106,6 +111,14 @@ test("the changed-stage-1 save lands at stage start with its recorded score and 
   stageStartAsserts(hydrated, 1, snapshot.slice.score, snapshot.slice.lives, "stage-1 content revision");
 });
 
+test("saves from the old stages 3 and 4 land at stage start with their recorded score and lives", () => {
+  for (const [name, level] of [["v1-stage3-mid-fight", 3], ["v1-stage4-canal-bridge", 4]]) {
+    const snapshot = loadFixture(name);
+    const hydrated = hydrateCampaignSnapshot(snapshot);
+    stageStartAsserts(hydrated, level, snapshot.slice.score, Math.min(9, snapshot.slice.lives), name);
+  }
+});
+
 test("the changed-stage-5 and stage-6 saves land at stage start with their recorded score and lives", () => {
   for (const [name, level] of [["v1-stage5-river-fortress", 5], ["v1-stage6-dusk-forest", 6]]) {
     const snapshot = loadFixture(name);
@@ -117,7 +130,7 @@ test("the changed-stage-5 and stage-6 saves land at stage start with their recor
 });
 
 test("a later-added field reads with its recorded default and malformed or unknown-version envelopes are still rejected", () => {
-  const snapshot = loadFixture("v1-stage3-mid-fight");
+  const snapshot = stage3MidFightOnCurrentContent();
   const legacy = jsonRoundTrip(snapshot);
   delete legacy.slice.abilityCharges;
   delete legacy.slice.heavyShell;
