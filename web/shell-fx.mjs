@@ -66,13 +66,13 @@ function materialDefinitions(brickHex) {
     tracerPlayer1: { color: 0xffe7a0, emissive: 0xffcf68, emissiveIntensity: 2.2, transparent: true, opacity: 0.43, depthWrite: false, side: "double" },
     tracerPlayer2: { color: 0xffd987, emissive: 0xffb54e, emissiveIntensity: 1.7, transparent: true, opacity: 0.19, depthWrite: false, side: "double" },
     tracerEnemy0: { color: 0xff9a58, emissive: 0xff3d12, emissiveIntensity: 2.7, transparent: true, opacity: 0.78, depthWrite: false, side: "double" },
-    tracerEnemy1: { color: 0xff7040, emissive: 0xff2608, emissiveIntensity: 2.1, transparent: true, opacity: 0.42, depthWrite: false, side: "double" },
+    tracerEnemy1: { color: 0xff7040, emissive: 0xff2608, emissiveIntensity: 2.1, transparent: true, opacity: 0.5, depthWrite: false, side: "double" },
     tracerEnemy2: { color: 0xff512d, emissive: 0xd81805, emissiveIntensity: 1.6, transparent: true, opacity: 0.18, depthWrite: false, side: "double" },
     flashPlayer: { color: 0xfff8dd, emissive: 0xffe58a, emissiveIntensity: 4.2, transparent: true, opacity: 0.92, depthWrite: false, side: "double" },
     flashEnemy: { color: 0xff8e4a, emissive: 0xff2d08, emissiveIntensity: 4, transparent: true, opacity: 0.9, depthWrite: false, side: "double" },
     smoke: { color: 0x8c8275, emissive: 0x161310, emissiveIntensity: 0.2, transparent: true, opacity: 0.34, depthWrite: false, side: "double" },
-    brickChip: { color: brickHex, emissive: brickHex, emissiveIntensity: 0.25, transparent: true, opacity: 0.96 },
-    brickDust: { color: brickHex, emissive: 0x2a1710, emissiveIntensity: 0.25, transparent: true, opacity: 0.32, depthWrite: false, side: "double" },
+    brickChip: { color: brickHex, emissive: brickHex, emissiveIntensity: 0.45, transparent: true, opacity: 0.96 },
+    brickDust: { color: brickHex, emissive: 0x2a1710, emissiveIntensity: 0.35, transparent: true, opacity: 0.5, depthWrite: false, side: "double" },
     spark: { color: 0xfff4b8, emissive: 0xffc94d, emissiveIntensity: 4.5, transparent: true, opacity: 0.95, depthWrite: false },
     hotSpark: { color: 0xffffff, emissive: 0xfff0a0, emissiveIntensity: 5, transparent: true, opacity: 0.96, depthWrite: false },
     armorChip: { color: 0x9aa2ad, emissive: 0x343b44, emissiveIntensity: 0.7, metalness: 0.35, roughness: 0.42, transparent: true, opacity: 0.95 },
@@ -383,12 +383,12 @@ export function createShellFx(scene, options = {}) {
         kind: "muzzle-flash",
         cross,
         x: event.x + direction.x * 0.18,
-        y: shotAltitude,
+        y: shotAltitude + 0.25,
         z: event.y + direction.y * 0.18,
         life: 0.06,
         material: material(materialName),
-        sx: 0.62,
-        sz: 0.18,
+        sx: 0.84,
+        sz: 0.3,
         ry: yaw + cross * Math.PI * 0.5,
         rx: cross === 0 ? 0.18 : -0.18,
         startScale: 1,
@@ -397,9 +397,9 @@ export function createShellFx(scene, options = {}) {
     }
     spawnCard({
       kind: "muzzle-smoke",
-      x: event.x + direction.x * 0.32,
+      x: event.x + direction.x * 0.382,
       y: shotAltitude + 0.03,
-      z: event.y + direction.y * 0.32,
+      z: event.y + direction.y * 0.382,
       life: 0.45,
       material: material("smoke"),
       sx: 0.28,
@@ -436,7 +436,9 @@ export function createShellFx(scene, options = {}) {
 
   function brickImpact(event) {
     const direction = impactDirection(event);
-    const baseY = groundTop + 0.42;
+    const baseX = event.x - direction.x * 0.46;
+    const baseY = shotAltitude;
+    const baseZ = event.y - direction.y * 0.46;
     const count = 6 + Math.floor(randomUnit(seed()) * 3);
     spawnCard({
       kind: "brick-dust",
@@ -459,17 +461,17 @@ export function createShellFx(scene, options = {}) {
       const speed = 1.4 + randomUnit(seed()) * 1.9;
       spawnParticle({
         kind: "brick-chip",
-        x: event.x,
+        x: baseX,
         y: baseY,
-        z: event.y,
+        z: baseZ,
         life: 0.72 + randomUnit(seed()) * 0.24,
         material: material("brickChip"),
         sx: 0.11 + randomUnit(seed()) * 0.08,
         sy: 0.08 + randomUnit(seed()) * 0.06,
         sz: 0.12 + randomUnit(seed()) * 0.08,
-        vx: Math.cos(a) * speed - direction.x * 0.7,
+        vx: Math.cos(a) * speed - direction.x * 1.6,
         vy: 2 + randomUnit(seed()) * 2.4,
-        vz: Math.sin(a) * speed - direction.y * 0.7,
+        vz: Math.sin(a) * speed - direction.y * 1.6,
         gravity: 8.5,
         spinX: 5 + randomUnit(seed()) * 8,
         spinY: 4 + randomUnit(seed()) * 8,
@@ -482,19 +484,22 @@ export function createShellFx(scene, options = {}) {
   }
 
   function sparkBurst(kind, event, count, materialName, speed, life, priority = 2) {
-    const baseY = groundTop + 0.48;
+    const direction = impactDirection(event);
+    const baseX = event.x - direction.x * 0.38;
+    const baseY = shotAltitude;
+    const baseZ = event.y - direction.y * 0.38;
     for (let i = 0; i < count; i += 1) {
       const angle = (i / count) * Math.PI * 2 + randomUnit(seed()) * 0.24;
       spawnParticle({
         kind,
-        x: event.x,
+        x: baseX,
         y: baseY,
-        z: event.y,
+        z: baseZ,
         life: life * (0.85 + randomUnit(seed()) * 0.3),
         material: material(materialName),
-        sx: 0.045,
-        sy: 0.045,
-        sz: 0.22,
+        sx: 0.065,
+        sy: 0.065,
+        sz: 0.3,
         ry: Math.atan2(Math.cos(angle), Math.sin(angle)),
         vx: Math.cos(angle) * speed,
         vy: 0.5 + randomUnit(seed()) * 1.1,
@@ -514,9 +519,9 @@ export function createShellFx(scene, options = {}) {
     const enemy = event.source === "enemy" || event.enemy === true;
     spawnParticle({
       kind: "spent-shell",
-      x: event.x,
-      y: groundTop + 0.5,
-      z: event.y,
+      x: event.x - direction.x * 0.38,
+      y: shotAltitude,
+      z: event.y - direction.y * 0.38,
       life: 0.9,
       material: material(enemy ? "spentEnemy" : "spentPlayer"),
       sx: 0.13,
@@ -544,9 +549,9 @@ export function createShellFx(scene, options = {}) {
     const direction = impactDirection(event);
     spawnParticle({
       kind: "armor-chip",
-      x: event.x,
-      y: groundTop + 0.52,
-      z: event.y,
+      x: event.x - direction.x * 0.38,
+      y: shotAltitude,
+      z: event.y - direction.y * 0.38,
       life: 0.62,
       material: material("armorChip"),
       sx: 0.14,
