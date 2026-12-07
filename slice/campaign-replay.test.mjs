@@ -127,6 +127,7 @@ test("every authored stage round-trips mid-roster with revision, counts, RNG and
 test("carrier death and pickup collection round-trip on both sides of each event", () => {
   const seed = 0xc0ffee;
   const campaign = authoredCampaign(1, seed);
+  campaign.slice.wave.raidCap = 0;
   driveUntil(
     campaign,
     (c) => c.slice.enemies.some((enemy) => enemy.carrier === "invincibility"),
