@@ -1,3 +1,5 @@
+import { BOSSES, ENCOUNTERS } from "./encounters.mjs";
+import { ABILITY, BONUS_EFFECT, PLAYER_TANK, WAVE } from "./game-slice.mjs";
 import { STAKES } from "./stakes.mjs";
 
 export const SCREENS = Object.freeze({
@@ -42,8 +44,6 @@ export const LABELS = Object.freeze({
   buffInvincibility: "无敌保护",
   buffRapidFire: "连发",
   buffFreeze: "冰冻敌军",
-  buffHeavyShell: "重型炮弹",
-  buffEagleWard: "基地护盾",
   buffFortify: "基地加固",
   bonusInvincibility: "无敌保护！持续6秒",
   bonusRapidFire: "连发激活！持续8秒",
@@ -54,13 +54,14 @@ export const LABELS = Object.freeze({
   abilityMissileStrike: "导弹打击",
   abilityAirSupport: "空中支援",
   abilityFull: "已满",
-  abilityBusy: "进行中",
-  abilityNoTarget: "无目标",
-  abilityNoPlayer: "阵亡",
   abilityChargeGained: "充能+1",
   abilityChargeFull: "充能已满",
   missileWarning: "导弹来袭！",
-  bossPhaseCue: "PHASE",
+  alertEagle: "基地受到威胁",
+  alertHealth: "生命值告急",
+  alertPickup: "拾取道具",
+  health: "生命值",
+  chain: "连击",
   sound: "音效",
   soundMuted: "已静音",
   paused: "游戏暂停",
@@ -71,7 +72,6 @@ export const LABELS = Object.freeze({
   score: "分数",
   lives: "生命",
   enemies: "剩余敌方坦克",
-  stage: "关卡",
   finalScore: "最终分数",
   statScore: "得分",
   tanksDestroyed: "摧毁坦克",
@@ -124,12 +124,6 @@ export const ABILITY_NAMES = Object.freeze({
   airSupport: LABELS.abilityAirSupport,
 });
 
-const ABILITY_REASON_MESSAGES = Object.freeze({
-  busy: LABELS.abilityBusy,
-  "no-target": LABELS.abilityNoTarget,
-  "no-player": LABELS.abilityNoPlayer,
-});
-
 export function abilityBanner(ability, count, full) {
   const name = ABILITY_NAMES[ability];
   if (name === undefined) return null;
@@ -141,13 +135,19 @@ const ABILITY_KEY_HINTS = Object.freeze({
   airSupport: "N",
 });
 
-export function abilityField(entry) {
-  if (!entry) return "";
-  const name = ABILITY_NAMES[entry.ability];
-  if (name === undefined) return "";
-  const reason = entry.usable || entry.reason === "empty" ? null : ABILITY_REASON_MESSAGES[entry.reason];
-  return `${name} [${ABILITY_KEY_HINTS[entry.ability]}] ×${entry.count}${reason ? `（${reason}）` : ""}`;
-}
+const ABILITY_ICONS = Object.freeze({
+  missileStrike: "missile",
+  airSupport: "bomber",
+});
+
+const TIMED_BUFFS = Object.freeze({
+  [LABELS.buffInvincibility]: Object.freeze({ kind: "invincibility", duration: BONUS_EFFECT.invincibilityDuration }),
+  [LABELS.buffRapidFire]: Object.freeze({ kind: "rapid-fire", duration: BONUS_EFFECT.rapidFireDuration }),
+  [LABELS.buffFortify]: Object.freeze({ kind: "eagle-ward", duration: BONUS_EFFECT.fortifyDuration }),
+  [LABELS.buffFreeze]: Object.freeze({ kind: "freeze-enemies", duration: BONUS_EFFECT.freezeDuration }),
+});
+
+const RING_STEPS = 60;
 
 export function formatDuration(seconds) {
   const total = Number.isFinite(seconds) ? Math.max(0, Math.trunc(seconds)) : 0;
@@ -254,6 +254,8 @@ export function createScreenState(patch = {}) {
     score,
     lives: patch.lives ?? STAKES.startLives,
     enemies: patch.enemies ?? 20,
+    health: patch.health ?? PLAYER_TANK.health,
+    chain: patch.chain ?? 1,
     bonus: patch.bonus ?? null,
     countdown: patch.countdown ?? null,
     warning: patch.warning ?? null,
@@ -299,7 +301,7 @@ export function createScreenState(patch = {}) {
   if (!Number.isInteger(state.level) || state.level < 1 || state.level > LEVELS.length) {
     throw new RangeError(`unknown stage: ${state.level}`);
   }
-  for (const key of ["score", "lives", "enemies"]) {
+  for (const key of ["score", "lives", "enemies", "health", "chain"]) {
     if (!Number.isFinite(state[key])) {
       throw new TypeError(`invalid ${key}: ${state[key]}`);
     }
@@ -334,6 +336,78 @@ function field(label, value) {
   return `${label}: ${value}`;
 }
 
+function ringRatio(seconds, duration) {
+  return Math.max(0, Math.min(RING_STEPS, Math.ceil((seconds / duration) * RING_STEPS))) / RING_STEPS;
+}
+
+function unitRatio(value) {
+  return Math.round(Math.max(0, Math.min(1, value)) * 1000) / 1000;
+}
+
+function hudBuffs(current) {
+  const buffs = [];
+  if (current.countdown?.label === LABELS.respawning) {
+    buffs.push({ kind: "respawn", ratio: ringRatio(current.countdown.seconds, WAVE.respawnDelay), count: 0 });
+  }
+  for (const entry of current.buffs) {
+    const timed = TIMED_BUFFS[entry.label];
+    if (timed) buffs.push({ kind: timed.kind, ratio: ringRatio(entry.seconds, timed.duration), count: 0 });
+  }
+  if (current.eagleWard && !buffs.some((buff) => buff.kind === "eagle-ward")) {
+    buffs.push({ kind: "eagle-ward", ratio: 1, count: 0 });
+  }
+  if (current.heavyShell > 0) {
+    buffs.push({ kind: "heavy-shell", ratio: 1, count: current.heavyShell });
+  }
+  return buffs;
+}
+
+function hudBoss(boss) {
+  if (boss === null) return null;
+  const edges = [0, ...boss.thresholds, boss.maxHealth].sort((a, b) => a - b);
+  return {
+    encounter: boss.encounter,
+    name: boss.name,
+    phaseCue: boss.phaseCue !== null,
+    segments: edges.slice(1).map((high, index) => {
+      const low = edges[index];
+      return {
+        size: unitRatio((high - low) / boss.maxHealth),
+        fill: unitRatio((boss.health - low) / (high - low)),
+      };
+    }),
+  };
+}
+
+function hudModel(current, boss) {
+  const roster = ENCOUNTERS.find((entry) => entry.level === current.level)?.roster ?? [];
+  const enemies = Math.max(0, current.enemies);
+  return {
+    stage: current.level,
+    stageLabel: stageLabel(current.level),
+    lives: Math.max(0, current.lives),
+    livesDanger: current.countdown?.label === LABELS.respawning || current.lives <= HUD_DANGER_LIVES,
+    health: Math.max(0, Math.min(PLAYER_TANK.health, Math.ceil(current.health))),
+    maxHealth: PLAYER_TANK.health,
+    enemies,
+    enemyTotal: Math.max(roster.length, enemies),
+    bossPip: enemies > 0 && roster.some((unit) => unit in BOSSES),
+    score: current.score,
+    chain: current.chain > 1 ? current.chain : 0,
+    abilities: ABILITY_KEYS.map((key) => ({
+      ability: key,
+      name: ABILITY_NAMES[key],
+      icon: ABILITY_ICONS[key],
+      key: ABILITY_KEY_HINTS[key],
+      count: current.abilities[key].count,
+      max: ABILITY.maxCharges,
+      usable: current.abilities[key].usable,
+    })),
+    buffs: hudBuffs(current),
+    boss: hudBoss(boss),
+  };
+}
+
 export function screenView(state) {
   const current = createScreenState(state);
   const { screen } = current;
@@ -347,41 +421,7 @@ export function screenView(state) {
     levelComplete: screen === SCREENS.levelComplete,
     failure: screen === SCREENS.failure,
   };
-  const respawning = current.countdown?.label === LABELS.respawning;
-  const countdownText = respawning
-    ? `${current.countdown.label}: ${formatDuration(current.countdown.seconds)}`
-    : current.buffs.length > 0
-      ? current.buffs.map((entry) => `${entry.label}: ${formatDuration(entry.seconds)}`).join(" · ")
-      : current.countdown === null
-        ? ""
-        : `${current.countdown.label}: ${formatDuration(current.countdown.seconds)}`;
-  const activeBoss = (screen === SCREENS.playing || screen === SCREENS.paused) ? current.boss : null;
-  const boss = activeBoss === null
-    ? null
-    : {
-        encounter: activeBoss.encounter,
-        name: activeBoss.name,
-        health: activeBoss.health,
-        maxHealth: activeBoss.maxHealth,
-        ratio: Math.max(0, Math.min(1, activeBoss.health / activeBoss.maxHealth)),
-        phase: activeBoss.phase,
-        phaseCount: activeBoss.phaseCount,
-        thresholds: [...activeBoss.thresholds],
-        marks: activeBoss.thresholds.map((threshold, index) => ({
-          threshold,
-          ratio: Math.max(0, Math.min(1, threshold / activeBoss.maxHealth)),
-          phase: index + 2,
-          crossed: activeBoss.health <= threshold,
-        })),
-        phaseCue: activeBoss.phaseCue === null
-          ? null
-          : {
-              nextPhase: activeBoss.phaseCue.nextPhase,
-              remaining: activeBoss.phaseCue.remaining,
-              duration: activeBoss.phaseCue.duration,
-              progress: Math.max(0, Math.min(1, 1 - activeBoss.phaseCue.remaining / activeBoss.phaseCue.duration)),
-            },
-      };
+  const boss = screen === SCREENS.playing || screen === SCREENS.paused ? current.boss : null;
   const fields = {
     title: LABELS.title,
     "menu-start": LABELS.start,
@@ -389,26 +429,9 @@ export function screenView(state) {
     "menu-quit": LABELS.quit,
     "level-select-title": LABELS.levelSelect,
     "level-select-back": LABELS.back,
-    "hud-lives": field(LABELS.lives, current.lives),
-    "hud-stage": field(LABELS.stage, stageLabel(current.level)),
-    "hud-score": field(LABELS.score, current.score),
-    "hud-enemies": field(LABELS.enemies, current.enemies),
-    "hud-abilities": `${abilityField(current.abilities.missileStrike)} · ${abilityField(current.abilities.airSupport)}`,
-    "hud-shells": current.heavyShell > 0 ? `${LABELS.buffHeavyShell} ×${current.heavyShell}` : "",
-    "hud-ward": current.eagleWard ? LABELS.buffEagleWard : "",
-    "hud-ward-pip": current.eagleWard ? "◆" : "",
     "hud-pause": LABELS.pause,
     "hud-bonus": current.bonus ?? "",
-    "hud-countdown": countdownText,
     "hud-warning": current.warning ?? "",
-    "hud-boss-name": boss ? boss.name : "",
-    "hud-boss-hp": boss ? `${boss.health}/${boss.maxHealth}` : "",
-    "hud-boss-phase": boss
-      ? boss.phaseCue
-        ? `P${boss.phase + 1}→P${boss.phaseCue.nextPhase + 1}`
-        : `P${boss.phase + 1}/${boss.phaseCount}`
-      : "",
-    "hud-boss-cue": boss?.phaseCue ? `${LABELS.bossPhaseCue} ${boss.phaseCue.nextPhase + 1}` : "",
     "pause-title": LABELS.paused,
     "pause-resume": LABELS.resume,
     "pause-menu": LABELS.menu,
@@ -434,9 +457,7 @@ export function screenView(state) {
     screen,
     level: current.level,
     levelLabel: stageLabel(current.level),
-    danger: respawning || current.lives <= HUD_DANGER_LIVES,
-    abilities: current.abilities,
-    boss,
+    hud: hudModel(current, boss),
     panels,
     fields,
   };
