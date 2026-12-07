@@ -181,7 +181,7 @@ test("hiding the kit's alpha cards hides exactly the torch and firefly meshes", 
 
 test("the registry binds the river kit from the theme table and leaves other biomes alone", () => withCanvas(() => {
   const kits = createBiomeKits();
-  assert.equal(kits.bind(stageTheme(1)), null);
+  assert.equal(kits.bind(stageTheme(7)), null);
   const kit = kits.bind(stageTheme(5));
   assert.ok(kit);
   assert.equal(kit.biome, "river");

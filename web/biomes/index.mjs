@@ -1,7 +1,9 @@
+import { createCourtyardKit } from "./courtyard.mjs";
 import { createDesertKit } from "./desert.mjs";
 import { createRiverKit } from "./river.mjs";
 
 const FACTORIES = Object.freeze({
+  courtyard: createCourtyardKit,
   desert: createDesertKit,
   river: createRiverKit,
 });
