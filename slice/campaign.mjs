@@ -20,6 +20,9 @@ import { STAKES } from "./stakes.mjs";
 
 export { SNAPSHOT_VERSION, SnapshotError, captureCampaignSnapshot };
 
+const MAP_EXITS = new Set([SCREENS.paused, SCREENS.gameOver, SCREENS.levelComplete]);
+const RESTARTABLE = new Set([SCREENS.paused, SCREENS.levelComplete]);
+
 export function createCampaign(options = {}) {
   const campaign = {
     state: createScreenState({ screen: SCREENS.menu }),
@@ -176,7 +179,14 @@ export function createCampaign(options = {}) {
     if (type === ACTIONS.start) {
       enter(1, freshRun());
     } else if (type === ACTIONS.levelSelect) {
-      if (state.screen === SCREENS.menu) show(SCREENS.levelSelect);
+      if (state.screen === SCREENS.menu) {
+        show(SCREENS.levelSelect);
+      } else if (MAP_EXITS.has(state.screen)) {
+        toMenu();
+        show(SCREENS.levelSelect);
+      }
+    } else if (type === ACTIONS.restart) {
+      if (RESTARTABLE.has(state.screen)) enter(state.level, retryRun());
     } else if (type === ACTIONS.back) {
       if (state.screen === SCREENS.levelSelect) toMenu();
     } else if (type === ACTIONS.selectLevel) {
@@ -279,6 +289,7 @@ export function createCampaign(options = {}) {
         transition = {
           screen: SCREENS.gameOver,
           gameOverMessage: event.cause === "eagle" ? LABELS.eagleDestroyed : LABELS.tankDestroyed,
+          stats: { ...campaign.state.stats, stageScore: slice.score - slice.entry.score },
         };
       } else if (event.type === "level-complete") {
         campaign.bonusBanner = null;

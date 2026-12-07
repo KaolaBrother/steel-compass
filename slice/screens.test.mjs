@@ -14,16 +14,16 @@ import {
 } from "./screens.mjs";
 
 const STAGE_LABELS = [
-  "第一关 - 基础战场",
-  "第二关 - 迷宫风格",
-  "第三关 - 防御阵地",
-  "第四关 - 水网格局",
-  "第五关 - 初级决战",
-  "第六关 - 森林迷宫",
-  "第七关 - 钢铁要塞",
-  "第八关 - 交叉火力",
-  "第九关 - 水陆两栖",
-  "第十关 - 终极决战",
+  "第一关 - 砖墙庭院",
+  "第二关 - 老城小巷",
+  "第三关 - 沙漠碉堡线",
+  "第四关 - 运河大桥",
+  "第五关 - 河畔要塞",
+  "第六关 - 暮色森林",
+  "第七关 - 钢铁城门",
+  "第八关 - 铸造厂火线",
+  "第九关 - 月下港湾",
+  "第十关 - 最后的围城",
 ];
 
 test("the ten stage labels match the reference level select", () => {
@@ -112,7 +112,7 @@ test("the gameplay HUD model carries lives, stage, score, remaining enemies and 
   assert.equal(view.fields.title, "3D坦克大战");
   assert.equal(view.hud.lives, 7);
   assert.equal(view.hud.stage, 3);
-  assert.equal(view.hud.stageLabel, "第三关 - 防御阵地");
+  assert.equal(view.hud.stageLabel, "第三关 - 沙漠碉堡线");
   assert.equal(view.hud.score, 1334);
   assert.equal(view.hud.enemies, 4);
   assert.equal(view.hud.enemyTotal, 9);
@@ -155,8 +155,9 @@ test("pause keeps the HUD and shows the pause panel", () => {
   assert.equal(view.panels.pause, true);
   assert.equal(view.panels.gameOver, false);
   assert.equal(view.fields["pause-title"], "游戏暂停");
-  assert.equal(view.fields["pause-resume"], "继续游戏");
-  assert.equal(view.fields["pause-menu"], "返回主菜单");
+  assert.equal(view.fields["pause-resume"], "继续");
+  assert.equal(view.fields["pause-restart"], "重新开始");
+  assert.equal(view.fields["pause-map"], "地图");
   assert.equal(view.hud.score, 12);
 });
 
@@ -165,20 +166,24 @@ test("game over reports the final score and the loss message", () => {
     screen: SCREENS.gameOver,
     score: 1334,
     lives: 0,
+    stats: { stageScore: 700 },
     gameOverMessage: LABELS.tankDestroyed,
   });
   assert.equal(tank.panels.hud, true);
   assert.equal(tank.panels.gameOver, true);
   assert.equal(tank.fields["gameover-title"], "游戏结束");
   assert.equal(tank.fields["gameover-message"], "坦克被摧毁！");
-  assert.equal(tank.fields["gameover-final-score"], "最终分数: 1334");
-  assert.equal(tank.fields["gameover-retry"], "重试");
-  assert.equal(tank.fields["gameover-menu"], "返回主菜单");
+  assert.equal(tank.fields["gameover-stage-score"], "本关得分: 700");
+  assert.equal(tank.fields["gameover-retry"], "重试本关");
+  assert.equal(tank.fields["gameover-map"], "地图");
+  assert.equal(tank.fields["gameover-menu"], "主菜单");
+  assert.equal(tank.gameOverCause, "tank");
   assert.equal(tank.hud.lives, 0);
 
   const eagle = screenView({ screen: SCREENS.gameOver, score: 40, gameOverMessage: LABELS.eagleDestroyed });
   assert.equal(eagle.fields["gameover-message"], "老鹰被摧毁，游戏结束！");
-  assert.equal(eagle.fields["gameover-final-score"], "最终分数: 40");
+  assert.equal(eagle.fields["gameover-stage-score"], "本关得分: 0");
+  assert.equal(eagle.gameOverCause, "eagle");
 });
 
 test("level complete replaces the HUD and reports the statistics", () => {
@@ -192,11 +197,11 @@ test("level complete replaces the HUD and reports the statistics", () => {
   assert.equal(view.panels.hud, false);
   assert.equal(view.panels.title, false);
   assert.equal(view.fields["complete-title"], "关卡完成！");
-  assert.equal(view.fields["complete-score"], "得分: 1334");
-  assert.equal(view.fields["complete-tanks"], "摧毁坦克: 17");
   assert.equal(view.fields["complete-time"], "用时: 01:45");
-  assert.equal(view.fields["complete-continue"], "继续");
-  assert.equal(view.fields["complete-menu"], "返回主菜单");
+  assert.equal(view.fields["complete-continue"], "主菜单");
+  assert.equal(view.fields["complete-retry"], "重玩");
+  assert.equal(view.fields["complete-map"], "地图");
+  assert.equal(screenView({ screen: SCREENS.levelComplete, level: 9 }).fields["complete-continue"], "下一关");
 });
 
 test("the failure screen carries the WebGPU requirement and the detail", () => {
@@ -211,9 +216,9 @@ test("the failure screen carries the WebGPU requirement and the detail", () => {
   assert.equal(view.fields["failure-detail"], "WebGPURenderer: navigator.gpu is unavailable");
 });
 
-test("level-complete statistics reuse the run score by default", () => {
+test("level-complete statistics default to the run score and no elapsed time", () => {
   const view = screenView({ screen: SCREENS.levelComplete, score: 900 });
-  assert.equal(view.fields["complete-score"], "得分: 900");
+  assert.equal(createScreenState({ screen: SCREENS.levelComplete, score: 900 }).stats.score, 900);
   assert.equal(view.fields["complete-time"], "用时: 00:00");
 });
 
@@ -327,6 +332,7 @@ test("the action vocabulary covers every menu control", () => {
     "menu",
     "pause",
     "quit",
+    "restart",
     "resume",
     "retry",
     "select-level",

@@ -237,12 +237,22 @@ its charges as two pips and pulses once when one is gained. A standard gamepad m
 d-pad and left stick (0.5 deadzone) to the four directions and button 0
 (A/Cross) to fire in play and to confirm the focused menu control on the
 screens, with d-pad/stick moving the focus — the `ui_*` bindings of the
-Godot input map. Pause stays pointer-only through the `暂停` button, which
-also retries the stage on game over (stage-entry score, 3 lives); the
-game-over panel adds an explicit `重试` button with the same retry, reachable by touch, a focused Enter/Space and gamepad confirm.
-While `wave.respawnTimer` runs the HUD shows a respawn chip with a radial
-countdown instead of the game-over panel. `继续` on the completion screen carries score and lives
-into the next stage and exits to the menu on stage ten.
+Godot input map. Pause opens and closes with the `暂停` button, Escape or P, and
+the gamepad Start button. While `wave.respawnTimer` runs the HUD shows a respawn
+chip with a radial countdown instead of the game-over panel.
+
+## Stage screens
+
+`stage-flow.mjs` owns the beginning and end of a stage, and `stage-panels.mjs`
+draws them. A fresh stage opens with a 2.2 s intro card; `main.js` does not step
+the simulation while it shows. The results screen counts up kills by type, the
+chain surplus and each earned bonus from `slice.tally` and the stage stats, then
+stamps the stars; `下一关` on stage ten reads `主菜单`. Any key, tap or gamepad
+button skips the card or completes the count, and that press does nothing else.
+Game over sets engine saturation to 0.3 when its panel appears (after the Eagle
+sequence) and restores the theme's value when it closes; `重试本关` restarts with
+the stage-entry score and 3 lives. Pause offers `继续`, `重新开始`, `地图`, the
+sound toggle and a pictogram for the input last used. `地图` opens level select.
 
 ## Gameplay HUD
 
