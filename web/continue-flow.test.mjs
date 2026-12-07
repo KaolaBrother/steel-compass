@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createCampaign } from "../slice/campaign.mjs";
+import { ENCOUNTERS } from "../slice/encounters.mjs";
 import { fireShot, spawnEnemy } from "../slice/game-slice.mjs";
 import { ACTIONS, SCREENS } from "../slice/screens.mjs";
 import { CHECKPOINT_KEY, CHECKPOINT_VERSION } from "./checkpoint.mjs";
@@ -145,6 +146,31 @@ test("a valid saved run is offered with stage, score and lives and Continue rest
   assert.equal(h.campaign.slice.shots.length, snapshot.slice.shots.length);
   assert.equal(h.campaign.state.countdown, null);
   assert.ok(stored(storage) !== null);
+});
+
+test("a save with stale stage content offers a stage-start Continue and resumes at the stage's beginning", () => {
+  const snapshot = playingSnapshot({ level: 3, steps: 18 });
+  snapshot.slice.stage.revision += 1;
+  const storage = new FakeStorage();
+  put(storage, snapshot, 42);
+  const h = harness({ storage });
+  const summary = h.flow.summary();
+  assert.equal(summary.stageStart, true);
+  assert.equal(summary.level, 3);
+  assert.equal(summary.score, snapshot.slice.score);
+  assert.equal(summary.lives, snapshot.slice.lives);
+  assert.match(summary.label, /继续游戏/);
+  assert.match(summary.label, /第三关.*（从本关开头）/);
+
+  const result = h.flow.action({ type: ACTIONS.continueSaved });
+  assert.equal(result.restored, true);
+  assert.equal(h.campaign.level, 3);
+  assert.equal(h.campaign.state.screen, SCREENS.playing);
+  assert.equal(h.campaign.slice.score, snapshot.slice.score);
+  assert.equal(h.campaign.slice.lives, snapshot.slice.lives);
+  assert.equal(h.campaign.slice.enemies.length, 0);
+  assert.equal(h.campaign.slice.wave.active, 0);
+  assert.equal(h.campaign.slice.wave.remaining, ENCOUNTERS[2].roster.length);
 });
 
 test("missing, malformed and decoder-rejected saves produce no Continue offer and leave a working fresh menu", () => {
