@@ -41,13 +41,15 @@ export function checkpointSummary(snapshot) {
   }
   const level = snapshot.level;
   const score = snapshot.slice.score;
-  const lives = snapshot.slice.lives;
+  let lives = snapshot.slice.lives;
   if (!Number.isFinite(score) || !Number.isFinite(lives) || level < 1 || level > STAGES.length) {
     return null;
   }
   let stageStart = false;
   try {
-    stageStart = hydrateCampaignSnapshot(snapshot).stageStart === true;
+    const hydrated = hydrateCampaignSnapshot(snapshot);
+    stageStart = hydrated.stageStart === true;
+    lives = hydrated.slice.lives;
   } catch {
     stageStart = false;
   }

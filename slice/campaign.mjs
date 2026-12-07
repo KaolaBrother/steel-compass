@@ -5,18 +5,18 @@ import {
   hydrateCampaignSnapshot,
 } from "./campaign-snapshot.mjs";
 import { BOSSES } from "./encounters.mjs";
-import { BOSS_DUELS, abilityStatuses, createSlice, stepSlice, WAVE } from "./game-slice.mjs";
+import { BOSS_DUELS, abilityStatuses, createSlice, stepSlice } from "./game-slice.mjs";
 import {
   ACTIONS,
   BONUS_BANNER_DURATION,
   BONUS_HUD_MESSAGES,
-  DEFAULT_TIME_SECONDS,
   LABELS,
   SCREENS,
   abilityBanner,
   createScreenState,
 } from "./screens.mjs";
 import { STAGES } from "./stage-layouts.mjs";
+import { STAKES } from "./stakes.mjs";
 
 export { SNAPSHOT_VERSION, SnapshotError, captureCampaignSnapshot };
 
@@ -116,13 +116,22 @@ export function createCampaign(options = {}) {
   }
 
   function freshRun() {
-    return { score: 0, lives: WAVE.lives };
+    return { score: 0, lives: STAKES.startLives };
+  }
+
+  function retryRun() {
+    const entry = campaign.slice?.entry;
+    return {
+      score: entry?.score ?? 0,
+      lives: STAKES.startLives,
+      abilityCharges: entry ? { ...entry.abilityCharges } : undefined,
+    };
   }
 
   function carriedRun() {
     return {
       score: campaign.slice?.score ?? 0,
-      lives: campaign.slice?.lives ?? WAVE.lives,
+      lives: campaign.slice?.lives ?? STAKES.startLives,
       abilityCharges: campaign.slice ? { ...campaign.slice.abilityCharges } : undefined,
     };
   }
@@ -163,11 +172,11 @@ export function createCampaign(options = {}) {
     } else if (type === ACTIONS.pause) {
       if (state.screen === SCREENS.playing) show(SCREENS.paused);
       else if (state.screen === SCREENS.paused) show(SCREENS.playing);
-      else if (state.screen === SCREENS.gameOver) enter(state.level, freshRun());
+      else if (state.screen === SCREENS.gameOver) enter(state.level, retryRun());
     } else if (type === ACTIONS.resume) {
       if (state.screen === SCREENS.paused) show(SCREENS.playing);
     } else if (type === ACTIONS.retry) {
-      if (state.screen === SCREENS.gameOver) enter(state.level, freshRun());
+      if (state.screen === SCREENS.gameOver) enter(state.level, retryRun());
     } else if (type === ACTIONS.menu) {
       toMenu();
     } else if (type === ACTIONS.continue) {
@@ -263,7 +272,10 @@ export function createCampaign(options = {}) {
           stats: {
             score: slice.score,
             tanksDestroyed: campaign.maxEnemies - slice.wave.remaining,
-            timeSeconds: DEFAULT_TIME_SECONDS,
+            timeSeconds: event.timeSeconds,
+            stageScore: slice.score - slice.entry.score,
+            stars: event.stars,
+            bonuses: { ...event.bonuses },
           },
         };
       }
@@ -350,6 +362,9 @@ export function createCampaign(options = {}) {
         score: hydrated.stats.score,
         tanksDestroyed: hydrated.stats.tanksDestroyed,
         timeSeconds: hydrated.stats.timeSeconds,
+        stageScore: hydrated.stats.stageScore,
+        stars: hydrated.stats.stars,
+        bonuses: { ...hydrated.stats.bonuses },
       },
     });
   }
