@@ -1,3 +1,5 @@
+import { STAKES } from "./stakes.mjs";
+
 export const UNITS = Object.freeze([
   "basic",
   "fast",
@@ -25,12 +27,13 @@ export const PICKUPS = Object.freeze([
   "eagle-ward",
 ]);
 
-function encounter(level, roster, maxActive, spawnInterval, carriers = []) {
+function encounter(level, roster, maxActive, spawnInterval, carriers = [], par = roster.length * STAKES.parPerRosterEntry) {
   return Object.freeze({
     level,
     revision: 1,
     maxActive,
     spawnInterval,
+    par,
     roster: Object.freeze(roster),
     carriers: Object.freeze(carriers.map((entry) => Object.freeze({ ...entry }))),
   });

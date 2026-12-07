@@ -224,12 +224,16 @@ export function createScreens(root, options = {}) {
     return null;
   }
 
+  function reachable(element) {
+    return !element.disabled && element.getClientRects().length > 0;
+  }
+
   function visibleControls() {
     const scope = activePanel();
     if (scope === null) {
-      return [...controls.values()].filter((element) => element.getClientRects().length > 0);
+      return [...controls.values()].filter(reachable);
     }
-    return [...scope.querySelectorAll("button")].filter((element) => element.getClientRects().length > 0);
+    return [...scope.querySelectorAll("button")].filter(reachable);
   }
 
   function focusFirst() {
@@ -330,6 +334,14 @@ export function createScreens(root, options = {}) {
       ...patch,
       stats: { ...state.stats, ...(patch.stats ?? {}) },
     });
+  }
+
+  function setUnlockedThrough(level) {
+    for (const option of LEVELS) {
+      const element = controls.get(`level-${option.level}`);
+      const locked = option.level > level;
+      if (element.disabled !== locked) element.disabled = locked;
+    }
   }
 
   function setContinueRun(summary) {
@@ -438,6 +450,7 @@ export function createScreens(root, options = {}) {
     render,
     show,
     setContinueRun,
+    setUnlockedThrough,
     snapshot,
     press,
     navigate,

@@ -57,10 +57,17 @@ test("a fresh screen state carries the reference defaults", () => {
   assert.equal(state.screen, SCREENS.menu);
   assert.equal(state.level, 1);
   assert.equal(state.score, 0);
-  assert.equal(state.lives, 30);
+  assert.equal(state.lives, 3);
   assert.equal(state.enemies, 20);
   assert.equal(state.gameOverMessage, LABELS.tankDestroyed);
-  assert.deepEqual(state.stats, { score: 0, tanksDestroyed: 20, timeSeconds: 105 });
+  assert.deepEqual(state.stats, {
+    score: 0,
+    tanksDestroyed: 20,
+    timeSeconds: 0,
+    stageScore: 0,
+    stars: 0,
+    bonuses: { noDeath: false, underPar: false, fortress: false },
+  });
   assert.deepEqual(state.abilities, {
     missileStrike: { ability: "missileStrike", count: 0, usable: false, reason: "empty" },
     airSupport: { ability: "airSupport", count: 0, usable: false, reason: "empty" },
@@ -121,8 +128,8 @@ test("the HUD danger flag follows the respawn countdown and low lives", () => {
     screenView({ screen: SCREENS.playing, lives: 30, countdown: { label: "快枪手模式", seconds: 45 } }).danger,
     false,
   );
-  assert.equal(screenView({ screen: SCREENS.playing, lives: 5 }).danger, true);
-  assert.equal(screenView({ screen: SCREENS.playing, lives: 6 }).danger, false);
+  assert.equal(screenView({ screen: SCREENS.playing, lives: 1 }).danger, true);
+  assert.equal(screenView({ screen: SCREENS.playing, lives: 2 }).danger, false);
 });
 
 test("transient bonus and countdown labels appear only when supplied", () => {
@@ -204,7 +211,7 @@ test("the failure screen carries the WebGPU requirement and the detail", () => {
 test("level-complete statistics reuse the run score by default", () => {
   const view = screenView({ screen: SCREENS.levelComplete, score: 900 });
   assert.equal(view.fields["complete-score"], "得分: 900");
-  assert.equal(view.fields["complete-time"], "用时: 01:45");
+  assert.equal(view.fields["complete-time"], "用时: 00:00");
 });
 
 test("the HUD exposes the Heavy Shell count and the Eagle Ward pip", () => {

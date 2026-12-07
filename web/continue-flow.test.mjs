@@ -73,7 +73,7 @@ function levelCompleteCampaign(level = 2) {
   const campaign = createCampaign({ enemySeed: 0xabc071 });
   campaign.action({ type: ACTIONS.selectLevel, level });
   campaign.slice.score = 1700;
-  campaign.slice.lives = 12;
+  campaign.slice.lives = 8;
   campaign.slice.abilityCharges.missileStrike = 2;
   campaign.slice.abilityCharges.airSupport = 1;
   campaign.slice.wave.remaining = 0;
@@ -115,7 +115,7 @@ test("a valid saved run is offered with stage, score and lives and Continue rest
   wall.alive = false;
   wall.health = 0;
   source.slice.score = 640;
-  source.slice.lives = 17;
+  source.slice.lives = 7;
   const enemy = spawnEnemy(source.slice, { variant: "armor", x: 3, y: -5, direction: "down" });
   fireShot(source.slice, { x: 1, y: 1, direction: "up", faction: "player" });
   source.action({ type: ACTIONS.pause });
@@ -127,11 +127,11 @@ test("a valid saved run is offered with stage, score and lives and Continue rest
   const summary = h.flow.summary();
   assert.equal(summary.level, 3);
   assert.equal(summary.score, 640);
-  assert.equal(summary.lives, 17);
+  assert.equal(summary.lives, 7);
   assert.match(summary.label, /继续游戏/);
   assert.match(summary.label, /第三关/);
   assert.match(summary.label, /640/);
-  assert.match(summary.label, /17/);
+  assert.match(summary.label, /生命 7/);
 
   const result = h.flow.action({ type: ACTIONS.continueSaved });
   assert.equal(result.restored, true);
@@ -330,7 +330,7 @@ test("a non-final clear restores its summary and one advance carries score, live
   assert.equal(h.campaign.state.screen, SCREENS.playing);
   assert.equal(h.campaign.level, 3);
   assert.equal(h.campaign.slice.score, snapshot.slice.score);
-  assert.equal(h.campaign.slice.lives, 12);
+  assert.equal(h.campaign.slice.lives, 8);
   assert.equal(h.campaign.slice.abilityCharges.missileStrike, 2);
   assert.equal(h.campaign.slice.abilityCharges.airSupport, 1);
   assert.equal(stored(h.storage).state.level, 3);

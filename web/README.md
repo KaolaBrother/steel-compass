@@ -159,6 +159,14 @@ before it is dropped. Final-stage completion and game over remove the save,
 including any pending periodic write. Query-booted `?stage=N`/`?level=N`
 sessions are isolated and perform no checkpoint lookup, write or clear.
 
+`records.mjs` owns `3dbattlecity:records:v1`: per stage the best stage score,
+best time and stars, plus `unlockedThrough`. Clearing stage N unlocks N+1 and
+level select disables the rest. With no readable records, an existing
+checkpoint unlocks every stage up to its own (one more if it sits on the
+completion screen). A missing or corrupt value falls back to defaults.
+`?unlock=all` opens every stage without saving that, and direct stage queries
+write no records.
+
 Restoring a run rebinds the scene from the slice before presentation: removed
 or damaged wall cells are applied to the new stage scene, and player visibility
 and facing, active enemies, pickups, live shots, missiles, warnings, bomber and
@@ -201,9 +209,8 @@ d-pad and left stick (0.5 deadzone) to the four directions and button 0
 (A/Cross) to fire in play and to confirm the focused menu control on the
 screens, with d-pad/stick moving the focus — the `ui_*` bindings of the
 Godot input map. Pause stays pointer-only through the `暂停` button, which
-also carries the recorded game-over restart quirk (same level, score 0,
-lives 30); the game-over panel adds an explicit `重试` button with the same
-restart, reachable by touch, a focused Enter/Space and gamepad confirm.
+also retries the stage on game over (stage-entry score, 3 lives); the
+game-over panel adds an explicit `重试` button with the same retry, reachable by touch, a focused Enter/Space and gamepad confirm.
 While `wave.respawnTimer` runs the HUD shows a `重生中` countdown instead of
 the game-over panel. `继续` on the completion screen carries score and lives
 into the next stage and exits to the menu on stage ten. The gameplay HUD
@@ -234,30 +241,31 @@ counts per kind, the world muzzle from `ShootPoint`, yaw/forward and the first
 track pad; `rebuild()` disposes every tank and reports the disposed count and any
 root left attached.
 
-The ten-family comparison at this revision (one mesh is one engine entity; the
-existing boss is the reference):
+The ten-family comparison at spawn (one mesh is one engine entity):
 
 | Kind | Meshes | Materials | Geometries | Silhouette |
 | --- | --- | --- | --- | --- |
-| basic | 25 | 3 | 5 | shared baseline hull and turret |
-| fast | 26 | 3 | 6 | narrow hull, rear wing |
-| power | 26 | 3 | 6 | wide turret, muzzle collar |
-| armor | 28 | 3 | 7 | side skirts, front plate, box turret |
-| boss (reference) | 28 | 3 | 7 | launcher rack with two tubes |
-| mortar | 31 | 3 | 8 | upright cup with bore, four square stabilizers |
-| rail | 27 | 3 | 6 | long thin barrel with splayed fork |
-| bulwark | 28 | 3 | 7 | broad low front plate, swept side wings, bare rear |
-| guard | 26 | 3 | 5 | wide armor-box hull, twin barrels |
-| marshal | 27 | 3 | 7 | raised single missile rack and tube |
-| crown | 30 | 3 | 7 | low three-lobed turret, shortened central cup |
+| basic | 11 | 7 | 9 | shared baseline hull and turret |
+| fast | 12 | 7 | 10 | narrow hull, rear fins |
+| power | 11 | 7 | 9 | long barrel |
+| armor | 12 | 7 | 10 | merged skirts and front plate, box turret |
+| mortar | 11 | 7 | 9 | open-top hull, up-pointing wide tube, two stabiliser legs |
+| rail | 9 | 6 | 7 | twin prongs reaching well past the hull |
+| bulwark | 12 | 7 | 10 | wide dozer shield with a bright edge, rear engine grille |
+| guard | 13 | 10 | 11 | girder frame and twin heavy barrels, teal |
+| marshal | 17 | 11 | 12 | box launcher with four warheads and an antenna, purple |
+| crown | 17 | 12 | 15 | crown turret with rail prong, mortar tube and missile rack, red and gold |
 
-The family shares the `TANK_GEOMETRIES` cache across all twelve kinds: the six
-additions use seven new geometry objects and reuse the chassis, track, pad,
-turret-base, armor-turret, barrel and boss-rack/tube objects, for nineteen
-geometry objects across the ten silhouettes. Every new attachment is a shadowless
-leaf; all kinds keep the five primary casting leaves and the twenty animated pad
-meshes. Every kind keeps the world muzzle at `(0, 0.6, -2.4)` — the slice's 2.4
-muzzle offset — and the collision footprint stays `TANK_HALF_EXTENT = 0.9`.
+`elite-tank-models.mjs` holds the specialist and stage-boss shapes. Specialists
+keep the gunmetal enemy hull and carry the type colour on the weapon. Stage
+bosses are drawn 1.25 times wide and 1.6 times tall on a dark ground ring over
+the unchanged `TANK_HALF_EXTENT = 0.9` footprint. `tank.sync(enemy)` fills the
+rail strip from `attack`, removes one armour panel set per `duel.phase` and sets
+the marshal's warheads from `missileCooldown`; `tank.setWeak(on)` lights the
+boss core. The pinned engine draws a mesh created with `visible = false`, so
+these parts are added and removed rather than hidden, and parts added after the
+first commit hang from a group. All kinds keep the five primary casting leaves,
+and every kind keeps the world muzzle at `(0, 0.6, -2.4)`.
 The pin is unchanged and no mesh or SDK file is imported.
 
 ## Verification
