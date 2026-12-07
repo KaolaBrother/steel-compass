@@ -107,23 +107,6 @@ export function scorchTexture(variant) {
   });
 }
 
-function drawStain(g, x0, width, height, color, random) {
-  const cx = x0 + width / 2;
-  const cy = height / 2;
-  g.fillStyle = rgba(color, 1);
-  g.beginPath();
-  const points = 14;
-  for (let index = 0; index <= points; index += 1) {
-    const angle = (index / points) * Math.PI * 2;
-    const reach = width * (0.3 + random() * 0.14);
-    const x = cx + Math.cos(angle) * reach;
-    const y = cy + Math.sin(angle) * reach;
-    if (index === 0) g.moveTo(x, y);
-    else g.lineTo(x, y);
-  }
-  g.fill();
-}
-
 function rubbleTexture(palette) {
   const key = `scar:rubble:${colorHex(palette.brick)}:${colorHex(palette.mortar)}:${colorHex(palette.groundAccent)}`;
   return canvasTexture(key, 256, 128, (g, width, height) => {
@@ -139,7 +122,8 @@ function rubbleTexture(palette) {
     }
     g.fillStyle = rgba(mix(palette.brick, { r: 1, g: 1, b: 1 }, 0.18), 1);
     g.fillRect(0, 0, half, 6);
-    drawStain(g, half, half, height, mix(mix(palette.groundAccent, palette.mortar, 0.5), SOOT, 0.25), random);
+    g.fillStyle = rgba(mix(mix(palette.groundAccent, palette.mortar, 0.5), SOOT, 0.25), 1);
+    g.fillRect(half, 0, half, height);
     for (let index = 0; index < 90; index += 1) {
       g.fillStyle = rgba(mix(palette.mortar, palette.brick, random()), 1);
       g.fillRect(half + half * (0.25 + random() * 0.5), height * (0.25 + random() * 0.5), 2, 2);
@@ -158,7 +142,8 @@ function wreckTexture() {
       g.fillStyle = rgba(random() < 0.5 ? SOOT : { r: 0.42, g: 0.2, b: 0.1 }, 0.6);
       g.fillRect(random() * half, random() * height, 3, 3);
     }
-    drawStain(g, half, half, height, SOOT, random);
+    g.fillStyle = rgba(SOOT, 1);
+    g.fillRect(half, 0, half, height);
     g.fillStyle = rgba(CHAR, 1);
     const tread = height * 0.11;
     for (const offset of [-0.24, 0.24]) {
@@ -183,7 +168,6 @@ function scarMaterial(key, map) {
   return cached(materials, key, () => new MeshStandardMaterial({
     color: 0xffffff,
     map,
-    alphaTest: 0.5,
     roughness: 0.95,
   }));
 }
@@ -221,10 +205,37 @@ function appendPart(buffers, base, part) {
   for (const index of indices) buffers.indices.push(index + offset);
 }
 
+function stainFan(outline) {
+  const positions = [0, 0, 0];
+  const normals = [0, 1, 0];
+  const uvs = [0.5, 0.5];
+  const indices = [];
+  const count = outline.length;
+  for (let index = 0; index < count; index += 1) {
+    const angle = (index / count) * Math.PI * 2;
+    const x = Math.cos(angle) * outline[index];
+    const z = Math.sin(angle) * outline[index];
+    positions.push(x, 0, z);
+    normals.push(0, 1, 0);
+    uvs.push(x + 0.5, z + 0.5);
+    indices.push(0, 1 + ((index + 1) % count), 1 + index);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
+  geometry.setIndex(new BufferAttribute(new Uint16Array(indices), 1));
+  return geometry;
+}
+
+function stainOutline(random) {
+  return Array.from({ length: 14 }, () => 0.3 + random() * 0.14);
+}
+
 export function scarGeometry(parts) {
   const buffers = { positions: [], normals: [], uvs: [], indices: [] };
   for (const part of parts) {
-    const base = part.kind === "box" ? uv2BoxGeometry(1, 1, 1) : flatCardGeometry(1, 1);
+    const base = part.kind === "box" ? uv2BoxGeometry(1, 1, 1) : stainFan(part.outline);
     appendPart(buffers, base, part);
   }
   const geometry = new BufferGeometry();
@@ -239,7 +250,7 @@ export function scarGeometry(parts) {
 export function rubbleParts(variant) {
   const random = mulberry32(1301 + variant * 977);
   const count = 5 + variant;
-  const parts = [{ kind: "card", sx: 2.05, sy: 1, sz: 2.05, x: 0, y: LAYER.rubbleDust, z: 0, yaw: variant * 0.7, rect: STAIN_RECT }];
+  const parts = [{ kind: "stain", outline: stainOutline(random), sx: 2.05, sy: 1, sz: 2.05, x: 0, y: LAYER.rubbleDust, z: 0, yaw: variant * 0.7, rect: STAIN_RECT }];
   for (let index = 0; index < count; index += 1) {
     const angle = (index / count) * Math.PI * 2 + random() * 0.8;
     const reach = 0.15 + random() * 0.5;
@@ -263,7 +274,7 @@ export function rubbleParts(variant) {
 export function wreckParts(variant) {
   const random = mulberry32(7717 + variant * 409);
   const count = 2 + (variant % 2);
-  const parts = [{ kind: "card", sx: 1.5, sy: 1, sz: 1.5, x: 0, y: LAYER.wreckStain, z: 0, yaw: 0, rect: STAIN_RECT }];
+  const parts = [{ kind: "stain", outline: stainOutline(random), sx: 1.5, sy: 1, sz: 1.5, x: 0, y: LAYER.wreckStain, z: 0, yaw: 0, rect: STAIN_RECT }];
   for (let index = 0; index < count; index += 1) {
     const angle = random() * Math.PI * 2;
     const reach = 0.15 + random() * 0.35;

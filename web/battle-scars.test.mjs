@@ -110,7 +110,8 @@ test("rubble piles merge five to seven chunks under the height cap and wrecks tw
     const rubble = rubbleParts(variant);
     const chunks = rubble.filter((part) => part.kind === "box").length;
     assert.ok(chunks >= 5 && chunks <= 7, `rubble variant ${variant} has ${chunks} chunks`);
-    assert.equal(rubble.filter((part) => part.kind === "card").length, 1);
+    assert.equal(rubble.filter((part) => part.kind === "stain").length, 1);
+    assert.equal(wreckParts(variant).filter((part) => part.kind === "stain").length, 1);
     const wreck = wreckParts(variant);
     const wreckChunks = wreck.filter((part) => part.kind === "box").length;
     assert.ok(wreckChunks >= 2 && wreckChunks <= 3, `wreck variant ${variant} has ${wreckChunks} chunks`);
@@ -122,6 +123,16 @@ test("rubble piles merge five to seven chunks under the height cap and wrecks tw
       const positions = geometry.getAttribute("position");
       assert.equal(geometry.getAttribute("uv2").count, positions.count);
       assert.equal(geometry._toJSON().shape, "custom_mesh");
+    }
+  }
+  for (const parts of [rubbleParts(1), wreckParts(1)]) {
+    const stain = scarGeometry(parts.filter((part) => part.kind === "stain"));
+    const positions = stain.getAttribute("position").array;
+    const index = stain.getIndex().array;
+    for (let triangle = 0; triangle < index.length; triangle += 3) {
+      const [a, b, c] = [index[triangle], index[triangle + 1], index[triangle + 2]].map((vertex) => positions.slice(vertex * 3, vertex * 3 + 3));
+      const ux = b[0] - a[0], uz = b[2] - a[2], vx = c[0] - a[0], vz = c[2] - a[2];
+      assert.ok(uz * vx - ux * vz > 0, "stain triangles face up");
     }
   }
   const variants = new Set();
