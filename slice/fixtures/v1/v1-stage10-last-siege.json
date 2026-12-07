@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "screen": "playing",
+  "level": 10,
+  "maxEnemies": 13,
+  "stats": {
+    "score": 0,
+    "tanksDestroyed": 20,
+    "timeSeconds": 0,
+    "stageScore": 0,
+    "stars": 0,
+    "bonuses": {
+      "noDeath": false,
+      "underPar": false,
+      "fortress": false
+    }
+  },
+  "bonusBanner": null,
+  "slice": {
+    "time": 7.999999999999981,
+    "outcome": null,
+    "eagleThreatAt": 7.266666666666651,
+    "score": 0,
+    "lives": 3,
+    "entry": {
+      "score": 0,
+      "abilityCharges": {
+        "missileStrike": 0,
+        "airSupport": 0
+      }
+    },
+    "chain": {
+      "multiplier": 1,
+      "lastKillAt": null
+    },
+    "tally": {
+      "kills": {},
+      "chainBonus": 0,
+      "bestChain": 1
+    },
+    "livesLost": 0,
+    "clearTime": null,
+    "playerSpeed": 5,
+    "shotSpeed": 15,
+    "shotDamage": 1,
+    "fireRate": 0.5,
+    "fireCooldown": 9.71445146547012e-17,
+    "bounds": {
+      "x": -13.5,
+      "y": -13.5,
+      "w": 27,
+      "h": 27
+    },
+    "rng": {
+      "type": "mulberry32",
+      "state": 4103143976
+    },
+    "stage": {
+      "level": 10,
+      "table": "LEVEL_10_MAP",
+      "revision": 270823314,
+      "wallChanges": {
+        "4,5": {
+          "alive": false,
+          "health": 0,
+          "missileHits": 0
+        },
+        "4,6": {
+          "alive": false,
+          "health": 0,
+          "missileHits": 0
+        },
+        "4,7": {
+          "alive": false,
+          "health": 0,
+          "missileHits": 0
+        }
+      }
+    },
+    "player": {
+      "x": -4,
+      "y": -1.7000000000000002,
+      "direction": "up",
+      "health": 3,
+      "damage": 1,
+      "faction": "player",
+      "width": 1.8,
+      "depth": 1.8,
+      "active": true,
+      "invincible": 999999992.0000076,
+      "invincibleSource": "spawn",
+      "rapidFire": false,
+      "savedFireCooldown": 0
+    },
+    "wave": {
+      "remaining": 10,
+      "active": 3,
+      "timer": 0.4333333333333331,
+      "maxActive": 4,
+      "interval": 2.8,
+      "clearRadius": 2,
+      "respawnDelay": 2,
+      "completeDelay": 2,
+      "spawns": [
+        {
+          "x": -12,
+          "y": -12,
+          "column": 0,
+          "row": 0
+        },
+        {
+          "x": -8,
+          "y": -12,
+          "column": 2,
+          "row": 0
+        },
+        {
+          "x": -4,
+          "y": -12,
+          "column": 4,
+          "row": 0
+        },
+        {
+          "x": 0,
+          "y": -12,
+          "column": 6,
+          "row": 0
+        },
+        {
+          "x": 4,
+          "y": -12,
+          "column": 8,
+          "row": 0
+        },
+        {
+          "x": 8,
+          "y": -12,
+          "column": 10,
+          "row": 0
+        },
+        {
+          "x": 12,
+          "y": -12,
+          "column": 12,
+          "row": 0
+        }
+      ],
+      "playerSpawn": {
+        "x": -4,
+        "y": 12
+      },
+      "respawnTimer": null,
+      "completeTimer": null,
+      "raidCap": 3,
+      "encounter": {
+        "level": 10,
+        "revision": 1
+      }
+    },
+    "abilityCharges": {
+      "missileStrike": 0,
+      "airSupport": 0
+    },
+    "heavyShell": 0,
+    "eagleWard": false,
+    "fortify": null,
+    "tanks": [],
+    "enemies": [
+      {
+        "id": "enemy-1",
+        "variant": "basic",
+        "x": 4.000000000000007,
+        "y": 7.399999999999965,
+        "direction": {
+          "x": 0,
+          "y": 1
+        },
+        "speed": 3,
+        "health": 1,
+        "maxHealth": 1,
+        "damage": 1,
+        "fireRate": 1,
+        "fireCooldown": 0,
+        "thinkTime": 1.0333333333333319,
+        "directionChangeTime": 0,
+        "frozen": false,
+        "frozenTimer": 0,
+        "target": "player",
+        "intent": "raid",
+        "intentCell": "8,10",
+        "intentLane": null,
+        "avoidCells": [],
+        "alive": true,
+        "active": true,
+        "faction": "enemy",
+        "fromWave": true,
+        "carrier": null
+      },
+      {
+        "id": "enemy-2",
+        "variant": "mortar",
+        "x": 4,
+        "y": -8.333333333333307,
+        "direction": {
+          "x": 0,
+          "y": 1
+        },
+        "speed": 2.5,
+        "health": 2,
+        "maxHealth": 2,
+        "damage": 1,
+        "fireRate": 1,
+        "fireCooldown": 0,
+        "thinkTime": 1.5,
+        "directionChangeTime": 0,
+        "frozen": false,
+        "frozenTimer": 0,
+        "target": "player",
+        "intent": "hunt",
+        "intentCell": "8,2",
+        "intentLane": null,
+        "avoidCells": [],
+        "alive": true,
+        "active": true,
+        "faction": "enemy",
+        "fromWave": true,
+        "carrier": "eagle-ward",
+        "attack": {
+          "kind": "mortar",
+          "stage": "aim",
+          "remaining": 1.1333333333333324,
+          "duration": 1.4,
+          "aim": {
+            "column": 4,
+            "row": 5,
+            "x": -4,
+            "y": -2
+          },
+          "direction": null
+        }
+      },
+      {
+        "id": "enemy-3",
+        "variant": "fast",
+        "x": -5.533333333333333,
+        "y": -4,
+        "direction": {
+          "x": -1,
+          "y": 0
+        },
+        "speed": 7,
+        "health": 1,
+        "maxHealth": 1,
+        "damage": 1,
+        "fireRate": 0.8,
+        "fireCooldown": -0.033333333333333125,
+        "thinkTime": 0.633333333333332,
+        "directionChangeTime": 0,
+        "frozen": false,
+        "frozenTimer": 0,
+        "target": "player",
+        "intent": "hunt",
+        "intentCell": "3,4",
+        "intentLane": null,
+        "avoidCells": [
+          {
+            "cell": "3,5",
+            "until": 12.533333333333317
+          },
+          {
+            "cell": "4,4",
+            "until": 12.89999999999998
+          },
+          {
+            "cell": "3,4",
+            "until": 12.933333333333316
+          }
+        ],
+        "alive": true,
+        "active": true,
+        "faction": "enemy",
+        "fromWave": true,
+        "carrier": null
+      }
+    ],
+    "shots": [
+      {
+        "id": "shot-16",
+        "x": -4,
+        "y": -12.1,
+        "dx": 0,
+        "dy": -1,
+        "direction": "up",
+        "speed": 15,
+        "damage": 1,
+        "lifetime": 4.466666666666669,
+        "source": {
+          "kind": "player"
+        },
+        "faction": "player",
+        "enemy": null
+      }
+    ],
+    "missiles": [],
+    "effects": [],
+    "bonuses": [],
+    "activeBonuses": [],
+    "pendingBursts": [],
+    "missileStrike": null,
+    "missileWarning": null,
+    "bomberPasses": [],
+    "counters": {
+      "shotsFired": 16,
+      "bricksRemoved": 3,
+      "wallsRemoved": 3,
+      "tanksDestroyed": 0,
+      "missilesLaunched": 0,
+      "missileHits": 0,
+      "missilesCleaned": 0,
+      "enemiesSpawned": 3,
+      "enemyShotsFired": 1,
+      "enemiesDestroyed": 0,
+      "bossesDestroyed": 0,
+      "bonusesSpawned": 0,
+      "bonusesCollected": 0,
+      "bonusesExpired": 0,
+      "missileStrikes": 0,
+      "airSupportCalled": 0
+    }
+  }
+}

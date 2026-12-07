@@ -98,20 +98,20 @@ const REFERENCE_STAGES = [
   {
     level: 9,
     table: "LEVEL_9_MAP",
-    hash: "7496568bea21513759a45820f796e62820dd2801d842aec47551115809671cdf",
-    counts: { empty: 91, brick: 32, steel: 14, water: 22, trees: 2, eagle: 1, player_spawn: 2, enemy_spawn: 5 },
+    hash: "41023d5c1122caae4af481a679ee069c35c4ea1620f56a8c9d3dfbaf31e9fc9a",
+    counts: { empty: 83, brick: 20, steel: 6, water: 49, trees: 5, eagle: 1, player_spawn: 1, enemy_spawn: 4 },
     base: [6, 12],
-    playerSpawns: [[4, 12], [8, 12]],
-    enemySpawns: [[0, 0], [4, 0], [6, 0], [8, 0], [12, 0]],
+    playerSpawns: [[1, 12]],
+    enemySpawns: [[0, 0], [4, 0], [7, 0], [12, 0]],
   },
   {
     level: 10,
     table: "LEVEL_10_MAP",
-    hash: "2bf5126eed2a0f1c789cd26ffe6821996999fcf474f10884f6b7bbc85d68be3f",
-    counts: { empty: 96, brick: 24, steel: 26, water: 9, trees: 4, eagle: 1, player_spawn: 2, enemy_spawn: 7 },
+    hash: "f77dde42a095c943798ccedd296659ed3ad86c293be0bc05ed62d34eba4c2f6a",
+    counts: { empty: 102, brick: 29, steel: 5, water: 11, trees: 15, eagle: 1, player_spawn: 1, enemy_spawn: 5 },
     base: [6, 12],
-    playerSpawns: [[4, 12], [8, 12]],
-    enemySpawns: [[0, 0], [2, 0], [4, 0], [6, 0], [8, 0], [10, 0], [12, 0]],
+    playerSpawns: [[3, 12]],
+    enemySpawns: [[0, 0], [2, 0], [6, 0], [9, 0], [12, 0]],
   },
 ];
 
