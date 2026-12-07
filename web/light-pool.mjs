@@ -76,6 +76,13 @@ export function createLightPool(engine, { maxLamps = LIGHT_POOL.lamps, pulses: p
       lamps = list.slice(0, LIGHT_POOL.lamps);
       applyLamps();
     },
+    aimLamp(index, light) {
+      if (!light || index < 0 || index >= lamps.length || index >= limitLamps) return false;
+      return write(index, light, light.intensity);
+    },
+    parkLamp(index) {
+      return park(index);
+    },
     setQuality(preset) {
       limitLamps = Math.min(preset.maxLamps, LIGHT_POOL.lamps);
       allowPulses = Boolean(preset.pulses);

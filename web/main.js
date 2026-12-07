@@ -390,7 +390,7 @@ async function main() {
 
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
-  const biomeKits = createBiomeKits();
+  const biomeKits = createBiomeKits({ lightPool });
   window.__vrpaiBiomes = biomeKits;
   let theme = null;
   let lighting = null;
@@ -1333,7 +1333,7 @@ async function main() {
       dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
-    if (dt > 0 && activeKit?.update?.(dt)) dirty = true;
+    if (dt > 0 && activeKit?.update?.(dt, boundSlice?.time ?? 0)) dirty = true;
     if (eagleHq.update(boundSlice, dt)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {

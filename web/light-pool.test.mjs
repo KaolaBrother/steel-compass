@@ -135,3 +135,23 @@ test("the pool respects a smaller engine cap and a missing engine", () => {
   assert.equal(none.pulse(flash(1)), null);
   assert.equal(none.snapshot().capacity, 0);
 });
+
+test("a moving lamp aims its slot and parks when the light is off or quality drops", () => {
+  const engine = makeEngine();
+  const pool = createLightPool(engine);
+  pool.setLamps([lamp(-6), lamp(6), lamp(0), lamp(3)]);
+  assert.equal(pool.aimLamp(3, { ...lamp(5, 40), y: 6, z: 2 }), true);
+  assert.deepEqual(engine.lights[3].position, [5, 6, 2]);
+  assert.equal(engine.lights[3].intensity, 40);
+  assert.equal(pool.aimLamp(4, lamp(1)), false);
+  assert.equal(pool.aimLamp(-1, lamp(1)), false);
+  assert.equal(pool.aimLamp(1, null), false);
+
+  assert.equal(pool.parkLamp(3), true);
+  assert.equal(engine.lights[3].enabled, false);
+  assert.equal(pool.snapshot().lamps, 3);
+  assert.equal(pool.parkLamp(3), false);
+
+  pool.setQuality(QUALITY_PRESETS.lite);
+  assert.equal(pool.aimLamp(3, lamp(5, 40)), false);
+});

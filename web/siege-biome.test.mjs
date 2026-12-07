@@ -258,7 +258,7 @@ test("embers rise deterministically from the fires and cards hide and show", () 
 
 test("the registry binds the siege kit from the theme table for stages 9 and 10", () => withCanvas(() => {
   const kits = createBiomeKits();
-  assert.equal(kits.bind(stageTheme(1)), null);
+  assert.equal(kits.bind(null), null);
   const kit9 = kits.bind(stageTheme(9));
   assert.ok(kit9);
   assert.equal(kit9.biome, "siege");

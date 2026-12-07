@@ -1,3 +1,5 @@
+import { CITADEL_PALETTE, CITADEL_STAGE_THEMES } from "./biomes/citadel.mjs";
+
 export const BIOMES = Object.freeze(["courtyard", "desert", "river", "citadel", "siege"]);
 
 export const MAX_STAGE_LAMPS = 4;
@@ -43,16 +45,7 @@ const PALETTES = {
     canopy: rgb(0.16, 0.4, 0.22),
     perimeter: rgb(0.47, 0.47, 0.43),
   },
-  citadel: {
-    ground: rgb(0.5, 0.5, 0.54),
-    groundAccent: rgb(0.38, 0.38, 0.42),
-    brick: rgb(0.6, 0.3, 0.24),
-    mortar: rgb(0.3, 0.28, 0.28),
-    steel: rgb(0.56, 0.6, 0.7),
-    water: rgb(0.16, 0.3, 0.5),
-    canopy: rgb(0.22, 0.4, 0.24),
-    perimeter: rgb(0.36, 0.38, 0.44),
-  },
+  citadel: CITADEL_PALETTE,
   siege: {
     ground: rgb(0.43, 0.42, 0.46),
     groundAccent: rgb(0.26, 0.25, 0.29),
@@ -161,37 +154,8 @@ const LEVELS = [
       lamp(10, 2.2, -4, [1, 0.68, 0.32], 46, 9.5),
     ],
   }),
-  theme(7, "citadel", {
-    hour: "overcast evening",
-    sun: { azimuthDeg: 250, elevationDeg: 40, intensity: 1.3, color: [0.78, 0.8, 0.88] },
-    ambient: [0.1, 0.1, 0.12],
-    hemisphere: { sky: [0.46, 0.48, 0.54], ground: [0.18, 0.18, 0.2], intensity: 0.9 },
-    clear: [0.16, 0.17, 0.2],
-    fog: { density: 0.012, color: [0.16, 0.17, 0.2] },
-    bloom: { intensity: 0.3, threshold: 1, radius: 0.5 },
-    grade: { contrast: 1.06, saturation: 0.82 },
-    vignette: { strength: 0.3, radius: 0.76 },
-    lamps: [
-      lamp(-6, 2.6, 10, [1, 0.62, 0.28], 22, 8),
-      lamp(6, 2.6, 10, [1, 0.62, 0.28], 22, 8),
-    ],
-  }),
-  theme(8, "citadel", {
-    hour: "night",
-    sun: { azimuthDeg: 290, elevationDeg: 46, intensity: 0.9, color: [0.52, 0.6, 1] },
-    ambient: [0.05, 0.045, 0.06],
-    hemisphere: { sky: [0.16, 0.16, 0.3], ground: [0.1, 0.05, 0.03], intensity: 0.7 },
-    clear: [0.06, 0.03, 0.02],
-    bloom: { intensity: 0.6, threshold: 0.9, radius: 0.7 },
-    grade: { exposure: 1.15, temperature: 0.1 },
-    vignette: { strength: 0.4, radius: 0.7 },
-    lamps: [
-      lamp(0, 2.4, 11.2, [1, 0.72, 0.34], 28, 10),
-      lamp(-10, 2.2, -4, [1, 0.5, 0.18], 30, 9),
-      lamp(10, 2.2, -4, [1, 0.5, 0.18], 30, 9),
-      lamp(0, 2.2, 2, [1, 0.56, 0.22], 26, 8),
-    ],
-  }),
+  theme(7, "citadel", CITADEL_STAGE_THEMES[7]),
+  theme(8, "citadel", CITADEL_STAGE_THEMES[8]),
   theme(9, "siege", {
     hour: "moonlight",
     sun: { azimuthDeg: 300, elevationDeg: 52, intensity: 0.9, color: [0.5, 0.62, 1] },
