@@ -25,13 +25,22 @@ function isAmount(value) {
   return Number.isFinite(value) && value >= 0;
 }
 
+function sanitizeSeen(value) {
+  if (!isPlainObject(value)) return {};
+  const seen = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (key.length > 0 && key.length <= 64 && entry === true) seen[key] = true;
+  }
+  return seen;
+}
+
 function seededRecords(checkpoint) {
   let unlockedThrough = 1;
   if (checkpoint && isStageLevel(checkpoint.level)) {
     const cleared = checkpoint.screen === SCREENS.levelComplete ? 1 : 0;
     unlockedThrough = Math.min(STAGES.length, checkpoint.level + cleared);
   }
-  return { v: RECORDS_VERSION, unlockedThrough, stages: {} };
+  return { v: RECORDS_VERSION, unlockedThrough, stages: {}, seen: {} };
 }
 
 function parseRecords(raw) {
@@ -61,7 +70,12 @@ function parseRecords(raw) {
       stages[key] = { bestScore: entry.bestScore, bestTime: entry.bestTime, stars: entry.stars };
     }
   }
-  return { v: RECORDS_VERSION, unlockedThrough: value.unlockedThrough, stages };
+  return {
+    v: RECORDS_VERSION,
+    unlockedThrough: value.unlockedThrough,
+    stages,
+    seen: sanitizeSeen(value.seen),
+  };
 }
 
 export function createRecords(options = {}) {
@@ -100,6 +114,18 @@ export function createRecords(options = {}) {
     return entry ? { ...entry } : null;
   }
 
+  function seen(id) {
+    return typeof id === "string" && data.seen[id] === true;
+  }
+
+  function markSeen(id) {
+    if (typeof id !== "string" || id.length === 0 || id.length > 64) return false;
+    if (data.seen[id] === true) return false;
+    data.seen[id] = true;
+    write();
+    return true;
+  }
+
   let lastClear = null;
 
   function observe(campaign, events = []) {
@@ -126,6 +152,8 @@ export function createRecords(options = {}) {
   return {
     observe,
     stage,
+    seen,
+    markSeen,
     get lastClear() {
       return lastClear;
     },
@@ -136,6 +164,7 @@ export function createRecords(options = {}) {
       key,
       unlockedThrough: unlockAll ? STAGES.length : data.unlockedThrough,
       stages: Object.fromEntries(Object.keys(data.stages).map((level) => [level, stage(level)])),
+      seen: { ...data.seen },
     }),
   };
 }
