@@ -1123,6 +1123,7 @@ export function createTankModel(kind) {
   let carrierClock = 0;
   let recoilClock = 0;
   let flashLevel = 0;
+  let flashDecay = FLASH_DECAY_PER_SECOND;
   let kickClock = 0;
   let kickPitch = 0;
   let kickRoll = 0;
@@ -1348,9 +1349,10 @@ export function createTankModel(kind) {
     return true;
   }
 
-  function flash(strength = 1) {
+  function flash(strength = 1, seconds = null) {
     if (!Number.isFinite(strength) || strength <= 0) return false;
     flashLevel = Math.max(flashLevel, Math.min(1.5, strength));
+    flashDecay = Number.isFinite(seconds) && seconds > 0 ? flashLevel / seconds : FLASH_DECAY_PER_SECOND;
     applyAppearance();
     return true;
   }
@@ -1430,7 +1432,7 @@ export function createTankModel(kind) {
       changed = true;
     }
     if (flashLevel > 0) {
-      flashLevel = Math.max(0, flashLevel - dt * FLASH_DECAY_PER_SECOND);
+      flashLevel = Math.max(0, flashLevel - dt * flashDecay);
       applyAppearance();
       changed = true;
     }

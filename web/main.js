@@ -34,6 +34,7 @@ import { STAGE_THEMES, stageTheme } from "./stage-themes.mjs";
 import { createLightPool } from "./light-pool.mjs";
 import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
+import { createFeel } from "./feel.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
@@ -462,6 +463,7 @@ async function main() {
   const fxLeaves = new Map();
   let wardPip = null;
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
+  const feel = createFeel(app.scene, { groundTop: GROUND_TOP, enemies: enemyMeshes, player: () => player, slice: () => boundSlice });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
   const liveShots = new Set();
   const liveMissiles = new Set();
@@ -789,6 +791,7 @@ async function main() {
     if (!sameStage) view = null;
     const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
     if (nextTheme !== theme) bindTheme(nextTheme);
+    feel.bind(nextTheme);
     if (boundSlice === null) {
       stage = null;
       if (player && playerVisible) {
@@ -1337,12 +1340,14 @@ async function main() {
       const fromX = slice.player?.x ?? 0;
       const fromY = slice.player?.y ?? 0;
       try {
-        events = campaign.step(input.action(), dt);
+        events = feel.step(dt, () => campaign.step(input.action(), dt));
       } catch (err) {
         note("slice-error", { error: String(err?.message ?? err) });
         events = [];
       }
-      if (slice.player && slice.playerSpeed > 0) {
+      if (events === null) {
+        events = [];
+      } else if (slice.player && slice.playerSpeed > 0) {
         const moved = Math.hypot(slice.player.x - fromX, slice.player.y - fromY);
         audio.setEngine(Math.min(1, moved / dt / slice.playerSpeed));
       } else {
@@ -1465,6 +1470,7 @@ async function main() {
       get: () => ({ ...lighting, shadowMap, quality: quality.snapshot(), lights: lightPool.snapshot(), live: readEngineLightingState(engine) }),
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
+    feel: { enumerable: true, get: () => feel.snapshot() },
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },
     sceneStats: { enumerable: true, get: () => sceneMeshStats(app.scene) },

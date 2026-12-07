@@ -243,6 +243,10 @@ test("every visual-effect simulation event resolves to a cue that builds a voice
 
 test("camera feedback event list matches the event strength function", () => {
   const samples = {
+    "shot-fired": { type: "shot-fired", source: "player", direction: "up" },
+    "brick-hit": { type: "brick-hit" },
+    "wall-hit": { type: "wall-hit", element: "steel", source: "player" },
+    "enemy-destroyed": { type: "enemy-destroyed", enemy: "enemy-1" },
     "wall-destroyed": { type: "wall-destroyed", element: "eagle" },
     "tank-hit": { type: "tank-hit", damage: 2, blocked: false },
     "boss-destroyed": { type: "boss-destroyed" },
