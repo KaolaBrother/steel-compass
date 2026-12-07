@@ -47,6 +47,7 @@ import { createRecords } from "./records.mjs";
 import { createStageFlow } from "./stage-flow.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
 import { createBattleScars } from "./battle-scars.mjs";
+import { createTeaching } from "./teaching.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -740,12 +741,19 @@ async function main() {
     lastFacing = boundSlice.player.direction;
     syncSliceActors(boundSlice, 0);
     applyFrame();
+    teaching.bind(boundSlice ? { level: campaign.level, slice: boundSlice } : null);
   }
 
   const touchControls = createTouchControls({
     pad: document.getElementById("pad"),
     fire: document.getElementById("fire"),
     special: document.getElementById("special"),
+  });
+
+  const teaching = createTeaching({
+    root: document.getElementById("teaching"),
+    records,
+    groundTop: GROUND_TOP,
   });
 
   let lastContinueLabel = null;
@@ -1351,6 +1359,16 @@ async function main() {
     reflect();
     stageFlow.update(dt);
     screens.hud.update(dt, frameEvents);
+    teaching.update(dt, {
+      playing: isPlaying(),
+      paused: stageFlow.holding(),
+      level: campaign.level,
+      slice: boundSlice,
+      events: frameEvents,
+      view,
+      viewport: { width: canvas.clientWidth, height: canvas.clientHeight },
+      telegraphs: telegraphFx.snapshot(),
+    });
     if (sliceRebound) {
       sliceRebound = false;
       dirty = true;

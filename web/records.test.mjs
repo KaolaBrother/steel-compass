@@ -49,7 +49,7 @@ test("a corrupt value is replaced by defaults without an error", () => {
     const storage = memoryStorage({ [RECORDS_KEY]: raw });
     const records = createRecords({ storage });
     assert.equal(records.unlockedThrough, 1, raw);
-    assert.deepEqual(JSON.parse(storage.values.get(RECORDS_KEY)), { v: 1, unlockedThrough: 1, stages: {} }, raw);
+    assert.deepEqual(JSON.parse(storage.values.get(RECORDS_KEY)), { v: 1, unlockedThrough: 1, stages: {}, seen: {} }, raw);
   }
   const partial = memoryStorage({
     [RECORDS_KEY]: '{"v":1,"unlockedThrough":3,"stages":{"1":{"bestScore":"x"},"2":{"bestScore":5,"bestTime":9,"stars":3}}}',
@@ -90,4 +90,57 @@ test("a direct stage query writes no records", () => {
   const records = createRecords({ storage, search: "?stage=4" });
   assert.equal(clear(records, 4, { score: 1, time: 1, stars: 1 }), false);
   assert.equal(storage.values.size, 0);
+});
+
+test("seen hint flags persist beside the stage records", () => {
+  const storage = memoryStorage();
+  const records = createRecords({ storage });
+  assert.equal(records.seen("move"), false);
+  assert.equal(records.markSeen("move"), true);
+  assert.equal(records.markSeen("move"), false);
+  assert.equal(records.seen("move"), true);
+  const stored = JSON.parse(storage.values.get(RECORDS_KEY));
+  assert.deepEqual(stored.seen, { move: true });
+  const reloaded = createRecords({ storage });
+  assert.equal(reloaded.seen("move"), true);
+  assert.equal(reloaded.seen("fire"), false);
+  assert.deepEqual(reloaded.snapshot().seen, { move: true });
+});
+
+test("corrupt or missing seen flags fall back to not seen without an error", () => {
+  const bodies = [
+    '{"v":1,"unlockedThrough":1,"stages":{},"seen":[]}',
+    '{"v":1,"unlockedThrough":1,"stages":{},"seen":null}',
+    '{"v":1,"unlockedThrough":1,"stages":{},"seen":"move"}',
+    '{"v":1,"unlockedThrough":1,"stages":{},"seen":{"move":"yes","fire":1,"rail":true}}',
+    '{"v":1,"unlockedThrough":1,"stages":{}}',
+  ];
+  for (const raw of bodies) {
+    const storage = memoryStorage({ [RECORDS_KEY]: raw });
+    const records = createRecords({ storage });
+    assert.equal(records.seen("move"), false, raw);
+    assert.equal(records.seen("rail"), raw.includes('"rail":true'), raw);
+    assert.doesNotThrow(() => records.markSeen("move"), raw);
+    assert.equal(records.seen("move"), true, raw);
+    assert.equal(createRecords({ storage }).seen("move"), true, raw);
+  }
+});
+
+test("a direct stage query keeps seen writes out of the profile", () => {
+  const storage = memoryStorage();
+  const records = createRecords({ storage, search: "?stage=4" });
+  assert.equal(records.markSeen("move"), true);
+  assert.equal(records.seen("move"), true);
+  assert.equal(storage.values.size, 0);
+  assert.equal(createRecords({ storage }).seen("move"), false);
+});
+
+test("storage that throws still answers seen reads and writes", () => {
+  const broken = () => {
+    throw new Error("denied");
+  };
+  const records = createRecords({ storage: { getItem: broken, setItem: broken } });
+  assert.equal(records.seen("move"), false);
+  assert.doesNotThrow(() => records.markSeen("move"));
+  assert.equal(records.seen("move"), true);
 });
