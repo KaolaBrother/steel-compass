@@ -1,0 +1,52 @@
+const ICONS = Object.freeze({
+  heart: "M12 21 C7.2 16.6 3.5 13.6 3.5 9.4 C3.5 6.5 5.7 4.5 8.3 4.5 C9.9 4.5 11.1 5.3 12 6.6 C12.9 5.3 14.1 4.5 15.7 4.5 C18.3 4.5 20.5 6.5 20.5 9.4 C20.5 13.6 16.8 16.6 12 21 Z",
+  tank: "M4 4 h4 v16 H4 Z M16 4 h4 v16 h-4 Z M9.5 5 h5 v14 h-5 Z M10.5 9 h3 v4 h-3 Z M11 1.5 h2 V7 h-2 Z",
+  "enemy-tank": "M4 4 h4 v16 H4 Z M16 4 h4 v16 h-4 Z M9.5 5 h5 v14 h-5 Z M10.5 11 h3 v4 h-3 Z M11 17 h2 v5.5 h-2 Z",
+  eagle: "M12 3 L15.6 6.8 L21 5.5 L18.2 9.4 L21 12 L14.8 12 L13.2 15 L13.2 19.5 L12 21.5 L10.8 19.5 L10.8 15 L9.2 12 L3 12 L5.8 9.4 L3 5.5 L8.4 6.8 Z",
+  shield: "M12 2 L20 5.2 V11 C20 16.4 16.7 20.3 12 22 C7.3 20.3 4 16.4 4 11 V5.2 Z",
+  "rapid-fire": "M13.5 2 L5.5 13.8 h4.6 l-1.3 8.2 L18.5 10.2 h-4.8 Z",
+  snowflake:
+    "M11 3 h2 v18 h-2 Z M19.29 6.63 L20.29 8.37 L4.71 17.37 L3.71 15.63 Z M4.71 6.63 L3.71 8.37 L19.29 17.37 L20.29 15.63 Z M10.5 10.5 h3 v3 h-3 Z",
+  "heavy-shell":
+    "M10.5 21 V8.5 L12 4 L13.5 8.5 V21 Z M4.5 21 v-8.5 L6 8 L7.5 12.5 V21 Z M16.5 21 v-8.5 L18 8 L19.5 12.5 V21 Z",
+  fortify: "M3 21 V12 H5.5 V8 H9 V12 H10.8 V8 H14.3 V12 H16 V8 H19.5 V12 H21 V21 Z",
+  missile: "M10 8 C10 4.6 11 3 12 1.5 C13 3 14 4.6 14 8 V15 h-4 Z M10 14.5 L6.5 18 V21.5 H10 Z M14 14.5 L17.5 18 V21.5 H14 Z",
+  bomber:
+    "M12 2 L14 7.8 L21.5 11.5 L14.2 13 L14.7 17.3 L17.8 19.5 L12 18.4 L6.2 19.5 L9.3 17.3 L9.8 13 L2.5 11.5 L10 7.8 Z",
+  star: "M12 2.5 L14.6 8.7 L21.2 9.5 L16.4 13.9 L17.8 20.4 L12 17 L6.2 20.4 L7.6 13.9 L2.8 9.5 L9.4 8.7 Z",
+  clock:
+    "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M12 4.5 A7.5 7.5 0 1 1 12 19.5 A7.5 7.5 0 1 1 12 4.5 Z M11 6.5 h2 V13 h-2 Z M13 11 h4.5 v2 h-4.5 Z",
+  lock: "M4.5 10.5 h15 V21.5 h-15 Z M7 10 V6.8 a5 5 0 0 1 10 0 V10 h-2.6 V7 a2.4 2.4 0 1 0 -4.8 0 V10 Z",
+  pause: "M6 4 h4 v16 H6 Z M14 4 h4 v16 h-4 Z",
+  play: "M6 4 L20 12 L6 20 Z",
+  "sound-on":
+    "M3 9 h4 L12 4 v16 L7 15 H3 Z M15.2 8.2 a5 5 0 0 1 0 7.6 l-1.4 -1.4 a3 3 0 0 0 0 -4.8 Z M17.4 5.4 a8.6 8.6 0 0 1 0 13.2 l-1.4 -1.4 a6.3 6.3 0 0 0 0 -10.4 Z",
+  "sound-off":
+    "M3 9 h4 L12 4 v16 L7 15 H3 Z M15.6 9.4 l1.9 1.9 l1.9 -1.9 l1.4 1.4 l-1.9 1.9 l1.9 1.9 l-1.4 1.4 l-1.9 -1.9 l-1.9 1.9 l-1.4 -1.4 l1.9 -1.9 l-1.9 -1.9 Z",
+  retry: "M12 2 l5 4.5 -5 4.5 V8.2 a6.3 6.3 0 1 0 6.3 6.1 h2.5 A8.8 8.8 0 1 1 12 3.6 Z",
+  home: "M12 3 L21 11 h-2.5 v9 h-4 v-5.5 h-5 V20 h-4 v-9 H3 Z",
+  arrow: "M4 10 h9 V5.5 L21 12 L13 18.5 V14 H4 Z",
+});
+
+export const PICKUP_ICONS = Object.freeze({
+  invincibility: "shield",
+  "eagle-shield": "eagle",
+  "missile-strike": "missile",
+  "freeze-enemies": "snowflake",
+  "extra-life": "heart",
+  "air-support": "bomber",
+  "heavy-shell": "heavy-shell",
+  "eagle-ward": "fortify",
+});
+
+export const ICON_NAMES = Object.freeze(Object.keys(ICONS));
+
+export function iconPath(name) {
+  return ICONS[name] ?? null;
+}
+
+export function iconSvg(name, size = 24) {
+  const d = iconPath(name);
+  if (!d) return "";
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" focusable="false" aria-hidden="true"><path d="${d}"/></svg>`;
+}
