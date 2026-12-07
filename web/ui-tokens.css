@@ -1,0 +1,62 @@
+:root {
+  --ui-ink: #0e1116;
+  --ui-panel: rgba(14, 17, 22, 0.78);
+  --ui-paper: #f4ecd8;
+  --ui-player: #ffc83d;
+  --ui-alert: #ff4d3d;
+  --ui-support: #36d6c3;
+  --ui-steel: #9fb2c8;
+
+  --ui-plate-top: #26303d;
+  --ui-plate-bottom: #141a24;
+  --ui-plate-edge-hi: rgba(255, 255, 255, 0.16);
+  --ui-plate-edge-lo: rgba(0, 0, 0, 0.42);
+  --ui-plate-player-top: #6b5418;
+  --ui-plate-player-bottom: #3d2f0d;
+  --ui-plate-line: #3a4f66;
+  --ui-focus: #ffc83d;
+
+  --ui-font:
+    ui-rounded, "SF Pro Rounded", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui,
+    sans-serif;
+  --ui-nums: tabular-nums;
+  --ui-text-xs: 12px;
+  --ui-text-sm: 14px;
+  --ui-text-md: 16px;
+  --ui-text-lg: 20px;
+  --ui-text-xl: 28px;
+  --ui-text-xxl: 44px;
+
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-space-10: 40px;
+  --ui-space-12: 48px;
+
+  --ui-radius-sm: 6px;
+  --ui-radius-md: 12px;
+  --ui-radius-lg: 20px;
+
+  --ui-motion-fast: 120ms;
+  --ui-motion-med: 200ms;
+  --ui-motion-slow: 320ms;
+
+  --ui-target: 44px;
+
+  --ui-safe-top: env(safe-area-inset-top, 0px);
+  --ui-safe-right: env(safe-area-inset-right, 0px);
+  --ui-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ui-safe-left: env(safe-area-inset-left, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-motion-fast: 0ms;
+    --ui-motion-med: 0ms;
+    --ui-motion-slow: 0ms;
+  }
+}
