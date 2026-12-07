@@ -24,14 +24,17 @@ import { SCREENS } from "./screens.mjs";
 import { STAKES, createChain } from "./stakes.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
 import { GRID, STAGES, TILE_RULES } from "./stage-layouts.mjs";
+import { setWallKind } from "./fortify.mjs";
 import { ENEMY_INTENTS, INTENT_FALLBACK, defaultRaidCap } from "./enemy-intent.mjs";
 
 export const SNAPSHOT_VERSION = 1;
 
 export const SNAPSHOT_V1_DEFAULTS = Object.freeze({
+  duelMaxHealth: Object.freeze({ guard: 6, marshal: 9, crown: 12 }),
   abilityCharges: Object.freeze({ missileStrike: 0, airSupport: 0 }),
   heavyShell: 0,
   eagleWard: false,
+  fortify: null,
   chain: Object.freeze({ multiplier: 1, lastKillAt: null }),
   livesLost: 0,
   clearTime: null,
@@ -54,6 +57,7 @@ const DUEL_ATTACK_KINDS = new Set([...Object.keys(DUEL_ATTACKS), "phase-cue"]);
 const VALID_MISSILE_CAUSES = new Set(["target", "wall", "ground", "lifetime"]);
 const VALID_BONUS_TYPES = new Set([...BONUS_TYPES, ...Object.keys(BONUS_VISUALS)]);
 const VALID_CARRIERS = new Set(PICKUPS);
+const RENAMED_PICKUPS = Object.freeze({ "eagle-shield": "rapid-fire" });
 const VALID_BOMBER_SIDES = new Set([...BOMBER_CONFIG.sides, "custom"]);
 const VALID_SHOT_FACTIONS = new Set(["player", "enemy"]);
 const COUNTER_KEYS = Object.freeze([
@@ -280,6 +284,16 @@ function captureWallChanges(stage) {
     }
   }
   return changes;
+}
+
+function captureFortify(slice) {
+  const fortify = slice.fortify;
+  if (!fortify) return null;
+  return {
+    timer: cleanNumber(fortify.timer),
+    cells: [...fortify.cells],
+    steel: fortify.cells.filter((key) => slice.stage.walls.get(key).element === "steel"),
+  };
 }
 
 function captureBomberPassEntry(slice, entry) {
@@ -540,6 +554,9 @@ export function captureCampaignSnapshot(input) {
         encounter: slice.wave.encounter == null
           ? null
           : { level: slice.wave.encounter.level, revision: slice.wave.encounter.revision },
+        ...(slice.wave.bossIncoming === undefined
+          ? {}
+          : { bossIncoming: cleanNumber(slice.wave.bossIncoming) }),
       },
       abilityCharges: {
         missileStrike: slice.abilityCharges.missileStrike,
@@ -547,6 +564,7 @@ export function captureCampaignSnapshot(input) {
       },
       heavyShell: slice.heavyShell ?? 0,
       eagleWard: slice.eagleWard === true,
+      fortify: captureFortify(slice),
       tanks: slice.tanks.map((tank) => ({
         x: cleanNumber(tank.x),
         y: cleanNumber(tank.y),
@@ -603,9 +621,15 @@ export function captureCampaignSnapshot(input) {
               phase: enemy.duel.phase,
               pendingPhase: enemy.duel.pendingPhase,
               cycle: enemy.duel.cycle,
+              ...(enemy.duel.entrance === undefined
+                ? {}
+                : { entrance: enemy.duel.entrance.map((point) => ({ x: cleanNumber(point.x), y: cleanNumber(point.y) })) }),
+              ...(enemy.duel.finale === undefined ? {} : { finale: cleanNumber(enemy.duel.finale) }),
+              ...(enemy.duel.escorts === undefined ? {} : { escorts: [...enemy.duel.escorts] }),
             };
           }
         }
+        if (enemy.escort === true) captured.escort = true;
         if (enemy.attack !== null && enemy.attack !== undefined) {
           captured.attack = {
             kind: enemy.attack.kind,
@@ -632,6 +656,7 @@ export function captureCampaignSnapshot(input) {
           }
           if (enemy.attack.lane !== undefined) captured.attack.lane = enemy.attack.lane;
           if (enemy.attack.phase !== undefined) captured.attack.phase = enemy.attack.phase;
+          if (enemy.attack.delayed !== undefined) captured.attack.delayed = enemy.attack.delayed;
         }
         return captured;
       }),
@@ -754,7 +779,7 @@ export function captureCampaignSnapshot(input) {
   };
 }
 
-function restoreStage(stageData, expectedLevel, authored) {
+function restoreStage(stageData, expectedLevel, authored, fortify) {
   assertPlainObject(stageData, "slice.stage");
   if (stageData.level !== expectedLevel) {
     fail("invalid-stage", "slice.stage.level does not match snapshot.level");
@@ -774,6 +799,12 @@ function restoreStage(stageData, expectedLevel, authored) {
   assertPlainObject(stageData.wallChanges, "slice.stage.wallChanges");
 
   const rebuilt = buildStageState(authored);
+  if (fortify !== null) {
+    if (fortify.cells.some((key) => rebuilt.walls.get(key)?.element !== "brick")) {
+      return { stale: "wall-key" };
+    }
+    for (const key of fortify.steel) setWallKind(rebuilt.walls.get(key), "steel");
+  }
   for (const key of Object.keys(stageData.wallChanges)) {
     if (!CELL_KEY_PATTERN.test(key)) {
       fail("invalid-wall-key", `malformed wall cell key: ${key}`);
@@ -804,6 +835,21 @@ function restoreStage(stageData, expectedLevel, authored) {
     wall.missileHits = missileHits;
   }
   return { stage: rebuilt };
+}
+
+function restoreFortify(raw) {
+  if (raw === undefined || raw === null) return SNAPSHOT_V1_DEFAULTS.fortify;
+  assertPlainObject(raw, "slice.fortify");
+  const keys = (value, path) => {
+    if (!Array.isArray(value)) fail("invalid-shape", `${path} must be an array`);
+    return value.map((key, index) => assertNonEmptyString(key, `${path}[${index}]`));
+  };
+  const cells = keys(raw.cells, "slice.fortify.cells");
+  const steel = keys(raw.steel, "slice.fortify.steel");
+  if (steel.some((key) => !cells.includes(key))) {
+    fail("invalid-shape", "slice.fortify.steel must be a subset of slice.fortify.cells");
+  }
+  return { timer: assertNonNegative(raw.timer, "slice.fortify.timer"), cells, steel };
 }
 
 function restoreAbilityCharges(raw) {
@@ -952,6 +998,9 @@ function restoreWave(raw, screen, player, expectedLevel) {
         ? defaultRaidCap(expectedLevel)
         : assertNonNegativeInt(raw.raidCap, "slice.wave.raidCap"),
       encounter,
+      ...(raw.bossIncoming === undefined
+        ? {}
+        : { bossIncoming: assertNonNegative(raw.bossIncoming, "slice.wave.bossIncoming") }),
     },
   };
 }
@@ -978,6 +1027,14 @@ function restoreTanks(raw) {
       active: assertBoolean(entry.active, `${path}.active`),
     });
   });
+}
+
+function currentDuelHealth(entry, health, maxHealth) {
+  const spec = entry.variant === "boss" ? BOSS_DUELS[entry.encounter] : undefined;
+  if (spec === undefined || maxHealth !== SNAPSHOT_V1_DEFAULTS.duelMaxHealth[entry.encounter]) {
+    return { health, maxHealth };
+  }
+  return { health: Math.round((health * spec.health) / maxHealth), maxHealth: spec.health };
 }
 
 function restoreEnemies(raw, player) {
@@ -1010,9 +1067,10 @@ function restoreEnemies(raw, player) {
     if (alive !== active) {
       fail("invalid-enemy", `${path}.alive and active must match`);
     }
-    const health = assertFinite(entry.health, `${path}.health`);
-    const maxHealth = assertPositive(entry.maxHealth, `${path}.maxHealth`);
-    if (alive && health <= 0) {
+    const savedHealth = assertFinite(entry.health, `${path}.health`);
+    const savedMaxHealth = assertPositive(entry.maxHealth, `${path}.maxHealth`);
+    const { health, maxHealth } = currentDuelHealth(entry, savedHealth, savedMaxHealth);
+    if (alive && health <= 0 && entry.duel?.finale === undefined) {
       fail("invalid-enemy", `${path} is alive with non-positive health`);
     }
     if (health > maxHealth) {
@@ -1034,7 +1092,7 @@ function restoreEnemies(raw, player) {
     }
     const fromWave = assertBoolean(entry.fromWave, `${path}.fromWave`);
     if (fromWave) waveCount += 1;
-    const carrier = entry.carrier ?? null;
+    const carrier = RENAMED_PICKUPS[entry.carrier] ?? entry.carrier ?? null;
     if (carrier !== null && !VALID_CARRIERS.has(carrier)) {
       fail("invalid-enemy", `${path}.carrier is not a known pickup: ${carrier}`);
     }
@@ -1133,6 +1191,7 @@ function restoreEnemies(raw, player) {
           phase,
           pendingPhase,
           cycle: assertNonNegativeInt(entry.duel.cycle, `${path}.duel.cycle`),
+          ...restoreDuelStaging(entry.duel, `${path}.duel`),
         };
       } else if (entry.duel !== undefined && entry.duel !== null) {
         fail("invalid-enemy", `${path}.duel without an encounter`);
@@ -1142,6 +1201,7 @@ function restoreEnemies(raw, player) {
     } else if (entry.encounter !== undefined || entry.duel !== undefined) {
       fail("invalid-enemy", `${path} non-boss enemy cannot carry duel fields`);
     }
+    if (entry.escort !== undefined && assertBoolean(entry.escort, `${path}.escort`)) enemy.escort = true;
     enemy.attack = restoreSpecialAttack(entry, path);
     attachEnemyTakeDamage(enemy);
     enemies.push(enemy);
@@ -1149,6 +1209,28 @@ function restoreEnemies(raw, player) {
   }
 
   return { enemies, enemyById, waveCount };
+}
+
+function restoreDuelStaging(raw, path) {
+  const staging = {};
+  if (raw.entrance !== undefined) {
+    if (!Array.isArray(raw.entrance)) fail("invalid-shape", `${path}.entrance must be an array`);
+    staging.entrance = raw.entrance.map((point, index) => {
+      assertPlainObject(point, `${path}.entrance[${index}]`);
+      return {
+        x: assertFinite(point.x, `${path}.entrance[${index}].x`),
+        y: assertFinite(point.y, `${path}.entrance[${index}].y`),
+      };
+    });
+  }
+  if (raw.finale !== undefined) staging.finale = assertNonNegative(raw.finale, `${path}.finale`);
+  if (raw.escorts !== undefined) {
+    if (!Array.isArray(raw.escorts) || raw.escorts.length === 0 || !raw.escorts.every((unit) => ENEMY_VARIANTS[unit])) {
+      fail("invalid-enemy", `${path}.escorts must list enemy variants`);
+    }
+    staging.escorts = [...raw.escorts];
+  }
+  return staging;
 }
 
 function restoreSpecialAttack(entry, path) {
@@ -1214,6 +1296,7 @@ function restoreSpecialAttack(entry, path) {
     if (attack.phase !== undefined && attack.phase !== null) {
       restored.phase = assertNonNegativeInt(attack.phase, `${attackPath}.phase`);
     }
+    if (attack.delayed !== undefined) restored.delayed = assertBoolean(attack.delayed, `${attackPath}.delayed`);
   }
   return restored;
 }
@@ -1456,7 +1539,8 @@ function restoreBonuses(raw) {
     const id = assertNonEmptyString(entry.id, `${path}.id`);
     if (seen.has(id)) fail("duplicate-id", `duplicate bonus id: ${id}`);
     seen.add(id);
-    if (!VALID_BONUS_TYPES.has(entry.type)) {
+    const type = RENAMED_PICKUPS[entry.type] ?? entry.type;
+    if (!VALID_BONUS_TYPES.has(type)) {
       fail("invalid-bonus", `${path}.type is unknown: ${entry.type}`);
     }
     const collected = assertBoolean(entry.collected, `${path}.collected`);
@@ -1467,7 +1551,7 @@ function restoreBonuses(raw) {
       id,
       x: assertFinite(entry.x, `${path}.x`),
       y: assertFinite(entry.y, `${path}.y`),
-      type: entry.type,
+      type,
       lifetime: assertPositive(entry.lifetime, `${path}.lifetime`),
       collected: false,
       age: assertNonNegative(entry.age, `${path}.age`),
@@ -1887,7 +1971,8 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
     fail("invalid-stage", `unknown stage level: ${level}`);
   }
 
-  const stageResult = restoreStage(s.stage, level, authored);
+  const fortify = restoreFortify(s.fortify);
+  const stageResult = restoreStage(s.stage, level, authored, fortify);
   if (stageResult.stale !== undefined) {
     return stageStartHydration({ level, stats, score, lives, rngState: s.rng.state, stage: authored });
   }
@@ -1942,6 +2027,7 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
     pendingBursts,
     heavyShell,
     eagleWard,
+    fortify: fortify === null ? null : { timer: fortify.timer, cells: fortify.cells },
     eagleThreatAt,
     missileStrike,
     missileWarning,

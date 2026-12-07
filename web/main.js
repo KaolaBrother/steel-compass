@@ -13,13 +13,13 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createCampaign } from "/slice/campaign.mjs";
 import { createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
-import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
+import { ACTIONS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
-import { BOSSES, ENCOUNTERS } from "/slice/encounters.mjs";
 import { createTankModel, facingYaw, tankModelKindForEnemy } from "./tank-models.mjs";
 import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
+import { frameObstacles } from "./hud.mjs";
 import { createAudio } from "./audio.mjs";
 import { createBgm } from "./bgm.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
@@ -29,6 +29,7 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { biomeKit } from "./biomes/index.mjs";
 import { createEagleHq } from "./eagle-hq.mjs";
 import { createCanopy } from "./tile-canopy.mjs";
 import { createTileWater } from "./tile-water.mjs";
@@ -73,8 +74,7 @@ const screens = createScreens(document.getElementById("screens"), { onAction: ha
 window.__vrpaiScreens = screens;
 
 function syncSoundButton() {
-  const button = screens.control("hud-mute");
-  if (button) button.textContent = audio.muted ? LABELS.soundMuted : LABELS.sound;
+  screens.setMuted(audio.muted);
 }
 
 function isPlaying() {
@@ -391,6 +391,7 @@ async function main() {
   const lightPool = createLightPool(engine, quality.preset);
   let theme = null;
   let lighting = null;
+  let activeKit = null;
   function bindTheme(next) {
     theme = next;
     lighting = applyStageTheme(engine, theme, quality.preset);
@@ -440,33 +441,14 @@ async function main() {
     return canvas.width / Math.max(1, canvas.height);
   }
 
-  function stageHasBoss(level) {
-    const encounter = ENCOUNTERS.find((entry) => entry.level === level);
-    return Boolean(encounter?.roster.some((unit) => unit in BOSSES));
-  }
-
-  function cssRect(element) {
-    if (!element) return null;
-    const rect = element.getBoundingClientRect();
-    return { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
-  }
-
   function gameplayChrome() {
     const restores = [];
-    const reveal = (element, probe) => {
-      if (!element) return;
-      if (element.hidden) {
-        element.hidden = false;
-        restores.push(() => {
-          element.hidden = true;
-        });
-      }
-      if (probe !== undefined && element.textContent === "") {
-        element.textContent = probe;
-        restores.push(() => {
-          element.textContent = "";
-        });
-      }
+    const reveal = (element) => {
+      if (!element?.hidden) return;
+      element.hidden = false;
+      restores.push(() => {
+        element.hidden = true;
+      });
     };
     const previousScreen = document.body.dataset.screen;
     document.body.dataset.screen = "playing";
@@ -474,31 +456,7 @@ async function main() {
       document.body.dataset.screen = previousScreen;
     });
     reveal(document.querySelector(".panel-hud"));
-    const stats = document.querySelector(".hud-stats");
-    for (const field of stats ? [...stats.children] : []) {
-      reveal(field, "88");
-    }
-    const boss = document.querySelector(".hud-boss");
-    const hasBoss = stage !== null && stageHasBoss(stage.level);
-    if (hasBoss) {
-      reveal(boss);
-      for (const node of boss ? [...boss.querySelectorAll("[hidden]")] : []) {
-        reveal(node, "88");
-      }
-      for (const node of boss ? [...boss.querySelectorAll("span")] : []) {
-        reveal(node, "88");
-      }
-    }
-    const obstacles = [
-      stats,
-      document.querySelector(".hud-actions"),
-      document.getElementById("pad"),
-      document.getElementById("fire"),
-      ...document.querySelectorAll("#special [data-action]"),
-      hasBoss ? boss : null,
-    ]
-      .map(cssRect)
-      .filter((rect) => rect !== null && rect.w > 0 && rect.h > 0);
+    const obstacles = frameObstacles(document);
     const probe = document.createElement("div");
     probe.style.cssText =
       "position:absolute;visibility:hidden;pointer-events:none;" +
@@ -710,10 +668,15 @@ async function main() {
     }
     clearEffects();
     if (!sameStage) view = null;
-    const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    const baseTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    const kit = biomeKit(baseTheme.biome);
+    const nextStage = boundSlice === null ? null : STAGES[campaign.level - 1];
+    const nextTheme = kit?.theme ? kit.theme(campaign.level, baseTheme, nextStage) : baseTheme;
+    activeKit = kit;
     shellFx.bindStage({ brickColor: nextTheme.palette.brick });
     if (nextTheme !== theme) bindTheme(nextTheme);
     feel.bind(nextTheme);
+    screens.hud.bind();
     if (boundSlice === null) {
       stage = null;
       tileWater.clear();
@@ -726,7 +689,7 @@ async function main() {
     if (sameStage) {
       stageScene.reset();
     } else {
-      stage = STAGES[campaign.level - 1];
+      stage = nextStage;
       stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }));
       tileWater.bind(stageScene.plan, theme);
     }
@@ -1247,6 +1210,7 @@ async function main() {
     }
     gamepad.poll();
     let dirty = false;
+    let frameEvents = [];
     if (dt > 0 && isPlaying() && boundSlice) {
       const slice = boundSlice;
       let events;
@@ -1311,6 +1275,7 @@ async function main() {
           }));
         }
       }
+      frameEvents = events;
       continueFlow.afterStep(events);
       records.observe(campaign, events);
       audio.playEvents(events);
@@ -1330,6 +1295,7 @@ async function main() {
       if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
+    if (dt > 0 && activeKit?.update?.(dt)) dirty = true;
     if (eagleHq.update(boundSlice, dt)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
@@ -1340,6 +1306,7 @@ async function main() {
     if (dt > 0) lightPool.update(dt);
     continueFlow.update();
     reflect();
+    screens.hud.update(dt, frameEvents);
     if (sliceRebound) {
       sliceRebound = false;
       dirty = true;

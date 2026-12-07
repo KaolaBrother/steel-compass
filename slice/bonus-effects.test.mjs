@@ -162,10 +162,10 @@ test("a second invincibility refreshes to a full 6 s across the original expiry"
   }
 });
 
-test("eagle-shield applies 8 s triple fire: one press fires three rounds on the 0.5 s cadence", () => {
+test("rapid-fire applies 8 s triple fire: one press fires three rounds on the 0.5 s cadence", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ player: { x: 0, y: 0, direction: "right", invincible: 0 }, rng: rngQueue([]) });
-    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "rapid-fire");
     assert.equal(slice.player.rapidFire, true);
     assert.equal(slice.player.savedFireCooldown, 0);
     const events = run(slice, 0.8, dt, { fire: true });
@@ -189,7 +189,7 @@ test("rapid-fire presses inside the cooldown stay lost and expiry restores the s
     run(slice, 0.2, dt);
     const saved = slice.fireCooldown;
     assert.ok(saved > 0 && saved <= 0.5 + EPS, `saved cooldown ${saved}`);
-    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "rapid-fire");
     assert.equal(slice.player.savedFireCooldown, saved);
     const mid = run(slice, 0.9, dt, { fire: true });
     const midFired = mid.filter((event) => event.type === "shot-fired" && event.source === "player");
@@ -212,12 +212,12 @@ test("rapid-fire presses inside the cooldown stay lost and expiry restores the s
   }
 });
 
-test("a repeated eagle-shield refills the 8 s window and no earlier timer can cancel it", () => {
+test("a repeated rapid-fire refills the 8 s window and no earlier timer can cancel it", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ player: { x: 0, y: 0, invincible: 0 }, rng: rngQueue([]) });
-    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "rapid-fire");
     run(slice, 5, dt);
-    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "rapid-fire");
     assert.equal(slice.player.rapidFire, true);
     assert.equal(slice.activeBonuses.length, 1, "a repeat refills the same registry entry");
     assert.ok(slice.activeBonuses[0].timer > 8 - EPS - 2 * dt && slice.activeBonuses[0].timer <= 8 + EPS);
@@ -231,8 +231,8 @@ test("a repeated eagle-shield refills the 8 s window and no earlier timer can ca
     run(slice, 4.6, dt);
     assert.equal(slice.player.rapidFire, false, "the refreshed 8 s window ends it");
     assert.equal(slice.activeBonuses.length, 0);
-    const events = collectBonus(slice, "eagle-shield", dt);
-    assert.ok(events.some((event) => event.type === "bonus-collected" && event.bonusType === "eagle-shield"));
+    const events = collectBonus(slice, "rapid-fire", dt);
+    assert.ok(events.some((event) => event.type === "bonus-collected" && event.bonusType === "rapid-fire"));
     assert.equal(slice.player.rapidFire, true, "a fresh collection re-arms after expiry");
   }
 });
@@ -240,7 +240,7 @@ test("a repeated eagle-shield refills the 8 s window and no earlier timer can ca
 test("a pending burst round is cancelled when the player dies or rapid fire ends", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ player: { x: 0, y: 0, direction: "right", invincible: 0 }, rng: rngQueue([]) });
-    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "rapid-fire");
     stepSlice(slice, { fire: true }, dt);
     assert.equal(slice.pendingBursts.length, 2);
     slice.player.active = false;
@@ -330,7 +330,7 @@ test("extra-life adds one wave life instantly with no timer entry", () => {
 
 test("collecting the timed effects never touches score or lives", () => {
   for (const dt of FRAMES) {
-    for (const type of ["invincibility", "eagle-shield", "freeze-enemies"]) {
+    for (const type of ["invincibility", "rapid-fire", "freeze-enemies"]) {
       const slice = createSlice({ stage: LEVEL1, wave: true, rng: rngQueue([]) });
       slice.score = 700;
       collectBonus(slice, type, dt);
@@ -347,7 +347,7 @@ test("a destroyed player respawns with heavy shells and triple fire cleared whil
       player: { invincible: 0 },
       rng: rngQueue([]),
     });
-    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "rapid-fire");
     collectBonus(slice, "heavy-shell", dt);
     collectBonus(slice, "eagle-ward", dt);
     assert.equal(slice.player.rapidFire, true);
@@ -391,7 +391,7 @@ test("stage change and restart leave no timed effect active", () => {
       rng: rngQueue([]),
     });
     applyBonusEffect(run1, "invincibility");
-    applyBonusEffect(run1, "eagle-shield");
+    applyBonusEffect(run1, "rapid-fire");
     applyBonusEffect(run1, "freeze-enemies");
     run1.score = 1500;
     run1.lives = 7;
@@ -451,7 +451,7 @@ test("invincibleSource distinguishes spawn, hit grace and pickup immunity throug
     assert.equal(slice.player.invincible, 0);
     assert.equal(slice.player.invincibleSource, null);
 
-    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "rapid-fire");
     assert.equal(slice.player.rapidFire, true);
     slice.player.health = 1;
     run(slice, 0.3, dt, {
@@ -495,7 +495,7 @@ test("heavy pulls debit once per burst, boost the lead round only, and blocked p
     });
     const armor = slice.enemies[0];
     const all = [];
-    applyBonusEffect(slice, "eagle-shield");
+    applyBonusEffect(slice, "rapid-fire");
     applyBonusEffect(slice, "heavy-shell");
     all.push(...stepSlice(slice, { fire: true }, dt));
     assert.equal(slice.heavyShell, 2, "one debit for the whole burst");
@@ -598,9 +598,8 @@ function breachEagleCasing(slice, dt) {
 
 test("the ward absorbs the first otherwise lethal eagle impact and the eagle falls to the second", () => {
   for (const dt of FRAMES) {
-    const slice = createSlice({ stage: LEVEL1, wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } }, player: { invincible: 0 }, rng: rngQueue([]) });
+    const slice = createSlice({ stage: LEVEL1, wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } }, player: { invincible: 0 }, eagleWard: true, rng: rngQueue([]) });
     const eagle = breachEagleCasing(slice, dt);
-    applyBonusEffect(slice, "eagle-ward");
     const fired = stepSlice(slice, {
       fireShot: { x: eagle.x, y: eagle.y - 1.4, direction: "down", faction: "enemy", damage: 1 },
     }, dt);
@@ -629,9 +628,8 @@ test("the ward absorbs the first otherwise lethal eagle impact and the eagle fal
 
 test("two distinct simultaneous eagle impacts resolve independently under one ward", () => {
   for (const dt of FRAMES) {
-    const slice = createSlice({ stage: LEVEL1, wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } }, player: { invincible: 0 }, rng: rngQueue([]) });
+    const slice = createSlice({ stage: LEVEL1, wave: { remaining: 0, spawns: [], playerSpawn: { x: 0, y: 0 } }, player: { invincible: 0 }, eagleWard: true, rng: rngQueue([]) });
     const eagle = breachEagleCasing(slice, dt);
-    applyBonusEffect(slice, "eagle-ward");
     const events = run(slice, 0.4, dt, {
       fireShot: [
         { x: eagle.x, y: eagle.y - 1.4, direction: "down", faction: "enemy", damage: 1 },

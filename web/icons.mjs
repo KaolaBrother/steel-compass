@@ -11,10 +11,12 @@ const ICONS = Object.freeze({
   "heavy-shell":
     "M10.5 21 V8.5 L12 4 L13.5 8.5 V21 Z M4.5 21 v-8.5 L6 8 L7.5 12.5 V21 Z M16.5 21 v-8.5 L18 8 L19.5 12.5 V21 Z",
   shell: "M7.5 15 V9.5 C7.5 6 9.5 3 12 1.5 C14.5 3 16.5 6 16.5 9.5 V15 Z M7.5 16.5 h9 V19 h-9 Z M6.5 19.8 h11 v2.7 h-11 Z",
-  fortify: "M3 21 V12 H5.5 V8 H9 V12 H10.8 V8 H14.3 V12 H16 V8 H19.5 V12 H21 V21 Z",
+  fortify:
+    "M12 1.5 L14 4 L20 2.5 L18 6 L21 8 L14 9 L13 11 L13 13.5 H11 V11 L10 9 L3 8 L6 6 L4 2.5 L10 4 Z M2 22.5 V11.5 H5.5 V15 H8.5 V13 H10 V15 H14 V13 H15.5 V15 H18.5 V11.5 H22 V22.5 Z",
   missile: "M10 8 C10 4.6 11 3 12 1.5 C13 3 14 4.6 14 8 V15 h-4 Z M10 14.5 L6.5 18 V21.5 H10 Z M14 14.5 L17.5 18 V21.5 H14 Z",
   bomber:
     "M12 2 L14 7.8 L21.5 11.5 L14.2 13 L14.7 17.3 L17.8 19.5 L12 18.4 L6.2 19.5 L9.3 17.3 L9.8 13 L2.5 11.5 L10 7.8 Z",
+  crown: "M3 7 L8 11 L12 3.5 L16 11 L21 7 L19 20 H5 Z",
   star: "M12 2.5 L14.6 8.7 L21.2 9.5 L16.4 13.9 L17.8 20.4 L12 17 L6.2 20.4 L7.6 13.9 L2.8 9.5 L9.4 8.7 Z",
   clock:
     "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M12 4.5 A7.5 7.5 0 1 1 12 19.5 A7.5 7.5 0 1 1 12 4.5 Z M11 6.5 h2 V13 h-2 Z M13 11 h4.5 v2 h-4.5 Z",
@@ -32,7 +34,7 @@ const ICONS = Object.freeze({
 
 export const PICKUP_ICONS = Object.freeze({
   invincibility: "shield",
-  "eagle-shield": "eagle",
+  "rapid-fire": "rapid-fire",
   "missile-strike": "missile",
   "freeze-enemies": "snowflake",
   "extra-life": "heart",

@@ -17,6 +17,7 @@ const REQUIRED = [
   "shell",
   "missile",
   "bomber",
+  "crown",
   "star",
   "clock",
   "lock",
