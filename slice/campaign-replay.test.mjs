@@ -418,7 +418,9 @@ test("boss duel phase boundaries round-trip on both sides for every authored bos
 
       driveUntil(campaign, () => boss.duel.phase === phase && boss.attack === null, Math.round(6 / DT));
       assert.equal(boss.duel.phase, phase, `${encounter} never entered phase ${phase}`);
+      const escorts = new Set(campaign.slice.enemies.filter((enemy) => enemy.escort).map((enemy) => enemy.id));
       campaign.slice.enemies = campaign.slice.enemies.filter((enemy) => !enemy.escort);
+      campaign.slice.shots = campaign.slice.shots.filter((shot) => !escorts.has(shot.source?.id));
       const afterWire = jsonRoundTrip(campaign.capture());
       assert.equal(afterWire.slice.enemies.find((enemy) => enemy.id === boss.id).duel.phase, phase);
       compareBranches(campaign, restoreCampaignSnapshot(afterWire, { enemySeed: seed }), 120);

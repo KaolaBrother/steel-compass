@@ -180,6 +180,7 @@ function record(level, seed, seconds = 120) {
   const steps = [];
   for (let i = 0; i < Math.round(seconds / DT) && slice.outcome === null; i += 1) {
     const events = stepSlice(slice, {}, DT);
+    for (const escort of slice.enemies.filter((enemy) => enemy.escort)) escort.takeDamage(escort.health);
     steps.push({ events, lite: liteOf(slice) });
     if (events.some((event) => event.type === "duel-weak-window-opened")) bossOf(slice)?.takeDamage(8);
   }

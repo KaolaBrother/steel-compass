@@ -16,10 +16,7 @@ import {
   stageFailures,
 } from "./stage-rules.mjs";
 
-const ALLOWED_FAILURES = new Map([
-  [7, ["asymmetry", "breach-cost", "identity", "one-player-spawn"]],
-  [8, ["asymmetry", "breach-cost", "fair-start", "one-player-spawn"]],
-]);
+const ALLOWED_FAILURES = new Map();
 
 const CELLS = {
   ".": "empty",
@@ -250,8 +247,9 @@ test("failures name the stage, the rule and the cell", () => {
   }
 });
 
-test("the allow-list names exactly stages seven and eight", () => {
-  assert.deepEqual([...ALLOWED_FAILURES.keys()].sort((a, b) => a - b), [7, 8]);
+test("the allow-list is empty", () => {
+  assert.deepEqual([...ALLOWED_FAILURES.keys()], []);
+
 });
 
 test("every stage satisfies the design rules or is allow-listed with the rule each one breaks", () => {
