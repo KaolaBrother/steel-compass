@@ -92,7 +92,7 @@ test("every reachable bonus type has a generated visual recipe", () => {
   assert.equal(BONUS_VISUALS["missile-strike"].symbol, "missile");
   assert.equal(BONUS_VISUALS["air-support"].symbol, "bomber");
   assert.equal(BONUS_VISUALS["heavy-shell"].symbol, "stacked-shells");
-  assert.equal(BONUS_VISUALS["eagle-ward"].symbol, "battlement");
+  assert.equal(BONUS_VISUALS["eagle-ward"].symbol, "eagle-battlement");
 });
 
 test("a live bonus spins, bobs within the traced amplitude and blinks under five seconds", () => {

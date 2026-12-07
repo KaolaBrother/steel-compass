@@ -18,7 +18,7 @@ export const BOSSES = Object.freeze({
 
 export const PICKUPS = Object.freeze([
   "invincibility",
-  "eagle-shield",
+  "rapid-fire",
   "missile-strike",
   "freeze-enemies",
   "extra-life",
@@ -45,11 +45,12 @@ export const ENCOUNTERS = Object.freeze([
     { unit: "basic", intent: "raid" }, "basic", "basic", "basic", "basic", "basic",
   ], 2, 4, [
     { ordinal: 2, pickup: "invincibility" },
+    { ordinal: 4, pickup: "rapid-fire" },
   ]),
   encounter(2, [
     { unit: "basic", intent: "raid" }, "basic", "fast", "basic", "fast", "basic", "fast", "basic",
   ], 2, 3.5, [
-    { ordinal: 2, pickup: "eagle-shield" },
+    { ordinal: 2, pickup: "rapid-fire" },
     { ordinal: 5, pickup: "invincibility" },
   ]),
   encounter(3, [
@@ -57,29 +58,33 @@ export const ENCOUNTERS = Object.freeze([
   ], 3, 3.5, [
     { ordinal: 1, pickup: "freeze-enemies" },
     { ordinal: 5, pickup: "missile-strike" },
+    { ordinal: 7, pickup: "extra-life" },
   ]),
   encounter(4, [
     { unit: "basic", intent: "raid" }, "fast", "power", "basic", "mortar", "fast", "basic", "guard",
   ], 3, 3.5, [
-    { ordinal: 2, pickup: "eagle-shield" },
-    { ordinal: 5, pickup: "extra-life" },
+    { ordinal: 2, pickup: "rapid-fire" },
+    { ordinal: 5, pickup: "invincibility" },
   ]),
   encounter(5, [
     { unit: "basic", intent: "raid" }, "rail", "fast", "basic", "power", "rail", "basic", "armor", "fast", "basic",
   ], 3, 3, [
     { ordinal: 1, pickup: "heavy-shell" },
     { ordinal: 6, pickup: "missile-strike" },
+    { ordinal: 8, pickup: "eagle-ward" },
   ]),
   encounter(6, [
     { unit: "fast", intent: "raid" }, "mortar", "basic", "power", "rail", "basic", "fast", "mortar", "armor", "power", "fast", "basic",
   ], 3, 3, [
     { ordinal: 2, pickup: "eagle-ward" },
     { ordinal: 7, pickup: "air-support" },
+    { ordinal: 10, pickup: "extra-life" },
   ]),
   encounter(7, [
     { unit: "basic", intent: "raid" }, "bulwark", "fast", "basic", "rail", "power", "bulwark", "fast", "basic", "marshal",
   ], 3, 3, [
     { ordinal: 1, pickup: "heavy-shell" },
+    { ordinal: 4, pickup: "eagle-ward" },
     { ordinal: 6, pickup: "freeze-enemies" },
   ]),
   encounter(8, [
@@ -87,7 +92,7 @@ export const ENCOUNTERS = Object.freeze([
   ], 4, 3, [
     { ordinal: 2, pickup: "air-support" },
     { ordinal: 7, pickup: "eagle-ward" },
-    { ordinal: 10, pickup: "eagle-shield" },
+    { ordinal: 10, pickup: "rapid-fire" },
   ]),
   encounter(9, [
     { unit: "basic", intent: "raid" }, "rail", "fast", "power", "bulwark", "mortar", "fast", "armor", "rail", "basic", "bulwark", "power", "fast", "mortar", "armor", "basic",
