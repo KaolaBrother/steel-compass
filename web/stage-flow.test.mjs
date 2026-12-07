@@ -193,7 +193,7 @@ test("the intro card names the stage, its hour and its roster with new types mar
   assert.equal(third.hour, "sun");
   assert.deepEqual(
     third.roster.map((unit) => [unit.kind, unit.count, unit.isNew]),
-    [["basic", 4, false], ["mortar", 2, true], ["fast", 2, false], ["power", 1, true]],
+    [["mortar", 2, true], ["basic", 4, false], ["fast", 2, false], ["power", 1, true]],
   );
   for (let level = 1; level <= 10; level += 1) {
     const model = introModel(level);

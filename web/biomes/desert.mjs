@@ -723,8 +723,10 @@ function canalExtensionParts(cells) {
   const parts = [];
   const half = (BOARD * CELL) / 2;
   const length = 14;
-  for (const cluster of waterClusters(cells)) {
-    if (Math.max(cluster.maxR - cluster.minR + 1, cluster.maxC - cluster.minC + 1) < MIN_BARRIER_SPAN) continue;
+  const clusters = waterClusters(cells);
+  const barriers = clusters.filter((c) => Math.max(c.maxR - c.minR + 1, c.maxC - c.minC + 1) >= MIN_BARRIER_SPAN);
+  for (const cluster of clusters) {
+    if (!barriers.some((b) => (b.minR === cluster.minR && b.maxR === cluster.maxR) || (b.minC === cluster.minC && b.maxC === cluster.maxC))) continue;
     const sides = [];
     if (cluster.minR === 0) sides.push({ edge: "z", sign: -1, span: [cluster.minC, cluster.maxC] });
     if (cluster.maxR === rows - 1) sides.push({ edge: "z", sign: 1, span: [cluster.minC, cluster.maxC] });

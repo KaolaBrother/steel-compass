@@ -17,6 +17,8 @@ const CUE_LIMITS = Object.freeze({
   "steel-ping": 4,
   "shell-pop": 4,
   "tank-clank": 3,
+  "weak-hit": 3,
+  siren: 1,
   launch: 3,
   warning: 2,
   "pickup-defensive": 2,
@@ -68,7 +70,7 @@ export const EVENT_CUES = Object.freeze({
   "brick-removed": "brick-break",
   "wall-hit": wallCue,
   "wall-destroyed": wallCue,
-  "tank-hit": "tank-clank",
+  "tank-hit": (event) => (event.weak === true ? "weak-hit" : "tank-clank"),
   "tank-destroyed": (event) => (event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "enemy-destroyed": (event) => (event.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "player-destroyed": "tank-destroy",
@@ -80,6 +82,7 @@ export const EVENT_CUES = Object.freeze({
   "missile-strike-started": "launch",
   "air-support-called": "launch",
   "missile-warning-started": "warning",
+  "boss-incoming": "siren",
   "missile-impact": "destroy",
   "missile-wall-impact": "destroy",
   "missile-ground-impact": "destroy",
@@ -99,6 +102,7 @@ export const CUE_PRIORITY = Object.freeze({
   "boss-destroy": 95,
   "big-destroy": 90,
   "tank-destroy": 85,
+  siren: 82,
   warning: 80,
   "mortar-blast": 75,
   "rail-crack": 75,
@@ -106,6 +110,7 @@ export const CUE_PRIORITY = Object.freeze({
   "heavy-shot": 65,
   "steel-break": 60,
   "brick-break": 55,
+  "weak-hit": 52,
   "pickup-life": 50,
   "pickup-ability": 48,
   "pickup-offensive": 46,
@@ -314,6 +319,25 @@ export function createAudio(options = {}) {
         tone({ type: "sine", from: base, at, dur: 0.4, peak: 0.18, attack: 0.002 }),
         noiseBurst({ at, dur: 0.38, peak: 0.3, filter: "lowpass", freq: 2400, q: 0.7 }),
         tone({ type: "sine", from: 150, to: 42, at, dur: 0.4, peak: 0.24 }),
+      ];
+    },
+    siren(at, event) {
+      const dur = held(event?.duration);
+      const sweeps = Math.max(2, Math.round(dur / 0.75));
+      const parts = [];
+      for (let i = 0; i < sweeps; i += 1) {
+        const slot = dur / sweeps;
+        const rise = i % 2 === 0;
+        parts.push(tone({ type: "sawtooth", from: rise ? 620 : 940, to: rise ? 940 : 620, at: at + i * slot, dur: slot * 0.62, peak: 0.12, attack: 0.03 }));
+        parts.push(tone({ type: "sine", from: rise ? 310 : 470, to: rise ? 470 : 310, at: at + i * slot, dur: slot * 0.62, peak: 0.1, attack: 0.03 }));
+      }
+      return parts;
+    },
+    "weak-hit"(at) {
+      return [
+        tone({ type: "square", from: 540, to: 210, at, dur: 0.11, peak: 0.2 }),
+        noiseBurst({ at, dur: 0.13, peak: 0.3, filter: "bandpass", freq: 3400, q: 0.8 }),
+        tone({ type: "sine", from: 2250, to: 1760, at, dur: 0.22, peak: 0.12, attack: 0.002 }),
       ];
     },
     "tank-clank"(at) {

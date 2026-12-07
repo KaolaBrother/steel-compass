@@ -41,6 +41,7 @@ import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createFeel } from "./feel.mjs";
 import { applyDestructionCamera, createDestructionFx } from "./destruction-fx.mjs";
+import { createDuelFx } from "./duel-fx.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
@@ -472,6 +473,13 @@ async function main() {
     onWreck: (x, z, kind) => note("wreck", { x, z, kind }),
   });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
+  const duelFx = createDuelFx(app.scene, {
+    groundTop: GROUND_TOP,
+    enemies: enemyMeshes,
+    eagleHq,
+    lightPool,
+    host: document.querySelector(".panel-hud"),
+  });
   const battleScars = createBattleScars(app.scene, { groundTop: GROUND_TOP });
   const liveMissiles = new Set();
   const liveEnemies = new Set();
@@ -721,6 +729,7 @@ async function main() {
     feel.bind(nextTheme);
     screens.hud.bind();
     stageFlow.bind(boundSlice);
+    duelFx.bind(boundSlice);
     if (boundSlice === null) {
       stage = null;
       menuDiorama.show();
@@ -1361,6 +1370,7 @@ async function main() {
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
     if (dt > 0 && activeKit?.update?.(dt, boundSlice?.time ?? 0)) dirty = true;
     if (eagleHq.update(boundSlice ?? menuDiorama.ambientSlice(), dt)) dirty = true;
+    if (duelFx.update(dt, boundSlice, frameEvents)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (dt > 0 && menuDiorama.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {

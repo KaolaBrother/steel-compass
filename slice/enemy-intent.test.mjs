@@ -7,7 +7,7 @@ import { ACTIONS } from "./screens.mjs";
 import { STAGES, GRID, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
 import { createEnemyIntent, defaultRaidCap, ENEMY_INTENTS, EAGLE_THREAT } from "./enemy-intent.mjs";
-import { runStage, summarize } from "./sim-harness.mjs";
+import { createDefenderBot, runStage, summarize } from "./sim-harness.mjs";
 
 const DT = 1 / 30;
 
@@ -90,7 +90,7 @@ test("first roster entry of every encounter carries its authored opening intent"
   for (const encounter of ENCOUNTERS) {
     const head = encounter.roster[0];
     assert.equal(typeof head, "object");
-    assert.equal(head.intent, encounter.level === 1 ? "roam" : "raid");
+    assert.equal(head.intent, { 1: "roam", 3: "hunt" }[encounter.level] ?? "raid");
   }
 });
 
@@ -275,6 +275,23 @@ test("the same seed replays the same outcome and event counts", () => {
   assert.deepEqual(a.counts, b.counts);
   const c = runStage({ level: 4, seed: 10, seconds: 60 });
   assert.notDeepEqual(c.counts, a.counts);
+});
+
+test("stages 5 and 6 give the same event log for the same seed", () => {
+  const eventLog = (level, seed) => {
+    const stage = STAGES[level - 1];
+    const slice = createSlice({ stage, wave: { encounter: level }, enemySeed: seed, player: { invincible: 1e9 } });
+    const bot = createDefenderBot(stage);
+    const log = [];
+    for (let i = 0; i < 60 / DT && slice.outcome === null; i += 1) log.push(...stepSlice(slice, bot(slice), DT));
+    return JSON.stringify(log);
+  };
+  for (const level of [5, 6]) {
+    const first = eventLog(level, 4242);
+    assert.ok(first.includes("enemy-spawned"), `stage ${level} spawned enemies`);
+    assert.equal(eventLog(level, 4242), first, `stage ${level} event log`);
+    assert.notEqual(eventLog(level, 4243), first, `stage ${level} seed sensitivity`);
+  }
 });
 
 test("snapshot round-trips intent and raidCap, and hydrates defaults when absent", () => {
