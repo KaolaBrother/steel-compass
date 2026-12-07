@@ -172,7 +172,8 @@ test("tanks enable shadows only on primary silhouette leaves and keep pads and s
     }
     const pads = nonCasters.filter((mesh) => mesh.name.startsWith("TrackPad_"));
     const puffs = nonCasters.filter((mesh) => mesh.name.startsWith("SmokePuff_"));
-    assert.equal(pads.length, 4);
+    const expectedPads = kind === "boss" ? 4 : 2;
+    assert.equal(pads.length, expectedPads);
     assert.ok(puffs.length >= 5);
     for (const mesh of [...pads, ...puffs]) {
       assert.equal(mesh.castShadow, false);

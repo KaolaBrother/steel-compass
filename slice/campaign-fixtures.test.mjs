@@ -42,7 +42,7 @@ test("the three committed v1 fixtures hydrate on the current layouts and re-capt
   assert.equal(h3.level, 3);
   assert.equal(h3.screen, SCREENS.playing);
   assert.equal(h3.slice.score, 740);
-  assert.equal(h3.slice.lives, 17);
+  assert.equal(h3.slice.lives, 9);
   assert.deepEqual(
     h3.slice.enemies.filter((enemy) => enemy.frozen).map((enemy) => enemy.id).sort(),
     ["enemy-1", "enemy-2"],
@@ -66,7 +66,7 @@ test("the three committed v1 fixtures hydrate on the current layouts and re-capt
   assert.equal(h5.screen, SCREENS.levelComplete);
   assert.equal(h5.slice.outcome, "level-complete");
   assert.equal(h5.slice.score, 1050);
-  assert.equal(h5.slice.lives, 22);
+  assert.equal(h5.slice.lives, 9);
 
   for (const name of ["v1-stage3-mid-fight", "v1-stage7-marshal-duel", "v1-stage5-level-complete"]) {
     const wire = jsonRoundTrip(restoreCampaignSnapshot(loadFixture(name)).capture());
@@ -83,13 +83,13 @@ test("a swapped stage layout lands the matching fixture at the start of that sta
     : stage));
 
   const hydrated = hydrateCampaignSnapshot(snapshot, { stages: swapped });
-  stageStartAsserts(hydrated, 3, snapshot.slice.score, snapshot.slice.lives);
+  stageStartAsserts(hydrated, 3, snapshot.slice.score, 9);
   assert.equal(hydrated.slice.stage.table, STAGES[3].table);
 });
 
 test("every stale stage-content kind hydrates to stage start instead of throwing", () => {
   const snapshot = loadFixture("v1-stage3-mid-fight");
-  const { score, lives } = snapshot.slice;
+  const { score } = snapshot.slice;
   const cases = [
     ["revision differs", { ...snapshot, slice: { ...snapshot.slice, stage: { ...snapshot.slice.stage, revision: stageContentRevision(STAGES[2]) + 1 } } }],
     ["table differs", { ...snapshot, slice: { ...snapshot.slice, stage: { ...snapshot.slice.stage, table: "LEVEL_4_MAP" } } }],
@@ -99,7 +99,7 @@ test("every stale stage-content kind hydrates to stage start instead of throwing
     ["roster cursor past the roster", { ...snapshot, slice: { ...snapshot.slice, wave: { ...snapshot.slice.wave, remaining: ENCOUNTERS[2].roster.length + 1 } } }],
   ];
   for (const [label, mutated] of cases) {
-    stageStartAsserts(hydrateCampaignSnapshot(mutated), 3, score, lives, label);
+    stageStartAsserts(hydrateCampaignSnapshot(mutated), 3, score, 9, label);
   }
 });
 

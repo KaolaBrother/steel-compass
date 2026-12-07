@@ -10,6 +10,7 @@ import {
 import { mergeUv2Geometries, uv2BoxGeometry, uv2CylinderGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { SCENERY, colorHex, colorValue, planStage } from "./stage-plan.mjs";
 import { stageTheme } from "./stage-themes.mjs";
+import { createTileWalls } from "./tile-walls.mjs";
 
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
 const textures = new Map();
@@ -42,50 +43,6 @@ function canvasTexture(name, draw) {
   const texture = new CanvasTexture(canvas);
   textures.set(name, texture);
   return texture;
-}
-
-function brickTexture(palette) {
-  return canvasTexture(`brick:${colorHex(palette.brick)}:${colorHex(palette.mortar)}`, (g, width, height) => {
-    g.fillStyle = colorHex(palette.brick);
-    g.fillRect(0, 0, width, height);
-    for (let index = 0; index < 420; index += 1) {
-      const x = (index * 53 + 11) % width;
-      const y = (index * 97 + 7) % height;
-      g.fillStyle = index % 3 === 0 ? "rgba(0,0,0,0.20)" : "rgba(255,255,255,0.10)";
-      g.fillRect(x, y, 2 + (index % 4), 1 + (index % 3));
-    }
-    const course = height / 8;
-    g.strokeStyle = colorHex(palette.mortar);
-    g.lineWidth = 3;
-    for (let row = 0; row <= 8; row += 1) {
-      g.beginPath();
-      g.moveTo(0, row * course);
-      g.lineTo(width, row * course);
-      g.stroke();
-    }
-    for (let row = 0; row < 8; row += 1) {
-      const offset = row % 2 === 0 ? 0 : width / 8;
-      for (let column = 0; column <= 8; column += 1) {
-        const x = column * (width / 4) + offset;
-        g.beginPath();
-        g.moveTo(x, row * course);
-        g.lineTo(x, (row + 1) * course);
-        g.stroke();
-      }
-    }
-    g.strokeStyle = "rgba(255,220,190,0.35)";
-    g.lineWidth = 1;
-    for (let row = 0; row < 8; row += 1) {
-      g.beginPath();
-      g.moveTo(0, row * course + 2);
-      g.lineTo(width, row * course + 2);
-      g.stroke();
-    }
-    g.fillStyle = "rgba(255,255,255,0.08)";
-    g.fillRect(0, 0, width, 3);
-    g.fillStyle = "rgba(0,0,0,0.16)";
-    g.fillRect(0, height - 3, width, 3);
-  });
 }
 
 function steelTexture(color) {
@@ -172,19 +129,12 @@ function groundTexture(palette) {
   return texture;
 }
 
+
 function material(name, create) {
   if (materials.has(name)) return materials.get(name);
   const created = create();
   materials.set(name, created);
   return created;
-}
-
-function brickMaterial(palette) {
-  return material(`brick:${colorHex(palette.brick)}:${colorHex(palette.mortar)}`, () => new MeshStandardMaterial({
-    color: 0xffffff,
-    map: brickTexture(palette),
-    roughness: 0.9,
-  }));
 }
 
 function steelMaterial(color) {
@@ -198,13 +148,14 @@ function steelMaterial(color) {
   }));
 }
 
+
+
+
 function plainMaterial(name, color, options = {}) {
   return material(name, () => new MeshStandardMaterial({ color: colorValue(color), ...options }));
 }
 
 function partMaterial(part, palette) {
-  if (part.texture === "brick") return brickMaterial(palette);
-  if (part.texture === "steel") return steelMaterial(palette.steel);
   return plainMaterial(`part:${colorHex(part.color)}`, part.color, {
     roughness: part.roughness ?? 0.85,
     ...(part.emissive ? { emissive: colorValue(part.color) } : {}),
@@ -359,23 +310,16 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
     return object;
   };
 
-  const brickTiles = [];
-  const steelTiles = [];
+  const wallTiles = [];
   const treeTiles = [];
   const treePlates = [];
 
   for (const tile of plan.tiles) {
-    if (tile.kind === "brick") {
-      brickTiles.push(tile);
+    if (tile.kind === "brick" || tile.kind === "steel") {
+      wallTiles.push(tile);
       continue;
     }
-    if (tile.kind === "steel") {
-      steelTiles.push(tile);
-      continue;
-    }
-    if (tile.kind === "water") {
-      continue;
-    }
+    if (tile.kind === "water") continue;
     if (tile.kind === "trees") {
       treeTiles.push(tile);
       cells.set(`${tile.column},${tile.row}`, { tile, objects: [] });
@@ -400,43 +344,23 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
     cells.set(`${tile.column},${tile.row}`, { tile, objects: tileObjects });
   }
 
-  if (brickTiles.length > 0) {
-    const sample = brickTiles[0].parts[0];
-    const brickMeshes = sharedMeshes(
-      "brick",
-      brickTiles.map((tile) => ({
-        name: `brick:${tile.column}:${tile.row}`,
-        position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
-        scale: UNIT_SCALE,
-      })),
-      partGeometry(sample),
-      () => brickMaterial(palette),
-      { castShadow: true, receiveShadow: true },
-    );
-    for (let index = 0; index < brickTiles.length; index += 1) {
-      const tile = brickTiles[index];
-      cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(brickMeshes[index]) });
-    }
+  const walls = createTileWalls({
+    biome: theme.biome,
+    palette,
+    add,
+    swap(previous, next) {
+      app.scene.remove(previous);
+      app.scene.add(next);
+      const stageIndex = stageObjects.indexOf(previous);
+      if (stageIndex >= 0) stageObjects[stageIndex] = next;
+      const index = objects.indexOf(previous);
+      if (index >= 0) objects[index] = next;
+    },
+  });
+  for (const tile of wallTiles) {
+    cells.set(`${tile.column},${tile.row}`, walls.place(tile));
   }
 
-  if (steelTiles.length > 0) {
-    const sample = steelTiles[0].parts[0];
-    const steelMeshes = sharedMeshes(
-      "steel",
-      steelTiles.map((tile) => ({
-        name: `steel:${tile.column}:${tile.row}`,
-        position: { x: tile.x + tile.parts[0].x, y: tile.parts[0].y, z: tile.z + tile.parts[0].z },
-        scale: UNIT_SCALE,
-      })),
-      partGeometry(sample),
-      () => steelMaterial(palette.steel),
-      { castShadow: true, receiveShadow: true },
-    );
-    for (let index = 0; index < steelTiles.length; index += 1) {
-      const tile = steelTiles[index];
-      cells.set(`${tile.column},${tile.row}`, { tile, mesh: add(steelMeshes[index]) });
-    }
-  }
 
   if (treeTiles.length > 0) {
     const trunkBase = uv2CylinderGeometry(SCENERY.tree.trunkRadius, SCENERY.tree.trunkRadius, SCENERY.tree.trunkHeight, 8);
@@ -569,6 +493,19 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
     plan,
     objects,
     cells,
+    walls,
+    updateWalls(state) {
+      const changed = walls.update(state);
+      if (changed) {
+        for (const [key, entry] of removedCells) {
+          if (walls.cells.has(key) && entry.mesh.visible) {
+            removedCells.delete(key);
+            cells.set(key, entry);
+          }
+        }
+      }
+      return changed;
+    },
     update() {
       return false;
     },
@@ -610,6 +547,7 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
         cells.set(key, entry);
       }
       removedCells.clear();
+      walls.reset();
     },
     dispose() {
       for (const object of stageObjects.splice(0)) app.scene.remove(object);

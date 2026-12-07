@@ -12,7 +12,7 @@ import {
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createCampaign } from "/slice/campaign.mjs";
-import { BONUS_VISUALS, createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
+import { createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { BOSSES, ENCOUNTERS } from "/slice/encounters.mjs";
@@ -29,15 +29,16 @@ import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trai
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { createTileWater } from "./tile-water.mjs";
-import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
 import { STAGE_THEMES, stageTheme } from "./stage-themes.mjs";
 import { createLightPool } from "./light-pool.mjs";
 import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
+import { createFeel } from "./feel.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
+import { createRecords } from "./records.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
 
 const hud = document.getElementById("hud");
@@ -52,6 +53,8 @@ const continueFlow = createContinueFlow({
   now: () => performance.now(),
 });
 window.__vrpaiContinue = continueFlow;
+const records = createRecords({ search: window.location.search, checkpoint: continueFlow.summary() });
+window.__vrpaiRecords = records;
 let flushInput = () => {};
 
 const audio = createAudio();
@@ -194,26 +197,6 @@ function sceneMeshStats(root) {
     materials: materialSet.size,
     geometries: geometrySet.size,
   };
-}
-
-function makeBonusBox(type, id) {
-  const root = new Group();
-  const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
-  const boxMaterial = cachedMaterial(`bonus:shell:${type}`, () => new MeshStandardMaterial({
-    color: 0xd0d4da,
-    emissive: color,
-    emissiveIntensity: 0.45,
-    metalness: 0.45,
-    roughness: 0.25,
-  }));
-  const shell = new Mesh(cachedGeometry("bonus:box", () => new BoxGeometry(1, 1, 1)), boxMaterial);
-  shell.castShadow = false;
-  shell.receiveShadow = false;
-  root.add(shell);
-  const symbol = createPickupGlyph(type, id);
-  symbol.position.set(0, 0, -0.51);
-  root.add(symbol);
-  return root;
 }
 
 function eagleTileTop(tile) {
@@ -478,17 +461,16 @@ async function main() {
   const missileTrails = new Map();
   const explosionMeshes = new Map();
   const enemyMeshes = new Map();
-  const bonusMeshes = new Map();
   const airSupportViews = new Map();
   const fxLeaves = new Map();
   let wardPip = null;
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
+  const feel = createFeel(app.scene, { groundTop: GROUND_TOP, enemies: enemyMeshes, player: () => player, slice: () => boundSlice });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
   const liveShots = new Set();
   const liveMissiles = new Set();
   const liveEnemies = new Set();
   const liveExplosions = new Set();
-  const liveBonuses = new Set();
   const livePasses = new Set();
 
   function aspect() {
@@ -610,8 +592,6 @@ async function main() {
     explosionMeshes.clear();
     for (const tank of enemyMeshes.values()) tank.dispose();
     enemyMeshes.clear();
-    for (const box of bonusMeshes.values()) removeSubtree(app.scene, box);
-    bonusMeshes.clear();
     for (const passView of airSupportViews.values()) passView.dispose();
     airSupportViews.clear();
     for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
@@ -717,6 +697,7 @@ async function main() {
       if (tank.setDamage(enemy.health, enemy.maxHealth)) dirty = true;
       if (tank.setFrozen(enemy.frozen === true)) dirty = true;
       if (tank.setCarrier(enemy.carrier ?? null)) dirty = true;
+      if (tank.sync(enemy)) dirty = true;
       if (dt > 0 && tank.update(dt)) dirty = true;
     }
     for (const [id, tank] of enemyMeshes) {
@@ -771,45 +752,6 @@ async function main() {
         dirty = true;
       }
     }
-    liveBonuses.clear();
-    for (const bonus of slice.bonuses) {
-      liveBonuses.add(bonus.id);
-      let box = bonusMeshes.get(bonus.id);
-      const by = GROUND_TOP + 0.5 + (bonus.bob ?? 0);
-      const spin = bonus.spin ?? 0;
-      const vis = bonus.visible !== false;
-      if (!box) {
-        box = makeBonusBox(bonus.type, bonus.id);
-        bonusMeshes.set(bonus.id, box);
-        app.scene.add(box);
-        box.position.set(bonus.x, by, bonus.y);
-        box.rotation.y = spin;
-        box.userData.shown = vis;
-        if (!vis) setSubtreeVisible(box, false);
-        dirty = true;
-      } else {
-        if (box.position.x !== bonus.x || box.position.y !== by || box.position.z !== bonus.y) {
-          box.position.set(bonus.x, by, bonus.y);
-          dirty = true;
-        }
-        if (box.rotation.y !== spin) {
-          box.rotation.y = spin;
-          dirty = true;
-        }
-        if (box.userData.shown !== vis) {
-          setSubtreeVisible(box, vis);
-          box.userData.shown = vis;
-          dirty = true;
-        }
-      }
-    }
-    for (const [id, box] of bonusMeshes) {
-      if (!liveBonuses.has(id)) {
-        removeSubtree(app.scene, box);
-        bonusMeshes.delete(id);
-        dirty = true;
-      }
-    }
     livePasses.clear();
     for (const entry of slice.bomberPasses) {
       livePasses.add(entry.id);
@@ -851,6 +793,7 @@ async function main() {
     if (!sameStage) view = null;
     const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
     if (nextTheme !== theme) bindTheme(nextTheme);
+    feel.bind(nextTheme);
     if (boundSlice === null) {
       stage = null;
       tileWater.clear();
@@ -871,6 +814,7 @@ async function main() {
       for (const wall of boundSlice.stage.walls.values()) {
         if (!wall.alive) stageScene.removeCell(`${wall.column},${wall.row}`);
       }
+      stageScene.updateWalls(boundSlice.stage.walls);
       const eagleWall = [...boundSlice.stage.walls.values()].find((wall) => wall.element === "eagle");
       if (eagleWall) {
         if (wardPip) {
@@ -917,6 +861,7 @@ async function main() {
   function syncScreens() {
     const continueSummary = continueFlow.summary();
     screens.setContinueRun(continueSummary);
+    screens.setUnlockedThrough(records.unlockedThrough);
     const continueLabel = continueSummary?.label ?? null;
     if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel) {
       screens.render(campaign.state);
@@ -1399,12 +1344,14 @@ async function main() {
       const fromX = slice.player?.x ?? 0;
       const fromY = slice.player?.y ?? 0;
       try {
-        events = campaign.step(input.action(), dt);
+        events = feel.step(dt, () => campaign.step(input.action(), dt));
       } catch (err) {
         note("slice-error", { error: String(err?.message ?? err) });
         events = [];
       }
-      if (slice.player && slice.playerSpeed > 0) {
+      if (events === null) {
+        events = [];
+      } else if (slice.player && slice.playerSpeed > 0) {
         const moved = Math.hypot(slice.player.x - fromX, slice.player.y - fromY);
         audio.setEngine(Math.min(1, moved / dt / slice.playerSpeed));
       } else {
@@ -1449,8 +1396,14 @@ async function main() {
             dirty = true;
           }
         }
+        if (event.type === "bonus-collected") {
+          window.dispatchEvent(new CustomEvent("pickup-collected", {
+            detail: { id: event.id, type: event.bonusType, x: event.x, y: event.y },
+          }));
+        }
       }
       continueFlow.afterStep(events);
+      records.observe(campaign, events);
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
@@ -1461,6 +1414,7 @@ async function main() {
         app.setCamera(camera);
         dirty = true;
       }
+      if (slice.stage && stageScene.updateWalls(slice.stage.walls)) dirty = true;
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }
@@ -1522,6 +1476,7 @@ async function main() {
       get: () => ({ ...lighting, shadowMap, quality: quality.snapshot(), lights: lightPool.snapshot(), live: readEngineLightingState(engine) }),
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
+    feel: { enumerable: true, get: () => feel.snapshot() },
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
     tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },

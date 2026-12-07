@@ -21,6 +21,7 @@ import {
   createTankTarget,
 } from "./game-slice.mjs";
 import { SCREENS } from "./screens.mjs";
+import { STAKES, createChain } from "./stakes.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
 import { STAGES, TILE_RULES } from "./stage-layouts.mjs";
 
@@ -30,6 +31,11 @@ export const SNAPSHOT_V1_DEFAULTS = Object.freeze({
   abilityCharges: Object.freeze({ missileStrike: 0, airSupport: 0 }),
   heavyShell: 0,
   eagleWard: false,
+  chain: Object.freeze({ multiplier: 1, lastKillAt: null }),
+  livesLost: 0,
+  clearTime: null,
+  stageScore: 0,
+  stars: 0,
 });
 
 const UINT32_MAX = 0xffffffff;
@@ -442,6 +448,9 @@ export function captureCampaignSnapshot(input) {
       score: cleanNumber(state.stats.score),
       tanksDestroyed: state.stats.tanksDestroyed,
       timeSeconds: cleanNumber(state.stats.timeSeconds),
+      stageScore: cleanNumber(state.stats.stageScore),
+      stars: state.stats.stars,
+      bonuses: { ...state.stats.bonuses },
     },
     bonusBanner: raw.bonusBanner === null
       ? null
@@ -454,6 +463,16 @@ export function captureCampaignSnapshot(input) {
       outcome: slice.outcome,
       score: cleanNumber(slice.score),
       lives: slice.lives,
+      entry: {
+        score: cleanNumber(slice.entry.score),
+        abilityCharges: { ...slice.entry.abilityCharges },
+      },
+      chain: {
+        multiplier: slice.chain.multiplier,
+        lastKillAt: slice.chain.lastKillAt,
+      },
+      livesLost: slice.livesLost,
+      clearTime: slice.clearTime,
       playerSpeed: cleanNumber(slice.playerSpeed),
       shotSpeed: cleanNumber(slice.shotSpeed),
       shotDamage: cleanNumber(slice.shotDamage),
@@ -1686,6 +1705,41 @@ function restoreCounters(raw) {
   return counters;
 }
 
+function restoreStageStats(raw) {
+  const bonuses = raw.bonuses === undefined ? {} : raw.bonuses;
+  assertPlainObject(bonuses, "snapshot.stats.bonuses");
+  const flag = (key) => (bonuses[key] === undefined
+    ? false
+    : assertBoolean(bonuses[key], `snapshot.stats.bonuses.${key}`));
+  return {
+    stageScore: raw.stageScore === undefined
+      ? SNAPSHOT_V1_DEFAULTS.stageScore
+      : assertNonNegativeInt(raw.stageScore, "snapshot.stats.stageScore"),
+    stars: raw.stars === undefined
+      ? SNAPSHOT_V1_DEFAULTS.stars
+      : assertNonNegativeInt(raw.stars, "snapshot.stats.stars"),
+    bonuses: { noDeath: flag("noDeath"), underPar: flag("underPar"), fortress: flag("fortress") },
+  };
+}
+
+function restoreChain(raw) {
+  if (raw === undefined) return createChain();
+  assertPlainObject(raw, "slice.chain");
+  return {
+    multiplier: Math.min(assertPositiveInt(raw.multiplier, "slice.chain.multiplier"), STAKES.chainMax),
+    lastKillAt: raw.lastKillAt === null ? null : assertNonNegative(raw.lastKillAt, "slice.chain.lastKillAt"),
+  };
+}
+
+function restoreEntry(raw, score, abilityCharges) {
+  if (raw === undefined) return { score, abilityCharges: { ...abilityCharges } };
+  assertPlainObject(raw, "slice.entry");
+  return {
+    score: assertNonNegativeInt(raw.score, "slice.entry.score"),
+    abilityCharges: restoreAbilityCharges(raw.abilityCharges),
+  };
+}
+
 function stageStartHydration({ level, stats, score, lives, rngState, stage }) {
   const slice = createSlice({
     stage,
@@ -1726,6 +1780,7 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
     score: assertNonNegativeInt(snapshot.stats.score, "snapshot.stats.score"),
     tanksDestroyed: assertNonNegativeInt(snapshot.stats.tanksDestroyed, "snapshot.stats.tanksDestroyed"),
     timeSeconds: assertNonNegative(snapshot.stats.timeSeconds, "snapshot.stats.timeSeconds"),
+    ...restoreStageStats(snapshot.stats),
   };
 
   let bonusBanner = null;
@@ -1749,7 +1804,7 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
 
   const time = assertNonNegative(s.time, "slice.time");
   const score = assertNonNegativeInt(s.score, "slice.score");
-  const lives = assertPositiveInt(s.lives, "slice.lives");
+  const lives = Math.min(assertPositiveInt(s.lives, "slice.lives"), STAKES.maxLives);
   const playerSpeed = assertPositive(s.playerSpeed, "slice.playerSpeed");
   const shotSpeed = assertPositive(s.shotSpeed, "slice.shotSpeed");
   const shotDamage = assertPositive(s.shotDamage, "slice.shotDamage");
@@ -1841,6 +1896,14 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
     score,
     lives,
     wave,
+    entry: restoreEntry(s.entry, score, abilityCharges),
+    chain: restoreChain(s.chain),
+    livesLost: s.livesLost === undefined
+      ? SNAPSHOT_V1_DEFAULTS.livesLost
+      : assertNonNegativeInt(s.livesLost, "slice.livesLost"),
+    clearTime: s.clearTime === undefined || s.clearTime === null
+      ? SNAPSHOT_V1_DEFAULTS.clearTime
+      : assertNonNegative(s.clearTime, "slice.clearTime"),
   };
 
   return {
