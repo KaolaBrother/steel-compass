@@ -93,7 +93,7 @@ test("the static surround stays at three meshes and adds torches and pooled fire
   const app = { scene: new Scene() };
   const kit = createRiverKit();
   const theme = stageTheme(6);
-  kit.bind(theme);
+  kit.select(theme);
   const built = buildStageScene(STAGES[5], GRID, app, theme, null, kit);
   const names = built.objects.map((mesh) => mesh.name);
   const staticSurround = names.filter((name) => name === "surround:stone" || name === "surround:river" || name === "surround:pines");
@@ -133,7 +133,7 @@ test("fireflies drift, the river flows and reduced motion leaves both still", ()
   const app = { scene: new Scene() };
   const kit = createRiverKit();
   const theme = stageTheme(6);
-  kit.bind(theme);
+  kit.select(theme);
   const built = buildStageScene(STAGES[5], GRID, app, theme, null, kit);
   const firefly = built.objects.find((mesh) => mesh.name === "surround:fireflies");
   const before = Array.from(firefly.geometry.getAttribute("position").array.slice(0, 12));
@@ -152,7 +152,7 @@ test("fireflies drift, the river flows and reduced motion leaves both still", ()
     const stillKit = createRiverKit();
     assert.equal(stillKit.reducedMotion, true);
     const stillTheme = stageTheme(6);
-    stillKit.bind(stillTheme);
+    stillKit.select(stillTheme);
     const stillBuilt = buildStageScene(STAGES[5], GRID, stillApp, stillTheme, null, stillKit);
     assert.equal(stillKit.update(0.5), false);
     stillBuilt.dispose();
@@ -166,7 +166,7 @@ test("hiding the kit's alpha cards hides exactly the torch and firefly meshes", 
   const app = { scene: new Scene() };
   const kit = createRiverKit();
   const theme = stageTheme(6);
-  kit.bind(theme);
+  kit.select(theme);
   const built = buildStageScene(STAGES[5], GRID, app, theme, null, kit);
   const torch = built.objects.find((mesh) => mesh.name === "surround:torches");
   const firefly = built.objects.find((mesh) => mesh.name === "surround:fireflies");

@@ -353,7 +353,7 @@ test("restore rebinds telegraph and boss HUD from slice state, defeat disposes, 
   assert.equal(fx.snapshot().mode, "mortar");
   assert.equal(fx.snapshot().encounter, "crown");
   assert.equal(restored.state.boss.name, "Citadel Crown");
-  assert.equal(screenView(restored.state).fields["hud-boss-hp"], "12/12");
+  assert.deepEqual(screenView(restored.state).hud.boss.segments.map((segment) => segment.fill), [1, 1, 1]);
 
   restored.slice.outcome = "loss";
   fx.sync(restored.slice);

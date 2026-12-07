@@ -65,11 +65,11 @@ export function createPickupGlyph(type, key = "") {
       add(cachedGeometry("glyph:inv:outer", () => new SphereGeometry(0.3, 16, 12)));
       add(cachedGeometry("glyph:inv:inner", () => new SphereGeometry(0.25, 16, 12)), 0, 0, -0.1, 0, coreMaterial(type));
       break;
-    case "eagle-shield": {
-      const wing = cachedGeometry("glyph:shield:wing", () => new BoxGeometry(0.3, 0.4, 0.1));
-      add(cachedGeometry("glyph:shield:base", () => new BoxGeometry(0.5, 0.1, 0.1)), 0, -0.2, 0);
-      add(wing, -0.2, 0, 0, Math.PI / 6);
-      add(wing, 0.2, 0, 0, -Math.PI / 6);
+    case "rapid-fire": {
+      const stroke = cachedGeometry("glyph:rapid:stroke", () => new BoxGeometry(0.12, 0.34, 0.1));
+      add(stroke, 0.04, 0.13, 0, -Math.PI / 5);
+      add(cachedGeometry("glyph:rapid:waist", () => new BoxGeometry(0.3, 0.1, 0.1)));
+      add(stroke, -0.04, -0.13, 0, -Math.PI / 5);
       break;
     }
     case "missile-strike": {
@@ -117,6 +117,10 @@ export function createPickupGlyph(type, key = "") {
       add(merlon, -0.19, 0.03, 0);
       add(merlon, 0, 0.03, 0);
       add(merlon, 0.19, 0.03, 0);
+      const wing = cachedGeometry("glyph:ward:wing", () => new BoxGeometry(0.22, 0.07, 0.1));
+      add(cachedGeometry("glyph:ward:body", () => new BoxGeometry(0.09, 0.18, 0.1)), 0, 0.26, 0);
+      add(wing, -0.14, 0.32, 0, -Math.PI / 7);
+      add(wing, 0.14, 0.32, 0, Math.PI / 7);
       break;
     }
     default:

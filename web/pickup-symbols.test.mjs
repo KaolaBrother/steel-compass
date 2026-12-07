@@ -16,7 +16,7 @@ test("every pickup type builds a non-empty glyph", () => {
   }
 });
 
-test("the carrier rewards draw stacked shells and a battlement", () => {
+test("the carrier rewards draw stacked shells and an eagle in a battlement", () => {
   const shells = createPickupGlyph("heavy-shell");
   assert.equal(shells.children.length, 3);
   assert.deepEqual(
@@ -26,13 +26,16 @@ test("the carrier rewards draw stacked shells and a battlement", () => {
   assert.ok(shells.children.every((mesh) => mesh.geometry.height > 0.2));
 
   const ward = createPickupGlyph("eagle-ward");
-  assert.equal(ward.children.length, 4);
-  const merlons = ward.children.slice(1);
+  assert.equal(ward.children.length, 7);
+  const merlons = ward.children.slice(1, 4);
   assert.deepEqual(
     merlons.map((mesh) => mesh.position.x),
     [-0.19, 0, 0.19],
   );
   assert.ok(merlons.every((mesh) => mesh.geometry.height > 0.1));
+  const eagle = ward.children.slice(4);
+  assert.deepEqual(eagle.map((mesh) => mesh.position.x), [0, -0.14, 0.14]);
+  assert.ok(eagle.every((mesh) => mesh.position.y > merlons[0].position.y));
 });
 
 test("glyph colors follow the shared bonus visuals and unknown types stay empty", () => {

@@ -664,6 +664,8 @@ function frameView(plan, aspect, options = {}) {
   let shiftX = 0;
   let shiftY = 0;
   const settle = (distance, iterations = 40) => {
+    shiftX = 0;
+    shiftY = 0;
     for (let index = 0; index < iterations; index += 1) {
       const step = displacement(distance, shiftX, shiftY);
       if (!step.blocked) return step.polygon;

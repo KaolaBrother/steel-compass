@@ -152,7 +152,7 @@ const LEVELS = [
     clear: [0.06, 0.11, 0.16],
     fog: { density: 0.012, color: [0.06, 0.11, 0.16] },
     bloom: { intensity: 0.55, threshold: 0.85, radius: 0.65 },
-    grade: { exposure: 1.28, contrast: 1.02, temperature: -0.14, tint: -0.06 },
+    grade: { exposure: 1.25, contrast: 1.02, temperature: -0.14, tint: -0.06 },
     vignette: { strength: 0.38, radius: 0.7 },
     lamps: [
       lamp(-4, 2.2, -10, [1, 0.68, 0.32], 46, 9.5),

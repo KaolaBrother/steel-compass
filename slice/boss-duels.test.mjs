@@ -57,17 +57,17 @@ function stageWith(entries) {
 }
 
 test("the duel tables carry the three authored encounters", () => {
-  assert.equal(BOSS_DUELS.guard.health, 6);
-  assert.deepEqual([...BOSS_DUELS.guard.thresholds], [3]);
+  assert.equal(BOSS_DUELS.guard.health, 64);
+  assert.deepEqual([...BOSS_DUELS.guard.thresholds], [32]);
   assert.deepEqual(BOSS_DUELS.guard.phases.map((phase) => [...phase]), [["guard-shot"], ["guard-double"]]);
-  assert.equal(BOSS_DUELS.marshal.health, 9);
-  assert.deepEqual([...BOSS_DUELS.marshal.thresholds], [5]);
+  assert.equal(BOSS_DUELS.marshal.health, 60);
+  assert.deepEqual([...BOSS_DUELS.marshal.thresholds], [33]);
   assert.deepEqual(BOSS_DUELS.marshal.phases.map((phase) => [...phase]), [
     ["marshal-shot", "reposition"],
     ["marshal-shot", "reposition", "missile", "reposition"],
   ]);
-  assert.equal(BOSS_DUELS.crown.health, 12);
-  assert.deepEqual([...BOSS_DUELS.crown.thresholds], [8, 4]);
+  assert.equal(BOSS_DUELS.crown.health, 78);
+  assert.deepEqual([...BOSS_DUELS.crown.thresholds], [52, 26]);
   assert.deepEqual(BOSS_DUELS.crown.phases.map((phase) => [...phase]), [
     ["rail"],
     ["rail", "mortar"],
@@ -95,8 +95,8 @@ test("a boss spawned with an encounter ID publishes HP, phase and attack state",
   const boss = spawnEnemy(slice, duelBoss("guard"));
   assert.equal(boss.variant, "boss");
   assert.equal(boss.encounter, "guard");
-  assert.equal(boss.health, 6);
-  assert.equal(boss.maxHealth, 6);
+  assert.equal(boss.health, 64);
+  assert.equal(boss.maxHealth, 64);
   assert.equal(boss.duel.phase, 0);
   assert.equal(boss.duel.pendingPhase, null);
   assert.equal(boss.duel.cycle, 0);
@@ -181,19 +181,18 @@ test("one sidestep leaves the locked lane", () => {
   }
 });
 
-test("ordinary fire hurts the boss throughout: mark, volley, recovery and cue", () => {
+test("fire lands normal damage outside the weak window, double inside, and nothing during the cue", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       wave: { remaining: 0, lives: 5, playerSpawn: { x: 0, y: -10 } },
-      enemies: [duelBoss("guard")],
+      enemies: [duelBoss("guard", { health: 40 })],
       player: { x: 0, y: -10, direction: "down", health: 10, invincible: 60 },
       rng: rngQueue([]),
     });
     const [boss] = slice.enemies;
-    const healthSeen = [];
     const stages = new Set();
     const all = [];
-    const fireTicks = Math.round(1.2 / dt);
+    const fireTicks = Math.round(0.7 / dt);
     let guard = 0;
     while (slice.enemies.length > 0 && guard < 2400) {
       const events = stepSlice(
@@ -205,14 +204,14 @@ test("ordinary fire hurts the boss throughout: mark, volley, recovery and cue", 
       all.push(...events);
       for (const event of events) {
         if (event.type === "tank-hit" && event.target === boss.id) {
-          healthSeen.push(event.health);
-          stages.add(boss.attack?.stage ?? "idle");
-          assert.equal(event.damage, 1, "ordinary fire always lands its damage");
-          assert.equal(event.blocked ?? false, false);
+          const stage = boss.attack?.stage ?? "idle";
+          stages.add(stage);
+          if (event.blocked) assert.equal(event.damage, 0, `a shielded hit removes nothing in ${stage}`);
+          else if (event.weak) assert.ok(event.damage === 2 || event.health === 0, `weak hit removed ${event.damage}`);
+          else assert.equal(event.damage, 1, "a hit outside the window lands in full");
         }
       }
     }
-    assert.deepEqual(healthSeen, [5, 4, 3, 2, 1, 0]);
     assert.ok(stages.has("recover"), `hits landed during recovery, saw ${[...stages]}`);
     assert.equal(all.filter((event) => event.type === "enemy-destroyed").length, 1);
     const down = all.filter((event) => event.type === "boss-destroyed");
@@ -233,7 +232,7 @@ test("ordinary fire hurts the boss throughout: mark, volley, recovery and cue", 
   }
 });
 
-test("crossing 3 HP cues the second pattern for 1 s after the current commitment", () => {
+test("crossing the threshold breaks the phase at once and cues the second pattern for 1 s", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       player: { x: 0, y: -10, health: 20, invincible: 60 },
@@ -246,12 +245,14 @@ test("crossing 3 HP cues the second pattern for 1 s after the current commitment
     const steps = Math.round(8 / dt);
     for (let i = 0; i < steps; i += 1) {
       if (!wounded && boss.attack?.stage === "recover") {
-        boss.takeDamage(3);
+        boss.takeDamage(16);
         wounded = true;
       }
       events.push(...stepSlice(slice, {}, dt));
     }
-    assert.equal(boss.health, 3);
+    assert.equal(boss.health, 32);
+    const broken = events.find((event) => event.type === "duel-phase-broken");
+    assert.equal(broken?.phase, 1);
     const cue = events.find((event) => event.type === "duel-commitment-started" && event.kind === "phase-cue");
     assert.ok(cue, "expected the phase cue");
     assert.equal(cue.phase, 1);
@@ -281,7 +282,7 @@ test("one sidestep evades both shots of the phase-two volley", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       player: { x: 0, y: -10, health: 10, invincible: 0 },
-      enemies: [duelBoss("guard", { health: 3 })],
+      enemies: [duelBoss("guard", { health: 32 })],
       rng: rngQueue([]),
     });
     const events = [];
@@ -352,12 +353,12 @@ test("the lane shell is intercepted by cover", () => {
   }
 });
 
-test("overkill during the phase cue fires the death and score path exactly once", () => {
+test("the cue shields the boss and the later kill scores exactly once", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       wave: { remaining: 0, lives: 5, playerSpawn: { x: 0, y: -10 } },
       player: { x: 0, y: -10, health: 20, invincible: 60 },
-      enemies: [duelBoss("guard", { health: 4 })],
+      enemies: [duelBoss("guard", { health: 34 })],
       rng: rngQueue([]),
     });
     const [boss] = slice.enemies;
@@ -370,14 +371,18 @@ test("overkill during the phase cue fires the death and score path exactly once"
         boss.takeDamage(1);
         stage = 1;
       } else if (stage === 1 && boss.attack?.stage === "cue") {
-        boss.takeDamage(9);
+        boss.takeDamage(99);
+        assert.equal(boss.health, 32);
         stage = 2;
+      } else if (stage === 2 && boss.attack?.stage === "aim") {
+        boss.takeDamage(99);
+        stage = 3;
       }
     }
-    assert.equal(stage, 2, "the cue ran before the kill");
+    assert.equal(stage, 3, "the cue ran before the kill");
     assert.equal(countOf(events, "enemy-destroyed"), 1);
     assert.equal(countOf(events, "boss-destroyed"), 1);
-    assert.equal(events.filter((event) => event.type === "boss-phase-changed").length, 0);
+    assert.equal(events.filter((event) => event.type === "boss-phase-changed").length, 1);
     assert.equal(slice.score, 2000);
     assert.equal(slice.counters.bossesDestroyed, 1);
     assert.equal(events.filter((event) => event.type === "bonus-spawned").length, 1);
@@ -459,7 +464,7 @@ test("the Marshal alternates the warned shot and the limited-guidance missile at
   for (const dt of FRAMES) {
     const slice = createSlice({
       player: { x: 0, y: -12, health: 20, invincible: 60 },
-      enemies: [duelBoss("marshal", { health: 5 })],
+      enemies: [duelBoss("marshal", { health: 33 })],
       rng: rngQueue([]),
     });
     const [boss] = slice.enemies;
@@ -501,7 +506,7 @@ test("an ineligible missile becomes a recovery and retries on its next turn", ()
   for (const dt of FRAMES) {
     const slice = createSlice({
       player: { x: 0, y: -12, health: 20, invincible: 60 },
-      enemies: [duelBoss("marshal", { health: 5 })],
+      enemies: [duelBoss("marshal", { health: 33 })],
       rng: rngQueue([]),
     });
     const [boss] = slice.enemies;
@@ -526,7 +531,7 @@ test("a cancelled missile windup retries the missile on its next turn", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       player: { x: 0, y: -12, health: 20, invincible: 0 },
-      enemies: [duelBoss("marshal", { health: 5 })],
+      enemies: [duelBoss("marshal", { health: 33 })],
       rng: rngQueue([]),
     });
     const [boss] = slice.enemies;
@@ -614,7 +619,7 @@ test("at 8 HP the Crown alternates the rail and a marked mortar tile", () => {
     const slice = createSlice({
       stage: stageWith([]),
       player: { x: -4, y: -8, health: 20, invincible: 0 },
-      enemies: [duelBoss("crown", { health: 8 })],
+      enemies: [duelBoss("crown", { health: 52 })],
       rng: rngQueue([]),
     });
     const events = run(slice, 12, dt);
@@ -645,7 +650,7 @@ test("the marked mortar tile never follows: leaving the tile dodges it", () => {
     const slice = createSlice({
       stage: stageWith([]),
       player: { x: -4, y: -8, health: 20, invincible: 60 },
-      enemies: [duelBoss("crown", { health: 8 })],
+      enemies: [duelBoss("crown", { health: 52 })],
       rng: rngQueue([]),
     });
     const events = [];
@@ -670,7 +675,7 @@ test("at 4 HP the Crown cycles rail, mortar and the eligible missile with 2 s op
     const slice = createSlice({
       stage: stageWith([]),
       player: { x: 0, y: -12, health: 20, invincible: 0 },
-      enemies: [duelBoss("crown", { health: 4 })],
+      enemies: [duelBoss("crown", { health: 26 })],
       rng: rngQueue([]),
     });
     const events = run(slice, 20, dt);
@@ -714,7 +719,7 @@ test("damage skipping thresholds lands on the latest phase", () => {
     const steps = Math.round(6 / dt);
     for (let i = 0; i < steps; i += 1) {
       if (!wounded && boss.attack !== null) {
-        boss.takeDamage(9);
+        boss.takeDamage(75);
         wounded = true;
       }
       events.push(...stepSlice(slice, {}, dt));
@@ -736,7 +741,7 @@ test("the boss missile is intercepted by intact cover", () => {
     const slice = createSlice({
       stage: stageWith([[6, 3, "steel"]]),
       player: { x: 0, y: -12, health: 20, invincible: 0 },
-      enemies: [duelBoss("marshal", { health: 5 })],
+      enemies: [duelBoss("marshal", { health: 33 })],
       rng: rngQueue([]),
     });
     const [boss] = slice.enemies;
@@ -759,7 +764,7 @@ test("a running player outruns the guided missile after its window closes", () =
   for (const dt of FRAMES) {
     const slice = createSlice({
       player: { x: 0, y: -12, health: 20, invincible: 0 },
-      enemies: [duelBoss("marshal", { health: 5 })],
+      enemies: [duelBoss("marshal", { health: 33 })],
       rng: rngQueue([]),
     });
     const events = [];
@@ -841,7 +846,7 @@ test("duel replays are deterministic under the same seed", () => {
     const script = () =>
       createSlice({
         player: { x: 0, y: -12, health: 30, invincible: 0 },
-        enemies: [duelBoss("marshal", { health: 5 })],
+        enemies: [duelBoss("marshal", { health: 33 })],
         enemySeed: 613,
       });
     const runs = [script(), script()].map((slice) => run(slice, 12, dt));

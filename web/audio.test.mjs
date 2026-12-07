@@ -291,7 +291,8 @@ test("pickups use one jingle per category and one for an extra life", () => {
   assert.equal(cueForEvent({ type: "bonus-collected", bonusType: "missile-strike" }), "pickup-ability");
   assert.equal(cueForEvent({ type: "bonus-collected", bonusType: "air-support" }), "pickup-ability");
   assert.equal(cueForEvent({ type: "bonus-collected", bonusType: "extra-life" }), "pickup-life");
-  assert.equal(cues.size, 3);
+  assert.equal(cueForEvent({ type: "bonus-collected", bonusType: "rapid-fire" }), "pickup-offensive");
+  assert.equal(cues.size, 4);
   assert.equal(cueForEvent({ type: "bonus-collected", bonusType: "heavy-shell" }), "pickup-offensive");
 });
 

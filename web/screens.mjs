@@ -6,6 +6,8 @@ import {
   createScreenState,
   screenView,
 } from "/slice/screens.mjs";
+import { createHud } from "./hud.mjs";
+import { iconSvg } from "./icons.mjs";
 
 export const TOGGLE_SOUND_ACTION = "toggle-sound";
 
@@ -108,69 +110,21 @@ export function createScreens(root, options = {}) {
   makeField(title, "title", "h1", "game-title");
 
   const hud = makePanel("hud", "panel-hud");
-  const hudBar = document.createElement("div");
-  hudBar.className = "hud";
-  hud.append(hudBar);
-  const hudStats = document.createElement("div");
-  hudStats.className = "hud-stats";
-  hudBar.append(hudStats);
-  makeField(hudStats, "hud-lives", "div", "hud-stat hud-stat-lives");
-  makeField(hudStats, "hud-stage", "div", "hud-stat hud-stat-stage");
-  makeField(hudStats, "hud-score", "div", "hud-stat hud-stat-score");
-  makeField(hudStats, "hud-enemies", "div", "hud-stat hud-stat-enemies");
-  makeField(hudStats, "hud-abilities", "div", "hud-stat hud-stat-abilities");
-  makeField(hudStats, "hud-shells", "div", "hud-stat hud-stat-shells");
-  makeField(hudStats, "hud-ward", "div", "hud-stat hud-stat-ward");
-  makeField(hudStats, "hud-ward-pip", "div", "hud-stat hud-pip hud-pip-ward");
-  const hudActions = document.createElement("div");
-  hudActions.className = "hud-actions";
-  hudBar.append(hudActions);
-  makeControl(hudActions, "hud-pause", LABELS.pause, { type: ACTIONS.pause }, "button-pause");
-  makeControl(hudActions, "hud-mute", LABELS.sound, { type: TOGGLE_SOUND_ACTION }, "button-mute");
+  const band = createHud(hud, { labels: LABELS });
+  const pauseButton = makeControl(band.actions, "hud-pause", "", { type: ACTIONS.pause }, "button-icon");
+  pauseButton.innerHTML = iconSvg("pause");
+  pauseButton.setAttribute("aria-label", LABELS.pause);
+  const muteButton = makeControl(band.actions, "hud-mute", "", { type: TOGGLE_SOUND_ACTION }, "button-icon");
+  let muted = null;
+  function setMuted(next) {
+    if (next === muted) return;
+    muted = next;
+    muteButton.innerHTML = iconSvg(next ? "sound-off" : "sound-on");
+    muteButton.setAttribute("aria-label", next ? LABELS.soundMuted : LABELS.sound);
+  }
+  setMuted(false);
   makeField(hud, "hud-bonus", "p", "hud-bonus");
-  makeField(hud, "hud-countdown", "p", "hud-countdown");
   makeField(hud, "hud-warning", "p", "hud-warning");
-  const bossHud = document.createElement("div");
-  bossHud.className = "hud-boss";
-  bossHud.dataset.bossHud = "true";
-  bossHud.hidden = true;
-  hud.append(bossHud);
-  const bossHeader = document.createElement("div");
-  bossHeader.className = "hud-boss-header";
-  bossHud.append(bossHeader);
-  makeField(bossHeader, "hud-boss-name", "span", "hud-boss-name");
-  const bossMeta = document.createElement("div");
-  bossMeta.className = "hud-boss-meta";
-  bossHeader.append(bossMeta);
-  makeField(bossMeta, "hud-boss-phase", "span", "hud-boss-phase");
-  makeField(bossMeta, "hud-boss-hp", "span", "hud-boss-hp");
-  const bossTrack = document.createElement("div");
-  bossTrack.className = "hud-boss-track";
-  bossTrack.dataset.bossTrack = "true";
-  bossHud.append(bossTrack);
-  const bossFill = document.createElement("div");
-  bossFill.className = "hud-boss-fill";
-  bossFill.dataset.bossFill = "true";
-  bossTrack.append(bossFill);
-  const bossMarks = document.createElement("div");
-  bossMarks.className = "hud-boss-marks";
-  bossMarks.dataset.bossMarks = "true";
-  bossTrack.append(bossMarks);
-  const bossCueWrap = document.createElement("div");
-  bossCueWrap.className = "hud-boss-cue-wrap";
-  bossCueWrap.dataset.bossCueWrap = "true";
-  bossCueWrap.hidden = true;
-  bossHud.append(bossCueWrap);
-  makeField(bossCueWrap, "hud-boss-cue", "span", "hud-boss-cue");
-  const bossCueTrack = document.createElement("div");
-  bossCueTrack.className = "hud-boss-cue-track";
-  bossCueWrap.append(bossCueTrack);
-  const bossCueBar = document.createElement("div");
-  bossCueBar.className = "hud-boss-cue-bar";
-  bossCueBar.dataset.bossCueBar = "true";
-  bossCueTrack.append(bossCueBar);
-  let lastBossMarksKey = "";
-  let bossMarkNodes = [];
 
   const pause = makePanel("pause", "panel-pause");
   const pauseCard = document.createElement("div");
@@ -245,56 +199,16 @@ export function createScreens(root, options = {}) {
     state = createScreenState(next);
     const view = screenView(state);
     const previous = root.dataset.screen;
-    root.dataset.screen = view.screen;
-    document.body.dataset.screen = view.screen;
+    if (previous !== view.screen) root.dataset.screen = view.screen;
+    if (document.body.dataset.screen !== view.screen) document.body.dataset.screen = view.screen;
     for (const key of PANEL_KEYS) {
-      panels.get(key).hidden = !view.panels[key];
+      const panel = panels.get(key);
+      if (panel.hidden !== !view.panels[key]) panel.hidden = !view.panels[key];
     }
-    hudBar.classList.toggle("hud-danger", view.danger === true);
-    const boss = view.boss;
-    const hideBoss = boss === null;
-    if (bossHud.hidden !== hideBoss) {
-      bossHud.hidden = hideBoss;
-    }
-    if (boss !== null) {
-      bossHud.dataset.encounter = boss.encounter;
-      bossHud.dataset.phase = String(boss.phase + 1);
-      bossHud.dataset.phaseCue = boss.phaseCue ? "active" : "idle";
-      bossHud.classList.toggle("hud-boss-cue-active", boss.phaseCue !== null);
-      bossFill.style.width = `${(boss.ratio * 100).toFixed(2)}%`;
-      const marksKey = `${boss.encounter}:${boss.maxHealth}:${boss.thresholds.join(",")}`;
-      if (marksKey !== lastBossMarksKey) {
-        bossMarks.textContent = "";
-        bossMarkNodes = boss.marks.map((mark) => {
-          const node = document.createElement("span");
-          node.className = "hud-boss-mark";
-          node.dataset.bossMark = String(mark.phase);
-          node.dataset.threshold = String(mark.threshold);
-          node.style.left = `${(mark.ratio * 100).toFixed(2)}%`;
-          bossMarks.append(node);
-          return node;
-        });
-        lastBossMarksKey = marksKey;
-      }
-      for (let i = 0; i < bossMarkNodes.length; i += 1) {
-        const crossed = boss.marks[i].crossed;
-        bossMarkNodes[i].dataset.crossed = crossed ? "true" : "false";
-        bossMarkNodes[i].classList.toggle("is-crossed", crossed);
-      }
-      const hideCue = boss.phaseCue === null;
-      if (bossCueWrap.hidden !== hideCue) {
-        bossCueWrap.hidden = hideCue;
-      }
-      if (boss.phaseCue !== null) {
-        bossCueBar.style.width = `${((1 - boss.phaseCue.progress) * 100).toFixed(2)}%`;
-      }
-    } else {
-      bossHud.classList.remove("hud-boss-cue-active");
-      bossCueWrap.hidden = true;
-    }
+    band.render(view.hud);
     for (const [id, text] of Object.entries(view.fields)) {
       const element = fields.get(id);
-      if (!element) {
+      if (!element || id === "hud-pause") {
         continue;
       }
       if (element.textContent !== text) {
@@ -381,10 +295,10 @@ export function createScreens(root, options = {}) {
       panels: PANEL_KEYS.filter((key) => !panels.get(key).hidden),
       fields: visibleFields,
       continueRun: continueRun === null ? null : { ...continueRun },
-      boss: view.boss,
+      hud: view.hud,
       controls: visibleControls().map((element) => ({
         id: element.dataset.control,
-        label: element.textContent,
+        label: element.getAttribute("aria-label") ?? element.textContent,
       })),
       actions: actions.map((action) => ({ ...action })),
     };
@@ -451,6 +365,8 @@ export function createScreens(root, options = {}) {
     show,
     setContinueRun,
     setUnlockedThrough,
+    setMuted,
+    hud: band,
     snapshot,
     press,
     navigate,

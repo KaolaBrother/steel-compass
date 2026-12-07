@@ -732,7 +732,7 @@ export function createRiverKit() {
   let torches = 0;
   let shell = null;
 
-  function bind(theme) {
+  function select(theme) {
     level = theme?.level ?? null;
     lampCount = theme?.lamps?.length ?? 0;
     return api;
@@ -784,7 +784,9 @@ export function createRiverKit() {
     return shell.meshes;
   }
 
-  function decorate({ plan, palette, add }) {
+  function decorate({ plan, theme, palette, add }) {
+    level = theme?.level ?? level;
+    lampCount = theme?.lamps?.length ?? lampCount;
     const stone = createBuilder();
     const towers = towerPositions();
     for (const tower of towers) {
@@ -966,7 +968,7 @@ export function createRiverKit() {
 
   const api = {
     biome: RIVER_KIT.biome,
-    bind,
+    select,
     buildShell,
     decorate,
     setCardsVisible,
