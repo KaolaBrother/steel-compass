@@ -867,6 +867,7 @@ async function main() {
       for (const wall of boundSlice.stage.walls.values()) {
         if (!wall.alive) stageScene.removeCell(`${wall.column},${wall.row}`);
       }
+      stageScene.updateWalls(boundSlice.stage.walls);
       const eagleWall = [...boundSlice.stage.walls.values()].find((wall) => wall.element === "eagle");
       if (eagleWall) {
         if (wardPip) {
@@ -1457,6 +1458,7 @@ async function main() {
         app.setCamera(camera);
         dirty = true;
       }
+      if (slice.stage && stageScene.updateWalls(slice.stage.walls)) dirty = true;
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }
