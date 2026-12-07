@@ -40,6 +40,7 @@ import { createLightPool } from "./light-pool.mjs";
 import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createFeel } from "./feel.mjs";
+import { applyDestructionCamera, createDestructionFx } from "./destruction-fx.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
@@ -432,6 +433,13 @@ async function main() {
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
   const shellFx = createShellFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55, lightPool, quality });
   const feel = createFeel(app.scene, { groundTop: GROUND_TOP, enemies: enemyMeshes, player: () => player, slice: () => boundSlice });
+  const destructionFx = createDestructionFx(app.scene, {
+    groundTop: GROUND_TOP,
+    lightPool,
+    eagleHq,
+    shake: (strength) => cameraFeedback.trigger(strength),
+    onWreck: (x, z, kind) => note("wreck", { x, z, kind }),
+  });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
   const liveMissiles = new Set();
   const liveEnemies = new Set();
@@ -519,6 +527,7 @@ async function main() {
     telegraphFx.dispose();
     pickupFx.clear();
     combatFx.clear();
+    destructionFx.bind();
   }
 
   function syncSliceActors(slice, dt) {
@@ -724,15 +733,19 @@ async function main() {
   });
 
   let lastContinueLabel = null;
+  let lastPanelHold = false;
   function syncScreens() {
     const continueSummary = continueFlow.summary();
     screens.setContinueRun(continueSummary);
     screens.setUnlockedThrough(records.unlockedThrough);
     const continueLabel = continueSummary?.label ?? null;
-    if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel) {
-      screens.render(campaign.state);
+    const panelHold = campaign.state.screen === SCREENS.gameOver && destructionFx.holdsGameOver();
+    const renderState = panelHold ? { ...campaign.state, screen: SCREENS.playing, gameOverMessage: null } : campaign.state;
+    if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel || panelHold !== lastPanelHold) {
+      screens.render(renderState);
       lastRendered = campaign.state;
       lastContinueLabel = continueLabel;
+      lastPanelHold = panelHold;
     }
     touchControls.update(campaign.slice, campaign.state.abilities);
   }
@@ -919,6 +932,10 @@ async function main() {
 
   window.__vrpaiCombatFx = {
     snapshot: () => ({ ...combatFx.snapshot(), commits: commitSeq }),
+  };
+
+  window.__vrpaiDestructionFx = {
+    snapshot: () => ({ ...destructionFx.snapshot(), commits: commitSeq }),
   };
 
   window.__vrpaiShellFx = {
@@ -1280,6 +1297,7 @@ async function main() {
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
       if (shellFx.update(slice, events, dt)) dirty = true;
+      if (destructionFx.handleEvents(events)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
       const impactTriggered = cameraFeedback.triggerEvents(events);
       const cameraStep = cameraFeedback.step(dt);
@@ -1291,6 +1309,12 @@ async function main() {
       if (slice.stage && stageScene.updateWalls(slice.stage.walls)) dirty = true;
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
+    }
+    if (dt > 0 && destructionFx.update(dt)) dirty = true;
+    const destructionCue = destructionFx.cameraCue();
+    if (destructionCue && view && applyDestructionCamera(camera, view, destructionCue, cameraFeedback.offset())) {
+      app.setCamera(camera);
+      dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
     if (dt > 0 && activeKit?.update?.(dt)) dirty = true;
@@ -1355,6 +1379,7 @@ async function main() {
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
     feel: { enumerable: true, get: () => feel.snapshot() },
+    destructionFx: { enumerable: true, get: () => destructionFx.snapshot() },
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
     tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },

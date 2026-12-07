@@ -863,6 +863,27 @@ export function facingYaw(dx, dz) {
   return Math.atan2(-dx, -dz);
 }
 
+export function tankKindPalette(kind) {
+  if (!TANK_KINDS.includes(kind)) {
+    throw new Error(`unknown tank kind: ${kind}`);
+  }
+  const isClassic = CLASSIC_KIND_SET.has(kind);
+  const elite = isClassic || kind === "boss" ? null : eliteDesignFor(kind, null);
+  const isStageBoss = elite?.boss === true;
+  const isFaction = isClassic || elite !== null;
+  const baseRgb = isClassic ? CLASSIC_HULL_RGB[kind]
+    : isStageBoss ? elite.typeRgb
+    : elite ? ENEMY_HULL_RGB
+    : KIND_RGB[kind];
+  const typeRgb = isClassic ? CLASSIC_TYPE_RGB[kind] : elite?.typeRgb ?? null;
+  return Object.freeze({
+    hull: hexOf(baseRgb),
+    turret: hexOf(darkened(baseRgb, isFaction ? 0.1 : 0.2)),
+    track: hexOf(TRACK_RGB),
+    accent: hexOf(typeRgb ?? lightened(baseRgb, 0.25)),
+  });
+}
+
 export function createTankModel(kind) {
   if (!TANK_KINDS.includes(kind)) {
     throw new Error(`unknown tank kind: ${kind}`);
