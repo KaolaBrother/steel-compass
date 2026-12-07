@@ -109,12 +109,14 @@ export const DUST_CAP = 12;
 
 const DUST = Object.freeze({
   life: 0.55,
-  back: 0.85,
+  back: 1.5,
   side: 0.42,
   cooldown: 0.14,
-  opacity: 0.42,
-  s0: 0.35,
-  s1: 1.15,
+  opacity: 0.65,
+  faded: 0.02,
+  lift: 0.06,
+  s0: 0.5,
+  s1: 1.5,
   rise: 0.22,
   fallback: 0xb0a48c,
 });
@@ -159,7 +161,7 @@ function headingKey(direction) {
 function dustTint(theme) {
   const ground = theme?.palette?.ground;
   if (!ground) return DUST.fallback;
-  const lift = (c) => Math.round(Math.min(1, c + (1 - c) * 0.25) * 255);
+  const lift = (c) => Math.round(Math.min(1, c + (1 - c) * 0.5) * 255);
   return (lift(ground.r) << 16) | (lift(ground.g) << 8) | lift(ground.b);
 }
 
@@ -175,11 +177,11 @@ export function createFeel(scene, options = {}) {
   const geometry = flatCardGeometry(1, 1);
   const puffs = [];
   for (let i = 0; i < DUST_CAP; i += 1) {
-    const material = new MeshStandardMaterial({ color: DUST.fallback, transparent: true, opacity: 0, roughness: 1 });
+    const material = new MeshStandardMaterial({ color: DUST.fallback, transparent: true, opacity: DUST.opacity, roughness: 1 });
     const mesh = new Mesh(geometry, material);
     mesh.name = `fx:feel:dust:${i}`;
-    mesh.visible = false;
     scene.add(mesh);
+    mesh.visible = false;
     puffs.push({ mesh, material, active: false, age: 0, vx: 0, vz: 0, born: 0 });
   }
 
@@ -331,7 +333,7 @@ export function createFeel(scene, options = {}) {
     slot.vz = vz;
     slot.material.color = tint;
     slot.material.opacity = DUST.opacity;
-    slot.mesh.position.set(x, groundTop + 0.04, z);
+    slot.mesh.position.set(x, groundTop + DUST.lift, z);
     slot.mesh.rotation.set(0, (births * 2.39996) % (Math.PI * 2), 0);
     slot.mesh.scale.set(DUST.s0, 1, DUST.s0);
     slot.mesh.visible = true;
@@ -394,7 +396,6 @@ export function createFeel(scene, options = {}) {
       if (t >= 1) {
         puff.active = false;
         puff.mesh.visible = false;
-        puff.material.opacity = 0;
         continue;
       }
       const ease = 1 - (1 - t) * (1 - t);
@@ -402,8 +403,8 @@ export function createFeel(scene, options = {}) {
       puff.mesh.scale.set(s, 1, s);
       puff.mesh.position.x += puff.vx * dt;
       puff.mesh.position.z += puff.vz * dt;
-      puff.mesh.position.y = groundTop + 0.04 + DUST.rise * ease;
-      puff.material.opacity = DUST.opacity * Math.pow(1 - t, 1.5);
+      puff.mesh.position.y = groundTop + DUST.lift + DUST.rise * ease;
+      puff.material.opacity = Math.max(DUST.faded, DUST.opacity * Math.pow(1 - t, 1.5));
     }
   }
 
@@ -440,7 +441,6 @@ export function createFeel(scene, options = {}) {
     for (const puff of puffs) {
       puff.active = false;
       puff.mesh.visible = false;
-      puff.material.opacity = 0;
     }
   }
 

@@ -309,11 +309,21 @@ test("tread dust stays inside its pool and the scene mesh count is steady over a
     assert.ok(snap.dust.live <= DUST_CAP);
     assert.equal(snap.dust.pool, DUST_CAP);
     assert.equal(scene.children.length, baseline, `mesh count steady at frame ${frame}`);
+    for (const mesh of scene.children) {
+      if (mesh.name.startsWith("fx:feel:dust:")) assert.ok(mesh.material.opacity > 0, "puff opacity never reaches 0");
+    }
     if (snap.dust.live > peakLive) peakLive = snap.dust.live;
   }
   assert.ok(feel.snapshot().puffs > DUST_CAP, "the pool recycled");
   assert.ok(peakLive > 0);
   assert.notEqual(feel.snapshot().tint, 0xb0a48c, "tinted from the ground palette");
+  feel.bind(null);
+  for (const mesh of scene.children) {
+    if (mesh.name.startsWith("fx:feel:dust:")) {
+      assert.equal(mesh.visible, false);
+      assert.ok(mesh.material.opacity > 0, "bind hides puffs without zeroing opacity");
+    }
+  }
 });
 
 test("starting, turning and braking each raise dust behind the tank; cruising does not", () => {
