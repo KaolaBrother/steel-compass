@@ -61,12 +61,8 @@ test("the three committed v1 fixtures hydrate on the current layouts and re-capt
   assert.deepEqual(marshal.duel, { encounter: "marshal", phase: 0, pendingPhase: null, cycle: 1 });
 
   const stage5 = loadFixture("v1-stage5-level-complete");
-  const h5 = hydrateCampaignSnapshot(stage5);
-  assert.equal(h5.stageStart, false);
-  assert.equal(h5.screen, SCREENS.levelComplete);
-  assert.equal(h5.slice.outcome, "level-complete");
-  assert.equal(h5.slice.score, 1050);
-  assert.equal(h5.slice.lives, 9);
+  assert.notEqual(stage5.slice.stage.revision, stageContentRevision(STAGES[4]));
+  stageStartAsserts(hydrateCampaignSnapshot(stage5), 5, 1050, 9, "stage-5 level-complete save");
 
   for (const name of ["v1-stage3-mid-fight", "v1-stage7-marshal-duel", "v1-stage5-level-complete"]) {
     const wire = jsonRoundTrip(restoreCampaignSnapshot(loadFixture(name)).capture());
@@ -108,6 +104,16 @@ test("the changed-stage-1 save lands at stage start with its recorded score and 
   assert.notEqual(snapshot.slice.stage.revision, stageContentRevision(STAGES[0]));
   const hydrated = hydrateCampaignSnapshot(snapshot);
   stageStartAsserts(hydrated, 1, snapshot.slice.score, snapshot.slice.lives, "stage-1 content revision");
+});
+
+test("the changed-stage-5 and stage-6 saves land at stage start with their recorded score and lives", () => {
+  for (const [name, level] of [["v1-stage5-river-fortress", 5], ["v1-stage6-dusk-forest", 6]]) {
+    const snapshot = loadFixture(name);
+    assert.equal(snapshot.screen, SCREENS.playing);
+    assert.ok(snapshot.slice.enemies.length > 0, `${name} is a mid-fight save`);
+    assert.notEqual(snapshot.slice.stage.revision, stageContentRevision(STAGES[level - 1]));
+    stageStartAsserts(hydrateCampaignSnapshot(snapshot), level, snapshot.slice.score, snapshot.slice.lives, `stage-${level} content revision`);
+  }
 });
 
 test("a later-added field reads with its recorded default and malformed or unknown-version envelopes are still rejected", () => {

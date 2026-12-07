@@ -52,14 +52,38 @@ const REFERENCE = [
     level: 5,
     maxActive: 3,
     spawnInterval: 3,
-    roster: [{ unit: "basic", intent: "raid" }, ..."rail fast basic power rail basic armor fast basic".split(" ")],
-    carriers: [[1, "heavy-shell"], [6, "missile-strike"], [8, "eagle-ward"]],
+    roster: [
+      { unit: "rail", intent: "raid" },
+      { unit: "basic", intent: "roam" },
+      { unit: "basic", intent: "raid" },
+      { unit: "fast", intent: "raid" },
+      { unit: "power", intent: "raid" },
+      { unit: "basic", intent: "hunt" },
+      { unit: "rail", intent: "hunt" },
+      { unit: "armor", intent: "raid" },
+      { unit: "fast", intent: "hunt" },
+      { unit: "basic", intent: "raid" },
+    ],
+    carriers: [[1, "heavy-shell"], [5, "eagle-ward"], [8, "missile-strike"]],
   },
   {
     level: 6,
     maxActive: 3,
     spawnInterval: 3,
-    roster: [{ unit: "fast", intent: "raid" }, ..."mortar basic power rail basic fast mortar armor power fast basic".split(" ")],
+    roster: [
+      { unit: "basic", intent: "raid" },
+      { unit: "basic", intent: "roam" },
+      { unit: "mortar", intent: "hunt" },
+      { unit: "fast", intent: "raid" },
+      { unit: "power", intent: "raid" },
+      { unit: "basic", intent: "roam" },
+      { unit: "rail", intent: "hunt" },
+      { unit: "fast", intent: "raid" },
+      { unit: "mortar", intent: "hunt" },
+      { unit: "armor", intent: "raid" },
+      { unit: "power", intent: "raid" },
+      { unit: "fast", intent: "raid" },
+    ],
     carriers: [[2, "eagle-ward"], [7, "air-support"], [10, "extra-life"]],
   },
   {
@@ -94,7 +118,7 @@ const REFERENCE = [
 
 const EXPECTED_TOTALS = [6, 8, 9, 8, 10, 12, 10, 14, 16, 13];
 
-const EXPECTED_REVISIONS = [2, 2, 1, 1, 1, 1, 1, 1, 1, 1];
+const EXPECTED_REVISIONS = [2, 2, 1, 1, 2, 2, 1, 1, 1, 1];
 
 const EXPECTED_INTRODUCTIONS = Object.freeze({
   basic: 1,
