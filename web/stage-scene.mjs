@@ -203,12 +203,21 @@ function sharedMeshes(namePrefix, instances, geometry, materialOf, shadows = {})
   return meshes;
 }
 
-function getShell(app, plan, palette) {
-  const key = paletteKey(palette);
+function getShell(app, plan, palette, kit = null) {
+  const key = `${paletteKey(palette)}:${kit ? kit.biome : "base"}`;
   let shell = shells.get(app.scene);
   if (shell && shell.key !== key) {
     for (const object of shell.objects) app.scene.remove(object);
     shell = null;
+  }
+  if (!shell && kit) {
+    const objects = [];
+    for (const object of kit.buildShell({ plan, palette })) {
+      app.scene.add(object);
+      objects.push(object);
+    }
+    shell = { key, objects };
+    shells.set(app.scene, shell);
   }
   if (!shell) {
     const objects = [];
@@ -280,10 +289,10 @@ function getShell(app, plan, palette) {
   return shell;
 }
 
-export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level), canopy = null) {
+export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level), canopy = null, kit = null) {
   const plan = planStage(stage, grid);
   const { palette } = theme;
-  const shell = getShell(app, plan, palette);
+  const shell = getShell(app, plan, palette, kit);
   const stageObjects = [];
   const objects = [...shell.objects];
   const cells = new Map();
@@ -376,6 +385,8 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
       add(mesh);
     }
   }
+
+  if (kit) kit.decorate({ plan, theme, palette, add });
 
   return {
     plan,

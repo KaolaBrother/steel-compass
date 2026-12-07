@@ -43,6 +43,7 @@ import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
+import { createBiomeKits } from "./biomes/index.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -388,12 +389,16 @@ async function main() {
 
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
+  const biomeKits = createBiomeKits();
+  window.__vrpaiBiomes = biomeKits;
+  let biomeKit = null;
   let theme = null;
   let lighting = null;
   function bindTheme(next) {
     theme = next;
     lighting = applyStageTheme(engine, theme, quality.preset);
     lightPool.setLamps(theme.lamps);
+    biomeKit = biomeKits.bind(theme);
     quality.reset();
   }
   bindTheme(STAGE_THEMES.menu);
@@ -724,7 +729,7 @@ async function main() {
       stageScene.reset();
     } else {
       stage = STAGES[campaign.level - 1];
-      stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }));
+      stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }), biomeKit);
       tileWater.bind(stageScene.plan, theme);
     }
     eagleHq.bind({ plan: stageScene.plan, theme: nextTheme, level: campaign.level });
@@ -1327,6 +1332,7 @@ async function main() {
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
     if (eagleHq.update(boundSlice, dt)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
+    if (dt > 0 && biomeKits.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
       lighting = applyStageTheme(engine, theme, quality.preset);
       lightPool.setQuality(quality.preset);
