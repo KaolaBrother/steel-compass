@@ -134,6 +134,30 @@ export function flatCardGeometry(width, depth) {
   return geometry;
 }
 
+export function uv2PlaneGeometry(width, height) {
+  const key = `uv2plane:${width}:${height}`;
+  if (geometries.has(key)) return geometries.get(key);
+  const hx = width / 2;
+  const hy = height / 2;
+  const positions = new Float32Array([
+    -hx, hy, 0, hx, hy, 0, hx, -hy, 0, -hx, -hy, 0,
+  ]);
+  const normals = new Float32Array([
+    0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
+  ]);
+  const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
+  const uv2s = new Float32Array(8);
+  const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv2", new BufferAttribute(uv2s, 2));
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  geometries.set(key, geometry);
+  return geometry;
+}
+
 export function uv2SphereGeometry(radius = 1, widthSegments = 16, heightSegments = 12) {
   const wSegs = Math.max(3, Math.floor(widthSegments));
   const hSegs = Math.max(2, Math.floor(heightSegments));

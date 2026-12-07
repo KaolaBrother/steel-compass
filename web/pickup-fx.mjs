@@ -1,22 +1,52 @@
-import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { BONUS_VISUALS } from "../slice/game-slice.mjs";
-import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
+import { CanvasTexture, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { BONUS, BONUS_VISUALS } from "../slice/game-slice.mjs";
+import { PICKUP_ICONS, iconPath } from "./icons.mjs";
+import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2PlaneGeometry } from "./fx-cards.mjs";
 import { facingYaw } from "./tank-models.mjs";
 
 export const PICKUP_FX_CAPS = Object.freeze({
-  beacons: 6,
+  beacons: 8,
   bursts: 4,
+  carriers: 8,
   protection: 1,
   frost: 8,
 });
 
-const LEAVES_PER_BEACON = 2;
-const LEAVES_PER_BURST = 5;
+const LEAVES_PER_BEACON = 4;
+const LEAVES_PER_BURST = 6;
+const LEAVES_PER_CARRIER = 1;
 const LEAVES_PER_PROTECTION = 5;
 const LEAVES_PER_FROST = 2;
 
 const BURST_DURATION = 0.55;
+const DROP_DURATION = 0.4;
+const MAGNET_RADIUS = 2.2;
+const MAGNET_OFFSET = 0.5;
+const PLATE_TILT = (25 * Math.PI) / 180;
 const SPARK_ANGLES = Object.freeze([Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]);
+
+const PICKUP_CATEGORIES = Object.freeze({
+  invincibility: "defence",
+  "eagle-ward": "defence",
+  "extra-life": "defence",
+  "eagle-shield": "firepower",
+  "rapid-fire": "firepower",
+  "heavy-shell": "firepower",
+  "freeze-enemies": "firepower",
+  "missile-strike": "ability",
+  "air-support": "ability",
+});
+
+const PLATE_SHAPES = Object.freeze({
+  defence: "round",
+  firepower: "hex",
+  ability: "diamond",
+});
+
+const iconTextures = new Map();
+const iconMaterials = new Map();
+const plateMaterials = new Map();
+const plateGeometries = new Map();
 
 const PROTECTION_STYLES = Object.freeze({
   pickup: Object.freeze({
@@ -136,6 +166,23 @@ function setRotationY(mesh, y) {
   return false;
 }
 
+function setEuler(obj, x, y, z) {
+  let changed = false;
+  if (obj.rotation.x !== x) {
+    obj.rotation.x = x;
+    changed = true;
+  }
+  if (obj.rotation.y !== y) {
+    obj.rotation.y = y;
+    changed = true;
+  }
+  if (obj.rotation.z !== z) {
+    obj.rotation.z = z;
+    changed = true;
+  }
+  return changed;
+}
+
 function setMaterialAppearance(material, state, color, emissive, emissiveIntensity, opacity) {
   let changed = false;
   if (state.color !== color) {
@@ -165,12 +212,139 @@ export function bonusColor(type) {
   return BONUS_VISUALS[type]?.color ?? 0xffffff;
 }
 
+function pickupIconName(type) {
+  const mapped = PICKUP_ICONS[type];
+  if (mapped) return mapped;
+  return iconPath(type) ? type : null;
+}
+
+function pickupIconTexture(type) {
+  const name = pickupIconName(type);
+  if (!name) return null;
+  const path = iconPath(name);
+  if (!path) return null;
+  const key = `pickup-icon:${name}`;
+  if (iconTextures.has(key)) return iconTextures.get(key);
+  if (typeof document === "undefined" || typeof Path2D === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.save();
+  ctx.translate(8, 8);
+  ctx.scale(112 / 24, 112 / 24);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill(new Path2D(path));
+  ctx.restore();
+  const texture = new CanvasTexture(canvas);
+  iconTextures.set(key, texture);
+  return texture;
+}
+
+function pickupIconMaterial(type) {
+  if (iconMaterials.has(type)) return iconMaterials.get(type);
+  const material = new MeshStandardMaterial({
+    color: 0xffffff,
+    map: pickupIconTexture(type),
+    alphaTest: 0.42,
+    side: DoubleSide,
+    roughness: 0.35,
+    metalness: 0.05,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.55,
+  });
+  iconMaterials.set(type, material);
+  return material;
+}
+
+function pickupPlateMaterial(type) {
+  if (plateMaterials.has(type)) return plateMaterials.get(type);
+  const color = bonusColor(type);
+  const material = new MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: 0.5,
+    metalness: 0.55,
+    roughness: 0.32,
+  });
+  plateMaterials.set(type, material);
+  return material;
+}
+
+function pickupCategory(type) {
+  return PICKUP_CATEGORIES[type] ?? "ability";
+}
+
+function platePoints(shape) {
+  if (shape === "hex") {
+    const points = [];
+    for (let i = 0; i < 6; i += 1) {
+      const angle = (i / 6) * Math.PI * 2;
+      points.push([Math.cos(angle) * 0.72, Math.sin(angle) * 0.72]);
+    }
+    return points;
+  }
+  if (shape === "diamond") {
+    return [[0, 0.72], [0.72, 0], [0, -0.72], [-0.72, 0]];
+  }
+  const points = [];
+  for (let i = 0; i < 36; i += 1) {
+    const angle = (i / 36) * Math.PI * 2;
+    points.push([Math.cos(angle) * 0.72, Math.sin(angle) * 0.72]);
+  }
+  return points;
+}
+
+function plateGeometry(shape) {
+  if (!plateGeometries.has(shape)) {
+    plateGeometries.set(shape, new ExtrudeGeometry(
+      { points: platePoints(shape) },
+      { depth: 0.12, bevelEnabled: false, steps: 1 },
+    ));
+  }
+  return plateGeometries.get(shape);
+}
+
+function dropLift(age) {
+  if (age >= DROP_DURATION) return 0;
+  const p = age / DROP_DURATION;
+  if (p < 0.45) return 0.85 * Math.sin((p / 0.45) * (Math.PI / 2));
+  if (p < 0.75) return 0.85 * Math.cos(((p - 0.45) / 0.3) * (Math.PI / 2));
+  return 0.18 * Math.sin(((p - 0.75) / 0.25) * Math.PI);
+}
+
+function magnetPull(player, bonus) {
+  if (!player || player.active === false || !Number.isFinite(player.x) || !Number.isFinite(player.y)) {
+    return { active: false, dx: 0, dz: 0, distance: 0, offset: 0, lean: 0 };
+  }
+  const dx = player.x - bonus.x;
+  const dz = player.y - bonus.y;
+  const distance = Math.hypot(dx, dz);
+  if (distance >= MAGNET_RADIUS || distance < 0.0001) {
+    return { active: false, dx, dz, distance, offset: 0, lean: 0 };
+  }
+  const pull = 1 - distance / MAGNET_RADIUS;
+  return {
+    active: true,
+    dx,
+    dz,
+    distance,
+    offset: MAGNET_OFFSET * pull,
+    lean: pull,
+  };
+}
+
 export function createPickupFx(scene, options = {}) {
   const groundTop = options.groundTop ?? -0.55;
-  const beaconPadGeometry = flatCardGeometry(1.75, 1.75);
-  const beaconSpireGeometry = uv2BoxGeometry(0.18, 1.45, 0.18);
+  const beaconRingGeometry = flatRingGeometry(1.0, 0.78, 28);
+  const beaconSpireGeometry = uv2PlaneGeometry(1.15, 2.4);
+  const beaconIconGeometry = uv2PlaneGeometry(0.92, 0.92);
   const burstWaveGeometry = flatCardGeometry(1.4, 1.4);
   const burstSparkGeometry = uv2BoxGeometry(0.24, 0.24, 0.24);
+  const burstIconGeometry = uv2PlaneGeometry(0.9, 0.9);
+  const carrierGeometry = flatRingGeometry(1.05, 0.84, 24);
   const haloGeometry = flatCardGeometry(2.7, 2.7);
   const arcGeometry = uv2BoxGeometry(1.15, 0.52, 0.16);
   const frostPadGeometry = flatCardGeometry(2.35, 2.35);
@@ -178,6 +352,7 @@ export function createPickupFx(scene, options = {}) {
 
   const beacons = [];
   const bursts = [];
+  const carriers = [];
   const frosts = [];
   let protection = null;
   let protectionMode = "none";
@@ -187,6 +362,7 @@ export function createPickupFx(scene, options = {}) {
   const peak = {
     beacons: 0,
     bursts: 0,
+    carriers: 0,
     protection: 0,
     frost: 0,
     totalSlots: 0,
@@ -194,38 +370,89 @@ export function createPickupFx(scene, options = {}) {
   };
 
   function allocateBeacon(index) {
-    const padMat = new MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xffffff,
-      emissiveIntensity: 1.6,
-      transparent: true,
-      opacity: 0.54,
-      roughness: 0.35,
-    });
-    const spireMat = new MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xffffff,
-      emissiveIntensity: 1.9,
-      transparent: true,
-      opacity: 0.44,
-      roughness: 0.35,
-    });
-    const pad = fxMesh(`fx:pickup:beacon:pad:${index}`, beaconPadGeometry, padMat);
-    const spire = fxMesh(`fx:pickup:beacon:spire:${index}`, beaconSpireGeometry, spireMat);
-    scene.add(pad);
-    scene.add(spire);
     const slot = {
       index,
       active: false,
       ownerId: null,
       bonusType: null,
-      pad,
-      spire,
-      padState: { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.6, opacity: 0.54 },
-      spireState: { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.9, opacity: 0.44 },
+      category: null,
+      root: null,
+      emblem: null,
+      plate: null,
+      icon: null,
+      ring: null,
+      spire: null,
+      ringState: { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.8, opacity: 0.5 },
+      spireState: { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.2, opacity: 0.24 },
     };
     beacons.push(slot);
     return slot;
+  }
+
+  function buildBeaconMeshes(slot, category, type) {
+    if (slot.root) scene.remove(slot.root);
+    const root = new Group();
+    root.name = `fx:pickup:beacon:${slot.index}`;
+    root.visible = false;
+    const emblem = new Group();
+    const shape = PLATE_SHAPES[category] ?? "diamond";
+    const plate = fxMesh(`fx:pickup:beacon:plate:${slot.index}`, plateGeometry(shape), pickupPlateMaterial(type));
+    plate.position.z = -0.06;
+    const icon = fxMesh(`fx:pickup:beacon:icon:${slot.index}`, beaconIconGeometry, pickupIconMaterial(type));
+    icon.position.z = 0.07;
+    icon.visible = pickupIconTexture(type) != null;
+    emblem.add(plate);
+    emblem.add(icon);
+    const ringMat = new MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xffffff,
+      emissiveIntensity: 1.8,
+      transparent: true,
+      opacity: 0.5,
+      side: DoubleSide,
+      roughness: 0.3,
+    });
+    const ring = fxMesh(`fx:pickup:beacon:ring:${slot.index}`, beaconRingGeometry, ringMat);
+    ring.position.y = 0.05;
+    const spireMat = new MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xffffff,
+      emissiveIntensity: 2.2,
+      transparent: true,
+      opacity: 0.24,
+      side: DoubleSide,
+      depthWrite: false,
+      roughness: 0.3,
+    });
+    const spire = fxMesh(`fx:pickup:beacon:spire:${slot.index}`, beaconSpireGeometry, spireMat);
+    spire.position.y = 1.2;
+    root.add(emblem);
+    root.add(ring);
+    root.add(spire);
+    scene.add(root);
+    slot.root = root;
+    slot.emblem = emblem;
+    slot.plate = plate;
+    slot.icon = icon;
+    slot.ring = ring;
+    slot.spire = spire;
+    slot.category = category;
+    slot.bonusType = type;
+    slot.ringState = { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.8, opacity: 0.5 };
+    slot.spireState = { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.2, opacity: 0.24 };
+  }
+
+  function ensureBeacon(slot, bonus) {
+    const category = pickupCategory(bonus.type);
+    if (slot.category !== category || !slot.root) {
+      buildBeaconMeshes(slot, category, bonus.type);
+    } else if (slot.bonusType !== bonus.type) {
+      slot.plate.material = pickupPlateMaterial(bonus.type);
+      slot.icon.material = pickupIconMaterial(bonus.type);
+      slot.icon.visible = pickupIconTexture(bonus.type) != null;
+      slot.bonusType = bonus.type;
+    }
+    return category;
   }
 
   function allocateBurst(index) {
@@ -255,6 +482,19 @@ export function createPickupFx(scene, options = {}) {
         state: { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.6, opacity: null },
       });
     }
+    const iconMat = new MeshStandardMaterial({
+      color: 0xffffff,
+      map: null,
+      alphaTest: 0.35,
+      side: DoubleSide,
+      transparent: true,
+      opacity: 0.95,
+      emissive: 0xffffff,
+      emissiveIntensity: 1.4,
+      roughness: 0.3,
+    });
+    const icon = fxMesh(`fx:pickup:burst:icon:${index}`, burstIconGeometry, iconMat);
+    scene.add(icon);
     const slot = {
       index,
       active: false,
@@ -268,6 +508,7 @@ export function createPickupFx(scene, options = {}) {
       wave,
       waveState: { color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.4, opacity: 0.78 },
       sparks,
+      icon,
     };
     bursts.push(slot);
     return slot;
@@ -353,10 +594,37 @@ export function createPickupFx(scene, options = {}) {
     return slot;
   }
 
+  function allocateCarrier(index) {
+    const mat = new MeshStandardMaterial({
+      color: 0xffe28a,
+      emissive: 0xffb347,
+      emissiveIntensity: 2.0,
+      transparent: true,
+      opacity: 0.55,
+      side: DoubleSide,
+      roughness: 0.3,
+    });
+    const mesh = fxMesh(`fx:pickup:carrier:${index}`, carrierGeometry, mat);
+    scene.add(mesh);
+    const slot = {
+      index,
+      active: false,
+      enemyId: null,
+      mesh,
+      state: { color: 0xffe28a, emissive: 0xffb347, emissiveIntensity: 2.0, opacity: 0.55 },
+    };
+    carriers.push(slot);
+    return slot;
+  }
+
   function hideBeacon(slot) {
     let changed = false;
-    if (setVisible(slot.pad, false)) changed = true;
-    if (setVisible(slot.spire, false)) changed = true;
+    if (slot.root && setVisible(slot.root, false)) changed = true;
+    if (slot.emblem && setVisible(slot.emblem, false)) changed = true;
+    if (slot.plate && setVisible(slot.plate, false)) changed = true;
+    if (slot.icon && setVisible(slot.icon, false)) changed = true;
+    if (slot.ring && setVisible(slot.ring, false)) changed = true;
+    if (slot.spire && setVisible(slot.spire, false)) changed = true;
     slot.active = false;
     slot.ownerId = null;
     slot.bonusType = null;
@@ -369,8 +637,17 @@ export function createPickupFx(scene, options = {}) {
     for (const spark of slot.sparks) {
       if (setVisible(spark.mesh, false)) changed = true;
     }
+    if (setVisible(slot.icon, false)) changed = true;
     slot.active = false;
     slot.bonusType = null;
+    return changed;
+  }
+
+  function hideCarrier(slot) {
+    let changed = false;
+    if (setVisible(slot.mesh, false)) changed = true;
+    slot.active = false;
+    slot.enemyId = null;
     return changed;
   }
 
@@ -418,6 +695,17 @@ export function createPickupFx(scene, options = {}) {
       if (setMaterialAppearance(spark.mesh.material, spark.state, slot.color, slot.color, 2.6, null)) changed = true;
       if (setVisible(spark.mesh, true)) changed = true;
     }
+
+    const iconY = groundTop + 0.95 + 1.05 * Math.sin(Math.PI * t);
+    const iconScale = Math.max(0.2, 1.15 - 0.75 * t);
+    const iconOpacity = Math.max(0.05, 0.95 * (1 - t));
+    if (setPosition(slot.icon, slot.x, iconY, slot.y)) changed = true;
+    if (setScale(slot.icon, iconScale, iconScale, iconScale)) changed = true;
+    if (slot.icon.material.opacity !== iconOpacity) {
+      slot.icon.material.opacity = iconOpacity;
+      changed = true;
+    }
+    if (setVisible(slot.icon, pickupIconTexture(slot.bonusType) != null)) changed = true;
     return changed;
   }
 
@@ -438,6 +726,12 @@ export function createPickupFx(scene, options = {}) {
     slot.y = y;
     slot.age = 0;
     slot.duration = BURST_DURATION;
+    slot.icon.rotation.x = -1.05;
+    slot.icon.rotation.y = 0;
+    slot.icon.rotation.z = 0;
+    slot.icon.material.map = pickupIconTexture(bonusType);
+    slot.icon.material.needsUpdate = true;
+    slot.icon.material.opacity = 0.95;
     const changed = poseBurst(slot);
     updatePeak();
     return changed;
@@ -454,7 +748,7 @@ export function createPickupFx(scene, options = {}) {
     return changed;
   }
 
-  function syncBeacons(bonuses) {
+  function syncBeacons(bonuses, player) {
     let changed = false;
     const liveIds = new Set();
     for (const bonus of bonuses) {
@@ -476,26 +770,39 @@ export function createPickupFx(scene, options = {}) {
         slot.active = true;
         slot.ownerId = bonus.id;
       }
-      slot.bonusType = bonus.type;
+      ensureBeacon(slot, bonus);
       const color = bonusColor(bonus.type);
       const age = bonus.age ?? 0;
-      const pulse = Math.sin(age * 5.0);
-      const padScale = 0.96 + 0.16 * pulse;
-      const spireScaleY = 0.88 + 0.18 * pulse;
+      const spin = bonus.spin ?? 0;
       const visible = bonus.visible !== false;
-      const padOpacity = 0.5 + 0.08 * pulse;
-      const spireOpacity = 0.42 + 0.08 * pulse;
+      const pulse = Math.sin(age * 5.0);
+      const timerScale = Math.max(0, Math.min(1, (bonus.lifetime ?? BONUS.lifetime) / BONUS.lifetime));
+      const ringScale = Math.max(0.001, timerScale * (0.92 + 0.18 * pulse));
+      const ringOpacity = 0.5 + 0.12 * pulse;
+      const spireScaleY = 0.9 + 0.2 * pulse;
+      const spireOpacity = 0.22 + 0.08 * pulse;
+      const magnet = magnetPull(player, bonus);
+      const slideX = magnet.distance > 0.0001 ? (magnet.dx / magnet.distance) * magnet.offset : 0;
+      const slideZ = magnet.distance > 0.0001 ? (magnet.dz / magnet.distance) * magnet.offset : 0;
+      const emblemY = 0.9 + (bonus.bob ?? 0) * 0.6 + dropLift(age);
+      const leanX = magnet.lean * 0.35 * (magnet.distance > 0.0001 ? magnet.dz / magnet.distance : 0);
+      const leanZ = magnet.lean * 0.35 * (magnet.distance > 0.0001 ? magnet.dx / magnet.distance : 0);
+      const iconVisible = visible && pickupIconTexture(bonus.type) != null;
+      slot.timerScale = timerScale;
+      slot.magnet = magnet;
 
-      if (setPosition(slot.pad, bonus.x, groundTop + 0.04, bonus.y)) changed = true;
-      if (setScale(slot.pad, padScale, 1, padScale)) changed = true;
-      if (setRotationY(slot.pad, -(bonus.spin ?? 0) * 0.5)) changed = true;
-      if (setMaterialAppearance(slot.pad.material, slot.padState, color, color, 1.6, padOpacity)) changed = true;
-      if (setVisible(slot.pad, visible)) changed = true;
-
-      if (setPosition(slot.spire, bonus.x, groundTop + 0.85, bonus.y)) changed = true;
+      if (setPosition(slot.root, bonus.x, groundTop, bonus.y)) changed = true;
+      if (setVisible(slot.root, true)) changed = true;
+      if (setPosition(slot.emblem, slideX, emblemY, slideZ)) changed = true;
+      if (setEuler(slot.emblem, PLATE_TILT + leanX, spin, leanZ)) changed = true;
+      if (setVisible(slot.emblem, visible)) changed = true;
+      if (setVisible(slot.plate, visible)) changed = true;
+      if (setVisible(slot.icon, iconVisible)) changed = true;
+      if (setScale(slot.ring, ringScale, 1, ringScale)) changed = true;
+      if (setMaterialAppearance(slot.ring.material, slot.ringState, color, color, 1.8 + 0.4 * pulse, ringOpacity)) changed = true;
+      if (setVisible(slot.ring, visible)) changed = true;
       if (setScale(slot.spire, 1, spireScaleY, 1)) changed = true;
-      if (setRotationY(slot.spire, bonus.spin ?? 0)) changed = true;
-      if (setMaterialAppearance(slot.spire.material, slot.spireState, color, color, 1.9, spireOpacity)) changed = true;
+      if (setMaterialAppearance(slot.spire.material, slot.spireState, color, color, 2.2 + 0.5 * pulse, spireOpacity)) changed = true;
       if (setVisible(slot.spire, visible)) changed = true;
     }
     return changed;
@@ -618,22 +925,58 @@ export function createPickupFx(scene, options = {}) {
     return changed;
   }
 
+  function syncCarriers(enemies, time = 0) {
+    let changed = false;
+    const carrierList = enemies.filter((enemy) => enemy.alive && enemy.carrier);
+    const carrierIds = new Set(carrierList.map((enemy) => enemy.id));
+    for (const slot of carriers) {
+      if (slot.active && !carrierIds.has(slot.enemyId)) {
+        if (hideCarrier(slot)) changed = true;
+      }
+    }
+    for (const enemy of carrierList) {
+      let slot = carriers.find((entry) => entry.active && entry.enemyId === enemy.id);
+      if (!slot) {
+        slot = carriers.find((entry) => !entry.active);
+        if (!slot && carriers.length < PICKUP_FX_CAPS.carriers) {
+          slot = allocateCarrier(carriers.length);
+        }
+        if (!slot) continue;
+        slot.active = true;
+        slot.enemyId = enemy.id;
+      }
+      const direction = enemy.direction ?? { x: 0, y: 1 };
+      const yaw = facingYaw(direction.x, direction.y);
+      const pulse = 0.5 + 0.5 * Math.sin((time ?? 0) * 6 + slot.index * 0.7);
+      const scale = 1 + 0.12 * pulse;
+      if (setPosition(slot.mesh, enemy.x, groundTop + 0.09, enemy.y)) changed = true;
+      if (setRotationY(slot.mesh, yaw)) changed = true;
+      if (setScale(slot.mesh, scale, 1, scale)) changed = true;
+      if (setMaterialAppearance(slot.mesh.material, slot.state, 0xffe28a, 0xffb347, 1.6 + 0.8 * pulse, 0.45 + 0.2 * pulse)) changed = true;
+      if (setVisible(slot.mesh, true)) changed = true;
+    }
+    return changed;
+  }
+
   function liveCounts() {
     const liveBeacons = beacons.filter((slot) => slot.active).length;
     const liveBursts = bursts.filter((slot) => slot.active).length;
+    const liveCarriers = carriers.filter((slot) => slot.active).length;
     const liveProtection = protection?.active ? 1 : 0;
     const liveFrost = frosts.filter((slot) => slot.active).length;
     const visibleProtectionLeaves = protection?.active
       ? (protection.halo.visible ? 1 : 0) + protection.arcs.filter((arc) => arc.mesh.visible).length
       : 0;
-    const totalSlots = liveBeacons + liveBursts + liveProtection + liveFrost;
+    const totalSlots = liveBeacons + liveBursts + liveCarriers + liveProtection + liveFrost;
     const totalLeaves = liveBeacons * LEAVES_PER_BEACON
       + liveBursts * LEAVES_PER_BURST
+      + liveCarriers * LEAVES_PER_CARRIER
       + visibleProtectionLeaves
       + liveFrost * LEAVES_PER_FROST;
     return {
       beacons: liveBeacons,
       bursts: liveBursts,
+      carriers: liveCarriers,
       protection: liveProtection,
       frost: liveFrost,
       totalSlots,
@@ -645,6 +988,7 @@ export function createPickupFx(scene, options = {}) {
     const live = liveCounts();
     if (live.beacons > peak.beacons) peak.beacons = live.beacons;
     if (live.bursts > peak.bursts) peak.bursts = live.bursts;
+    if (live.carriers > peak.carriers) peak.carriers = live.carriers;
     if (live.protection > peak.protection) peak.protection = live.protection;
     if (live.frost > peak.frost) peak.frost = live.frost;
     if (live.totalSlots > peak.totalSlots) peak.totalSlots = live.totalSlots;
@@ -654,9 +998,10 @@ export function createPickupFx(scene, options = {}) {
   function sync(slice, dt = 0) {
     if (!slice) return false;
     let changed = false;
-    if (syncBeacons(slice.bonuses ?? [])) changed = true;
+    if (syncBeacons(slice.bonuses ?? [], slice.player)) changed = true;
     if (syncBursts(dt)) changed = true;
     if (syncProtection(slice.player, dt)) changed = true;
+    if (syncCarriers(slice.enemies ?? [], slice.time ?? 0)) changed = true;
     if (syncFrosts(slice.enemies ?? [])) changed = true;
     updatePeak();
     return changed;
@@ -664,15 +1009,19 @@ export function createPickupFx(scene, options = {}) {
 
   function clear() {
     for (const slot of beacons) {
-      scene.remove(slot.pad);
-      scene.remove(slot.spire);
+      if (slot.root) scene.remove(slot.root);
     }
     beacons.length = 0;
     for (const slot of bursts) {
       scene.remove(slot.wave);
       for (const spark of slot.sparks) scene.remove(spark.mesh);
+      scene.remove(slot.icon);
     }
     bursts.length = 0;
+    for (const slot of carriers) {
+      scene.remove(slot.mesh);
+    }
+    carriers.length = 0;
     if (protection) {
       scene.remove(protection.halo);
       for (const arc of protection.arcs) scene.remove(arc.mesh);
@@ -691,6 +1040,7 @@ export function createPickupFx(scene, options = {}) {
   function resetPeak() {
     peak.beacons = 0;
     peak.bursts = 0;
+    peak.carriers = 0;
     peak.protection = 0;
     peak.frost = 0;
     peak.totalSlots = 0;
@@ -703,22 +1053,26 @@ export function createPickupFx(scene, options = {}) {
       capacity: {
         beacons: PICKUP_FX_CAPS.beacons,
         bursts: PICKUP_FX_CAPS.bursts,
+        carriers: PICKUP_FX_CAPS.carriers,
         protection: PICKUP_FX_CAPS.protection,
         frost: PICKUP_FX_CAPS.frost,
-        totalSlots: PICKUP_FX_CAPS.beacons + PICKUP_FX_CAPS.bursts + PICKUP_FX_CAPS.protection + PICKUP_FX_CAPS.frost,
+        totalSlots: PICKUP_FX_CAPS.beacons + PICKUP_FX_CAPS.bursts + PICKUP_FX_CAPS.carriers + PICKUP_FX_CAPS.protection + PICKUP_FX_CAPS.frost,
         totalLeaves: PICKUP_FX_CAPS.beacons * LEAVES_PER_BEACON
           + PICKUP_FX_CAPS.bursts * LEAVES_PER_BURST
+          + PICKUP_FX_CAPS.carriers * LEAVES_PER_CARRIER
           + PICKUP_FX_CAPS.protection * LEAVES_PER_PROTECTION
           + PICKUP_FX_CAPS.frost * LEAVES_PER_FROST,
       },
       allocated: {
         beacons: beacons.length,
         bursts: bursts.length,
+        carriers: carriers.length,
         protection: protection ? 1 : 0,
         frost: frosts.length,
-        totalSlots: beacons.length + bursts.length + (protection ? 1 : 0) + frosts.length,
+        totalSlots: beacons.length + bursts.length + carriers.length + (protection ? 1 : 0) + frosts.length,
         totalLeaves: beacons.length * LEAVES_PER_BEACON
           + bursts.length * LEAVES_PER_BURST
+          + carriers.length * LEAVES_PER_CARRIER
           + (protection ? LEAVES_PER_PROTECTION : 0)
           + frosts.length * LEAVES_PER_FROST,
       },
@@ -730,8 +1084,15 @@ export function createPickupFx(scene, options = {}) {
         .map((slot) => ({
           id: slot.ownerId,
           type: slot.bonusType,
-          visible: slot.pad.visible,
-          padEntity: slot.pad._serverId ?? null,
+          category: slot.category,
+          visible: slot.root?.visible ?? false,
+          meshCount: slot.root ? 4 : 0,
+          timerScale: slot.timerScale ?? 1,
+          magnet: slot.magnet ?? null,
+          plateEntity: slot.plate?._serverId ?? null,
+          iconEntity: slot.icon?._serverId ?? null,
+          ringEntity: slot.ring?._serverId ?? null,
+          spireEntity: slot.spire?._serverId ?? null,
         })),
       activeBursts: bursts
         .filter((slot) => slot.active)
@@ -742,6 +1103,13 @@ export function createPickupFx(scene, options = {}) {
           x: slot.x,
           y: slot.y,
           waveEntity: slot.wave._serverId ?? null,
+          iconEntity: slot.icon?._serverId ?? null,
+        })),
+      carrierEnemies: carriers
+        .filter((slot) => slot.active)
+        .map((slot) => ({
+          id: slot.enemyId,
+          meshEntity: slot.mesh._serverId ?? null,
         })),
       frozenEnemies: frosts
         .filter((slot) => slot.active)

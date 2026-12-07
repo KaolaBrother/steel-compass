@@ -12,7 +12,7 @@ import {
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createCampaign } from "/slice/campaign.mjs";
-import { BONUS_VISUALS, createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
+import { createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
 import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { BOSSES, ENCOUNTERS } from "/slice/encounters.mjs";
@@ -28,7 +28,6 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
-import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
@@ -189,26 +188,6 @@ function sceneMeshStats(root) {
     materials: materialSet.size,
     geometries: geometrySet.size,
   };
-}
-
-function makeBonusBox(type, id) {
-  const root = new Group();
-  const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
-  const boxMaterial = cachedMaterial(`bonus:shell:${type}`, () => new MeshStandardMaterial({
-    color: 0xd0d4da,
-    emissive: color,
-    emissiveIntensity: 0.45,
-    metalness: 0.45,
-    roughness: 0.25,
-  }));
-  const shell = new Mesh(cachedGeometry("bonus:box", () => new BoxGeometry(1, 1, 1)), boxMaterial);
-  shell.castShadow = false;
-  shell.receiveShadow = false;
-  root.add(shell);
-  const symbol = createPickupGlyph(type, id);
-  symbol.position.set(0, 0, -0.51);
-  root.add(symbol);
-  return root;
 }
 
 function eagleTileTop(tile) {
@@ -460,7 +439,6 @@ async function main() {
   const missileTrails = new Map();
   const explosionMeshes = new Map();
   const enemyMeshes = new Map();
-  const bonusMeshes = new Map();
   const airSupportViews = new Map();
   const fxLeaves = new Map();
   let wardPip = null;
@@ -470,7 +448,6 @@ async function main() {
   const liveMissiles = new Set();
   const liveEnemies = new Set();
   const liveExplosions = new Set();
-  const liveBonuses = new Set();
   const livePasses = new Set();
 
   function aspect() {
@@ -592,8 +569,6 @@ async function main() {
     explosionMeshes.clear();
     for (const tank of enemyMeshes.values()) tank.dispose();
     enemyMeshes.clear();
-    for (const box of bonusMeshes.values()) removeSubtree(app.scene, box);
-    bonusMeshes.clear();
     for (const passView of airSupportViews.values()) passView.dispose();
     airSupportViews.clear();
     for (const mesh of fxLeaves.values()) app.scene.remove(mesh);
@@ -750,45 +725,6 @@ async function main() {
         if (visual.root) removeSubtree(app.scene, visual.root);
         else app.scene.remove(visual.mesh);
         explosionMeshes.delete(id);
-        dirty = true;
-      }
-    }
-    liveBonuses.clear();
-    for (const bonus of slice.bonuses) {
-      liveBonuses.add(bonus.id);
-      let box = bonusMeshes.get(bonus.id);
-      const by = GROUND_TOP + 0.5 + (bonus.bob ?? 0);
-      const spin = bonus.spin ?? 0;
-      const vis = bonus.visible !== false;
-      if (!box) {
-        box = makeBonusBox(bonus.type, bonus.id);
-        bonusMeshes.set(bonus.id, box);
-        app.scene.add(box);
-        box.position.set(bonus.x, by, bonus.y);
-        box.rotation.y = spin;
-        box.userData.shown = vis;
-        if (!vis) setSubtreeVisible(box, false);
-        dirty = true;
-      } else {
-        if (box.position.x !== bonus.x || box.position.y !== by || box.position.z !== bonus.y) {
-          box.position.set(bonus.x, by, bonus.y);
-          dirty = true;
-        }
-        if (box.rotation.y !== spin) {
-          box.rotation.y = spin;
-          dirty = true;
-        }
-        if (box.userData.shown !== vis) {
-          setSubtreeVisible(box, vis);
-          box.userData.shown = vis;
-          dirty = true;
-        }
-      }
-    }
-    for (const [id, box] of bonusMeshes) {
-      if (!liveBonuses.has(id)) {
-        removeSubtree(app.scene, box);
-        bonusMeshes.delete(id);
         dirty = true;
       }
     }
@@ -1426,6 +1362,11 @@ async function main() {
             firingTank.recoil();
             dirty = true;
           }
+        }
+        if (event.type === "bonus-collected") {
+          window.dispatchEvent(new CustomEvent("pickup-collected", {
+            detail: { id: event.id, type: event.bonusType, x: event.x, y: event.y },
+          }));
         }
       }
       continueFlow.afterStep(events);
