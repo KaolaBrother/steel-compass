@@ -1,7 +1,6 @@
 import {
   ACTIONS,
   LABELS,
-  LEVELS,
   SCREENS,
   createScreenState,
   screenView,
@@ -93,18 +92,9 @@ export function createScreens(root, options = {}) {
   levelCard.className = "level-card";
   levelSelect.append(levelCard);
   makeField(levelCard, "level-select-title", "h2", "section-title");
-  const levelGrid = document.createElement("div");
-  levelGrid.className = "level-grid";
-  levelCard.append(levelGrid);
-  for (const option of LEVELS) {
-    makeControl(
-      levelGrid,
-      `level-${option.level}`,
-      option.label,
-      { type: ACTIONS.selectLevel, level: option.level },
-      "button-level",
-    );
-  }
+  const levelSelectHost = document.createElement("div");
+  levelSelectHost.className = "campaign-map";
+  levelCard.append(levelSelectHost);
   makeControl(levelCard, "level-select-back", LABELS.back, { type: ACTIONS.back }, "button-back");
 
   const title = makePanel("title", "panel-game-title");
@@ -230,7 +220,7 @@ export function createScreens(root, options = {}) {
   }
 
   function reachable(element) {
-    return !element.disabled && element.getClientRects().length > 0;
+    return !element.disabled && !element.closest?.("[inert]") && element.getClientRects().length > 0;
   }
 
   function visibleControls() {
@@ -305,14 +295,6 @@ export function createScreens(root, options = {}) {
     });
   }
 
-  function setUnlockedThrough(level) {
-    for (const option of LEVELS) {
-      const element = controls.get(`level-${option.level}`);
-      const locked = option.level > level;
-      if (element.disabled !== locked) element.disabled = locked;
-    }
-  }
-
   function setContinueRun(summary) {
     continueRun = summary === null || summary === undefined ? null : { ...summary };
   }
@@ -359,8 +341,14 @@ export function createScreens(root, options = {}) {
     };
   }
 
+  function controlElement(id) {
+    const known = controls.get(id);
+    if (known) return known;
+    return root.querySelector(`[data-control="${id}"]`);
+  }
+
   function press(id) {
-    const element = controls.get(id);
+    const element = controlElement(id);
     if (!element || element.getClientRects().length === 0) {
       return null;
     }
@@ -416,10 +404,10 @@ export function createScreens(root, options = {}) {
 
   const api = {
     root,
+    levelSelectHost,
     render,
     show,
     setContinueRun,
-    setUnlockedThrough,
     setMuted,
     hud: band,
     stage,
