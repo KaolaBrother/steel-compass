@@ -8,70 +8,70 @@ const REFERENCE = [
     level: 1,
     maxActive: 2,
     spawnInterval: 4,
-    roster: "basic basic basic basic basic basic".split(" "),
+    roster: [{ unit: "basic", intent: "raid" }, ..."basic basic basic basic basic".split(" ")],
     carriers: [[2, "invincibility"]],
   },
   {
     level: 2,
     maxActive: 2,
     spawnInterval: 3.5,
-    roster: "basic basic fast basic fast basic fast basic".split(" "),
+    roster: [{ unit: "basic", intent: "raid" }, ..."basic fast basic fast basic fast basic".split(" ")],
     carriers: [[2, "eagle-shield"], [5, "invincibility"]],
   },
   {
     level: 3,
     maxActive: 3,
     spawnInterval: 3.5,
-    roster: "basic mortar basic fast basic mortar power fast basic".split(" "),
+    roster: [{ unit: "basic", intent: "raid" }, ..."mortar basic fast basic mortar power fast basic".split(" ")],
     carriers: [[1, "freeze-enemies"], [5, "missile-strike"]],
   },
   {
     level: 4,
     maxActive: 3,
     spawnInterval: 3.5,
-    roster: "basic fast power basic mortar fast basic guard".split(" "),
+    roster: [{ unit: "basic", intent: "raid" }, ..."fast power basic mortar fast basic guard".split(" ")],
     carriers: [[2, "eagle-shield"], [5, "extra-life"]],
   },
   {
     level: 5,
     maxActive: 3,
     spawnInterval: 3,
-    roster: "basic rail fast basic power rail basic armor fast basic".split(" "),
+    roster: [{ unit: "basic", intent: "raid" }, ..."rail fast basic power rail basic armor fast basic".split(" ")],
     carriers: [[1, "heavy-shell"], [6, "missile-strike"]],
   },
   {
     level: 6,
     maxActive: 3,
     spawnInterval: 3,
-    roster: "fast mortar basic power rail basic fast mortar armor power fast basic".split(" "),
+    roster: [{ unit: "fast", intent: "raid" }, ..."mortar basic power rail basic fast mortar armor power fast basic".split(" ")],
     carriers: [[2, "eagle-ward"], [7, "air-support"]],
   },
   {
     level: 7,
     maxActive: 3,
     spawnInterval: 3,
-    roster: "basic bulwark fast basic rail power bulwark fast basic marshal".split(" "),
+    roster: [{ unit: "basic", intent: "raid" }, ..."bulwark fast basic rail power bulwark fast basic marshal".split(" ")],
     carriers: [[1, "heavy-shell"], [6, "freeze-enemies"]],
   },
   {
     level: 8,
     maxActive: 4,
     spawnInterval: 3,
-    roster: "fast fast basic mortar bulwark power basic fast rail armor mortar fast bulwark basic".split(" "),
+    roster: [{ unit: "fast", intent: "raid" }, ..."fast basic mortar bulwark power basic fast rail armor mortar fast bulwark basic".split(" ")],
     carriers: [[2, "air-support"], [7, "eagle-ward"], [10, "eagle-shield"]],
   },
   {
     level: 9,
     maxActive: 4,
     spawnInterval: 2.8,
-    roster: "basic rail fast power bulwark mortar fast armor rail basic bulwark power fast mortar armor basic".split(" "),
+    roster: [{ unit: "basic", intent: "raid" }, ..."rail fast power bulwark mortar fast armor rail basic bulwark power fast mortar armor basic".split(" ")],
     carriers: [[2, "heavy-shell"], [7, "extra-life"], [12, "missile-strike"]],
   },
   {
     level: 10,
     maxActive: 4,
     spawnInterval: 2.8,
-    roster: "basic mortar fast rail power bulwark armor fast mortar bulwark power rail crown".split(" "),
+    roster: [{ unit: "basic", intent: "raid" }, ..."mortar fast rail power bulwark armor fast mortar bulwark power rail crown".split(" ")],
     carriers: [[2, "eagle-ward"], [6, "air-support"], [9, "invincibility"]],
   },
 ];
@@ -91,15 +91,19 @@ const EXPECTED_INTRODUCTIONS = Object.freeze({
   crown: 10,
 });
 
+function rosterName(unit) {
+  return typeof unit === "string" ? unit : unit.unit;
+}
+
 function bossSlots(encounter) {
   return encounter.roster
-    .map((unit, index) => (BOSSES[unit] ? index + 1 : null))
+    .map((unit, index) => (BOSSES[rosterName(unit)] ? index + 1 : null))
     .filter((ordinal) => ordinal !== null);
 }
 
 function firstAppearance(unit) {
   for (const encounter of ENCOUNTERS) {
-    if (encounter.roster.includes(unit)) return encounter.level;
+    if (encounter.roster.some((entry) => rosterName(entry) === unit)) return encounter.level;
   }
   return null;
 }
@@ -140,7 +144,8 @@ test("every active cap admits two to four enemies", () => {
 test("every roster unit is a known variant or a named boss", () => {
   for (const encounter of ENCOUNTERS) {
     for (const unit of encounter.roster) {
-      assert.ok(UNITS.includes(unit) || BOSSES[unit], `stage ${encounter.level} unknown unit ${unit}`);
+      const name = rosterName(unit);
+      assert.ok(UNITS.includes(name) || BOSSES[name], `stage ${encounter.level} unknown unit ${name}`);
     }
   }
 });
@@ -173,8 +178,8 @@ test("exactly one final boss on stages 4, 7 and 10", () => {
     }
     assert.equal(slots.length, 1, `stage ${encounter.level} has one boss`);
     assert.equal(slots[0], encounter.roster.length, `stage ${encounter.level} boss enters last and alone`);
-    assert.equal(encounter.roster[slots[0] - 1], expectedBoss[encounter.level], `stage ${encounter.level} boss id`);
-    assert.equal(BOSSES[encounter.roster[slots[0] - 1]].alone, true, `stage ${encounter.level} boss enters alone`);
+    assert.equal(rosterName(encounter.roster[slots[0] - 1]), expectedBoss[encounter.level], `stage ${encounter.level} boss id`);
+    assert.equal(BOSSES[rosterName(encounter.roster[slots[0] - 1])].alone, true, `stage ${encounter.level} boss enters alone`);
   }
 });
 
@@ -191,9 +196,10 @@ test("the mortar, rail and bulwark first appear on stages 3, 5 and 7", () => {
   assert.equal(firstAppearance("rail"), 5);
   assert.equal(firstAppearance("bulwark"), 7);
   for (const encounter of ENCOUNTERS) {
-    if (encounter.level < 3) assert.ok(!encounter.roster.includes("mortar"), `stage ${encounter.level} early mortar`);
-    if (encounter.level < 5) assert.ok(!encounter.roster.includes("rail"), `stage ${encounter.level} early rail`);
-    if (encounter.level < 7) assert.ok(!encounter.roster.includes("bulwark"), `stage ${encounter.level} early bulwark`);
+    const names = encounter.roster.map(rosterName);
+    if (encounter.level < 3) assert.ok(!names.includes("mortar"), `stage ${encounter.level} early mortar`);
+    if (encounter.level < 5) assert.ok(!names.includes("rail"), `stage ${encounter.level} early rail`);
+    if (encounter.level < 7) assert.ok(!names.includes("bulwark"), `stage ${encounter.level} early bulwark`);
   }
 });
 

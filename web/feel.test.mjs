@@ -21,7 +21,7 @@ import {
 } from "./feel.mjs";
 
 const FRAME = 1 / 60;
-const SLICE_SOURCES = ["game-slice.mjs", "bomber-pass.mjs", "campaign.mjs", "encounters.mjs", "stakes.mjs"];
+const SLICE_SOURCES = ["game-slice.mjs", "bomber-pass.mjs", "campaign.mjs", "encounters.mjs", "enemy-intent.mjs", "stakes.mjs"];
 
 function emittedEventTypes() {
   const types = new Set();

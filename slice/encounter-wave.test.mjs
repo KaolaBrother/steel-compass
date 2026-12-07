@@ -68,13 +68,17 @@ test("every encounter admits its authored roster in order at 30 and 60 Hz", () =
       );
       assert.deepEqual(
         spawned.map((entry) => entry.variant),
-        encounter.roster.map((unit) => (BOSSES[unit] ? "boss" : unit)),
+        encounter.roster.map((unit) => {
+          const name = typeof unit === "string" ? unit : unit.unit;
+          return BOSSES[name] ? "boss" : name;
+        }),
         `stage ${encounter.level} roster order at dt ${dt}`,
       );
       for (const [index, unit] of encounter.roster.entries()) {
+        const name = typeof unit === "string" ? unit : unit.unit;
         const entry = spawned[index];
         const carrier = encounter.carriers.find((c) => c.ordinal === index + 1) ?? null;
-        assert.equal(entry.encounter, BOSSES[unit] ? unit : null, `stage ${encounter.level} ordinal ${index + 1} duel id`);
+        assert.equal(entry.encounter, BOSSES[name] ? name : null, `stage ${encounter.level} ordinal ${index + 1} duel id`);
         assert.equal(entry.carrier, carrier?.pickup ?? null, `stage ${encounter.level} ordinal ${index + 1} carrier`);
         assert.equal(entry.event.carrier, carrier?.pickup ?? null, `stage ${encounter.level} ordinal ${index + 1} spawn record`);
         assert.equal(entry.event.remaining, encounter.roster.length - entry.ordinal, `stage ${encounter.level} ordinal ${index + 1} remaining`);
@@ -133,6 +137,7 @@ test("an ability kill still drops the carrier's named collectible", () => {
     const spawned = run(slice, 0.2, dt, "enemy-spawned");
     assert.equal(spawned.length, 1);
     const carrier = slice.enemies[0];
+    carrier.intent = "roam";
     assert.equal(carrier.carrier, "freeze-enemies");
     slice.abilityCharges.missileStrike = 1;
     const events = [stepSlice(slice, { missileStrike: true }, dt)];
@@ -262,7 +267,10 @@ test("blocking, clearing and defeating the remaining roster settles stage comple
       }
       assert.deepEqual(
         spawned.map((entry) => entry.variant),
-        encounter.roster.map((unit) => (BOSSES[unit] ? "boss" : unit)),
+        encounter.roster.map((unit) => {
+          const name = typeof unit === "string" ? unit : unit.unit;
+          return BOSSES[name] ? "boss" : name;
+        }),
       );
       if (level === 10) {
         assert.equal(spawned[spawned.length - 1].encounter, "crown");

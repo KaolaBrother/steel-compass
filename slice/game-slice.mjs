@@ -17,6 +17,17 @@ import {
   resetChain,
   settleStage,
 } from "./stakes.mjs";
+import {
+  ENEMY_INTENTS,
+  INTENT_BY_VARIANT,
+  INTENT_MIX_RAID_CHANCE,
+  FLOW_FIELD,
+  createEnemyIntent,
+  defaultRaidCap,
+  enemyIdRank,
+} from "./enemy-intent.mjs";
+
+const enemyIntent = createEnemyIntent();
 
 export const DIRECTIONS = Object.freeze({
   up: Object.freeze({ x: 0, y: -1 }),
@@ -280,6 +291,7 @@ export function createSlice(options = {}) {
     missileStrike: null,
     missileWarning: null,
     bomberPasses: [],
+    eagleThreatAt: null,
     abilityCharges: {
       missileStrike: options.abilityCharges?.missileStrike ?? 0,
       airSupport: options.abilityCharges?.airSupport ?? 0,
@@ -342,6 +354,7 @@ function attachWave(slice, options, stage) {
     respawnTimer: null,
     completeTimer: null,
     encounter,
+    raidCap: wave.raidCap ?? encounter?.raidCap ?? defaultRaidCap(stage?.level),
   };
   if (playerMarker && options.player?.x === undefined && options.player?.y === undefined) {
     slice.player.x = playerMarker.x;
@@ -504,6 +517,7 @@ export function spawnEnemy(slice, options = {}) {
   }
   const readyPick = randomEnemyDirection(slice);
   const direction = normalizeEnemyDirection(options.direction) ?? readyPick;
+  const intent = resolveSpawnIntent(slice, variant, options.intent);
   slice.counters.enemiesSpawned += 1;
   const health = options.health ?? props.health;
   const enemy = {
@@ -525,6 +539,7 @@ export function spawnEnemy(slice, options = {}) {
     frozenTimer: 0,
     target: null,
     attack: null,
+    intent,
     alive: true,
     active: true,
     faction: "enemy",
@@ -1152,6 +1167,7 @@ function resolveMissileWallHit(slice, wall, cx, cy, cz, missile, events, at) {
     destroyed,
     ...attribution,
   });
+  if (damaged) enemyIntent.noteWallThreat(slice, wall, events, at);
   if (!destroyed) return;
   slice.counters.wallsRemoved += 1;
   if (wall.element === "brick") slice.counters.bricksRemoved += 1;
@@ -1191,6 +1207,7 @@ function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
     destroyed,
     ...shotAttribution(shot),
   });
+  if (wall.destructible && !warded) enemyIntent.noteWallThreat(slice, wall, events, at);
   if (warded) {
     events.push({
       type: "eagle-ward-absorbed",
@@ -1238,18 +1255,39 @@ function stepEnemies(slice, dt, events, at) {
       enemy.thinkTime = ai.thinkInterval;
     }
     if (enemy.attack !== null) continue;
-    enemy.directionChangeTime -= dt;
-    if (enemy.directionChangeTime <= 0) {
-      enemy.direction = randomEnemyDirection(slice);
-      enemy.directionChangeTime = ai.directionChangeInterval;
+    const intent = enemyIntent.effective(slice, enemy);
+    enemy.thinkRefresh = ai.thinkInterval;
+    enemyIntent.watchThreat(slice, enemy, intent, events, at);
+    if (intent === "roam") {
+      enemy.directionChangeTime -= dt;
+      if (enemy.directionChangeTime <= 0) {
+        enemy.direction = randomEnemyDirection(slice);
+        enemy.directionChangeTime = ai.directionChangeInterval;
+      }
+      moveEnemy(slice, enemy, dt, events, at);
+    } else {
+      moveIntentEnemy(slice, enemy, dt, events, at, intent);
     }
-    moveEnemy(slice, enemy, dt, events, at);
     if (enemy.missileCooldown > 0) enemy.missileCooldown -= dt;
   }
 }
 
 function aiFor(enemy) {
   return enemy.variant === "boss" ? BOSS_AI : ENEMY_AI;
+}
+
+function resolveSpawnIntent(slice, variant, requested) {
+  if (requested !== undefined && requested !== null) {
+    if (!ENEMY_INTENTS.includes(requested)) {
+      throw new Error(`unknown enemy intent: ${requested}`);
+    }
+    return requested;
+  }
+  const mode = INTENT_BY_VARIANT[variant] ?? "roam";
+  if (mode === "mix") {
+    return enemyRoll(slice) < INTENT_MIX_RAID_CHANCE ? "raid" : "roam";
+  }
+  return mode;
 }
 
 function reapEnemies(slice, events, at) {
@@ -1659,22 +1697,30 @@ function thinkEnemy(slice, enemy, events, at) {
     const distance = Math.hypot(dx, dy);
     if (distance > 0) toTarget = { x: dx / distance, y: dy / distance };
   }
+  const intent = enemyIntent.effective(slice, enemy);
   if (SPECIAL_ATTACKS[enemy.variant]) {
     if (enemy.target && !specialSlotBusy(slice, enemy) && startSpecialAttack(slice, enemy, events, at)) return;
-    if (toTarget && enemyRoll(slice) < ai.steerChance) {
+    if (enemy.fireCooldown <= 0 && fireLaneShot(slice, enemy, events, at)) return;
+    if (toTarget && intent === "roam" && enemyRoll(slice) < ai.steerChance) {
       enemy.direction = toTarget;
       enemy.directionChangeTime = ai.directionChangeInterval;
     }
     return;
   }
-  if (toTarget) {
-    const dot = enemy.direction.x * toTarget.x + enemy.direction.y * toTarget.y;
-    if (dot > ai.aimDot) {
-      fireEnemyShot(slice, enemy, events, at);
-    } else if (enemyRoll(slice) < ai.steerChance) {
-      enemy.direction = toTarget;
-      enemy.directionChangeTime = ai.directionChangeInterval;
+  if (enemy.variant === "boss") {
+    if (toTarget) {
+      const dot = enemy.direction.x * toTarget.x + enemy.direction.y * toTarget.y;
+      if (dot > ai.aimDot) {
+        fireEnemyShot(slice, enemy, events, at);
+      } else if (enemyRoll(slice) < ai.steerChance) {
+        enemy.direction = toTarget;
+        enemy.directionChangeTime = ai.directionChangeInterval;
+      }
     }
+  } else if (enemy.fireCooldown <= 0 && fireLaneShot(slice, enemy, events, at)) {
+  } else if (toTarget && intent === "roam" && enemyRoll(slice) < ai.steerChance) {
+    enemy.direction = toTarget;
+    enemy.directionChangeTime = ai.directionChangeInterval;
   }
   if (
     enemy.variant === "boss"
@@ -1697,26 +1743,147 @@ function moveEnemy(slice, enemy, dt, events, at, collisionShot = true) {
   const nx = enemy.x + enemy.direction.x * enemy.speed * dt;
   const ny = enemy.y + enemy.direction.y * enemy.speed * dt;
   const contact = sweepTank(slice, enemy, enemy.x, enemy.y, nx, ny);
-  if (contact === null || contact >= 1) {
+  if (contact === null || contact.t >= 1) {
     enemy.x = nx;
     enemy.y = ny;
     return;
   }
-  enemy.x += (nx - enemy.x) * contact;
-  enemy.y += (ny - enemy.y) * contact;
+  enemy.x += (nx - enemy.x) * contact.t;
+  enemy.y += (ny - enemy.y) * contact.t;
   enemy.direction = randomEnemyDirection(slice);
   if (collisionShot && enemyRoll(slice) < aiFor(enemy).collisionShootChance && enemy.fireCooldown <= 0) {
     fireEnemyShot(slice, enemy, events, at);
   }
 }
 
+function moveIntentEnemy(slice, enemy, dt, events, at, intent) {
+  const steer = enemyIntent.steer(slice, enemy, intent);
+  if (steer !== null) enemy.lastSteer = { cell: enemy.intentCell, ...steer };
+  if (steer !== null && steer.direction !== undefined) {
+    enemy.direction = steer.direction;
+    enemy.intentLane = steer.lane ?? null;
+  }
+  if (steer !== null && steer.blocked === true) {
+    const axis = steer.direction.x !== 0 ? "y" : "x";
+    if (enemy.intentLane !== undefined && enemy.intentLane !== null) {
+      const gap = enemy.intentLane - enemy[axis];
+      if (Math.abs(gap) > 1e-3) {
+        const step = Math.sign(gap) * Math.min(Math.abs(gap), enemy.speed * dt);
+        const tx = axis === "x" ? enemy.x + step : enemy.x;
+        const ty = axis === "y" ? enemy.y + step : enemy.y;
+        const laneContact = sweepTank(slice, enemy, enemy.x, enemy.y, tx, ty);
+        if (laneContact === null || laneContact.t >= 1) {
+          enemy.x = tx;
+          enemy.y = ty;
+        } else {
+          enemy.intentCell = null;
+        }
+        return;
+      }
+    }
+    if (enemy.fireCooldown <= 0) fireEnemyShot(slice, enemy, events, at);
+    return;
+  }
+  if (enemy.fireCooldown <= 0 && enemyIntent.laneTarget(slice, enemy) !== null) {
+    fireEnemyShot(slice, enemy, events, at);
+  }
+  const speedStep = enemy.speed * dt;
+  let mx = enemy.direction.x * speedStep;
+  let my = enemy.direction.y * speedStep;
+  if (enemy.intentLane !== undefined && enemy.intentLane !== null) {
+    const axis = enemy.direction.x !== 0 ? "y" : "x";
+    const gap = enemy.intentLane - enemy[axis];
+    if (Math.abs(gap) <= 1e-6) {
+      enemy.intentLane = null;
+    } else {
+      const close = Math.sign(gap) * Math.min(Math.abs(gap), speedStep);
+      if (axis === "y") my += close;
+      else mx += close;
+    }
+  }
+  let nx = enemy.x + mx;
+  let ny = enemy.y + my;
+  let contact = sweepTank(slice, enemy, enemy.x, enemy.y, nx, ny);
+  if (contact !== null && contact.t < 1 && mx !== 0 && my !== 0) {
+    const axes = enemy.direction.x !== 0
+      ? [[mx, 0], [0, my]]
+      : [[0, my], [mx, 0]];
+    const options = axes.map(([ax, ay]) => ({
+      cx: enemy.x + ax,
+      cy: enemy.y + ay,
+      contact: sweepTank(slice, enemy, enemy.x, enemy.y, enemy.x + ax, enemy.y + ay),
+    }));
+    const clear = options.find((option) => option.contact === null || option.contact.t >= 1);
+    const chosen = clear ?? options.reduce((a, b) => (b.contact.t > a.contact.t ? b : a));
+    nx = chosen.cx;
+    ny = chosen.cy;
+    contact = chosen.contact;
+  }
+  if (contact === null || contact.t >= 1) {
+    enemy.x = nx;
+    enemy.y = ny;
+    return;
+  }
+  enemy.x += (nx - enemy.x) * contact.t;
+  enemy.y += (ny - enemy.y) * contact.t;
+  if (contact.kind === "tank") {
+    const blocker = contact.target;
+    const headOn = blocker !== slice.player
+      && blocker.direction
+      && enemy.direction.x * blocker.direction.x + enemy.direction.y * blocker.direction.y < -0.5;
+    if (blocker === slice.player || !headOn || enemyIdRank(enemy) < enemyIdRank(blocker)) {
+      enemy.direction = enemyIntent.yieldDirection(slice, enemy, intent);
+      enemy.intentCell = null;
+      enemy.intentLane = null;
+    }
+    return;
+  }
+  if (contact.kind === "wall") {
+    const wall = contact.target;
+    if (wall && wall.alive && wall.destructible) {
+      const axis = enemy.direction.x !== 0 ? "y" : "x";
+      const lane = enemy.intentLane ?? (axis === "x" ? wall.x : wall.y);
+      const gap = lane - enemy[axis];
+      if (Math.abs(gap) > 1e-3) {
+        const step = Math.sign(gap) * Math.min(Math.abs(gap), enemy.speed * dt);
+        const tx = axis === "x" ? enemy.x + step : enemy.x;
+        const ty = axis === "y" ? enemy.y + step : enemy.y;
+        const laneContact = sweepTank(slice, enemy, enemy.x, enemy.y, tx, ty);
+        if (laneContact === null || laneContact.t >= 1) {
+          enemy.x = tx;
+          enemy.y = ty;
+        } else {
+          enemy.intentCell = null;
+        }
+        return;
+      }
+      if (enemy.fireCooldown <= 0) fireEnemyShot(slice, enemy, events, at);
+    } else if (wall === null || (wall.alive && !wall.destructible)) {
+      enemy.intentCell = null;
+      enemy.intentLane = null;
+    }
+    return;
+  }
+  enemy.intentCell = null;
+  enemy.intentLane = null;
+}
+
+function fireLaneShot(slice, enemy, events, at) {
+  if (enemyIntent.laneTarget(slice, enemy) === null) return false;
+  fireEnemyShot(slice, enemy, events, at);
+  return true;
+}
+
 function sweepTank(slice, self, x0, y0, x1, y1) {
   let best = null;
+  const consider = (t, kind, target) => {
+    if (t !== null && (best === null || t < best.t)) best = { t, kind, target };
+  };
   const wallReach = TANK_HALF_EXTENT + WALL_HALF_EXTENT;
   if (slice.stage) {
     for (const wall of slice.stage.walls.values()) {
       if (!wall.alive || wall.passable) continue;
-      const t = segmentContact(
+      consider(rectContact(
         x0,
         y0,
         x1,
@@ -1725,16 +1892,14 @@ function sweepTank(slice, self, x0, y0, x1, y1) {
         wall.y - wallReach,
         wallReach * 2,
         wallReach * 2,
-      );
-      if (t !== null && (best === null || t < best)) best = t;
+      ), "wall", wall);
     }
   }
   const faces = innerTankFaces(slice);
-  const exit = exitRectContact(x0, y0, x1, y1, faces.minX, faces.minY, faces.maxX, faces.maxY);
-  if (exit !== null && (best === null || exit < best)) best = exit;
+  consider(exitRectContact(x0, y0, x1, y1, faces.minX, faces.minY, faces.maxX, faces.maxY), "bounds", null);
   const tankReach = TANK_HALF_EXTENT * 2;
   for (const blocker of tankBlockers(slice, self)) {
-    const t = segmentContact(
+    consider(rectContact(
       x0,
       y0,
       x1,
@@ -1743,10 +1908,27 @@ function sweepTank(slice, self, x0, y0, x1, y1) {
       blocker.y - tankReach,
       tankReach * 2,
       tankReach * 2,
-    );
-    if (t !== null && (best === null || t < best)) best = t;
+    ), "tank", blocker);
   }
   return best;
+}
+
+function rectContact(x0, y0, x1, y1, rx, ry, rw, rh) {
+  if (x0 >= rx && x0 <= rx + rw && y0 >= ry && y0 <= ry + rh) {
+    const exits = [
+      [x0 - rx, -1, 0],
+      [rx + rw - x0, 1, 0],
+      [y0 - ry, 0, -1],
+      [ry + rh - y0, 0, 1],
+    ];
+    let nearest = exits[0];
+    for (const exit of exits) {
+      if (exit[0] < nearest[0]) nearest = exit;
+    }
+    const deeper = (x1 - x0) * nearest[1] + (y1 - y0) * nearest[2] < 0;
+    return deeper ? 0 : null;
+  }
+  return segmentContact(x0, y0, x1, y1, rx, ry, rw, rh);
 }
 
 function innerTankFaces(slice) {
@@ -2335,9 +2517,11 @@ function attemptWaveSpawn(slice, events, at) {
     const index = encounter.roster.length - wave.remaining;
     if (index < 0 || index >= encounter.roster.length) return;
     const unit = encounter.roster[index];
-    const boss = BOSSES[unit] ?? null;
+    const entry = typeof unit === "string" ? { unit } : unit;
+    const boss = BOSSES[entry.unit] ?? null;
     if (boss !== null && boss.alone && slice.enemies.some((enemy) => enemy.alive)) return;
-    spec = boss !== null ? { variant: "boss", encounter: unit } : { variant: unit };
+    spec = boss !== null ? { variant: "boss", encounter: entry.unit } : { variant: entry.unit };
+    if (entry.intent !== undefined) spec.intent = entry.intent;
     carrier = encounter.carriers.find((entry) => entry.ordinal === index + 1) ?? null;
   } else {
     spec = { variant: enemyRoll(slice) < WAVE.bossChance ? "boss" : waveVariant(enemyRoll(slice)) };
