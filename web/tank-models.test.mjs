@@ -225,3 +225,15 @@ test("flash and kick stay invisible until called and decay back to rest", () => 
   assert.equal(tank.model.rotation.z, 0);
   tank.dispose();
 });
+
+test("a timed flash holds white for its duration and then clears", () => {
+  const tank = createTankModel("basic");
+  const chassis = meshNamed(tank.root, "Chassis_");
+  assert.equal(tank.flash(1.5, 0.08), true);
+  assert.equal(chassis.material.emissive, 0xffffff);
+  tank.update(0.05);
+  assert.equal(chassis.material.emissive, 0xffffff);
+  tank.update(0.031);
+  assert.equal(chassis.material.emissive, 0);
+  tank.dispose();
+});
