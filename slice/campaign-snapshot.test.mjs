@@ -206,7 +206,7 @@ test("round-trip preserves active pickups, buffs, rapid-fire bursts, frozen enem
   };
 
   collect("invincibility");
-  collect("eagle-shield");
+  collect("rapid-fire");
   collect("freeze-enemies");
   collect("heavy-shell");
   collect("eagle-ward");

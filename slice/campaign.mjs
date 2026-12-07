@@ -203,9 +203,12 @@ export function createCampaign(options = {}) {
           }
         }
         if (Number.isFinite(rapidTimer)) {
-          buffs.push({ label: LABELS.buffTripleFire, seconds: rapidTimer });
+          buffs.push({ label: LABELS.buffRapidFire, seconds: rapidTimer });
         }
       }
+    }
+    if (slice.fortify && slice.fortify.timer > 0) {
+      buffs.push({ label: LABELS.buffFortify, seconds: slice.fortify.timer });
     }
     let freezeTimer = 0;
     for (const enemy of slice.enemies) {

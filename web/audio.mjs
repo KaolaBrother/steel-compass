@@ -35,7 +35,7 @@ const WALL_CUES = Object.freeze({
 
 const BONUS_CUES = Object.freeze({
   invincibility: "pickup-defensive",
-  "eagle-shield": "pickup-defensive",
+  "rapid-fire": "pickup-offensive",
   "eagle-ward": "pickup-defensive",
   "freeze-enemies": "pickup-defensive",
   "heavy-shell": "pickup-offensive",

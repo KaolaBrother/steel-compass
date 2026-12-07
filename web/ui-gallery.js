@@ -123,7 +123,7 @@ root.append(node("p", "g-sub", "标记、字体、组件与图标的唯一来源
 
   const calls = node("div", "g-stack");
   calls.append(
-    kit.callout({ text: "基地护盾已激活！", tone: "support", icon: "fortify" }).el,
+    kit.callout({ text: "基地加固！", tone: "support", icon: "fortify" }).el,
     kit.callout({ text: "导弹来袭！", tone: "alert", icon: "missile" }).el,
     kit.callout({ text: "获得额外生命！", tone: "info", icon: "star" }).el,
   );

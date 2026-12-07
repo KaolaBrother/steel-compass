@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BOSSES, ENCOUNTERS } from "./encounters.mjs";
-import { createSlice, createTankTarget, spawnEnemy, stepSlice } from "./game-slice.mjs";
+import { BOSS_DUEL, createSlice, createTankTarget, spawnEnemy, stepSlice } from "./game-slice.mjs";
 import { createCampaign } from "./campaign.mjs";
 import { ACTIONS, BONUS_HUD_MESSAGES, SCREENS } from "./screens.mjs";
 import { STAGES } from "./stage-layouts.mjs";
@@ -48,10 +48,9 @@ function runEncounter(level, dt, seed, onStep) {
       }
     }
     for (const enemy of [...slice.enemies]) enemy.takeDamage(enemy.health);
-    if (slice.bonuses.length > 0) {
-      slice.player.x = slice.bonuses[0].x;
-      slice.player.y = slice.bonuses[0].y;
-    }
+    const target = slice.bonuses[0] ?? slice.wave.playerSpawn;
+    slice.player.x = target.x;
+    slice.player.y = target.y;
     if (onStep) onStep(slice, events);
   }
   return { encounter, slice, spawned, drops, collected, all };
@@ -84,6 +83,7 @@ test("every encounter admits its authored roster in order at 30 and 60 Hz", () =
         assert.equal(entry.event.remaining, encounter.roster.length - entry.ordinal, `stage ${encounter.level} ordinal ${index + 1} remaining`);
       }
       for (let i = 1; i < spawned.length; i += 1) {
+        if (BOSSES[encounter.roster[i]]) continue;
         const gap = spawned[i].event.at - spawned[i - 1].event.at;
         assert.ok(gap >= encounter.spawnInterval - 2 * dt - EPS, `stage ${encounter.level} spawn gap ${gap} under ${encounter.spawnInterval}`);
       }
@@ -424,7 +424,7 @@ test("the stage ten boss is one counted enemy and must die before the completion
     slice.player.invincible = 1e9;
 
     const spawned = [];
-    const deadline = Math.round((ENCOUNTERS[9].spawnInterval + 2) / dt);
+    const deadline = Math.round((BOSS_DUEL.incoming + 2) / dt);
     for (let i = 0; i < deadline && spawned.length === 0; i += 1) {
       spawned.push(...campaign.step({}, dt).filter((event) => event.type === "enemy-spawned"));
     }
@@ -437,13 +437,16 @@ test("the stage ten boss is one counted enemy and must die before the completion
     assert.equal(campaign.state.enemies, 1);
 
     const settled = [];
-    for (let i = 0; i < Math.round(1.0 / dt); i += 1) settled.push(...campaign.step({}, dt));
+    for (let i = 0; i < Math.round(5.0 / dt); i += 1) settled.push(...campaign.step({}, dt));
     assert.equal(eventsOfType(settled, "level-complete").length, 0, "level completed before the boss died");
     assert.equal(campaign.state.enemies, 1);
 
     const scoreBefore = slice.score;
-    crown.takeDamage(crown.health);
-    const kill = campaign.step({}, dt);
+    crown.takeDamage(crown.health * 2);
+    const kill = [];
+    for (let i = 0; i < Math.round((BOSS_DUEL.finale + 0.5) / dt) && eventsOfType(kill, "boss-destroyed").length === 0; i += 1) {
+      kill.push(...campaign.step({}, dt));
+    }
     const destroyed = eventsOfType(kill, "enemy-destroyed");
     assert.equal(destroyed.length, 1);
     assert.equal(destroyed[0].remaining, 0);

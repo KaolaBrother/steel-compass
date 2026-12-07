@@ -29,6 +29,7 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { biomeKit } from "./biomes/index.mjs";
 import { createEagleHq } from "./eagle-hq.mjs";
 import { createCanopy } from "./tile-canopy.mjs";
 import { createTileWater } from "./tile-water.mjs";
@@ -391,6 +392,7 @@ async function main() {
   const lightPool = createLightPool(engine, quality.preset);
   let theme = null;
   let lighting = null;
+  let activeKit = null;
   function bindTheme(next) {
     theme = next;
     lighting = applyStageTheme(engine, theme, quality.preset);
@@ -716,7 +718,11 @@ async function main() {
     }
     clearEffects();
     if (!sameStage) view = null;
-    const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    const baseTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    const kit = biomeKit(baseTheme.biome);
+    const nextStage = boundSlice === null ? null : STAGES[campaign.level - 1];
+    const nextTheme = kit?.theme ? kit.theme(campaign.level, baseTheme, nextStage) : baseTheme;
+    activeKit = kit;
     shellFx.bindStage({ brickColor: nextTheme.palette.brick });
     if (nextTheme !== theme) bindTheme(nextTheme);
     feel.bind(nextTheme);
@@ -732,7 +738,7 @@ async function main() {
     if (sameStage) {
       stageScene.reset();
     } else {
-      stage = STAGES[campaign.level - 1];
+      stage = nextStage;
       stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }));
       tileWater.bind(stageScene.plan, theme);
     }
@@ -1349,6 +1355,7 @@ async function main() {
       dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
+    if (dt > 0 && activeKit?.update?.(dt)) dirty = true;
     if (eagleHq.update(boundSlice, dt)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {

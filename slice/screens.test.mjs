@@ -252,12 +252,12 @@ test("invalid screens, stages and values are refused", () => {
 test("timed buff labels render accurately in the HUD and yield to respawn countdown", () => {
   const single = screenView({
     screen: SCREENS.playing,
-    bonus: LABELS.bonusTripleFire,
-    countdown: { label: LABELS.buffTripleFire, seconds: 59.8 },
-    buffs: [{ label: LABELS.buffTripleFire, seconds: 59.8 }],
+    bonus: LABELS.bonusRapidFire,
+    countdown: { label: LABELS.buffRapidFire, seconds: 59.8 },
+    buffs: [{ label: LABELS.buffRapidFire, seconds: 59.8 }],
   });
-  assert.equal(single.fields["hud-bonus"], "三连发激活！持续8秒");
-  assert.equal(single.fields["hud-countdown"], "三连发: 00:59");
+  assert.equal(single.fields["hud-bonus"], "连发激活！持续8秒");
+  assert.equal(single.fields["hud-countdown"], "连发: 00:59");
   assert.equal(single.danger, false);
 
   const stacked = screenView({
@@ -265,11 +265,11 @@ test("timed buff labels render accurately in the HUD and yield to respawn countd
     countdown: { label: LABELS.buffInvincibility, seconds: 8.4 },
     buffs: [
       { label: LABELS.buffInvincibility, seconds: 8.4 },
-      { label: LABELS.buffTripleFire, seconds: 54.2 },
+      { label: LABELS.buffRapidFire, seconds: 54.2 },
       { label: LABELS.buffFreeze, seconds: 6.1 },
     ],
   });
-  assert.equal(stacked.fields["hud-countdown"], "无敌保护: 00:08 · 三连发: 00:54 · 冰冻敌军: 00:06");
+  assert.equal(stacked.fields["hud-countdown"], "无敌保护: 00:08 · 连发: 00:54 · 冰冻敌军: 00:06");
   assert.equal(stacked.danger, false);
 
   const respawning = screenView({
