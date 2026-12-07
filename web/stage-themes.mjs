@@ -54,14 +54,14 @@ const PALETTES = {
     perimeter: rgb(0.36, 0.38, 0.44),
   },
   siege: {
-    ground: rgb(0.52, 0.52, 0.58),
-    groundAccent: rgb(0.4, 0.4, 0.46),
-    brick: rgb(0.66, 0.3, 0.22),
-    mortar: rgb(0.32, 0.28, 0.28),
-    steel: rgb(0.5, 0.56, 0.68),
-    water: rgb(0.12, 0.24, 0.46),
-    canopy: rgb(0.18, 0.36, 0.26),
-    perimeter: rgb(0.3, 0.3, 0.36),
+    ground: rgb(0.43, 0.42, 0.46),
+    groundAccent: rgb(0.26, 0.25, 0.29),
+    brick: rgb(0.4, 0.25, 0.21),
+    mortar: rgb(0.19, 0.17, 0.18),
+    steel: rgb(0.32, 0.34, 0.41),
+    water: rgb(0.04, 0.08, 0.14),
+    canopy: rgb(0.1, 0.25, 0.16),
+    perimeter: rgb(0.24, 0.23, 0.3),
   },
 };
 

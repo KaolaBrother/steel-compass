@@ -1,9 +1,11 @@
 import { createDesertKit } from "./desert.mjs";
 import { createRiverKit } from "./river.mjs";
+import { createSiegeKit } from "./siege.mjs";
 
 const FACTORIES = Object.freeze({
   desert: createDesertKit,
   river: createRiverKit,
+  siege: createSiegeKit,
 });
 
 const instances = new Map();
