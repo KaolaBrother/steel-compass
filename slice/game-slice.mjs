@@ -881,13 +881,24 @@ function stepShots(slice, dt, events, at) {
     } else if (contact.kind === "brick") {
       slice.brick.removed = true;
       slice.counters.bricksRemoved += 1;
-      events.push({ type: "brick-hit", at: at(), x: cx, y: cy });
+      events.push({ type: "brick-hit", at: at(), x: cx, y: cy, ...shotAttribution(shot) });
       events.push({ type: "brick-removed", at: at() });
     } else {
       resolveWallHit(slice, contact.wall, cx, cy, shot, events, at);
     }
   }
   if (slice.outcome === null) stepShotPairs(slice, moved, events, at);
+}
+
+
+function shotAttribution(shot) {
+  return {
+    shot: shot.id,
+    direction: { x: shot.dx, y: shot.dy },
+    source: shot.faction ?? null,
+    enemy: shot.enemy ?? null,
+    ...(shot.enemyDamage !== undefined ? { heavy: true } : {}),
+  };
 }
 
 function removeShot(slice, shot) {
@@ -1001,6 +1012,7 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
           blocked: true,
           destroyed: false,
           glanced: true,
+          ...shotAttribution(shot),
         });
         return;
       }
@@ -1026,6 +1038,7 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
     health,
     blocked,
     destroyed,
+    ...shotAttribution(shot),
   });
   if (!destroyed) return;
   slice.counters.tanksDestroyed += 1;
@@ -1147,7 +1160,7 @@ function resolveMissileWallHit(slice, wall, cx, cy, cz, missile, events, at) {
 
 function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
   if (wall === null) {
-    events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, damaged: false, destroyed: false, source: shot.faction ?? null, enemy: shot.enemy ?? null });
+    events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, damaged: false, destroyed: false, ...shotAttribution(shot) });
     return;
   }
   let destroyed = false;
@@ -1176,8 +1189,7 @@ function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
     health: wall.health,
     damaged: wall.destructible && !warded,
     destroyed,
-    source: shot.faction ?? null,
-    enemy: shot.enemy ?? null,
+    ...shotAttribution(shot),
   });
   if (warded) {
     events.push({
