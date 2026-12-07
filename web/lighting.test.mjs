@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BATTLEFIELD_LIGHTING, TONE_MAPPING, applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
-import { TANK_KINDS, createTankModel } from "./tank-models.mjs";
+import { TANK_CLASSIC_KINDS, TANK_KINDS, createTankModel } from "./tank-models.mjs";
 
 function makeFakeEngine() {
   const calls = [];
@@ -172,7 +172,8 @@ test("tanks enable shadows only on primary silhouette leaves and keep pads and s
     }
     const pads = nonCasters.filter((mesh) => mesh.name.startsWith("TrackPad_"));
     const puffs = nonCasters.filter((mesh) => mesh.name.startsWith("SmokePuff_"));
-    assert.equal(pads.length, 4);
+    const expectedPads = kind === "player" || TANK_CLASSIC_KINDS.includes(kind) ? 2 : 4;
+    assert.equal(pads.length, expectedPads);
     assert.ok(puffs.length >= 5);
     for (const mesh of [...pads, ...puffs]) {
       assert.equal(mesh.castShadow, false);
