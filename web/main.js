@@ -29,7 +29,7 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
-import { biomeKit } from "./biomes/index.mjs";
+import { biomeKit, createBiomeKits } from "./biomes/index.mjs";
 import { createEagleHq } from "./eagle-hq.mjs";
 import { createCanopy } from "./tile-canopy.mjs";
 import { createTileWater } from "./tile-water.mjs";
@@ -388,6 +388,8 @@ async function main() {
 
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
+  const biomeKits = createBiomeKits();
+  window.__vrpaiBiomes = biomeKits;
   let theme = null;
   let lighting = null;
   let activeKit = null;
@@ -395,6 +397,7 @@ async function main() {
     theme = next;
     lighting = applyStageTheme(engine, theme, quality.preset);
     lightPool.setLamps(theme.lamps);
+    activeKit = biomeKits.bind(theme);
     quality.reset();
   }
   bindTheme(STAGE_THEMES.menu);
