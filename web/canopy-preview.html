@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Battle City — canopy preview</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #101418; color: #d7dee6; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #scene { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #hud { position: fixed; bottom: 12px; left: 12px; margin: 0; padding: 10px 12px; background: rgba(10, 14, 18, 0.78); border: 1px solid #2c3a47; border-radius: 6px; white-space: pre-wrap; max-width: 46em; }
+  .tag { position: fixed; transform: translate(-50%, -100%); padding: 2px 7px; background: rgba(10, 14, 18, 0.8); border: 1px solid #3a4a58; border-radius: 4px; color: #e8eef5; white-space: nowrap; }
+  .tag small { color: #8ea3b6; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "@vrpai/sdk": "/node_modules/@vrpai/sdk/dist/index.browser.js",
+    "@vrpai/sdk/webgpu": "/node_modules/@vrpai/sdk/dist/webgpu/index.browser.js",
+    "@vrpai/web-engine": "/node_modules/@vrpai/web-engine/vrpai_web.js"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<pre id="hud">booting the vrpai web engine…</pre>
+<script type="module" src="/canopy-preview.js"></script>
+</body>
+</html>
