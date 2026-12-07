@@ -94,9 +94,9 @@ test("blocked points report enemy-spawn-blocked on each 3.0 s retry and spawn on
 });
 
 test("the variant draw protocol is deterministic for a seed", () => {
-  const wave = { total: 8, maxActive: 8 };
-  const a = createSlice({ stage: LEVEL1, wave, enemySeed: 11 });
-  const b = createSlice({ stage: LEVEL1, wave, enemySeed: 11 });
+  const wave = { total: 8, maxActive: 8, raidCap: 0 };
+  const a = createSlice({ stage: LEVEL1, wave, enemySeed: 11, player: { invincible: 1e9 } });
+  const b = createSlice({ stage: LEVEL1, wave, enemySeed: 11, player: { invincible: 1e9 } });
   const seqA = eventsOfType(run(a, 30), "enemy-spawned").map((e) => `${e.variant}@${e.x},${e.y}`);
   const seqB = eventsOfType(run(b, 30), "enemy-spawned").map((e) => `${e.variant}@${e.x},${e.y}`);
   assert.deepEqual(seqA, seqB);
