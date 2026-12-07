@@ -30,7 +30,10 @@ import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
-import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
+import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
+import { STAGE_THEMES, stageTheme } from "./stage-themes.mjs";
+import { createLightPool } from "./light-pool.mjs";
+import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
@@ -428,6 +431,8 @@ async function adapterInfo() {
 async function main() {
   const pin = await fetch("/vendor/vrpai-pin.json").then((r) => r.json());
   const canvas = document.getElementById("scene");
+  await engine.default();
+  const shadowMap = requestShadowMapSize(engine);
   const renderer = new WebGPURenderer({ canvas, engine });
   await renderer.init();
 
@@ -435,7 +440,17 @@ async function main() {
   const camera = new PerspectiveCamera(SCENERY.frame.fov, 1, SCENERY.frame.near, SCENERY.frame.far);
   app.setCamera(camera);
 
-  const lighting = applyBattlefieldLighting(engine);
+  const quality = createQuality({ search: window.location.search });
+  const lightPool = createLightPool(engine, quality.preset);
+  let theme = null;
+  let lighting = null;
+  function bindTheme(next) {
+    theme = next;
+    lighting = applyStageTheme(engine, theme, quality.preset);
+    lightPool.setLamps(theme.lamps);
+    quality.reset();
+  }
+  bindTheme(STAGE_THEMES.menu);
   const cameraFeedback = createCameraFeedback();
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
 
@@ -831,6 +846,8 @@ async function main() {
       wardPip = null;
     }
     if (!sameStage) view = null;
+    const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    if (nextTheme !== theme) bindTheme(nextTheme);
     if (boundSlice === null) {
       stage = null;
       if (player && playerVisible) {
@@ -1165,6 +1182,12 @@ async function main() {
 
   say(["engine up — committing the stage scenery…"]);
   const result = await app.commit();
+  const clearedAt = engine.get_frame_counter();
+  await new Promise((resolve) => {
+    const wait = () => (engine.get_frame_counter() > clearedAt ? resolve() : requestAnimationFrame(wait));
+    requestAnimationFrame(wait);
+  });
+  lighting = applyStageTheme(engine, theme, quality.preset);
   const adapter = await adapterInfo();
   const firstFrame = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
 
@@ -1348,7 +1371,7 @@ async function main() {
       explosions: passExplosions,
       blastParts: passParts,
       groundCues: passCues,
-      lights: 0,
+      lights: lightPool.snapshot().enabled,
     };
   }
 
@@ -1356,7 +1379,8 @@ async function main() {
   let lastTick = performance.now();
   function tick(now) {
     try {
-      const dt = Math.min((now - lastTick) / 1000, 0.1);
+      const frameMs = now - lastTick;
+      const dt = Math.min(frameMs / 1000, 0.1);
       lastTick = now;
     if (interactive.firstFrameAtMs === null) {
       interactive.firstFrameCounter = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
@@ -1428,6 +1452,12 @@ async function main() {
       if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
+    if (isPlaying() && quality.update(frameMs)) {
+      lighting = applyStageTheme(engine, theme, quality.preset);
+      lightPool.setQuality(quality.preset);
+      note("quality-drop", quality.snapshot());
+    }
+    if (dt > 0) lightPool.update(dt);
     continueFlow.update();
     reflect();
     if (sliceRebound) {
@@ -1444,7 +1474,13 @@ async function main() {
   requestAnimationFrame(tick);
 
   window.__vrpaiLighting = {
-    initial: lighting,
+    shadowMap,
+    get current() {
+      return lighting;
+    },
+    theme: () => theme,
+    quality,
+    lights: lightPool,
     apply: (overrides) => applyBattlefieldLighting(engine, overrides),
     read: () => readEngineLightingState(engine),
   };
@@ -1468,7 +1504,7 @@ async function main() {
     screens: { enumerable: true, get: () => screens.snapshot() },
     lighting: {
       enumerable: true,
-      get: () => ({ ...lighting, live: readEngineLightingState(engine) }),
+      get: () => ({ ...lighting, shadowMap, quality: quality.snapshot(), lights: lightPool.snapshot(), live: readEngineLightingState(engine) }),
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
