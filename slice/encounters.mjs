@@ -59,7 +59,7 @@ export const ENCOUNTERS = Object.freeze([
     { unit: "basic", intent: "raid" },
     { unit: "fast", intent: "raid" },
     { unit: "basic", intent: "raid" },
-  ], { maxActive: 4, spawnInterval: 18, raidCap: 2, par: 112, revision: 3 }, [
+  ], { maxActive: 4, spawnInterval: 13, raidCap: 2, par: 83, revision: 3 }, [
     { ordinal: 2, pickup: "rapid-fire" },
     { ordinal: 5, pickup: "invincibility" },
   ]),
@@ -87,7 +87,7 @@ export const ENCOUNTERS = Object.freeze([
     { unit: "basic", intent: "raid" },
     { unit: "fast", intent: "raid" },
     "guard",
-  ], { maxActive: 4, spawnInterval: 18, raidCap: 2, par: 126, revision: 3 }, [
+  ], { maxActive: 4, spawnInterval: 14, raidCap: 2, par: 107, revision: 3 }, [
     { ordinal: 2, pickup: "rapid-fire" },
     { ordinal: 5, pickup: "invincibility" },
   ]),
@@ -102,7 +102,7 @@ export const ENCOUNTERS = Object.freeze([
     { unit: "armor", intent: "raid" },
     { unit: "fast", intent: "raid" },
     { unit: "basic", intent: "raid" },
-  ], { maxActive: 4, spawnInterval: 14, raidCap: 3, par: 111, revision: 3 }, [
+  ], { maxActive: 4, spawnInterval: 12, raidCap: 3, par: 96, revision: 3 }, [
     { ordinal: 1, pickup: "heavy-shell" },
     { ordinal: 5, pickup: "eagle-ward" },
     { ordinal: 8, pickup: "missile-strike" },

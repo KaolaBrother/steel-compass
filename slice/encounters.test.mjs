@@ -33,7 +33,7 @@ const REFERENCE = [
   {
     level: 2,
     maxActive: 4,
-    spawnInterval: 18,
+    spawnInterval: 13,
     roster: [
       { unit: "fast", intent: "hunt" },
       { unit: "fast", intent: "hunt" },
@@ -56,14 +56,14 @@ const REFERENCE = [
   {
     level: 4,
     maxActive: 4,
-    spawnInterval: 18,
+    spawnInterval: 14,
     roster: [...["basic:roam", "basic:roam", "basic:roam", "fast:raid", "mortar:hunt", "basic:raid", "fast:raid"].map(entry), "guard"],
     carriers: [[2, "rapid-fire"], [5, "invincibility"]],
   },
   {
     level: 5,
     maxActive: 4,
-    spawnInterval: 14,
+    spawnInterval: 12,
     roster: [
       { unit: "rail", intent: "hunt" },
       { unit: "basic", intent: "roam" },
