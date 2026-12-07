@@ -347,9 +347,9 @@ export function waterAlbedoField({ cells, originX, originZ, cellSize, domain, pa
     }
   }
   const texelWorld = (domain.w / size + domain.h / size) / 2;
-  const deep = scaleColor(palette.water, 0.5);
-  const shallow = mix(palette.water, WHITE, 0.3);
-  const foamColor = mix(palette.water, WHITE, 0.78);
+  const deep = scaleColor(palette.water, 0.3);
+  const shallow = mix(palette.water, WHITE, 0.14);
+  const foamColor = mix(palette.water, WHITE, 0.5);
   const data = new Uint8ClampedArray(size * size * 4);
   for (let j = 0; j < size; j += 1) {
     for (let i = 0; i < size; i += 1) {
@@ -435,10 +435,10 @@ function surfaceMaterial(cells, originX, originZ, cellSize, palette, domain) {
   const material = new MeshStandardMaterial({
     color: 0xffffff,
     map: canvasTexture(`${key}:map`, field),
-    roughness: Math.min(0.4, Math.max(0.12, 0.38 - 0.26 * dark)),
-    metalness: Math.min(0.2, Math.max(0.04, 0.06 + 0.14 * dark)),
+    roughness: Math.min(0.55, Math.max(0.2, 0.52 - 0.32 * dark)),
+    metalness: Math.min(0.16, Math.max(0.03, 0.04 + 0.12 * dark)),
     emissive: colorValue(mix(palette.water, WHITE, 0.3)),
-    emissiveIntensity: 0.13 + 0.12 * dark,
+    emissiveIntensity: 0.07 + 0.08 * dark,
   });
   materialCache.set(key, material);
   return material;
