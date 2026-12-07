@@ -21,7 +21,6 @@ export const STAKES = Object.freeze({
   noDeathBonus: 1000,
   parBonus: 500,
   fortressBonus: 500,
-  parPerRosterEntry: 12,
 });
 
 const TIME_EPSILON = 1e-9;

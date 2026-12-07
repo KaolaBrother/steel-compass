@@ -1,5 +1,3 @@
-import { STAKES } from "./stakes.mjs";
-
 export const UNITS = Object.freeze([
   "basic",
   "fast",
@@ -27,13 +25,13 @@ export const PICKUPS = Object.freeze([
   "eagle-ward",
 ]);
 
-function encounter(level, roster, maxActive, spawnInterval, carriers = [], par = roster.length * STAKES.parPerRosterEntry, revision = 1) {
+function encounter(level, roster, { maxActive, spawnInterval, raidCap, par, revision }, carriers = []) {
   return Object.freeze({
     level,
     revision,
     maxActive,
     spawnInterval,
-    raidCap: level <= 2 ? 1 : level <= 6 ? 2 : 3,
+    raidCap,
     par,
     roster: Object.freeze(roster),
     carriers: Object.freeze(carriers.map((entry) => Object.freeze({ ...entry }))),
@@ -44,107 +42,107 @@ export const ENCOUNTERS = Object.freeze([
   encounter(1, [
     { unit: "basic", intent: "roam" },
     { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "roam" },
     { unit: "basic", intent: "raid" },
     { unit: "basic", intent: "raid" },
-    { unit: "basic", intent: "raid" },
-    { unit: "basic", intent: "raid" },
-  ], 3, 8, [
+  ], { maxActive: 4, spawnInterval: 13, raidCap: 1, par: 61, revision: 3 }, [
     { ordinal: 2, pickup: "invincibility" },
     { ordinal: 4, pickup: "rapid-fire" },
-  ], undefined, 2),
+  ]),
   encounter(2, [
-    { unit: "fast", intent: "raid" },
-    { unit: "fast", intent: "raid" },
-    { unit: "basic", intent: "raid" },
+    { unit: "fast", intent: "hunt" },
+    { unit: "fast", intent: "hunt" },
     { unit: "basic", intent: "roam" },
-    { unit: "fast", intent: "raid" },
     { unit: "basic", intent: "raid" },
     { unit: "fast", intent: "raid" },
-    { unit: "basic", intent: "roam" },
-  ], 2, 3.5, [
+    { unit: "basic", intent: "raid" },
+    { unit: "fast", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+  ], { maxActive: 4, spawnInterval: 13, raidCap: 2, par: 83, revision: 3 }, [
     { ordinal: 2, pickup: "rapid-fire" },
     { ordinal: 5, pickup: "invincibility" },
-  ], undefined, 2),
+  ]),
   encounter(3, [
     { unit: "mortar", intent: "hunt" },
-    { unit: "basic", intent: "raid" },
-    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "roam" },
     { unit: "fast", intent: "raid" },
     { unit: "mortar", intent: "hunt" },
     { unit: "basic", intent: "roam" },
-    { unit: "power", intent: "raid" },
+    { unit: "power", intent: "roam" },
     { unit: "fast", intent: "raid" },
-    { unit: "basic", intent: "raid" },
-  ], 3, 6, [
+    { unit: "basic", intent: "roam" },
+  ], { maxActive: 4, spawnInterval: 18, raidCap: 1, par: 145, revision: 3 }, [
     { ordinal: 1, pickup: "freeze-enemies" },
     { ordinal: 5, pickup: "missile-strike" },
     { ordinal: 7, pickup: "extra-life" },
-  ], undefined, 2),
+  ]),
   encounter(4, [
-    { unit: "basic", intent: "raid" },
-    { unit: "basic", intent: "raid" },
-    { unit: "basic", intent: "hunt" },
+    { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "roam" },
     { unit: "fast", intent: "raid" },
     { unit: "mortar", intent: "hunt" },
     { unit: "basic", intent: "raid" },
-    { unit: "fast", intent: "hunt" },
+    { unit: "fast", intent: "raid" },
     "guard",
-  ], 3, 4, [
+  ], { maxActive: 4, spawnInterval: 14, raidCap: 2, par: 107, revision: 3 }, [
     { ordinal: 2, pickup: "rapid-fire" },
     { ordinal: 5, pickup: "invincibility" },
-  ], undefined, 2),
+  ]),
   encounter(5, [
-    { unit: "rail", intent: "raid" },
+    { unit: "rail", intent: "hunt" },
     { unit: "basic", intent: "roam" },
-    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "roam" },
     { unit: "fast", intent: "raid" },
     { unit: "power", intent: "raid" },
-    { unit: "basic", intent: "hunt" },
+    { unit: "basic", intent: "raid" },
     { unit: "rail", intent: "hunt" },
     { unit: "armor", intent: "raid" },
-    { unit: "fast", intent: "hunt" },
+    { unit: "fast", intent: "raid" },
     { unit: "basic", intent: "raid" },
-  ], 3, 3, [
+  ], { maxActive: 4, spawnInterval: 12, raidCap: 3, par: 96, revision: 3 }, [
     { ordinal: 1, pickup: "heavy-shell" },
     { ordinal: 5, pickup: "eagle-ward" },
     { ordinal: 8, pickup: "missile-strike" },
-  ], undefined, 2),
+  ]),
   encounter(6, [
-    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "roam" },
     { unit: "basic", intent: "roam" },
     { unit: "mortar", intent: "hunt" },
     { unit: "fast", intent: "raid" },
     { unit: "power", intent: "raid" },
-    { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "raid" },
     { unit: "rail", intent: "hunt" },
     { unit: "fast", intent: "raid" },
     { unit: "mortar", intent: "hunt" },
     { unit: "armor", intent: "raid" },
     { unit: "power", intent: "raid" },
     { unit: "fast", intent: "raid" },
-  ], 3, 3, [
+  ], { maxActive: 4, spawnInterval: 12, raidCap: 3, par: 115, revision: 3 }, [
     { ordinal: 2, pickup: "eagle-ward" },
     { ordinal: 7, pickup: "air-support" },
     { ordinal: 10, pickup: "extra-life" },
-  ], undefined, 2),
+  ]),
   encounter(7, [
-    { unit: "bulwark", intent: "raid" },
-    { unit: "basic", intent: "raid" },
-    { unit: "fast", intent: "hunt" },
+    { unit: "bulwark", intent: "roam" },
     { unit: "basic", intent: "roam" },
+    { unit: "fast", intent: "hunt" },
+    { unit: "basic", intent: "raid" },
     { unit: "rail", intent: "hunt" },
     { unit: "power", intent: "raid" },
     { unit: "bulwark", intent: "raid" },
-    { unit: "fast", intent: "hunt" },
+    { unit: "fast", intent: "raid" },
     { unit: "basic", intent: "raid" },
     "marshal",
-  ], 3, 4.5, [
+  ], { maxActive: 4, spawnInterval: 13, raidCap: 3, par: 134, revision: 3 }, [
     { ordinal: 2, pickup: "heavy-shell" },
     { ordinal: 5, pickup: "freeze-enemies" },
     { ordinal: 8, pickup: "eagle-ward" },
-  ], undefined, 2),
+  ]),
   encounter(8, [
-    { unit: "fast", intent: "raid" },
+    { unit: "fast", intent: "hunt" },
     { unit: "fast", intent: "hunt" },
     { unit: "basic", intent: "raid" },
     { unit: "mortar", intent: "hunt" },
@@ -158,14 +156,14 @@ export const ENCOUNTERS = Object.freeze([
     { unit: "fast", intent: "roam" },
     { unit: "bulwark", intent: "raid" },
     { unit: "basic", intent: "raid" },
-  ], 4, 3.2, [
+  ], { maxActive: 3, spawnInterval: 15, raidCap: 1, par: 186, revision: 3 }, [
     { ordinal: 2, pickup: "air-support" },
     { ordinal: 7, pickup: "eagle-ward" },
     { ordinal: 10, pickup: "rapid-fire" },
-  ], undefined, 2),
+  ]),
   encounter(9, [
     { unit: "rail", intent: "hunt" },
-    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "roam" },
     { unit: "fast", intent: "hunt" },
     { unit: "power", intent: "raid" },
     { unit: "bulwark", intent: "roam" },
@@ -173,21 +171,21 @@ export const ENCOUNTERS = Object.freeze([
     { unit: "basic", intent: "raid" },
     { unit: "armor", intent: "raid" },
     { unit: "rail", intent: "hunt" },
-    { unit: "fast", intent: "raid" },
+    { unit: "fast", intent: "roam" },
     { unit: "bulwark", intent: "raid" },
     { unit: "power", intent: "roam" },
-    { unit: "fast", intent: "hunt" },
+    { unit: "fast", intent: "roam" },
     { unit: "mortar", intent: "hunt" },
     { unit: "armor", intent: "raid" },
     { unit: "basic", intent: "raid" },
-  ], 4, 3.2, [
+  ], { maxActive: 4, spawnInterval: 13, raidCap: 2, par: 174, revision: 3 }, [
     { ordinal: 2, pickup: "heavy-shell" },
     { ordinal: 7, pickup: "extra-life" },
     { ordinal: 12, pickup: "missile-strike" },
-  ], undefined, 2),
+  ]),
   encounter(10, [
-    { unit: "basic", intent: "raid" },
-    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "roam" },
     { unit: "mortar", intent: "hunt" },
     { unit: "power", intent: "raid" },
     { unit: "rail", intent: "hunt" },
@@ -199,9 +197,9 @@ export const ENCOUNTERS = Object.freeze([
     { unit: "power", intent: "raid" },
     { unit: "rail", intent: "hunt" },
     "crown",
-  ], 4, 3.2, [
+  ], { maxActive: 4, spawnInterval: 12, raidCap: 2, par: 178, revision: 3 }, [
     { ordinal: 2, pickup: "eagle-ward" },
     { ordinal: 7, pickup: "air-support" },
     { ordinal: 12, pickup: "invincibility" },
-  ], undefined, 2),
+  ]),
 ]);

@@ -168,7 +168,6 @@ test("a clean clear adds one life up to five and never lowers a higher count", (
 
 test("each clear bonus is paid on its own condition", () => {
   const par = ENCOUNTERS[0].par;
-  assert.equal(par, ENCOUNTERS[0].roster.length * 12);
   const cases = [
     ["all three", {}, par - 1, { noDeath: true, underPar: true, fortress: true }, 2000],
     ["at par", {}, par, { noDeath: true, underPar: false, fortress: true }, 1500],

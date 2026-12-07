@@ -75,10 +75,10 @@ test("citadel gate opens into a five-by-five pillar arena and a mixed-material f
 
 test("citadel roster opens with a lone bulwark and carries shell and freeze before the marshal", () => {
   const encounter = ENCOUNTERS[6];
-  assert.equal(encounter.revision, 2);
-  assert.deepEqual(encounter.roster[0], { unit: "bulwark", intent: "raid" });
+  assert.equal(encounter.revision, 3);
+  assert.deepEqual(encounter.roster[0], { unit: "bulwark", intent: "roam" });
   assert.equal(encounter.roster.at(-1), "marshal");
-  assert.equal(encounter.maxActive, 3);
+  assert.equal(encounter.maxActive, 4);
   const bossOrdinal = encounter.roster.length;
   const carriers = encounter.carriers.map((carrier) => [carrier.ordinal, carrier.pickup]);
   assert.ok(carriers.some(([ordinal, pickup]) => pickup === "heavy-shell" && ordinal < bossOrdinal));
@@ -124,9 +124,9 @@ test("foundry depots carry brick cover and side canopy over a wedge fortress", (
 
 test("foundry roster fields fourteen mixed-intent raiders with the required support carriers", () => {
   const encounter = ENCOUNTERS[7];
-  assert.equal(encounter.revision, 2);
+  assert.equal(encounter.revision, 3);
   assert.equal(encounter.roster.length, 14);
-  assert.equal(encounter.maxActive, 4);
+  assert.equal(encounter.maxActive, 3);
   assert.deepEqual(new Set(encounter.roster.map((entry) => entry.intent)), new Set(["raid", "hunt", "roam"]));
   assert.ok(encounter.roster.some((entry) => entry.unit === "rail" && entry.intent === "hunt"));
   assert.ok(encounter.roster.filter((entry) => entry.unit === "mortar" && entry.intent === "hunt").length >= 2);

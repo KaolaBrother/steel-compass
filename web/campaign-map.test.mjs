@@ -234,7 +234,7 @@ test("the card carries the record's stars, best score and best time, and placeho
   );
   assert.equal(values.bestScore, "2300");
   assert.equal(values.bestTime, formatDuration(73.4));
-  assert.equal(values.par, formatDuration(96));
+  assert.equal(values.par, formatDuration(83));
   const starRow = document.created.find((element) => element.className === "campaign-card-stars");
   assert.deepEqual(starRow.children.map((slot) => slot.dataset.earned), ["true", "true", "false"]);
   assert.equal(starRow.getAttribute("aria-label"), `${LABELS.stars} 2`);
@@ -248,7 +248,7 @@ test("the card carries the record's stars, best score and best time, and placeho
       .filter((element) => element.tag === "dd")
       .map((element) => [element.dataset.stat, element.textContent]),
   );
-  assert.deepEqual(emptyValues, { par: formatDuration(96), bestScore: "—", bestTime: "—" });
+  assert.deepEqual(emptyValues, { par: formatDuration(83), bestScore: "—", bestTime: "—" });
   const emptyStars = empty.document.created.find((element) => element.className === "campaign-card-stars");
   assert.deepEqual(emptyStars.children.map((slot) => slot.dataset.earned), ["false", "false", "false"]);
 });

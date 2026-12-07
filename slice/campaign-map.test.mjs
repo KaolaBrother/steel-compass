@@ -64,12 +64,12 @@ test("the card carries the stored bests and the par time of the encounter", () =
   assert.equal(card.bestTime, 88.4);
   assert.equal(card.stars, 2);
   assert.equal(card.cleared, true);
-  assert.equal(card.parSeconds, 96);
+  assert.equal(card.parSeconds, 107);
 
   const empty = stageCard(4, null);
   assert.equal(empty.bestScore, null);
   assert.equal(empty.bestTime, null);
   assert.equal(empty.stars, 0);
   assert.equal(empty.cleared, false);
-  assert.equal(empty.parSeconds, 96);
+  assert.equal(empty.parSeconds, 107);
 });
