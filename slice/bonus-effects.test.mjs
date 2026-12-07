@@ -50,6 +50,21 @@ test("effect constants carry the rebalanced pickup windows", () => {
   assert.equal(BONUS_EFFECT.heavyShellBonusDamage, 1);
 });
 
+test("a heavy shell shot carries its heavy marker and a plain shot does not", () => {
+  for (const dt of FRAMES) {
+    const heavy = createSlice({ player: { invincible: 0 }, rng: rngQueue([]) });
+    applyBonusEffect(heavy, "heavy-shell");
+    const heavyShot = run(heavy, dt, dt, { fire: true }).find((event) => event.type === "shot-fired");
+    assert.ok(heavyShot, "expected heavy shot-fired");
+    assert.equal(heavyShot.heavy, true);
+    assert.equal(heavy.heavyShell, 2);
+    const plain = createSlice({ player: { invincible: 0 }, rng: rngQueue([]) });
+    const plainShot = run(plain, dt, dt, { fire: true }).find((event) => event.type === "shot-fired");
+    assert.ok(plainShot, "expected plain shot-fired");
+    assert.equal("heavy" in plainShot, false);
+  }
+});
+
 test("collecting a box applies its effect on the same step", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ player: { x: 0, y: 0, invincible: 0 }, rng: rngQueue([]) });

@@ -641,7 +641,7 @@ export function stepSlice(slice, action = {}, dt) {
       damage: player.damage,
     });
     if (heavy) shot.enemyDamage = player.damage + BONUS_EFFECT.heavyShellBonusDamage;
-    events.push({ type: "shot-fired", at: at(), x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction });
+    events.push({ type: "shot-fired", at: at(), x: shot.x, y: shot.y, direction: shot.direction, source: shot.faction, ...(heavy ? { heavy: true } : {}) });
     if (player.rapidFire) {
       slice.pendingBursts.push(
         { due: at() + BONUS_EFFECT.rapidFireBurstDelay },

@@ -833,6 +833,7 @@ async function main() {
     if (campaign.slice === boundSlice) return;
     boundSlice = campaign.slice;
     sliceRebound = true;
+    audio.setEngine(0);
     cameraFeedback.reset();
     const sameStage = boundSlice !== null && stageScene !== null && stage?.level === campaign.level;
     if (!sameStage && stageScene) {
@@ -1406,11 +1407,19 @@ async function main() {
     if (dt > 0 && isPlaying() && boundSlice) {
       const slice = boundSlice;
       let events;
+      const fromX = slice.player?.x ?? 0;
+      const fromY = slice.player?.y ?? 0;
       try {
         events = campaign.step(input.action(), dt);
       } catch (err) {
         note("slice-error", { error: String(err?.message ?? err) });
         events = [];
+      }
+      if (slice.player && slice.playerSpeed > 0) {
+        const moved = Math.hypot(slice.player.x - fromX, slice.player.y - fromY);
+        audio.setEngine(Math.min(1, moved / dt / slice.playerSpeed));
+      } else {
+        audio.setEngine(0);
       }
       for (const event of events) {
         note(event.type, {

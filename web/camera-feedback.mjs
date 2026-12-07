@@ -9,6 +9,17 @@ export const HEAVY_IMPACT_STRENGTH = Object.freeze({
   "heavy-tank-hit": 0.2,
 });
 
+export const CAMERA_FEEDBACK_EVENT_TYPES = Object.freeze([
+  "wall-destroyed",
+  "tank-hit",
+  "boss-destroyed",
+  "bomb-exploded",
+  "player-destroyed",
+  "missile-impact",
+  "missile-wall-impact",
+  "missile-ground-impact",
+]);
+
 const DEFAULT_CONFIG = Object.freeze({
   maxAmplitude: 0.45,
   decayRate: 11,
