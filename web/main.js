@@ -24,6 +24,7 @@ import { createAudio } from "./audio.mjs";
 import { createBgm } from "./bgm.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { createCombatFx } from "./combat-fx.mjs";
+import { createShellFx } from "./shell-fx.mjs";
 import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
@@ -141,13 +142,6 @@ function cachedMaterial(key, create) {
     sharedMaterials.set(key, material);
   }
   return material;
-}
-
-function makeShot() {
-  return new Mesh(
-    cachedGeometry("shot:box", () => new BoxGeometry(0.35, 0.35, 0.35)),
-    cachedMaterial("shot:mat", () => new MeshStandardMaterial({ color: 0xffc845, emissive: 0x6b4a00, roughness: 0.4 })),
-  );
 }
 
 function makeMissile() {
@@ -471,7 +465,6 @@ async function main() {
   let playerVisible = true;
   let lastFacing = null;
   let lastRendered = null;
-  const shotMeshes = new Map();
   const missileMeshes = new Map();
   const missileTrails = new Map();
   const explosionMeshes = new Map();
@@ -481,8 +474,8 @@ async function main() {
   const fxLeaves = new Map();
   let wardPip = null;
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
+  const shellFx = createShellFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55, lightPool, quality });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
-  const liveShots = new Set();
   const liveMissiles = new Set();
   const liveEnemies = new Set();
   const liveExplosions = new Set();
@@ -591,8 +584,6 @@ async function main() {
   }
 
   function clearEffects() {
-    for (const mesh of shotMeshes.values()) app.scene.remove(mesh);
-    shotMeshes.clear();
     for (const parts of missileMeshes.values()) {
       for (const part of parts) app.scene.remove(part.mesh);
     }
@@ -642,28 +633,6 @@ async function main() {
     }
     if (player.setDamage(slice.player.health)) dirty = true;
     if (dt > 0 && player.update(dt)) dirty = true;
-    liveShots.clear();
-    for (const shot of slice.shots) {
-      liveShots.add(shot.id);
-      let mesh = shotMeshes.get(shot.id);
-      if (!mesh) {
-        mesh = makeShot();
-        shotMeshes.set(shot.id, mesh);
-        app.scene.add(mesh);
-        mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
-        dirty = true;
-      } else if (mesh.position.x !== shot.x || mesh.position.z !== shot.y) {
-        mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
-        dirty = true;
-      }
-    }
-    for (const [id, mesh] of shotMeshes) {
-      if (!liveShots.has(id)) {
-        app.scene.remove(mesh);
-        shotMeshes.delete(id);
-        dirty = true;
-      }
-    }
     liveMissiles.clear();
     for (const missile of slice.missiles) {
       liveMissiles.add(missile.id);
@@ -848,6 +817,7 @@ async function main() {
     }
     if (!sameStage) view = null;
     const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    shellFx.bindStage({ brickColor: nextTheme.palette.brick });
     if (nextTheme !== theme) bindTheme(nextTheme);
     if (boundSlice === null) {
       stage = null;
@@ -1104,6 +1074,11 @@ async function main() {
 
   window.__vrpaiCombatFx = {
     snapshot: () => ({ ...combatFx.snapshot(), commits: commitSeq }),
+  };
+
+  window.__vrpaiShellFx = {
+    snapshot: () => ({ ...shellFx.snapshot(), commits: commitSeq }),
+    sceneStats: () => sceneMeshStats(app.scene),
   };
 
   window.__vrpaiTelegraphs = {
@@ -1449,6 +1424,7 @@ async function main() {
       continueFlow.afterStep(events);
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
+      if (shellFx.update(slice, events, dt)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
       const impactTriggered = cameraFeedback.triggerEvents(events);
       const cameraStep = cameraFeedback.step(dt);
