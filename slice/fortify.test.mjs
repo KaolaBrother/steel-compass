@@ -8,6 +8,7 @@ import { BONUS_EFFECT, applyBonusEffect, createSlice, stepSlice } from "./game-s
 import { ACTIONS } from "./screens.mjs";
 import { STAGES } from "./stage-layouts.mjs";
 import { fortressIntact } from "./stakes.mjs";
+import { stage3MidFightOnCurrentContent } from "./fixtures/stage3-current.mjs";
 
 const DT = 1 / 30;
 const RING = ["5,12", "7,12", "5,11", "6,11", "7,11"].sort();
@@ -177,7 +178,7 @@ test("the same seed and inputs give the same event log through a fortify", () =>
 });
 
 test("a saved eagle-shield carrier and drop are read as rapid-fire", () => {
-  const fixture = JSON.parse(readFileSync(new URL("./fixtures/v1/v1-stage3-mid-fight.json", import.meta.url), "utf8"));
+  const fixture = stage3MidFightOnCurrentContent();
   fixture.slice.enemies[0].carrier = "eagle-shield";
   const marshal = JSON.parse(readFileSync(new URL("./fixtures/v1/v1-stage7-marshal-duel.json", import.meta.url), "utf8"));
   marshal.slice.bonuses[0].type = "eagle-shield";

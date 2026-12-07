@@ -66,18 +66,33 @@ export const ENCOUNTERS = Object.freeze([
     { ordinal: 5, pickup: "invincibility" },
   ], undefined, 2),
   encounter(3, [
-    { unit: "basic", intent: "raid" }, "mortar", "basic", "fast", "basic", "mortar", "power", "fast", "basic",
-  ], 3, 3.5, [
+    { unit: "mortar", intent: "hunt" },
+    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+    { unit: "fast", intent: "raid" },
+    { unit: "mortar", intent: "hunt" },
+    { unit: "basic", intent: "roam" },
+    { unit: "power", intent: "raid" },
+    { unit: "fast", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+  ], 3, 6, [
     { ordinal: 1, pickup: "freeze-enemies" },
     { ordinal: 5, pickup: "missile-strike" },
     { ordinal: 7, pickup: "extra-life" },
-  ]),
+  ], undefined, 2),
   encounter(4, [
-    { unit: "basic", intent: "raid" }, "fast", "power", "basic", "mortar", "fast", "basic", "guard",
-  ], 3, 3.5, [
+    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "hunt" },
+    { unit: "fast", intent: "raid" },
+    { unit: "mortar", intent: "hunt" },
+    { unit: "basic", intent: "raid" },
+    { unit: "fast", intent: "hunt" },
+    "guard",
+  ], 3, 4, [
     { ordinal: 2, pickup: "rapid-fire" },
     { ordinal: 5, pickup: "invincibility" },
-  ]),
+  ], undefined, 2),
   encounter(5, [
     { unit: "basic", intent: "raid" }, "rail", "fast", "basic", "power", "rail", "basic", "armor", "fast", "basic",
   ], 3, 3, [
