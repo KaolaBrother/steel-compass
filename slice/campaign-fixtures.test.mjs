@@ -103,6 +103,13 @@ test("every stale stage-content kind hydrates to stage start instead of throwing
   }
 });
 
+test("the changed-stage-1 save lands at stage start with its recorded score and lives", () => {
+  const snapshot = loadFixture("v1-stage1-brick-courtyard");
+  assert.notEqual(snapshot.slice.stage.revision, stageContentRevision(STAGES[0]));
+  const hydrated = hydrateCampaignSnapshot(snapshot);
+  stageStartAsserts(hydrated, 1, snapshot.slice.score, snapshot.slice.lives, "stage-1 content revision");
+});
+
 test("a later-added field reads with its recorded default and malformed or unknown-version envelopes are still rejected", () => {
   const snapshot = loadFixture("v1-stage3-mid-fight");
   const legacy = jsonRoundTrip(snapshot);

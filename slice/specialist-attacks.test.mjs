@@ -176,8 +176,8 @@ test("solid cover eats the rail shell before it reaches the player", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({
       stage: LEVEL1,
-      player: { x: -4, y: -10, invincible: 0 },
-      enemies: [pinned({ variant: "rail", x: -4, y: 0 })],
+      player: { x: -10, y: -10, invincible: 0 },
+      enemies: [pinned({ variant: "rail", x: -10, y: 2 })],
       rng: rngQueue([]),
     });
     const events = run(slice, 3.0, dt);
@@ -186,7 +186,7 @@ test("solid cover eats the rail shell before it reaches the player", () => {
     assert.deepEqual(started.direction, { x: 0, y: -1 });
     const fired = events.find((event) => event.type === "enemy-shot-fired");
     assert.ok(fired);
-    const wallHit = events.find((event) => event.type === "wall-hit" && event.column === 4 && event.row === 4);
+    const wallHit = events.find((event) => event.type === "wall-hit" && event.column === 1 && event.row === 6);
     assert.ok(wallHit, "expected the brick to absorb the shell");
     assert.equal(events.some((event) => event.type === "tank-hit" && event.target === "player"), false);
     assert.equal(slice.player.health, 3);

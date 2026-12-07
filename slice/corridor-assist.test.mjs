@@ -19,11 +19,11 @@ const LEVEL1 = STAGES[0];
 const EPS = 1e-6;
 const FRAME = 1 / 60;
 const LANE_X = -4;
-const LIP_Y = 8.2;
+const LIP_Y = 4.2;
 const REACH = TANK_HALF_EXTENT + WALL_HALF_EXTENT;
 const EDGE = BOUNDARY_INNER_FACE - TANK_HALF_EXTENT;
 
-function approach(offset, direction = "down", startY = 8, steps = 45) {
+function approach(offset, direction = "down", startY = 4, steps = 45) {
   const slice = createSlice({ stage: LEVEL1, player: { x: LANE_X + offset, y: startY, direction } });
   const path = [];
   for (let i = 0; i < steps; i += 1) {
@@ -61,7 +61,7 @@ function holdStable(slice, direction, ticks = 120) {
 test("the measured Stage 1 approach passes inside natural clearance, slides in near misses, stops wide", () => {
   for (const offset of [0, 0.19, -0.19, 0.2, -0.2]) {
     const { slice, path } = approach(offset);
-    assert.ok(Math.abs(slice.player.y - 11.75) < EPS, `offset ${offset} should pass unaided, y=${slice.player.y}`);
+    assert.ok(Math.abs(slice.player.y - 7.75) < EPS, `offset ${offset} should pass unaided, y=${slice.player.y}`);
     assert.ok(Math.abs(slice.player.x - (LANE_X + offset)) < EPS, `offset ${offset} drifted laterally`);
     assert.ok(path.every((pose) => pose.facing === "down"));
   }
@@ -131,7 +131,7 @@ test("a 90-degree turn into a perpendicular lane is assisted early and late on b
 });
 
 test("release mid-correction freezes the pose and resuming completes the entry", () => {
-  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 8, direction: "down" } });
+  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 4, direction: "down" } });
   for (let i = 0; i < 4; i += 1) stepSlice(slice, { direction: "down" }, FRAME);
   const mid = { x: slice.player.x, y: slice.player.y };
   assert.ok(mid.y === LIP_Y && mid.x < -3.5 && mid.x > -3.8, `mid pose ${mid.x},${mid.y}`);
@@ -144,7 +144,7 @@ test("release mid-correction freezes the pose and resuming completes the entry",
 });
 
 test("reversal during a correction cancels the slide immediately", () => {
-  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 8, direction: "down" } });
+  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 4, direction: "down" } });
   for (let i = 0; i < 4; i += 1) stepSlice(slice, { direction: "down" }, FRAME);
   const mid = { x: slice.player.x, y: slice.player.y };
   for (let i = 0; i < 3; i += 1) stepSlice(slice, { direction: "up" }, FRAME);
@@ -156,10 +156,10 @@ test("reversal during a correction cancels the slide immediately", () => {
 
 test("centered impacts on brick, steel, water and eagle give stable stops", () => {
   const cases = [
-    { from: [-2, -10], direction: "down", stop: { x: -2, y: -9.8 }, name: "brick" },
-    { from: [-12, 4], direction: "up", stop: { x: -12, y: 3.8 }, name: "steel" },
-    { from: [0, -2], direction: "down", stop: { x: 0, y: 0.2 }, name: "water" },
-    { from: [0, 8], direction: "down", stop: { x: 0, y: 10.2 }, name: "eagle", clear: ["6,11"] },
+    { from: [-8, 4], direction: "down", stop: { x: -8, y: 4.2 }, name: "brick" },
+    { from: [-12, 2], direction: "down", stop: { x: -12, y: 2.2 }, name: "steel" },
+    { from: [0, -4], direction: "down", stop: { x: 0, y: -3.8 }, name: "water" },
+    { from: [-4, 12], direction: "right", stop: { x: -1.8, y: 12 }, name: "eagle", clear: ["5,12"] },
   ];
   for (const { from, direction, stop, name, clear = [] } of cases) {
     const slice = createSlice({ stage: LEVEL1, player: { x: from[0], y: from[1], direction } });
@@ -188,8 +188,8 @@ test("a closed two-sided gap and an occupied entrance are stable stops", () => {
   holdStable(pocketSlice, "right");
   assertNoPenetration(pocketSlice);
 
-  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 8, direction: "down" } });
-  const blocker = spawnEnemy(slice, { x: -4, y: 10, direction: "up" });
+  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 4, direction: "down" } });
+  const blocker = spawnEnemy(slice, { x: -4, y: 6, direction: "up" });
   freezeEnemy(slice, blocker, 30);
   for (let i = 0; i < 30; i += 1) stepSlice(slice, { direction: "down" }, FRAME);
   assert.equal(slice.player.x, -3.5);
@@ -198,8 +198,8 @@ test("a closed two-sided gap and an occupied entrance are stable stops", () => {
 });
 
 test("a blocked sideways sweep keeps the tank at the lip", () => {
-  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 8, direction: "down" } });
-  const blocker = spawnEnemy(slice, { x: -5.5, y: 8.2, direction: "up" });
+  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 4, direction: "down" } });
+  const blocker = spawnEnemy(slice, { x: -5.5, y: 4.2, direction: "up" });
   freezeEnemy(slice, blocker, 30);
   for (let i = 0; i < 30; i += 1) stepSlice(slice, { direction: "down" }, FRAME);
   assert.equal(slice.player.x, -3.5);
@@ -208,9 +208,9 @@ test("a blocked sideways sweep keeps the tank at the lip", () => {
 });
 
 test("a removed brick opens the flank and passable trees never engage the assist", () => {
-  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 8, direction: "down" } });
-  slice.stage.walls.get("5,11").alive = false;
-  for (let i = 0; i < 60; i += 1) stepSlice(slice, { direction: "down" }, FRAME);
+  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 4, direction: "down" } });
+  slice.stage.walls.get("5,9").alive = false;
+  for (let i = 0; i < 300; i += 1) stepSlice(slice, { direction: "down" }, FRAME);
   assert.equal(slice.player.y, EDGE, "a removed lip frees the approach");
   assert.ok(Math.abs(slice.player.x - -3.8) < EPS, `x=${slice.player.x}`);
 
@@ -238,7 +238,7 @@ test("the arena edges stop cleanly inside every open lane", () => {
 });
 
 test("a large dt crossing an entire tile keeps the same budget rule with no tunneling", () => {
-  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 8, direction: "down" } });
+  const slice = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 4, direction: "down" } });
   stepSlice(slice, { direction: "down" }, 0.5);
   assert.ok(Math.abs(slice.player.x - -3.8) < EPS, `x=${slice.player.x}`);
   assert.ok(slice.player.y > LIP_Y && slice.player.y <= 12.6, `y=${slice.player.y}`);
@@ -260,7 +260,7 @@ test("free non-stage movement is unchanged", () => {
 
 test("shots stay clean from the corridor centre and each legal edge and on the cleared frame", () => {
   for (const offset of [-0.2, 0, 0.2]) {
-    const slice = createSlice({ stage: LEVEL1, player: { x: LANE_X + offset, y: 8, direction: "down" } });
+    const slice = createSlice({ stage: LEVEL1, player: { x: LANE_X + offset, y: 4, direction: "down" } });
     const events = [...stepSlice(slice, { direction: "down", fire: true }, FRAME)];
     const fired = events.find((event) => event.type === "shot-fired");
     assert.ok(fired, "expected a shot");
@@ -276,14 +276,14 @@ test("shots stay clean from the corridor centre and each legal edge and on the c
     assert.ok(hit, "shot should reach an end wall");
     assert.equal(hit.element, "boundary");
     assert.ok(Math.abs(hit.y - BOUNDARY_INNER_FACE) < EPS, `hit y=${hit.y}`);
-    for (const key of ["3,11", "5,11"]) {
+    for (const key of ["3,9", "5,9"]) {
       const flank = slice.stage.walls.get(key);
       assert.equal(flank.alive, true);
       assert.equal(flank.health, 2);
     }
   }
 
-  const turning = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 8, direction: "down" } });
+  const turning = createSlice({ stage: LEVEL1, player: { x: -3.5, y: 4, direction: "down" } });
   let cleared = null;
   for (let i = 0; i < 45; i += 1) {
     const events = stepSlice(turning, { direction: "down", fire: true }, FRAME);
@@ -300,7 +300,7 @@ test("shots stay clean from the corridor centre and each legal edge and on the c
 
 test("assisted motion is identical at 30 and 60 Hz at equal elapsed time", () => {
   const run = (fps, offset) => {
-    const slice = createSlice({ stage: LEVEL1, player: { x: LANE_X + offset, y: 8, direction: "down" } });
+    const slice = createSlice({ stage: LEVEL1, player: { x: LANE_X + offset, y: 4, direction: "down" } });
     const poses = [];
     const dt = 1 / fps;
     for (let i = 0; i < 60 * (fps / 30); i += 1) {
@@ -327,7 +327,7 @@ test("a campaign mid-nudge save round-trips and resumes identically", () => {
   const campaign = createCampaign({ enemySeed: seed });
   campaign.action({ type: ACTIONS.selectLevel, level: 1 });
   campaign.slice.player.x = -3.5;
-  campaign.slice.player.y = 8;
+  campaign.slice.player.y = 4;
   campaign.slice.player.direction = "down";
   campaign.step({ direction: "down" }, 1 / 30);
   const wire = JSON.parse(JSON.stringify(campaign.capture()));

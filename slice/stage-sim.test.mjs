@@ -51,11 +51,11 @@ function wall(slice, column, row) {
 test("tank passage matches the recorded per-element outcomes", () => {
   const cases = [
     { element: "GROUND", from: [4, 5], toward: [4, 6], direction: "down", pass: true },
-    { element: "BRICK", from: [5, 1], toward: [5, 2], direction: "down", pass: false },
-    { element: "STEEL", from: [0, 8], toward: [0, 7], direction: "up", pass: false },
-    { element: "WATER", from: [6, 6], toward: [6, 7], direction: "down", pass: false },
-    { element: "TREES", from: [6, 6], toward: [6, 5], direction: "up", pass: true },
-    { element: "EAGLE", from: [6, 10], toward: [6, 12], direction: "down", pass: false, clear: ["6,11"] },
+    { element: "BRICK", from: [5, 8], toward: [5, 9], direction: "down", pass: false },
+    { element: "STEEL", from: [0, 9], toward: [0, 8], direction: "up", pass: false },
+    { element: "WATER", from: [6, 4], toward: [6, 5], direction: "down", pass: false },
+    { element: "TREES", from: [0, 10], toward: [0, 9], direction: "up", pass: true },
+    { element: "EAGLE", from: [4, 12], toward: [6, 12], direction: "right", pass: false, clear: ["5,12"] },
   ];
   const reach = TANK_HALF_EXTENT + WALL_HALF_EXTENT;
   for (const { element, from, toward, direction, pass, clear } of cases) {
@@ -92,9 +92,9 @@ test("a shot over open ground dies on the boundary steel", () => {
 });
 
 test("brick takes one damage per hit and clears at zero", () => {
-  const start = cell(4, 2);
+  const start = cell(1, 10);
   const slice = stageSlice({ x: start.x, y: start.y, direction: "right" });
-  const target = wall(slice, 5, 2);
+  const target = wall(slice, 2, 10);
 
   const first = fireAndSettle(slice);
   const hit = first.find((event) => event.type === "wall-hit");
@@ -102,7 +102,7 @@ test("brick takes one damage per hit and clears at zero", () => {
   assert.equal(hit.health, 1);
   assert.equal(hit.damaged, true);
   assert.equal(hit.destroyed, false);
-  assert.ok(Math.abs(hit.x - (cell(4, 2).x + MUZZLE_OFFSET)) < EPS, `hit x ${hit.x}`);
+  assert.ok(Math.abs(hit.x - (cell(1, 10).x + MUZZLE_OFFSET)) < EPS, `hit x ${hit.x}`);
   assert.equal(target.alive, true);
   assert.equal(first.some((event) => event.type === "wall-destroyed"), false);
 
@@ -110,8 +110,8 @@ test("brick takes one damage per hit and clears at zero", () => {
   const destroyed = second.find((event) => event.type === "wall-destroyed");
   assert.ok(destroyed, "expected the brick to be destroyed by the second hit");
   assert.equal(destroyed.element, "brick");
-  assert.equal(destroyed.column, 5);
-  assert.equal(destroyed.row, 2);
+  assert.equal(destroyed.column, 2);
+  assert.equal(destroyed.row, 10);
   assert.equal(target.alive, false);
   assert.equal(slice.counters.bricksRemoved, 1);
   assert.equal(slice.counters.wallsRemoved, 1);
@@ -119,17 +119,17 @@ test("brick takes one damage per hit and clears at zero", () => {
   const third = fireAndSettle(slice);
   const deeper = third.find((event) => event.type === "wall-hit");
   assert.ok(deeper, "the next shot continues past the cleared cell");
-  assert.notDeepEqual([deeper.column, deeper.row], [5, 2]);
+  assert.notDeepEqual([deeper.column, deeper.row], [2, 10]);
 });
 
 test("steel stops the shot without damage", () => {
-  const start = cell(2, 7);
-  const slice = stageSlice({ x: start.x, y: start.y, direction: "left" });
-  const target = wall(slice, 1, 7);
+  const start = cell(0, 7);
+  const slice = stageSlice({ x: start.x, y: start.y, direction: "down" });
+  const target = wall(slice, 0, 8);
   const events = fireAndSettle(slice);
   const hit = events.find((event) => event.type === "wall-hit");
   assert.equal(hit.element, "steel");
-  assert.deepEqual([hit.column, hit.row], [1, 7]);
+  assert.deepEqual([hit.column, hit.row], [0, 8]);
   assert.equal(hit.damaged, false);
   assert.equal(hit.health, 999);
   assert.equal(hit.destroyed, false);
@@ -137,29 +137,29 @@ test("steel stops the shot without damage", () => {
   assert.equal(slice.counters.wallsRemoved, 0);
 });
 
-test("a shot passes over water and hits the steel behind it", () => {
-  const start = cell(6, 6);
-  const slice = stageSlice({ x: start.x, y: start.y, direction: "down" });
+test("a shot passes over water and hits the brick behind it", () => {
+  const start = cell(4, 5);
+  const slice = stageSlice({ x: start.x, y: start.y, direction: "right" });
   const events = fireAndSettle(slice);
   const hits = events.filter((event) => event.type === "wall-hit");
   assert.equal(hits.length, 1);
-  assert.equal(hits[0].element, "steel");
-  assert.deepEqual([hits[0].column, hits[0].row], [6, 8]);
-  assert.ok(Math.abs(hits[0].y - (cell(6, 8).y - WALL_HALF_EXTENT)) < EPS, `hit y ${hits[0].y}`);
-  const water = wall(slice, 6, 7);
+  assert.equal(hits[0].element, "brick");
+  assert.deepEqual([hits[0].column, hits[0].row], [11, 5]);
+  assert.ok(Math.abs(hits[0].x - (cell(11, 5).x - WALL_HALF_EXTENT)) < EPS, `hit x ${hits[0].x}`);
+  const water = wall(slice, 6, 5);
   assert.equal(water.health, 999);
   assert.equal(water.alive, true);
 });
 
 test("a shot passes through trees and hits the brick behind it", () => {
-  const start = cell(6, 6);
+  const start = cell(1, 12);
   const slice = stageSlice({ x: start.x, y: start.y, direction: "up" });
   const events = fireAndSettle(slice);
   const hits = events.filter((event) => event.type === "wall-hit");
   assert.equal(hits.length, 1);
   assert.equal(hits[0].element, "brick");
-  assert.deepEqual([hits[0].column, hits[0].row], [6, 4]);
-  const trees = wall(slice, 6, 5);
+  assert.deepEqual([hits[0].column, hits[0].row], [1, 6]);
+  const trees = wall(slice, 1, 8);
   assert.equal(trees.health, 1);
   assert.equal(trees.alive, true);
 });

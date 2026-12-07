@@ -27,10 +27,10 @@ export const PICKUPS = Object.freeze([
   "eagle-ward",
 ]);
 
-function encounter(level, roster, maxActive, spawnInterval, carriers = [], par = roster.length * STAKES.parPerRosterEntry) {
+function encounter(level, roster, maxActive, spawnInterval, carriers = [], par = roster.length * STAKES.parPerRosterEntry, revision = 1) {
   return Object.freeze({
     level,
-    revision: 1,
+    revision,
     maxActive,
     spawnInterval,
     raidCap: level <= 2 ? 1 : level <= 6 ? 2 : 3,
@@ -42,16 +42,28 @@ function encounter(level, roster, maxActive, spawnInterval, carriers = [], par =
 
 export const ENCOUNTERS = Object.freeze([
   encounter(1, [
-    { unit: "basic", intent: "raid" }, "basic", "basic", "basic", "basic", "basic",
-  ], 2, 4, [
+    { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "roam" },
+    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+  ], 3, 8, [
     { ordinal: 2, pickup: "invincibility" },
-  ]),
+  ], undefined, 2),
   encounter(2, [
-    { unit: "basic", intent: "raid" }, "basic", "fast", "basic", "fast", "basic", "fast", "basic",
+    { unit: "fast", intent: "raid" },
+    { unit: "fast", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+    { unit: "basic", intent: "roam" },
+    { unit: "fast", intent: "raid" },
+    { unit: "basic", intent: "raid" },
+    { unit: "fast", intent: "raid" },
+    { unit: "basic", intent: "roam" },
   ], 2, 3.5, [
     { ordinal: 2, pickup: "eagle-shield" },
     { ordinal: 5, pickup: "invincibility" },
-  ]),
+  ], undefined, 2),
   encounter(3, [
     { unit: "basic", intent: "raid" }, "mortar", "basic", "fast", "basic", "mortar", "power", "fast", "basic",
   ], 3, 3.5, [

@@ -6,16 +6,32 @@ import { STAGES } from "./stage-layouts.mjs";
 const REFERENCE = [
   {
     level: 1,
-    maxActive: 2,
-    spawnInterval: 4,
-    roster: [{ unit: "basic", intent: "raid" }, ..."basic basic basic basic basic".split(" ")],
+    maxActive: 3,
+    spawnInterval: 8,
+    roster: [
+      { unit: "basic", intent: "roam" },
+      { unit: "basic", intent: "roam" },
+      { unit: "basic", intent: "raid" },
+      { unit: "basic", intent: "raid" },
+      { unit: "basic", intent: "raid" },
+      { unit: "basic", intent: "raid" },
+    ],
     carriers: [[2, "invincibility"]],
   },
   {
     level: 2,
     maxActive: 2,
     spawnInterval: 3.5,
-    roster: [{ unit: "basic", intent: "raid" }, ..."basic fast basic fast basic fast basic".split(" ")],
+    roster: [
+      { unit: "fast", intent: "raid" },
+      { unit: "fast", intent: "raid" },
+      { unit: "basic", intent: "raid" },
+      { unit: "basic", intent: "roam" },
+      { unit: "fast", intent: "raid" },
+      { unit: "basic", intent: "raid" },
+      { unit: "fast", intent: "raid" },
+      { unit: "basic", intent: "roam" },
+    ],
     carriers: [[2, "eagle-shield"], [5, "invincibility"]],
   },
   {
@@ -78,6 +94,8 @@ const REFERENCE = [
 
 const EXPECTED_TOTALS = [6, 8, 9, 8, 10, 12, 10, 14, 16, 13];
 
+const EXPECTED_REVISIONS = [2, 2, 1, 1, 1, 1, 1, 1, 1, 1];
+
 const EXPECTED_INTRODUCTIONS = Object.freeze({
   basic: 1,
   fast: 2,
@@ -114,7 +132,7 @@ test("ten encounters are carried in level order beside the stage definitions", (
   ENCOUNTERS.forEach((encounter, index) => {
     assert.equal(encounter.level, index + 1, `encounter ${index + 1} level`);
     assert.equal(encounter.level, STAGES[index].level, `encounter ${index + 1} matches stage ${index + 1}`);
-    assert.equal(encounter.revision, 1, `encounter ${index + 1} revision`);
+    assert.equal(encounter.revision, EXPECTED_REVISIONS[index], `encounter ${index + 1} revision`);
   });
 });
 
