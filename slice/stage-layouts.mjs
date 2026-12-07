@@ -119,44 +119,49 @@ const TABLES = Object.freeze([
     level: 5,
     table: "LEVEL_5_MAP",
     name: "河畔要塞 · River Fortress",
-    landmark: "the river loop",
-    tacticalIdea: "rail lanes and broken sight lines",
+    landmark: "the moat crossings",
+    tacticalIdea: "break the line of sight — a rail tank owns any lane it can see along",
+    lanes: Object.freeze([
+      Object.freeze([[1, 4], [2, 4], [3, 4], [2, 5], [3, 5], [1, 6], [2, 6], [1, 7], [3, 7], [1, 8], [2, 8], [3, 8], [1, 9], [2, 9], [1, 10], [2, 10], [3, 10], [1, 11], [2, 11], [3, 11]]),
+      Object.freeze([[10, 4], [11, 4], [10, 5], [11, 6], [10, 7], [11, 7], [10, 8], [10, 9], [8, 9], [9, 9]]),
+    ]),
     cells: Object.freeze([
-      ["enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn"],
-      ["empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty"],
-      ["empty", "steel", "empty", "brick", "empty", "steel", "empty", "steel", "empty", "brick", "empty", "steel", "empty"],
-      ["empty", "steel", "empty", "brick", "empty", "steel", "trees", "steel", "empty", "brick", "empty", "steel", "empty"],
-      ["empty", "empty", "empty", "empty", "empty", "trees", "trees", "trees", "empty", "empty", "empty", "empty", "empty"],
-      ["empty", "brick", "steel", "brick", "empty", "steel", "trees", "steel", "empty", "brick", "steel", "brick", "empty"],
-      ["empty", "empty", "empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "empty", "empty", "empty"],
-      ["water", "water", "water", "empty", "brick", "brick", "brick", "brick", "brick", "empty", "water", "water", "water"],
-      ["empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "empty"],
-      ["empty", "steel", "empty", "empty", "brick", "empty", "brick", "empty", "brick", "empty", "empty", "steel", "empty"],
-      ["empty", "steel", "empty", "brick", "brick", "empty", "empty", "empty", "brick", "brick", "empty", "steel", "empty"],
-      ["empty", "empty", "empty", "brick", "empty", "brick", "brick", "brick", "empty", "brick", "empty", "empty", "empty"],
-      ["empty", "empty", "empty", "brick", "player_spawn", "brick", "eagle", "brick", "player_spawn", "brick", "empty", "empty", "empty"]
+      ["enemy_spawn", "empty", "empty", "empty", "empty", "empty", "empty", "enemy_spawn", "empty", "empty", "empty", "empty", "enemy_spawn"],
+      ["empty", "empty", "trees", "empty", "brick", "brick", "empty", "empty", "empty", "empty", "empty", "trees", "empty"],
+      ["empty", "steel", "empty", "empty", "empty", "empty", "empty", "steel", "steel", "empty", "empty", "trees", "empty"],
+      ["water", "water", "empty", "empty", "water", "water", "water", "water", "water", "water", "empty", "water", "water"],
+      ["empty", "empty", "empty", "empty", "steel", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "trees"],
+      ["empty", "brick", "empty", "empty", "empty", "empty", "trees", "trees", "steel", "empty", "empty", "brick", "trees"],
+      ["empty", "empty", "empty", "brick", "empty", "brick", "steel", "empty", "empty", "empty", "steel", "empty", "trees"],
+      ["empty", "empty", "brick", "empty", "empty", "empty", "empty", "steel", "empty", "empty", "empty", "empty", "trees"],
+      ["steel", "empty", "empty", "empty", "brick", "brick", "empty", "empty", "empty", "trees", "empty", "brick", "empty"],
+      ["empty", "empty", "empty", "brick", "brick", "empty", "empty", "brick", "empty", "empty", "empty", "water", "empty"],
+      ["empty", "empty", "empty", "empty", "steel", "empty", "empty", "empty", "empty", "empty", "trees", "empty", "water"],
+      ["empty", "empty", "empty", "empty", "brick", "brick", "brick", "brick", "brick", "empty", "brick", "empty", "empty"],
+      ["empty", "empty", "empty", "empty", "steel", "brick", "eagle", "brick", "steel", "player_spawn", "empty", "trees", "empty"]
     ])
   },
   {
     level: 6,
     table: "LEVEL_6_MAP",
-    name: "暮色森林 · Dusk Forest",
-    landmark: "the canopy",
-    tacticalIdea: "ambush under canopy",
+    name: "暮色森林 · Twilight Forest",
+    landmark: "the lantern clearings",
+    tacticalIdea: "you cannot see them until they fire — fight from the clearings",
+    clearings: Object.freeze([[4, 3], [8, 6], [3, 8], [8, 9]]),
     cells: Object.freeze([
-      ["enemy_spawn", "empty", "empty", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "empty", "empty", "enemy_spawn"],
-      ["empty", "trees", "trees", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "trees", "trees", "empty"],
-      ["empty", "trees", "brick", "brick", "empty", "steel", "steel", "steel", "empty", "brick", "brick", "trees", "empty"],
-      ["empty", "empty", "brick", "empty", "empty", "steel", "empty", "steel", "empty", "empty", "brick", "empty", "empty"],
-      ["empty", "empty", "empty", "empty", "trees", "trees", "trees", "trees", "trees", "empty", "empty", "empty", "empty"],
-      ["steel", "empty", "brick", "trees", "brick", "brick", "empty", "brick", "brick", "trees", "brick", "empty", "steel"],
-      ["empty", "empty", "empty", "trees", "empty", "empty", "empty", "empty", "empty", "trees", "empty", "empty", "empty"],
-      ["empty", "trees", "trees", "trees", "empty", "brick", "brick", "brick", "empty", "trees", "trees", "trees", "empty"],
-      ["empty", "trees", "empty", "empty", "empty", "brick", "steel", "brick", "empty", "empty", "empty", "trees", "empty"],
-      ["empty", "trees", "empty", "steel", "steel", "brick", "empty", "brick", "steel", "steel", "empty", "trees", "empty"],
-      ["empty", "empty", "empty", "steel", "water", "water", "empty", "water", "water", "steel", "empty", "empty", "empty"],
-      ["brick", "brick", "empty", "empty", "water", "brick", "brick", "brick", "water", "empty", "empty", "brick", "brick"],
-      ["empty", "empty", "empty", "empty", "player_spawn", "brick", "eagle", "brick", "player_spawn", "empty", "empty", "empty", "empty"]
+      ["enemy_spawn", "empty", "empty", "empty", "empty", "empty", "enemy_spawn", "empty", "empty", "empty", "empty", "empty", "enemy_spawn"],
+      ["empty", "trees", "trees", "trees", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty"],
+      ["empty", "trees", "trees", "trees", "empty", "empty", "steel", "empty", "trees", "trees", "trees", "empty", "empty"],
+      ["empty", "trees", "trees", "trees", "empty", "empty", "steel", "empty", "trees", "trees", "trees", "trees", "empty"],
+      ["empty", "empty", "empty", "empty", "trees", "empty", "empty", "empty", "empty", "trees", "trees", "trees", "empty"],
+      ["steel", "empty", "empty", "trees", "trees", "trees", "trees", "empty", "trees", "trees", "trees", "empty", "empty"],
+      ["empty", "empty", "trees", "trees", "trees", "trees", "trees", "trees", "empty", "empty", "steel", "brick", "empty"],
+      ["empty", "empty", "empty", "trees", "trees", "empty", "empty", "empty", "empty", "empty", "trees", "trees", "trees"],
+      ["trees", "trees", "trees", "empty", "empty", "empty", "empty", "brick", "trees", "trees", "trees", "trees", "trees"],
+      ["trees", "trees", "trees", "empty", "steel", "empty", "empty", "empty", "empty", "trees", "trees", "trees", "empty"],
+      ["trees", "trees", "trees", "trees", "empty", "empty", "brick", "empty", "empty", "empty", "trees", "empty", "empty"],
+      ["empty", "trees", "trees", "trees", "empty", "brick", "brick", "brick", "empty", "empty", "empty", "empty", "empty"],
+      ["empty", "empty", "empty", "player_spawn", "brick", "brick", "eagle", "brick", "brick", "empty", "steel", "empty", "empty"]
     ])
   },
   {
@@ -200,52 +205,53 @@ const TABLES = Object.freeze([
       ["brick", "empty", "empty", "empty", "empty", "empty", "steel", "empty", "empty", "empty", "trees", "empty", "empty"],
       ["brick", "empty", "empty", "empty", "steel", "empty", "steel", "empty", "empty", "empty", "empty", "empty", "empty"],
       ["brick", "empty", "empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "empty", "empty", "trees"],
-      ["empty", "empty", "brick", "empty", "empty", "brick", "brick", "brick", "empty", "brick", "empty", "empty", "empty"],
+      ["empty", "empty", "brick", "empty", "brick", "brick", "brick", "brick", "brick", "brick", "empty", "empty", "empty"],
       ["empty", "empty", "empty", "player_spawn", "brick", "brick", "eagle", "brick", "brick", "empty", "empty", "empty", "empty"]
     ])
   },
   {
     level: 9,
     table: "LEVEL_9_MAP",
-    name: "月下港湾 · Moonlit Harbour",
-    landmark: "the harbour",
-    tacticalIdea: "narrow ground",
+    name: "月下港湾 · Flooded Harbour",
+    landmark: "the two causeways",
+    tacticalIdea: "narrow ground — whoever holds a causeway holds everything behind it",
     cells: Object.freeze([
-      ["enemy_spawn", "empty", "empty", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "empty", "empty", "enemy_spawn"],
-      ["empty", "water", "water", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "water", "water", "empty"],
-      ["empty", "water", "empty", "empty", "empty", "brick", "empty", "brick", "empty", "empty", "empty", "water", "empty"],
-      ["empty", "empty", "empty", "water", "water", "brick", "empty", "brick", "water", "water", "empty", "empty", "empty"],
-      ["steel", "empty", "empty", "water", "empty", "empty", "empty", "empty", "empty", "water", "empty", "empty", "steel"],
-      ["steel", "brick", "empty", "water", "empty", "steel", "steel", "steel", "empty", "water", "empty", "brick", "steel"],
-      ["empty", "brick", "empty", "water", "water", "steel", "steel", "steel", "water", "water", "empty", "brick", "empty"],
-      ["empty", "empty", "empty", "empty", "water", "empty", "empty", "empty", "water", "empty", "empty", "empty", "empty"],
-      ["empty", "brick", "brick", "empty", "water", "brick", "brick", "brick", "water", "empty", "brick", "brick", "empty"],
-      ["empty", "brick", "steel", "empty", "empty", "empty", "trees", "empty", "empty", "empty", "steel", "brick", "empty"],
-      ["empty", "empty", "steel", "empty", "brick", "brick", "trees", "brick", "brick", "empty", "steel", "empty", "empty"],
-      ["brick", "empty", "empty", "empty", "brick", "brick", "brick", "brick", "brick", "empty", "empty", "empty", "brick"],
-      ["brick", "empty", "empty", "empty", "player_spawn", "brick", "eagle", "brick", "player_spawn", "empty", "empty", "empty", "brick"]
+      ["enemy_spawn", "empty", "empty", "empty", "enemy_spawn", "empty", "empty", "enemy_spawn", "empty", "empty", "empty", "empty", "enemy_spawn"],
+      ["empty", "brick", "brick", "empty", "empty", "water", "water", "empty", "empty", "empty", "trees", "trees", "empty"],
+      ["empty", "empty", "trees", "empty", "empty", "water", "water", "empty", "empty", "brick", "empty", "empty", "empty"],
+      ["water", "empty", "empty", "empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "water", "water"],
+      ["water", "empty", "water", "water", "water", "water", "water", "water", "water", "empty", "empty", "water", "water"],
+      ["water", "empty", "water", "water", "water", "water", "water", "water", "water", "empty", "empty", "water", "water"],
+      ["water", "empty", "water", "water", "water", "water", "water", "water", "water", "empty", "empty", "water", "water"],
+      ["empty", "empty", "brick", "empty", "empty", "empty", "empty", "empty", "brick", "brick", "empty", "empty", "empty"],
+      ["trees", "trees", "empty", "empty", "empty", "empty", "empty", "brick", "brick", "empty", "empty", "empty", "empty"],
+      ["water", "water", "empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "brick", "brick", "empty"],
+      ["water", "water", "empty", "empty", "steel", "brick", "brick", "brick", "steel", "water", "water", "water", "empty"],
+      ["water", "empty", "empty", "empty", "steel", "brick", "brick", "brick", "steel", "water", "water", "empty", "empty"],
+      ["water", "player_spawn", "empty", "empty", "steel", "brick", "eagle", "brick", "steel", "water", "empty", "empty", "empty"]
     ])
   },
   {
     level: 10,
     table: "LEVEL_10_MAP",
     name: "最后的围城 · The Last Siege",
-    landmark: "the siege ring",
-    tacticalIdea: "everything at once",
+    landmark: "the broken ring",
+    tacticalIdea: "everything at once, and the walls are already failing",
+    bossGate: Object.freeze({ column: 6, row: 0 }),
     cells: Object.freeze([
-      ["enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn", "empty", "enemy_spawn"],
-      ["empty", "empty", "empty", "empty", "empty", "water", "water", "water", "empty", "empty", "empty", "empty", "empty"],
-      ["empty", "steel", "empty", "steel", "empty", "water", "empty", "water", "empty", "steel", "empty", "steel", "empty"],
-      ["empty", "steel", "trees", "steel", "empty", "empty", "empty", "empty", "empty", "steel", "trees", "steel", "empty"],
-      ["empty", "empty", "trees", "empty", "empty", "brick", "brick", "brick", "empty", "empty", "trees", "empty", "empty"],
-      ["brick", "empty", "empty", "empty", "brick", "steel", "steel", "steel", "brick", "empty", "empty", "empty", "brick"],
-      ["brick", "steel", "empty", "steel", "brick", "steel", "steel", "steel", "brick", "steel", "empty", "steel", "brick"],
-      ["brick", "empty", "empty", "empty", "brick", "brick", "empty", "brick", "brick", "empty", "empty", "empty", "brick"],
-      ["empty", "empty", "water", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "water", "empty", "empty"],
-      ["empty", "steel", "water", "steel", "empty", "brick", "empty", "brick", "empty", "steel", "water", "steel", "empty"],
-      ["empty", "steel", "empty", "steel", "empty", "brick", "brick", "brick", "empty", "steel", "empty", "steel", "empty"],
-      ["empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty"],
-      ["empty", "empty", "empty", "empty", "player_spawn", "brick", "eagle", "brick", "player_spawn", "empty", "empty", "empty", "empty"]
+      ["enemy_spawn", "empty", "enemy_spawn", "empty", "empty", "empty", "enemy_spawn", "empty", "empty", "enemy_spawn", "empty", "empty", "enemy_spawn"],
+      ["trees", "trees", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "brick", "empty"],
+      ["trees", "trees", "brick", "brick", "empty", "empty", "empty", "empty", "brick", "empty", "empty", "brick", "empty"],
+      ["empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "empty", "empty", "water", "water", "empty"],
+      ["empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "brick", "water", "water", "empty"],
+      ["water", "water", "empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "empty", "empty", "empty"],
+      ["water", "water", "water", "empty", "empty", "empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty"],
+      ["water", "water", "empty", "empty", "empty", "empty", "brick", "empty", "empty", "empty", "empty", "trees", "trees"],
+      ["empty", "empty", "brick", "brick", "brick", "brick", "empty", "empty", "brick", "brick", "empty", "trees", "trees"],
+      ["empty", "empty", "brick", "empty", "empty", "empty", "empty", "empty", "empty", "empty", "trees", "trees", "empty"],
+      ["trees", "empty", "brick", "empty", "steel", "brick", "steel", "brick", "steel", "empty", "empty", "empty", "empty"],
+      ["trees", "trees", "empty", "empty", "brick", "brick", "brick", "brick", "brick", "empty", "brick", "empty", "empty"],
+      ["trees", "trees", "empty", "player_spawn", "steel", "brick", "eagle", "brick", "steel", "empty", "brick", "empty", "empty"]
     ])
   }
 ]);
@@ -279,7 +285,7 @@ function markersOf(cells, element) {
   return Object.freeze(markers);
 }
 
-function buildStage({ level, table, name, landmark, tacticalIdea, cells, bossGate }) {
+function buildStage({ level, table, name, landmark, tacticalIdea, cells, bossGate, lanes, clearings }) {
   const eagles = markersOf(cells, "eagle");
   return Object.freeze({
     level,
@@ -289,6 +295,8 @@ function buildStage({ level, table, name, landmark, tacticalIdea, cells, bossGat
     tacticalIdea,
     cells,
     ...(bossGate ? { bossGate: Object.freeze({ ...bossGate }) } : {}),
+    ...(lanes ? { lanes } : {}),
+    ...(clearings ? { clearings } : {}),
     base: eagles.length === 1 ? eagles[0] : null,
     spawns: Object.freeze({
       player: markersOf(cells, "player_spawn"),

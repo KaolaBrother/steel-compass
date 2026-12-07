@@ -154,9 +154,9 @@ test("stage 6 draws one canopy mesh per tree tile and shares geometry and materi
   const restore = installCanvasStub();
   try {
     const { scene, view, tiles } = makeHarness({ level: 6 });
-    assert.equal(tiles.length, 25);
+    assert.equal(tiles.length, 60);
     const canopies = scene.children.filter((object) => object.name.startsWith("trees:canopy:"));
-    assert.equal(canopies.length, 25);
+    assert.equal(canopies.length, 60);
     assert.equal(scene.children.some((object) => object.name.startsWith("trees:trunk:")), false);
     assert.equal(scene.children.some((object) => object.name.startsWith("trees:crown:")), false);
     const geometry = new Set(canopies.map((mesh) => mesh.geometry));
@@ -164,7 +164,7 @@ test("stage 6 draws one canopy mesh per tree tile and shares geometry and materi
     assert.equal(geometry.size, 1);
     assert.equal(material.size, 1);
     assert.equal(canopies[0].geometry, canopyGeometry(view.skin));
-    assert.equal(view.snapshot().tiles, 25);
+    assert.equal(view.snapshot().tiles, 60);
   } finally {
     restore();
   }

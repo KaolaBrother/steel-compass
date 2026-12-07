@@ -1,11 +1,10 @@
 import {
   ACTIONS,
   LABELS,
-  LEVELS,
   SCREENS,
   createScreenState,
   screenView,
-} from "/slice/screens.mjs";
+} from "../slice/screens.mjs";
 import { createHud } from "./hud.mjs";
 import { iconSvg } from "./icons.mjs";
 import { createControlHints, createIntroCard, createTallyView } from "./stage-panels.mjs";
@@ -23,10 +22,15 @@ const PANEL_KEYS = [
   "failure",
 ];
 
+function hostQuitBridge() {
+  return () => typeof globalThis.webkit?.messageHandlers?.quit?.postMessage === "function";
+}
+
 export function createScreens(root, options = {}) {
   if (!root) {
     throw new Error("createScreens needs a root element");
   }
+  const quitBridge = options.quitBridge === undefined ? hostQuitBridge() : options.quitBridge;
   const actions = [];
   const fields = new Map();
   const panels = new Map();
@@ -83,32 +87,39 @@ export function createScreens(root, options = {}) {
   const menuActions = document.createElement("nav");
   menuActions.className = "menu-actions";
   menu.append(menuActions);
-  makeControl(menuActions, "menu-continue", LABELS.resume, { type: ACTIONS.continueSaved }, "button-primary");
-  makeControl(menuActions, "menu-start", LABELS.start, { type: ACTIONS.start }, "button-primary");
+  const menuContinue = makeControl(menuActions, "menu-continue", LABELS.resume, { type: ACTIONS.continueSaved }, "button-primary");
+  const menuStart = makeControl(menuActions, "menu-start", LABELS.start, { type: ACTIONS.start }, "button-primary");
   makeControl(menuActions, "menu-level-select", LABELS.levelSelect, { type: ACTIONS.levelSelect });
-  makeControl(menuActions, "menu-quit", LABELS.quit, { type: ACTIONS.quit });
+  const menuQuit = makeControl(menuActions, "menu-quit", LABELS.quit, { type: ACTIONS.quit });
+  const menuFooter = document.createElement("div");
+  menuFooter.className = "menu-footer";
+  menu.append(menuFooter);
+  const menuSound = makeControl(menuFooter, "menu-sound", "", { type: TOGGLE_SOUND_ACTION }, "button-icon");
+  menuSound.innerHTML = iconSvg("sound-on", 22);
+  menuSound.setAttribute("aria-label", LABELS.sound);
+  menuSound.setAttribute("aria-pressed", "false");
+  const menuRevision = makeField(menuFooter, "menu-revision", "span", "menu-revision");
 
   const levelSelect = makePanel("levelSelect", "panel-level-select");
   const levelCard = document.createElement("div");
   levelCard.className = "level-card";
   levelSelect.append(levelCard);
   makeField(levelCard, "level-select-title", "h2", "section-title");
-  const levelGrid = document.createElement("div");
-  levelGrid.className = "level-grid";
-  levelCard.append(levelGrid);
-  for (const option of LEVELS) {
-    makeControl(
-      levelGrid,
-      `level-${option.level}`,
-      option.label,
-      { type: ACTIONS.selectLevel, level: option.level },
-      "button-level",
-    );
-  }
+  const levelSelectHost = document.createElement("div");
+  levelSelectHost.className = "campaign-map";
+  levelCard.append(levelSelectHost);
   makeControl(levelCard, "level-select-back", LABELS.back, { type: ACTIONS.back }, "button-back");
 
   const title = makePanel("title", "panel-game-title");
-  makeField(title, "title", "h1", "game-title");
+  const titleLockup = document.createElement("div");
+  titleLockup.className = "title-lockup";
+  title.append(titleLockup);
+  const titleIcon = document.createElement("span");
+  titleIcon.className = "title-icon";
+  titleIcon.innerHTML = iconSvg("tank", 72);
+  titleIcon.setAttribute("aria-hidden", "true");
+  titleLockup.append(titleIcon);
+  makeField(titleLockup, "title", "h1", "game-title");
 
   const hud = makePanel("hud", "panel-hud");
   const band = createHud(hud, { labels: LABELS });
@@ -139,6 +150,9 @@ export function createScreens(root, options = {}) {
     muteButton.setAttribute("aria-label", label);
     pauseSound.innerHTML = `${iconSvg(name, 20)}<span>${label}</span>`;
     pauseSound.setAttribute("aria-pressed", String(next));
+    menuSound.innerHTML = iconSvg(name, 22);
+    menuSound.setAttribute("aria-label", label);
+    menuSound.setAttribute("aria-pressed", String(next));
   }
   setMuted(false);
 
@@ -230,7 +244,7 @@ export function createScreens(root, options = {}) {
   }
 
   function reachable(element) {
-    return !element.disabled && element.getClientRects().length > 0;
+    return !element.disabled && !element.closest?.("[inert]") && element.getClientRects().length > 0;
   }
 
   function visibleControls() {
@@ -283,6 +297,14 @@ export function createScreens(root, options = {}) {
     if (continueElement.hidden !== continueHidden) {
       continueElement.hidden = continueHidden;
     }
+    const hasSave = continueRun !== null;
+    menuContinue.classList.toggle("button-primary", hasSave);
+    menuStart.classList.toggle("button-primary", !hasSave);
+    const quitAvailable = typeof quitBridge === "function" ? Boolean(quitBridge()) : quitBridge === true;
+    const quitHidden = view.screen !== SCREENS.menu || !quitAvailable;
+    if (menuQuit.hidden !== quitHidden) {
+      menuQuit.hidden = quitHidden;
+    }
     if (mounted && previous !== view.screen) {
       const active = document.activeElement;
       if (view.screen === SCREENS.playing) {
@@ -290,6 +312,11 @@ export function createScreens(root, options = {}) {
           active.blur();
         }
       } else {
+        focusFirst();
+      }
+    } else if (mounted && view.screen !== SCREENS.playing) {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement) || !visibleControls().includes(active)) {
         focusFirst();
       }
     }
@@ -305,16 +332,13 @@ export function createScreens(root, options = {}) {
     });
   }
 
-  function setUnlockedThrough(level) {
-    for (const option of LEVELS) {
-      const element = controls.get(`level-${option.level}`);
-      const locked = option.level > level;
-      if (element.disabled !== locked) element.disabled = locked;
-    }
-  }
-
   function setContinueRun(summary) {
     continueRun = summary === null || summary === undefined ? null : { ...summary };
+  }
+
+  function setRevision(text) {
+    menuRevision.textContent = text ?? "";
+    menuRevision.hidden = !text;
   }
 
   function currentState() {
@@ -350,6 +374,7 @@ export function createScreens(root, options = {}) {
       panels: PANEL_KEYS.filter((key) => !panels.get(key).hidden),
       fields: visibleFields,
       continueRun: continueRun === null ? null : { ...continueRun },
+      revision: fields.get("menu-revision")?.textContent ?? "",
       hud: view.hud,
       controls: visibleControls().map((element) => ({
         id: element.dataset.control,
@@ -359,8 +384,14 @@ export function createScreens(root, options = {}) {
     };
   }
 
+  function controlElement(id) {
+    const known = controls.get(id);
+    if (known) return known;
+    return root.querySelector(`[data-control="${id}"]`);
+  }
+
   function press(id) {
-    const element = controls.get(id);
+    const element = controlElement(id);
     if (!element || element.getClientRects().length === 0) {
       return null;
     }
@@ -416,10 +447,11 @@ export function createScreens(root, options = {}) {
 
   const api = {
     root,
+    levelSelectHost,
     render,
     show,
     setContinueRun,
-    setUnlockedThrough,
+    setRevision,
     setMuted,
     hud: band,
     stage,

@@ -204,6 +204,19 @@ collection, sound and damage events are not replayed to reconstruct that frame.
 
 ## Stage selection
 
+While no stage is bound the menu shows a living diorama: `menu-diorama.mjs`
+draws the stage-1 layout under the `menu` theme (banner, canopy and water keep
+animating, the camera drifts a few degrees around the board centre and holds
+still under reduced motion) without stepping the simulation. The wordmark sits
+on a dark plate with the tank icon; with a checkpoint the 继续 button is the
+primary action and names the stage it resumes, otherwise 开始新游戏 is primary.
+The footer carries the sound toggle and the served game revision
+(`/game-revision.txt`, the checkout's HEAD). 退出游戏 appears only when a host
+registers a `quit` `window.webkit.messageHandlers` entry (checked on every
+render, so it may appear before or after load); pressing it emits the `quit`
+action, which `main.js` forwards to that handler, and `slice/campaign.mjs`
+still treats `quit` as unhandled.
+
 The page boots to the campaign menu. Start and the level-select action load
 their stage into the playing screen; `?stage=N` (or `?level=N`) opens stage N
 directly in an isolated session that does not use the ordinary checkpoint.
