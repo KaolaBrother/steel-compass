@@ -26,7 +26,7 @@ export const BATTLE_SCARS = Object.freeze({
   scorchCap: 48,
   wreckCap: 12,
   scorchStep: 0.0002,
-  scorchOpacity: 0.86,
+  scorchOpacity: 0.92,
   fadeSeconds: 0.6,
   fadeFloor: 0.02,
   rubbleMaxHeight: 0.25,
@@ -76,7 +76,7 @@ const CHAR = Object.freeze({ r: 0.2, g: 0.19, b: 0.18 });
 function softBlob(g, x, y, radius, color, alpha) {
   const gradient = g.createRadialGradient(x, y, 0, x, y, radius);
   gradient.addColorStop(0, rgba(color, alpha));
-  gradient.addColorStop(0.55, rgba(color, alpha * 0.6));
+  gradient.addColorStop(0.6, rgba(color, alpha * 0.78));
   gradient.addColorStop(1, rgba(color, 0));
   g.fillStyle = gradient;
   g.beginPath();
@@ -90,13 +90,13 @@ export function scorchTexture(variant) {
     const random = mulberry32(911 + variant * 131);
     const cx = width / 2;
     const cy = height / 2;
-    softBlob(g, cx, cy, width * 0.48, SOOT, 0.55);
-    softBlob(g, cx, cy, width * 0.3, SOOT, 0.7);
+    softBlob(g, cx, cy, width * 0.49, SOOT, 0.85);
+    softBlob(g, cx, cy, width * 0.34, SOOT, 0.9);
     const lobes = 5 + variant * 2;
     for (let index = 0; index < lobes; index += 1) {
       const angle = (index / lobes) * Math.PI * 2 + random() * 0.6;
       const reach = width * (0.16 + random() * 0.14);
-      softBlob(g, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, width * (0.1 + random() * 0.1), SOOT, 0.45);
+      softBlob(g, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, width * (0.1 + random() * 0.1), SOOT, 0.6);
     }
     for (let index = 0; index < 60; index += 1) {
       const angle = random() * Math.PI * 2;
@@ -263,10 +263,10 @@ export function rubbleParts(variant) {
 export function wreckParts(variant) {
   const random = mulberry32(7717 + variant * 409);
   const count = 2 + (variant % 2);
-  const parts = [{ kind: "card", sx: 1.9, sy: 1, sz: 1.9, x: 0, y: LAYER.wreckStain, z: 0, yaw: 0, rect: STAIN_RECT }];
+  const parts = [{ kind: "card", sx: 1.5, sy: 1, sz: 1.5, x: 0, y: LAYER.wreckStain, z: 0, yaw: 0, rect: STAIN_RECT }];
   for (let index = 0; index < count; index += 1) {
     const angle = random() * Math.PI * 2;
-    const reach = 0.2 + random() * 0.45;
+    const reach = 0.15 + random() * 0.35;
     const height = 0.08 + random() * 0.1;
     parts.push({
       kind: "box",
