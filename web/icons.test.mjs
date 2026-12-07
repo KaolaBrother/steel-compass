@@ -14,6 +14,7 @@ const REQUIRED = [
   "snowflake",
   "heavy-shell",
   "fortify",
+  "shell",
   "missile",
   "bomber",
   "star",

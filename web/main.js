@@ -34,6 +34,7 @@ import { applyBattlefieldLighting, readEngineLightingState } from "./lighting.mj
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
+import { createTouchControls } from "./touch-controls.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -531,7 +532,7 @@ async function main() {
       document.querySelector(".hud-actions"),
       document.getElementById("pad"),
       document.getElementById("fire"),
-      document.getElementById("special"),
+      ...document.querySelectorAll("#special [data-action]"),
       hasBoss ? boss : null,
     ]
       .map(cssRect)
@@ -884,27 +885,11 @@ async function main() {
     applyFrame();
   }
 
-  const SPECIAL_ABILITY = { "missile-strike": "missileStrike", "air-support": "airSupport" };
-  const specialButtons = [...document.querySelectorAll("#special [data-action]")].map((element) => ({
-    element,
-    ability: SPECIAL_ABILITY[element.dataset.action],
-    name: element.getAttribute("aria-label") ?? element.textContent,
-    label: element.textContent,
-  }));
-  function syncSpecialButtons(abilities) {
-    for (const { element, ability, name, label } of specialButtons) {
-      const status = abilities?.[ability];
-      if (!status) continue;
-      element.textContent = `${label} ×${status.count}`;
-      const reason = status.usable || status.reason === "empty" ? null : status.reason.replaceAll("-", " ");
-      const accessible = `${name}, ${status.count} charge${status.count === 1 ? "" : "s"}${reason ? `, ${reason}` : ""}`;
-      if (element.getAttribute("aria-label") !== accessible) element.setAttribute("aria-label", accessible);
-      if (element.disabled !== !status.usable) {
-        element.disabled = !status.usable;
-        if (element.disabled) element.classList.remove("pressed");
-      }
-    }
-  }
+  const touchControls = createTouchControls({
+    pad: document.getElementById("pad"),
+    fire: document.getElementById("fire"),
+    special: document.getElementById("special"),
+  });
 
   let lastContinueLabel = null;
   function syncScreens() {
@@ -916,7 +901,7 @@ async function main() {
       lastRendered = campaign.state;
       lastContinueLabel = continueLabel;
     }
-    syncSpecialButtons(campaign.state.abilities);
+    touchControls.update(campaign.slice, campaign.state.abilities);
   }
 
   reflect = () => {
