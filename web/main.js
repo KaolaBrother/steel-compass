@@ -718,6 +718,7 @@ async function main() {
       if (tank.setDamage(enemy.health, enemy.maxHealth)) dirty = true;
       if (tank.setFrozen(enemy.frozen === true)) dirty = true;
       if (tank.setCarrier(enemy.carrier ?? null)) dirty = true;
+      if (tank.sync(enemy)) dirty = true;
       if (dt > 0 && tank.update(dt)) dirty = true;
     }
     for (const [id, tank] of enemyMeshes) {

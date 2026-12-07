@@ -13,6 +13,15 @@ import {
 import { PICKUPS } from "../slice/encounters.mjs";
 import { uv2BoxGeometry } from "./fx-cards.mjs";
 import { createPickupGlyph } from "./pickup-symbols.mjs";
+import { BOSS_MODEL_SCALE, attachEliteParts, eliteDesignFor } from "./elite-tank-models.mjs";
+import {
+  ATLAS_HULL_UV,
+  ATLAS_TREAD_UV,
+  ATLAS_TURRET_UV,
+  boxPart,
+  cappedCylinderGeometry,
+  mergeGeometryParts,
+} from "./tank-geometry.mjs";
 
 export const TANK_CLASSIC_KINDS = Object.freeze(["basic", "fast", "power", "armor"]);
 export const TANK_SPECIALIST_KINDS = Object.freeze(["mortar", "rail", "bulwark"]);
@@ -61,12 +70,6 @@ const KIND_RGB = {
   power: [0.7, 0.0, 0.0],
   armor: [0.7, 0.7, 0.0],
   boss: [0.7, 0.0, 0.7],
-  mortar: [0.85, 0.45, 0.1],
-  rail: [0.22, 0.48, 0.88],
-  bulwark: [0.62, 0.42, 0.2],
-  guard: [0.3, 0.55, 0.62],
-  marshal: [0.52, 0.28, 0.82],
-  crown: [0.82, 0.22, 0.34],
 };
 
 const CLASSIC_KIND_SET = new Set(["player", ...TANK_CLASSIC_KINDS]);
@@ -96,9 +99,6 @@ const CLASSIC_MODEL_SCALE = Object.freeze({
 });
 const CLASSIC_TRACK_PAD_COUNT = 1;
 const ATLAS_SIZE = 128;
-const ATLAS_HULL_UV = Object.freeze([0, 0, 0.5, 0.5]);
-const ATLAS_TURRET_UV = Object.freeze([0.5, 0, 1, 0.5]);
-const ATLAS_TREAD_UV = Object.freeze([0, 0.5, 0.5, 0.75]);
 const ATLAS_SCORCH_UV = Object.freeze([0.5, 0.75, 1, 1]);
 const SCORCH_HEALTH_FRACTION = 2 / 3;
 const SMOKE_HEALTH_FRACTION = 1 / 3;
@@ -117,6 +117,8 @@ const BOSS_HUE_STEP = 0.01;
 const BOSS_HUE_SATURATION = 0.8;
 const BOSS_HUE_VALUE = 0.8;
 const BOSS_DAMAGE_DARKEN = 0.55;
+const BOSS_PANEL_LIGHTEN = 0.2;
+const BOSS_SMOKE_LIFT = 0.5;
 const TRACK_SIDE_X = 0.8;
 const TRACK_CENTER_Y = -0.3;
 const TRACK_PAD_COUNT = 2;
@@ -126,7 +128,6 @@ const TRACK_LOOP_STRAIGHT = 2 * TRACK_LOOP_HALF;
 const TRACK_LOOP_ARC = Math.PI * TRACK_LOOP_RADIUS;
 const TRACK_LOOP_LENGTH = 2 * TRACK_LOOP_STRAIGHT + 2 * TRACK_LOOP_ARC;
 const BARREL_POSITION_Z = -0.8;
-const RAIL_BARREL_POSITION_Z = -0.95;
 const MUZZLE_Z = 2.4;
 const RECOIL_TIME = 0.18;
 const RECOIL_DEPTH = 0.28;
@@ -138,12 +139,6 @@ const KIND_MODEL_PROFILES = {
   power: { chassis: [0.98, 1.04, 0.96], turret: [1.26, 0.95, 1.12] },
   armor: { chassis: [0.96, 1.1, 0.98], turret: [1, 1, 1] },
   boss: { chassis: [1, 1.08, 1], turret: [1.1, 1, 1.1] },
-  mortar: { chassis: [1, 0.94, 1.06], turret: [0.92, 0.82, 0.92] },
-  rail: { chassis: [0.9, 0.96, 1.02], turret: [0.8, 0.9, 0.82] },
-  bulwark: { chassis: [1.14, 1.1, 1.02], turret: [1.04, 1, 1.02] },
-  guard: { chassis: [1.2, 1.04, 1], turret: [1.22, 0.95, 1.08] },
-  marshal: { chassis: [1, 1.08, 1.02], turret: [0.92, 1, 0.92] },
-  crown: { chassis: [1.06, 1, 1.06], turret: [0.62, 0.58, 0.62] },
 };
 
 function setSubtreeVisible(node, visible) {
@@ -281,118 +276,6 @@ function tankAtlasTexture() {
   return sharedTankAtlas;
 }
 
-function rotatePoint(x, y, z, rx, ry, rz) {
-  let px = x;
-  let py = y;
-  let pz = z;
-  if (rx) {
-    const c = Math.cos(rx);
-    const s = Math.sin(rx);
-    const ny = py * c - pz * s;
-    const nz = py * s + pz * c;
-    py = ny;
-    pz = nz;
-  }
-  if (ry) {
-    const c = Math.cos(ry);
-    const s = Math.sin(ry);
-    const nx = px * c + pz * s;
-    const nz = -px * s + pz * c;
-    px = nx;
-    pz = nz;
-  }
-  if (rz) {
-    const c = Math.cos(rz);
-    const s = Math.sin(rz);
-    const nx = px * c - py * s;
-    const ny = px * s + py * c;
-    px = nx;
-    py = ny;
-  }
-  return [px, py, pz];
-}
-
-function mergeGeometryParts(parts) {
-  let vertexCount = 0;
-  let indexCount = 0;
-  for (const part of parts) {
-    const geometry = part.geometry;
-    vertexCount += geometry.getAttribute("position").count;
-    indexCount += geometry.getIndex() ? geometry.getIndex().array.length : geometry.getAttribute("position").count;
-  }
-  const positions = new Float32Array(vertexCount * 3);
-  const normals = new Float32Array(vertexCount * 3);
-  const uvs = new Float32Array(vertexCount * 2);
-  const indices = new Uint32Array(indexCount);
-  let vertexBase = 0;
-  let indexBase = 0;
-  for (const part of parts) {
-    const geometry = part.geometry;
-    const position = geometry.getAttribute("position");
-    const normal = geometry.getAttribute("normal");
-    const uv = geometry.getAttribute("uv");
-    const index = geometry.getIndex();
-    const rect = part.uvRect ?? ATLAS_HULL_UV;
-    const sx = part.sx ?? 1;
-    const sy = part.sy ?? 1;
-    const sz = part.sz ?? 1;
-    const rx = part.rx ?? 0;
-    const ry = part.ry ?? 0;
-    const rz = part.rz ?? 0;
-    for (let i = 0; i < position.count; i += 1) {
-      const source = i * 3;
-      const rotated = rotatePoint(
-        position.array[source] * sx,
-        position.array[source + 1] * sy,
-        position.array[source + 2] * sz,
-        rx,
-        ry,
-        rz,
-      );
-      const target = (vertexBase + i) * 3;
-      positions[target] = rotated[0] + (part.x ?? 0);
-      positions[target + 1] = rotated[1] + (part.y ?? 0);
-      positions[target + 2] = rotated[2] + (part.z ?? 0);
-      const rotatedNormal = rotatePoint(
-        normal?.array[source] ?? 0,
-        normal?.array[source + 1] ?? 1,
-        normal?.array[source + 2] ?? 0,
-        rx,
-        ry,
-        rz,
-      );
-      const length = Math.hypot(rotatedNormal[0], rotatedNormal[1], rotatedNormal[2]) || 1;
-      normals[target] = rotatedNormal[0] / length;
-      normals[target + 1] = rotatedNormal[1] / length;
-      normals[target + 2] = rotatedNormal[2] / length;
-      const uvSource = i * 2;
-      const u = uv?.array[uvSource] ?? 0;
-      const v = uv?.array[uvSource + 1] ?? 0;
-      const uvTarget = (vertexBase + i) * 2;
-      uvs[uvTarget] = rect[0] + u * (rect[2] - rect[0]);
-      uvs[uvTarget + 1] = rect[1] + v * (rect[3] - rect[1]);
-    }
-    if (index) {
-      for (let i = 0; i < index.array.length; i += 1) indices[indexBase + i] = index.array[i] + vertexBase;
-      indexBase += index.array.length;
-    } else {
-      for (let i = 0; i < position.count; i += 1) indices[indexBase + i] = i + vertexBase;
-      indexBase += position.count;
-    }
-    vertexBase += position.count;
-  }
-  const merged = new BufferGeometry();
-  merged.setAttribute("position", new BufferAttribute(positions, 3));
-  merged.setAttribute("normal", new BufferAttribute(normals, 3));
-  merged.setAttribute("uv", new BufferAttribute(uvs, 2));
-  merged.setIndex(new BufferAttribute(indices, 1));
-  return merged;
-}
-
-function boxPart(width, height, depth, transform = {}) {
-  return { geometry: uv2BoxGeometry(width, height, depth), ...transform };
-}
-
 function remapGeometryUv(geometry, rect) {
   const uv = geometry.getAttribute("uv");
   for (let i = 0; i < uv.count; i += 1) {
@@ -430,51 +313,6 @@ function facetedGeometry(faces, uvRect = ATLAS_HULL_UV) {
     }
     indices.push(base, base + 1, base + 2);
     if (face.length === 4) indices.push(base, base + 2, base + 3);
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
-  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
-  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
-  geometry.setIndex(new BufferAttribute(new Uint32Array(indices), 1));
-  return geometry;
-}
-
-function cappedCylinderGeometry(radiusTop, radiusBottom, height, segments = 8) {
-  const positions = [];
-  const normals = [];
-  const uvs = [];
-  const indices = [];
-  const half = height / 2;
-  for (const [row, radius, y] of [[0, radiusTop, half], [1, radiusBottom, -half]]) {
-    for (let i = 0; i <= segments; i += 1) {
-      const u = i / segments;
-      const angle = u * Math.PI * 2;
-      const x = Math.sin(angle) * radius;
-      const z = Math.cos(angle) * radius;
-      positions.push(x, y, z);
-      normals.push(Math.sin(angle), 0, Math.cos(angle));
-      uvs.push(u, row);
-    }
-  }
-  const stride = segments + 1;
-  for (let i = 0; i < segments; i += 1) {
-    const a = i;
-    const b = i + 1;
-    const c = i + stride;
-    const d = c + 1;
-    indices.push(a, c, b, b, c, d);
-  }
-  const topCenter = positions.length / 3;
-  positions.push(0, half, 0);
-  normals.push(0, 1, 0);
-  uvs.push(0.5, 0.5);
-  const bottomCenter = positions.length / 3;
-  positions.push(0, -half, 0);
-  normals.push(0, -1, 0);
-  uvs.push(0.5, 0.5);
-  for (let i = 0; i < segments; i += 1) {
-    indices.push(topCenter, i, i + 1);
-    indices.push(bottomCenter, stride + i + 1, stride + i);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
@@ -699,13 +537,6 @@ const TANK_GEOMETRIES = {
   armorTurret: null,
   bossLauncherRack: null,
   bossLauncherTube: null,
-  mortarCup: null,
-  mortarBore: null,
-  mortarStabilizer: null,
-  railBarrel: null,
-  railProng: null,
-  bulwarkPlate: null,
-  bulwarkWing: null,
   carrierBandSide: null,
   carrierBandFront: null,
   smoke: new Map(),
@@ -843,41 +674,6 @@ function tankBossLauncherTubeGeometry() {
   return TANK_GEOMETRIES.bossLauncherTube;
 }
 
-function tankMortarCupGeometry() {
-  if (!TANK_GEOMETRIES.mortarCup) TANK_GEOMETRIES.mortarCup = new CylinderGeometry(0.38, 0.3, 0.62, 10);
-  return TANK_GEOMETRIES.mortarCup;
-}
-
-function tankMortarBoreGeometry() {
-  if (!TANK_GEOMETRIES.mortarBore) TANK_GEOMETRIES.mortarBore = new CylinderGeometry(0.2, 0.2, 0.1, 10);
-  return TANK_GEOMETRIES.mortarBore;
-}
-
-function tankMortarStabilizerGeometry() {
-  if (!TANK_GEOMETRIES.mortarStabilizer) TANK_GEOMETRIES.mortarStabilizer = new BoxGeometry(0.44, 0.24, 0.44);
-  return TANK_GEOMETRIES.mortarStabilizer;
-}
-
-function tankRailBarrelGeometry() {
-  if (!TANK_GEOMETRIES.railBarrel) TANK_GEOMETRIES.railBarrel = new CylinderGeometry(0.085, 0.085, 2.9, 8);
-  return TANK_GEOMETRIES.railBarrel;
-}
-
-function tankRailProngGeometry() {
-  if (!TANK_GEOMETRIES.railProng) TANK_GEOMETRIES.railProng = new BoxGeometry(0.18, 0.18, 0.95);
-  return TANK_GEOMETRIES.railProng;
-}
-
-function tankBulwarkPlateGeometry() {
-  if (!TANK_GEOMETRIES.bulwarkPlate) TANK_GEOMETRIES.bulwarkPlate = new BoxGeometry(2.3, 0.5, 0.26);
-  return TANK_GEOMETRIES.bulwarkPlate;
-}
-
-function tankBulwarkWingGeometry() {
-  if (!TANK_GEOMETRIES.bulwarkWing) TANK_GEOMETRIES.bulwarkWing = new BoxGeometry(0.72, 0.62, 0.22);
-  return TANK_GEOMETRIES.bulwarkWing;
-}
-
 function classicTypeMaterial(kind) {
   if (!sharedTypeMaterials.has(kind)) {
     const color = hexOf(CLASSIC_TYPE_RGB[kind]);
@@ -981,84 +777,6 @@ function addBossLauncher(turret, material, tag) {
   }
 }
 
-function addMortarCup(turret, cupMaterial, boreMaterial, tag, height, z, scaleY = 1) {
-  const cup = attachmentLeaf(new Mesh(tankMortarCupGeometry(), cupMaterial));
-  cup.name = `MortarCup_${tag}`;
-  cup.scale.y = scaleY;
-  cup.position.set(0, height, z);
-  turret.add(cup);
-  const bore = attachmentLeaf(new Mesh(tankMortarBoreGeometry(), boreMaterial));
-  bore.name = `MortarBore_${tag}`;
-  bore.position.set(0, height + 0.29 * scaleY, z);
-  turret.add(bore);
-}
-
-function addMortarStabilizers(model, material, tag) {
-  for (const [side, end] of [[-1, "L"], [1, "R"]]) {
-    for (const z of [-0.72, 0.72]) {
-      const stabilizer = attachmentLeaf(new Mesh(tankMortarStabilizerGeometry(), material));
-      stabilizer.name = `MortarStabilizer_${tag}_${end}_${z < 0 ? "F" : "B"}`;
-      stabilizer.position.set(side * 1.04, 0.34, z);
-      model.add(stabilizer);
-    }
-  }
-}
-
-function addRailFork(turret, material, tag) {
-  for (const side of [-1, 1]) {
-    const prong = attachmentLeaf(new Mesh(tankRailProngGeometry(), material));
-    prong.name = `RailProng_${tag}_${side < 0 ? "L" : "R"}`;
-    prong.position.set(side * 0.24, 0, -2.62);
-    prong.rotation.y = side * 0.38;
-    turret.add(prong);
-  }
-}
-
-function addBulwarkArmor(model, material, tag) {
-  const plate = attachmentLeaf(new Mesh(tankBulwarkPlateGeometry(), material));
-  plate.name = `BulwarkPlate_${tag}`;
-  plate.position.set(0, 0.14, -1.04);
-  model.add(plate);
-  for (const side of [-1, 1]) {
-    const wing = attachmentLeaf(new Mesh(tankBulwarkWingGeometry(), material));
-    wing.name = `BulwarkWing_${tag}_${side < 0 ? "L" : "R"}`;
-    wing.position.set(side * 1.0, 0.3, -0.5);
-    wing.rotation.y = side * 0.55;
-    model.add(wing);
-  }
-}
-
-function addGuardSecondBarrel(turret, material, tag) {
-  const second = attachmentLeaf(new Mesh(tankBarrelGeometry(), material));
-  second.name = `TwinBarrel_${tag}`;
-  second.rotation.x = Math.PI / 2;
-  second.position.set(0.32, 0, BARREL_POSITION_Z);
-  turret.add(second);
-}
-
-function addMarshalRack(turret, rackMaterial, tubeMaterial, tag) {
-  const rack = attachmentLeaf(new Mesh(tankBossLauncherRackGeometry(), rackMaterial));
-  rack.name = `MarshalRack_${tag}`;
-  rack.position.set(0, 0.38, 0.26);
-  turret.add(rack);
-  const tube = attachmentLeaf(new Mesh(tankBossLauncherTubeGeometry(), tubeMaterial));
-  tube.name = `MarshalTube_${tag}`;
-  tube.rotation.x = Math.PI / 2;
-  tube.position.set(0, 0.64, 0.2);
-  turret.add(tube);
-}
-
-function addCrownLobes(turret, material, tag) {
-  for (let index = 0; index < 3; index += 1) {
-    const angle = (Math.PI * 2 * index) / 3;
-    const lobe = attachmentLeaf(new Mesh(tankTurretBaseGeometry(), material));
-    lobe.name = `CrownLobe_${tag}_${index}`;
-    lobe.scale.setScalar(0.46);
-    lobe.position.set(Math.cos(angle) * 0.42, 0, Math.sin(angle) * 0.42);
-    turret.add(lobe);
-  }
-}
-
 function trackLoopPoint(travel) {
   let s = ((travel % TRACK_LOOP_LENGTH) + TRACK_LOOP_LENGTH) % TRACK_LOOP_LENGTH;
   if (s < TRACK_LOOP_STRAIGHT) {
@@ -1149,30 +867,36 @@ export function createTankModel(kind) {
     throw new Error(`unknown tank kind: ${kind}`);
   }
   const isClassic = CLASSIC_KIND_SET.has(kind);
-  const baseRgb = isClassic ? CLASSIC_HULL_RGB[kind] : KIND_RGB[kind];
-  const typeRgb = isClassic ? CLASSIC_TYPE_RGB[kind] : null;
+  const elite = isClassic || kind === "boss" ? null : eliteDesignFor(kind, tankClassicHullGeometry());
+  const isStageBoss = elite?.boss === true;
+  const isFaction = isClassic || elite !== null;
+  const baseRgb = isClassic ? CLASSIC_HULL_RGB[kind]
+    : isStageBoss ? elite.typeRgb
+    : elite ? ENEMY_HULL_RGB
+    : KIND_RGB[kind];
+  const typeRgb = isClassic ? CLASSIC_TYPE_RGB[kind] : elite?.typeRgb ?? null;
   const profile = KIND_MODEL_PROFILES[kind];
   const isBoss = kind === "boss";
   const tag = ++tankSeq;
-  const atlas = isClassic ? tankAtlasTexture() : null;
+  const atlas = isFaction ? tankAtlasTexture() : null;
 
   const chassisMaterial = new MeshStandardMaterial({
     color: hexOf(baseRgb),
     map: atlas,
-    roughness: isClassic ? 0.82 : 1.0,
-    metalness: isClassic ? 0.06 : 0,
+    roughness: isFaction ? 0.82 : 1.0,
+    metalness: isFaction ? 0.06 : 0,
   });
   const turretMaterial = new MeshStandardMaterial({
-    color: hexOf(darkened(baseRgb, isClassic ? 0.1 : 0.2)),
+    color: hexOf(darkened(baseRgb, isFaction ? 0.1 : 0.2)),
     map: atlas,
-    roughness: isClassic ? 0.78 : 1.0,
-    metalness: isClassic ? 0.08 : 0,
+    roughness: isFaction ? 0.78 : 1.0,
+    metalness: isFaction ? 0.08 : 0,
   });
   const trackMaterial = new MeshStandardMaterial({
     color: hexOf(TRACK_RGB),
     map: atlas,
-    roughness: isClassic ? 0.9 : 1.0,
-    metalness: isClassic ? 0.04 : 0,
+    roughness: isFaction ? 0.9 : 1.0,
+    metalness: isFaction ? 0.04 : 0,
   });
   if (isBoss) {
     const emission = hexOf(lightened(baseRgb, 0.5));
@@ -1186,24 +910,40 @@ export function createTankModel(kind) {
     materials.push(classicTypeMaterial(kind), classicHeadlampMaterial(), classicScorchMaterial());
     if (kind === "player") materials.push(playerStarMaterial());
   }
+  const panelMaterial = isStageBoss
+    ? new MeshStandardMaterial({
+        color: hexOf(lightened(baseRgb, BOSS_PANEL_LIGHTEN)),
+        map: atlas,
+        roughness: 0.72,
+        metalness: 0.08,
+      })
+    : null;
+  if (elite) {
+    materials.push(elite.weaponMaterial(), classicHeadlampMaterial(), classicScorchMaterial());
+    if (panelMaterial) materials.push(panelMaterial);
+  }
 
   const root = new Group();
   root.name = `Tank_${tag}`;
   const model = new Group();
   model.name = `Model_${tag}`;
   if (isClassic) model.scale.setScalar(CLASSIC_MODEL_SCALE[kind]);
+  if (isStageBoss) model.scale.set(BOSS_MODEL_SCALE, elite.heightScale, BOSS_MODEL_SCALE);
   root.add(model);
 
-  const chassis = new Mesh(isClassic ? tankClassicHullGeometry() : tankChassisGeometry(), chassisMaterial);
+  const chassis = new Mesh(
+    elite ? elite.chassisGeometry() : isClassic ? tankClassicHullGeometry() : tankChassisGeometry(),
+    chassisMaterial,
+  );
   chassis.name = `Chassis_${tag}`;
-  const chassisScale = isClassic ? [1, 1, 1] : profile.chassis;
+  const chassisScale = isFaction ? [1, 1, 1] : profile.chassis;
   chassis.scale.set(chassisScale[0], chassisScale[1], chassisScale[2]);
   chassis.castShadow = true;
   chassis.receiveShadow = true;
   model.add(chassis);
 
-  const trackGeometry = isClassic ? tankClassicTrackGeometry() : tankTrackGeometry();
-  const trackSideX = isClassic ? 1.02 : TRACK_SIDE_X;
+  const trackGeometry = isFaction ? tankClassicTrackGeometry() : tankTrackGeometry();
+  const trackSideX = isFaction ? 1.02 : TRACK_SIDE_X;
   const leftTrack = new Mesh(trackGeometry, trackMaterial);
   leftTrack.name = `LeftTrack_${tag}`;
   leftTrack.castShadow = true;
@@ -1218,7 +958,7 @@ export function createTankModel(kind) {
 
   const trackPadGeometry = tankTrackPadGeometry();
   const trackPads = [];
-  const trackPadCount = isClassic ? CLASSIC_TRACK_PAD_COUNT : TRACK_PAD_COUNT;
+  const trackPadCount = isFaction ? CLASSIC_TRACK_PAD_COUNT : TRACK_PAD_COUNT;
   for (const side of [-trackSideX, trackSideX]) {
     for (let i = 0; i < trackPadCount; i += 1) {
       const pad = new Mesh(trackPadGeometry, trackMaterial);
@@ -1241,29 +981,29 @@ export function createTankModel(kind) {
 
   const turret = new Group();
   turret.name = `Turret_${tag}`;
-  turret.position.set(0, 0.6, isClassic ? 0.18 : 0);
+  turret.position.set(0, elite ? 0 : 0.6, isClassic ? 0.18 : 0);
   model.add(turret);
 
   const turretBase = new Mesh(
-    isClassic
-      ? tankClassicTurretGeometry(kind)
-      : kind === "armor" || kind === "guard" ? tankArmorTurretGeometry() : tankTurretBaseGeometry(),
+    elite ? elite.turretGeometry()
+      : isClassic ? tankClassicTurretGeometry(kind)
+      : kind === "armor" ? tankArmorTurretGeometry() : tankTurretBaseGeometry(),
     turretMaterial,
   );
   turretBase.name = `TurretBase_${tag}`;
-  const turretScale = isClassic ? [1, 1, 1] : profile.turret;
+  const turretScale = isFaction ? [1, 1, 1] : profile.turret;
   turretBase.scale.set(turretScale[0], turretScale[1], turretScale[2]);
   turretBase.castShadow = true;
   turretBase.receiveShadow = true;
-  const barrelHomeZ = kind === "rail" ? RAIL_BARREL_POSITION_Z : isClassic ? -0.62 : BARREL_POSITION_Z;
+  const barrelHomeZ = elite ? 0 : isClassic ? -0.62 : BARREL_POSITION_Z;
   const barrel = new Mesh(
-    kind === "rail" ? tankRailBarrelGeometry() : isClassic ? tankClassicBarrelGeometry() : tankBarrelGeometry(),
-    turretMaterial,
+    elite ? elite.weaponGeometry() : isClassic ? tankClassicBarrelGeometry() : tankBarrelGeometry(),
+    elite ? elite.weaponMaterial() : turretMaterial,
   );
   barrel.name = `Barrel_${tag}`;
   barrel.castShadow = true;
   barrel.receiveShadow = true;
-  barrel.rotation.x = Math.PI / 2;
+  if (!elite) barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0, barrelHomeZ);
   if (kind === "power") barrel.scale.set(1.22, 1.26, 1.22);
   turret.add(turretBase, barrel);
@@ -1293,27 +1033,22 @@ export function createTankModel(kind) {
       shell.name = `ArmorShell_${tag}`;
       model.add(shell);
     }
+  } else if (elite) {
+    if (elite.headlamps) {
+      const headlamps = attachmentLeaf(new Mesh(tankHeadlampGeometry(), classicHeadlampMaterial()));
+      headlamps.name = `Headlamps_${tag}`;
+      headlamps.receiveShadow = false;
+      model.add(headlamps);
+    }
   } else {
     if (kind === "fast") addFastRearWing(model, chassisMaterial, tag);
     if (kind === "power") addPowerMuzzle(barrel, trackMaterial, tag);
     if (kind === "armor") addArmorPlates(model, turretMaterial, tag);
   }
   if (isBoss) addBossLauncher(turret, trackMaterial, tag);
-  if (kind === "mortar") {
-    addMortarCup(turret, turretMaterial, trackMaterial, tag, 0.5, 0.3);
-    addMortarStabilizers(model, trackMaterial, tag);
-  }
-  if (kind === "rail") addRailFork(turret, chassisMaterial, tag);
-  if (kind === "bulwark") addBulwarkArmor(model, turretMaterial, tag);
-  if (kind === "guard") {
-    barrel.position.x = -0.32;
-    addGuardSecondBarrel(turret, turretMaterial, tag);
-  }
-  if (kind === "marshal") addMarshalRack(turret, trackMaterial, turretMaterial, tag);
-  if (kind === "crown") {
-    addCrownLobes(turret, turretMaterial, tag);
-    addMortarCup(turret, turretMaterial, trackMaterial, tag, 0.28, 0, 0.55);
-  }
+  const eliteParts = elite
+    ? attachEliteParts(elite, { kind, tag, root, model, turret, trackMaterial, panelMaterial })
+    : null;
 
   if (!sharedBandMaterial) {
     sharedBandMaterial = new MeshStandardMaterial({
@@ -1346,19 +1081,25 @@ export function createTankModel(kind) {
   model.add(carrierBadge);
   setSubtreeVisible(carrierBadge, false);
 
+  function makeScorchOverlay() {
+    const overlay = attachmentLeaf(new Mesh(tankScorchCardGeometry(), classicScorchMaterial()));
+    overlay.name = `ScorchOverlay_${tag}`;
+    overlay.position.set(0, elite?.scorchY ?? 0.39, -0.02);
+    overlay.receiveShadow = false;
+    return overlay;
+  }
+
   let scorchOverlay = null;
   if (isClassic) {
-    scorchOverlay = attachmentLeaf(new Mesh(tankScorchCardGeometry(), classicScorchMaterial()));
-    scorchOverlay.name = `ScorchOverlay_${tag}`;
-    scorchOverlay.position.set(0, 0.39, -0.02);
+    scorchOverlay = makeScorchOverlay();
     scorchOverlay.visible = false;
-    scorchOverlay.receiveShadow = false;
     model.add(scorchOverlay);
   }
 
   const shootPoint = new Group();
   shootPoint.name = `ShootPoint_${tag}`;
-  shootPoint.position.set(-barrel.position.x, -(MUZZLE_Z + barrelHomeZ), 0);
+  if (elite) shootPoint.position.set(elite.muzzle[0], elite.muzzle[1], elite.muzzle[2]);
+  else shootPoint.position.set(-barrel.position.x, -(MUZZLE_Z + barrelHomeZ), 0);
   barrel.add(shootPoint);
 
   let missileLaunchPoint = null;
@@ -1412,17 +1153,25 @@ export function createTankModel(kind) {
     return changed;
   }
 
+  function setPanelColor(hex) {
+    if (!panelMaterial || panelMaterial.color === hex) return false;
+    panelMaterial.color = hex;
+    return true;
+  }
+
   function setEmissive(emissiveHex, intensity) {
     let changed = false;
     if (lastEmissive !== emissiveHex) {
       chassisMaterial.emissive = emissiveHex;
       turretMaterial.emissive = emissiveHex;
+      if (panelMaterial) panelMaterial.emissive = emissiveHex;
       lastEmissive = emissiveHex;
       changed = true;
     }
     if (lastEmissiveIntensity !== intensity) {
       chassisMaterial.emissiveIntensity = intensity;
       turretMaterial.emissiveIntensity = intensity;
+      if (panelMaterial) panelMaterial.emissiveIntensity = intensity;
       lastEmissiveIntensity = intensity;
       changed = true;
     }
@@ -1437,6 +1186,17 @@ export function createTankModel(kind) {
   }
 
   function setScorchVisible(next) {
+    if (elite) {
+      if (next === (scorchOverlay !== null)) return false;
+      if (next) {
+        scorchOverlay = makeScorchOverlay();
+        model.add(scorchOverlay);
+      } else {
+        model.remove(scorchOverlay);
+        scorchOverlay = null;
+      }
+      return true;
+    }
     if (!scorchOverlay || scorchOverlay.visible === next) return false;
     scorchOverlay.visible = next;
     return true;
@@ -1451,6 +1211,7 @@ export function createTankModel(kind) {
     }
     if (nextKind) {
       smoke = makeSmoke(nextKind, tag);
+      if (isStageBoss) smoke.position.y += BOSS_SMOKE_LIFT;
       smokeKind = nextKind;
       root.add(smoke);
     }
@@ -1488,7 +1249,7 @@ export function createTankModel(kind) {
         emissiveIntensity: 1.0,
       };
     }
-    if (isClassic) {
+    if (isFaction) {
       return {
         chassis: baseRgb,
         turret: darkened(baseRgb, 0.1),
@@ -1519,10 +1280,15 @@ export function createTankModel(kind) {
   function applyAppearance() {
     const base = resolveAppearance();
     let chassisRgb = frozen ? mixRgb(base.chassis, FROST_RGB, FROST_BLEND) : base.chassis;
-    if (frozen && isClassic && kind !== "player") chassisRgb = mixRgb(chassisRgb, typeRgb, 0.1);
+    if (frozen && isFaction && !isStageBoss && kind !== "player") chassisRgb = mixRgb(chassisRgb, typeRgb, 0.1);
     const turretRgb = frozen ? mixRgb(base.turret, FROST_RGB, FROST_BLEND) : base.turret;
     const trackRgb = frozen ? mixRgb(base.track, FROST_RGB, FROST_BLEND) : base.track;
-    const colorChanged = setColors(hexOf(chassisRgb), hexOf(turretRgb), hexOf(trackRgb));
+    let colorChanged = setColors(hexOf(chassisRgb), hexOf(turretRgb), hexOf(trackRgb));
+    if (panelMaterial) {
+      const panelRgb = lightened(baseRgb, BOSS_PANEL_LIGHTEN);
+      const tinted = frozen ? mixRgb(panelRgb, FROST_RGB, FROST_BLEND) : panelRgb;
+      if (setPanelColor(hexOf(tinted))) colorChanged = true;
+    }
     let emissiveHex = base.emissiveRgb ? hexOf(base.emissiveRgb) : 0;
     let emissiveIntensity = base.emissiveIntensity;
     if (frozen) {
@@ -1546,7 +1312,7 @@ export function createTankModel(kind) {
     if (health === lastHealth && maxHealth === lastMaxHealth) return false;
     lastHealth = health;
     lastMaxHealth = maxHealth;
-    if (isClassic) {
+    if (isFaction) {
       const healthFraction = Math.max(0, Math.min(1, health / Math.max(1, maxHealth)));
       damageRatio = 1 - healthFraction;
       const scorchChanged = setScorchVisible(healthFraction <= SCORCH_HEALTH_FRACTION + 1e-6);
@@ -1617,6 +1383,14 @@ export function createTankModel(kind) {
       bossHueApplied = true;
       applyAppearance();
     }
+  }
+
+  function sync(enemy) {
+    return eliteParts ? eliteParts.sync(enemy) : false;
+  }
+
+  function setWeak(on) {
+    return eliteParts ? eliteParts.setWeak(on) : false;
   }
 
   function setCycling(next) {
@@ -1696,6 +1470,8 @@ export function createTankModel(kind) {
     missileLaunchPoint,
     setDamage,
     setFrozen,
+    sync,
+    setWeak,
     setCarrier,
     hasCarrier,
     setBossHueOffset,
