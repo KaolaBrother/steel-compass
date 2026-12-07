@@ -70,15 +70,15 @@ const REFERENCE = [
   {
     level: 7,
     maxActive: 3,
-    spawnInterval: 3,
-    roster: [{ unit: "basic", intent: "raid" }, ..."bulwark fast basic rail power bulwark fast basic marshal".split(" ")],
-    carriers: [[1, "heavy-shell"], [4, "eagle-ward"], [6, "freeze-enemies"]],
+    spawnInterval: 4.5,
+    roster: ["bulwark:raid", "basic:raid", "fast:hunt", "basic:roam", "rail:hunt", "power:raid", "bulwark:raid", "fast:hunt", "basic:raid"].map(entry).concat("marshal"),
+    carriers: [[2, "heavy-shell"], [5, "freeze-enemies"], [8, "eagle-ward"]],
   },
   {
     level: 8,
     maxActive: 4,
-    spawnInterval: 3,
-    roster: [{ unit: "fast", intent: "raid" }, ..."fast basic mortar bulwark power basic fast rail armor mortar fast bulwark basic".split(" ")],
+    spawnInterval: 3.2,
+    roster: ["fast:raid", "fast:hunt", "basic:raid", "mortar:hunt", "bulwark:raid", "power:raid", "basic:roam", "fast:raid", "rail:hunt", "armor:raid", "mortar:hunt", "fast:roam", "bulwark:raid", "basic:raid"].map(entry),
     carriers: [[2, "air-support"], [7, "eagle-ward"], [10, "rapid-fire"]],
   },
   {
@@ -99,7 +99,7 @@ const REFERENCE = [
 
 const EXPECTED_TOTALS = [6, 8, 9, 8, 10, 12, 10, 14, 16, 13];
 
-const EXPECTED_REVISIONS = [2, 2, 2, 2, 1, 1, 1, 1, 1, 1];
+const EXPECTED_REVISIONS = [2, 2, 2, 2, 1, 1, 2, 2, 1, 1];
 
 const EXPECTED_INTRODUCTIONS = Object.freeze({
   basic: 1,

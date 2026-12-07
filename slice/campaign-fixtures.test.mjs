@@ -55,11 +55,7 @@ test("the three committed v1 fixtures hydrate on the current layouts and re-capt
 
   const stage7 = loadFixture("v1-stage7-marshal-duel");
   const h7 = hydrateCampaignSnapshot(stage7);
-  assert.equal(h7.stageStart, false);
-  const marshal = h7.slice.enemies.find((enemy) => enemy.variant === "boss");
-  assert.ok(marshal !== undefined && marshal.alive, "the marshal boss is missing");
-  assert.equal(marshal.encounter, "marshal");
-  assert.deepEqual(marshal.duel, { encounter: "marshal", phase: 0, pendingPhase: null, cycle: 1 });
+  stageStartAsserts(h7, 7, stage7.slice.score, Math.min(9, stage7.slice.lives), "v1-stage7-marshal-duel");
 
   const stage5 = loadFixture("v1-stage5-level-complete");
   const h5 = hydrateCampaignSnapshot(stage5);
@@ -115,8 +111,8 @@ test("the changed-stage-1 save lands at stage start with its recorded score and 
   stageStartAsserts(hydrated, 1, snapshot.slice.score, snapshot.slice.lives, "stage-1 content revision");
 });
 
-test("saves from the old stages 3 and 4 land at stage start with their recorded score and lives", () => {
-  for (const [name, level] of [["v1-stage3-mid-fight", 3], ["v1-stage4-canal-bridge", 4]]) {
+test("saves from the old stages 3, 4, 7 and 8 land at stage start with their recorded score and lives", () => {
+  for (const [name, level] of [["v1-stage3-mid-fight", 3], ["v1-stage4-canal-bridge", 4], ["v1-stage7-marshal-duel", 7], ["v1-stage8-foundry-crossfire", 8]]) {
     const snapshot = loadFixture(name);
     const hydrated = hydrateCampaignSnapshot(snapshot);
     stageStartAsserts(hydrated, level, snapshot.slice.score, Math.min(9, snapshot.slice.lives), name);

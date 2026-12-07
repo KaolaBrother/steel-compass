@@ -180,10 +180,10 @@ test("the same seed and inputs give the same event log through a fortify", () =>
 test("a saved eagle-shield carrier and drop are read as rapid-fire", () => {
   const fixture = stage3MidFightOnCurrentContent();
   fixture.slice.enemies[0].carrier = "eagle-shield";
-  const marshal = JSON.parse(readFileSync(new URL("./fixtures/v1/v1-stage7-marshal-duel.json", import.meta.url), "utf8"));
-  marshal.slice.bonuses[0].type = "eagle-shield";
+  const droppedFixture = stage3MidFightOnCurrentContent();
+  droppedFixture.slice.bonuses.push({ id: "bonus-legacy", x: 0, y: 0, type: "eagle-shield", lifetime: 10, collected: false, age: 0, spin: 0, bob: 0, visible: true });
   const carried = hydrateCampaignSnapshot(fixture);
-  const dropped = hydrateCampaignSnapshot(marshal);
+  const dropped = hydrateCampaignSnapshot(droppedFixture);
   assert.equal(carried.stageStart, false);
   assert.equal(carried.slice.enemies[0].carrier, "rapid-fire");
   assert.equal(dropped.slice.bonuses[0].type, "rapid-fire");

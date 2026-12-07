@@ -11,6 +11,7 @@ import {
 } from "./game-slice.mjs";
 import { createCampaign, restoreCampaignSnapshot } from "./campaign.mjs";
 import { ACTIONS } from "./screens.mjs";
+import { ENCOUNTERS } from "./encounters.mjs";
 import { GRID, STAGES } from "./stage-layouts.mjs";
 
 const DT = 1 / 60;
@@ -114,8 +115,9 @@ test("the entering boss takes no damage from any source", () => {
 test("each duel runs incoming, entrance, attack, weak window, phase break, finale and destroyed", () => {
   for (const { encounter, level } of ARENAS) {
     const slice = arena(level, 5);
-    const events = drive(slice, (s) => s.outcome !== null, 120, (s, step) => {
+    const events = drive(slice, (s) => s.outcome !== null, 180, (s, step) => {
       const boss = bossOf(s);
+      for (const escort of s.enemies.filter((enemy) => enemy.escort)) escort.takeDamage(escort.health);
       if (boss && step.some((event) => event.type === "duel-weak-window-opened")) boss.takeDamage(8);
     });
     const order = [
@@ -200,7 +202,7 @@ test("marshal and crown phases bring escorts through the gate and the finale rem
     for (const escort of entered) {
       assert.equal(escort.boss, boss.id);
       assert.equal(slice.enemies.find((enemy) => enemy.id === escort.enemy).intent, "raid");
-      assert.deepEqual([escort.column, escort.row], [6, 0]);
+      assert.deepEqual([escort.column, escort.row], [6, level === 7 ? 1 : 0]);
     }
     fireShot(slice, { x: 12, y: 0, direction: "up", faction: "enemy" });
     const alive = slice.enemies.filter((enemy) => enemy.escort).map((enemy) => enemy.id);
@@ -273,18 +275,13 @@ test("a queued escort survives a save", () => {
   assert.equal(restored.slice.enemies.find((enemy) => enemy.escort).variant, "basic");
 });
 
-test("the stage-seven mid-duel v1 save hydrates onto the new health and the duel continues", () => {
+test("the stage-seven mid-duel v1 save resumes at the start of the re-authored stage", () => {
   const snapshot = JSON.parse(readFileSync(new URL("./fixtures/v1/v1-stage7-marshal-duel.json", import.meta.url), "utf8"));
   const campaign = restoreCampaignSnapshot(snapshot);
-  const boss = bossOf(campaign.slice);
-  assert.equal(boss.health, BOSS_DUELS.marshal.health);
-  assert.equal(boss.maxHealth, BOSS_DUELS.marshal.health);
-  campaign.slice.player.invincible = 1e9;
-  const events = [];
-  for (let i = 0; i < Math.round(8 / DT); i += 1) events.push(...campaign.step({}, DT));
-  assert.ok(ofType(events, "enemy-shot-fired").length >= 1);
-  assert.ok(ofType(events, "duel-weak-window-opened").length >= 1);
-  assert.equal(ofType(events, "duel-entrance-completed").length, 0);
+  assert.equal(bossOf(campaign.slice), undefined);
+  assert.equal(campaign.level, 7);
+  assert.equal(campaign.slice.wave.remaining, ENCOUNTERS[6].roster.length);
+  assert.deepEqual(wire(campaign.capture()), wire(restoreCampaignSnapshot(wire(campaign.capture())).capture()));
 });
 
 test("the same seed and inputs give the same duel event log", () => {
