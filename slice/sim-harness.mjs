@@ -4,6 +4,7 @@ import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
 
 export const SIM = Object.freeze({
   seconds: 300,
+  idleSeconds: 600,
   dt: 1 / 30,
   seeds: 20,
   tableSeeds: 50,
@@ -116,7 +117,7 @@ function shotThreat(slice, player) {
     const dy = player.y - shot.y;
     const along = dx * shot.dx + dy * shot.dy;
     const across = Math.abs(dx * shot.dy - dy * shot.dx);
-    if (along <= 0 || along > SIM.dodgeRange || across > SIM.laneHalf + 0.3) continue;
+    if (along <= 0 || along > SIM.dodgeRange || across > SIM.laneHalf + 1.1) continue;
     if (best === null || along < best.along) best = { shot, along };
   }
   return best;
@@ -129,28 +130,30 @@ function markThreat(slice, player) {
     const attack = enemy.alive ? enemy.attack : null;
     if (!attack || (attack.stage !== "aim" && attack.stage !== "volley")) continue;
     if (attack.aim && Math.abs(player.x - attack.aim.x) <= 1.9 && Math.abs(player.y - attack.aim.y) <= 1.9) {
-      return { attack, axis: null, from: attack.aim };
+      return { attack, line: null, from: attack.aim };
     }
     const dir = attack.direction;
-    if (dir && (attack.kind === "rail" || attack.lane === true)) {
+    if (dir) {
       const dx = player.x - enemy.x;
       const dy = player.y - enemy.y;
       const along = dx * dir.x + dy * dir.y;
       const across = Math.abs(dx * dir.y - dy * dir.x);
-      if (along > -1 && across <= SIM.laneHalf + 1.1) return { attack, axis: dir.x !== 0 ? "x" : "y", from: enemy };
+      if (along > -1 && across <= SIM.laneHalf + 1.1) return { attack, line: { x: enemy.x, y: enemy.y, dir }, from: enemy };
     }
   }
   return null;
 }
 
-function sidestep(slice, player, axis, away) {
+function sidestep(slice, player, line, away) {
   const here = cellOf(player.x, player.y);
-  const options = axis === "x" ? ["up", "down"] : axis === "y" ? ["left", "right"] : ["up", "down", "left", "right"];
   let best = null;
-  for (const name of options) {
-    const vector = DIRECTIONS[name];
-    if (!walkable(slice, here.column + vector.x, here.row + vector.y)) continue;
-    const gain = away ? (player.x + vector.x - away.x) ** 2 + (player.y + vector.y - away.y) ** 2 : 0;
+  for (const [dc, dr, name] of STEPS) {
+    if (!walkable(slice, here.column + dc, here.row + dr)) continue;
+    const x = player.x + dc;
+    const y = player.y + dr;
+    const gain = line
+      ? Math.abs((x - line.x) * line.dir.y - (y - line.y) * line.dir.x)
+      : away ? (x - away.x) ** 2 + (y - away.y) ** 2 : 0;
     if (best === null || gain > best.gain) best = { name, gain };
   }
   return best?.name ?? null;
@@ -302,14 +305,13 @@ function evade(slice) {
     if (back !== null && player.direction === back && slice.fireCooldown <= 0) return { fire: true };
     if (back !== null && slice.fireCooldown <= 0 && threat.along > 2.5) return { direction: back };
     if (threat.along < 6) {
-      const axis = threat.shot.dx !== 0 ? "x" : "y";
-      const direction = sidestep(slice, player, axis, null);
+      const direction = sidestep(slice, player, { x: threat.shot.x, y: threat.shot.y, dir: { x: threat.shot.dx, y: threat.shot.dy } }, null);
       if (direction !== null) return { direction };
     }
   }
   const mark = markThreat(slice, player);
   if (mark !== null) {
-    const direction = dodgeChoice.get(mark.attack) ?? sidestep(slice, player, mark.axis, mark.from);
+    const direction = dodgeChoice.get(mark.attack) ?? sidestep(slice, player, mark.line ?? null, mark.from);
     if (direction !== null) {
       dodgeChoice.set(mark.attack, direction);
       return { direction };
@@ -467,9 +469,9 @@ export function runStage(options = {}) {
   const stage = options.stage ?? STAGES.find((entry) => entry.level === level);
   if (!stage) throw new Error(`unknown stage level: ${level}`);
   const seed = options.seed ?? 1;
-  const seconds = options.seconds ?? SIM.seconds;
-  const dt = options.dt ?? SIM.dt;
   const mode = options.player ?? "idle";
+  const seconds = options.seconds ?? (mode === "idle" ? SIM.idleSeconds : SIM.seconds);
+  const dt = options.dt ?? SIM.dt;
   const playerSpec = mode === "idle" ? { invincible: 1e9 } : (options.playerSpec ?? {});
   const bot = botFor(mode, stage);
   const slice = createSlice({

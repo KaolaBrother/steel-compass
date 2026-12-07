@@ -80,6 +80,10 @@ function driveUntil(campaign, predicate, maxSteps, input = {}) {
   return events;
 }
 
+function admissionSteps(level, ordinal) {
+  return Math.round(((ordinal - 1) * ENCOUNTERS[level - 1].spawnInterval + 3) / DT);
+}
+
 function authoredCampaign(level, seed) {
   const campaign = createCampaign({ enemySeed: seed });
   campaign.action({ type: ACTIONS.selectLevel, level });
@@ -131,7 +135,7 @@ test("carrier death and pickup collection round-trip on both sides of each event
   driveUntil(
     campaign,
     (c) => c.slice.enemies.some((enemy) => enemy.carrier === "invincibility"),
-    Math.round(10 / DT),
+    admissionSteps(1, 2),
   );
   const carrier = campaign.slice.enemies.find((enemy) => enemy.carrier === "invincibility");
   assert.ok(carrier, "the authored carrier never entered");
@@ -211,7 +215,7 @@ test("a blocked roster spawn round-trips and resumes on the authored interval on
 test("mid-freeze round-trips the freeze clock and the frozen roster members", () => {
   const seed = 0xf26e;
   const campaign = authoredCampaign(3, seed);
-  driveUntil(campaign, (c) => c.slice.wave.active >= 2, Math.round(12 / DT));
+  driveUntil(campaign, (c) => c.slice.wave.active >= 2, admissionSteps(3, 2));
   const carrier = campaign.slice.enemies.find((enemy) => enemy.carrier === "freeze-enemies");
   assert.ok(carrier, "the freeze carrier never entered");
   carrier.takeDamage(carrier.health);
@@ -340,7 +344,7 @@ test("a ward absorption round-trips the consumed ward and the surviving eagle", 
   driveUntil(
     campaign,
     (c) => c.slice.enemies.some((enemy) => enemy.carrier === "eagle-ward"),
-    Math.round(9 / DT),
+    admissionSteps(6, 2),
   );
   const carrier = campaign.slice.enemies.find((enemy) => enemy.carrier === "eagle-ward");
   assert.ok(carrier, "the ward carrier never entered");
@@ -455,7 +459,7 @@ test("a level-complete save round-trips and Continue carries earned ability coun
   const seed = 0xe0a1;
   const campaign = authoredCampaign(level, seed);
   let carrier = null;
-  for (let i = 0; i < Math.round(30 / DT) && !carrier; i += 1) {
+  for (let i = 0; i < admissionSteps(level, 5) && !carrier; i += 1) {
     campaign.step({}, DT);
     for (const enemy of campaign.slice.enemies) {
       if (enemy.alive && enemy.carrier === "missile-strike") carrier = enemy;
@@ -539,7 +543,7 @@ test("a wave-format save without a roster keeps its legacy schedule through the 
   assert.equal(restored.slice.wave.remaining, wire.slice.wave.remaining);
 
   const spawns = [];
-  for (let i = 0; i < VERIFY_STEPS && restored.slice.wave.remaining > 0; i += 1) {
+  for (let i = 0; i < Math.round((wire.slice.wave.interval + 1) / DT) && restored.slice.wave.remaining > 0; i += 1) {
     for (const event of restored.step({}, DT)) {
       if (event.type === "enemy-spawned") spawns.push(event);
     }
@@ -559,7 +563,7 @@ test("stage ten matches continuous events across carrier, spent Ward and Crown p
   driveUntil(
     live,
     (c) => c.slice.enemies.some((enemy) => enemy.carrier === "eagle-ward"),
-    Math.round(12 / DT),
+    admissionSteps(10, 2),
   );
   const carrier = live.slice.enemies.find((enemy) => enemy.carrier === "eagle-ward");
   assert.ok(carrier, "stage 10 eagle-ward carrier never entered");

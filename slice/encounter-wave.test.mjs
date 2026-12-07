@@ -321,7 +321,7 @@ test("the same seed and input sequence reproduce spawn events at the same timest
     });
     const sequences = [script(), script()].map((slice) => {
       const events = [];
-      for (let i = 0; i < Math.round(32 / dt); i += 1) {
+      for (let i = 0; i < Math.round((ENCOUNTERS[4].roster.length * ENCOUNTERS[4].spawnInterval + 2) / dt); i += 1) {
         const input = i % 3 === 0 ? { direction: "left" } : {};
         events.push(...stepSlice(slice, input, dt));
         for (const enemy of [...slice.enemies]) enemy.takeDamage(enemy.health);
@@ -391,7 +391,7 @@ test("a carrier drop flows through campaign actions into a collection and the HU
   campaign.action({ type: ACTIONS.start });
   const slice = campaign.slice;
   const spawned = [];
-  for (let i = 0; i < 300 && spawned.length < 2; i += 1) {
+  for (let i = 0; i < Math.round((ENCOUNTERS[0].spawnInterval + 3) * 30) && spawned.length < 2; i += 1) {
     for (const event of campaign.step({}, 1 / 30)) {
       if (event.type === "enemy-spawned") spawned.push(event);
     }
@@ -498,7 +498,7 @@ test("an unknown encounter level or stale revision is refused at attach", () => 
   );
   assert.throws(
     () => createSlice({ stage: STAGES[0], wave: { encounter: { level: 1, revision: 99 } } }),
-    /revision 99 does not match authored 2/,
+    /revision 99 does not match authored 3/,
   );
   assert.throws(
     () => createSlice({ stage: STAGES[0], wave: { encounter: 1, remaining: 7 } }),
