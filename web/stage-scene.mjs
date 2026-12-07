@@ -7,6 +7,7 @@ import {
   SphereGeometry,
 } from "@vrpai/sdk";
 import { uv2BoxGeometry } from "./fx-cards.mjs";
+import { biomeKit } from "./biomes/index.mjs";
 import { createCanopy } from "./tile-canopy.mjs";
 import { SCENERY, colorHex, colorValue, planStage } from "./stage-plan.mjs";
 import { stageTheme } from "./stage-themes.mjs";
@@ -203,8 +204,8 @@ function sharedMeshes(namePrefix, instances, geometry, materialOf, shadows = {})
   return meshes;
 }
 
-function getShell(app, plan, palette) {
-  const key = paletteKey(palette);
+function getShell(app, plan, palette, kit = null) {
+  const key = `${kit?.biome ?? "base"}:${paletteKey(palette)}`;
   let shell = shells.get(app.scene);
   if (shell && shell.key !== key) {
     for (const object of shell.objects) app.scene.remove(object);
@@ -214,7 +215,7 @@ function getShell(app, plan, palette) {
     const objects = [];
     const skirt = new Mesh(
       boxGeometry(SKIRT.size, SKIRT.thickness, SKIRT.size),
-      plainMaterial(`skirt:${colorHex(palette.groundAccent)}`, palette.groundAccent, { roughness: 1 }),
+      kit?.skirtMaterial?.(palette) ?? plainMaterial(`skirt:${colorHex(palette.groundAccent)}`, palette.groundAccent, { roughness: 1 }),
     );
     skirt.name = "ground:skirt";
     skirt.castShadow = false;
@@ -225,7 +226,7 @@ function getShell(app, plan, palette) {
 
     const ground = new Mesh(
       boxGeometry(SCENERY.ground.width, SCENERY.ground.thickness, SCENERY.ground.depth),
-      material(`ground:${colorHex(palette.ground)}`, () => new MeshStandardMaterial({ color: 0xffffff, map: groundTexture(palette), roughness: 1 })),
+      kit?.groundMaterial?.(palette) ?? material(`ground:${colorHex(palette.ground)}`, () => new MeshStandardMaterial({ color: 0xffffff, map: groundTexture(palette), roughness: 1 })),
     );
     ground.name = "ground";
     ground.castShadow = false;
@@ -251,7 +252,7 @@ function getShell(app, plan, palette) {
         "boundary:horizontal",
         horizontal.map((item) => item.entry),
         boxGeometry(sample.width, sample.height, sample.depth),
-        () => steelMaterial(palette.perimeter),
+        () => kit?.perimeterMaterial?.(palette) ?? steelMaterial(palette.perimeter),
         { castShadow: true, receiveShadow: true },
       )) {
         app.scene.add(mesh);
@@ -264,7 +265,7 @@ function getShell(app, plan, palette) {
         "boundary:vertical",
         vertical.map((item) => item.entry),
         boxGeometry(sample.width, sample.height, sample.depth),
-        () => steelMaterial(palette.perimeter),
+        () => kit?.perimeterMaterial?.(palette) ?? steelMaterial(palette.perimeter),
         { castShadow: true, receiveShadow: true },
       )) {
         app.scene.add(mesh);
@@ -283,7 +284,8 @@ function getShell(app, plan, palette) {
 export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level), canopy = null) {
   const plan = planStage(stage, grid);
   const { palette } = theme;
-  const shell = getShell(app, plan, palette);
+  const kit = biomeKit(theme.biome);
+  const shell = getShell(app, plan, palette, kit);
   const stageObjects = [];
   const objects = [...shell.objects];
   const cells = new Map();
@@ -377,6 +379,8 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
     }
   }
 
+  kit?.bind?.({ theme, plan, stage, add });
+
   return {
     plan,
     objects,
@@ -429,6 +433,7 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
       walls.reset();
     },
     dispose() {
+      kit?.dispose?.();
       canopyView.dispose();
       for (const object of stageObjects.splice(0)) app.scene.remove(object);
       for (const object of shell.objects) {
