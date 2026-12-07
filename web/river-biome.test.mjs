@@ -179,7 +179,7 @@ test("hiding the kit's alpha cards hides exactly the torch and firefly meshes", 
   built.dispose();
 }));
 
-test("the registry binds the river kit from the theme table and leaves other biomes alone", () => withCanvas(() => {
+test("the registry binds the river kit from the theme table and leaves unregistered biomes alone", () => withCanvas(() => {
   const kits = createBiomeKits();
   assert.equal(kits.bind(stageTheme(7)), null);
   const kit = kits.bind(stageTheme(5));
@@ -188,7 +188,7 @@ test("the registry binds the river kit from the theme table and leaves other bio
   assert.equal(kits.snapshot().level, 5);
   assert.equal(kits.bind(stageTheme(6)), kit);
   assert.equal(kits.snapshot().level, 6);
-  assert.equal(kits.bind(stageTheme(1)), null);
+  assert.equal(kits.bind(stageTheme(1)).biome, "courtyard");
   assert.equal(kits.snapshot(), null);
 }));
 
