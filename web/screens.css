@@ -196,6 +196,50 @@
   }
 }
 
+.duel-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 30%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2.4vw, 22px);
+  padding: clamp(10px, 1.8vh, 16px) 0;
+  color: #ffe6c0;
+  background: linear-gradient(180deg, rgba(112, 8, 2, 0.94), rgba(206, 46, 22, 0.96) 50%, rgba(112, 8, 2, 0.94));
+  border-top: 3px solid #ffb03a;
+  border-bottom: 3px solid #ffb03a;
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.55);
+  font-size: clamp(17px, 3vw, 26px);
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  animation: duel-band-in 0.32s ease-out;
+}
+
+.duel-band-icon {
+  display: flex;
+  color: #ffd23c;
+}
+
+.duel-band-icon svg {
+  width: clamp(22px, 3.4vw, 30px);
+  height: clamp(22px, 3.4vw, 30px);
+}
+
+@keyframes duel-band-in {
+  from {
+    transform: scaleY(0.15);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
 #screens .panel-pause,
 #screens .panel-game-over {
   display: grid;
@@ -874,7 +918,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #special button.is-gained {
+  #special button.is-gained,
+  .duel-band {
     animation: none;
   }
 }
