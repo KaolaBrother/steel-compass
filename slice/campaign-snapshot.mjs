@@ -21,7 +21,7 @@ import {
   createTankTarget,
 } from "./game-slice.mjs";
 import { SCREENS } from "./screens.mjs";
-import { STAKES, createChain } from "./stakes.mjs";
+import { STAKES, createChain, createTally } from "./stakes.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
 import { GRID, STAGES, TILE_RULES } from "./stage-layouts.mjs";
 import { setWallKind } from "./fortify.mjs";
@@ -36,6 +36,7 @@ export const SNAPSHOT_V1_DEFAULTS = Object.freeze({
   eagleWard: false,
   fortify: null,
   chain: Object.freeze({ multiplier: 1, lastKillAt: null }),
+  tally: Object.freeze({ kills: Object.freeze({}), chainBonus: 0, bestChain: 1 }),
   livesLost: 0,
   clearTime: null,
   stageScore: 0,
@@ -488,6 +489,11 @@ export function captureCampaignSnapshot(input) {
       chain: {
         multiplier: slice.chain.multiplier,
         lastKillAt: slice.chain.lastKillAt,
+      },
+      tally: {
+        kills: { ...slice.tally.kills },
+        chainBonus: slice.tally.chainBonus,
+        bestChain: slice.tally.bestChain,
       },
       livesLost: slice.livesLost,
       clearTime: slice.clearTime,
@@ -1873,6 +1879,22 @@ function restoreChain(raw) {
   };
 }
 
+function restoreTally(raw) {
+  if (raw === undefined) return createTally();
+  assertPlainObject(raw, "slice.tally");
+  assertPlainObject(raw.kills, "slice.tally.kills");
+  const kills = {};
+  for (const [kind, count] of Object.entries(raw.kills)) {
+    if (!Object.hasOwn(STAKES.score, kind)) fail("invalid-shape", `slice.tally.kills has an unknown kind: ${kind}`);
+    kills[kind] = assertPositiveInt(count, `slice.tally.kills.${kind}`);
+  }
+  return {
+    kills,
+    chainBonus: assertNonNegativeInt(raw.chainBonus, "slice.tally.chainBonus"),
+    bestChain: Math.min(assertPositiveInt(raw.bestChain, "slice.tally.bestChain"), STAKES.chainMax),
+  };
+}
+
 function restoreEntry(raw, score, abilityCharges) {
   if (raw === undefined) return { score, abilityCharges: { ...abilityCharges } };
   assertPlainObject(raw, "slice.entry");
@@ -2046,6 +2068,7 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
     wave,
     entry: restoreEntry(s.entry, score, abilityCharges),
     chain: restoreChain(s.chain),
+    tally: restoreTally(s.tally),
     livesLost: s.livesLost === undefined
       ? SNAPSHOT_V1_DEFAULTS.livesLost
       : assertNonNegativeInt(s.livesLost, "slice.livesLost"),
