@@ -28,6 +28,7 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { createEagleHq } from "./eagle-hq.mjs";
 import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
@@ -213,40 +214,6 @@ function makeBonusBox(type, id) {
   symbol.position.set(0, 0, -0.51);
   root.add(symbol);
   return root;
-}
-
-function eagleTileTop(tile) {
-  let top = 0;
-  for (const part of tile.parts) {
-    const half = part.shape === "sphere" ? part.radius : part.height / 2;
-    top = Math.max(top, part.y + half);
-  }
-  return top;
-}
-
-function makeWardPip() {
-  const root = new Group();
-  root.name = "EagleWardPip";
-  const material = new MeshStandardMaterial({
-    color: 0x66ffcc,
-    emissive: 0x2ee6a8,
-    emissiveIntensity: 2.4,
-    roughness: 0.3,
-    transparent: true,
-    opacity: 0.95,
-  });
-  const gem = new Mesh(cachedGeometry("wardpip:gem", () => new SphereGeometry(0.5, 14, 10)), material);
-  gem.name = "WardPipGem";
-  gem.scale.set(1, 1.3, 1);
-  gem.position.y = 0.8;
-  gem.castShadow = false;
-  gem.receiveShadow = false;
-  const halo = new Mesh(flatRingGeometry(1.55, 1.3, 28), material);
-  halo.name = "WardPipHalo";
-  halo.castShadow = false;
-  halo.receiveShadow = false;
-  root.add(gem, halo);
-  return { root, gem, material };
 }
 
 function makeExplosion() {
@@ -453,6 +420,7 @@ async function main() {
   bindTheme(STAGE_THEMES.menu);
   const cameraFeedback = createCameraFeedback();
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
+  const eagleHq = createEagleHq(app.scene);
 
   const log = [];
   function note(type, detail) {
@@ -479,7 +447,6 @@ async function main() {
   const bonusMeshes = new Map();
   const airSupportViews = new Map();
   const fxLeaves = new Map();
-  let wardPip = null;
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
   const liveShots = new Set();
@@ -724,23 +691,6 @@ async function main() {
         dirty = true;
       }
     }
-    if (wardPip) {
-      const warded = slice.eagleWard === true && wardPip.wall.alive !== false;
-      if (wardPip.shown !== warded) {
-        setSubtreeVisible(wardPip.view.root, warded);
-        wardPip.shown = warded;
-        dirty = true;
-      }
-      if (warded) {
-        const pulse = 2.2 + Math.sin(slice.time * 4) * 0.7;
-        if (wardPip.view.material.emissiveIntensity !== pulse) {
-          wardPip.view.material.emissiveIntensity = pulse;
-          dirty = true;
-        }
-        wardPip.view.gem.position.y = 0.8 + Math.sin(slice.time * 2.6) * 0.06;
-        dirty = true;
-      }
-    }
     if (telegraphFx.sync(slice)) dirty = true;
     liveExplosions.clear();
     for (const effect of slice.effects) {
@@ -842,10 +792,6 @@ async function main() {
       stageScene = null;
     }
     clearEffects();
-    if (!sameStage && wardPip) {
-      removeSubtree(app.scene, wardPip.view.root);
-      wardPip = null;
-    }
     if (!sameStage) view = null;
     const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
     if (nextTheme !== theme) bindTheme(nextTheme);
@@ -863,27 +809,10 @@ async function main() {
       stage = STAGES[campaign.level - 1];
       stageScene = buildStageScene(stage, GRID, app);
     }
+    eagleHq.bind({ plan: stageScene.plan, theme: nextTheme, level: campaign.level });
     if (boundSlice.stage) {
       for (const wall of boundSlice.stage.walls.values()) {
         if (!wall.alive) stageScene.removeCell(`${wall.column},${wall.row}`);
-      }
-      const eagleWall = [...boundSlice.stage.walls.values()].find((wall) => wall.element === "eagle");
-      if (eagleWall) {
-        if (wardPip) {
-          wardPip.wall = eagleWall;
-          if (wardPip.shown) {
-            setSubtreeVisible(wardPip.view.root, false);
-            wardPip.shown = false;
-          }
-        } else {
-          const eagleTile = stageScene.plan.tiles.find((entry) => entry.kind === "eagle");
-          const top = eagleTile ? eagleTileTop(eagleTile) : 2;
-          const pip = makeWardPip();
-          pip.root.position.set(eagleWall.x, top + 0.95, eagleWall.y);
-          app.scene.add(pip.root);
-          setSubtreeVisible(pip.root, false);
-          wardPip = { view: pip, wall: eagleWall, shown: false };
-        }
       }
     }
     if (!player) {
@@ -1461,6 +1390,7 @@ async function main() {
       if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
+    if (eagleHq.update(boundSlice, dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
       lighting = applyStageTheme(engine, theme, quality.preset);
       lightPool.setQuality(quality.preset);
@@ -1495,6 +1425,7 @@ async function main() {
   };
   window.__vrpaiCameraFeedback = cameraFeedback;
   window.__vrpaiPickupFx = pickupFx;
+  window.__vrpaiEagle = eagleHq;
 
   Object.assign(report, {
     state: "ready",

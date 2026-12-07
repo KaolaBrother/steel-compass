@@ -276,16 +276,6 @@ function plainMaterial(name, color, options = {}) {
   return material(name, () => new MeshStandardMaterial({ color: colorValue(color), ...options }));
 }
 
-function partMaterial(part, palette) {
-  if (part.texture === "brick") return brickMaterial(palette);
-  if (part.texture === "steel") return steelMaterial(palette.steel);
-  if (part.kind === "water") return waterMaterial(palette.water);
-  return plainMaterial(`part:${colorHex(part.color)}`, part.color, {
-    roughness: part.roughness ?? 0.85,
-    ...(part.emissive ? { emissive: colorValue(part.color) } : {}),
-  });
-}
-
 function boxGeometry(width, height, depth) {
   const key = `box:${width}:${height}:${depth}`;
   if (!geometries.has(key)) geometries.set(key, new BoxGeometry(width, height, depth));
@@ -313,16 +303,6 @@ function partGeometry(part) {
   }
   if (part.shape === "sphere") return sphereGeometry(part.radius);
   throw new Error(`unsupported scenery part: ${part.shape}`);
-}
-
-function partMesh(tile, part, index, palette, shadows = {}) {
-  const mesh = new Mesh(partGeometry(part), partMaterial({ ...part, kind: tile.kind }, palette));
-  mesh.name = `${tile.kind}:${tile.column}:${tile.row}:${index}`;
-  mesh.castShadow = Boolean(shadows.castShadow);
-  mesh.receiveShadow = Boolean(shadows.receiveShadow);
-  mesh.position.set(tile.x + part.x, part.y, tile.z + part.z);
-  if (part.rotationZ) mesh.rotation.z = part.rotationZ;
-  return mesh;
 }
 
 function sharedMeshes(namePrefix, instances, geometry, materialOf, shadows = {}) {
@@ -468,14 +448,9 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
       }
       continue;
     }
-    const tileObjects = [];
-    const tileShadows = tile.kind === "eagle"
-      ? { castShadow: true, receiveShadow: true }
-      : { castShadow: false, receiveShadow: false };
-    for (const [index, part] of tile.parts.entries()) {
-      tileObjects.push(add(partMesh(tile, part, index, palette, tileShadows)));
+    if (tile.kind === "eagle") {
+      cells.set(`${tile.column},${tile.row}`, { tile, objects: [] });
     }
-    cells.set(`${tile.column},${tile.row}`, { tile, objects: tileObjects });
   }
 
   if (brickTiles.length > 0) {
@@ -662,6 +637,7 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
   const markerY = SCENERY.ground.y + SCENERY.ground.thickness / 2 + SCENERY.spawnMarker.lift;
   const spawnsByKind = new Map();
   for (const spawn of plan.spawns) {
+    if (spawn.kind === "player_spawn") continue;
     let group = spawnsByKind.get(spawn.kind);
     if (!group) {
       group = { color: spawn.marker.color, instances: [] };

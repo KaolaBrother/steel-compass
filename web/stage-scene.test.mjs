@@ -117,9 +117,9 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
       assert.equal(entry.mesh.castShadow, true);
       assert.equal(entry.mesh.receiveShadow, true);
     }
-    const eagleParts = [...built.cells.values()].filter((entry) => entry.tile.kind === "eagle").flatMap((entry) => entry.objects);
-    assert.ok(eagleParts.length > 0);
-    for (const mesh of eagleParts) assert.equal(mesh.castShadow, true);
+    const eagleCells = [...built.cells.values()].filter((entry) => entry.tile.kind === "eagle");
+    assert.equal(eagleCells.length, 1);
+    assert.equal(eagleCells[0].objects.length, 0);
     const skirt = built.objects.find((obj) => obj.name === "ground:skirt");
     assert.ok(skirt);
     assert.equal(skirt.castShadow, false);
@@ -196,13 +196,9 @@ test("removeCell hides only the destroyed brick and leaves its neighbors intact"
     assert.equal(neighborBelow.mesh.visible, true);
 
     const eagle = built.cells.get("6,12");
-    assert.ok(eagle && eagle.objects.length === 5);
-    const eagleMeshes = [...eagle.objects];
+    assert.ok(eagle && eagle.tile.kind === "eagle" && eagle.objects.length === 0);
     assert.equal(built.removeCell("6,12"), true);
     assert.equal(built.cells.has("6,12"), false);
-    for (const part of eagleMeshes) {
-      assert.equal(app.scene.children.includes(part), false);
-    }
 
     built.dispose();
   } finally {
