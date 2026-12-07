@@ -20,6 +20,9 @@ import { STAKES } from "./stakes.mjs";
 
 export { SNAPSHOT_VERSION, SnapshotError, captureCampaignSnapshot };
 
+const MAP_EXITS = new Set([SCREENS.paused, SCREENS.gameOver, SCREENS.levelComplete]);
+const RESTARTABLE = new Set([SCREENS.paused, SCREENS.levelComplete]);
+
 export function createCampaign(options = {}) {
   const campaign = {
     state: createScreenState({ screen: SCREENS.menu }),
@@ -94,6 +97,16 @@ export function createCampaign(options = {}) {
     return wave ? wave.remaining + wave.active : 0;
   }
 
+  function hudHealth(slice) {
+    const player = slice.player;
+    if (!player) return 0;
+    return player.active === false ? 0 : Math.max(0, player.health);
+  }
+
+  function hudChain(slice) {
+    return slice.chain?.multiplier ?? 1;
+  }
+
   function enter(level, run) {
     campaign.level = level;
     campaign.bonusBanner = null;
@@ -110,6 +123,8 @@ export function createCampaign(options = {}) {
       score: campaign.slice.score,
       lives: campaign.slice.lives,
       enemies: hudEnemies(),
+      health: hudHealth(campaign.slice),
+      chain: hudChain(campaign.slice),
       boss: activeBossHud(campaign.slice),
       abilities: abilityStatuses(campaign.slice),
     });
@@ -164,7 +179,14 @@ export function createCampaign(options = {}) {
     if (type === ACTIONS.start) {
       enter(1, freshRun());
     } else if (type === ACTIONS.levelSelect) {
-      if (state.screen === SCREENS.menu) show(SCREENS.levelSelect);
+      if (state.screen === SCREENS.menu) {
+        show(SCREENS.levelSelect);
+      } else if (MAP_EXITS.has(state.screen)) {
+        toMenu();
+        show(SCREENS.levelSelect);
+      }
+    } else if (type === ACTIONS.restart) {
+      if (RESTARTABLE.has(state.screen)) enter(state.level, retryRun());
     } else if (type === ACTIONS.back) {
       if (state.screen === SCREENS.levelSelect) toMenu();
     } else if (type === ACTIONS.selectLevel) {
@@ -203,9 +225,12 @@ export function createCampaign(options = {}) {
           }
         }
         if (Number.isFinite(rapidTimer)) {
-          buffs.push({ label: LABELS.buffTripleFire, seconds: rapidTimer });
+          buffs.push({ label: LABELS.buffRapidFire, seconds: rapidTimer });
         }
       }
+    }
+    if (slice.fortify && slice.fortify.timer > 0) {
+      buffs.push({ label: LABELS.buffFortify, seconds: slice.fortify.timer });
     }
     let freezeTimer = 0;
     for (const enemy of slice.enemies) {
@@ -264,6 +289,7 @@ export function createCampaign(options = {}) {
         transition = {
           screen: SCREENS.gameOver,
           gameOverMessage: event.cause === "eagle" ? LABELS.eagleDestroyed : LABELS.tankDestroyed,
+          stats: { ...campaign.state.stats, stageScore: slice.score - slice.entry.score },
         };
       } else if (event.type === "level-complete") {
         campaign.bonusBanner = null;
@@ -297,6 +323,8 @@ export function createCampaign(options = {}) {
       score: slice.score,
       lives: slice.lives,
       enemies: hudEnemies(),
+      health: hudHealth(slice),
+      chain: hudChain(slice),
       bonus,
       warning,
       boss,
@@ -311,6 +339,8 @@ export function createCampaign(options = {}) {
       || patch.score !== state.score
       || patch.lives !== state.lives
       || patch.enemies !== state.enemies
+      || patch.health !== state.health
+      || patch.chain !== state.chain
       || patch.heavyShell !== state.heavyShell
       || patch.eagleWard !== state.eagleWard
       || patch.gameOverMessage !== state.gameOverMessage
@@ -350,6 +380,8 @@ export function createCampaign(options = {}) {
       score: slice.score,
       lives: slice.lives,
       enemies,
+      health: hudHealth(slice),
+      chain: hudChain(slice),
       bonus,
       warning,
       boss,

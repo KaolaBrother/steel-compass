@@ -313,7 +313,7 @@ test("a mid-burst save round-trips remaining heavy rounds and pending burst shot
   campaign.step({}, DT);
   assert.equal(campaign.slice.heavyShell, 3);
 
-  applyBonusEffect(campaign.slice, "eagle-shield");
+  applyBonusEffect(campaign.slice, "rapid-fire");
   assert.equal(campaign.slice.player.rapidFire, true);
   campaign.slice.player.x = 0;
   campaign.slice.player.y = -4;

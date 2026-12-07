@@ -184,7 +184,7 @@ export function createContinueFlow(options = {}) {
       screen: campaign.state.screen,
       slice: campaign.slice,
     };
-    if (type === ACTIONS.menu && saveable()) writeCheckpoint();
+    if ((type === ACTIONS.menu || type === ACTIONS.levelSelect) && saveable()) writeCheckpoint();
     campaign.action(request);
 
     const entered = campaign.slice !== null

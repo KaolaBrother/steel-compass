@@ -13,13 +13,13 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { createCampaign } from "/slice/campaign.mjs";
 import { createMissileTarget, createTankTarget, fireShot, freezeEnemy, launchHomingMissile, spawnEnemy, DIRECTIONS } from "/slice/game-slice.mjs";
-import { ACTIONS, LABELS, SCREENS } from "/slice/screens.mjs";
+import { ACTIONS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
-import { BOSSES, ENCOUNTERS } from "/slice/encounters.mjs";
 import { createTankModel, facingYaw, tankModelKindForEnemy } from "./tank-models.mjs";
 import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
+import { frameObstacles } from "./hud.mjs";
 import { createAudio } from "./audio.mjs";
 import { createBgm } from "./bgm.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
@@ -29,6 +29,7 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { biomeKit, createBiomeKits } from "./biomes/index.mjs";
 import { createEagleHq } from "./eagle-hq.mjs";
 import { createCanopy } from "./tile-canopy.mjs";
 import { createTileWater } from "./tile-water.mjs";
@@ -39,9 +40,11 @@ import { createLightPool } from "./light-pool.mjs";
 import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createFeel } from "./feel.mjs";
+import { applyDestructionCamera, createDestructionFx } from "./destruction-fx.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
+import { createStageFlow } from "./stage-flow.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
 
 const hud = document.getElementById("hud");
@@ -72,8 +75,7 @@ const screens = createScreens(document.getElementById("screens"), { onAction: ha
 window.__vrpaiScreens = screens;
 
 function syncSoundButton() {
-  const button = screens.control("hud-mute");
-  if (button) button.textContent = audio.muted ? LABELS.soundMuted : LABELS.sound;
+  screens.setMuted(audio.muted);
 }
 
 function isPlaying() {
@@ -388,15 +390,29 @@ async function main() {
 
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
+  const biomeKits = createBiomeKits();
+  window.__vrpaiBiomes = biomeKits;
   let theme = null;
   let lighting = null;
+  let activeKit = null;
   function bindTheme(next) {
     theme = next;
     lighting = applyStageTheme(engine, theme, quality.preset);
     lightPool.setLamps(theme.lamps);
+    activeKit = biomeKits.bind(theme);
     quality.reset();
   }
   bindTheme(STAGE_THEMES.menu);
+  const stageFlow = createStageFlow({
+    campaign,
+    records,
+    view: screens.stage,
+    emit: handleScreenAction,
+    setSaturation: (value) => engine.set_saturation(value),
+    themeSaturation: () => theme.grade.saturation,
+    panelHeld: () => destructionFx.holdsGameOver(),
+  });
+  window.__vrpaiStageFlow = stageFlow;
   const cameraFeedback = createCameraFeedback();
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
   const eagleHq = createEagleHq(app.scene);
@@ -428,6 +444,13 @@ async function main() {
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
   const shellFx = createShellFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55, lightPool, quality });
   const feel = createFeel(app.scene, { groundTop: GROUND_TOP, enemies: enemyMeshes, player: () => player, slice: () => boundSlice });
+  const destructionFx = createDestructionFx(app.scene, {
+    groundTop: GROUND_TOP,
+    lightPool,
+    eagleHq,
+    shake: (strength) => cameraFeedback.trigger(strength),
+    onWreck: (x, z, kind) => note("wreck", { x, z, kind }),
+  });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
   const liveMissiles = new Set();
   const liveEnemies = new Set();
@@ -438,33 +461,14 @@ async function main() {
     return canvas.width / Math.max(1, canvas.height);
   }
 
-  function stageHasBoss(level) {
-    const encounter = ENCOUNTERS.find((entry) => entry.level === level);
-    return Boolean(encounter?.roster.some((unit) => unit in BOSSES));
-  }
-
-  function cssRect(element) {
-    if (!element) return null;
-    const rect = element.getBoundingClientRect();
-    return { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
-  }
-
   function gameplayChrome() {
     const restores = [];
-    const reveal = (element, probe) => {
-      if (!element) return;
-      if (element.hidden) {
-        element.hidden = false;
-        restores.push(() => {
-          element.hidden = true;
-        });
-      }
-      if (probe !== undefined && element.textContent === "") {
-        element.textContent = probe;
-        restores.push(() => {
-          element.textContent = "";
-        });
-      }
+    const reveal = (element) => {
+      if (!element?.hidden) return;
+      element.hidden = false;
+      restores.push(() => {
+        element.hidden = true;
+      });
     };
     const previousScreen = document.body.dataset.screen;
     document.body.dataset.screen = "playing";
@@ -472,31 +476,7 @@ async function main() {
       document.body.dataset.screen = previousScreen;
     });
     reveal(document.querySelector(".panel-hud"));
-    const stats = document.querySelector(".hud-stats");
-    for (const field of stats ? [...stats.children] : []) {
-      reveal(field, "88");
-    }
-    const boss = document.querySelector(".hud-boss");
-    const hasBoss = stage !== null && stageHasBoss(stage.level);
-    if (hasBoss) {
-      reveal(boss);
-      for (const node of boss ? [...boss.querySelectorAll("[hidden]")] : []) {
-        reveal(node, "88");
-      }
-      for (const node of boss ? [...boss.querySelectorAll("span")] : []) {
-        reveal(node, "88");
-      }
-    }
-    const obstacles = [
-      stats,
-      document.querySelector(".hud-actions"),
-      document.getElementById("pad"),
-      document.getElementById("fire"),
-      ...document.querySelectorAll("#special [data-action]"),
-      hasBoss ? boss : null,
-    ]
-      .map(cssRect)
-      .filter((rect) => rect !== null && rect.w > 0 && rect.h > 0);
+    const obstacles = frameObstacles(document);
     const probe = document.createElement("div");
     probe.style.cssText =
       "position:absolute;visibility:hidden;pointer-events:none;" +
@@ -558,6 +538,7 @@ async function main() {
     telegraphFx.dispose();
     pickupFx.clear();
     combatFx.clear();
+    destructionFx.bind();
   }
 
   function syncSliceActors(slice, dt) {
@@ -707,10 +688,16 @@ async function main() {
     }
     clearEffects();
     if (!sameStage) view = null;
-    const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    const baseTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    const kit = biomeKit(baseTheme.biome);
+    const nextStage = boundSlice === null ? null : STAGES[campaign.level - 1];
+    const nextTheme = kit?.theme ? kit.theme(campaign.level, baseTheme, nextStage) : baseTheme;
+    activeKit = kit;
     shellFx.bindStage({ brickColor: nextTheme.palette.brick });
     if (nextTheme !== theme) bindTheme(nextTheme);
     feel.bind(nextTheme);
+    screens.hud.bind();
+    stageFlow.bind(boundSlice);
     if (boundSlice === null) {
       stage = null;
       tileWater.clear();
@@ -723,7 +710,7 @@ async function main() {
     if (sameStage) {
       stageScene.reset();
     } else {
-      stage = STAGES[campaign.level - 1];
+      stage = nextStage;
       stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }));
       tileWater.bind(stageScene.plan, theme);
     }
@@ -758,15 +745,19 @@ async function main() {
   });
 
   let lastContinueLabel = null;
+  let lastPanelHold = false;
   function syncScreens() {
     const continueSummary = continueFlow.summary();
     screens.setContinueRun(continueSummary);
     screens.setUnlockedThrough(records.unlockedThrough);
     const continueLabel = continueSummary?.label ?? null;
-    if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel) {
-      screens.render(campaign.state);
+    const panelHold = campaign.state.screen === SCREENS.gameOver && destructionFx.holdsGameOver();
+    const renderState = panelHold ? { ...campaign.state, screen: SCREENS.playing, gameOverMessage: null } : campaign.state;
+    if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel || panelHold !== lastPanelHold) {
+      screens.render(renderState);
       lastRendered = campaign.state;
       lastContinueLabel = continueLabel;
+      lastPanelHold = panelHold;
     }
     touchControls.update(campaign.slice, campaign.state.abilities);
   }
@@ -955,6 +946,10 @@ async function main() {
     snapshot: () => ({ ...combatFx.snapshot(), commits: commitSeq }),
   };
 
+  window.__vrpaiDestructionFx = {
+    snapshot: () => ({ ...destructionFx.snapshot(), commits: commitSeq }),
+  };
+
   window.__vrpaiShellFx = {
     snapshot: () => ({ ...shellFx.snapshot(), commits: commitSeq }),
     sceneStats: () => sceneMeshStats(app.scene),
@@ -1065,18 +1060,22 @@ async function main() {
   bindKeyboard(gameKeyboard, window, isPlaying);
   bindPad(gameKeyboard, document.getElementById("pad"), document.getElementById("fire"), document.getElementById("special"));
   const gamepad = bindGamepad(input, {
-    active: isPlaying,
-    navigate: (direction) => screens.navigate(direction),
-    confirm: () => screens.confirm(),
+    active: () => isPlaying() && !stageFlow.busy(),
+    navigate: (direction) => {
+      if (!stageFlow.busy()) screens.navigate(direction);
+    },
+    confirm: () => {
+      if (!stageFlow.busy()) screens.confirm();
+    },
   });
   const unlockAudio = () => {
     audio.unlock();
     bgm.unlock();
   };
-  window.addEventListener("pointerdown", unlockAudio, { passive: true });
-  window.addEventListener("touchstart", unlockAudio, { passive: true });
-  window.addEventListener("keydown", unlockAudio);
-  window.addEventListener("click", unlockAudio);
+  window.addEventListener("pointerdown", unlockAudio, { passive: true, capture: true });
+  window.addEventListener("touchstart", unlockAudio, { passive: true, capture: true });
+  window.addEventListener("keydown", unlockAudio, true);
+  window.addEventListener("click", unlockAudio, true);
   const setBackgrounded = (hidden) => {
     audio.setBackgrounded(hidden);
     bgm.setBackgrounded(hidden);
@@ -1243,7 +1242,8 @@ async function main() {
     }
     gamepad.poll();
     let dirty = false;
-    if (dt > 0 && isPlaying() && boundSlice) {
+    let frameEvents = [];
+    if (dt > 0 && isPlaying() && boundSlice && !stageFlow.holding()) {
       const slice = boundSlice;
       let events;
       const fromX = slice.player?.x ?? 0;
@@ -1307,11 +1307,13 @@ async function main() {
           }));
         }
       }
+      frameEvents = events;
       continueFlow.afterStep(events);
       records.observe(campaign, events);
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
       if (shellFx.update(slice, events, dt)) dirty = true;
+      if (destructionFx.handleEvents(events)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
       const impactTriggered = cameraFeedback.triggerEvents(events);
       const cameraStep = cameraFeedback.step(dt);
@@ -1324,7 +1326,14 @@ async function main() {
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }
+    if (dt > 0 && destructionFx.update(dt)) dirty = true;
+    const destructionCue = destructionFx.cameraCue();
+    if (destructionCue && view && applyDestructionCamera(camera, view, destructionCue, cameraFeedback.offset())) {
+      app.setCamera(camera);
+      dirty = true;
+    }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
+    if (dt > 0 && activeKit?.update?.(dt)) dirty = true;
     if (eagleHq.update(boundSlice, dt)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
@@ -1335,6 +1344,8 @@ async function main() {
     if (dt > 0) lightPool.update(dt);
     continueFlow.update();
     reflect();
+    stageFlow.update(dt);
+    screens.hud.update(dt, frameEvents);
     if (sliceRebound) {
       sliceRebound = false;
       dirty = true;
@@ -1385,6 +1396,7 @@ async function main() {
     },
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
     feel: { enumerable: true, get: () => feel.snapshot() },
+    destructionFx: { enumerable: true, get: () => destructionFx.snapshot() },
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
     tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },

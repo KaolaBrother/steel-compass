@@ -58,6 +58,16 @@ export function resetChain(chain) {
   return changed;
 }
 
+export function createTally() {
+  return { kills: {}, chainBonus: 0, bestChain: 1 };
+}
+
+export function recordKill(tally, kind, value, multiplier) {
+  tally.kills[kind] = (tally.kills[kind] ?? 0) + 1;
+  tally.chainBonus += value * (multiplier - 1);
+  tally.bestChain = Math.max(tally.bestChain, multiplier);
+}
+
 export function fortressIntact(stage) {
   if (!stage) return false;
   const walls = [...stage.walls.values()];

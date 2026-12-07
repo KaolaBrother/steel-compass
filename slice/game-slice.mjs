@@ -1,4 +1,5 @@
 import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
+import { startFortify, stepFortify } from "./fortify.mjs";
 import { BOSSES, ENCOUNTERS, PICKUPS } from "./encounters.mjs";
 import {
   createBomberPass,
@@ -11,6 +12,8 @@ import {
   STAKES,
   advanceChain,
   chainExpired,
+  createTally,
+  recordKill,
   createChain,
   enemyScore,
   gainLife,
@@ -157,7 +160,7 @@ export const BOSS_DUELS = Object.freeze({
 
 export const BONUS_TYPES = Object.freeze([
   "invincibility",
-  "eagle-shield",
+  "rapid-fire",
   "missile-strike",
   "freeze-enemies",
   "extra-life",
@@ -177,6 +180,7 @@ export const BONUS_EFFECT = Object.freeze({
   freezeBossDuration: 2,
   heavyShellCount: 3,
   heavyShellBonusDamage: 1,
+  fortifyDuration: 12,
 });
 
 export const BONUS_PRESENTATION = Object.freeze({
@@ -192,13 +196,13 @@ export const BONUS_PRESENTATION = Object.freeze({
 
 export const BONUS_VISUALS = Object.freeze({
   invincibility: Object.freeze({ symbol: "shield", color: 0xffcc00 }),
-  "eagle-shield": Object.freeze({ symbol: "eagle", color: 0x8080ff }),
+  "rapid-fire": Object.freeze({ symbol: "rapid-fire", color: 0x8080ff }),
   "missile-strike": Object.freeze({ symbol: "missile", color: 0xff0000 }),
   "freeze-enemies": Object.freeze({ symbol: "snowflake", color: 0x00ccff }),
   "extra-life": Object.freeze({ symbol: "heart", color: 0x00ff00 }),
   "air-support": Object.freeze({ symbol: "bomber", color: 0xff00ff }),
   "heavy-shell": Object.freeze({ symbol: "stacked-shells", color: 0xffaa33 }),
-  "eagle-ward": Object.freeze({ symbol: "battlement", color: 0x66ffcc }),
+  "eagle-ward": Object.freeze({ symbol: "eagle-battlement", color: 0x66ffcc }),
 });
 
 export const MISSILE_STRIKE = Object.freeze({
@@ -296,6 +300,7 @@ export function createSlice(options = {}) {
     pendingBursts: [],
     heavyShell: options.heavyShell ?? 0,
     eagleWard: options.eagleWard === true,
+    fortify: null,
     missileStrike: null,
     missileWarning: null,
     bomberPasses: [],
@@ -346,6 +351,7 @@ function attachWave(slice, options, stage) {
   slice.lives = wave.lives ?? STAKES.startLives;
   slice.entry = { score: slice.score, abilityCharges: { ...slice.abilityCharges } };
   slice.chain = createChain();
+  slice.tally = createTally();
   slice.livesLost = 0;
   slice.clearTime = null;
   slice.wave = {
@@ -721,6 +727,7 @@ export function stepSlice(slice, action = {}, dt) {
   if (slice.outcome === null) stepHomingMissiles(slice, dt, events, at);
   if (slice.outcome === null) stepBonuses(slice, dt, events, at);
   if (slice.outcome === null) stepBonusEffects(slice, dt, events, at);
+  if (slice.outcome === null) stepFortify(slice, dt, (wall) => wallOccupied(slice, wall), events, at);
   if (slice.outcome === null) stepMissileStrike(slice, dt, events, at);
   if (slice.outcome === null) stepAirSupport(slice, dt, events, at);
   if (slice.outcome === null) settleDuels(slice, events, at);
@@ -1335,7 +1342,9 @@ function reapEnemies(slice, events, at) {
     if (slice.wave) {
       if (enemy.fromWave && slice.wave.active > 0) slice.wave.active -= 1;
       if (advanceChain(slice.chain, at())) pushChain(slice, events, at, "kill");
-      slice.score += enemyScore(enemy.variant, enemy.encounter) * slice.chain.multiplier;
+      const value = enemyScore(enemy.variant, enemy.encounter);
+      slice.score += value * slice.chain.multiplier;
+      recordKill(slice.tally, enemy.encounter ?? enemy.variant, value, slice.chain.multiplier);
     }
     slice.effects.push({
       id: `${enemy.id}-explosion`,
@@ -1460,7 +1469,7 @@ export function applyBonusEffect(slice, type, events = [], at = () => slice.time
       applied = { bonusType: type, effect: type, duration: BONUS_EFFECT.invincibilityDuration };
       break;
     }
-    case "eagle-shield": {
+    case "rapid-fire": {
       if (!player.rapidFire) {
         player.savedFireCooldown = slice.fireCooldown;
         player.rapidFire = true;
@@ -1494,7 +1503,7 @@ export function applyBonusEffect(slice, type, events = [], at = () => slice.time
     case "eagle-ward": {
       const already = slice.eagleWard === true;
       slice.eagleWard = true;
-      applied = { bonusType: type, effect: type, active: true, stacked: already };
+      applied = { bonusType: type, effect: type, active: true, stacked: already, duration: BONUS_EFFECT.fortifyDuration };
       break;
     }
     case "missile-strike":
@@ -1509,7 +1518,17 @@ export function applyBonusEffect(slice, type, events = [], at = () => slice.time
       return events;
   }
   events.push({ type: "bonus-effect-applied", at: at(), ...applied });
+  if (type === "eagle-ward") {
+    startFortify(slice, BONUS_EFFECT.fortifyDuration, (wall) => wallOccupied(slice, wall), events, at);
+  }
   return events;
+}
+
+function wallOccupied(slice, wall) {
+  const tanks = [slice.player, ...slice.enemies.filter((enemy) => enemy.alive), ...slice.tanks];
+  return tanks.some((tank) => tank && tank.active !== false
+    && Math.abs(tank.x - wall.x) < WALL_HALF_EXTENT + (tank.width ?? TANK_HALF_EXTENT * 2) / 2
+    && Math.abs(tank.y - wall.y) < WALL_HALF_EXTENT + (tank.depth ?? TANK_HALF_EXTENT * 2) / 2);
 }
 
 function stepBonusEffects(slice, dt, events, at) {

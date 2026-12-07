@@ -11,10 +11,12 @@ const ICONS = Object.freeze({
   "heavy-shell":
     "M10.5 21 V8.5 L12 4 L13.5 8.5 V21 Z M4.5 21 v-8.5 L6 8 L7.5 12.5 V21 Z M16.5 21 v-8.5 L18 8 L19.5 12.5 V21 Z",
   shell: "M7.5 15 V9.5 C7.5 6 9.5 3 12 1.5 C14.5 3 16.5 6 16.5 9.5 V15 Z M7.5 16.5 h9 V19 h-9 Z M6.5 19.8 h11 v2.7 h-11 Z",
-  fortify: "M3 21 V12 H5.5 V8 H9 V12 H10.8 V8 H14.3 V12 H16 V8 H19.5 V12 H21 V21 Z",
+  fortify:
+    "M12 1.5 L14 4 L20 2.5 L18 6 L21 8 L14 9 L13 11 L13 13.5 H11 V11 L10 9 L3 8 L6 6 L4 2.5 L10 4 Z M2 22.5 V11.5 H5.5 V15 H8.5 V13 H10 V15 H14 V13 H15.5 V15 H18.5 V11.5 H22 V22.5 Z",
   missile: "M10 8 C10 4.6 11 3 12 1.5 C13 3 14 4.6 14 8 V15 h-4 Z M10 14.5 L6.5 18 V21.5 H10 Z M14 14.5 L17.5 18 V21.5 H14 Z",
   bomber:
     "M12 2 L14 7.8 L21.5 11.5 L14.2 13 L14.7 17.3 L17.8 19.5 L12 18.4 L6.2 19.5 L9.3 17.3 L9.8 13 L2.5 11.5 L10 7.8 Z",
+  crown: "M3 7 L8 11 L12 3.5 L16 11 L21 7 L19 20 H5 Z",
   star: "M12 2.5 L14.6 8.7 L21.2 9.5 L16.4 13.9 L17.8 20.4 L12 17 L6.2 20.4 L7.6 13.9 L2.8 9.5 L9.4 8.7 Z",
   clock:
     "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M12 4.5 A7.5 7.5 0 1 1 12 19.5 A7.5 7.5 0 1 1 12 4.5 Z M11 6.5 h2 V13 h-2 Z M13 11 h4.5 v2 h-4.5 Z",
@@ -28,11 +30,30 @@ const ICONS = Object.freeze({
   retry: "M12 2 l5 4.5 -5 4.5 V8.2 a6.3 6.3 0 1 0 6.3 6.1 h2.5 A8.8 8.8 0 1 1 12 3.6 Z",
   home: "M12 3 L21 11 h-2.5 v9 h-4 v-5.5 h-5 V20 h-4 v-9 H3 Z",
   arrow: "M4 10 h9 V5.5 L21 12 L13 18.5 V14 H4 Z",
+  "enemy-fast": "M7 16.5 h13 v1 a2.6 2.6 0 0 1 -2.6 2.6 H9.6 a2.6 2.6 0 0 1 -2.6 -2.6 Z M8 13.5 h9 L20 16.5 H7 Z M10 13.5 l1.5 -2.5 h3.5 l1 2.5 Z M15.5 11.6 h6 v1.2 h-6 Z M1 12 h5 v1.4 H1 Z M2.5 15 h3.5 v1.4 H2.5 Z M1 18 h4.5 v1.4 H1 Z",
+  "enemy-power": "M4.5 16.5 h15 v1 a2.6 2.6 0 0 1 -2.6 2.6 H7.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M4 12.5 h13 v4 H4 Z M8 12.5 V9 h7 v3.5 Z M15 9.2 h5.5 v3 H15 Z M20.5 7.8 H23 v5.8 h-2.5 Z",
+  "enemy-armor": "M2.5 15 h19 v2.5 a2.6 2.6 0 0 1 -2.6 2.6 H5.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M3.5 11 h17 v4 h-17 Z M7 11 V6 h9 v5 Z M16 7.5 h6 v2 h-6 Z",
+  "enemy-mortar": "M4.5 16.5 h15 v1 a2.6 2.6 0 0 1 -2.6 2.6 H7.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M4 12.5 h13 v4 H4 Z M7.5 12.5 V11 h8 v1.5 Z M9.5 11 L15.5 3 L19 5.6 L13.5 11 Z",
+  "enemy-rail": "M4.5 16.5 h15 v1 a2.6 2.6 0 0 1 -2.6 2.6 H7.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M4 12.5 h13 v4 H4 Z M7 12.5 V8.5 h7 v4 Z M14 8.2 h9 v1.3 h-9 Z M14 11 h9 v1.3 h-9 Z M17 6.5 h1.5 V13 H17 Z",
+  "enemy-bulwark": "M2.5 16.5 h14 v1 a2.6 2.6 0 0 1 -2.6 2.6 H5.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M2 12.5 h13 v4 H2 Z M5 12.5 v-1.8 a3.5 3.5 0 0 1 7 0 v1.8 Z M18 5 h4 v15 h-4 Z",
+  "enemy-boss": "M4.5 16.5 h15 v1 a2.6 2.6 0 0 1 -2.6 2.6 H7.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M4 12.5 h13 v4 H4 Z M8.5 12.5 v-1 h7 v1 Z M6 4 L9 6.5 L12 2 L15 6.5 L18 4 L17 10 H7 Z M17 11 h6 v1.5 h-6 Z",
+  "speed": "M3 5 L11 12 L3 19 v-4.5 L5.5 12 L3 9.5 Z M12 5 L21 12 L12 19 v-4.5 L14.5 12 L12 9.5 Z",
+  "lob": "M3 21 C3 9 8 4 12 4 C16.5 4 19.5 8 20 13 h2.5 L18.7 19 L15 13 h2.8 C17.4 9 15 6.3 12 6.3 C9.5 6.3 5.4 10 5.4 21 Z",
+  "beam": "M2 10.5 h13 v3 H2 Z M15 5 L17.5 10 L22.5 12 L17.5 14 L15 19 L16 12 Z M3 6.5 h8 V8 H3 Z M3 16 h8 v1.5 H3 Z",
+  "front-shield": "M15 3 L21 5.5 v13 L15 21 Z M2 10.5 h6 V7 l5.5 5 L8 17 v-3.5 H2 Z",
+  "sun": "M12 7 a5 5 0 1 0 0.1 0 Z M11 1 h2 v4 h-2 Z M11 19 h2 v4 h-2 Z M1 11 h4 v2 H1 Z M19 11 h4 v2 h-4 Z M3.5 5 L5 3.5 L8 6.5 L6.5 8 Z M16 17.5 L17.5 16 L20.5 19 L19 20.5 Z M16 6.5 L19 3.5 L20.5 5 L17.5 8 Z M3.5 19 L6.5 16 L8 17.5 L5 20.5 Z",
+  "sunrise": "M5 18 a7 7 0 0 1 14 0 Z M2 19.5 h20 v2 H2 Z M12 2 L16 7 h-3 v3 h-2 V7 H8 Z",
+  "sunset": "M5 18 a7 7 0 0 1 14 0 Z M2 19.5 h20 v2 H2 Z M11 2 h2 v3 h3 L12 10 L8 5 h3 Z",
+  "cloud": "M7 19 a5 5 0 0 1 -0.5 -9.9 a6 6 0 0 1 11.3 0.9 a4.5 4.5 0 0 1 -0.8 9 Z",
+  "moon": "M14 3 a9.5 9.5 0 1 0 7 14.5 a8 8 0 0 1 -7 -14.5 Z",
+  "flame": "M12 2 C14 7 19 9 19 15 a7 7 0 0 1 -14 0 C5 11 7.5 9.5 8.5 7 C9.5 9 10 10 11 10.5 C12 8 11 5 12 2 Z",
+  "dpad": "M9 3 h6 v6 h6 v6 h-6 v6 H9 v-6 H3 V9 h6 Z",
+  "map": "M3 5 L9 3 v16 L3 21 Z M10 3 l4 2 v16 l-4 -2 Z M15 5 l6 -2 v16 l-6 2 Z",
 });
 
 export const PICKUP_ICONS = Object.freeze({
   invincibility: "shield",
-  "eagle-shield": "eagle",
+  "rapid-fire": "rapid-fire",
   "missile-strike": "missile",
   "freeze-enemies": "snowflake",
   "extra-life": "heart",

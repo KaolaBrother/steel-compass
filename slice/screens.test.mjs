@@ -14,16 +14,16 @@ import {
 } from "./screens.mjs";
 
 const STAGE_LABELS = [
-  "第一关 - 基础战场",
-  "第二关 - 迷宫风格",
-  "第三关 - 防御阵地",
-  "第四关 - 水网格局",
-  "第五关 - 初级决战",
-  "第六关 - 森林迷宫",
-  "第七关 - 钢铁要塞",
-  "第八关 - 交叉火力",
-  "第九关 - 水陆两栖",
-  "第十关 - 终极决战",
+  "第一关 - 砖墙庭院",
+  "第二关 - 老城小巷",
+  "第三关 - 沙漠碉堡线",
+  "第四关 - 运河大桥",
+  "第五关 - 河畔要塞",
+  "第六关 - 暮色森林",
+  "第七关 - 钢铁城门",
+  "第八关 - 铸造厂火线",
+  "第九关 - 月下港湾",
+  "第十关 - 最后的围城",
 ];
 
 test("the ten stage labels match the reference level select", () => {
@@ -104,38 +104,41 @@ test("the level select lists the ten named stages and a back control", () => {
   }
 });
 
-test("the gameplay HUD shows lives, stage, score, remaining enemies and pause", () => {
+test("the gameplay HUD model carries lives, stage, score, remaining enemies and pause", () => {
   const view = screenView({ screen: SCREENS.playing, score: 1334, lives: 7, enemies: 4, level: 3 });
   assert.equal(view.panels.hud, true);
   assert.equal(view.panels.title, false);
   assert.equal(view.panels.menu, false);
   assert.equal(view.fields.title, "3D坦克大战");
-  assert.equal(view.fields["hud-lives"], "生命: 7");
-  assert.equal(view.fields["hud-stage"], "关卡: 第三关 - 防御阵地");
-  assert.equal(view.fields["hud-score"], "分数: 1334");
-  assert.equal(view.fields["hud-enemies"], "剩余敌方坦克: 4");
+  assert.equal(view.hud.lives, 7);
+  assert.equal(view.hud.stage, 3);
+  assert.equal(view.hud.stageLabel, "第三关 - 沙漠碉堡线");
+  assert.equal(view.hud.score, 1334);
+  assert.equal(view.hud.enemies, 4);
+  assert.equal(view.hud.enemyTotal, 9);
+  assert.equal(view.hud.bossPip, false);
   assert.equal(view.fields["hud-pause"], "暂停");
   assert.equal(view.level, 3);
 });
 
 test("the HUD danger flag follows the respawn countdown and low lives", () => {
-  assert.equal(screenView({ screen: SCREENS.playing, lives: 30 }).danger, false);
+  assert.equal(screenView({ screen: SCREENS.playing, lives: 30 }).hud.livesDanger, false);
   assert.equal(
-    screenView({ screen: SCREENS.playing, lives: 30, countdown: { label: LABELS.respawning, seconds: 2 } }).danger,
+    screenView({ screen: SCREENS.playing, lives: 30, countdown: { label: LABELS.respawning, seconds: 2 } }).hud.livesDanger,
     true,
   );
   assert.equal(
-    screenView({ screen: SCREENS.playing, lives: 30, countdown: { label: "快枪手模式", seconds: 45 } }).danger,
+    screenView({ screen: SCREENS.playing, lives: 30, countdown: { label: "快枪手模式", seconds: 45 } }).hud.livesDanger,
     false,
   );
-  assert.equal(screenView({ screen: SCREENS.playing, lives: 1 }).danger, true);
-  assert.equal(screenView({ screen: SCREENS.playing, lives: 2 }).danger, false);
+  assert.equal(screenView({ screen: SCREENS.playing, lives: 1 }).hud.livesDanger, true);
+  assert.equal(screenView({ screen: SCREENS.playing, lives: 2 }).hud.livesDanger, false);
 });
 
-test("transient bonus and countdown labels appear only when supplied", () => {
+test("transient bonus banners and buff chips appear only when supplied", () => {
   const quiet = screenView({ screen: SCREENS.playing });
   assert.equal(quiet.fields["hud-bonus"], "");
-  assert.equal(quiet.fields["hud-countdown"], "");
+  assert.deepEqual(quiet.hud.buffs, []);
 
   const busy = screenView({
     screen: SCREENS.playing,
@@ -143,7 +146,7 @@ test("transient bonus and countdown labels appear only when supplied", () => {
     countdown: { label: "快枪手模式", seconds: 45 },
   });
   assert.equal(busy.fields["hud-bonus"], "获得额外生命！");
-  assert.equal(busy.fields["hud-countdown"], "快枪手模式: 00:45");
+  assert.deepEqual(busy.hud.buffs, [], "an unknown countdown label draws no chip");
 });
 
 test("pause keeps the HUD and shows the pause panel", () => {
@@ -152,9 +155,10 @@ test("pause keeps the HUD and shows the pause panel", () => {
   assert.equal(view.panels.pause, true);
   assert.equal(view.panels.gameOver, false);
   assert.equal(view.fields["pause-title"], "游戏暂停");
-  assert.equal(view.fields["pause-resume"], "继续游戏");
-  assert.equal(view.fields["pause-menu"], "返回主菜单");
-  assert.equal(view.fields["hud-score"], "分数: 12");
+  assert.equal(view.fields["pause-resume"], "继续");
+  assert.equal(view.fields["pause-restart"], "重新开始");
+  assert.equal(view.fields["pause-map"], "地图");
+  assert.equal(view.hud.score, 12);
 });
 
 test("game over reports the final score and the loss message", () => {
@@ -162,20 +166,24 @@ test("game over reports the final score and the loss message", () => {
     screen: SCREENS.gameOver,
     score: 1334,
     lives: 0,
+    stats: { stageScore: 700 },
     gameOverMessage: LABELS.tankDestroyed,
   });
   assert.equal(tank.panels.hud, true);
   assert.equal(tank.panels.gameOver, true);
   assert.equal(tank.fields["gameover-title"], "游戏结束");
   assert.equal(tank.fields["gameover-message"], "坦克被摧毁！");
-  assert.equal(tank.fields["gameover-final-score"], "最终分数: 1334");
-  assert.equal(tank.fields["gameover-retry"], "重试");
-  assert.equal(tank.fields["gameover-menu"], "返回主菜单");
-  assert.equal(tank.fields["hud-lives"], "生命: 0");
+  assert.equal(tank.fields["gameover-stage-score"], "本关得分: 700");
+  assert.equal(tank.fields["gameover-retry"], "重试本关");
+  assert.equal(tank.fields["gameover-map"], "地图");
+  assert.equal(tank.fields["gameover-menu"], "主菜单");
+  assert.equal(tank.gameOverCause, "tank");
+  assert.equal(tank.hud.lives, 0);
 
   const eagle = screenView({ screen: SCREENS.gameOver, score: 40, gameOverMessage: LABELS.eagleDestroyed });
   assert.equal(eagle.fields["gameover-message"], "老鹰被摧毁，游戏结束！");
-  assert.equal(eagle.fields["gameover-final-score"], "最终分数: 40");
+  assert.equal(eagle.fields["gameover-stage-score"], "本关得分: 0");
+  assert.equal(eagle.gameOverCause, "eagle");
 });
 
 test("level complete replaces the HUD and reports the statistics", () => {
@@ -189,11 +197,11 @@ test("level complete replaces the HUD and reports the statistics", () => {
   assert.equal(view.panels.hud, false);
   assert.equal(view.panels.title, false);
   assert.equal(view.fields["complete-title"], "关卡完成！");
-  assert.equal(view.fields["complete-score"], "得分: 1334");
-  assert.equal(view.fields["complete-tanks"], "摧毁坦克: 17");
   assert.equal(view.fields["complete-time"], "用时: 01:45");
-  assert.equal(view.fields["complete-continue"], "继续");
-  assert.equal(view.fields["complete-menu"], "返回主菜单");
+  assert.equal(view.fields["complete-continue"], "主菜单");
+  assert.equal(view.fields["complete-retry"], "重玩");
+  assert.equal(view.fields["complete-map"], "地图");
+  assert.equal(screenView({ screen: SCREENS.levelComplete, level: 9 }).fields["complete-continue"], "下一关");
 });
 
 test("the failure screen carries the WebGPU requirement and the detail", () => {
@@ -208,27 +216,20 @@ test("the failure screen carries the WebGPU requirement and the detail", () => {
   assert.equal(view.fields["failure-detail"], "WebGPURenderer: navigator.gpu is unavailable");
 });
 
-test("level-complete statistics reuse the run score by default", () => {
+test("level-complete statistics default to the run score and no elapsed time", () => {
   const view = screenView({ screen: SCREENS.levelComplete, score: 900 });
-  assert.equal(view.fields["complete-score"], "得分: 900");
+  assert.equal(createScreenState({ screen: SCREENS.levelComplete, score: 900 }).stats.score, 900);
   assert.equal(view.fields["complete-time"], "用时: 00:00");
 });
 
-test("the HUD exposes the Heavy Shell count and the Eagle Ward pip", () => {
-  const quiet = screenView({ screen: SCREENS.playing });
-  assert.equal(quiet.fields["hud-shells"], "");
-  assert.equal(quiet.fields["hud-ward"], "");
-  assert.equal(quiet.fields["hud-ward-pip"], "");
-
+test("the HUD model lists Heavy Shell and Eagle Ward chips only while they hold", () => {
+  assert.deepEqual(screenView({ screen: SCREENS.playing }).hud.buffs, []);
   const armed = screenView({ screen: SCREENS.playing, heavyShell: 2, eagleWard: true });
-  assert.equal(armed.fields["hud-shells"], "重型炮弹 ×2");
-  assert.equal(armed.fields["hud-ward"], "基地护盾");
-  assert.equal(armed.fields["hud-ward-pip"], "◆");
-
-  const empty = screenView({ screen: SCREENS.playing, heavyShell: 0, eagleWard: false });
-  assert.equal(empty.fields["hud-shells"], "");
-  assert.equal(empty.fields["hud-ward"], "");
-  assert.equal(empty.fields["hud-ward-pip"], "");
+  assert.deepEqual(armed.hud.buffs, [
+    { kind: "eagle-ward", ratio: 1, count: 0 },
+    { kind: "heavy-shell", ratio: 1, count: 2 },
+  ]);
+  assert.deepEqual(screenView({ screen: SCREENS.playing, heavyShell: 0, eagleWard: false }).hud.buffs, []);
 });
 
 test("invalid screens, stages and values are refused", () => {
@@ -249,61 +250,67 @@ test("invalid screens, stages and values are refused", () => {
   assert.throws(() => createScreenState({ abilities: { airSupport: { count: 1, usable: "yes" } } }), TypeError);
 });
 
-test("timed buff labels render accurately in the HUD and yield to respawn countdown", () => {
+test("timed buffs become radial countdowns and respawn takes its own chip", () => {
   const single = screenView({
     screen: SCREENS.playing,
-    bonus: LABELS.bonusTripleFire,
-    countdown: { label: LABELS.buffTripleFire, seconds: 59.8 },
-    buffs: [{ label: LABELS.buffTripleFire, seconds: 59.8 }],
+    bonus: LABELS.bonusRapidFire,
+    countdown: { label: LABELS.buffRapidFire, seconds: 4 },
+    buffs: [{ label: LABELS.buffRapidFire, seconds: 4 }],
   });
-  assert.equal(single.fields["hud-bonus"], "三连发激活！持续8秒");
-  assert.equal(single.fields["hud-countdown"], "三连发: 00:59");
-  assert.equal(single.danger, false);
+  assert.equal(single.fields["hud-bonus"], "连发激活！持续8秒");
+  assert.deepEqual(single.hud.buffs, [{ kind: "rapid-fire", ratio: 0.5, count: 0 }]);
+  assert.equal(single.hud.livesDanger, false);
 
   const stacked = screenView({
     screen: SCREENS.playing,
-    countdown: { label: LABELS.buffInvincibility, seconds: 8.4 },
     buffs: [
-      { label: LABELS.buffInvincibility, seconds: 8.4 },
-      { label: LABELS.buffTripleFire, seconds: 54.2 },
-      { label: LABELS.buffFreeze, seconds: 6.1 },
+      { label: LABELS.buffInvincibility, seconds: 3 },
+      { label: LABELS.buffFortify, seconds: 12 },
+      { label: LABELS.buffFreeze, seconds: 1 },
     ],
   });
-  assert.equal(stacked.fields["hud-countdown"], "无敌保护: 00:08 · 三连发: 00:54 · 冰冻敌军: 00:06");
-  assert.equal(stacked.danger, false);
+  assert.deepEqual(stacked.hud.buffs.map((buff) => [buff.kind, buff.ratio]), [
+    ["invincibility", 0.5],
+    ["eagle-ward", 1],
+    ["freeze-enemies", 0.25],
+  ]);
 
   const respawning = screenView({
     screen: SCREENS.playing,
-    countdown: { label: LABELS.respawning, seconds: 1.5 },
-    buffs: [{ label: LABELS.buffFreeze, seconds: 6.1 }],
+    countdown: { label: LABELS.respawning, seconds: 1 },
   });
-  assert.equal(respawning.fields["hud-countdown"], "重生中: 00:01");
-  assert.equal(respawning.danger, true);
+  assert.deepEqual(respawning.hud.buffs, [{ kind: "respawn", ratio: 0.5, count: 0 }]);
+  assert.equal(respawning.hud.livesDanger, true);
 });
 
-test("the HUD exposes ability counts with usability reasons for all controls", () => {
+test("the HUD model exposes ability charges, usability and key caps", () => {
   const view = screenView({
     screen: SCREENS.playing,
     abilities: {
       missileStrike: { ability: "missileStrike", count: 2, usable: false, reason: "busy" },
-      airSupport: { ability: "airSupport", count: 0, usable: false, reason: "empty" },
+      airSupport: { ability: "airSupport", count: 1, usable: true, reason: null },
     },
   });
-  assert.equal(view.fields["hud-abilities"], "导弹打击 [M] ×2（进行中） · 空中支援 [N] ×0");
-  assert.deepEqual(view.abilities.missileStrike, {
-    ability: "missileStrike",
-    count: 2,
-    usable: false,
-    reason: "busy",
-  });
-  const denied = screenView({
-    screen: SCREENS.playing,
-    abilities: {
-      missileStrike: { ability: "missileStrike", count: 1, usable: false, reason: "no-target" },
-      airSupport: { ability: "airSupport", count: 1, usable: false, reason: "no-player" },
-    },
-  });
-  assert.equal(denied.fields["hud-abilities"], "导弹打击 [M] ×1（无目标） · 空中支援 [N] ×1（阵亡）");
+  assert.deepEqual(
+    view.hud.abilities.map(({ ability, key, count, max, usable }) => ({ ability, key, count, max, usable })),
+    [
+      { ability: "missileStrike", key: "M", count: 2, max: 2, usable: false },
+      { ability: "airSupport", key: "N", count: 1, max: 2, usable: true },
+    ],
+  );
+});
+
+test("the HUD model carries health, chain and the boss pip", () => {
+  const calm = screenView({ screen: SCREENS.playing, level: 4, enemies: 8 });
+  assert.equal(calm.hud.health, 3);
+  assert.equal(calm.hud.maxHealth, 3);
+  assert.equal(calm.hud.chain, 0);
+  assert.equal(calm.hud.enemyTotal, 8);
+  assert.equal(calm.hud.bossPip, true);
+  const hot = screenView({ screen: SCREENS.playing, level: 4, enemies: 0, health: 1, chain: 3 });
+  assert.equal(hot.hud.health, 1);
+  assert.equal(hot.hud.chain, 3);
+  assert.equal(hot.hud.bossPip, false);
 });
 
 test("the HUD warning line follows the warning state and pickup banners announce charges", () => {
@@ -325,6 +332,7 @@ test("the action vocabulary covers every menu control", () => {
     "menu",
     "pause",
     "quit",
+    "restart",
     "resume",
     "retry",
     "select-level",
@@ -332,20 +340,15 @@ test("the action vocabulary covers every menu control", () => {
   ]);
 });
 
-test("the boss HUD exposes name, remaining/max HP, phase marks and the one-second phase cue", () => {
-  const calm = screenView({ screen: SCREENS.playing });
-  assert.equal(calm.boss, null);
-  assert.equal(calm.fields["hud-boss-name"], "");
-  assert.equal(calm.fields["hud-boss-hp"], "");
-  assert.equal(calm.fields["hud-boss-phase"], "");
-  assert.equal(calm.fields["hud-boss-cue"], "");
+test("the boss HUD model has one segment per phase and flags the phase cue", () => {
+  assert.equal(screenView({ screen: SCREENS.playing }).hud.boss, null);
 
   const crown = screenView({
     screen: SCREENS.playing,
     boss: {
       encounter: "crown",
       name: "Citadel Crown",
-      health: 8,
+      health: 6,
       maxHealth: 12,
       phase: 0,
       phaseCount: 3,
@@ -353,16 +356,13 @@ test("the boss HUD exposes name, remaining/max HP, phase marks and the one-secon
       phaseCue: { nextPhase: 1, remaining: 0.4, duration: 1.0 },
     },
   });
-  assert.equal(crown.fields["hud-boss-name"], "Citadel Crown");
-  assert.equal(crown.fields["hud-boss-hp"], "8/12");
-  assert.equal(crown.fields["hud-boss-phase"], "P1→P2");
-  assert.equal(crown.fields["hud-boss-cue"], "PHASE 2");
-  assert.equal(crown.boss.ratio, 8 / 12);
-  assert.deepEqual(crown.boss.marks, [
-    { threshold: 8, ratio: 8 / 12, phase: 2, crossed: true },
-    { threshold: 4, ratio: 4 / 12, phase: 3, crossed: false },
+  assert.equal(crown.hud.boss.name, "Citadel Crown");
+  assert.equal(crown.hud.boss.phaseCue, true);
+  assert.deepEqual(crown.hud.boss.segments, [
+    { size: 0.333, fill: 1 },
+    { size: 0.333, fill: 0.5 },
+    { size: 0.333, fill: 0 },
   ]);
-  assert.equal(Math.round(crown.boss.phaseCue.progress * 100), 60);
 
   const lost = screenView({
     screen: SCREENS.gameOver,
@@ -377,8 +377,7 @@ test("the boss HUD exposes name, remaining/max HP, phase marks and the one-secon
       phaseCue: null,
     },
   });
-  assert.equal(lost.boss, null);
-  assert.equal(lost.fields["hud-boss-name"], "");
+  assert.equal(lost.hud.boss, null);
 
   assert.throws(() => createScreenState({ boss: { encounter: "guard" } }), TypeError);
   assert.throws(

@@ -16,7 +16,7 @@ const REFERENCE = [
       { unit: "basic", intent: "raid" },
       { unit: "basic", intent: "raid" },
     ],
-    carriers: [[2, "invincibility"]],
+    carriers: [[2, "invincibility"], [4, "rapid-fire"]],
   },
   {
     level: 2,
@@ -32,49 +32,49 @@ const REFERENCE = [
       { unit: "fast", intent: "raid" },
       { unit: "basic", intent: "roam" },
     ],
-    carriers: [[2, "eagle-shield"], [5, "invincibility"]],
+    carriers: [[2, "rapid-fire"], [5, "invincibility"]],
   },
   {
     level: 3,
     maxActive: 3,
     spawnInterval: 3.5,
     roster: [{ unit: "basic", intent: "raid" }, ..."mortar basic fast basic mortar power fast basic".split(" ")],
-    carriers: [[1, "freeze-enemies"], [5, "missile-strike"]],
+    carriers: [[1, "freeze-enemies"], [5, "missile-strike"], [7, "extra-life"]],
   },
   {
     level: 4,
     maxActive: 3,
     spawnInterval: 3.5,
     roster: [{ unit: "basic", intent: "raid" }, ..."fast power basic mortar fast basic guard".split(" ")],
-    carriers: [[2, "eagle-shield"], [5, "extra-life"]],
+    carriers: [[2, "rapid-fire"], [5, "invincibility"]],
   },
   {
     level: 5,
     maxActive: 3,
     spawnInterval: 3,
     roster: [{ unit: "basic", intent: "raid" }, ..."rail fast basic power rail basic armor fast basic".split(" ")],
-    carriers: [[1, "heavy-shell"], [6, "missile-strike"]],
+    carriers: [[1, "heavy-shell"], [6, "missile-strike"], [8, "eagle-ward"]],
   },
   {
     level: 6,
     maxActive: 3,
     spawnInterval: 3,
     roster: [{ unit: "fast", intent: "raid" }, ..."mortar basic power rail basic fast mortar armor power fast basic".split(" ")],
-    carriers: [[2, "eagle-ward"], [7, "air-support"]],
+    carriers: [[2, "eagle-ward"], [7, "air-support"], [10, "extra-life"]],
   },
   {
     level: 7,
     maxActive: 3,
     spawnInterval: 3,
     roster: [{ unit: "basic", intent: "raid" }, ..."bulwark fast basic rail power bulwark fast basic marshal".split(" ")],
-    carriers: [[1, "heavy-shell"], [6, "freeze-enemies"]],
+    carriers: [[1, "heavy-shell"], [4, "eagle-ward"], [6, "freeze-enemies"]],
   },
   {
     level: 8,
     maxActive: 4,
     spawnInterval: 3,
     roster: [{ unit: "fast", intent: "raid" }, ..."fast basic mortar bulwark power basic fast rail armor mortar fast bulwark basic".split(" ")],
-    carriers: [[2, "air-support"], [7, "eagle-ward"], [10, "eagle-shield"]],
+    carriers: [[2, "air-support"], [7, "eagle-ward"], [10, "rapid-fire"]],
   },
   {
     level: 9,
@@ -151,6 +151,20 @@ for (const expected of REFERENCE) {
     );
   });
 }
+
+test("every stage carries a defensive and an offensive pickup, early, with extra lives on stages 3, 6 and 9", () => {
+  const defensive = new Set(["invincibility", "eagle-ward", "extra-life"]);
+  const offensive = new Set(["rapid-fire", "heavy-shell", "freeze-enemies", "missile-strike", "air-support"]);
+  const lives = [];
+  for (const encounter of ENCOUNTERS) {
+    const pickups = encounter.carriers.map((carrier) => carrier.pickup);
+    assert.ok(pickups.some((pickup) => defensive.has(pickup)), `stage ${encounter.level} has no defensive carrier`);
+    assert.ok(pickups.some((pickup) => offensive.has(pickup)), `stage ${encounter.level} has no offensive carrier`);
+    assert.ok(encounter.carriers[0].ordinal <= 3, `stage ${encounter.level} first carrier is late`);
+    if (pickups.includes("extra-life")) lives.push(encounter.level);
+  }
+  assert.deepEqual(lives, [3, 6, 9]);
+});
 
 test("every active cap admits two to four enemies", () => {
   for (const encounter of ENCOUNTERS) {
