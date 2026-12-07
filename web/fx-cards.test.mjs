@@ -151,7 +151,7 @@ test("uv2SphereGeometry carries the WKWebView-safe sphere layout and shares inst
   assert.notEqual(uv2SphereGeometry(1, 12, 8), sphere);
 });
 
-test("stage water renders on the shared uv2 implementation and the flat card stays distinct", () => {
+test("water tiles emit no per-cell meshes and the flat card stays distinct from shared uv2 boxes", () => {
   const restore = installCanvasStub();
   try {
     const app = { scene: new Scene() };
@@ -161,10 +161,8 @@ test("stage water renders on the shared uv2 implementation and the flat card sta
     const part = waterTile.parts[0];
     const shared = uv2BoxGeometry(part.width, part.height, part.depth);
     const waterEntries = [...built.cells.values()].filter((entry) => entry.tile.kind === "water");
-    assert.ok(waterEntries.length > 0);
-    for (const entry of waterEntries) {
-      assert.equal(entry.mesh.geometry, shared);
-    }
+    assert.equal(waterEntries.length, 0);
+    assert.equal(built.objects.some((obj) => obj.name.startsWith("water:")), false);
     assert.notEqual(flatCardGeometry(part.width, part.depth), shared);
     built.dispose();
   } finally {
