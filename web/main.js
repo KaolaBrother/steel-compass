@@ -1401,6 +1401,7 @@ async function main() {
     tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },
     sceneStats: { enumerable: true, get: () => sceneMeshStats(app.scene) },
+    biomeKit: { enumerable: true, get: () => activeKit?.biome ?? null },
     effects: { enumerable: true, get: effectCounts },
     frameNow: {
       enumerable: true,
