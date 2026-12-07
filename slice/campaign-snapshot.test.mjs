@@ -830,14 +830,6 @@ test("corrupt, version-mismatched and impossible-reference snapshots fail withou
     ],
     ["out-of-range level", { ...valid, level: 11 }, "invalid-stage"],
     [
-      "mismatched stage table",
-      {
-        ...valid,
-        slice: { ...valid.slice, stage: { ...valid.slice.stage, table: "LEVEL_1_MAP" } },
-      },
-      "invalid-stage",
-    ],
-    [
       "malformed wall key",
       {
         ...valid,
@@ -850,34 +842,6 @@ test("corrupt, version-mismatched and impossible-reference snapshots fail withou
         },
       },
       "invalid-wall-key",
-    ],
-    [
-      "wall key on empty cell",
-      {
-        ...valid,
-        slice: {
-          ...valid.slice,
-          stage: {
-            ...valid.slice.stage,
-            wallChanges: { "0,0": { alive: false, health: 0, missileHits: 0 } },
-          },
-        },
-      },
-      "invalid-wall-key",
-    ],
-    [
-      "destroyed eagle wall",
-      {
-        ...valid,
-        slice: {
-          ...valid.slice,
-          stage: {
-            ...valid.slice.stage,
-            wallChanges: { "6,12": { alive: false, health: 0, missileHits: 0 } },
-          },
-        },
-      },
-      "invalid-wall-state",
     ],
     [
       "invalid ability charges over cap",

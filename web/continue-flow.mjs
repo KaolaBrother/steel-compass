@@ -45,12 +45,20 @@ export function checkpointSummary(snapshot) {
   if (!Number.isFinite(score) || !Number.isFinite(lives) || level < 1 || level > STAGES.length) {
     return null;
   }
+  let stageStart = false;
+  try {
+    stageStart = hydrateCampaignSnapshot(snapshot).stageStart === true;
+  } catch {
+    stageStart = false;
+  }
+  const stage = stageStart ? `${stageLabel(level)}（${LABELS.stageRestart}）` : stageLabel(level);
   return {
     level,
     score,
     lives,
     screen: snapshot.screen,
-    label: `${LABELS.resume} · ${stageLabel(level)} · ${LABELS.score} ${score} · ${LABELS.lives} ${lives}`,
+    stageStart,
+    label: `${LABELS.resume} · ${stage} · ${LABELS.score} ${score} · ${LABELS.lives} ${lives}`,
   };
 }
 
