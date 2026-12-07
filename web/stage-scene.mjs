@@ -211,6 +211,15 @@ function getShell(app, plan, palette, kit = null) {
     for (const object of shell.objects) app.scene.remove(object);
     shell = null;
   }
+  if (!shell && kit?.buildShell) {
+    const objects = [];
+    for (const object of kit.buildShell({ plan, palette })) {
+      app.scene.add(object);
+      objects.push(object);
+    }
+    shell = { key, objects };
+    shells.set(app.scene, shell);
+  }
   if (!shell) {
     const objects = [];
     const skirt = new Mesh(
@@ -281,10 +290,9 @@ function getShell(app, plan, palette, kit = null) {
   return shell;
 }
 
-export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level), canopy = null) {
+export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level), canopy = null, kit = biomeKit(theme.biome)) {
   const plan = planStage(stage, grid);
   const { palette } = theme;
-  const kit = biomeKit(theme.biome);
   const shell = getShell(app, plan, palette, kit);
   const stageObjects = [];
   const objects = [...shell.objects];
@@ -379,7 +387,8 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
     }
   }
 
-  kit?.bind?.({ theme, plan, stage, add });
+  if (kit?.decorate) kit.decorate({ plan, theme, palette, add });
+  else kit?.bind?.({ theme, plan, stage, add });
 
   return {
     plan,
