@@ -10,6 +10,8 @@ export const PICKUP_FX_CAPS = Object.freeze({
   frost: 8,
 });
 
+export const PICKUP_FX_EVENT_TYPES = Object.freeze(["bonus-collected"]);
+
 const LEAVES_PER_BEACON = 2;
 const LEAVES_PER_BURST = 5;
 const LEAVES_PER_PROTECTION = 5;
