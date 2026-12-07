@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "screen": "playing",
+  "level": 3,
+  "maxEnemies": 9,
+  "stats": {
+    "score": 0,
+    "tanksDestroyed": 20,
+    "timeSeconds": 105
+  },
+  "bonusBanner": null,
+  "slice": {
+    "time": 4.533333333333327,
+    "outcome": null,
+    "score": 740,
+    "lives": 17,
+    "playerSpeed": 5,
+    "shotSpeed": 15,
+    "shotDamage": 1,
+    "fireRate": 0.5,
+    "fireCooldown": 9.71445146547012e-17,
+    "bounds": {
+      "x": -13.5,
+      "y": -13.5,
+      "w": 27,
+      "h": 27
+    },
+    "rng": {
+      "type": "mulberry32",
+      "state": 3016849640
+    },
+    "stage": {
+      "level": 3,
+      "table": "LEVEL_3_MAP",
+      "wallChanges": {
+        "1,1": {
+          "alive": true,
+          "health": 999,
+          "missileHits": 1
+        },
+        "4,5": {
+          "alive": false,
+          "health": 0,
+          "missileHits": 0
+        },
+        "5,5": {
+          "alive": false,
+          "health": 0,
+          "missileHits": 0
+        },
+        "6,5": {
+          "alive": true,
+          "health": 1,
+          "missileHits": 0
+        },
+        "4,11": {
+          "alive": true,
+          "health": 1,
+          "missileHits": 0
+        }
+      }
+    },
+    "player": {
+      "x": -7.3000000000000025,
+      "y": 10.600000000000007,
+      "direction": "right",
+      "health": 3,
+      "damage": 1,
+      "faction": "player",
+      "width": 1.8,
+      "depth": 1.8,
+      "active": true,
+      "invincible": 0,
+      "invincibleSource": null,
+      "rapidFire": false,
+      "savedFireCooldown": 0
+    },
+    "wave": {
+      "remaining": 7,
+      "active": 2,
+      "timer": 2.5333333333333368,
+      "maxActive": 3,
+      "interval": 3.5,
+      "clearRadius": 2,
+      "respawnDelay": 2,
+      "completeDelay": 2,
+      "spawns": [
+        {
+          "x": -12,
+          "y": -12,
+          "column": 0,
+          "row": 0
+        },
+        {
+          "x": -8,
+          "y": -12,
+          "column": 2,
+          "row": 0
+        },
+        {
+          "x": 0,
+          "y": -12,
+          "column": 6,
+          "row": 0
+        },
+        {
+          "x": 8,
+          "y": -12,
+          "column": 10,
+          "row": 0
+        },
+        {
+          "x": 12,
+          "y": -12,
+          "column": 12,
+          "row": 0
+        }
+      ],
+      "playerSpawn": {
+        "x": -4,
+        "y": 12
+      },
+      "respawnTimer": null,
+      "completeTimer": null,
+      "encounter": {
+        "level": 3,
+        "revision": 1
+      }
+    },
+    "abilityCharges": {
+      "missileStrike": 0,
+      "airSupport": 0
+    },
+    "heavyShell": 0,
+    "eagleWard": false,
+    "tanks": [],
+    "enemies": [
+      {
+        "id": "enemy-1",
+        "variant": "basic",
+        "x": 12,
+        "y": -4.5,
+        "direction": {
+          "x": 0,
+          "y": -1
+        },
+        "speed": 3,
+        "health": 1,
+        "maxHealth": 1,
+        "damage": 1,
+        "fireRate": 1,
+        "fireCooldown": -0.033333333333333125,
+        "thinkTime": 0.0333333333333321,
+        "directionChangeTime": 1.5666666666666689,
+        "frozen": true,
+        "frozenTimer": 3.966666666666667,
+        "target": "player",
+        "alive": true,
+        "active": true,
+        "faction": "enemy",
+        "fromWave": true,
+        "carrier": "freeze-enemies"
+      },
+      {
+        "id": "enemy-2",
+        "variant": "mortar",
+        "x": -12,
+        "y": -12,
+        "direction": {
+          "x": 0,
+          "y": -1
+        },
+        "speed": 2.5,
+        "health": 2,
+        "maxHealth": 2,
+        "damage": 1,
+        "fireRate": 1,
+        "fireCooldown": 0,
+        "thinkTime": 1.5,
+        "directionChangeTime": 0,
+        "frozen": true,
+        "frozenTimer": 3.966666666666667,
+        "target": "player",
+        "alive": true,
+        "active": true,
+        "faction": "enemy",
+        "fromWave": true,
+        "carrier": null,
+        "attack": {
+          "kind": "mortar",
+          "stage": "aim",
+          "remaining": 0.46666666666666556,
+          "duration": 1.4,
+          "aim": {
+            "column": 2,
+            "row": 12,
+            "x": -8,
+            "y": 12
+          },
+          "direction": null
+        }
+      }
+    ],
+    "shots": [],
+    "missiles": [],
+    "effects": [],
+    "bonuses": [],
+    "activeBonuses": [
+      {
+        "type": "freeze-enemies",
+        "timer": 3.966666666666667,
+        "targets": [
+          "enemy-1",
+          "enemy-2"
+        ]
+      }
+    ],
+    "pendingBursts": [],
+    "missileStrike": null,
+    "missileWarning": null,
+    "bomberPasses": [],
+    "counters": {
+      "shotsFired": 6,
+      "bricksRemoved": 3,
+      "wallsRemoved": 2,
+      "tanksDestroyed": 0,
+      "missilesLaunched": 0,
+      "missileHits": 0,
+      "missilesCleaned": 0,
+      "enemiesSpawned": 2,
+      "enemyShotsFired": 1,
+      "enemiesDestroyed": 0,
+      "bossesDestroyed": 0,
+      "bonusesSpawned": 0,
+      "bonusesCollected": 0,
+      "bonusesExpired": 0,
+      "missileStrikes": 0,
+      "airSupportCalled": 0
+    }
+  }
+}

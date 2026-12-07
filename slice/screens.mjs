@@ -35,6 +35,7 @@ export const LABELS = Object.freeze({
   menu: "返回主菜单",
   continue: "继续",
   retry: "重试",
+  stageRestart: "从本关开头",
   respawning: "重生中",
   buffInvincibility: "无敌保护",
   buffTripleFire: "三连发",

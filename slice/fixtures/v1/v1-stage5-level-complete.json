@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "screen": "level-complete",
+  "level": 5,
+  "maxEnemies": 10,
+  "stats": {
+    "score": 1050,
+    "tanksDestroyed": 10,
+    "timeSeconds": 105
+  },
+  "bonusBanner": null,
+  "slice": {
+    "time": 2.033333333333336,
+    "outcome": "level-complete",
+    "score": 1050,
+    "lives": 22,
+    "playerSpeed": 5,
+    "shotSpeed": 15,
+    "shotDamage": 1,
+    "fireRate": 0.5,
+    "fireCooldown": 0,
+    "bounds": {
+      "x": -13.5,
+      "y": -13.5,
+      "w": 27,
+      "h": 27
+    },
+    "rng": {
+      "type": "mulberry32",
+      "state": 3409790970
+    },
+    "stage": {
+      "level": 5,
+      "table": "LEVEL_5_MAP",
+      "wallChanges": {}
+    },
+    "player": {
+      "x": -4,
+      "y": 12,
+      "direction": "up",
+      "health": 3,
+      "damage": 1,
+      "faction": "player",
+      "width": 1.8,
+      "depth": 1.8,
+      "active": true,
+      "invincible": 0,
+      "invincibleSource": null,
+      "rapidFire": false,
+      "savedFireCooldown": 0
+    },
+    "wave": {
+      "remaining": 0,
+      "active": 0,
+      "timer": -2.033333333333336,
+      "maxActive": 3,
+      "interval": 3,
+      "clearRadius": 2,
+      "respawnDelay": 2,
+      "completeDelay": 2,
+      "spawns": [
+        {
+          "x": -12,
+          "y": -12,
+          "column": 0,
+          "row": 0
+        },
+        {
+          "x": -8,
+          "y": -12,
+          "column": 2,
+          "row": 0
+        },
+        {
+          "x": -4,
+          "y": -12,
+          "column": 4,
+          "row": 0
+        },
+        {
+          "x": 0,
+          "y": -12,
+          "column": 6,
+          "row": 0
+        },
+        {
+          "x": 4,
+          "y": -12,
+          "column": 8,
+          "row": 0
+        },
+        {
+          "x": 8,
+          "y": -12,
+          "column": 10,
+          "row": 0
+        },
+        {
+          "x": 12,
+          "y": -12,
+          "column": 12,
+          "row": 0
+        }
+      ],
+      "playerSpawn": {
+        "x": -4,
+        "y": 12
+      },
+      "respawnTimer": null,
+      "completeTimer": null,
+      "encounter": {
+        "level": 5,
+        "revision": 1
+      }
+    },
+    "abilityCharges": {
+      "missileStrike": 0,
+      "airSupport": 0
+    },
+    "heavyShell": 0,
+    "eagleWard": false,
+    "tanks": [],
+    "enemies": [],
+    "shots": [],
+    "missiles": [],
+    "effects": [],
+    "bonuses": [],
+    "activeBonuses": [],
+    "pendingBursts": [],
+    "missileStrike": null,
+    "missileWarning": null,
+    "bomberPasses": [],
+    "counters": {
+      "shotsFired": 0,
+      "bricksRemoved": 0,
+      "wallsRemoved": 0,
+      "tanksDestroyed": 0,
+      "missilesLaunched": 0,
+      "missileHits": 0,
+      "missilesCleaned": 0,
+      "enemiesSpawned": 1,
+      "enemyShotsFired": 0,
+      "enemiesDestroyed": 1,
+      "bossesDestroyed": 0,
+      "bonusesSpawned": 0,
+      "bonusesCollected": 0,
+      "bonusesExpired": 0,
+      "missileStrikes": 0,
+      "airSupportCalled": 0
+    }
+  }
+}
