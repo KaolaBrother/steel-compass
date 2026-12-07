@@ -205,7 +205,7 @@ function sharedMeshes(namePrefix, instances, geometry, materialOf, shadows = {})
 }
 
 function getShell(app, plan, palette, kit = null) {
-  const key = `${kit?.biome ?? "base"}:${paletteKey(palette)}`;
+  const key = `${kit?.cacheKey?.(plan, palette) ?? kit?.biome ?? "base"}:${paletteKey(palette)}`;
   let shell = shells.get(app.scene);
   if (shell && shell.key !== key) {
     for (const object of shell.objects) app.scene.remove(object);
@@ -287,6 +287,7 @@ function getShell(app, plan, palette, kit = null) {
   for (const object of shell.objects) {
     if (!object.visible) object.visible = true;
   }
+  kit?.restore?.();
   return shell;
 }
 

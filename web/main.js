@@ -42,11 +42,13 @@ import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createFeel } from "./feel.mjs";
 import { applyDestructionCamera, createDestructionFx } from "./destruction-fx.mjs";
+import { createDuelFx } from "./duel-fx.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
 import { createStageFlow } from "./stage-flow.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
+import { createBattleScars } from "./battle-scars.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -398,7 +400,7 @@ async function main() {
 
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
-  const biomeKits = createBiomeKits();
+  const biomeKits = createBiomeKits({ lightPool });
   window.__vrpaiBiomes = biomeKits;
   let theme = null;
   let lighting = null;
@@ -460,6 +462,14 @@ async function main() {
     onWreck: (x, z, kind) => note("wreck", { x, z, kind }),
   });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
+  const duelFx = createDuelFx(app.scene, {
+    groundTop: GROUND_TOP,
+    enemies: enemyMeshes,
+    eagleHq,
+    lightPool,
+    host: document.querySelector(".panel-hud"),
+  });
+  const battleScars = createBattleScars(app.scene, { groundTop: GROUND_TOP });
   const liveMissiles = new Set();
   const liveEnemies = new Set();
   const liveExplosions = new Set();
@@ -546,6 +556,7 @@ async function main() {
     telegraphFx.dispose();
     pickupFx.clear();
     combatFx.clear();
+    battleScars.clear();
     destructionFx.bind();
   }
 
@@ -707,6 +718,7 @@ async function main() {
     screens.hud.bind();
     stageFlow.bind(boundSlice);
     campaignMap.bind();
+    duelFx.bind(boundSlice);
     if (boundSlice === null) {
       stage = null;
       tileWater.clear();
@@ -730,6 +742,7 @@ async function main() {
       }
       stageScene.updateWalls(boundSlice.stage.walls);
     }
+    battleScars.bind(stageScene, boundSlice, nextTheme);
     if (!player) {
       player = makePlayer();
       app.scene.add(player.root);
@@ -1331,6 +1344,7 @@ async function main() {
         dirty = true;
       }
       if (slice.stage && stageScene.updateWalls(slice.stage.walls)) dirty = true;
+      if (battleScars.update(dt, events, slice)) dirty = true;
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }
@@ -1341,8 +1355,9 @@ async function main() {
       dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
-    if (dt > 0 && activeKit?.update?.(dt)) dirty = true;
+    if (dt > 0 && activeKit?.update?.(dt, boundSlice?.time ?? 0)) dirty = true;
     if (eagleHq.update(boundSlice, dt)) dirty = true;
+    if (duelFx.update(dt, boundSlice, frameEvents)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
       lighting = applyStageTheme(engine, theme, quality.preset);
@@ -1409,6 +1424,7 @@ async function main() {
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
     tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },
+    battleScars: { enumerable: true, get: () => battleScars.snapshot() },
     sceneStats: { enumerable: true, get: () => sceneMeshStats(app.scene) },
     biomeKit: { enumerable: true, get: () => activeKit?.biome ?? null },
     effects: { enumerable: true, get: effectCounts },

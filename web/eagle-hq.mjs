@@ -581,6 +581,8 @@ export function createEagleHq(scene) {
   let eaglePos = null;
   let padSpawn = null;
   let charge = 0;
+  let alertLeft = 0;
+  let heldGate = null;
   let gates = [];
 
   function setVisible(mesh, visible) {
@@ -683,6 +685,8 @@ export function createEagleHq(scene) {
     wardShown = false;
     breakAge = -1;
     charge = 0;
+    alertLeft = 0;
+    heldGate = null;
     locked = false;
     time = 0;
     for (const mesh of [...standingMeshes, pad]) setVisible(mesh, false);
@@ -722,14 +726,43 @@ export function createEagleHq(scene) {
   }
 
   function syncBars() {
-    const scale = charge > 0 ? charge : 0.001;
+    const pulse = alertLeft > 0 ? 0.6 + 0.4 * Math.sin(time * 9) : 0;
+    let brightest = charge;
     for (const gate of gates) {
       const side = gate.north ? 1 : -1;
-      gate.bar.scale.set(scale, 1, 1);
+      const glow = Math.max(charge, pulse, gate === heldGate ? 1 : 0);
+      brightest = Math.max(brightest, glow);
+      gate.bar.scale.set(Math.max(glow, 0.001), 1, 1);
       gate.bar.position.set(gate.x - 0.775 * side, groundTop + 2.35, gate.z + 0.26 * side);
     }
-    barMaterial.emissiveIntensity = 0.3 + charge * 3.4;
-    barMaterial.opacity = 0.35 + charge * 0.65;
+    barMaterial.emissiveIntensity = 0.3 + brightest * 3.4;
+    barMaterial.opacity = 0.35 + brightest * 0.65;
+  }
+
+  function duelAlert(seconds) {
+    const span = Number(seconds);
+    if (!Number.isFinite(span) || span <= 0 || gates.length === 0) return false;
+    alertLeft = Math.max(alertLeft, span);
+    syncBars();
+    return true;
+  }
+
+  function duelGateHold(x) {
+    let best = null;
+    for (const gate of gates) {
+      const distance = Math.abs(gate.x - x);
+      if (distance < 1.5 && (best === null || distance < best.distance)) best = { gate, distance };
+    }
+    heldGate = best?.gate ?? null;
+    syncBars();
+    return heldGate !== null;
+  }
+
+  function duelGateRelease() {
+    if (heldGate === null) return false;
+    heldGate = null;
+    syncBars();
+    return true;
   }
 
   function findEagleWall(slice) {
@@ -811,6 +844,11 @@ export function createEagleHq(scene) {
       syncBars();
       changed = true;
     }
+    if (dt > 0 && alertLeft > 0) {
+      alertLeft = Math.max(0, alertLeft - dt);
+      syncBars();
+      changed = true;
+    }
     return changed;
   }
 
@@ -840,6 +878,8 @@ export function createEagleHq(scene) {
       ward: wardShown,
       charge,
       breakAge,
+      alert: alertLeft > 0,
+      gateHeld: heldGate !== null,
       gates: gates.length,
       allocatedGates: EAGLE_HQ.maxGates,
       meshes: {
@@ -869,7 +909,9 @@ export function createEagleHq(scene) {
     stage = null;
     eaglePos = null;
     padSpawn = null;
+    alertLeft = 0;
+    heldGate = null;
   }
 
-  return { bind, update, setState, follow, snapshot, dispose };
+  return { bind, update, setState, follow, duelAlert, duelGateHold, duelGateRelease, snapshot, dispose };
 }

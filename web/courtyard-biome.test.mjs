@@ -53,7 +53,7 @@ test("courtyard kit resolves through the biome registry", () => {
   assert.equal(typeof kit.skirtMaterial, "function");
   assert.equal(typeof kit.perimeterMaterial, "function");
   assert.equal(typeof kit.bind, "function");
-  assert.equal(biomeKit("citadel"), null);
+  assert.equal(biomeKit("unknown"), null);
 });
 
 test("courtyard stages bind trim and surround within the mesh budget", () => {

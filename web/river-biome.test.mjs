@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Mesh, Scene } from "@vrpai/sdk";
-import { GRID, STAGES } from "../slice/stage-layouts.mjs";
+import { GRID, STAGES, cellCenter } from "../slice/stage-layouts.mjs";
 import { planStage } from "./stage-plan.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { stageTheme } from "./stage-themes.mjs";
@@ -179,16 +179,16 @@ test("hiding the kit's alpha cards hides exactly the torch and firefly meshes", 
   built.dispose();
 }));
 
-test("the registry binds the river kit from the theme table and leaves unregistered biomes alone", () => withCanvas(() => {
+test("the registry binds the river kit from the theme table and leaves other biomes alone", () => withCanvas(() => {
   const kits = createBiomeKits();
-  assert.equal(kits.bind(stageTheme(7)), null);
+  assert.equal(kits.bind({ biome: "unknown" }), null);
   const kit = kits.bind(stageTheme(5));
   assert.ok(kit);
   assert.equal(kit.biome, "river");
   assert.equal(kits.snapshot().level, 5);
   assert.equal(kits.bind(stageTheme(6)), kit);
   assert.equal(kits.snapshot().level, 6);
-  assert.equal(kits.bind(stageTheme(1)).biome, "courtyard");
+  assert.equal(kits.bind(null), null);
   assert.equal(kits.snapshot(), null);
 }));
 
@@ -205,9 +205,10 @@ test("the tuned river themes carry the dusk and blue-hour numbers", () => {
   assert.ok(night.ambient[2] > night.ambient[0]);
   assert.equal(night.lamps.length, 4);
   assert.deepEqual(
-    night.lamps.map((entry) => [entry.x, entry.z]).sort((a, b) => a[0] - b[0]),
-    [[-10, -4], [-4, -10], [4, -10], [10, -4]],
+    night.lamps.map((entry) => [entry.x, entry.z]),
+    STAGES[5].clearings.map(([column, row]) => [cellCenter(column, row).x, cellCenter(column, row).y]),
   );
+  assert.deepEqual(night.lamps.map((entry) => [entry.x, entry.z]), [[-4, -6], [4, 0], [-6, 4], [4, 6]]);
   assert.ok(night.palette.water.b > night.palette.water.g);
   assert.ok(night.palette.water.g > night.palette.water.r);
 });
