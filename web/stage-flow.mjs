@@ -146,6 +146,7 @@ export function createStageFlow({
   emit,
   setSaturation,
   themeSaturation,
+  panelHeld = () => false,
   target = globalThis.window,
   gamepads = connectedPads,
   coarse = globalThis.matchMedia?.("(pointer: coarse)").matches === true,
@@ -261,7 +262,7 @@ export function createStageFlow({
   }
 
   function syncSaturation() {
-    const gray = campaign.state.screen === SCREENS.gameOver;
+    const gray = campaign.state.screen === SCREENS.gameOver && !panelHeld();
     if (gray === grayed) return;
     grayed = gray;
     setSaturation(gray ? GAME_OVER_SATURATION : themeSaturation());

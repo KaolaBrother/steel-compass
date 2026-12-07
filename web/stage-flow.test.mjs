@@ -112,6 +112,7 @@ function harness(campaign, options = {}) {
     },
     setSaturation: (value) => saturation.push(value),
     themeSaturation: () => stageTheme(campaign.level).grade.saturation,
+    panelHeld: options.panelHeld,
     target,
     gamepads: () => [pad],
     coarse: false,
@@ -344,6 +345,18 @@ test("game over drains the colour and every way out restores the theme's saturat
   campaign.action({ type: ACTIONS.resume });
   h.flow.update(DT);
   assert.deepEqual(h.saturation, []);
+});
+
+test("the colour waits for the panel while the Eagle sequence holds it", () => {
+  const campaign = stageCampaign();
+  let held = true;
+  const h = harness(campaign, { panelHeld: () => held });
+  loseStage(campaign);
+  h.flow.update(DT);
+  assert.deepEqual(h.saturation, []);
+  held = false;
+  h.flow.update(DT);
+  assert.deepEqual(h.saturation, [0.3]);
 });
 
 test("pause and results offer a restart from the stage-start score and a way to the map", () => {

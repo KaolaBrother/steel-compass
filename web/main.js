@@ -410,6 +410,7 @@ async function main() {
     emit: handleScreenAction,
     setSaturation: (value) => engine.set_saturation(value),
     themeSaturation: () => theme.grade.saturation,
+    panelHeld: () => destructionFx.holdsGameOver(),
   });
   window.__vrpaiStageFlow = stageFlow;
   const cameraFeedback = createCameraFeedback();
