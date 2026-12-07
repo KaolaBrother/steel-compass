@@ -611,13 +611,13 @@ test("the boss HUD tracks phase change cue, freeze hold, restore rebind and leth
   });
   campaign.sync();
   assert.equal(campaign.state.boss.name, "Bridge Guard");
-  assert.equal(campaign.state.boss.health, 6);
-  assert.equal(campaign.state.boss.maxHealth, 6);
+  assert.equal(campaign.state.boss.health, 64);
+  assert.equal(campaign.state.boss.maxHealth, 64);
   assert.equal(campaign.state.boss.phase, 0);
-  assert.deepEqual(campaign.state.boss.thresholds, [3]);
+  assert.deepEqual(campaign.state.boss.thresholds, [32]);
   assert.equal(campaign.state.boss.phaseCue, null);
 
-  boss.health = 3;
+  boss.health = 32;
   boss.attack = null;
   run(campaign, DT);
   assert.ok(campaign.state.boss.phaseCue !== null);
@@ -635,7 +635,7 @@ test("the boss HUD tracks phase change cue, freeze hold, restore rebind and leth
   const restored = createCampaign({ enemySeed: 1 });
   restored.restore(snapshot);
   assert.equal(restored.state.boss.name, "Bridge Guard");
-  assert.equal(restored.state.boss.health, 3);
+  assert.equal(restored.state.boss.health, 32);
   assert.equal(restored.state.boss.phaseCue.nextPhase, 1);
   assert.equal(restored.state.boss.phaseCue.remaining, cueAtFreeze);
 
@@ -646,8 +646,10 @@ test("the boss HUD tracks phase change cue, freeze hold, restore rebind and leth
   assert.equal(campaign.state.boss.phaseCue, null);
   assert.equal(screenView(campaign.state).fields["hud-boss-phase"], "P2/2");
 
-  boss.takeDamage(boss.health);
+  boss.takeDamage(boss.health * 2);
   run(campaign, DT);
+  assert.equal(campaign.state.boss.health, 0);
+  run(campaign, 1.7);
   assert.equal(campaign.state.boss, null);
   assert.equal(screenView(campaign.state).fields["hud-boss-name"], "");
 });

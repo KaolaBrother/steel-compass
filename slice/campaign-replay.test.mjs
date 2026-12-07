@@ -379,15 +379,15 @@ test("a ward absorption round-trips the consumed ward and the surviving eagle", 
 
 test("boss duel phase boundaries round-trip on both sides for every authored boss", () => {
   const specs = [
-    { level: 4, encounter: "guard", thresholds: [3] },
-    { level: 7, encounter: "marshal", thresholds: [5] },
-    { level: 10, encounter: "crown", thresholds: [8, 4] },
+    { level: 4, encounter: "guard", thresholds: [32] },
+    { level: 7, encounter: "marshal", thresholds: [40] },
+    { level: 10, encounter: "crown", thresholds: [60, 30] },
   ];
   for (const { level, encounter, thresholds } of specs) {
     const seed = 0xb0550000 + level;
     const campaign = authoredCampaign(level, seed);
     campaign.slice.wave.remaining = 1;
-    driveUntil(campaign, (c) => c.slice.enemies.some((enemy) => enemy.variant === "boss"), 90);
+    driveUntil(campaign, (c) => c.slice.enemies.some((enemy) => enemy.duel && !enemy.duel.entrance), Math.round(10 / DT));
     const boss = campaign.slice.enemies.find((enemy) => enemy.variant === "boss");
     assert.ok(boss, `stage ${level} boss never entered`);
     assert.equal(boss.encounter, encounter);
@@ -399,6 +399,7 @@ test("boss duel phase boundaries round-trip on both sides for every authored bos
       boss.duel.pendingPhase = null;
       driveUntil(campaign, () => boss.attack === null, Math.round(8 / DT));
       assert.equal(boss.duel.phase, index, `${encounter} skipped phase ${index}`);
+      campaign.sync();
 
       const beforeWire = jsonRoundTrip(campaign.capture());
       const wireBoss = beforeWire.slice.enemies.find((enemy) => enemy.id === boss.id);
@@ -406,7 +407,7 @@ test("boss duel phase boundaries round-trip on both sides for every authored bos
       assert.equal(wireBoss.duel.phase, index);
       compareBranches(campaign, restoreCampaignSnapshot(beforeWire, { enemySeed: seed }), 120);
 
-      boss.takeDamage(boss.health - (threshold - 1));
+      boss.health = threshold - 1;
       driveUntil(campaign, () => boss.attack?.kind === "phase-cue", Math.round(6 / DT));
       assert.equal(boss.attack?.kind, "phase-cue", `${encounter} never cued phase ${phase}`);
       const cueWire = jsonRoundTrip(campaign.capture());
@@ -590,10 +591,10 @@ test("stage ten matches continuous events across carrier, spent Ward and Crown p
 
   for (const enemy of [...live.slice.enemies]) enemy.takeDamage(enemy.health);
   live.slice.wave.remaining = 1;
-  driveUntil(live, (c) => c.slice.enemies.some((enemy) => enemy.encounter === "crown"), Math.round(10 / DT));
+  driveUntil(live, (c) => c.slice.enemies.some((enemy) => enemy.encounter === "crown" && !enemy.duel.entrance), Math.round(15 / DT));
   const crown = live.slice.enemies.find((enemy) => enemy.encounter === "crown");
   assert.ok(crown, "stage 10 Crown never entered");
-  crown.takeDamage(crown.health - 8);
+  crown.health = 60;
   driveUntil(live, () => crown.attack?.kind === "phase-cue", Math.round(8 / DT));
   assert.equal(crown.attack?.kind, "phase-cue");
 
@@ -604,8 +605,8 @@ test("stage ten matches continuous events across carrier, spent Ward and Crown p
   let restoredCompletes = 0;
   const liveCrown = live.slice.enemies.find((enemy) => enemy.encounter === "crown");
   const restoredCrown = bossRestored.slice.enemies.find((enemy) => enemy.encounter === "crown");
-  if (liveCrown?.alive) liveCrown.takeDamage(liveCrown.health);
-  if (restoredCrown?.alive) restoredCrown.takeDamage(restoredCrown.health);
+  if (liveCrown?.alive) liveCrown.health = 0;
+  if (restoredCrown?.alive) restoredCrown.health = 0;
   for (let i = 0; i < Math.round(5 / DT); i += 1) {
     liveCompletes += live.step({}, DT).filter((event) => event.type === "level-complete").length;
     restoredCompletes += bossRestored.step({}, DT).filter((event) => event.type === "level-complete").length;

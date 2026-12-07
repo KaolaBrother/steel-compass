@@ -247,12 +247,13 @@ function markersOf(cells, element) {
   return Object.freeze(markers);
 }
 
-function buildStage({ level, table, cells }) {
+function buildStage({ level, table, cells, bossGate }) {
   const eagles = markersOf(cells, "eagle");
   return Object.freeze({
     level,
     table,
     cells,
+    ...(bossGate ? { bossGate: Object.freeze({ ...bossGate }) } : {}),
     base: eagles.length === 1 ? eagles[0] : null,
     spawns: Object.freeze({
       player: markersOf(cells, "player_spawn"),

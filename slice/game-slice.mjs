@@ -95,6 +95,11 @@ export const BOSS_AI = Object.freeze({
 
 export const BOSS_DUEL = Object.freeze({
   phaseCue: 1.0,
+  incoming: 3.0,
+  entranceCells: 2,
+  finale: 1.5,
+  weakMultiplier: 2,
+  weakDelay: 0.5,
 });
 
 export const DUEL_ATTACKS = Object.freeze({
@@ -110,29 +115,32 @@ export const DUEL_ATTACKS = Object.freeze({
 
 export const BOSS_DUELS = Object.freeze({
   guard: Object.freeze({
-    health: 6,
-    thresholds: Object.freeze([3]),
+    health: 64,
+    thresholds: Object.freeze([32]),
     phases: Object.freeze([
       Object.freeze(["guard-shot"]),
       Object.freeze(["guard-double"]),
     ]),
+    escorts: Object.freeze([Object.freeze([]), Object.freeze([])]),
   }),
   marshal: Object.freeze({
-    health: 9,
-    thresholds: Object.freeze([5]),
+    health: 72,
+    thresholds: Object.freeze([40]),
     phases: Object.freeze([
       Object.freeze(["marshal-shot", "reposition"]),
       Object.freeze(["marshal-shot", "reposition", "missile", "reposition"]),
     ]),
+    escorts: Object.freeze([Object.freeze([]), Object.freeze(["basic"])]),
   }),
   crown: Object.freeze({
-    health: 12,
-    thresholds: Object.freeze([8, 4]),
+    health: 90,
+    thresholds: Object.freeze([60, 30]),
     phases: Object.freeze([
       Object.freeze(["rail"]),
       Object.freeze(["rail", "mortar"]),
       Object.freeze(["rail", "mortar", "missile"]),
     ]),
+    escorts: Object.freeze([Object.freeze([]), Object.freeze(["basic"]), Object.freeze(["basic"])]),
   }),
 });
 
@@ -398,7 +406,12 @@ export function buildStageState(stage) {
       });
     }
   }
-  return { level: stage.level ?? null, table: stage.table ?? null, walls };
+  return {
+    level: stage.level ?? null,
+    table: stage.table ?? null,
+    walls,
+    ...(stage.bossGate ? { bossGate: { column: stage.bossGate.column, row: stage.bossGate.row } } : {}),
+  };
 }
 
 export function createMissileTarget(options = {}) {
@@ -479,6 +492,7 @@ export function launchHomingMissile(slice, options = {}) {
 export function attachEnemyTakeDamage(enemy) {
   enemy.takeDamage = (amount) => {
     if (!enemy.alive) return enemy.health;
+    if (enemy.duel) return damageDuelBoss(enemy, amount);
     enemy.health -= amount;
     if (enemy.health <= 0) {
       enemy.alive = false;
@@ -694,6 +708,7 @@ export function stepSlice(slice, action = {}, dt) {
   if (slice.outcome === null) stepBonusEffects(slice, dt, events, at);
   if (slice.outcome === null) stepMissileStrike(slice, dt, events, at);
   if (slice.outcome === null) stepAirSupport(slice, dt, events, at);
+  if (slice.outcome === null) settleDuels(slice, events, at);
   slice.time += dt;
   return events;
 }
@@ -988,6 +1003,7 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
   let appliedDamage = shot.damage;
   let health;
   let destroyed = false;
+  let weak = false;
   if (isPlayer) {
     const result = applyPlayerDamage(slice, shot.damage, events, at);
     blocked = result.blocked;
@@ -1017,6 +1033,8 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
         return;
       }
     }
+    const duelHit = duelHitFacts(tank);
+    const before = tank.health;
     if (typeof tank.takeDamage === "function") {
       tank.takeDamage(damage);
     } else {
@@ -1024,8 +1042,10 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
       if (tank.health <= 0) tank.active = false;
     }
     health = tank.health;
-    appliedDamage = damage;
-    destroyed = tank.health <= 0 || tank.active === false;
+    appliedDamage = duelHit === null ? damage : before - tank.health;
+    blocked = duelHit?.shielded === true;
+    weak = duelHit?.weak === true;
+    destroyed = duelHit === null && (tank.health <= 0 || tank.active === false);
   }
   events.push({
     type: "tank-hit",
@@ -1038,6 +1058,7 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
     health,
     blocked,
     destroyed,
+    ...(weak ? { weak: true } : {}),
     ...shotAttribution(shot),
   });
   if (!destroyed) return;
@@ -1217,6 +1238,10 @@ function stepEnemies(slice, dt, events, at) {
   reapEnemies(slice, events, at);
   for (const enemy of slice.enemies) {
     if (!enemy.alive) continue;
+    if (enemy.duel?.finale !== undefined) {
+      stepDuelFinale(enemy, dt);
+      continue;
+    }
     if (enemy.frozen) {
       enemy.frozenTimer -= dt;
       if (enemy.frozenTimer <= 0) enemy.frozen = false;
@@ -1619,7 +1644,7 @@ function bomberTargets(slice, events, at, onPlayerDestroyed) {
       get alive() { return enemy.alive; },
       get health() { return enemy.health; },
       set health(value) { enemy.health = value; },
-      invincible: false,
+      get invincible() { return duelShielded(enemy); },
       takeDamage: (damage) => enemy.takeDamage(damage),
     });
   }
@@ -1955,12 +1980,260 @@ function bossMissileSlotFree(slice) {
   return !specialSlotBusy(slice, null);
 }
 
-function duelPhaseFor(spec, health) {
+function duelPhaseFor(enemy) {
   let phase = 0;
-  for (const threshold of spec.thresholds) {
-    if (health <= threshold) phase += 1;
+  for (const threshold of BOSS_DUELS[enemy.duel.encounter].thresholds) {
+    if (enemy.health <= threshold) phase += 1;
   }
   return phase;
+}
+
+function duelShielded(enemy) {
+  const duel = enemy.duel;
+  if (!duel) return false;
+  return duel.entrance !== undefined || duel.finale !== undefined || enemy.attack?.stage === "cue";
+}
+
+function duelHitFacts(tank) {
+  if (!tank.duel) return null;
+  const shielded = duelShielded(tank);
+  return { shielded, weak: !shielded && tank.attack?.stage === "recover" };
+}
+
+function damageDuelBoss(enemy, amount) {
+  if (duelShielded(enemy)) return enemy.health;
+  const attack = enemy.attack;
+  const weak = attack?.stage === "recover";
+  enemy.health = Math.max(0, enemy.health - amount * (weak ? BOSS_DUEL.weakMultiplier : 1));
+  if (weak && attack.delayed !== true) {
+    attack.remaining += BOSS_DUEL.weakDelay;
+    attack.duration += BOSS_DUEL.weakDelay;
+    attack.delayed = true;
+  }
+  return enemy.health;
+}
+
+function openWeakWindow(enemy, events, at) {
+  events.push({
+    type: "duel-weak-window-opened",
+    at: at(),
+    enemy: enemy.id,
+    x: enemy.x,
+    y: enemy.y,
+    duration: enemy.attack.remaining,
+  });
+}
+
+function closeWeakWindow(enemy, events, at, cause) {
+  if (enemy.attack?.stage !== "recover") return;
+  events.push({ type: "duel-weak-window-closed", at: at(), enemy: enemy.id, x: enemy.x, y: enemy.y, cause });
+}
+
+function clearEnemyShells(slice) {
+  const shells = slice.shots.filter((shot) => shot.faction === "enemy");
+  for (const shot of shells) removeShot(slice, shot);
+  return shells.length;
+}
+
+function interruptDuelCommitment(slice, enemy, events, at, cause) {
+  closeWeakWindow(enemy, events, at, cause);
+  if (enemy.attack?.stage === "aim") cancelSpecialAttack(slice, enemy, events, at, cause);
+  if (slice.missileWarning?.enemy === enemy) cancelBossMissileWarning(slice, events, at, cause);
+  enemy.attack = null;
+}
+
+function startDuelPhaseBreak(slice, enemy, phase, events, at) {
+  interruptDuelCommitment(slice, enemy, events, at, "phase-break");
+  const shellsCleared = clearEnemyShells(slice);
+  enemy.duel.pendingPhase = phase;
+  enemy.attack = {
+    kind: "phase-cue",
+    stage: "cue",
+    remaining: BOSS_DUEL.phaseCue,
+    duration: BOSS_DUEL.phaseCue,
+    aim: null,
+    direction: null,
+    phase,
+  };
+  events.push({
+    type: "duel-phase-broken",
+    at: at(),
+    enemy: enemy.id,
+    encounter: enemy.duel.encounter,
+    phase,
+    x: enemy.x,
+    y: enemy.y,
+    duration: BOSS_DUEL.phaseCue,
+    shellsCleared,
+  });
+  events.push({
+    type: "duel-commitment-started",
+    at: at(),
+    enemy: enemy.id,
+    kind: "phase-cue",
+    x: enemy.x,
+    y: enemy.y,
+    phase,
+    duration: BOSS_DUEL.phaseCue,
+  });
+}
+
+function startDuelFinale(slice, enemy, events, at) {
+  interruptDuelCommitment(slice, enemy, events, at, "finale");
+  const shellsCleared = clearEnemyShells(slice);
+  delete enemy.duel.escorts;
+  enemy.duel.finale = BOSS_DUEL.finale;
+  events.push({
+    type: "duel-finale-started",
+    at: at(),
+    enemy: enemy.id,
+    encounter: enemy.duel.encounter,
+    x: enemy.x,
+    y: enemy.y,
+    duration: BOSS_DUEL.finale,
+    shellsCleared,
+  });
+  for (const escort of slice.enemies.filter((entry) => entry.escort === true)) {
+    escort.alive = false;
+    escort.active = false;
+    slice.enemies.splice(slice.enemies.indexOf(escort), 1);
+    events.push({
+      type: "duel-escort-removed",
+      at: at(),
+      enemy: escort.id,
+      variant: escort.variant,
+      x: escort.x,
+      y: escort.y,
+    });
+  }
+}
+
+function stepDuelFinale(enemy, dt) {
+  enemy.duel.finale = Math.max(0, enemy.duel.finale - dt);
+  if (enemy.duel.finale > 0) return;
+  enemy.alive = false;
+  enemy.active = false;
+}
+
+function settleDuels(slice, events, at) {
+  for (const enemy of [...slice.enemies]) {
+    if (!enemy.alive || !enemy.duel || enemy.duel.finale !== undefined) continue;
+    if (enemy.health <= 0) {
+      startDuelFinale(slice, enemy, events, at);
+      continue;
+    }
+    const phase = duelPhaseFor(enemy);
+    if (phase > enemy.duel.phase && enemy.attack?.stage !== "cue") {
+      startDuelPhaseBreak(slice, enemy, phase, events, at);
+      continue;
+    }
+    admitDuelEscort(slice, enemy, events, at);
+  }
+}
+
+function bossGatePoint(slice) {
+  const cell = slice.stage?.bossGate;
+  if (cell) return { ...cellCenter(cell.column, cell.row), column: cell.column, row: cell.row };
+  const spawns = slice.wave?.spawns ?? [];
+  if (spawns.length === 0) {
+    const column = Math.floor(GRID.columns / 2);
+    return { ...cellCenter(column, 0), column, row: 0 };
+  }
+  return [...spawns].sort((a, b) => a.y - b.y || Math.abs(a.x) - Math.abs(b.x))[0];
+}
+
+function gateClear(slice, point) {
+  const reach = TANK_HALF_EXTENT * 2;
+  return wavePointClear(slice, point, slice.wave?.clearRadius ?? WAVE.clearRadius)
+    && tankBlockers(slice, null).every((tank) => Math.abs(tank.x - point.x) >= reach || Math.abs(tank.y - point.y) >= reach);
+}
+
+function admitDuelEscort(slice, boss, events, at) {
+  const queue = boss.duel.escorts;
+  if (queue === undefined) return;
+  const point = bossGatePoint(slice);
+  if (!gateClear(slice, point)) return;
+  const escort = spawnEnemy(slice, { variant: queue[0], x: point.x, y: point.y, direction: "down" });
+  escort.escort = true;
+  queue.shift();
+  if (queue.length === 0) delete boss.duel.escorts;
+  events.push({
+    type: "enemy-spawned",
+    at: at(),
+    enemy: escort.id,
+    variant: escort.variant,
+    x: point.x,
+    y: point.y,
+    column: point.column,
+    row: point.row,
+    carrier: null,
+    escort: true,
+    boss: boss.id,
+    ...(slice.wave ? waveRecord(slice) : {}),
+  });
+}
+
+function duelEntrancePath(slice, point) {
+  const depth = BOSS_DUEL.entranceCells;
+  if (!slice.stage) return [{ x: point.x, y: point.y + depth * GRID.cellSize }];
+  const column = point.column ?? Math.round((point.x - GRID.origin.x) / GRID.cellSize);
+  const row = point.row ?? Math.round((point.y - GRID.origin.y) / GRID.cellSize);
+  const open = (c, r) => {
+    if (c < 0 || c >= GRID.columns || r < 0 || r >= GRID.rows) return false;
+    const wall = slice.stage.walls.get(`${c},${r}`);
+    return !wall || !wall.alive || wall.passable;
+  };
+  const seen = new Set([`${column},${row}`]);
+  const frontier = [{ column, row, path: [] }];
+  while (frontier.length > 0) {
+    const cell = frontier.shift();
+    if (cell.row >= row + depth) return cell.path;
+    for (const [dc, dr] of [[0, 1], [-1, 0], [1, 0]]) {
+      const c = cell.column + dc;
+      const r = cell.row + dr;
+      const key = `${c},${r}`;
+      if (seen.has(key) || !open(c, r)) continue;
+      seen.add(key);
+      frontier.push({ column: c, row: r, path: [...cell.path, cellCenter(c, r)] });
+    }
+  }
+  return [];
+}
+
+function finishDuelEntrance(enemy, events, at) {
+  delete enemy.duel.entrance;
+  events.push({ type: "duel-entrance-completed", at: at(), enemy: enemy.id, x: enemy.x, y: enemy.y });
+}
+
+function stepDuelEntrance(slice, enemy, dt, events, at) {
+  const path = enemy.duel.entrance;
+  let budget = enemy.speed * dt;
+  while (path.length > 0 && budget > 0) {
+    const target = path[0];
+    const dx = target.x - enemy.x;
+    const dy = target.y - enemy.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= CORRIDOR_ASSIST.epsilon) {
+      path.shift();
+      continue;
+    }
+    enemy.direction = { x: dx / distance, y: dy / distance };
+    const travel = Math.min(budget, distance);
+    const nx = travel === distance ? target.x : enemy.x + enemy.direction.x * travel;
+    const ny = travel === distance ? target.y : enemy.y + enemy.direction.y * travel;
+    const contact = sweepTank(slice, enemy, enemy.x, enemy.y, nx, ny);
+    if (contact !== null && contact < 1) {
+      enemy.x += (nx - enemy.x) * contact;
+      enemy.y += (ny - enemy.y) * contact;
+      finishDuelEntrance(enemy, events, at);
+      return;
+    }
+    enemy.x = nx;
+    enemy.y = ny;
+    budget -= travel;
+    if (travel === distance) path.shift();
+  }
+  if (path.length === 0) finishDuelEntrance(enemy, events, at);
 }
 
 function duelLaneDirection(enemy, player) {
@@ -1981,32 +2254,17 @@ function stepDuelEnemy(slice, enemy, dt, events, at) {
   if (enemy.missileCooldown > 0) enemy.missileCooldown -= dt;
   const duel = enemy.duel;
   const spec = BOSS_DUELS[duel.encounter];
-  const phase = duelPhaseFor(spec, enemy.health);
-  if (phase > duel.phase) duel.pendingPhase = phase;
-  if (enemy.attack !== null) {
-    stepDuelAttack(slice, enemy, dt, events, at);
+  if (duel.entrance !== undefined) {
+    stepDuelEntrance(slice, enemy, dt, events, at);
     return;
   }
-  if (duel.pendingPhase !== null) {
-    enemy.attack = {
-      kind: "phase-cue",
-      stage: "cue",
-      remaining: BOSS_DUEL.phaseCue,
-      duration: BOSS_DUEL.phaseCue,
-      aim: null,
-      direction: null,
-      phase: duel.pendingPhase,
-    };
-    events.push({
-      type: "duel-commitment-started",
-      at: at(),
-      enemy: enemy.id,
-      kind: "phase-cue",
-      x: enemy.x,
-      y: enemy.y,
-      phase: duel.pendingPhase,
-      duration: BOSS_DUEL.phaseCue,
-    });
+  const brokenPhase = duelPhaseFor(enemy);
+  if (enemy.health > 0 && brokenPhase > duel.phase && enemy.attack?.stage !== "cue") {
+    startDuelPhaseBreak(slice, enemy, brokenPhase, events, at);
+    return;
+  }
+  if (enemy.attack !== null) {
+    stepDuelAttack(slice, enemy, dt, events, at);
     return;
   }
   if (slice.player.active === false) return;
@@ -2087,6 +2345,7 @@ function startDuelRecover(slice, enemy, events, at) {
     y: enemy.y,
     duration: DUEL_ATTACKS.recover.recover,
   });
+  openWeakWindow(enemy, events, at);
 }
 
 function startDuelWindup(slice, enemy, kind, events, at) {
@@ -2136,6 +2395,7 @@ function stepDuelAttack(slice, enemy, dt, events, at) {
       attack.stage = "recover";
       attack.remaining = DUEL_ATTACKS[attack.kind].recover;
       attack.duration = attack.remaining;
+      openWeakWindow(enemy, events, at);
     }
     return;
   }
@@ -2152,6 +2412,7 @@ function stepDuelAttack(slice, enemy, dt, events, at) {
       attack.stage = "recover";
       attack.remaining = DUEL_ATTACKS[attack.kind].recover;
       attack.duration = attack.remaining;
+      openWeakWindow(enemy, events, at);
     }
     return;
   }
@@ -2163,6 +2424,7 @@ function stepDuelAttack(slice, enemy, dt, events, at) {
       attack.stage = "recover";
       attack.remaining = DUEL_ATTACKS.missile.recover;
       attack.duration = attack.remaining;
+      openWeakWindow(enemy, events, at);
       return;
     }
     enemy.attack = null;
@@ -2178,15 +2440,20 @@ function stepDuelAttack(slice, enemy, dt, events, at) {
     attack.remaining -= dt;
     if (attack.remaining <= 0) {
       enemy.attack = null;
+      const from = enemy.duel.phase;
       enemy.duel.phase = enemy.duel.pendingPhase;
       enemy.duel.pendingPhase = null;
       enemy.duel.cycle = 0;
       events.push({ type: "boss-phase-changed", at: at(), enemy: enemy.id, phase: enemy.duel.phase });
+      const escorts = BOSS_DUELS[enemy.duel.encounter].escorts.slice(from + 1, enemy.duel.phase + 1).flat();
+      if (escorts.length > 0) enemy.duel.escorts = [...(enemy.duel.escorts ?? []), ...escorts];
     }
     return;
   }
   attack.remaining -= dt;
-  if (attack.remaining <= 0) enemy.attack = null;
+  if (attack.remaining > 0) return;
+  closeWeakWindow(enemy, events, at, "expired");
+  enemy.attack = null;
 }
 
 function startBossMissileWarning(slice, enemy, events, at) {
@@ -2268,10 +2535,59 @@ function launchBossMissile(slice, enemy, events, at) {
   });
 }
 
+function nextWaveBoss(wave) {
+  if (wave.encounter === null || wave.encounter === undefined || wave.remaining <= 0) return null;
+  const unit = wave.encounter.roster[wave.encounter.roster.length - wave.remaining];
+  return BOSSES[unit]?.alone ? unit : null;
+}
+
+function stepBossArrival(slice, unit, dt, events, at) {
+  const wave = slice.wave;
+  const point = bossGatePoint(slice);
+  if (wave.bossIncoming === undefined) {
+    if (slice.enemies.some((enemy) => enemy.alive)) return;
+    wave.bossIncoming = BOSS_DUEL.incoming;
+    events.push({
+      type: "boss-incoming",
+      at: at(),
+      encounter: unit,
+      x: point.x,
+      y: point.y,
+      column: point.column,
+      row: point.row,
+      duration: BOSS_DUEL.incoming,
+    });
+    return;
+  }
+  wave.bossIncoming = Math.max(0, wave.bossIncoming - dt);
+  if (wave.bossIncoming > 0 || !gateClear(slice, point)) return;
+  delete wave.bossIncoming;
+  const enemy = spawnEnemy(slice, { variant: "boss", encounter: unit, x: point.x, y: point.y, direction: "down" });
+  enemy.fromWave = true;
+  enemy.duel.entrance = duelEntrancePath(slice, point);
+  wave.remaining -= 1;
+  wave.active += 1;
+  events.push({
+    type: "enemy-spawned",
+    at: at(),
+    enemy: enemy.id,
+    variant: enemy.variant,
+    x: point.x,
+    y: point.y,
+    column: point.column,
+    row: point.row,
+    carrier: null,
+    ...waveRecord(slice),
+  });
+}
+
 function stepWave(slice, dt, events, at) {
   const wave = slice.wave;
   wave.timer -= dt;
-  if (wave.timer <= 0 && wave.remaining > 0 && wave.active < wave.maxActive) {
+  const boss = nextWaveBoss(wave);
+  if (boss !== null) {
+    stepBossArrival(slice, boss, dt, events, at);
+  } else if (wave.timer <= 0 && wave.remaining > 0 && wave.active < wave.maxActive) {
     attemptWaveSpawn(slice, events, at);
     wave.timer = wave.interval;
   }
@@ -2335,9 +2651,7 @@ function attemptWaveSpawn(slice, events, at) {
     const index = encounter.roster.length - wave.remaining;
     if (index < 0 || index >= encounter.roster.length) return;
     const unit = encounter.roster[index];
-    const boss = BOSSES[unit] ?? null;
-    if (boss !== null && boss.alone && slice.enemies.some((enemy) => enemy.alive)) return;
-    spec = boss !== null ? { variant: "boss", encounter: unit } : { variant: unit };
+    spec = BOSSES[unit] ? { variant: "boss", encounter: unit } : { variant: unit };
     carrier = encounter.carriers.find((entry) => entry.ordinal === index + 1) ?? null;
   } else {
     spec = { variant: enemyRoll(slice) < WAVE.bossChance ? "boss" : waveVariant(enemyRoll(slice)) };
@@ -2609,7 +2923,13 @@ function stepHomingMissiles(slice, dt, events, at) {
         targetHealth = result.health;
         playerDestroyed = result.destroyed;
       } else {
+        const duelHit = duelHitFacts(missile.target);
+        const before = missile.target.health;
         targetHealth = damageTarget(missile.target, missile.damage);
+        if (duelHit !== null) {
+          appliedDamage = before - targetHealth;
+          blocked = duelHit.shielded;
+        }
       }
       slice.counters.missileHits += 1;
       finishMissile(slice, missile, "target");
