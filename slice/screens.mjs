@@ -40,16 +40,17 @@ export const LABELS = Object.freeze({
   stageRestart: "从本关开头",
   respawning: "重生中",
   buffInvincibility: "无敌保护",
-  buffTripleFire: "三连发",
+  buffRapidFire: "连发",
   buffFreeze: "冰冻敌军",
   buffHeavyShell: "重型炮弹",
   buffEagleWard: "基地护盾",
+  buffFortify: "基地加固",
   bonusInvincibility: "无敌保护！持续6秒",
-  bonusTripleFire: "三连发激活！持续8秒",
+  bonusRapidFire: "连发激活！持续8秒",
   bonusFreeze: "敌军冰冻！持续4秒",
   bonusExtraLife: "获得额外生命！",
   bonusHeavyShell: "重型炮弹已装填 ×3！",
-  bonusEagleWard: "基地护盾已激活！",
+  bonusFortify: "基地加固！钢墙持续12秒",
   abilityMissileStrike: "导弹打击",
   abilityAirSupport: "空中支援",
   abilityFull: "已满",
@@ -111,11 +112,11 @@ export const BONUS_BANNER_DURATION = 3.0;
 
 export const BONUS_HUD_MESSAGES = Object.freeze({
   invincibility: LABELS.bonusInvincibility,
-  "eagle-shield": LABELS.bonusTripleFire,
+  "rapid-fire": LABELS.bonusRapidFire,
   "freeze-enemies": LABELS.bonusFreeze,
   "extra-life": LABELS.bonusExtraLife,
   "heavy-shell": LABELS.bonusHeavyShell,
-  "eagle-ward": LABELS.bonusEagleWard,
+  "eagle-ward": LABELS.bonusFortify,
 });
 
 export const ABILITY_NAMES = Object.freeze({

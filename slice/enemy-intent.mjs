@@ -133,7 +133,7 @@ export function createEnemyIntent() {
         if (next < dist[ni]) dist[ni] = next;
       }
     }
-    return { dist, goal, blockedIndex, builtWallsRemoved: slice.counters?.wallsRemoved ?? 0, builtAt: slice.time };
+    return { dist, goal, blockedIndex, builtWallsRemoved: slice.counters?.wallsRemoved ?? 0, builtWallRevision: slice.stage.wallRevision ?? 0, builtAt: slice.time };
   }
 
   function fieldFor(slice, kind, refreshInterval) {
@@ -152,6 +152,7 @@ export function createEnemyIntent() {
         || cached.goal.row !== goal.row
         || cached.blockedIndex !== blockedIndex
         || cached.builtWallsRemoved !== (slice.counters?.wallsRemoved ?? 0)
+        || cached.builtWallRevision !== (slice.stage.wallRevision ?? 0)
       ) {
         state.fields.set("eagle", buildField(slice, goal, "eagle", blockedIndex));
       }
@@ -165,6 +166,7 @@ export function createEnemyIntent() {
     if (
       cached === undefined
       || cached.builtWallsRemoved !== wallsRemoved
+      || cached.builtWallRevision !== (slice.stage.wallRevision ?? 0)
       || slice.time - cached.builtAt >= refreshInterval
     ) {
       state.fields.set("player", buildField(slice, goal, "player"));

@@ -405,7 +405,8 @@ independent entries. Each step ticks the registry and an expired entry emits
   existing invincibility rule and the flag decays on its own clock, so expiry
   only removes the bookkeeping entry. Re-collecting refreshes the timer to a
   full 6 s. The model blink is rendering and is not ported.
-- `eagle-shield` is the 8 s triple fire: it saves the current `fireCooldown`
+- `rapid-fire` is the 8 s triple fire (a save that still says `eagle-shield`
+  is read as `rapid-fire`): it saves the current `fireCooldown`
   on the player and arms `player.rapidFire`. Each `action.fire` press then
   fires the normal shot plus two burst rounds scheduled on
   `slice.pendingBursts` at +0.1 s and +0.2 s, fired from the player's live
@@ -433,8 +434,14 @@ independent entries. Each step ticks the registry and an expired entry emits
   `stacked: true` and cannot raise a second pip. When an `eagle` wall would
   take a lethal hit the ward absorbs it — the wall keeps its health, the
   flag is consumed and `eagle-ward-absorbed` is emitted; the next lethal
-  impact resolves normally. It never repairs walls or revives a fallen
-  eagle.
+  impact resolves normally. It never revives a fallen eagle.
+  The same pickup fortifies the base (`slice/fortify.mjs`): the brick cells
+  next to the eagle, standing or destroyed, become steel for
+  `BONUS_EFFECT.fortifyDuration` (12 s) and then return as brick at full
+  health. Each change emits `wall-kind-changed` with `cells`, `kind` and
+  `until`. A cell with a tank on it changes only after the tank leaves. A
+  repeat collection refills the 12 s, and a save keeps the remaining time in
+  `slice.fortify`.
 
 Respawn and stage change follow the trace: a respawned or continued player is
 a fresh tank (`rapidFire` cleared, `invincible` back to the 1 s spawn
