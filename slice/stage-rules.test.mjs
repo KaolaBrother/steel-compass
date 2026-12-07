@@ -5,22 +5,20 @@ import { GRID, STAGES } from "./stage-layouts.mjs";
 import {
   BREACH_BANDS,
   breachCost,
+  canopy,
   digDistance,
   evaluateStages,
   fortressCells,
   fortressPattern,
+  longestOpenRun,
   mirrorRatio,
   rulesBroken,
   stageFailures,
 } from "./stage-rules.mjs";
 
 const ALLOWED_FAILURES = new Map([
-  [5, ["asymmetry", "fair-start", "one-player-spawn"]],
-  [6, ["asymmetry", "fair-start", "one-player-spawn"]],
   [7, ["asymmetry", "breach-cost", "identity", "one-player-spawn"]],
   [8, ["asymmetry", "breach-cost", "fair-start", "one-player-spawn"]],
-  [9, ["asymmetry", "breach-cost", "fair-start", "one-player-spawn"]],
-  [10, ["asymmetry", "breach-cost", "identity", "one-player-spawn"]],
 ]);
 
 const CELLS = {
@@ -252,8 +250,8 @@ test("failures name the stage, the rule and the cell", () => {
   }
 });
 
-test("the allow-list names exactly stages five to ten", () => {
-  assert.deepEqual([...ALLOWED_FAILURES.keys()].sort((a, b) => a - b), [5, 6, 7, 8, 9, 10]);
+test("the allow-list names exactly stages seven and eight", () => {
+  assert.deepEqual([...ALLOWED_FAILURES.keys()].sort((a, b) => a - b), [7, 8]);
 });
 
 test("every stage satisfies the design rules or is allow-listed with the rule each one breaks", () => {
@@ -280,4 +278,70 @@ test("every stage satisfies the design rules or is allow-listed with the rule ea
 
 test("breach bands rise with the stage", () => {
   assert.deepEqual(BREACH_BANDS.map((band) => [band.min, band.max]), [[1, 1], [1, 2], [2, 3]]);
+});
+
+test("the longest open run counts the cells of a sight line between two lane cells", () => {
+  const stage = makeStage({
+    level: 5,
+    rows: [
+      "X............",
+      ".............",
+      ".W...........",
+      ".............",
+      ".B...........",
+      ...openRows(7),
+      "....P.E......",
+    ],
+  });
+  assert.equal(longestOpenRun(stage, [[1, 0], [1, 3]]), 4);
+  assert.equal(longestOpenRun(stage, [[1, 0], [1, 6]]), 0);
+  assert.equal(longestOpenRun(stage, [[0, 1], [12, 1], [1, 6]]), 13);
+});
+
+test("stage 5 breaks both main lanes into open runs of at most six cells", () => {
+  const stage = STAGES[4];
+  assert.equal(stage.lanes.length, 2);
+  for (const lane of stage.lanes) {
+    assert.ok(lane.length >= 8, `a main lane of ${lane.length} cells`);
+    for (const [column, row] of lane) {
+      const element = stage.cells[row][column];
+      assert.ok(element === "empty" || element === "trees", `lane cell (${column},${row}) is ${element}`);
+    }
+  }
+  assert.ok(longestOpenRun(stage, stage.lanes.flat()) <= 6);
+});
+
+test("canopy counts tree cells and their edge-connected groves", () => {
+  const stage = makeStage({
+    level: 6,
+    rows: [
+      "XTT..........",
+      ".T...........",
+      "..T..........",
+      ...openRows(9),
+      "....P.E......",
+    ],
+  });
+  const measure = canopy(stage);
+  assert.equal(measure.cells, 4);
+  assert.equal(measure.groves, 2);
+  assert.equal(measure.share, 4 / (GRID.columns * GRID.rows));
+});
+
+test("stage 6 grows its canopy into a few groves around four declared clearings", () => {
+  const stage = STAGES[5];
+  const measure = canopy(stage);
+  assert.ok(measure.share >= 0.3 && measure.share <= 0.4, `canopy share ${measure.share}`);
+  assert.ok(measure.groves <= 5, `${measure.groves} groves`);
+  assert.equal(stage.clearings.length, 4);
+  for (const [column, row] of stage.clearings) {
+    assert.equal(stage.cells[row][column], "empty", `clearing (${column},${row})`);
+    const canopySides = [[0, -1], [0, 1], [-1, 0], [1, 0]]
+      .filter(([dc, dr]) => stage.cells[row + dr]?.[column + dc] === "trees").length;
+    assert.ok(canopySides >= 2, `clearing (${column},${row}) borders ${canopySides} canopy cells`);
+  }
+  const fortress = new Set(fortressCells(stage).map(({ column, row }) => `${column},${row}`));
+  const touching = stage.cells.some((cells, row) => cells.some((element, column) => element === "trees"
+    && [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dc, dr]) => fortress.has(`${column + dc},${row + dr}`))));
+  assert.ok(touching, "a grove touches the fortress");
 });

@@ -1,3 +1,4 @@
+import { STAGES, cellCenter } from "../slice/stage-layouts.mjs";
 import { CITADEL_PALETTE, CITADEL_STAGE_THEMES } from "./biomes/citadel.mjs";
 
 export const BIOMES = Object.freeze(["courtyard", "desert", "river", "citadel", "siege"]);
@@ -62,6 +63,13 @@ const NEUTRAL_GRADE = { exposure: 1, contrast: 1, saturation: 1, temperature: 0,
 const NO_FOG = { density: 0, color: [0, 0, 0] };
 
 const lamp = (x, y, z, color, intensity, range) => ({ x, y, z, color, intensity, range });
+
+function clearingLamps(level) {
+  return STAGES.find((stage) => stage.level === level).clearings.map(([column, row]) => {
+    const centre = cellCenter(column, row);
+    return lamp(centre.x, 2.2, centre.y, [1, 0.68, 0.32], 46, 9.5);
+  });
+}
 
 function theme(level, biome, entry) {
   return {
@@ -147,12 +155,7 @@ const LEVELS = [
     bloom: { intensity: 0.55, threshold: 0.85, radius: 0.65 },
     grade: { exposure: 1.25, contrast: 1.02, temperature: -0.14, tint: -0.06 },
     vignette: { strength: 0.38, radius: 0.7 },
-    lamps: [
-      lamp(-4, 2.2, -10, [1, 0.68, 0.32], 46, 9.5),
-      lamp(4, 2.2, -10, [1, 0.68, 0.32], 46, 9.5),
-      lamp(-10, 2.2, -4, [1, 0.68, 0.32], 46, 9.5),
-      lamp(10, 2.2, -4, [1, 0.68, 0.32], 46, 9.5),
-    ],
+    lamps: clearingLamps(6),
   }),
   theme(7, "citadel", CITADEL_STAGE_THEMES[7]),
   theme(8, "citadel", CITADEL_STAGE_THEMES[8]),

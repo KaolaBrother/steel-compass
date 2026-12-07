@@ -1250,3 +1250,25 @@ test("mid-combat resume preserves hostile boss windup, cooldown and remaining gu
 
   compareBranches(campaign, guidanceRestored, 120, (step) => ({ direction: step < 30 ? "right" : null }));
 });
+
+test("a resumed fight keeps hunters steering to the player cell they were already heading for", () => {
+  const campaign = createCampaign({ enemySeed: 0x105 });
+  campaign.action({ type: ACTIONS.selectLevel, level: 9 });
+  campaign.slice.player.invincible = 1e9;
+  campaign.slice.player.invincibleSource = "spawn";
+  const playerColumn = () => Math.round((campaign.slice.player.x + 12) / 2);
+  for (let i = 0; i < 600 && !campaign.slice.huntGoal; i += 1) campaign.step({}, DT);
+  for (let i = 0; i < 90 && campaign.slice.huntGoal.column === playerColumn(); i += 1) {
+    campaign.step({ direction: "right" }, DT);
+  }
+  assert.notEqual(campaign.slice.huntGoal.column, playerColumn(), "the hunt target never went stale");
+
+  const wire = jsonRoundTrip(campaign.capture());
+  assert.equal(wire.slice.huntGoal.column, campaign.slice.huntGoal.column);
+  const restored = restoreCampaignSnapshot(wire, { enemySeed: 0x105 });
+  compareBranches(campaign, restored, VERIFY_STEPS, () => ({}));
+
+  const corrupt = jsonRoundTrip(wire);
+  corrupt.slice.huntGoal.column = 13;
+  assert.throws(() => restoreCampaignSnapshot(corrupt, { enemySeed: 0x105 }), SnapshotError);
+});

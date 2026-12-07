@@ -8,6 +8,13 @@ function entry(spec) {
   return { unit, intent };
 }
 
+function intents(spec) {
+  return spec.split(" ").map((entry) => {
+    const [unit, intent] = entry.split(":");
+    return intent === undefined ? unit : { unit, intent };
+  });
+}
+
 const REFERENCE = [
   {
     level: 1,
@@ -57,14 +64,38 @@ const REFERENCE = [
     level: 5,
     maxActive: 3,
     spawnInterval: 3,
-    roster: [{ unit: "basic", intent: "raid" }, ..."rail fast basic power rail basic armor fast basic".split(" ")],
-    carriers: [[1, "heavy-shell"], [6, "missile-strike"], [8, "eagle-ward"]],
+    roster: [
+      { unit: "rail", intent: "raid" },
+      { unit: "basic", intent: "roam" },
+      { unit: "basic", intent: "raid" },
+      { unit: "fast", intent: "raid" },
+      { unit: "power", intent: "raid" },
+      { unit: "basic", intent: "hunt" },
+      { unit: "rail", intent: "hunt" },
+      { unit: "armor", intent: "raid" },
+      { unit: "fast", intent: "hunt" },
+      { unit: "basic", intent: "raid" },
+    ],
+    carriers: [[1, "heavy-shell"], [5, "eagle-ward"], [8, "missile-strike"]],
   },
   {
     level: 6,
     maxActive: 3,
     spawnInterval: 3,
-    roster: [{ unit: "fast", intent: "raid" }, ..."mortar basic power rail basic fast mortar armor power fast basic".split(" ")],
+    roster: [
+      { unit: "basic", intent: "raid" },
+      { unit: "basic", intent: "roam" },
+      { unit: "mortar", intent: "hunt" },
+      { unit: "fast", intent: "raid" },
+      { unit: "power", intent: "raid" },
+      { unit: "basic", intent: "roam" },
+      { unit: "rail", intent: "hunt" },
+      { unit: "fast", intent: "raid" },
+      { unit: "mortar", intent: "hunt" },
+      { unit: "armor", intent: "raid" },
+      { unit: "power", intent: "raid" },
+      { unit: "fast", intent: "raid" },
+    ],
     carriers: [[2, "eagle-ward"], [7, "air-support"], [10, "extra-life"]],
   },
   {
@@ -84,22 +115,22 @@ const REFERENCE = [
   {
     level: 9,
     maxActive: 4,
-    spawnInterval: 2.8,
-    roster: [{ unit: "basic", intent: "raid" }, ..."rail fast power bulwark mortar fast armor rail basic bulwark power fast mortar armor basic".split(" ")],
+    spawnInterval: 3.2,
+    roster: intents("rail:hunt basic:raid fast:hunt power:raid bulwark:roam mortar:hunt basic:raid armor:raid rail:hunt fast:raid bulwark:raid power:roam fast:hunt mortar:hunt armor:raid basic:raid"),
     carriers: [[2, "heavy-shell"], [7, "extra-life"], [12, "missile-strike"]],
   },
   {
     level: 10,
     maxActive: 4,
-    spawnInterval: 2.8,
-    roster: [{ unit: "basic", intent: "raid" }, ..."mortar fast rail power bulwark armor fast mortar bulwark power rail crown".split(" ")],
-    carriers: [[2, "eagle-ward"], [6, "air-support"], [9, "invincibility"]],
+    spawnInterval: 3.2,
+    roster: intents("basic:raid basic:raid mortar:hunt power:raid rail:hunt bulwark:raid armor:raid fast:hunt mortar:hunt bulwark:raid power:raid rail:hunt crown"),
+    carriers: [[2, "eagle-ward"], [7, "air-support"], [12, "invincibility"]],
   },
 ];
 
 const EXPECTED_TOTALS = [6, 8, 9, 8, 10, 12, 10, 14, 16, 13];
 
-const EXPECTED_REVISIONS = [2, 2, 2, 2, 1, 1, 1, 1, 1, 1];
+const EXPECTED_REVISIONS = [2, 2, 2, 2, 2, 2, 1, 1, 2, 2];
 
 const EXPECTED_INTRODUCTIONS = Object.freeze({
   basic: 1,

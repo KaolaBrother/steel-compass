@@ -42,6 +42,14 @@ const mimeTypes = new Map([
 
 const port = Number(process.env.PORT ?? process.argv[2] ?? 8443);
 
+let gameRevision = "";
+try {
+  gameRevision = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+  }).trim();
+} catch {}
+
 const server = createServer(
   { key: readFileSync(keyPath), cert: readFileSync(certPath) },
   async (req, res) => {
@@ -50,6 +58,14 @@ const server = createServer(
       pathname = decodeURIComponent(new URL(req.url ?? "/", "https://localhost").pathname);
     } catch {
       res.writeHead(400).end();
+      return;
+    }
+    if (pathname === "/game-revision.txt") {
+      res.writeHead(200, {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      res.end(`${gameRevision}\n`);
       return;
     }
     if (pathname.endsWith("/")) pathname += "index.html";
