@@ -198,6 +198,7 @@ test("marshal and crown phases bring escorts through the gate and the finale rem
     assert.equal(entered.length, BOSS_DUELS[encounter].escorts.flat().length, encounter);
     for (const escort of entered) {
       assert.equal(escort.boss, boss.id);
+      assert.equal(slice.enemies.find((enemy) => enemy.id === escort.enemy).intent, "raid");
       assert.deepEqual([escort.column, escort.row], [6, 0]);
     }
     fireShot(slice, { x: 12, y: 0, direction: "up", faction: "enemy" });
@@ -238,7 +239,7 @@ test("saves taken while incoming, entering, weak, breaking and in the finale res
   };
   const breaking = (slice) => bossOf(slice)?.attack?.stage === "cue" && bossOf(slice).attack.remaining < 0.6;
   breaking.provoke = (boss) => {
-    if (boss.duel.entrance === undefined && boss.duel.phase === 0) boss.health = Math.min(boss.health, 40);
+    if (boss.duel.entrance === undefined && boss.duel.phase === 0) boss.health = Math.min(boss.health, 33);
   };
   const moments = {
     breaking,
@@ -262,7 +263,7 @@ test("a queued escort survives a save", () => {
   const live = savedCampaign((slice) => bossOf(slice) !== undefined && bossOf(slice).duel.entrance === undefined);
   const boss = bossOf(live.slice);
   boss.duel.phase = 1;
-  boss.health = 40;
+  boss.health = 33;
   boss.duel.escorts = ["basic"];
   live.sync();
   const restored = restoreCampaignSnapshot(wire(live.capture()), { enemySeed: 21 });

@@ -1,0 +1,26 @@
+{
+  "schema": "kpm.workflow-chain-receipt/1.0",
+  "issue": 82,
+  "branch": "workflow/issue-82",
+  "candidate": "2fd2fa4f5949b18064a6ed46b3fc0371fe7b1d01",
+  "started_at": "2026-12-07T14:57:40.576Z",
+  "completed_at": "2026-12-07T14:57:50.150Z",
+  "passed": true,
+  "warnings": [],
+  "worktree": {
+    "head": "2fd2fa4f5949b18064a6ed46b3fc0371fe7b1d01",
+    "dirty": []
+  },
+  "chains": [
+    {
+      "name": "slice-tests",
+      "command": "node --test slice/*.test.mjs",
+      "exit_code": 0,
+      "signal": null,
+      "timed_out": false,
+      "duration_ms": 9569,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    }
+  ]
+}

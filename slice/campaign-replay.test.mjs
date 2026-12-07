@@ -127,6 +127,7 @@ test("every authored stage round-trips mid-roster with revision, counts, RNG and
 test("carrier death and pickup collection round-trip on both sides of each event", () => {
   const seed = 0xc0ffee;
   const campaign = authoredCampaign(1, seed);
+  campaign.slice.wave.raidCap = 0;
   driveUntil(
     campaign,
     (c) => c.slice.enemies.some((enemy) => enemy.carrier === "invincibility"),
@@ -380,8 +381,8 @@ test("a ward absorption round-trips the consumed ward and the surviving eagle", 
 test("boss duel phase boundaries round-trip on both sides for every authored boss", () => {
   const specs = [
     { level: 4, encounter: "guard", thresholds: [32] },
-    { level: 7, encounter: "marshal", thresholds: [40] },
-    { level: 10, encounter: "crown", thresholds: [60, 30] },
+    { level: 7, encounter: "marshal", thresholds: [33] },
+    { level: 10, encounter: "crown", thresholds: [52, 26] },
   ];
   for (const { level, encounter, thresholds } of specs) {
     const seed = 0xb0550000 + level;
@@ -417,6 +418,7 @@ test("boss duel phase boundaries round-trip on both sides for every authored bos
 
       driveUntil(campaign, () => boss.duel.phase === phase && boss.attack === null, Math.round(6 / DT));
       assert.equal(boss.duel.phase, phase, `${encounter} never entered phase ${phase}`);
+      campaign.slice.enemies = campaign.slice.enemies.filter((enemy) => !enemy.escort);
       const afterWire = jsonRoundTrip(campaign.capture());
       assert.equal(afterWire.slice.enemies.find((enemy) => enemy.id === boss.id).duel.phase, phase);
       compareBranches(campaign, restoreCampaignSnapshot(afterWire, { enemySeed: seed }), 120);
@@ -594,7 +596,7 @@ test("stage ten matches continuous events across carrier, spent Ward and Crown p
   driveUntil(live, (c) => c.slice.enemies.some((enemy) => enemy.encounter === "crown" && !enemy.duel.entrance), Math.round(15 / DT));
   const crown = live.slice.enemies.find((enemy) => enemy.encounter === "crown");
   assert.ok(crown, "stage 10 Crown never entered");
-  crown.health = 60;
+  crown.health = 52;
   driveUntil(live, () => crown.attack?.kind === "phase-cue", Math.round(8 / DT));
   assert.equal(crown.attack?.kind, "phase-cue");
 

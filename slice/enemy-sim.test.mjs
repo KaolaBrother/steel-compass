@@ -58,7 +58,7 @@ test("an enemy drives at its variant speed along the forced direction", () => {
       const props = ENEMY_VARIANTS[variant];
       const start = cell(2, 0);
       const slice = enemySlice(
-        { variant, x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
+        { variant, intent: "roam", x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
         { player: { x: -8, y: 0 }, rng: rngQueue([]) },
       );
       const [enemy] = slice.enemies;
@@ -77,7 +77,7 @@ test("an aimed think and a random direction pick both land on the first frame", 
   for (const dt of FRAMES) {
     const start = cell(2, 0);
     const slice = enemySlice(
-      { variant: "basic", x: start.x, y: start.y, direction: "right" },
+      { variant: "basic", intent: "roam", x: start.x, y: start.y, direction: "right" },
       { player: { x: 0, y: -12 }, rng: rngQueue([0.5, 0.0]) },
     );
     const [enemy] = slice.enemies;
@@ -116,7 +116,7 @@ test("the boundary ring pins a moving enemy at the inner face", () => {
   for (const dt of FRAMES) {
     const start = cell(6, 0);
     const slice = enemySlice(
-      { variant: "fast", x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
+      { variant: "fast", intent: "roam", x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
       { player: { x: -8, y: 0 }, rng: rngQueue([]) },
     );
     const [enemy] = slice.enemies;
@@ -133,7 +133,7 @@ test("aimed fire is think-bound with per-variant bullet damage", () => {
     for (const variant of ORDINARY_VARIANTS) {
       const start = cell(0, 0);
       const slice = enemySlice(
-        { variant, x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
+        { variant, intent: "roam", x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
         { player: { x: 0, y: -12 }, rng: rngQueue([]) },
       );
       const events = run(slice, 4.0, dt);
@@ -159,7 +159,7 @@ test("a think with a misaligned target steers toward it with probability 0.3", (
   for (const dt of FRAMES) {
     const start = cell(0, 0);
     const slice = enemySlice(
-      { variant: "basic", x: start.x, y: start.y, direction: "down", directionChangeTime: 3.0 },
+      { variant: "basic", intent: "roam", x: start.x, y: start.y, direction: "down", directionChangeTime: 3.0 },
       { player: { x: 0, y: -10 }, rng: rngQueue([0.5, 0.05]) },
     );
     const [enemy] = slice.enemies;
@@ -282,7 +282,7 @@ test("a frozen enemy holds position, think and cooldown until the timer ends", (
   for (const dt of FRAMES) {
     const start = cell(2, 0);
     const slice = enemySlice(
-      { variant: "fast", x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
+      { variant: "fast", intent: "roam", x: start.x, y: start.y, direction: "right", directionChangeTime: 3.0 },
       { player: { x: -8, y: 0 }, rng: rngQueue([]) },
     );
     const [enemy] = slice.enemies;
@@ -308,8 +308,8 @@ test("tanks block each other at two half-extents", () => {
       stage: LEVEL1,
       player: { x: 6, y: -12, direction: "left" },
       enemies: [
-        { variant: "basic", x: centre.x, y: centre.y, direction: "up", directionChangeTime: 3.0 },
-        { variant: "fast", x: cell(2, 0).x, y: cell(2, 0).y, direction: "right", directionChangeTime: 3.0 },
+        { variant: "basic", intent: "roam", x: centre.x, y: centre.y, direction: "up", directionChangeTime: 3.0 },
+        { variant: "fast", intent: "roam", x: cell(2, 0).x, y: cell(2, 0).y, direction: "right", directionChangeTime: 3.0 },
       ],
       rng: rngQueue([]),
     });

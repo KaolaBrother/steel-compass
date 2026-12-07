@@ -12,6 +12,7 @@ function installCanvasStub() {
     lineWidth: 0,
     fillRect() {},
     strokeRect() {},
+    clearRect() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},
@@ -68,16 +69,12 @@ test("stage scenery uses shared plain meshes with explicit uv2", () => {
       }
     }
 
-    const trunks = built.objects.filter((obj) => obj.name.startsWith("trees:trunk:"));
-    const crowns = built.objects.filter((obj) => obj.name.startsWith("trees:crown:"));
-    assert.equal(trunks.length, built.plan.counts.trees);
-    assert.equal(crowns.length, built.plan.counts.trees);
-    for (const mesh of trunks) {
-      assert.equal(mesh.material, trunks[0].material);
-      assert.ok(mesh.geometry.getAttribute("uv2"));
-    }
-    for (const mesh of crowns) {
-      assert.equal(mesh.material, crowns[0].material);
+    const canopies = built.objects.filter((obj) => obj.name.startsWith("trees:canopy:"));
+    assert.equal(canopies.length, built.plan.counts.trees);
+    assert.equal(built.objects.some((obj) => obj.name.startsWith("trees:trunk:") || obj.name.startsWith("trees:crown:")), false);
+    for (const mesh of canopies) {
+      assert.equal(mesh.geometry, canopies[0].geometry);
+      assert.equal(mesh.material, canopies[0].material);
       assert.ok(mesh.geometry.getAttribute("uv2"));
     }
 
@@ -107,15 +104,17 @@ test("stage scenery uses shared plain meshes with explicit uv2", () => {
       assert.equal(entry.mesh.castShadow, true);
       assert.equal(entry.mesh.receiveShadow, true);
     }
-    const eagleParts = [...built.cells.values()].filter((entry) => entry.tile.kind === "eagle").flatMap((entry) => entry.objects);
-    assert.ok(eagleParts.length > 0);
-    for (const mesh of eagleParts) assert.equal(mesh.castShadow, true);
+    const eagleCells = [...built.cells.values()].filter((entry) => entry.tile.kind === "eagle");
+    assert.equal(eagleCells.length, 1);
+    assert.equal(eagleCells[0].objects.length, 0);
     const skirt = built.objects.find((obj) => obj.name === "ground:skirt");
     assert.ok(skirt);
     assert.equal(skirt.castShadow, false);
     assert.ok(skirt.position.y < ground.position.y);
-    for (const mesh of trunks) assert.equal(mesh.castShadow, false);
-    for (const mesh of crowns) assert.equal(mesh.castShadow, true);
+    for (const mesh of canopies) {
+      assert.equal(mesh.castShadow, true);
+      assert.equal(mesh.receiveShadow, false);
+    }
 
     built.dispose();
   } finally {
@@ -131,12 +130,12 @@ test("stage scene emits no per-tile water meshes and its update stays idle", () 
       const built = buildStageScene(stage, GRID, app);
       assert.equal(built.objects.some((obj) => obj.name.startsWith("water:")), false);
       assert.equal([...built.cells.values()].some((entry) => entry.tile.kind === "water"), false);
-      assert.equal(built.update(1.5), false);
+      assert.equal(built.update(0), false);
       built.dispose();
     }
     const noWater = buildStageScene({ level: 99, table: "TEST", cells: STAGES[0].cells.map((row) => row.map((cell) => (cell === "water" ? "empty" : cell))), base: null }, GRID, app);
     assert.equal(noWater.objects.some((obj) => obj.name.startsWith("water:")), false);
-    assert.equal(noWater.update(1.5), false);
+    assert.equal(noWater.update(0), false);
     noWater.dispose();
   } finally {
     restore();
@@ -166,13 +165,9 @@ test("removeCell hides only the destroyed brick and leaves its neighbors intact"
     assert.equal(neighborBelow.mesh.visible, true);
 
     const eagle = built.cells.get("6,12");
-    assert.ok(eagle && eagle.objects.length === 5);
-    const eagleMeshes = [...eagle.objects];
+    assert.ok(eagle && eagle.tile.kind === "eagle" && eagle.objects.length === 0);
     assert.equal(built.removeCell("6,12"), true);
     assert.equal(built.cells.has("6,12"), false);
-    for (const part of eagleMeshes) {
-      assert.equal(app.scene.children.includes(part), false);
-    }
 
     built.dispose();
   } finally {

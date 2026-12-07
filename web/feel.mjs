@@ -50,6 +50,7 @@ export const FEEL_EVENTS = Object.freeze({
   },
   "wall-destroyed": (event) => (event.element === "eagle" ? "eagle-destroyed" : null),
   "eagle-ward-absorbed": null,
+  "eagle-threatened": null,
   "tank-hit": (event) => {
     if (!damaged(event)) return null;
     if (Number(event.damage) >= 2) return "heavy-tank-hit";

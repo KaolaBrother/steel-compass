@@ -266,8 +266,8 @@ amber `stacked-shells` and teal `battlement` icons), matching
 
 `BOSS_DUELS` names the three encounter-ID'd bosses from
 [`encounters.mjs`](encounters.mjs) — `guard` (Bridge Guard, 64 HP, roster
-final at stage 4), `marshal` (Missile Marshal, 72 HP, stage 7) and `crown`
-(Citadel Crown, 90 HP, stage 10). Spawning
+final at stage 4), `marshal` (Missile Marshal, 60 HP, stage 7) and `crown`
+(Citadel Crown, 78 HP, stage 10). Spawning
 `spawnEnemy(slice, {variant: "boss", encounter: "guard"})` — or the matching
 `createSlice({enemies: [...]})` spec — validates the ID, attaches
 `enemy.encounter` and `enemy.duel = {encounter, phase, pendingPhase, cycle}`,
@@ -323,7 +323,7 @@ in the crown's phases two and three.
   adds a second shell down the same locked lane 0.35 s later, then recovers
   2.0 s.
 - `marshal` — `marshal-shot` is the same 1.2 s warned shell (2 damage) with
-  a 2.0 s recovery, alternated with 1.0 s `reposition` moves. At 40 HP the
+  a 2.0 s recovery, alternated with 1.0 s `reposition` moves. At 33 HP the
   cycle becomes shot → reposition → `missile` → reposition: the missile turn
   reuses the #54 windup (1.0 s `missile-warning-started`), the 8.0 s
   launch-to-launch cooldown and the arena warning slot, and counts as
@@ -331,8 +331,8 @@ in the crown's phases two and three.
   slot is free — an ineligible turn spends a 2.0 s `recover` commitment and
   retries next cycle; a launched missile still recovers 2.0 s.
 - `crown` — `rail` is a locked cardinal lane windup (1.2 s) firing the rail
-  shell (2 damage) then a 2.0 s recovery. At 60 HP it alternates rail with
-  `mortar` (the specialist 1.4 s marked tile, 1 damage). At 30 HP the cycle is
+  shell (2 damage) then a 2.0 s recovery. At 52 HP it alternates rail with
+  `mortar` (the specialist 1.4 s marked tile, 1 damage). At 26 HP the cycle is
   rail → mortar → missile, each followed by its 2.0 s opening; warning
   durations never shorten.
 

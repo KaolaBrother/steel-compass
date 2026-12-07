@@ -23,7 +23,8 @@ import {
 import { SCREENS } from "./screens.mjs";
 import { STAKES, createChain } from "./stakes.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
-import { STAGES, TILE_RULES } from "./stage-layouts.mjs";
+import { GRID, STAGES, TILE_RULES } from "./stage-layouts.mjs";
+import { ENEMY_INTENTS, INTENT_FALLBACK, defaultRaidCap } from "./enemy-intent.mjs";
 
 export const SNAPSHOT_VERSION = 1;
 
@@ -462,6 +463,9 @@ export function captureCampaignSnapshot(input) {
     slice: {
       time: cleanNumber(slice.time),
       outcome: slice.outcome,
+      eagleThreatAt: slice.eagleThreatAt === null || slice.eagleThreatAt === undefined
+        ? null
+        : cleanNumber(slice.eagleThreatAt),
       score: cleanNumber(slice.score),
       lives: slice.lives,
       entry: {
@@ -533,6 +537,7 @@ export function captureCampaignSnapshot(input) {
             },
         respawnTimer: slice.wave.respawnTimer === null ? null : cleanNumber(slice.wave.respawnTimer),
         completeTimer: slice.wave.completeTimer === null ? null : cleanNumber(slice.wave.completeTimer),
+        raidCap: slice.wave.raidCap ?? defaultRaidCap(slice.stage.level),
         encounter: slice.wave.encounter == null
           ? null
           : { level: slice.wave.encounter.level, revision: slice.wave.encounter.revision },
@@ -580,6 +585,13 @@ export function captureCampaignSnapshot(input) {
           frozen: enemy.frozen,
           frozenTimer: cleanNumber(enemy.frozenTimer),
           target: enemy.target === slice.player ? "player" : null,
+          intent: enemy.intent ?? "roam",
+          intentCell: enemy.intentCell ?? null,
+          intentLane: enemy.intentLane ?? null,
+          avoidCells: [...(enemy.avoidCells ?? [])].map(([cellKey, until]) => ({
+            cell: cellKey,
+            until: cleanNumber(until),
+          })),
           alive: enemy.alive,
           active: enemy.active,
           faction: enemy.faction,
@@ -947,6 +959,9 @@ function restoreWave(raw, screen, player, expectedLevel) {
       playerSpawn,
       respawnTimer,
       completeTimer,
+      raidCap: raw.raidCap === undefined
+        ? defaultRaidCap(expectedLevel)
+        : assertNonNegativeInt(raw.raidCap, "slice.wave.raidCap"),
       encounter,
       ...(raw.bossIncoming === undefined
         ? {}
@@ -1046,6 +1061,45 @@ function restoreEnemies(raw, player) {
     if (carrier !== null && !VALID_CARRIERS.has(carrier)) {
       fail("invalid-enemy", `${path}.carrier is not a known pickup: ${carrier}`);
     }
+    let intent = INTENT_FALLBACK[entry.variant] ?? "roam";
+    if (entry.intent !== undefined) {
+      if (typeof entry.intent !== "string" || !ENEMY_INTENTS.includes(entry.intent)) {
+        fail("invalid-enemy", `${path}.intent is not a known intent: ${entry.intent}`);
+      }
+      intent = entry.intent;
+    }
+    let intentCell = null;
+    if (entry.intentCell !== undefined && entry.intentCell !== null) {
+      if (typeof entry.intentCell !== "string" || !CELL_KEY_PATTERN.test(entry.intentCell)) {
+        fail("invalid-enemy", `${path}.intentCell is not a grid cell: ${entry.intentCell}`);
+      }
+      const [ic, ir] = entry.intentCell.split(",").map(Number);
+      if (ic >= GRID.columns || ir >= GRID.rows) {
+        fail("invalid-enemy", `${path}.intentCell is off the board: ${entry.intentCell}`);
+      }
+      intentCell = entry.intentCell;
+    }
+    let intentLane = null;
+    if (entry.intentLane !== undefined && entry.intentLane !== null) {
+      intentLane = assertFinite(entry.intentLane, `${path}.intentLane`);
+    }
+    const avoidCells = new Map();
+    if (entry.avoidCells !== undefined) {
+      if (!Array.isArray(entry.avoidCells)) {
+        fail("invalid-enemy", `${path}.avoidCells must be an array`);
+      }
+      for (const [avoidIndex, avoid] of entry.avoidCells.entries()) {
+        assertPlainObject(avoid, `${path}.avoidCells[${avoidIndex}]`);
+        if (typeof avoid.cell !== "string" || !CELL_KEY_PATTERN.test(avoid.cell)) {
+          fail("invalid-enemy", `${path}.avoidCells[${avoidIndex}].cell is not a grid cell: ${avoid.cell}`);
+        }
+        const [ac, ar] = avoid.cell.split(",").map(Number);
+        if (ac >= GRID.columns || ar >= GRID.rows) {
+          fail("invalid-enemy", `${path}.avoidCells[${avoidIndex}].cell is off the board: ${avoid.cell}`);
+        }
+        avoidCells.set(avoid.cell, assertFinite(avoid.until, `${path}.avoidCells[${avoidIndex}].until`));
+      }
+    }
 
     const enemy = {
       id,
@@ -1064,6 +1118,10 @@ function restoreEnemies(raw, player) {
       frozen,
       frozenTimer,
       target: entry.target === "player" ? player : null,
+      intent,
+      intentCell,
+      intentLane,
+      avoidCells,
       alive,
       active,
       faction: "enemy",
@@ -1889,6 +1947,9 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
   const eagleWard = s.eagleWard === undefined
     ? SNAPSHOT_V1_DEFAULTS.eagleWard
     : assertBoolean(s.eagleWard, "slice.eagleWard");
+  const eagleThreatAt = s.eagleThreatAt === undefined || s.eagleThreatAt === null
+    ? null
+    : assertNonNegative(s.eagleThreatAt, "slice.eagleThreatAt");
   const player = restorePlayer(s.player);
   const waveResult = restoreWave(s.wave, snapshot.screen, player, level);
   if (waveResult.stale !== undefined) {
@@ -1929,6 +1990,7 @@ export function hydrateCampaignSnapshot(snapshot, options = {}) {
     pendingBursts,
     heavyShell,
     eagleWard,
+    eagleThreatAt,
     missileStrike,
     missileWarning,
     bomberPasses,
