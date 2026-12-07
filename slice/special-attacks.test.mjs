@@ -149,7 +149,7 @@ test("collecting each reachable type once applies its effect and visual", () => 
     assert.deepEqual(slice.abilityCharges, { missileStrike: 1, airSupport: 1 });
     assert.equal(slice.missileStrike, null, "a banked pickup never starts the strike");
     assert.equal(slice.bomberPasses.length, 0, "a banked pickup never starts the pass");
-    assert.equal(slice.lives, 31);
+    assert.equal(slice.lives, 4);
     assert.equal(slice.score, 400, "collections grant no score by themselves");
   }
 });
@@ -368,7 +368,7 @@ test("a bomb that downs the wave player resolves the death books", () => {
     }
     assert.equal(slice.player.active, false, "the pass should down the exposed player");
     assert.ok(events.some((event) => event.type === "player-destroyed"), "expected player-destroyed");
-    assert.equal(slice.lives, 29);
+    assert.equal(slice.lives, 2);
     const tail = run(slice, 2.5, dt);
     assert.ok(tail.some((event) => event.type === "player-respawned"));
   }

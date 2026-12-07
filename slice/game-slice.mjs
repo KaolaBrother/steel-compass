@@ -8,6 +8,16 @@ import {
   stepBomberPass,
 } from "./bomber-pass.mjs";
 import {
+  STAKES,
+  advanceChain,
+  chainExpired,
+  createChain,
+  enemyScore,
+  gainLife,
+  resetChain,
+  settleStage,
+} from "./stakes.mjs";
+import {
   ENEMY_INTENTS,
   INTENT_BY_VARIANT,
   INTENT_MIX_RAID_CHANCE,
@@ -208,9 +218,6 @@ export const WAVE = Object.freeze({
   clearRadius: 2.0,
   respawnDelay: 2.0,
   completeDelay: 2.0,
-  lives: 30,
-  enemyScore: 100,
-  bossBonusScore: 300,
 });
 
 const ENEMY_DIRECTIONS = Object.freeze([
@@ -328,7 +335,11 @@ function attachWave(slice, options, stage) {
     throw new Error(`wave remaining ${remaining} exceeds the encounter roster of ${encounter.roster.length}`);
   }
   slice.score = wave.score ?? 0;
-  slice.lives = wave.lives ?? WAVE.lives;
+  slice.lives = wave.lives ?? STAKES.startLives;
+  slice.entry = { score: slice.score, abilityCharges: { ...slice.abilityCharges } };
+  slice.chain = createChain();
+  slice.livesLost = 0;
+  slice.clearTime = null;
   slice.wave = {
     remaining,
     active: 0,
@@ -686,6 +697,7 @@ export function stepSlice(slice, action = {}, dt) {
   }
   if (action.missileStrike) requestAbility(slice, "missileStrike", events, at);
   if (action.airSupport) requestAbility(slice, "airSupport", events, at);
+  if (slice.wave) stepChain(slice, events, at);
   if (slice.wave) stepWave(slice, dt, events, at);
   if (slice.outcome === null) stepMissileWarning(slice, dt, events, at);
   if (slice.outcome === null) stepEnemies(slice, dt, events, at);
@@ -884,13 +896,24 @@ function stepShots(slice, dt, events, at) {
     } else if (contact.kind === "brick") {
       slice.brick.removed = true;
       slice.counters.bricksRemoved += 1;
-      events.push({ type: "brick-hit", at: at(), x: cx, y: cy });
+      events.push({ type: "brick-hit", at: at(), x: cx, y: cy, ...shotAttribution(shot) });
       events.push({ type: "brick-removed", at: at() });
     } else {
       resolveWallHit(slice, contact.wall, cx, cy, shot, events, at);
     }
   }
   if (slice.outcome === null) stepShotPairs(slice, moved, events, at);
+}
+
+
+function shotAttribution(shot) {
+  return {
+    shot: shot.id,
+    direction: { x: shot.dx, y: shot.dy },
+    source: shot.faction ?? null,
+    enemy: shot.enemy ?? null,
+    ...(shot.enemyDamage !== undefined ? { heavy: true } : {}),
+  };
 }
 
 function removeShot(slice, shot) {
@@ -939,7 +962,7 @@ function tankContact(shot, tank, nx, ny) {
   return segmentContact(shot.x, shot.y, nx, ny, tank.x - hw, tank.y - hd, hw * 2, hd * 2);
 }
 
-function applyPlayerDamage(slice, damage) {
+function applyPlayerDamage(slice, damage, events, at) {
   const player = slice.player;
   if (!player || player.active === false) {
     return { blocked: false, applied: 0, health: player?.health ?? 0, destroyed: false };
@@ -952,6 +975,7 @@ function applyPlayerDamage(slice, damage) {
   } else {
     player.health -= damage;
   }
+  breakChain(slice, events, at);
   const destroyed = player.health <= 0 || player.active === false;
   if (destroyed) {
     player.active = false;
@@ -980,7 +1004,7 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
   let health;
   let destroyed = false;
   if (isPlayer) {
-    const result = applyPlayerDamage(slice, shot.damage);
+    const result = applyPlayerDamage(slice, shot.damage, events, at);
     blocked = result.blocked;
     appliedDamage = result.applied;
     health = result.health;
@@ -1003,6 +1027,7 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
           blocked: true,
           destroyed: false,
           glanced: true,
+          ...shotAttribution(shot),
         });
         return;
       }
@@ -1028,6 +1053,7 @@ function damageTank(slice, tank, shot, cx, cy, events, at) {
     health,
     blocked,
     destroyed,
+    ...shotAttribution(shot),
   });
   if (!destroyed) return;
   slice.counters.tanksDestroyed += 1;
@@ -1150,7 +1176,7 @@ function resolveMissileWallHit(slice, wall, cx, cy, cz, missile, events, at) {
 
 function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
   if (wall === null) {
-    events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, damaged: false, destroyed: false, source: shot.faction ?? null, enemy: shot.enemy ?? null });
+    events.push({ type: "wall-hit", at: at(), element: "boundary", column: null, row: null, x: cx, y: cy, damaged: false, destroyed: false, ...shotAttribution(shot) });
     return;
   }
   let destroyed = false;
@@ -1179,8 +1205,7 @@ function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
     health: wall.health,
     damaged: wall.destructible && !warded,
     destroyed,
-    source: shot.faction ?? null,
-    enemy: shot.enemy ?? null,
+    ...shotAttribution(shot),
   });
   if (wall.destructible && !warded) enemyIntent.noteWallThreat(slice, wall, events, at);
   if (warded) {
@@ -1284,7 +1309,8 @@ function reapEnemies(slice, events, at) {
     slice.counters.enemiesDestroyed += 1;
     if (slice.wave) {
       if (enemy.fromWave && slice.wave.active > 0) slice.wave.active -= 1;
-      slice.score += WAVE.enemyScore;
+      if (advanceChain(slice.chain, at())) pushChain(slice, events, at, "kill");
+      slice.score += enemyScore(enemy.variant, enemy.encounter) * slice.chain.multiplier;
     }
     slice.effects.push({
       id: `${enemy.id}-explosion`,
@@ -1306,7 +1332,6 @@ function reapEnemies(slice, events, at) {
     });
     if (enemy.variant === "boss") {
       slice.counters.bossesDestroyed += 1;
-      if (slice.wave) slice.score += WAVE.bossBonusScore;
       events.push({
         type: "boss-destroyed",
         at: at(),
@@ -1325,6 +1350,7 @@ function reapEnemies(slice, events, at) {
       && slice.wave.remaining <= 0 && slice.wave.active <= 0
     ) {
       slice.wave.completeTimer = slice.wave.completeDelay;
+      slice.clearTime = at();
     }
   }
 }
@@ -1433,7 +1459,7 @@ export function applyBonusEffect(slice, type, events = [], at = () => slice.time
       break;
     }
     case "extra-life":
-      if (slice.wave) slice.lives += 1;
+      if (slice.wave) slice.lives = gainLife(slice.lives, STAKES.maxLives);
       applied = { bonusType: type, effect: type, lives: slice.lives ?? null };
       break;
     case "heavy-shell":
@@ -1599,7 +1625,7 @@ function requestAbility(slice, ability, events, at) {
   else callAirSupport(slice, events, at);
 }
 
-function bomberTargets(slice, onPlayerDestroyed) {
+function bomberTargets(slice, events, at, onPlayerDestroyed) {
   const targets = [];
   const player = slice.player;
   if (player && player.active !== false) {
@@ -1614,7 +1640,7 @@ function bomberTargets(slice, onPlayerDestroyed) {
       set health(value) { player.health = value; },
       get invincible() { return player.invincible > 0; },
       takeDamage: (damage) => {
-        const result = applyPlayerDamage(slice, damage);
+        const result = applyPlayerDamage(slice, damage, events, at);
         if (result.destroyed && typeof onPlayerDestroyed === "function") onPlayerDestroyed();
         return result.health;
       },
@@ -1642,7 +1668,7 @@ function stepAirSupport(slice, dt, events, at) {
   for (const entry of [...slice.bomberPasses]) {
     if (slice.outcome !== null) break;
     let playerDown = false;
-    const stepEvents = stepBomberPass(entry.pass, dt, bomberTargets(slice, () => {
+    const stepEvents = stepBomberPass(entry.pass, dt, bomberTargets(slice, events, at, () => {
       playerDown = true;
     }));
     for (const event of stepEvents) {
@@ -2085,7 +2111,7 @@ function resolveSpecialImpact(slice, enemy, attack, events, at) {
   let health = player.health;
   let destroyed = false;
   if (inside) {
-    const result = applyPlayerDamage(slice, SPECIAL_ATTACKS.mortar.damage);
+    const result = applyPlayerDamage(slice, SPECIAL_ATTACKS.mortar.damage, events, at);
     blocked = result.blocked;
     applied = result.applied;
     health = result.health;
@@ -2442,10 +2468,44 @@ function stepWave(slice, dt, events, at) {
     wave.completeTimer -= dt;
     if (wave.completeTimer <= 0) {
       wave.completeTimer = null;
-      slice.outcome = "level-complete";
-      events.push({ type: "level-complete", at: at(), ...waveRecord(slice) });
+      completeStage(slice, events, at);
     }
   }
+}
+
+function completeStage(slice, events, at) {
+  const result = settleStage({
+    time: slice.clearTime ?? at(),
+    par: slice.wave.encounter?.par ?? null,
+    livesLost: slice.livesLost,
+    lives: slice.lives,
+    stage: slice.stage,
+  });
+  slice.score += result.bonusScore;
+  slice.lives = result.lives;
+  slice.outcome = "level-complete";
+  events.push({
+    type: "level-complete",
+    at: at(),
+    ...waveRecord(slice),
+    timeSeconds: result.timeSeconds,
+    parSeconds: result.parSeconds,
+    bonuses: result.bonuses,
+    bonusScore: result.bonusScore,
+    stars: result.stars,
+  });
+}
+
+function pushChain(slice, events, at, cause) {
+  events.push({ type: "chain-changed", at: at(), multiplier: slice.chain.multiplier, cause });
+}
+
+function stepChain(slice, events, at) {
+  if (chainExpired(slice.chain, at()) && resetChain(slice.chain)) pushChain(slice, events, at, "timeout");
+}
+
+function breakChain(slice, events, at) {
+  if (slice.chain && resetChain(slice.chain)) pushChain(slice, events, at, "hit");
 }
 
 function attemptWaveSpawn(slice, events, at) {
@@ -2544,6 +2604,7 @@ function respawnWavePlayer(slice, events, at) {
 function resolvePlayerDestroyed(slice, events, at) {
   if (!slice.wave || slice.outcome !== null) return;
   slice.lives -= 1;
+  slice.livesLost += 1;
   events.push({ type: "player-destroyed", at: at(), x: slice.player.x, y: slice.player.y, ...waveRecord(slice) });
   if (slice.lives <= 0) {
     enterGameOver(slice, "lives", events, at);
@@ -2726,7 +2787,7 @@ function stepHomingMissiles(slice, dt, events, at) {
       let targetHealth;
       let playerDestroyed = false;
       if (isPlayer) {
-        const result = applyPlayerDamage(slice, missile.damage);
+        const result = applyPlayerDamage(slice, missile.damage, events, at);
         blocked = result.blocked;
         appliedDamage = result.applied;
         targetHealth = result.health;

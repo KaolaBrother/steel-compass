@@ -448,12 +448,12 @@ test("the stage ten boss is one counted enemy and must die before the completion
     assert.equal(destroyed.length, 1);
     assert.equal(destroyed[0].remaining, 0);
     assert.equal(destroyed[0].active, 0);
-    assert.equal(destroyed[0].score, scoreBefore + 100);
+    assert.equal(destroyed[0].score, scoreBefore + 5000);
     const bossDown = eventsOfType(kill, "boss-destroyed");
     assert.equal(bossDown.length, 1);
     assert.equal(bossDown[0].encounter, "crown");
-    assert.equal(bossDown[0].score, scoreBefore + 400);
-    assert.equal(slice.score, scoreBefore + 400, "the boss counted its score once");
+    assert.equal(bossDown[0].score, scoreBefore + 5000);
+    assert.equal(slice.score, scoreBefore + 5000, "the boss counted its score once");
     assert.equal(slice.counters.enemiesDestroyed, 1);
     assert.equal(slice.counters.bossesDestroyed, 1);
     assert.equal(eventsOfType(kill, "bonus-spawned").length, 0, "the boss rolled a random drop");
@@ -464,7 +464,7 @@ test("the stage ten boss is one counted enemy and must die before the completion
       completed.push(...campaign.step({}, dt).filter((event) => event.type === "level-complete"));
     }
     assert.equal(completed.length, 1, "the Crown's death never completed the stage");
-    assert.equal(completed[0].score, scoreBefore + 400);
+    assert.equal(completed[0].score, scoreBefore + 5000 + completed[0].bonusScore);
     assert.equal(campaign.state.screen, SCREENS.levelComplete);
     assert.equal(campaign.state.enemies, 0);
     assert.equal(campaign.state.stats.tanksDestroyed, ROSTER_TOTALS[9]);

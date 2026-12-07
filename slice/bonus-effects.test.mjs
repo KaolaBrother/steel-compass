@@ -314,13 +314,13 @@ test("freeze re-applied to a frozen enemy restarts its own timer", () => {
 test("extra-life adds one wave life instantly with no timer entry", () => {
   for (const dt of FRAMES) {
     const slice = createSlice({ stage: LEVEL1, wave: true, rng: rngQueue([]) });
-    assert.equal(slice.lives, 30);
+    assert.equal(slice.lives, 3);
     const events = collectBonus(slice, "extra-life", dt);
     const applied = events.find((event) => event.type === "bonus-effect-applied");
     assert.ok(applied);
     assert.equal(applied.bonusType, "extra-life");
-    assert.equal(applied.lives, 31);
-    assert.equal(slice.lives, 31);
+    assert.equal(applied.lives, 4);
+    assert.equal(slice.lives, 4);
     assert.equal(slice.activeBonuses.length, 0);
     assert.equal(slice.score, 0);
     const tail = run(slice, 1, dt);
@@ -335,7 +335,7 @@ test("collecting the timed effects never touches score or lives", () => {
       slice.score = 700;
       collectBonus(slice, type, dt);
       assert.equal(slice.score, 700);
-      assert.equal(slice.lives, 30);
+      assert.equal(slice.lives, 3);
     }
   }
 });
@@ -358,7 +358,7 @@ test("a destroyed player respawns with heavy shells and triple fire cleared whil
       fireShot: { x: slice.player.x - 3, y: slice.player.y, direction: "right", faction: "enemy", damage: 1 },
     });
     assert.ok(hit.some((event) => event.type === "player-destroyed"), "expected player-destroyed");
-    assert.equal(slice.lives, 29);
+    assert.equal(slice.lives, 2);
     assert.equal(slice.heavyShell, 0, "death clears Heavy Shell");
     assert.equal(slice.eagleWard, true, "death preserves the stage Ward");
     assert.equal(
@@ -411,7 +411,7 @@ test("stage change and restart leave no timed effect active", () => {
     assert.equal(next.enemies.every((enemy) => !enemy.frozen), true);
     const fresh = createSlice({ stage: LEVEL1, wave: true, rng: rngQueue([]) });
     assert.equal(fresh.score, 0);
-    assert.equal(fresh.lives, 30);
+    assert.equal(fresh.lives, 3);
     assert.equal(fresh.player.rapidFire, false);
     assert.equal(fresh.activeBonuses.length, 0);
     assert.equal(fresh.heavyShell, 0);
@@ -623,7 +623,7 @@ test("the ward absorbs the first otherwise lethal eagle impact and the eagle fal
     assert.ok(over, "the second hit ends the run");
     assert.equal(over.cause, "eagle");
     assert.equal(eagle.alive, false);
-    assert.equal(slice.lives, 30, "eagle loss never touches lives");
+    assert.equal(slice.lives, 3, "eagle loss never touches lives");
   }
 });
 

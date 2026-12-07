@@ -144,6 +144,11 @@
   white-space: nowrap;
 }
 
+#screens .button-level:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
 #screens .button-back {
   width: 100%;
 }
