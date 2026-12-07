@@ -86,11 +86,11 @@ test("spawnEnemy resolves intents from spec, variant default and mix", () => {
   assert.equal(reseed.enemies.at(-1).intent, sameSeed.enemies.at(-1).intent);
 });
 
-test("first roster entry of every encounter carries an explicit raid intent", () => {
+test("first roster entry of every encounter carries its authored opening intent", () => {
   for (const encounter of ENCOUNTERS) {
     const head = encounter.roster[0];
     assert.equal(typeof head, "object");
-    assert.equal(head.intent, "raid");
+    assert.equal(head.intent, encounter.level === 1 ? "roam" : "raid");
   }
 });
 
@@ -224,12 +224,12 @@ test("noteWallThreat fires for a wall next to the eagle and respects spacing", (
   assert.equal(events.at(-1).side, "north");
 });
 
-test("wave carries the encounter raidCap and the first spawn is a raider", () => {
+test("wave carries the encounter raidCap and the first spawn is the authored opener", () => {
   const slice = createSlice({ stage: 1, wave: { encounter: 1 }, enemySeed: 42 });
   assert.equal(slice.wave.raidCap, 1);
   for (let i = 0; i < Math.round(6 / DT); i += 1) stepSlice(slice, {}, DT);
   assert.ok(slice.enemies.length >= 1);
-  assert.equal(slice.enemies[0].intent, "raid");
+  assert.equal(slice.enemies[0].intent, "roam");
 });
 
 test("an enemy fires when the eagle is in its lane", () => {

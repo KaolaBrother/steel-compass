@@ -1,11 +1,15 @@
 import { createCitadelKit } from "./citadel.mjs";
+import { createCourtyardKit } from "./courtyard.mjs";
 import { createDesertKit } from "./desert.mjs";
 import { createRiverKit } from "./river.mjs";
+import { createSiegeKit } from "./siege.mjs";
 
 const FACTORIES = Object.freeze({
+  courtyard: createCourtyardKit,
   desert: createDesertKit,
   river: createRiverKit,
   citadel: createCitadelKit,
+  siege: createSiegeKit,
 });
 
 const instances = new Map();

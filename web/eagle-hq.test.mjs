@@ -127,7 +127,7 @@ test("bind places the monument, one pad and one gate per enemy spawn", () => {
     assert.equal(plinth.position.x, 0);
     assert.equal(plinth.position.z, 12);
     assert.equal(pad.visible, true);
-    assert.equal(pad.position.x, -4);
+    assert.equal(pad.position.x, -12);
     assert.equal(pad.position.z, 12);
     assert.equal(scene.children.filter((child) => child.name.startsWith("eaglehq:gate:")).length, 6);
     assert.equal(scene.children.every((child) => child._type === "Mesh"), true);
