@@ -68,10 +68,11 @@ function setup(level = 8, options = {}) {
   const app = { scene: new Scene() };
   const plan = planStage(STAGES[level - 1], GRID);
   const theme = stageTheme(level);
-  const kit = createCitadelKit({ lightPool: options.lightPool ?? null, reducedMotion: options.reducedMotion ?? false });
-  const objects = kit.buildShell({ app, plan, theme });
+  const kit = createCitadelKit({ reducedMotion: options.reducedMotion ?? false });
+  if (options.lightPool) kit.attachLightPool(options.lightPool);
+  kit.select(theme);
+  const objects = kit.buildShell({ plan, palette: theme.palette });
   for (const object of objects) app.scene.add(object);
-  kit.bind({ plan, theme });
   return { restore, app, plan, theme, kit, objects };
 }
 
@@ -163,7 +164,7 @@ test("the stage-eight searchlight moves the fourth lamp and stays off under redu
     assert.equal(pool.aims.length > 0, true);
     assert.equal(pool.aims.at(-1).index, CITADEL.searchlightLamp);
     assert.ok(pool.aims.at(-1).intensity > 0);
-    kit.park();
+    kit.dispose();
     assert.equal(pool.parks.includes(CITADEL.searchlightLamp), true);
     assert.equal(cone.visible, false);
   } finally {
@@ -179,7 +180,7 @@ test("the stage-eight searchlight moves the fourth lamp and stays off under redu
     assert.equal(reducedPool.parks.includes(CITADEL.searchlightLamp), true);
     const steam = reduced.objects.filter((object) => object.name.startsWith("citadel:steam:"));
     const first = { y: steam[0].position.y, opacity: steam[0].material.opacity };
-    reduced.kit.update(0.016, 4.5);
+    assert.equal(reduced.kit.update(0.016, 4.5), false);
     assert.deepEqual({ y: steam[0].position.y, opacity: steam[0].material.opacity }, first);
   } finally {
     reduced.restore();

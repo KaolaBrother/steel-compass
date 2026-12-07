@@ -6,6 +6,9 @@ import {
   createScreenState,
   screenView,
 } from "/slice/screens.mjs";
+import { createHud } from "./hud.mjs";
+import { iconSvg } from "./icons.mjs";
+import { createControlHints, createIntroCard, createTallyView } from "./stage-panels.mjs";
 
 export const TOGGLE_SOUND_ACTION = "toggle-sound";
 
@@ -108,86 +111,50 @@ export function createScreens(root, options = {}) {
   makeField(title, "title", "h1", "game-title");
 
   const hud = makePanel("hud", "panel-hud");
-  const hudBar = document.createElement("div");
-  hudBar.className = "hud";
-  hud.append(hudBar);
-  const hudStats = document.createElement("div");
-  hudStats.className = "hud-stats";
-  hudBar.append(hudStats);
-  makeField(hudStats, "hud-lives", "div", "hud-stat hud-stat-lives");
-  makeField(hudStats, "hud-stage", "div", "hud-stat hud-stat-stage");
-  makeField(hudStats, "hud-score", "div", "hud-stat hud-stat-score");
-  makeField(hudStats, "hud-enemies", "div", "hud-stat hud-stat-enemies");
-  makeField(hudStats, "hud-abilities", "div", "hud-stat hud-stat-abilities");
-  makeField(hudStats, "hud-shells", "div", "hud-stat hud-stat-shells");
-  makeField(hudStats, "hud-ward", "div", "hud-stat hud-stat-ward");
-  makeField(hudStats, "hud-ward-pip", "div", "hud-stat hud-pip hud-pip-ward");
-  const hudActions = document.createElement("div");
-  hudActions.className = "hud-actions";
-  hudBar.append(hudActions);
-  makeControl(hudActions, "hud-pause", LABELS.pause, { type: ACTIONS.pause }, "button-pause");
-  makeControl(hudActions, "hud-mute", LABELS.sound, { type: TOGGLE_SOUND_ACTION }, "button-mute");
+  const band = createHud(hud, { labels: LABELS });
+  const pauseButton = makeControl(band.actions, "hud-pause", "", { type: ACTIONS.pause }, "button-icon");
+  pauseButton.innerHTML = iconSvg("pause");
+  pauseButton.setAttribute("aria-label", LABELS.pause);
+  const muteButton = makeControl(band.actions, "hud-mute", "", { type: TOGGLE_SOUND_ACTION }, "button-icon");
   makeField(hud, "hud-bonus", "p", "hud-bonus");
-  makeField(hud, "hud-countdown", "p", "hud-countdown");
   makeField(hud, "hud-warning", "p", "hud-warning");
-  const bossHud = document.createElement("div");
-  bossHud.className = "hud-boss";
-  bossHud.dataset.bossHud = "true";
-  bossHud.hidden = true;
-  hud.append(bossHud);
-  const bossHeader = document.createElement("div");
-  bossHeader.className = "hud-boss-header";
-  bossHud.append(bossHeader);
-  makeField(bossHeader, "hud-boss-name", "span", "hud-boss-name");
-  const bossMeta = document.createElement("div");
-  bossMeta.className = "hud-boss-meta";
-  bossHeader.append(bossMeta);
-  makeField(bossMeta, "hud-boss-phase", "span", "hud-boss-phase");
-  makeField(bossMeta, "hud-boss-hp", "span", "hud-boss-hp");
-  const bossTrack = document.createElement("div");
-  bossTrack.className = "hud-boss-track";
-  bossTrack.dataset.bossTrack = "true";
-  bossHud.append(bossTrack);
-  const bossFill = document.createElement("div");
-  bossFill.className = "hud-boss-fill";
-  bossFill.dataset.bossFill = "true";
-  bossTrack.append(bossFill);
-  const bossMarks = document.createElement("div");
-  bossMarks.className = "hud-boss-marks";
-  bossMarks.dataset.bossMarks = "true";
-  bossTrack.append(bossMarks);
-  const bossCueWrap = document.createElement("div");
-  bossCueWrap.className = "hud-boss-cue-wrap";
-  bossCueWrap.dataset.bossCueWrap = "true";
-  bossCueWrap.hidden = true;
-  bossHud.append(bossCueWrap);
-  makeField(bossCueWrap, "hud-boss-cue", "span", "hud-boss-cue");
-  const bossCueTrack = document.createElement("div");
-  bossCueTrack.className = "hud-boss-cue-track";
-  bossCueWrap.append(bossCueTrack);
-  const bossCueBar = document.createElement("div");
-  bossCueBar.className = "hud-boss-cue-bar";
-  bossCueBar.dataset.bossCueBar = "true";
-  bossCueTrack.append(bossCueBar);
-  let lastBossMarksKey = "";
-  let bossMarkNodes = [];
 
   const pause = makePanel("pause", "panel-pause");
   const pauseCard = document.createElement("div");
   pauseCard.className = "modal";
   pause.append(pauseCard);
   makeField(pauseCard, "pause-title", "h2", "modal-title");
-  makeControl(pauseCard, "pause-resume", LABELS.resume, { type: ACTIONS.resume }, "button-primary");
-  makeControl(pauseCard, "pause-menu", LABELS.menu, { type: ACTIONS.menu });
+  makeControl(pauseCard, "pause-resume", LABELS.continue, { type: ACTIONS.resume }, "button-primary");
+  makeControl(pauseCard, "pause-restart", LABELS.restart, { type: ACTIONS.restart });
+  makeControl(pauseCard, "pause-map", LABELS.map, { type: ACTIONS.levelSelect });
+  const pauseSound = makeControl(pauseCard, "pause-sound", "", { type: TOGGLE_SOUND_ACTION }, "button-sound");
+  const hints = createControlHints(pauseCard, { labels: LABELS });
+  let muted = null;
+  function setMuted(next) {
+    if (next === muted) return;
+    muted = next;
+    const name = next ? "sound-off" : "sound-on";
+    const label = next ? LABELS.soundMuted : LABELS.sound;
+    muteButton.innerHTML = iconSvg(name);
+    muteButton.setAttribute("aria-label", label);
+    pauseSound.innerHTML = `${iconSvg(name, 20)}<span>${label}</span>`;
+    pauseSound.setAttribute("aria-pressed", String(next));
+  }
+  setMuted(false);
 
   const gameOver = makePanel("gameOver", "panel-game-over");
   const gameOverCard = document.createElement("div");
   gameOverCard.className = "modal";
   gameOver.append(gameOverCard);
   makeField(gameOverCard, "gameover-title", "h2", "modal-title");
+  const cause = document.createElement("span");
+  cause.className = "gameover-cause";
+  cause.setAttribute("aria-hidden", "true");
+  gameOverCard.append(cause);
   makeField(gameOverCard, "gameover-message", "p", "modal-message");
-  makeField(gameOverCard, "gameover-final-score", "p", "score-line");
+  makeField(gameOverCard, "gameover-stage-score", "p", "score-line");
   makeControl(gameOverCard, "gameover-retry", LABELS.retry, { type: ACTIONS.retry }, "button-primary");
+  makeControl(gameOverCard, "gameover-map", LABELS.map, { type: ACTIONS.levelSelect });
   makeControl(gameOverCard, "gameover-menu", LABELS.menu, { type: ACTIONS.menu });
 
   const levelComplete = makePanel("levelComplete", "panel-level-complete");
@@ -195,17 +162,55 @@ export function createScreens(root, options = {}) {
   complete.className = "complete";
   levelComplete.append(complete);
   makeField(complete, "complete-title", "h2", "complete-title");
-  const completeStats = document.createElement("div");
-  completeStats.className = "stats";
-  complete.append(completeStats);
-  makeField(completeStats, "complete-score", "div");
-  makeField(completeStats, "complete-tanks", "div");
-  makeField(completeStats, "complete-time", "div");
-  const divider = document.createElement("div");
-  divider.className = "divider";
-  complete.append(divider);
-  makeControl(complete, "complete-continue", LABELS.continue, { type: ACTIONS.continue }, "button-primary");
-  makeControl(complete, "complete-menu", LABELS.menu, { type: ACTIONS.menu });
+  const tallyView = createTallyView(complete, { labels: LABELS });
+  const timeRow = document.createElement("div");
+  timeRow.className = "tally-time";
+  complete.append(timeRow);
+  makeField(timeRow, "complete-time", "span");
+  const timeBadge = document.createElement("span");
+  timeBadge.className = "tally-badge";
+  timeBadge.textContent = LABELS.newBest;
+  timeBadge.hidden = true;
+  timeRow.append(timeBadge);
+  const completeActions = document.createElement("div");
+  completeActions.className = "complete-actions";
+  complete.append(completeActions);
+  const resultControls = [
+    makeControl(completeActions, "complete-continue", LABELS.nextStage, { type: ACTIONS.continue }, "button-primary"),
+    makeControl(completeActions, "complete-retry", LABELS.replay, { type: ACTIONS.restart }),
+    makeControl(completeActions, "complete-map", LABELS.map, { type: ACTIONS.levelSelect }),
+  ];
+  let tallyModel = null;
+  let tallyReady = false;
+  function setTallyReady(ready) {
+    tallyReady = ready;
+    completeActions.dataset.ready = String(ready);
+    for (const control of resultControls) control.disabled = !ready;
+  }
+  setTallyReady(false);
+  const introCard = createIntroCard(root, { labels: LABELS });
+  const stage = {
+    showIntro: introCard.show,
+    hideIntro: introCard.hide,
+    setDevice: hints.setDevice,
+    showTally(model) {
+      tallyModel = model;
+      timeBadge.hidden = true;
+      setTallyReady(false);
+      tallyView.show(model);
+    },
+    paintTally(frame) {
+      tallyView.paint(frame);
+      timeBadge.hidden = !(frame.done && tallyModel.newBestTime);
+      if (frame.done && !tallyReady) {
+        setTallyReady(true);
+        resultControls[0].focus({ preventScroll: true });
+      }
+    },
+    resetTally() {
+      setTallyReady(false);
+    },
+  };
 
   const failure = makePanel("failure", "panel-failure");
   const failureCard = document.createElement("div");
@@ -245,56 +250,20 @@ export function createScreens(root, options = {}) {
     state = createScreenState(next);
     const view = screenView(state);
     const previous = root.dataset.screen;
-    root.dataset.screen = view.screen;
-    document.body.dataset.screen = view.screen;
+    if (previous !== view.screen) root.dataset.screen = view.screen;
+    if (document.body.dataset.screen !== view.screen) document.body.dataset.screen = view.screen;
     for (const key of PANEL_KEYS) {
-      panels.get(key).hidden = !view.panels[key];
+      const panel = panels.get(key);
+      if (panel.hidden !== !view.panels[key]) panel.hidden = !view.panels[key];
     }
-    hudBar.classList.toggle("hud-danger", view.danger === true);
-    const boss = view.boss;
-    const hideBoss = boss === null;
-    if (bossHud.hidden !== hideBoss) {
-      bossHud.hidden = hideBoss;
-    }
-    if (boss !== null) {
-      bossHud.dataset.encounter = boss.encounter;
-      bossHud.dataset.phase = String(boss.phase + 1);
-      bossHud.dataset.phaseCue = boss.phaseCue ? "active" : "idle";
-      bossHud.classList.toggle("hud-boss-cue-active", boss.phaseCue !== null);
-      bossFill.style.width = `${(boss.ratio * 100).toFixed(2)}%`;
-      const marksKey = `${boss.encounter}:${boss.maxHealth}:${boss.thresholds.join(",")}`;
-      if (marksKey !== lastBossMarksKey) {
-        bossMarks.textContent = "";
-        bossMarkNodes = boss.marks.map((mark) => {
-          const node = document.createElement("span");
-          node.className = "hud-boss-mark";
-          node.dataset.bossMark = String(mark.phase);
-          node.dataset.threshold = String(mark.threshold);
-          node.style.left = `${(mark.ratio * 100).toFixed(2)}%`;
-          bossMarks.append(node);
-          return node;
-        });
-        lastBossMarksKey = marksKey;
-      }
-      for (let i = 0; i < bossMarkNodes.length; i += 1) {
-        const crossed = boss.marks[i].crossed;
-        bossMarkNodes[i].dataset.crossed = crossed ? "true" : "false";
-        bossMarkNodes[i].classList.toggle("is-crossed", crossed);
-      }
-      const hideCue = boss.phaseCue === null;
-      if (bossCueWrap.hidden !== hideCue) {
-        bossCueWrap.hidden = hideCue;
-      }
-      if (boss.phaseCue !== null) {
-        bossCueBar.style.width = `${((1 - boss.phaseCue.progress) * 100).toFixed(2)}%`;
-      }
-    } else {
-      bossHud.classList.remove("hud-boss-cue-active");
-      bossCueWrap.hidden = true;
+    band.render(view.hud);
+    if (cause.dataset.cause !== view.gameOverCause) {
+      cause.dataset.cause = view.gameOverCause;
+      cause.innerHTML = iconSvg(view.gameOverCause, 56);
     }
     for (const [id, text] of Object.entries(view.fields)) {
       const element = fields.get(id);
-      if (!element) {
+      if (!element || id === "hud-pause") {
         continue;
       }
       if (element.textContent !== text) {
@@ -381,10 +350,10 @@ export function createScreens(root, options = {}) {
       panels: PANEL_KEYS.filter((key) => !panels.get(key).hidden),
       fields: visibleFields,
       continueRun: continueRun === null ? null : { ...continueRun },
-      boss: view.boss,
+      hud: view.hud,
       controls: visibleControls().map((element) => ({
         id: element.dataset.control,
-        label: element.textContent,
+        label: element.getAttribute("aria-label") ?? element.textContent,
       })),
       actions: actions.map((action) => ({ ...action })),
     };
@@ -451,6 +420,9 @@ export function createScreens(root, options = {}) {
     show,
     setContinueRun,
     setUnlockedThrough,
+    setMuted,
+    hud: band,
+    stage,
     snapshot,
     press,
     navigate,

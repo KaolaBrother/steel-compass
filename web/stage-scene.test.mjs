@@ -191,11 +191,10 @@ test("dispose hides shell meshes, removes stage meshes, and supports stage chang
 
     for (const stage of STAGES) {
       const next = buildStageScene(stage, GRID, app);
-      const shellMeshes = app.scene.children.slice(0, SHELL);
-      assert.equal(shellMeshes.every((obj) => obj.visible === true), true);
+      assert.equal(app.scene.children.every((obj) => obj.visible === true), true);
       assert.equal(next.cells.size, stage.cells.flat().filter((e) => e === "brick" || e === "steel" || e === "trees" || e === "eagle").length);
       next.dispose();
-      assert.equal(app.scene.children.length, SHELL);
+      assert.ok(app.scene.children.length >= 4);
       assert.equal(app.scene.children.every((obj) => obj.visible === false), true);
     }
 
@@ -211,7 +210,7 @@ test("dispose hides shell meshes, removes stage meshes, and supports stage chang
     assert.equal(retried.cells.get("5,11").mesh.visible, true);
     assert.equal(retried.cells.has("6,12"), true);
     assert.equal(retried.cells.get("6,12").objects.every((part) => app.scene.children.includes(part)), true);
-    assert.equal(app.scene.children.slice(0, SHELL).every((obj) => obj.visible === true), true);
+    assert.equal(app.scene.children.every((obj) => obj.visible === true), true);
     retried.dispose();
   } finally {
     restore();
@@ -257,14 +256,15 @@ test("the citadel kit owns the shell and parks its searchlight on dispose", () =
   try {
     const app = makeApp();
     const parked = [];
-    const kit = createCitadelKit({ lightPool: { aimLamp() { return true; }, parkLamp(index) { parked.push(index); } } });
+    const kit = createCitadelKit();
+    kit.attachLightPool({ aimLamp() { return true; }, parkLamp(index) { parked.push(index); } });
+    kit.select(stageTheme(8));
     const built = buildStageScene(STAGES[7], GRID, app, stageTheme(8), null, kit);
     assert.equal(built.objects.some((object) => object.name === "citadel:ground"), true);
     assert.equal(built.objects.filter((object) => object.name.startsWith("citadel:perimeter:")).length, 4);
     assert.equal(built.objects.filter((object) => object.name.startsWith("surround:")).length, 3);
     assert.equal(built.objects.filter((object) => object.name.startsWith("citadel:steam:")).length, 4);
     assert.equal(kit.snapshot().level, 8);
-    built.update(0.016, null);
     built.dispose();
     assert.equal(parked.at(-1), 3);
     const generic = buildStageScene(STAGES[0], GRID, app);

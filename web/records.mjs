@@ -100,12 +100,19 @@ export function createRecords(options = {}) {
     return entry ? { ...entry } : null;
   }
 
+  let lastClear = null;
+
   function observe(campaign, events = []) {
     const cleared = events.find((event) => event.type === "level-complete");
     if (!cleared || !writable) return false;
     const level = campaign.level;
     const score = campaign.state.stats.stageScore;
     const previous = data.stages[level];
+    lastClear = {
+      slice: campaign.slice,
+      newBestScore: previous !== undefined && score > previous.bestScore,
+      newBestTime: previous !== undefined && cleared.timeSeconds < previous.bestTime,
+    };
     data.stages[level] = {
       bestScore: Math.max(score, previous?.bestScore ?? 0),
       bestTime: Math.min(cleared.timeSeconds, previous?.bestTime ?? cleared.timeSeconds),
@@ -119,6 +126,9 @@ export function createRecords(options = {}) {
   return {
     observe,
     stage,
+    get lastClear() {
+      return lastClear;
+    },
     get unlockedThrough() {
       return unlockAll ? STAGES.length : data.unlockedThrough;
     },

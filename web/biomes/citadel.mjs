@@ -1028,15 +1028,109 @@ export function surroundMeshes() {
   return surroundCache.get("meshes");
 }
 
-export function createCitadelKit({ lightPool = null, reducedMotion = prefersReducedMotion() } = {}) {
-  let bound = null;
+export function createCitadelKit({ reducedMotion = prefersReducedMotion() } = {}) {
+  let level = null;
+  let theme = null;
+  let lightPool = null;
+  let cone = null;
+  let steam = [];
   let lastSearchlight = null;
+  let time = 0;
   let alphaVisible = true;
 
-  function buildShell({ plan, theme }) {
-    if (theme.biome !== "citadel") return [];
-    const palette = theme.palette;
-    const level = theme.level;
+  function attachLightPool(pool) {
+    lightPool = pool;
+    return api;
+  }
+
+  function cacheKey(plan) {
+    return `citadel:${plan?.level ?? level ?? "unknown"}`;
+  }
+
+  function aimSearchlight(seconds) {
+    const target = searchlightAt(seconds);
+    if (lastSearchlight
+      && Math.abs(lastSearchlight.x - target.x) < 0.0001
+      && Math.abs(lastSearchlight.z - target.z) < 0.0001) {
+      return false;
+    }
+    lastSearchlight = target;
+    if (lightPool && !reducedMotion) {
+      lightPool.aimLamp(SEARCHLIGHT_LAMP, {
+        x: target.x,
+        y: SEARCHLIGHT.height,
+        z: target.z,
+        color: SEARCHLIGHT_COLOR,
+        intensity: SEARCHLIGHT.intensity,
+        range: SEARCHLIGHT.range,
+      });
+    }
+    if (cone) {
+      cone.position.set(target.x, GROUND_TOP + 0.035, target.z);
+      cone.rotation.y = Math.atan2(target.x - MAST.x, target.z - MAST.z);
+      cone.visible = !reducedMotion && alphaVisible;
+    }
+    return true;
+  }
+
+  function applySteam(seconds) {
+    if (steam.length === 0) return false;
+    let dirty = false;
+    for (let index = 0; index < steam.length; index += 1) {
+      const entry = steam[index];
+      const phase = reducedMotion ? 0.35 : (seconds / STEAM.periodSeconds + 0.12 + index * 0.24) % 1;
+      const y = GROUND_TOP + 1.2 + phase * STEAM.rise;
+      const scale = STEAM.scaleMin + phase * (STEAM.scaleMax - STEAM.scaleMin);
+      const opacity = Math.sin(phase * Math.PI) * STEAM.opacity;
+      if (Math.abs(entry.card.position.y - y) > 0.0005) {
+        entry.card.position.y = y;
+        dirty = true;
+      }
+      if (Math.abs(entry.card.scale.x - scale) > 0.0005) {
+        entry.card.scale.setScalar(scale);
+        dirty = true;
+      }
+      if (Math.abs(entry.card.material.opacity - opacity) > 0.0005) {
+        entry.card.material.opacity = opacity;
+        dirty = true;
+      }
+      const visible = alphaVisible && opacity > 0.02;
+      if (entry.card.visible !== visible) {
+        entry.card.visible = visible;
+        dirty = true;
+      }
+      entry.phase = phase;
+    }
+    return dirty;
+  }
+
+  function applySelection() {
+    if (level !== 8) {
+      if (cone) cone.visible = false;
+      for (const entry of steam) entry.card.visible = false;
+      lastSearchlight = null;
+      return;
+    }
+    if (reducedMotion) {
+      if (lightPool) lightPool.parkLamp(SEARCHLIGHT_LAMP);
+      if (cone) cone.visible = false;
+      applySteam(0);
+      return;
+    }
+    aimSearchlight(time);
+    applySteam(time);
+  }
+
+  function select(nextTheme) {
+    theme = nextTheme ?? theme;
+    level = theme?.level ?? level;
+    alphaVisible = true;
+    applySelection();
+    return api;
+  }
+
+  function buildShell({ plan, palette }) {
+    level = plan?.level ?? level;
     const objects = [];
     const ground = groundMaterial(level, palette, plan);
     const skirt = new Mesh(
@@ -1081,7 +1175,7 @@ export function createCitadelKit({ lightPool = null, reducedMotion = prefersRedu
       objects.push(mesh);
     }
 
-    const steam = [];
+    steam = [];
     if (level === 8) {
       for (let index = 0; index < STEAM_LIMIT; index += 1) {
         const vent = STEAM_VENTS[index];
@@ -1096,7 +1190,7 @@ export function createCitadelKit({ lightPool = null, reducedMotion = prefersRedu
       }
     }
 
-    let cone = null;
+    cone = null;
     if (level === 8) {
       cone = new Mesh(uv2PlaneGeometry(8.4, 7.2), coneMaterial());
       cone.name = "citadel:searchlight:cone";
@@ -1108,96 +1202,34 @@ export function createCitadelKit({ lightPool = null, reducedMotion = prefersRedu
       objects.push(cone);
     }
 
-    bound = { level, plan, theme, steam, cone, mast: MAST };
     lastSearchlight = null;
+    applySelection();
     return objects;
   }
 
-  function placeSearchlight(stageTime) {
-    if (!bound || bound.level !== 8) return false;
-    const target = searchlightAt(stageTime);
-    if (lastSearchlight && Math.abs(lastSearchlight.x - target.x) < 0.0001 && Math.abs(lastSearchlight.z - target.z) < 0.0001) return false;
-    lastSearchlight = target;
-    if (lightPool && !reducedMotion) {
-      lightPool.aimLamp(SEARCHLIGHT_LAMP, {
-        x: target.x,
-        y: SEARCHLIGHT.height,
-        z: target.z,
-        color: SEARCHLIGHT_COLOR,
-        intensity: SEARCHLIGHT.intensity,
-        range: SEARCHLIGHT.range,
-      });
-    }
-    if (bound.cone) {
-      bound.cone.position.set(target.x, GROUND_TOP + 0.035, target.z);
-      bound.cone.rotation.y = Math.atan2(target.x - bound.mast.x, target.z - bound.mast.z);
-      bound.cone.visible = !reducedMotion && alphaVisible;
-    }
-    return true;
-  }
-
-  function placeSteam(stageTime) {
-    if (!bound || bound.steam.length === 0) return false;
-    let dirty = false;
-    for (let index = 0; index < bound.steam.length; index += 1) {
-      const entry = bound.steam[index];
-      const phase = reducedMotion ? 0.35 : (stageTime / STEAM.periodSeconds + index * 0.24) % 1;
-      const y = GROUND_TOP + 1.2 + phase * STEAM.rise;
-      const scale = STEAM.scaleMin + phase * (STEAM.scaleMax - STEAM.scaleMin);
-      const opacity = Math.sin(phase * Math.PI) * STEAM.opacity;
-      if (Math.abs(entry.card.position.y - y) > 0.0005) {
-        entry.card.position.y = y;
-        dirty = true;
-      }
-      if (Math.abs(entry.card.scale.x - scale) > 0.0005) {
-        entry.card.scale.setScalar(scale);
-        dirty = true;
-      }
-      if (Math.abs(entry.card.material.opacity - opacity) > 0.0005) {
-        entry.card.material.opacity = opacity;
-        dirty = true;
-      }
-      const visible = opacity > 0.02 && alphaVisible;
-      if (entry.card.visible !== visible) {
-        entry.card.visible = visible;
-        dirty = true;
-      }
-      entry.phase = phase;
-    }
-    return dirty;
-  }
-
-  function bind({ plan, theme }) {
-    if (!bound || bound.level !== theme.level) return;
-    bound.plan = plan;
-    bound.theme = theme;
-    lastSearchlight = null;
-    if (theme.level !== 8) return;
-    if (reducedMotion) {
-      if (lightPool) lightPool.parkLamp(SEARCHLIGHT_LAMP);
-      if (bound.cone) bound.cone.visible = false;
-      placeSteam(0);
-      return;
-    }
-    placeSearchlight(0);
-    placeSteam(0);
-  }
-
-  function update(dt, stageTime = 0) {
-    if (!bound || bound.level !== 8 || reducedMotion) return false;
-    const moved = placeSearchlight(stageTime);
-    const steamed = placeSteam(stageTime);
+  function update(dt, stageTime) {
+    if (!(dt > 0) || level !== 8 || reducedMotion) return false;
+    time = Number.isFinite(stageTime) ? stageTime : time + dt;
+    const moved = aimSearchlight(time);
+    const steamed = applySteam(time);
     return moved || steamed;
   }
 
-  function setAlphaVisible(visible) {
-    alphaVisible = Boolean(visible);
-    if (bound?.cone) bound.cone.visible = alphaVisible && !reducedMotion && bound.level === 8;
-    for (const entry of bound?.steam ?? []) entry.card.visible = alphaVisible && entry.phase !== 1;
+  function restore() {
+    applySelection();
+    return true;
   }
 
-  function park() {
-    if (bound?.cone) bound.cone.visible = false;
+  function setCardsVisible(visible) {
+    alphaVisible = Boolean(visible);
+    if (cone) cone.visible = alphaVisible && !reducedMotion && level === 8;
+    for (const entry of steam) entry.card.visible = alphaVisible && (entry.phase ?? 0) !== 1;
+    return true;
+  }
+
+  function dispose() {
+    if (cone) cone.visible = false;
+    for (const entry of steam) entry.card.visible = false;
     if (lightPool) lightPool.parkLamp(SEARCHLIGHT_LAMP);
     lastSearchlight = null;
   }
@@ -1205,27 +1237,34 @@ export function createCitadelKit({ lightPool = null, reducedMotion = prefersRedu
   function snapshot() {
     return {
       biome: "citadel",
-      level: bound?.level ?? null,
+      level,
       surroundMeshes: surroundMeshes().length,
-      steamMeshes: bound?.steam.length ?? 0,
-      cone: Boolean(bound?.cone),
-      coneVisible: bound?.cone?.visible ?? false,
+      steamMeshes: steam.length,
+      cone: Boolean(cone),
+      coneVisible: cone?.visible ?? false,
       reducedMotion,
       alphaVisible,
-      lamps: bound?.theme?.lamps.length ?? 0,
-      searchlight: bound?.cone
-        ? { x: bound.cone.position.x, z: bound.cone.position.z, yaw: bound.cone.rotation.y }
+      lamps: theme?.lamps?.length ?? 0,
+      searchlight: cone
+        ? { x: cone.position.x, z: cone.position.z, yaw: cone.rotation.y }
         : null,
     };
   }
 
-  return {
+  const api = {
     biome: "citadel",
+    cacheKey,
+    attachLightPool,
+    select,
     buildShell,
-    bind,
     update,
-    park,
-    setAlphaVisible,
+    setCardsVisible,
+    restore,
+    dispose,
     snapshot,
+    get reducedMotion() {
+      return reducedMotion;
+    },
   };
+  return api;
 }

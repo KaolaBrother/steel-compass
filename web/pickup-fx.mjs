@@ -31,7 +31,6 @@ const PICKUP_CATEGORIES = Object.freeze({
   invincibility: "defence",
   "eagle-ward": "defence",
   "extra-life": "defence",
-  "eagle-shield": "firepower",
   "rapid-fire": "firepower",
   "heavy-shell": "firepower",
   "freeze-enemies": "firepower",

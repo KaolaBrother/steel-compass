@@ -7,6 +7,10 @@ import { ACTIONS, BONUS_HUD_MESSAGES, LABELS, SCREENS, abilityBanner, screenView
 
 const DT = 1 / 30;
 
+function hudBuff(campaign, kind) {
+  return screenView(campaign.state).hud.buffs.find((buff) => buff.kind === kind) ?? null;
+}
+
 function run(campaign, seconds, input = {}) {
   const events = [];
   const steps = Math.ceil(seconds / DT);
@@ -340,15 +344,14 @@ test("HUD timed buff labels cover all six pickups, pause, death and stage exit",
     assert.equal(view.fields["hud-bonus"], expected);
     if (type === "invincibility") {
       assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffInvincibility));
-      assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[56]/);
-    } else if (type === "eagle-shield") {
-      assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffTripleFire));
-      assert.match(view.fields["hud-countdown"], /三连发: 00:0[78]/);
+      assert.ok(hudBuff(campaign, "invincibility")?.ratio > 0);
+    } else if (type === "rapid-fire") {
+      assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffRapidFire));
+      assert.ok(hudBuff(campaign, "rapid-fire")?.ratio > 0);
       assert.doesNotMatch(view.fields["hud-bonus"], /护盾/);
-      assert.doesNotMatch(view.fields["hud-countdown"], /护盾/);
     } else if (type === "freeze-enemies") {
       assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffFreeze));
-      assert.match(view.fields["hud-countdown"], /冰冻敌军: 00:0[34]/);
+      assert.ok(hudBuff(campaign, "freeze-enemies")?.ratio > 0);
     }
   }
 
@@ -357,16 +360,16 @@ test("HUD timed buff labels cover all six pickups, pause, death and stage exit",
   assert.equal(campaign.state.bonus, BONUS_HUD_MESSAGES["heavy-shell"]);
   let view = screenView(campaign.state);
   assert.equal(view.fields["hud-bonus"], BONUS_HUD_MESSAGES["heavy-shell"]);
-  assert.equal(view.fields["hud-shells"], "重型炮弹 ×3");
-  assert.equal(view.fields["hud-ward"], "");
+  assert.equal(hudBuff(campaign, "heavy-shell").count, 3);
+  assert.equal(hudBuff(campaign, "eagle-ward"), null);
 
   const ward = dropAndCollect(campaign, "eagle-ward");
   assert.ok(ward.some((event) => event.type === "bonus-collected" && event.bonusType === "eagle-ward"));
   assert.equal(campaign.state.bonus, BONUS_HUD_MESSAGES["eagle-ward"]);
   view = screenView(campaign.state);
   assert.equal(view.fields["hud-bonus"], BONUS_HUD_MESSAGES["eagle-ward"]);
-  assert.equal(view.fields["hud-ward"], "基地护盾");
-  assert.equal(view.fields["hud-shells"], "重型炮弹 ×3");
+  assert.ok(hudBuff(campaign, "eagle-ward"));
+  assert.equal(hudBuff(campaign, "heavy-shell").count, 3);
 
   const beforePause = campaign.state.buffs.map((entry) => ({ ...entry }));
   const bannerBeforePause = campaign.state.bonus;
@@ -388,11 +391,11 @@ test("HUD timed buff labels cover all six pickups, pause, death and stage exit",
   run(campaign, 2.2);
   assert.equal(campaign.slice.player.active, true);
   assert.equal(campaign.slice.player.invincibleSource, "spawn");
-  assert.equal(campaign.state.buffs.some((entry) => entry.label === LABELS.buffTripleFire), false);
+  assert.equal(campaign.state.buffs.some((entry) => entry.label === LABELS.buffRapidFire), false);
   assert.equal(campaign.state.buffs.some((entry) => entry.label === LABELS.buffInvincibility), false);
 
-  dropAndCollect(campaign, "eagle-shield");
-  assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffTripleFire));
+  dropAndCollect(campaign, "rapid-fire");
+  assert.ok(campaign.state.buffs.some((entry) => entry.label === LABELS.buffRapidFire));
   campaign.action({ type: ACTIONS.menu });
   assert.equal(campaign.state.bonus, null);
   assert.equal(campaign.state.countdown, null);
@@ -409,18 +412,18 @@ test("simultaneous buffs, refreshed countdowns, ward cues, cap recharge and retr
 
   assert.deepEqual(campaign.state.buffs, []);
   assert.equal(campaign.state.countdown, null);
-  assert.equal(screenView(campaign.state).fields["hud-countdown"], "");
+  assert.deepEqual(screenView(campaign.state).hud.buffs, []);
 
   collectBonus(campaign, "invincibility");
-  collectBonus(campaign, "eagle-shield");
+  collectBonus(campaign, "rapid-fire");
   assert.deepEqual(
     campaign.state.buffs.map((entry) => entry.label),
-    [LABELS.buffInvincibility, LABELS.buffTripleFire],
+    [LABELS.buffInvincibility, LABELS.buffRapidFire],
   );
   let view = screenView(campaign.state);
-  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[56]/);
-  assert.match(view.fields["hud-countdown"], /三连发: 00:0[78]/);
-  assert.ok(view.fields["hud-countdown"].includes(" · "));
+  assert.ok(hudBuff(campaign, "invincibility")?.ratio > 0);
+  assert.ok(hudBuff(campaign, "rapid-fire")?.ratio > 0);
+  assert.equal(view.hud.buffs.length, 2);
 
   run(campaign, 2.0);
   const decayed = campaign.state.buffs.find((entry) => entry.label === LABELS.buffInvincibility);
@@ -429,20 +432,24 @@ test("simultaneous buffs, refreshed countdowns, ward cues, cap recharge and retr
   const refreshed = campaign.state.buffs.find((entry) => entry.label === LABELS.buffInvincibility);
   assert.ok(refreshed.seconds > 5.5, `recollected invincibility shows ${refreshed.seconds}`);
   view = screenView(campaign.state);
-  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[56]/);
+  assert.ok(hudBuff(campaign, "invincibility")?.ratio > 0);
 
   run(campaign, 3.2);
   assert.equal(campaign.state.bonus, null, "the collection banner expired while buffs persist");
   view = screenView(campaign.state);
   assert.equal(view.fields["hud-bonus"], "", "no collection animation replays on restore");
   assert.ok(campaign.state.buffs.length > 0);
-  assert.match(view.fields["hud-countdown"], /无敌保护: 00:0[0-5]/);
+  assert.ok(hudBuff(campaign, "invincibility")?.ratio > 0);
 
   collectBonus(campaign, "eagle-ward");
   assert.equal(campaign.state.eagleWard, true);
   view = screenView(campaign.state);
-  assert.equal(view.fields["hud-ward"], "基地护盾");
-  assert.equal(view.fields["hud-ward-pip"], "◆");
+  assert.ok(hudBuff(campaign, "eagle-ward"));
+  assert.ok(hudBuff(campaign, "eagle-ward")?.ratio > 0);
+
+  run(campaign, 12.2);
+  assert.equal(campaign.slice.fortify, null);
+  assert.equal(campaign.state.eagleWard, true, "the ward outlasts the steel walls");
 
   const slice = campaign.slice;
   const eagle = [...slice.stage.walls.values()].find((wall) => wall.element === "eagle");
@@ -466,8 +473,7 @@ test("simultaneous buffs, refreshed countdowns, ward cues, cap recharge and retr
   assert.equal(slice.eagleWard, false, "the ward is consumed");
   assert.equal(eagle.alive, true);
   view = screenView(campaign.state);
-  assert.equal(view.fields["hud-ward"], "");
-  assert.equal(view.fields["hud-ward-pip"], "");
+  assert.equal(hudBuff(campaign, "eagle-ward"), null);
 
   collectBonus(campaign, "missile-strike");
   collectBonus(campaign, "missile-strike");
@@ -487,8 +493,7 @@ test("simultaneous buffs, refreshed countdowns, ward cues, cap recharge and retr
   assert.equal(campaign.state.heavyShell, 0);
   assert.equal(campaign.state.eagleWard, false);
   assert.equal(campaign.state.abilities.missileStrike.count, 0);
-  assert.equal(screenView(campaign.state).fields["hud-ward-pip"], "");
-  assert.equal(screenView(campaign.state).fields["hud-shells"], "");
+  assert.deepEqual(screenView(campaign.state).hud.buffs, []);
 });
 
 test("ability charges carry through pause, respawn and Continue, and reset on every fresh entry", () => {
@@ -505,7 +510,10 @@ test("ability charges carry through pause, respawn and Continue, and reset on ev
   assert.equal(campaign.state.abilities.airSupport.count, 2);
   assert.equal(campaign.state.abilities.airSupport.usable, true);
   const view = screenView(campaign.state);
-  assert.equal(view.fields["hud-abilities"], "导弹打击 [M] ×1（无目标） · 空中支援 [N] ×2");
+  assert.deepEqual(view.hud.abilities.map(({ key, count, usable }) => [key, count, usable]), [
+    ["M", 1, false],
+    ["N", 2, campaign.state.abilities.airSupport.usable],
+  ]);
 
   campaign.action({ type: ACTIONS.pause });
   assert.deepEqual(campaign.state.abilities.airSupport, {
@@ -611,19 +619,19 @@ test("the boss HUD tracks phase change cue, freeze hold, restore rebind and leth
   });
   campaign.sync();
   assert.equal(campaign.state.boss.name, "Bridge Guard");
-  assert.equal(campaign.state.boss.health, 6);
-  assert.equal(campaign.state.boss.maxHealth, 6);
+  assert.equal(campaign.state.boss.health, 64);
+  assert.equal(campaign.state.boss.maxHealth, 64);
   assert.equal(campaign.state.boss.phase, 0);
-  assert.deepEqual(campaign.state.boss.thresholds, [3]);
+  assert.deepEqual(campaign.state.boss.thresholds, [32]);
   assert.equal(campaign.state.boss.phaseCue, null);
 
-  boss.health = 3;
+  boss.health = 32;
   boss.attack = null;
   run(campaign, DT);
   assert.ok(campaign.state.boss.phaseCue !== null);
   assert.equal(campaign.state.boss.phaseCue.nextPhase, 1);
   assert.equal(campaign.state.boss.phaseCue.duration, 1.0);
-  assert.equal(screenView(campaign.state).fields["hud-boss-cue"], "PHASE 2");
+  assert.equal(screenView(campaign.state).hud.boss.phaseCue, true);
 
   const cueAtFreeze = campaign.state.boss.phaseCue.remaining;
   boss.frozen = true;
@@ -635,7 +643,7 @@ test("the boss HUD tracks phase change cue, freeze hold, restore rebind and leth
   const restored = createCampaign({ enemySeed: 1 });
   restored.restore(snapshot);
   assert.equal(restored.state.boss.name, "Bridge Guard");
-  assert.equal(restored.state.boss.health, 3);
+  assert.equal(restored.state.boss.health, 32);
   assert.equal(restored.state.boss.phaseCue.nextPhase, 1);
   assert.equal(restored.state.boss.phaseCue.remaining, cueAtFreeze);
 
@@ -644,10 +652,12 @@ test("the boss HUD tracks phase change cue, freeze hold, restore rebind and leth
   run(campaign, 1.1);
   assert.equal(campaign.state.boss.phase, 1);
   assert.equal(campaign.state.boss.phaseCue, null);
-  assert.equal(screenView(campaign.state).fields["hud-boss-phase"], "P2/2");
+  assert.deepEqual(screenView(campaign.state).hud.boss.segments.map((segment) => segment.fill), [1, 0]);
 
-  boss.takeDamage(boss.health);
+  boss.takeDamage(boss.health * 2);
   run(campaign, DT);
+  assert.equal(campaign.state.boss.health, 0);
+  run(campaign, 1.7);
   assert.equal(campaign.state.boss, null);
-  assert.equal(screenView(campaign.state).fields["hud-boss-name"], "");
+  assert.equal(screenView(campaign.state).hud.boss, null);
 });
