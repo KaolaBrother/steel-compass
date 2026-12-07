@@ -34,7 +34,9 @@ function arena() {
 function kill(slice, variant = "basic", encounter = null, dt = DT) {
   const enemy = spawnEnemy(slice, { variant, ...(encounter ? { encounter } : {}), x: 0, y: -10 });
   enemy.takeDamage(enemy.health);
-  return stepSlice(slice, {}, dt);
+  const events = stepSlice(slice, {}, dt);
+  while (slice.enemies.includes(enemy)) events.push(...stepSlice(slice, {}, dt));
+  return events;
 }
 
 function idle(slice, seconds, dt = DT) {

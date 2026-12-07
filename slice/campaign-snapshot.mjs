@@ -29,6 +29,7 @@ import { ENEMY_INTENTS, INTENT_FALLBACK, defaultRaidCap } from "./enemy-intent.m
 export const SNAPSHOT_VERSION = 1;
 
 export const SNAPSHOT_V1_DEFAULTS = Object.freeze({
+  duelMaxHealth: Object.freeze({ guard: 6, marshal: 9, crown: 12 }),
   abilityCharges: Object.freeze({ missileStrike: 0, airSupport: 0 }),
   heavyShell: 0,
   eagleWard: false,
@@ -540,6 +541,9 @@ export function captureCampaignSnapshot(input) {
         encounter: slice.wave.encounter == null
           ? null
           : { level: slice.wave.encounter.level, revision: slice.wave.encounter.revision },
+        ...(slice.wave.bossIncoming === undefined
+          ? {}
+          : { bossIncoming: cleanNumber(slice.wave.bossIncoming) }),
       },
       abilityCharges: {
         missileStrike: slice.abilityCharges.missileStrike,
@@ -603,9 +607,15 @@ export function captureCampaignSnapshot(input) {
               phase: enemy.duel.phase,
               pendingPhase: enemy.duel.pendingPhase,
               cycle: enemy.duel.cycle,
+              ...(enemy.duel.entrance === undefined
+                ? {}
+                : { entrance: enemy.duel.entrance.map((point) => ({ x: cleanNumber(point.x), y: cleanNumber(point.y) })) }),
+              ...(enemy.duel.finale === undefined ? {} : { finale: cleanNumber(enemy.duel.finale) }),
+              ...(enemy.duel.escorts === undefined ? {} : { escorts: [...enemy.duel.escorts] }),
             };
           }
         }
+        if (enemy.escort === true) captured.escort = true;
         if (enemy.attack !== null && enemy.attack !== undefined) {
           captured.attack = {
             kind: enemy.attack.kind,
@@ -632,6 +642,7 @@ export function captureCampaignSnapshot(input) {
           }
           if (enemy.attack.lane !== undefined) captured.attack.lane = enemy.attack.lane;
           if (enemy.attack.phase !== undefined) captured.attack.phase = enemy.attack.phase;
+          if (enemy.attack.delayed !== undefined) captured.attack.delayed = enemy.attack.delayed;
         }
         return captured;
       }),
@@ -952,6 +963,9 @@ function restoreWave(raw, screen, player, expectedLevel) {
         ? defaultRaidCap(expectedLevel)
         : assertNonNegativeInt(raw.raidCap, "slice.wave.raidCap"),
       encounter,
+      ...(raw.bossIncoming === undefined
+        ? {}
+        : { bossIncoming: assertNonNegative(raw.bossIncoming, "slice.wave.bossIncoming") }),
     },
   };
 }
@@ -978,6 +992,14 @@ function restoreTanks(raw) {
       active: assertBoolean(entry.active, `${path}.active`),
     });
   });
+}
+
+function currentDuelHealth(entry, health, maxHealth) {
+  const spec = entry.variant === "boss" ? BOSS_DUELS[entry.encounter] : undefined;
+  if (spec === undefined || maxHealth !== SNAPSHOT_V1_DEFAULTS.duelMaxHealth[entry.encounter]) {
+    return { health, maxHealth };
+  }
+  return { health: Math.round((health * spec.health) / maxHealth), maxHealth: spec.health };
 }
 
 function restoreEnemies(raw, player) {
@@ -1010,9 +1032,10 @@ function restoreEnemies(raw, player) {
     if (alive !== active) {
       fail("invalid-enemy", `${path}.alive and active must match`);
     }
-    const health = assertFinite(entry.health, `${path}.health`);
-    const maxHealth = assertPositive(entry.maxHealth, `${path}.maxHealth`);
-    if (alive && health <= 0) {
+    const savedHealth = assertFinite(entry.health, `${path}.health`);
+    const savedMaxHealth = assertPositive(entry.maxHealth, `${path}.maxHealth`);
+    const { health, maxHealth } = currentDuelHealth(entry, savedHealth, savedMaxHealth);
+    if (alive && health <= 0 && entry.duel?.finale === undefined) {
       fail("invalid-enemy", `${path} is alive with non-positive health`);
     }
     if (health > maxHealth) {
@@ -1133,6 +1156,7 @@ function restoreEnemies(raw, player) {
           phase,
           pendingPhase,
           cycle: assertNonNegativeInt(entry.duel.cycle, `${path}.duel.cycle`),
+          ...restoreDuelStaging(entry.duel, `${path}.duel`),
         };
       } else if (entry.duel !== undefined && entry.duel !== null) {
         fail("invalid-enemy", `${path}.duel without an encounter`);
@@ -1142,6 +1166,7 @@ function restoreEnemies(raw, player) {
     } else if (entry.encounter !== undefined || entry.duel !== undefined) {
       fail("invalid-enemy", `${path} non-boss enemy cannot carry duel fields`);
     }
+    if (entry.escort !== undefined && assertBoolean(entry.escort, `${path}.escort`)) enemy.escort = true;
     enemy.attack = restoreSpecialAttack(entry, path);
     attachEnemyTakeDamage(enemy);
     enemies.push(enemy);
@@ -1149,6 +1174,28 @@ function restoreEnemies(raw, player) {
   }
 
   return { enemies, enemyById, waveCount };
+}
+
+function restoreDuelStaging(raw, path) {
+  const staging = {};
+  if (raw.entrance !== undefined) {
+    if (!Array.isArray(raw.entrance)) fail("invalid-shape", `${path}.entrance must be an array`);
+    staging.entrance = raw.entrance.map((point, index) => {
+      assertPlainObject(point, `${path}.entrance[${index}]`);
+      return {
+        x: assertFinite(point.x, `${path}.entrance[${index}].x`),
+        y: assertFinite(point.y, `${path}.entrance[${index}].y`),
+      };
+    });
+  }
+  if (raw.finale !== undefined) staging.finale = assertNonNegative(raw.finale, `${path}.finale`);
+  if (raw.escorts !== undefined) {
+    if (!Array.isArray(raw.escorts) || raw.escorts.length === 0 || !raw.escorts.every((unit) => ENEMY_VARIANTS[unit])) {
+      fail("invalid-enemy", `${path}.escorts must list enemy variants`);
+    }
+    staging.escorts = [...raw.escorts];
+  }
+  return staging;
 }
 
 function restoreSpecialAttack(entry, path) {
@@ -1214,6 +1261,7 @@ function restoreSpecialAttack(entry, path) {
     if (attack.phase !== undefined && attack.phase !== null) {
       restored.phase = assertNonNegativeInt(attack.phase, `${attackPath}.phase`);
     }
+    if (attack.delayed !== undefined) restored.delayed = assertBoolean(attack.delayed, `${attackPath}.delayed`);
   }
   return restored;
 }
