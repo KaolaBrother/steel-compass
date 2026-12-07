@@ -4,6 +4,7 @@ import test from "node:test";
 import { Scene } from "@vrpai/sdk";
 import {
   BONUS,
+  BONUS_PRESENTATION,
   BONUS_TYPES,
   BONUS_VISUALS,
   applyBonusEffect,
@@ -162,7 +163,7 @@ test("pickup beacons present category icon plates, rings, pillars, magnet, timer
       assert.equal(meshes.find((mesh) => mesh.name === `fx:pickup:beacon:${suffix}`).visible, false);
     }
 
-    slice.bonuses[1].lifetime = BONUS.lifetime * 0.5;
+    slice.bonuses[1].lifetime = BONUS_PRESENTATION.blinkBelow * 0.5;
     slice.bonuses[1].visible = true;
     slice.player.x = slice.bonuses[1].x + 1;
     slice.player.y = slice.bonuses[1].y;
@@ -264,6 +265,7 @@ test("carrier rings track only live pickup-carrying enemies", () => {
   const mesh = collectMeshes(scene).find((entry) => entry.name === "fx:pickup:carrier:0");
   assert.ok(mesh);
   assert.equal(mesh.visible, true);
+  assert.equal(mesh.material.color, bonusColor("invincibility"));
   assertUv2Safe(mesh);
 
   slice.enemies[0].carrier = null;

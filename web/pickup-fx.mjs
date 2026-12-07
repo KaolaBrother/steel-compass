@@ -1,5 +1,5 @@
 import { CanvasTexture, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { BONUS, BONUS_VISUALS } from "../slice/game-slice.mjs";
+import { BONUS, BONUS_PRESENTATION, BONUS_VISUALS } from "../slice/game-slice.mjs";
 import { PICKUP_ICONS, iconPath } from "./icons.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2PlaneGeometry } from "./fx-cards.mjs";
 import { facingYaw } from "./tank-models.mjs";
@@ -696,8 +696,8 @@ export function createPickupFx(scene, options = {}) {
       if (setVisible(spark.mesh, true)) changed = true;
     }
 
-    const iconY = groundTop + 0.95 + 1.05 * Math.sin(Math.PI * t);
-    const iconScale = Math.max(0.2, 1.15 - 0.75 * t);
+    const iconY = groundTop + 0.95 + 1.7 * t;
+    const iconScale = 0.45 + 1.15 * t;
     const iconOpacity = Math.max(0.05, 0.95 * (1 - t));
     if (setPosition(slot.icon, slot.x, iconY, slot.y)) changed = true;
     if (setScale(slot.icon, iconScale, iconScale, iconScale)) changed = true;
@@ -776,7 +776,10 @@ export function createPickupFx(scene, options = {}) {
       const spin = bonus.spin ?? 0;
       const visible = bonus.visible !== false;
       const pulse = Math.sin(age * 5.0);
-      const timerScale = Math.max(0, Math.min(1, (bonus.lifetime ?? BONUS.lifetime) / BONUS.lifetime));
+      const lifetime = bonus.lifetime ?? BONUS.lifetime;
+      const timerScale = lifetime >= BONUS_PRESENTATION.blinkBelow
+        ? 1
+        : Math.max(0, Math.min(1, lifetime / BONUS_PRESENTATION.blinkBelow));
       const ringScale = Math.max(0.001, timerScale * (0.92 + 0.18 * pulse));
       const ringOpacity = 0.5 + 0.12 * pulse;
       const spireScaleY = 0.9 + 0.2 * pulse;
@@ -949,10 +952,11 @@ export function createPickupFx(scene, options = {}) {
       const yaw = facingYaw(direction.x, direction.y);
       const pulse = 0.5 + 0.5 * Math.sin((time ?? 0) * 6 + slot.index * 0.7);
       const scale = 1 + 0.12 * pulse;
+      const color = bonusColor(enemy.carrier);
       if (setPosition(slot.mesh, enemy.x, groundTop + 0.09, enemy.y)) changed = true;
       if (setRotationY(slot.mesh, yaw)) changed = true;
       if (setScale(slot.mesh, scale, 1, scale)) changed = true;
-      if (setMaterialAppearance(slot.mesh.material, slot.state, 0xffe28a, 0xffb347, 1.6 + 0.8 * pulse, 0.45 + 0.2 * pulse)) changed = true;
+      if (setMaterialAppearance(slot.mesh.material, slot.state, color, color, 1.6 + 0.8 * pulse, 0.45 + 0.2 * pulse)) changed = true;
       if (setVisible(slot.mesh, true)) changed = true;
     }
     return changed;
