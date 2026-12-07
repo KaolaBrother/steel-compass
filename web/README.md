@@ -44,13 +44,14 @@ procedural geometry and canvas materials:
 
 | Element | Geometry | Scale (world units) | Material |
 | --- | --- | --- | --- |
-| ground | box | 29.9 x 0.1 x 29.9 at y -0.6, 13x13 grid | dark grey canvas grid |
-| brick | box | 1.8 x 1.5 x 1.8 | brick-red canvas courses |
-| steel | box | 1.8 x 1.5 x 1.8 | steel-grey canvas panel, metalness 0.35 / roughness 0.4 (generator 0.8 / 0.2) |
-| water | box | 1.8 x 0.5 x 1.8 | blue, opacity 0.7, roughness 0 |
-| trees | plate + 5 trunks + 5 crowns | 1.8 footprint, canopy 0.66-1.56 | brown trunks, green crowns |
+| ground | box | 29.9 x 0.1 x 29.9 at y -0.6, 13x13 grid | palette `ground` canvas with a subtle grid |
+| skirt | box | 240 x 0.1 x 240 just under the ground | palette `groundAccent` |
+| brick | box | 1.8 x 1.5 x 1.8 | palette `brick` canvas courses with `mortar` joints |
+| steel | box | 1.8 x 1.5 x 1.8 | palette `steel` canvas panel, metalness 0.35 / roughness 0.4 (generator 0.8 / 0.2) |
+| water | box | 1.8 x 0.5 x 1.8 | palette `water`, opacity 0.7, roughness 0 |
+| trees | plate + 5 trunks + 5 crowns | 1.8 footprint, canopy 0.66-1.56 | brown trunks, palette `canopy` crowns |
 | eagle | base, body, head, two wings | 1.8 footprint | grey base, gold body and wings |
-| boundary | steel boxes | 27 x 2 x 2 at x/z +/-14.5 | steel |
+| boundary | steel boxes | 27 x 2 x 2 at x/z +/-14.5 | palette `perimeter` steel |
 | spawn marker | flat disc | radius 0.5, 0.02 high | emissive green (player) / red (enemy) |
 
 The scale and colours were extracted from the retired Godot baseline's map and wall
@@ -66,6 +67,33 @@ comparison. The serverless WebGPU engine has no scene environment or IBL, where
 a metal that rough renders black, so the renderer draws the steel panel at
 metalness 0.35 / roughness 0.4 with a faint textured emissive: the grey panel
 and its seams read on screen while the plan values still match the generator.
+
+## Stage themes, lights and quality
+
+`stage-themes.mjs` is the one table that owns each stage's look: ten frozen
+entries keyed by level plus `menu`, each with a `biome` (courtyard, desert,
+river, citadel, siege; two stages each along one day from morning to night),
+sun, ambient, hemisphere, clear colour, fog, bloom, grade, vignette, up to four
+`lamps` and a `palette`. `stage-scene.mjs` reads the palette for the ground,
+skirt, brick, steel, water, canopy and perimeter; brick, steel, canopy, Eagle and
+perimeter meshes are created as shadow casters and the ground receives.
+`lighting.mjs` `applyStageTheme(engine, theme, quality)` sets every engine global
+the table names on each stage bind and on the menu, so no stage inherits the one
+before it. The first `app.commit()` sends the SDK's `scene/clear`, which resets
+the engine's sun, ambient, exposure and clear colour on its next frame; `main.js`
+re-applies the theme once that frame has presented. The shadow map is requested
+at 1024 before the renderer starts.
+
+`light-pool.mjs` owns all eight dynamic lights: slots 0-3 are stage lamps
+(`setLamps(list)` at stage bind), 4-6 are effect pulses and 7 is a reserve.
+`pulse({x, y, z, color, intensity, range, duration, priority})` returns a slot
+or `null`; a pulse decays quadratically and frees its slot, and a higher
+priority replaces the weakest pulse. `quality.mjs` has two presets: `full`
+(bloom, pulses, four lamps, FXAA) and `lite` (no bloom or pulses, two lamps,
+resolution scale 0.85). While playing, a rolling p95 of 120 frame intervals
+above 22 ms drops `full` to `lite` once per session; `?quality=lite` or
+`?quality=full` forces a preset. `window.__vrpaiLighting` exposes `current`,
+`theme()`, `quality` and `lights`.
 
 `fx-cards.mjs` holds the shared UV2-safe geometry used where a WebKit WebGPU
 draw needs the explicit position/normal/uv/uv2/index vertex layout: water calls
