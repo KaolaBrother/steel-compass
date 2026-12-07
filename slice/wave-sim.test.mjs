@@ -80,7 +80,7 @@ test("blocked points report enemy-spawn-blocked on each 3.0 s retry and spawn on
     assert.equal(event.remaining, 5);
     assert.equal(event.active, 0);
     assert.equal(event.score, 0);
-    assert.equal(event.lives, 30);
+    assert.equal(event.lives, 3);
   }
   for (let i = 1; i < blockedEvents.length; i += 1) {
     const gap = blockedEvents[i].at - blockedEvents[i - 1].at;
@@ -106,7 +106,7 @@ test("the variant draw protocol is deterministic for a seed", () => {
   }
 });
 
-test("kills record +100 per enemy and +400 for a boss", () => {
+test("a boss without an authored duel records its table score once", () => {
   const slice = createSlice({ stage: LEVEL1, wave: { total: 2, maxActive: 1 }, rng: () => 0.0 });
   run(slice, FRAME * 2);
   assert.equal(slice.enemies.length, 1);
@@ -114,9 +114,9 @@ test("kills record +100 per enemy and +400 for a boss", () => {
   slice.enemies[0].takeDamage(99);
   const events = run(slice, FRAME * 2);
   const destroyed = eventsOfType(events, "enemy-destroyed")[0];
-  assert.equal(destroyed.score, 100);
+  assert.equal(destroyed.score, 400);
   assert.equal(destroyed.active, 0);
-  assert.equal(destroyed.lives, 30);
+  assert.equal(destroyed.lives, 3);
   const boss = eventsOfType(events, "boss-destroyed")[0];
   assert.equal(boss.score, 400);
   assert.equal(slice.score, 400);
@@ -132,8 +132,8 @@ test("player destruction costs a life and respawns at the marker after 2.0 s", (
   });
   const destroyed = eventsOfType(events, "player-destroyed");
   assert.equal(destroyed.length, 1);
-  assert.equal(destroyed[0].lives, 29);
-  assert.equal(slice.lives, 29);
+  assert.equal(destroyed[0].lives, 2);
+  assert.equal(slice.lives, 2);
   assert.equal(slice.player.active, false);
   const waiting = run(slice, 1.6);
   assert.equal(eventsOfType(waiting, "player-respawned").length, 0);
@@ -142,7 +142,7 @@ test("player destruction costs a life and respawns at the marker after 2.0 s", (
   assert.equal(respawn.length, 1);
   assert.equal(respawn[0].x, -4);
   assert.equal(respawn[0].y, 12);
-  assert.equal(respawn[0].lives, 29);
+  assert.equal(respawn[0].lives, 2);
   assert.equal(respawn[0].invincible, PLAYER_TANK.spawnInvincible);
   assert.equal(slice.player.active, true);
   assert.equal(slice.player.health, PLAYER_TANK.health);
@@ -173,17 +173,17 @@ test("the last life ends the wave in game-over with no respawn", () => {
 test("an eagle hit ends in game-over without touching lives", () => {
   const slice = createSlice({ stage: LEVEL1, wave: true, enemySeed: 5 });
   slice.score = 1400;
-  slice.lives = 29;
+  slice.lives = 2;
   const events = run(slice, 0.4, {
     fireShot: { x: 0, y: 10.95, direction: "down", faction: "enemy", speed: 15, damage: 1 },
   });
   const over = eventsOfType(events, "game-over")[0];
   assert.ok(over, "no game-over event");
   assert.equal(over.cause, "eagle");
-  assert.equal(over.lives, 29);
+  assert.equal(over.lives, 2);
   assert.equal(over.score, 1400);
   assert.equal(slice.outcome, "game-over");
-  assert.equal(slice.lives, 29);
+  assert.equal(slice.lives, 2);
 });
 
 test("the last kill arms level-complete 2.0 s later", () => {
@@ -203,8 +203,8 @@ test("the last kill arms level-complete 2.0 s later", () => {
   const after = run(slice, 0.5);
   const complete = eventsOfType(after, "level-complete");
   assert.equal(complete.length, 1);
-  assert.equal(complete[0].score, 100);
-  assert.equal(complete[0].lives, 30);
+  assert.equal(complete[0].score, 1600);
+  assert.equal(complete[0].lives, 4);
   assert.equal(complete[0].remaining, 0);
   assert.equal(complete[0].active, 0);
   assert.equal(slice.outcome, "level-complete");

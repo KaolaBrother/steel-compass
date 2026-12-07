@@ -1,3 +1,5 @@
+import { STAKES } from "./stakes.mjs";
+
 export const SCREENS = Object.freeze({
   menu: "menu",
   levelSelect: "level-select",
@@ -103,9 +105,7 @@ export const LEVELS = Object.freeze(
   ),
 );
 
-export const DEFAULT_TIME_SECONDS = 105;
-
-export const HUD_DANGER_LIVES = 5;
+export const HUD_DANGER_LIVES = STAKES.dangerLives;
 
 export const BONUS_BANNER_DURATION = 3.0;
 
@@ -251,7 +251,7 @@ export function createScreenState(patch = {}) {
     screen: patch.screen ?? SCREENS.menu,
     level: patch.level ?? 1,
     score,
-    lives: patch.lives ?? 30,
+    lives: patch.lives ?? STAKES.startLives,
     enemies: patch.enemies ?? 20,
     bonus: patch.bonus ?? null,
     countdown: patch.countdown ?? null,
@@ -281,7 +281,14 @@ export function createScreenState(patch = {}) {
     stats: {
       score: patch.stats?.score ?? score,
       tanksDestroyed: patch.stats?.tanksDestroyed ?? 20,
-      timeSeconds: patch.stats?.timeSeconds ?? DEFAULT_TIME_SECONDS,
+      timeSeconds: patch.stats?.timeSeconds ?? 0,
+      stageScore: patch.stats?.stageScore ?? 0,
+      stars: patch.stats?.stars ?? 0,
+      bonuses: {
+        noDeath: patch.stats?.bonuses?.noDeath === true,
+        underPar: patch.stats?.bonuses?.underPar === true,
+        fortress: patch.stats?.bonuses?.fortress === true,
+      },
     },
     failure: patch.failure ?? null,
   };

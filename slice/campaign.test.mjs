@@ -90,7 +90,7 @@ test("level select opens and returns without touching the run", () => {
   assert.equal(campaign.state.screen, SCREENS.playing);
   assert.equal(campaign.state.level, 3);
   assert.equal(campaign.state.score, 0);
-  assert.equal(campaign.state.lives, 30);
+  assert.equal(campaign.state.lives, 3);
   assert.equal(campaign.state.enemies, 9);
 });
 
@@ -101,7 +101,7 @@ test("start always begins level 1 and a level pick starts that level", () => {
   assert.equal(campaign.state.screen, SCREENS.playing);
   assert.equal(campaign.state.level, 1);
   assert.equal(campaign.state.score, 0);
-  assert.equal(campaign.state.lives, 30);
+  assert.equal(campaign.state.lives, 3);
 });
 
 test("pause freezes the slice and resume continues it", () => {
@@ -130,7 +130,7 @@ test("a destroyed player costs a life and respawns after the delay", () => {
   const campaign = createCampaign();
   campaign.action({ type: ACTIONS.start });
   forcePlayerDestroyed(campaign);
-  assert.equal(campaign.state.lives, 29);
+  assert.equal(campaign.state.lives, 2);
   assert.equal(campaign.state.screen, SCREENS.playing);
   const events = run(campaign, 2.5);
   assert.ok(events.some((event) => event.type === "player-respawned"));
@@ -156,7 +156,7 @@ test("an eagle hit ends the run without costing a life", () => {
   forceEagleDestroyed(campaign);
   assert.equal(campaign.state.screen, SCREENS.gameOver);
   assert.equal(campaign.state.gameOverMessage, LABELS.eagleDestroyed);
-  assert.equal(campaign.state.lives, 30);
+  assert.equal(campaign.state.lives, 3);
 });
 
 test("the pause button on game over restarts the same level fresh", () => {
@@ -171,7 +171,7 @@ test("the pause button on game over restarts the same level fresh", () => {
   assert.equal(campaign.state.screen, SCREENS.playing);
   assert.equal(campaign.state.level, 4);
   assert.equal(campaign.state.score, 0);
-  assert.equal(campaign.state.lives, 30);
+  assert.equal(campaign.state.lives, 3);
   assert.equal(campaign.state.enemies, 8);
   assert.notEqual(campaign.slice, finished);
 });
@@ -188,7 +188,7 @@ test("retry on game over restarts the same level fresh", () => {
   assert.equal(campaign.state.screen, SCREENS.playing);
   assert.equal(campaign.state.level, 4);
   assert.equal(campaign.state.score, 0);
-  assert.equal(campaign.state.lives, 30);
+  assert.equal(campaign.state.lives, 3);
   assert.equal(campaign.state.enemies, 8);
   assert.equal(campaign.state.countdown, null);
   assert.notEqual(campaign.slice, finished);
@@ -237,7 +237,7 @@ test("level complete shows the statistics and continue carries score and lives",
   assert.equal(campaign.state.screen, SCREENS.levelComplete);
   assert.equal(campaign.state.stats.score, campaign.slice.score);
   assert.equal(campaign.state.stats.tanksDestroyed, 6);
-  assert.equal(campaign.state.stats.timeSeconds, 105);
+  assert.equal(campaign.state.stats.timeSeconds, Math.round(campaign.slice.clearTime * 1000) / 1000);
   const carried = { score: campaign.slice.score, lives: campaign.slice.lives };
   campaign.action({ type: ACTIONS.continue });
   assert.equal(campaign.state.screen, SCREENS.playing);
@@ -281,7 +281,7 @@ test("a fresh start resets the carried run values", () => {
   campaign.action({ type: ACTIONS.start });
   assert.equal(campaign.state.level, 1);
   assert.equal(campaign.state.score, 0);
-  assert.equal(campaign.state.lives, 30);
+  assert.equal(campaign.state.lives, 3);
 });
 
 test("score and enemies track the live wave", () => {

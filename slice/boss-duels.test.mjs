@@ -218,7 +218,7 @@ test("ordinary fire hurts the boss throughout: mark, volley, recovery and cue", 
     const down = all.filter((event) => event.type === "boss-destroyed");
     assert.equal(down.length, 1);
     assert.equal(down[0].encounter, "guard");
-    assert.equal(slice.score, 400, "one enemy score and one boss bonus");
+    assert.equal(slice.score, 2000, "the guard table score, once");
     assert.equal(slice.counters.bossesDestroyed, 1);
     const drops = all.filter((event) => event.type === "bonus-spawned");
     assert.equal(drops.length, 1);
@@ -378,7 +378,7 @@ test("overkill during the phase cue fires the death and score path exactly once"
     assert.equal(countOf(events, "enemy-destroyed"), 1);
     assert.equal(countOf(events, "boss-destroyed"), 1);
     assert.equal(events.filter((event) => event.type === "boss-phase-changed").length, 0);
-    assert.equal(slice.score, 400);
+    assert.equal(slice.score, 2000);
     assert.equal(slice.counters.bossesDestroyed, 1);
     assert.equal(events.filter((event) => event.type === "bonus-spawned").length, 1);
   }

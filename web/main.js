@@ -38,6 +38,7 @@ import { createQuality } from "./quality.mjs";
 import { createCameraFeedback, PEAK_OFFSET } from "./camera-feedback.mjs";
 import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
+import { createRecords } from "./records.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
 
 const hud = document.getElementById("hud");
@@ -52,6 +53,8 @@ const continueFlow = createContinueFlow({
   now: () => performance.now(),
 });
 window.__vrpaiContinue = continueFlow;
+const records = createRecords({ search: window.location.search, checkpoint: continueFlow.summary() });
+window.__vrpaiRecords = records;
 let flushInput = () => {};
 
 const audio = createAudio();
@@ -814,6 +817,7 @@ async function main() {
       for (const wall of boundSlice.stage.walls.values()) {
         if (!wall.alive) stageScene.removeCell(`${wall.column},${wall.row}`);
       }
+      stageScene.updateWalls(boundSlice.stage.walls);
     }
     if (!player) {
       player = makePlayer();
@@ -842,6 +846,7 @@ async function main() {
   function syncScreens() {
     const continueSummary = continueFlow.summary();
     screens.setContinueRun(continueSummary);
+    screens.setUnlockedThrough(records.unlockedThrough);
     const continueLabel = continueSummary?.label ?? null;
     if (campaign.state !== lastRendered || continueLabel !== lastContinueLabel) {
       screens.render(campaign.state);
@@ -1376,6 +1381,7 @@ async function main() {
         }
       }
       continueFlow.afterStep(events);
+      records.observe(campaign, events);
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
@@ -1386,6 +1392,7 @@ async function main() {
         app.setCamera(camera);
         dirty = true;
       }
+      if (slice.stage && stageScene.updateWalls(slice.stage.walls)) dirty = true;
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }

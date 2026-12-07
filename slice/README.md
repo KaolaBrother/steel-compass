@@ -322,7 +322,7 @@ change.
 `createSlice({stage, wave: true})` — or `wave: {...}` with overrides — replays
 the `game_manager.gd` wave and outcome rules on top of a stage slice
 ([waves.md](../docs/reference/waves.md) is the Godot record). The slice gains
-`score`, `lives` (30) and `wave {remaining, active, timer, maxActive,
+`score`, `lives` (3) and `wave {remaining, active, timer, maxActive,
 interval, spawns, playerSpawn, respawnTimer, completeTimer}`; the player
 starts at the stage's first `player_spawn` marker facing `up` unless its pose
 is supplied. Only wave-spawned enemies carry `fromWave` and count in
@@ -337,8 +337,9 @@ and retries at the next interval; while `active == 4` no attempt runs and the
 timer sinks past due, so a freed slot refills on the next frame. A successful
 attempt emits `enemy-spawned` and decrements `remaining`.
 
-Reaps add `+100` to `score` on `enemy-destroyed` and `+300` more on
-`boss-destroyed` (+400 net). A destroyed player emits `player-destroyed` and
+Reaps add the enemy's score from `STAKES` (`stakes.mjs`, the one table of
+score and life values) times the kill-chain multiplier; see
+[Stakes](#stakes). A destroyed player emits `player-destroyed` and
 drops `lives` by one: `lives > 0` arms a 2.0 s respawn — `player-respawned`
 restores the tank at `wave.playerSpawn` with health 3, facing `up`, invincible
 1.0 — while `lives <= 0` ends the slice with `game-over` `cause: "lives"`. An
@@ -347,6 +348,22 @@ leaves `remaining <= 0 && active <= 0` arms a 2.0 s timer that emits
 `level-complete` and sets `outcome` — after which stepping stops, as with any
 outcome. Every wave and outcome event carries the post-update `score`,
 `lives`, `remaining` and `active` for the per-event record.
+
+## Stakes
+
+`stakes.mjs` holds `STAKES` and the rules read from it. A reap scores by
+authored boss encounter first, then by variant. A kill within 4 s of the
+previous one raises the multiplier by one up to 5; a lapse or a damaging hit
+on the player resets it, and each change emits `chain-changed`
+(`multiplier`, `cause` of `kill`, `timeout` or `hit`).
+
+`level-complete` carries `timeSeconds` (the moment the last enemy was reaped),
+`parSeconds` (authored per encounter, 12 s per roster entry by default),
+`bonuses {noDeath, underPar, fortress}`, `bonusScore` and `stars`. Under par
+is strictly less than par; the fortress is every brick and steel cell around
+the Eagle. One star is for clearing, two for losing no life, three for also
+beating par. A clear with no life lost adds one life while below 5. The
+extra-life pickup adds one while below 9, and a loaded save is capped at 9.
 
 ## Pickup effects
 
@@ -385,7 +402,7 @@ independent entries. Each step ticks the registry and an expired entry emits
   are not frozen, in-flight shots continue, and a re-collection restarts a
   frozen tank's own timer. The Godot blue tint is a one-way material change
   and is rendering, not slice state.
-- `extra-life` adds one to `slice.lives` when a wave owns the lives count.
+- `extra-life` adds one to `slice.lives`, up to 9, when a wave owns the lives count.
 - `heavy-shell` refills `slice.heavyShell` to
   `BONUS_EFFECT.heavyShellCount` (3). Each player trigger pull that actually
   fires debits one and stores `player.damage + BONUS_EFFECT.heavyShellBonusDamage`
@@ -501,10 +518,9 @@ completion statistics.
 
 `campaign.action({type, level?})` applies the recorded transitions: `start`
 always enters level 1; `select-level` enters the picked stage; both reset
-score 0 / lives 30; `pause` toggles playing/paused and — on the game-over
-screen, matching the unbound Godot restart handler — restarts the same level
-fresh; `retry` exposes that same-level fresh start as its own game-over
-action; `menu` clears the world back to the menu; `continue` on level-complete
+score 0 / lives 3; `pause` toggles playing/paused and — on the game-over
+screen — retries the stage; `retry` is the same game-over action: the stage
+restarts with the score and ability charges it was entered with and 3 lives; `menu` clears the world back to the menu; `continue` on level-complete
 advances `level + 1` with the run's score and lives carried into the new
 slice, and exits to the menu on stage ten. `quit` is unhandled (a browser
 cannot quit).
@@ -518,7 +534,8 @@ label) refresh each step, a pending `wave.respawnTimer` surfaces as the
 game-over panel), `game-over` picks its message from `cause`
 (`"eagle"` / `"lives"`, lives untouched on the eagle loss) and
 `level-complete` fills the statistics — live score, `maxEnemies - remaining`
-destroyed and the static `用时: 01:45` the Godot scene never updates.
+destroyed, the real stage time, the score earned in this stage, stars and
+bonuses.
 `campaign.state` is replaced only when one of those values changes, so a
 renderer can diff by identity.
 
