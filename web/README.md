@@ -240,10 +240,21 @@ screens, with d-pad/stick moving the focus — the `ui_*` bindings of the
 Godot input map. Pause stays pointer-only through the `暂停` button, which
 also retries the stage on game over (stage-entry score, 3 lives); the
 game-over panel adds an explicit `重试` button with the same retry, reachable by touch, a focused Enter/Space and gamepad confirm.
-While `wave.respawnTimer` runs the HUD shows a `重生中` countdown instead of
-the game-over panel. `继续` on the completion screen carries score and lives
-into the next stage and exits to the menu on stage ten. The gameplay HUD
-binds its `分数`/`生命`/`剩余敌方坦克` fields to the live wave state.
+While `wave.respawnTimer` runs the HUD shows a respawn chip with a radial
+countdown instead of the game-over panel. `继续` on the completion screen carries score and lives
+into the next stage and exits to the menu on stage ten.
+
+## Gameplay HUD
+
+`slice/screens.mjs` builds the DOM-free HUD model (`screenView(state).hud`) and
+`hud.mjs` with `hud.css` draws it: one top band (48 CSS px in landscape, 56 in
+portrait, plus the safe-area inset) holding stage, lives, health, enemy pips,
+score, chain badge, pause and sound, with the boss bar along its lower edge.
+Buff chips sit under the band; ability chips with key caps appear at the bottom
+only on a fine pointer. `frameObstacles` hands the camera fit the band and the
+touch controls, so every stage is framed the same. The DOM is written only when
+a value changes; base-threat, low-health and pickup alerts are also announced
+through a polite live region.
 
 The slice simulates the shared stage cells: walls block tank movement and
 shots by the recorded tile rules, destructible cells take damage per hit,
