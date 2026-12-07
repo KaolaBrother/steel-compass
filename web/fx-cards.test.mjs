@@ -13,6 +13,7 @@ function installCanvasStub() {
     lineWidth: 0,
     fillRect() {},
     strokeRect() {},
+    clearRect() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},

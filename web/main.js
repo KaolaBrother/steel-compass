@@ -28,6 +28,7 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { createCanopy } from "./tile-canopy.mjs";
 import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
@@ -861,7 +862,7 @@ async function main() {
       stageScene.reset();
     } else {
       stage = STAGES[campaign.level - 1];
-      stageScene = buildStageScene(stage, GRID, app);
+      stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }));
     }
     if (boundSlice.stage) {
       for (const wall of boundSlice.stage.walls.values()) {
@@ -1460,7 +1461,7 @@ async function main() {
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }
-    if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
+    if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
       lighting = applyStageTheme(engine, theme, quality.preset);
       lightPool.setQuality(quality.preset);

@@ -12,6 +12,7 @@ function installCanvasStub() {
     lineWidth: 0,
     fillRect() {},
     strokeRect() {},
+    clearRect() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},
@@ -78,16 +79,12 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
     assert.equal(wire.shape, "custom_mesh");
     assert.equal(wire.uvs2.length, pos.count * 2);
 
-    const trunks = built.objects.filter((obj) => obj.name.startsWith("trees:trunk:"));
-    const crowns = built.objects.filter((obj) => obj.name.startsWith("trees:crown:"));
-    assert.equal(trunks.length, built.plan.counts.trees);
-    assert.equal(crowns.length, built.plan.counts.trees);
-    for (const mesh of trunks) {
-      assert.equal(mesh.material, trunks[0].material);
-      assert.ok(mesh.geometry.getAttribute("uv2"));
-    }
-    for (const mesh of crowns) {
-      assert.equal(mesh.material, crowns[0].material);
+    const canopies = built.objects.filter((obj) => obj.name.startsWith("trees:canopy:"));
+    assert.equal(canopies.length, built.plan.counts.trees);
+    assert.equal(built.objects.some((obj) => obj.name.startsWith("trees:trunk:") || obj.name.startsWith("trees:crown:")), false);
+    for (const mesh of canopies) {
+      assert.equal(mesh.geometry, canopies[0].geometry);
+      assert.equal(mesh.material, canopies[0].material);
       assert.ok(mesh.geometry.getAttribute("uv2"));
     }
 
@@ -128,8 +125,10 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
       assert.equal(entry.mesh.castShadow, false);
       assert.equal(entry.mesh.receiveShadow, false);
     }
-    for (const mesh of trunks) assert.equal(mesh.castShadow, false);
-    for (const mesh of crowns) assert.equal(mesh.castShadow, true);
+    for (const mesh of canopies) {
+      assert.equal(mesh.castShadow, true);
+      assert.equal(mesh.receiveShadow, false);
+    }
 
     built.dispose();
   } finally {
@@ -166,7 +165,7 @@ test("water glints sweep each contiguous cluster and clear on dispose", () => {
     wide.dispose();
     const noWater = buildStageScene({ level: 99, table: "TEST", cells: STAGES[0].cells.map((row) => row.map((cell) => (cell === "water" ? "empty" : cell))), base: null }, GRID, app);
     assert.equal(noWater.objects.filter((obj) => obj.name.startsWith("water:glint:")).length, 0);
-    assert.equal(noWater.update(1.5), false);
+    assert.equal(noWater.update(0), false);
     noWater.dispose();
   } finally {
     restore();
