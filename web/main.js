@@ -47,6 +47,7 @@ import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
 import { createStageFlow } from "./stage-flow.mjs";
+import { createFlowScore } from "./flow-score.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
 import { createBattleScars } from "./battle-scars.mjs";
 import { createMenuDiorama } from "./menu-diorama.mjs";
@@ -95,7 +96,11 @@ function isPlaying() {
 
 function syncBgm() {
   bgm.setStage(campaign.level);
-  bgm.setActive(isPlaying());
+  const screen = campaign.state.screen;
+  if (screen === SCREENS.menu || screen === SCREENS.levelSelect) bgm.setScene("menu");
+  else if (screen === SCREENS.failure) bgm.setScene("off");
+  else bgm.setScene("stage");
+  bgm.setPaused(screen === SCREENS.paused);
 }
 
 function handleScreenAction(action) {
@@ -433,6 +438,8 @@ async function main() {
     panelHeld: () => destructionFx.holdsGameOver(),
   });
   window.__vrpaiStageFlow = stageFlow;
+  const flowScore = createFlowScore({ campaign, stageFlow, bgm, root: screens.root });
+  window.__vrpaiFlowScore = flowScore;
   const cameraFeedback = createCameraFeedback();
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
   const eagleHq = createEagleHq(app.scene);
@@ -737,6 +744,7 @@ async function main() {
     feel.bind(nextTheme);
     screens.hud.bind();
     stageFlow.bind(boundSlice);
+    flowScore.bind(boundSlice);
     campaignMap.bind();
     duelFx.bind(boundSlice);
     if (boundSlice === null) {
@@ -1390,6 +1398,7 @@ async function main() {
     continueFlow.update();
     reflect();
     stageFlow.update(dt);
+    flowScore.update(dt, frameEvents);
     campaignMap.update(dt);
     screens.hud.update(dt, frameEvents);
     if (sliceRebound) {

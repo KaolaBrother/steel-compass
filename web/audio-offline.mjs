@@ -261,6 +261,28 @@ class BufferSourceNode extends Node {
   }
 }
 
+class MediaElementSourceNode extends Node {
+  constructor(context, element) {
+    super(context);
+    this.element = element;
+    this.position = 0;
+  }
+
+  render(sample, time) {
+    const element = this.element;
+    if (!element || element.paused !== false) return 0;
+    const data = element.__samples;
+    if (!data || data.length === 0) return 0;
+    const rate = element.__sampleRate ?? this.context.sampleRate;
+    const index = Math.floor(this.position) % data.length;
+    const next = (index + 1) % data.length;
+    const fraction = this.position - Math.floor(this.position);
+    const value = data[index] * (1 - fraction) + data[next] * fraction;
+    this.position += rate / this.context.sampleRate;
+    return value;
+  }
+}
+
 class DynamicsCompressorNode extends Node {
   constructor(context) {
     super(context);
@@ -344,6 +366,12 @@ export function createOfflineAudioContext(options = {}) {
   context.createBufferSource = () => {
     const node = register(new BufferSourceNode(context));
     sources.push(node);
+    return node;
+  };
+  context.createMediaElementSource = (element) => {
+    if (element.__source) return element.__source;
+    const node = register(new MediaElementSourceNode(context, element));
+    element.__source = node;
     return node;
   };
   context.createBuffer = (channels, frameCount, rate) => new AudioBuffer(channels, frameCount, rate ?? sampleRate);
