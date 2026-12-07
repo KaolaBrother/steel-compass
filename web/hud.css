@@ -279,6 +279,58 @@
   animation: hud-flash 0.3s steps(2, start) infinite;
 }
 
+.hud-boss[data-duel="entrance"] .hud-boss-fill {
+  width: calc(var(--fill) * var(--duel-fill, 0) * 100%);
+}
+
+.hud-boss[data-duel="weak"] .hud-boss-segment {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 205, 74, 0.95);
+}
+
+.hud-boss[data-duel="weak"] {
+  animation: duel-weak-pulse 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes duel-weak-pulse {
+  from {
+    filter: drop-shadow(0 0 1px rgba(255, 200, 69, 0.7));
+  }
+  to {
+    filter: drop-shadow(0 0 7px rgba(255, 200, 69, 1));
+  }
+}
+
+.hud-boss-segment[data-broken="true"] {
+  animation: duel-segment-fall 0.55s ease-in forwards;
+}
+
+@keyframes duel-segment-fall {
+  0% {
+    transform: translateY(0) skewX(0deg);
+    opacity: 1;
+  }
+  35% {
+    transform: translateY(1px) skewX(-6deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(4px) skewX(-14deg);
+    opacity: 0.28;
+  }
+}
+
+.hud-boss[data-duel="finale"] .hud-boss-segment {
+  animation: duel-segment-fall 0.6s ease-in forwards;
+}
+
+.hud-boss[data-duel="finale"] {
+  animation: hud-flash 0.22s steps(2, start) 3;
+}
+
+.hud-boss[data-duel="break"] {
+  animation: hud-flash 0.18s steps(2, start) 4;
+}
+
 .hud-buffs {
   position: absolute;
   top: calc(var(--hud-height) + 8px);
@@ -637,6 +689,11 @@ body[data-touch] .hud-abilities {
   .hud-health[data-low="true"] .hud-pip,
   .hud-eagle[data-alert="true"],
   .hud-boss[data-cue="true"],
+  .hud-boss[data-duel="weak"],
+  .hud-boss[data-duel="finale"],
+  .hud-boss[data-duel="break"],
+  .hud-boss-segment[data-broken="true"],
+  .hud-boss[data-duel="finale"] .hud-boss-segment,
   .hud-lives[data-pop="true"],
   .hud-buff[data-pop="true"],
   .hud-ability[data-pop="true"],
@@ -646,5 +703,11 @@ body[data-touch] .hud-abilities {
 
   .hud-edge[data-on="true"] {
     opacity: 0.7;
+  }
+
+  .hud-boss-segment[data-broken="true"],
+  .hud-boss[data-duel="finale"] .hud-boss-segment {
+    opacity: 0.3;
+    transform: translateY(3px);
   }
 }

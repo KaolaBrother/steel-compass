@@ -159,6 +159,7 @@ export function createDestructionFx(scene, options = {}) {
   const sequences = [];
   let overlayAge = -1;
   let seed = 17;
+  let pendingFinaleBoss = false;
 
   function makeOverlay() {
     if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
@@ -753,10 +754,22 @@ export function createDestructionFx(scene, options = {}) {
     let dirty = false;
     for (const cluster of lethalClusters(events)) {
       const type = cluster.event.type === "boss-destroyed" ? "boss" : "tank";
+      if (type === "boss" && pendingFinaleBoss) {
+        pendingFinaleBoss = false;
+        dirty = true;
+        continue;
+      }
       addSequence(type, cluster.x, cluster.z, destructionKind(cluster.event));
       dirty = true;
     }
     for (const event of events ?? []) {
+      if (event?.type === "duel-finale-started" && Number.isFinite(event.x) && Number.isFinite(event.y)) {
+        if (!sequences.some((seq) => seq.type === "boss")) {
+          addSequence("boss", event.x, event.y, event.encounter ?? "boss");
+        }
+        pendingFinaleBoss = true;
+        dirty = true;
+      }
       if (event?.type === "wall-destroyed" && event.element === "eagle" && !sequences.some((seq) => seq.type === "eagle")) {
         addSequence("eagle", event.x, event.y, "eagle");
         dirty = true;
@@ -863,6 +876,7 @@ export function createDestructionFx(scene, options = {}) {
 
   function bind() {
     sequences.length = 0;
+    pendingFinaleBoss = false;
     for (const pool of [spheres, debris, embers, rings, cracks, beams]) {
       for (const slot of pool) releaseLeaf(slot);
     }

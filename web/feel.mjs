@@ -69,7 +69,7 @@ export const FEEL_EVENTS = Object.freeze({
   "duel-entrance-completed": null,
   "duel-weak-window-opened": null,
   "duel-weak-window-closed": null,
-  "duel-phase-broken": null,
+  "duel-phase-broken": "boss-phase-break",
   "duel-escort-removed": null,
   "duel-finale-started": null,
   "special-windup-started": null,
