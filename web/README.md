@@ -50,9 +50,13 @@ procedural geometry and canvas materials:
 | steel | box | 1.8 x 1.5 x 1.8 | palette `steel` canvas panel, metalness 0.35 / roughness 0.4 (generator 0.8 / 0.2) |
 | water | box | 1.8 x 0.5 x 1.8 | palette `water`, opacity 0.7, roughness 0 |
 | trees | plate + 5 trunks + 5 crowns | 1.8 footprint, canopy 0.66-1.56 | brown trunks, palette `canopy` crowns |
-| eagle | base, body, head, two wings | 1.8 footprint | grey base, gold body and wings |
 | boundary | steel boxes | 27 x 2 x 2 at x/z +/-14.5 | palette `perimeter` steel |
-| spawn marker | flat disc | radius 0.5, 0.02 high | emissive green (player) / red (enemy) |
+| spawn marker | flat disc | radius 0.5, 0.02 high | emissive red (enemy) |
+
+The Eagle tile keeps its plan descriptor and its wall cell, but `stage-scene.mjs` draws
+no placeholder for it: `eagle-hq.mjs` owns that tile's visual, the enemy gates and the
+player pad. Spawn markers stay flat discs for the enemy spawn points only; the player
+spawn is marked by the single gold pad described below.
 
 The scale and colours were extracted from the retired Godot baseline's map and wall
 generators (`6851309373bef27f97ce7b3b9e4a8c2073305904`); trees keep that generator's five-tree
@@ -67,6 +71,31 @@ comparison. The serverless WebGPU engine has no scene environment or IBL, where
 a metal that rough renders black, so the renderer draws the steel panel at
 metalness 0.35 / roughness 0.4 with a faint textured emissive: the grey panel
 and its seams read on screen while the plan values still match the generator.
+
+## Eagle headquarters, gates and ward
+
+`eagle-hq.mjs` builds the headquarters on the Eagle tile, one gate at every enemy
+spawn point on the perimeter, and the one player pad. `main.js` imports it, constructs
+it once, calls `bind({plan, theme, level})` at stage bind and `update(slice, dt)` in
+the frame loop, and exposes the instance as `window.__vrpaiEagle` for QA.
+
+The monument is a stepped stone plinth, a gold trim band, a merged box-and-wedge gold
+eagle and a flag pole whose banner sways: four standing meshes built from the
+`fx-cards.mjs` UV2 box and a local wedge prism, coloured from the theme's `perimeter`
+plus the fixed gold. `setState("intact" | "threatened" | "destroyed")` switches the
+look; threatened pulses the banner and trim red by `level`, destroyed swaps the four
+standing meshes for a rubble pile and a broken statue. In the frame loop the module
+derives destroyed from the Eagle wall, threatened from the nearest living enemy inside
+`threatRadius`, and the ward from `slice.eagleWard`.
+
+The ward dome is a UV2 hemisphere with a procedural hexagon alpha texture: it covers
+the monument and pulses while `eagleWard` is true, and the first update that sees the
+ward absorbed flashes and breaks it out over `breakDuration`.
+
+Each enemy spawn point gets one merged arch with a warning-stripe canvas and one light
+bar, two meshes per gate and at most seven gates. `spawnCharge(wave)` reads
+`slice.wave.timer` and stays 0 until the last second before a spawn, so the bars fill
+without touching the simulation. One gold chevron pad sits at the first player spawn.
 
 ## Stage themes, lights and quality
 
