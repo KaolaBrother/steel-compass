@@ -159,6 +159,14 @@ before it is dropped. Final-stage completion and game over remove the save,
 including any pending periodic write. Query-booted `?stage=N`/`?level=N`
 sessions are isolated and perform no checkpoint lookup, write or clear.
 
+`records.mjs` owns `3dbattlecity:records:v1`: per stage the best stage score,
+best time and stars, plus `unlockedThrough`. Clearing stage N unlocks N+1 and
+level select disables the rest. With no readable records, an existing
+checkpoint unlocks every stage up to its own (one more if it sits on the
+completion screen). A missing or corrupt value falls back to defaults.
+`?unlock=all` opens every stage without saving that, and direct stage queries
+write no records.
+
 Restoring a run rebinds the scene from the slice before presentation: removed
 or damaged wall cells are applied to the new stage scene, and player visibility
 and facing, active enemies, pickups, live shots, missiles, warnings, bomber and
@@ -201,9 +209,8 @@ d-pad and left stick (0.5 deadzone) to the four directions and button 0
 (A/Cross) to fire in play and to confirm the focused menu control on the
 screens, with d-pad/stick moving the focus — the `ui_*` bindings of the
 Godot input map. Pause stays pointer-only through the `暂停` button, which
-also carries the recorded game-over restart quirk (same level, score 0,
-lives 30); the game-over panel adds an explicit `重试` button with the same
-restart, reachable by touch, a focused Enter/Space and gamepad confirm.
+also retries the stage on game over (stage-entry score, 3 lives); the
+game-over panel adds an explicit `重试` button with the same retry, reachable by touch, a focused Enter/Space and gamepad confirm.
 While `wave.respawnTimer` runs the HUD shows a `重生中` countdown instead of
 the game-over panel. `继续` on the completion screen carries score and lives
 into the next stage and exits to the menu on stage ten. The gameplay HUD
