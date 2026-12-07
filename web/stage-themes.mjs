@@ -1,0 +1,244 @@
+export const BIOMES = Object.freeze(["courtyard", "desert", "river", "citadel", "siege"]);
+
+export const MAX_STAGE_LAMPS = 4;
+
+function deepFreeze(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const key of Object.keys(value)) deepFreeze(value[key]);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+const rgb = (r, g, b) => ({ r, g, b });
+
+const PALETTES = {
+  courtyard: {
+    ground: rgb(0.6, 0.53, 0.42),
+    groundAccent: rgb(0.48, 0.42, 0.33),
+    brick: rgb(0.72, 0.32, 0.2),
+    mortar: rgb(0.42, 0.33, 0.27),
+    steel: rgb(0.55, 0.57, 0.66),
+    water: rgb(0.2, 0.42, 0.78),
+    canopy: rgb(0.24, 0.52, 0.22),
+    perimeter: rgb(0.48, 0.47, 0.52),
+  },
+  desert: {
+    ground: rgb(0.8, 0.66, 0.43),
+    groundAccent: rgb(0.68, 0.53, 0.33),
+    brick: rgb(0.78, 0.45, 0.26),
+    mortar: rgb(0.56, 0.42, 0.3),
+    steel: rgb(0.6, 0.58, 0.55),
+    water: rgb(0.14, 0.5, 0.62),
+    canopy: rgb(0.42, 0.52, 0.2),
+    perimeter: rgb(0.62, 0.5, 0.36),
+  },
+  river: {
+    ground: rgb(0.46, 0.54, 0.4),
+    groundAccent: rgb(0.34, 0.42, 0.31),
+    brick: rgb(0.64, 0.3, 0.22),
+    mortar: rgb(0.36, 0.32, 0.28),
+    steel: rgb(0.48, 0.54, 0.6),
+    water: rgb(0.14, 0.36, 0.62),
+    canopy: rgb(0.17, 0.46, 0.24),
+    perimeter: rgb(0.4, 0.44, 0.42),
+  },
+  citadel: {
+    ground: rgb(0.5, 0.5, 0.54),
+    groundAccent: rgb(0.38, 0.38, 0.42),
+    brick: rgb(0.6, 0.3, 0.24),
+    mortar: rgb(0.3, 0.28, 0.28),
+    steel: rgb(0.56, 0.6, 0.7),
+    water: rgb(0.16, 0.3, 0.5),
+    canopy: rgb(0.22, 0.4, 0.24),
+    perimeter: rgb(0.36, 0.38, 0.44),
+  },
+  siege: {
+    ground: rgb(0.52, 0.52, 0.58),
+    groundAccent: rgb(0.4, 0.4, 0.46),
+    brick: rgb(0.66, 0.3, 0.22),
+    mortar: rgb(0.32, 0.28, 0.28),
+    steel: rgb(0.5, 0.56, 0.68),
+    water: rgb(0.12, 0.24, 0.46),
+    canopy: rgb(0.18, 0.36, 0.26),
+    perimeter: rgb(0.3, 0.3, 0.36),
+  },
+};
+
+const NEUTRAL_GRADE = { exposure: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 };
+const NO_FOG = { density: 0, color: [0, 0, 0] };
+
+const lamp = (x, y, z, color, intensity, range) => ({ x, y, z, color, intensity, range });
+
+function theme(level, biome, entry) {
+  return {
+    level,
+    biome,
+    hour: entry.hour,
+    sun: entry.sun,
+    ambient: entry.ambient,
+    hemisphere: entry.hemisphere,
+    clear: entry.clear,
+    fog: entry.fog ?? NO_FOG,
+    bloom: entry.bloom,
+    grade: { ...NEUTRAL_GRADE, ...(entry.grade ?? {}) },
+    vignette: entry.vignette,
+    lamps: entry.lamps ?? [],
+    palette: PALETTES[biome],
+  };
+}
+
+const LEVELS = [
+  theme(1, "courtyard", {
+    hour: "morning",
+    sun: { azimuthDeg: 35, elevationDeg: 48, intensity: 3.4, color: [1, 0.95, 0.84] },
+    ambient: [0.1, 0.11, 0.14],
+    hemisphere: { sky: [0.5, 0.64, 0.9], ground: [0.3, 0.24, 0.16], intensity: 0.6 },
+    clear: [0.3, 0.26, 0.19],
+    bloom: { intensity: 0.25, threshold: 1.1, radius: 0.5 },
+    grade: { contrast: 1.04, saturation: 1.12 },
+    vignette: { strength: 0.22, radius: 0.8 },
+  }),
+  theme(2, "courtyard", {
+    hour: "late morning",
+    sun: { azimuthDeg: 20, elevationDeg: 58, intensity: 3.5, color: [1, 0.97, 0.9] },
+    ambient: [0.1, 0.11, 0.13],
+    hemisphere: { sky: [0.54, 0.68, 0.92], ground: [0.3, 0.26, 0.18], intensity: 0.6 },
+    clear: [0.31, 0.27, 0.2],
+    bloom: { intensity: 0.22, threshold: 1.15, radius: 0.5 },
+    grade: { contrast: 1.05, saturation: 1.1 },
+    vignette: { strength: 0.2, radius: 0.8 },
+  }),
+  theme(3, "desert", {
+    hour: "hard noon",
+    sun: { azimuthDeg: 10, elevationDeg: 72, intensity: 3.9, color: [1, 0.97, 0.9] },
+    ambient: [0.13, 0.12, 0.1],
+    hemisphere: { sky: [0.68, 0.72, 0.8], ground: [0.44, 0.35, 0.22], intensity: 0.6 },
+    clear: [0.46, 0.37, 0.24],
+    bloom: { intensity: 0.2, threshold: 1.2, radius: 0.5 },
+    grade: { contrast: 1.1, saturation: 0.95, temperature: 0.06 },
+    vignette: { strength: 0.2, radius: 0.82 },
+  }),
+  theme(4, "desert", {
+    hour: "golden hour",
+    sun: { azimuthDeg: 65, elevationDeg: 20, intensity: 3.6, color: [1, 0.56, 0.26] },
+    ambient: [0.1, 0.07, 0.09],
+    hemisphere: { sky: [0.62, 0.42, 0.52], ground: [0.34, 0.18, 0.1], intensity: 0.7 },
+    clear: [0.32, 0.17, 0.1],
+    bloom: { intensity: 0.35, threshold: 1, radius: 0.6 },
+    grade: { temperature: 0.15 },
+    vignette: { strength: 0.3, radius: 0.75 },
+  }),
+  theme(5, "river", {
+    hour: "dusk",
+    sun: { azimuthDeg: 110, elevationDeg: 14, intensity: 2.4, color: [1, 0.5, 0.36] },
+    ambient: [0.08, 0.07, 0.11],
+    hemisphere: { sky: [0.46, 0.4, 0.64], ground: [0.2, 0.16, 0.14], intensity: 0.7 },
+    clear: [0.2, 0.13, 0.16],
+    bloom: { intensity: 0.4, threshold: 0.95, radius: 0.6 },
+    grade: { saturation: 1.05, temperature: 0.06, tint: 0.04 },
+    vignette: { strength: 0.32, radius: 0.74 },
+    lamps: [
+      lamp(-8, 2.2, 6, [1, 0.7, 0.36], 18, 7),
+      lamp(8, 2.2, 6, [1, 0.7, 0.36], 18, 7),
+    ],
+  }),
+  theme(6, "river", {
+    hour: "blue hour",
+    sun: { azimuthDeg: 200, elevationDeg: 18, intensity: 1.4, color: [0.62, 0.68, 1] },
+    ambient: [0.05, 0.07, 0.12],
+    hemisphere: { sky: [0.26, 0.36, 0.6], ground: [0.08, 0.09, 0.1], intensity: 0.8 },
+    clear: [0.05, 0.07, 0.14],
+    bloom: { intensity: 0.5, threshold: 0.92, radius: 0.65 },
+    grade: { exposure: 1.05, temperature: -0.06 },
+    vignette: { strength: 0.36, radius: 0.72 },
+    lamps: [
+      lamp(0, 2.4, 11.2, [1, 0.72, 0.34], 26, 9),
+      lamp(-10, 2.2, 0, [1, 0.66, 0.3], 20, 7),
+      lamp(10, 2.2, 0, [1, 0.66, 0.3], 20, 7),
+    ],
+  }),
+  theme(7, "citadel", {
+    hour: "overcast evening",
+    sun: { azimuthDeg: 250, elevationDeg: 40, intensity: 1.3, color: [0.78, 0.8, 0.88] },
+    ambient: [0.1, 0.1, 0.12],
+    hemisphere: { sky: [0.46, 0.48, 0.54], ground: [0.18, 0.18, 0.2], intensity: 0.9 },
+    clear: [0.16, 0.17, 0.2],
+    fog: { density: 0.012, color: [0.16, 0.17, 0.2] },
+    bloom: { intensity: 0.3, threshold: 1, radius: 0.5 },
+    grade: { contrast: 1.06, saturation: 0.82 },
+    vignette: { strength: 0.3, radius: 0.76 },
+    lamps: [
+      lamp(-6, 2.6, 10, [1, 0.62, 0.28], 22, 8),
+      lamp(6, 2.6, 10, [1, 0.62, 0.28], 22, 8),
+    ],
+  }),
+  theme(8, "citadel", {
+    hour: "night",
+    sun: { azimuthDeg: 290, elevationDeg: 46, intensity: 0.9, color: [0.52, 0.6, 1] },
+    ambient: [0.05, 0.045, 0.06],
+    hemisphere: { sky: [0.16, 0.16, 0.3], ground: [0.1, 0.05, 0.03], intensity: 0.7 },
+    clear: [0.06, 0.03, 0.02],
+    bloom: { intensity: 0.6, threshold: 0.9, radius: 0.7 },
+    grade: { exposure: 1.15, temperature: 0.1 },
+    vignette: { strength: 0.4, radius: 0.7 },
+    lamps: [
+      lamp(0, 2.4, 11.2, [1, 0.72, 0.34], 28, 10),
+      lamp(-10, 2.2, -4, [1, 0.5, 0.18], 30, 9),
+      lamp(10, 2.2, -4, [1, 0.5, 0.18], 30, 9),
+      lamp(0, 2.2, 2, [1, 0.56, 0.22], 26, 8),
+    ],
+  }),
+  theme(9, "siege", {
+    hour: "moonlight",
+    sun: { azimuthDeg: 300, elevationDeg: 52, intensity: 0.9, color: [0.5, 0.62, 1] },
+    ambient: [0.03, 0.04, 0.07],
+    hemisphere: { sky: [0.12, 0.18, 0.36], ground: [0.05, 0.05, 0.07], intensity: 0.8 },
+    clear: [0.012, 0.016, 0.035],
+    bloom: { intensity: 0.6, threshold: 0.9, radius: 0.7 },
+    grade: { exposure: 1.05, temperature: -0.1 },
+    vignette: { strength: 0.4, radius: 0.7 },
+    lamps: [
+      lamp(0, 2.4, 11.2, [1, 0.72, 0.34], 30, 10),
+      lamp(-12, 2.5, -12, [1, 0.22, 0.12], 28, 8),
+      lamp(0, 2.5, -12, [1, 0.22, 0.12], 28, 8),
+      lamp(12, 2.5, -12, [1, 0.22, 0.12], 28, 8),
+    ],
+  }),
+  theme(10, "siege", {
+    hour: "fires and alarms",
+    sun: { azimuthDeg: 320, elevationDeg: 50, intensity: 1.2, color: [0.56, 0.62, 1] },
+    ambient: [0.07, 0.05, 0.06],
+    hemisphere: { sky: [0.26, 0.18, 0.26], ground: [0.12, 0.06, 0.04], intensity: 0.9 },
+    clear: [0.05, 0.02, 0.02],
+    bloom: { intensity: 0.65, threshold: 0.88, radius: 0.7 },
+    grade: { exposure: 1.2, contrast: 1.06, temperature: 0.05 },
+    vignette: { strength: 0.42, radius: 0.7 },
+    lamps: [
+      lamp(0, 2.4, 11.2, [1, 0.72, 0.34], 30, 10),
+      lamp(-8, 2.2, 2, [1, 0.6, 0.25], 22, 8),
+      lamp(8, 2.2, 2, [1, 0.6, 0.25], 22, 8),
+      lamp(0, 2.5, -12, [1, 0.22, 0.12], 28, 8),
+    ],
+  }),
+];
+
+const MENU = theme(0, "courtyard", {
+  hour: "morning",
+  sun: { azimuthDeg: 35, elevationDeg: 48, intensity: 3.4, color: [1, 0.95, 0.84] },
+  ambient: [0.1, 0.11, 0.14],
+  hemisphere: { sky: [0.5, 0.64, 0.9], ground: [0.3, 0.24, 0.16], intensity: 0.6 },
+  clear: [0.11, 0.1, 0.09],
+  bloom: { intensity: 0.25, threshold: 1.1, radius: 0.5 },
+  grade: { contrast: 1.04, saturation: 1.12 },
+  vignette: { strength: 0.22, radius: 0.8 },
+});
+
+export const STAGE_THEMES = deepFreeze({
+  ...Object.fromEntries(LEVELS.map((entry) => [entry.level, entry])),
+  menu: MENU,
+});
+
+export function stageTheme(level) {
+  return STAGE_THEMES[level] ?? STAGE_THEMES.menu;
+}

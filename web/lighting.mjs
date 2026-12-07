@@ -203,3 +203,57 @@ export function applyBattlefieldLighting(engineModule, overrides = {}) {
     readback: readEngineLightingState(engineModule),
   };
 }
+
+export const STAGE_SHADOW_MAP_SIZE = 1024;
+
+export function requestShadowMapSize(engineModule, size = STAGE_SHADOW_MAP_SIZE) {
+  if (typeof engineModule?.set_shadow_config !== "function") return null;
+  try {
+    return JSON.parse(engineModule.set_shadow_config(JSON.stringify({ map_size: size })));
+  } catch (err) {
+    return { ok: false, error: String(err?.message ?? err) };
+  }
+}
+
+export function applyStageTheme(engineModule, theme, quality) {
+  const base = applyBattlefieldLighting(engineModule, {
+    sun: theme.sun,
+    ambient: theme.ambient,
+    hemisphere: theme.hemisphere,
+    postFx: {
+      bloomIntensity: quality.bloom ? theme.bloom.intensity : 0,
+      bloomThreshold: theme.bloom.threshold,
+      bloomRadius: theme.bloom.radius,
+      exposure: theme.grade.exposure,
+    },
+    fog: { density: theme.fog.density },
+  });
+  const applied = { ...base.applied };
+  if (engineModule) {
+    const run = (key, name, ...args) => {
+      if (typeof engineModule[name] !== "function") return;
+      applied[key] = engineModule[name](...args) !== false;
+    };
+    run("fogColor", "set_fog_color", theme.fog.color[0], theme.fog.color[1], theme.fog.color[2]);
+    run("clear", "set_clear_color", theme.clear[0], theme.clear[1], theme.clear[2], 1);
+    run("contrast", "set_contrast", theme.grade.contrast);
+    run("saturation", "set_saturation", theme.grade.saturation);
+    run("temperature", "set_temperature", theme.grade.temperature);
+    run("tint", "set_tint", theme.grade.tint);
+    run("vignette", "set_vignette", theme.vignette.strength, theme.vignette.radius);
+    run("vignetteEnabled", "set_vignette_enabled", theme.vignette.strength > 0);
+    run("antialias", "set_antialias", quality.antialias);
+    run("resolutionScale", "set_resolution_scale", quality.resolutionScale);
+  }
+  return {
+    level: theme.level,
+    biome: theme.biome,
+    quality: quality.name,
+    applied,
+    readback: {
+      ...readEngineLightingState(engineModule),
+      antialias: typeof engineModule?.get_antialias === "function" ? engineModule.get_antialias() : null,
+      resolutionScale: typeof engineModule?.get_resolution_scale === "function" ? engineModule.get_resolution_scale() : null,
+    },
+  };
+}
