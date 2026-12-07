@@ -465,3 +465,48 @@ export function evaluateStages(stages = STAGES, encounters = ENCOUNTERS) {
 export function rulesBroken(failures) {
   return [...new Set(failures.map((failure) => failure.rule))].sort();
 }
+
+export function longestOpenRun(stage, cells) {
+  const keys = new Set(cells.map(([column, row]) => `${column},${row}`));
+  let longest = 0;
+  for (const [column, row] of cells) {
+    for (const step of [STEPS[1], STEPS[3]]) {
+      let c = column + step.column;
+      let r = row + step.row;
+      while (inside(c, r) && !shotOpaque(elementAt(stage, c, r))) {
+        if (keys.has(`${c},${r}`)) longest = Math.max(longest, Math.abs(c - column) + Math.abs(r - row) + 1);
+        c += step.column;
+        r += step.row;
+      }
+    }
+  }
+  return longest;
+}
+
+export function canopy(stage) {
+  const seen = new Set();
+  let cells = 0;
+  let groves = 0;
+  for (let row = 0; row < GRID.rows; row += 1) {
+    for (let column = 0; column < GRID.columns; column += 1) {
+      if (elementAt(stage, column, row) !== "trees") continue;
+      cells += 1;
+      if (seen.has(`${column},${row}`)) continue;
+      groves += 1;
+      seen.add(`${column},${row}`);
+      const stack = [[column, row]];
+      while (stack.length > 0) {
+        const [c, r] = stack.pop();
+        for (const step of STEPS) {
+          const nc = c + step.column;
+          const nr = r + step.row;
+          const key = `${nc},${nr}`;
+          if (seen.has(key) || elementAt(stage, nc, nr) !== "trees") continue;
+          seen.add(key);
+          stack.push([nc, nr]);
+        }
+      }
+    }
+  }
+  return { cells, share: cells / (GRID.columns * GRID.rows), groves };
+}

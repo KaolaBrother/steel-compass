@@ -1064,8 +1064,8 @@ test("round-trip immediately after earning and spending abilities resumes mid-st
   campaign.action({ type: ACTIONS.selectLevel, level: 3 });
   const slice = campaign.slice;
 
-  spawnEnemy(slice, { variant: "armor", x: -8, y: -8, direction: "right", health: 20 });
-  spawnEnemy(slice, { variant: "armor", x: 8, y: -8, direction: "left", health: 20 });
+  spawnEnemy(slice, { variant: "armor", x: -8, y: -8, direction: "right", health: 20, intent: "roam" });
+  spawnEnemy(slice, { variant: "armor", x: 8, y: -8, direction: "left", health: 20, intent: "roam" });
 
   const dropAndCollect = (type, tag) => {
     slice.bonuses.push({
