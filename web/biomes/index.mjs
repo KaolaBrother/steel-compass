@@ -1,11 +1,37 @@
 import { createDesertKit } from "./desert.mjs";
+import { createRiverKit } from "./river.mjs";
 
-const FACTORIES = { desert: createDesertKit };
+const FACTORIES = Object.freeze({
+  desert: createDesertKit,
+  river: createRiverKit,
+});
+
 const instances = new Map();
 
 export function biomeKit(biome) {
-  const factory = FACTORIES[biome];
+  const factory = biome ? FACTORIES[biome] : null;
   if (!factory) return null;
   if (!instances.has(biome)) instances.set(biome, factory());
   return instances.get(biome);
+}
+
+export function createBiomeKits() {
+  let active = null;
+
+  return {
+    bind(theme) {
+      active = theme ? biomeKit(theme.biome) : null;
+      active?.select?.(theme);
+      return active;
+    },
+    update(dt) {
+      return active?.update?.(dt) ?? false;
+    },
+    setCardsVisible(visible) {
+      return active?.setCardsVisible?.(visible) ?? false;
+    },
+    snapshot() {
+      return active?.snapshot?.() ?? null;
+    },
+  };
 }
