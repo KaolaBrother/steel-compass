@@ -145,23 +145,21 @@ function chevronTexture() {
     g.lineCap = "butt";
     g.lineJoin = "miter";
     for (let band = 0; band < 2; band += 1) {
-      const inset = 34 + band * 54;
-      g.strokeStyle = band === 0 ? "rgba(255,214,96,0.98)" : "rgba(255,236,168,0.92)";
-      g.lineWidth = 30;
+      const inset = 16 + band * 46;
+      const apex = height - 42 - band * 54;
+      g.strokeStyle = "rgba(74,44,4,0.9)";
+      g.lineWidth = 40;
       g.beginPath();
-      g.moveTo(inset, height - inset - 26);
-      g.lineTo(width / 2, height - inset - 86);
-      g.lineTo(width - inset, height - inset - 26);
+      g.moveTo(inset, 30);
+      g.lineTo(width / 2, apex);
+      g.lineTo(width - inset, 30);
       g.stroke();
-    }
-    g.strokeStyle = "rgba(92,58,6,0.85)";
-    g.lineWidth = 8;
-    for (let band = 0; band < 2; band += 1) {
-      const inset = 34 + band * 54;
+      g.strokeStyle = band === 0 ? "rgba(255,206,74,1)" : "rgba(255,238,176,0.95)";
+      g.lineWidth = 28;
       g.beginPath();
-      g.moveTo(inset, height - inset - 26);
-      g.lineTo(width / 2, height - inset - 86);
-      g.lineTo(width - inset, height - inset - 26);
+      g.moveTo(inset, 30);
+      g.lineTo(width / 2, apex);
+      g.lineTo(width - inset, 30);
       g.stroke();
     }
   });
@@ -378,28 +376,28 @@ function boxPart(width, height, depth, x, y, z) {
 function plinthParts() {
   const base = 1.9;
   return [
-    boxPart(base, 0.6, base, 0, 0.3, 0),
-    boxPart(base * 0.82, 0.45, base * 0.82, 0, 0.825, 0),
-    boxPart(base * 0.63, 0.4, base * 0.63, 0, 1.25, 0),
+    boxPart(base, 0.75, base, 0, 0.375, 0),
+    boxPart(base * 0.82, 0.5, base * 0.82, 0, 1, 0),
+    boxPart(base * 0.63, 0.45, base * 0.63, 0, 1.475, 0),
   ];
 }
 
 function trimParts() {
   const width = 1.26;
   return [
-    boxPart(width, 0.13, 0.07, 0, 1.385, 0.6),
-    boxPart(width, 0.13, 0.07, 0, 1.385, -0.6),
-    boxPart(0.07, 0.13, width, 0.6, 1.385, 0),
-    boxPart(0.07, 0.13, width, -0.6, 1.385, 0),
-    boxPart(0.11, 0.26, 0.11, 0.6, 1.32, 0.6),
-    boxPart(0.11, 0.26, 0.11, -0.6, 1.32, 0.6),
-    boxPart(0.11, 0.26, 0.11, 0.6, 1.32, -0.6),
-    boxPart(0.11, 0.26, 0.11, -0.6, 1.32, -0.6),
+    boxPart(width, 0.14, 0.07, 0, 1.62, 0.6),
+    boxPart(width, 0.14, 0.07, 0, 1.62, -0.6),
+    boxPart(0.07, 0.14, width, 0.6, 1.62, 0),
+    boxPart(0.07, 0.14, width, -0.6, 1.62, 0),
+    boxPart(0.11, 0.3, 0.11, 0.6, 1.55, 0.6),
+    boxPart(0.11, 0.3, 0.11, -0.6, 1.55, 0.6),
+    boxPart(0.11, 0.3, 0.11, 0.6, 1.55, -0.6),
+    boxPart(0.11, 0.3, 0.11, -0.6, 1.55, -0.6),
   ];
 }
 
 function eagleParts() {
-  const base = 1.45;
+  const base = 1.7;
   const parts = [
     boxPart(0.34, 0.3, 0.78, 0, base + 0.18, 0),
     boxPart(0.4, 0.34, 0.34, 0, base + 0.32, 0.14),
@@ -468,7 +466,7 @@ function gateArchParts() {
 }
 
 function gateBarParts() {
-  return [boxPart(1.55, 0.16, 0.12, 0.775, 2.35, 0.26)];
+  return [boxPart(1.55, 0.16, 0.12, 0.775, 0, 0)];
 }
 
 function buildParts(parts) {
@@ -501,22 +499,22 @@ export function createEagleHq(scene) {
   const trimMaterial = new MeshStandardMaterial({
     color: EAGLE_HQ.gold,
     emissive: EAGLE_HQ.goldEmissive,
-    emissiveIntensity: 0.55,
-    metalness: 0.6,
+    emissiveIntensity: 1.6,
+    metalness: 0.45,
     roughness: 0.3,
   });
   const eagleMaterial = new MeshStandardMaterial({
     color: EAGLE_HQ.gold,
     emissive: EAGLE_HQ.goldEmissive,
-    emissiveIntensity: 0.5,
-    metalness: 0.55,
-    roughness: 0.3,
+    emissiveIntensity: 1.9,
+    metalness: 0.35,
+    roughness: 0.32,
   });
   const flagMaterial = new MeshStandardMaterial({
     color: EAGLE_HQ.gold,
     emissive: EAGLE_HQ.goldEmissive,
-    emissiveIntensity: 0.55,
-    metalness: 0.5,
+    emissiveIntensity: 1.8,
+    metalness: 0.35,
     roughness: 0.36,
   });
   const domeMaterial = new MeshStandardMaterial({
@@ -551,7 +549,7 @@ export function createEagleHq(scene) {
     color: 0xffffff,
     map: chevronTexture(),
     emissive: EAGLE_HQ.gold,
-    emissiveIntensity: 1.05,
+    emissiveIntensity: 1.9,
     transparent: true,
     opacity: 0.96,
     metalness: 0.45,
@@ -561,20 +559,18 @@ export function createEagleHq(scene) {
   const trim = makeMesh(MESH_NAMES.trim, buildParts(trimParts()), trimMaterial, { castShadow: true, receiveShadow: true });
   const eagle = makeMesh(MESH_NAMES.eagle, buildParts(eagleParts()), eagleMaterial, { castShadow: true, receiveShadow: true });
   const flag = makeMesh(MESH_NAMES.flag, buildParts(flagParts()), flagMaterial, { castShadow: true, receiveShadow: true });
-  const dome = makeMesh(MESH_NAMES.dome, domeGeometry(2.75), domeMaterial, { castShadow: false, receiveShadow: false });
   const pad = makeMesh(MESH_NAMES.pad, flatCardGeometry(1.62, 1.24), padMaterial, { castShadow: false, receiveShadow: false });
-  const rubble = makeMesh(MESH_NAMES.rubble, buildParts(rubbleParts()), plinthMaterial, { castShadow: true, receiveShadow: true });
-  const broken = makeMesh(MESH_NAMES.broken, buildParts(brokenEagleParts()), eagleMaterial, { castShadow: true, receiveShadow: true });
   const archGeometry = buildParts(gateArchParts());
   const barGeometry = buildParts(gateBarParts());
   const standingMeshes = [plinth, trim, eagle, flag];
-  const ruinMeshes = [rubble, broken];
-  const monumentMeshes = [...standingMeshes, ...ruinMeshes, dome, pad];
-  for (const mesh of monumentMeshes) {
+  for (const mesh of [...standingMeshes, pad]) {
     mesh.visible = false;
     scene.add(mesh);
   }
 
+  let dome = null;
+  let rubble = null;
+  let broken = null;
   let state = "intact";
   let level = 0;
   let time = 0;
@@ -591,6 +587,38 @@ export function createEagleHq(scene) {
     if (mesh.visible === visible) return false;
     mesh.visible = visible;
     return true;
+  }
+
+  function hideOptional() {
+    let changed = false;
+    for (const mesh of [dome, rubble, broken]) {
+      if (mesh && setVisible(mesh, false)) changed = true;
+    }
+    return changed;
+  }
+
+  function ensureDome() {
+    if (!eaglePos) return null;
+    if (!dome) {
+      dome = makeMesh(MESH_NAMES.dome, domeGeometry(3), domeMaterial, { castShadow: false, receiveShadow: false });
+      dome.position.set(eaglePos.x, groundTop, eaglePos.z);
+      scene.add(dome);
+    }
+    return dome;
+  }
+
+  function ensureRuins() {
+    if (!eaglePos) return;
+    if (!rubble) {
+      rubble = makeMesh(MESH_NAMES.rubble, buildParts(rubbleParts()), plinthMaterial, { castShadow: true, receiveShadow: true });
+      rubble.position.set(eaglePos.x, groundTop, eaglePos.z);
+      scene.add(rubble);
+    }
+    if (!broken) {
+      broken = makeMesh(MESH_NAMES.broken, buildParts(brokenEagleParts()), eagleMaterial, { castShadow: true, receiveShadow: true });
+      broken.position.set(eaglePos.x, groundTop, eaglePos.z);
+      scene.add(broken);
+    }
   }
 
   function removeGates() {
@@ -610,6 +638,7 @@ export function createEagleHq(scene) {
       const bar = makeMesh(`eaglehq:gate:${gates.length}:bar`, barGeometry, barMaterial, { castShadow: false, receiveShadow: false });
       arch.position.set(spawn.x, groundTop, z);
       bar.position.set(spawn.x - 0.775, groundTop + 2.35, z + 0.26);
+      bar.scale.set(0.001, 1, 1);
       if (!north) {
         arch.rotation.y = Math.PI;
         bar.rotation.y = Math.PI;
@@ -628,11 +657,12 @@ export function createEagleHq(scene) {
       state = next;
       changed = true;
       const destroyed = state === "destroyed";
+      if (destroyed) ensureRuins();
       for (const mesh of standingMeshes) {
         if (setVisible(mesh, !destroyed)) changed = true;
       }
-      for (const mesh of ruinMeshes) {
-        if (setVisible(mesh, destroyed)) changed = true;
+      for (const mesh of [rubble, broken]) {
+        if (mesh && setVisible(mesh, destroyed)) changed = true;
       }
     }
     const clamped = clamp01(nextLevel);
@@ -655,7 +685,8 @@ export function createEagleHq(scene) {
     charge = 0;
     locked = false;
     time = 0;
-    for (const mesh of monumentMeshes) setVisible(mesh, false);
+    for (const mesh of [...standingMeshes, pad]) setVisible(mesh, false);
+    hideOptional();
     if (!stage) {
       applyState("intact", 0);
       return snapshot();
@@ -663,17 +694,20 @@ export function createEagleHq(scene) {
     const eagleTile = plan.tiles.find((tile) => tile.kind === "eagle") ?? null;
     const playerSpawn = plan.spawns.find((spawn) => spawn.kind === "player_spawn") ?? null;
     const enemySpawns = plan.spawns.filter((spawn) => spawn.kind === "enemy_spawn");
-    const stone = theme.palette?.perimeter ?? { r: 0.48, g: 0.47, b: 0.52 };
-    plinthMaterial.color = colorValue(mixRgb(stone, BLACK, 0.08));
+    const base = mixRgb(theme.palette?.perimeter ?? { r: 0.48, g: 0.47, b: 0.52 }, theme.palette?.groundAccent ?? { r: 0.48, g: 0.42, b: 0.33 }, 0.35);
+    const stone = mixRgb(base, WHITE, 0.55);
+    plinthMaterial.color = colorValue(stone);
+    plinthMaterial.emissive = colorValue(mixRgb(stone, WHITE, 0.25));
+    plinthMaterial.emissiveIntensity = 0.42;
     if (eagleTile) {
       eaglePos = { x: eagleTile.x, z: eagleTile.z };
       plinth.position.set(eaglePos.x, groundTop, eaglePos.z);
       trim.position.set(eaglePos.x, groundTop, eaglePos.z);
       eagle.position.set(eaglePos.x, groundTop, eaglePos.z);
-      flag.position.set(eaglePos.x - 0.45, groundTop + 1.45, eaglePos.z - 0.5);
-      dome.position.set(eaglePos.x, groundTop, eaglePos.z);
-      rubble.position.set(eaglePos.x, groundTop, eaglePos.z);
-      broken.position.set(eaglePos.x, groundTop, eaglePos.z);
+      flag.position.set(eaglePos.x - 0.45, groundTop + 1.7, eaglePos.z - 0.5);
+      for (const mesh of [dome, rubble, broken]) {
+        if (mesh) mesh.position.set(eaglePos.x, groundTop, eaglePos.z);
+      }
       for (const mesh of standingMeshes) setVisible(mesh, true);
     }
     if (playerSpawn) {
@@ -710,9 +744,10 @@ export function createEagleHq(scene) {
     let changed = false;
     if (dt > 0) time += dt;
     if (!stage || !eaglePos || !slice) {
-      for (const mesh of monumentMeshes) {
+      for (const mesh of [...standingMeshes, pad]) {
         if (setVisible(mesh, false)) changed = true;
       }
+      if (hideOptional()) changed = true;
       for (const gate of gates) {
         if (setVisible(gate.arch, false)) changed = true;
         if (setVisible(gate.bar, false)) changed = true;
@@ -731,6 +766,10 @@ export function createEagleHq(scene) {
     if (warded) breakAge = -1;
     let domeVisible = false;
     if (warded) {
+      if (!dome) {
+        ensureDome();
+        changed = true;
+      }
       const pulse = wardPulse(time);
       domeMaterial.opacity = pulse.opacity;
       domeMaterial.emissiveIntensity = pulse.emissiveIntensity;
@@ -738,18 +777,18 @@ export function createEagleHq(scene) {
       domeVisible = true;
     } else if (breakAge >= 0) {
       breakAge += dt;
-      const broken = wardBreak(breakAge);
-      if (broken.active) {
-        domeMaterial.opacity = broken.opacity;
-        domeMaterial.emissiveIntensity = broken.emissiveIntensity;
-        dome.scale.set(broken.scale, broken.scale, broken.scale);
+      const brokenWard = wardBreak(breakAge);
+      if (brokenWard.active) {
+        domeMaterial.opacity = brokenWard.opacity;
+        domeMaterial.emissiveIntensity = brokenWard.emissiveIntensity;
+        dome.scale.set(brokenWard.scale, brokenWard.scale, brokenWard.scale);
         domeVisible = true;
       } else {
         breakAge = -1;
       }
     }
     wardShown = warded;
-    if (setVisible(dome, domeVisible)) changed = true;
+    if (dome && setVisible(dome, domeVisible)) changed = true;
     if (state === "threatened") {
       const pulse = 0.5 + 0.5 * Math.sin(time * 6.5);
       trimMaterial.emissive = EAGLE_HQ.red;
@@ -758,9 +797,9 @@ export function createEagleHq(scene) {
       flagMaterial.emissiveIntensity = 0.6 + 1.8 * pulse * level;
     } else if (state === "intact") {
       trimMaterial.emissive = EAGLE_HQ.goldEmissive;
-      trimMaterial.emissiveIntensity = 0.55;
+      trimMaterial.emissiveIntensity = 1.8;
       flagMaterial.emissive = EAGLE_HQ.goldEmissive;
-      flagMaterial.emissiveIntensity = 0.55;
+      flagMaterial.emissiveIntensity = 1.8;
     }
     if (flag.visible && dt > 0) {
       flag.rotation.y = Math.sin(time * 2.2) * 0.14;
@@ -785,7 +824,11 @@ export function createEagleHq(scene) {
   }
 
   function snapshot() {
-    const visibleMeshes = monumentMeshes.filter((mesh) => mesh.visible);
+    const visibleMeshes = standingMeshes.filter((mesh) => mesh.visible);
+    if (pad.visible) visibleMeshes.push(pad);
+    for (const mesh of [dome, rubble, broken]) {
+      if (mesh?.visible) visibleMeshes.push(mesh);
+    }
     for (const gate of gates) {
       if (gate.arch.visible) visibleMeshes.push(gate.arch);
       if (gate.bar.visible) visibleMeshes.push(gate.bar);
@@ -802,9 +845,9 @@ export function createEagleHq(scene) {
       meshes: {
         visible: visibleMeshes.length,
         monument: standingMeshes.filter((mesh) => mesh.visible).length,
-        ruins: ruinMeshes.filter((mesh) => mesh.visible).length,
+        ruins: [rubble, broken].filter((mesh) => mesh && mesh.visible).length,
         limit: EAGLE_HQ.monumentMeshes,
-        dome: dome.visible ? 1 : 0,
+        dome: dome?.visible ? 1 : 0,
         pad: pad.visible ? 1 : 0,
         gateMeshes: gates.length * EAGLE_HQ.gateMeshes,
         sceneChildren: scene.children.length,
@@ -817,7 +860,12 @@ export function createEagleHq(scene) {
 
   function dispose() {
     removeGates();
-    for (const mesh of monumentMeshes) scene.remove(mesh);
+    for (const mesh of [...standingMeshes, pad, dome, rubble, broken]) {
+      if (mesh) scene.remove(mesh);
+    }
+    dome = null;
+    rubble = null;
+    broken = null;
     stage = null;
     eaglePos = null;
     padSpawn = null;

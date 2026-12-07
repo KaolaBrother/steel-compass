@@ -163,12 +163,9 @@ test("states switch the monument between intact, threatened and destroyed", () =
     const plinth = byName(scene, "eaglehq:plinth");
     const trim = byName(scene, "eaglehq:trim");
     const flag = byName(scene, "eaglehq:flag");
-    const rubble = byName(scene, "eaglehq:rubble");
-    const broken = byName(scene, "eaglehq:broken");
     assert.equal(trim.visible, true);
     assert.equal(flag.visible, true);
-    assert.equal(rubble.visible, false);
-    assert.equal(broken.visible, false);
+    assert.equal(byName(scene, "eaglehq:rubble"), undefined);
 
     hq.setState("destroyed");
     const destroyed = hq.snapshot();
@@ -178,6 +175,8 @@ test("states switch the monument between intact, threatened and destroyed", () =
     assert.equal(plinth.visible, false);
     assert.equal(trim.visible, false);
     assert.equal(flag.visible, false);
+    const rubble = byName(scene, "eaglehq:rubble");
+    const broken = byName(scene, "eaglehq:broken");
     assert.equal(rubble.visible, true);
     assert.equal(broken.visible, true);
 
@@ -229,14 +228,14 @@ test("ward dome appears while warded and breaks after the absorb", () => {
     const scene = new Scene();
     const hq = createEagleHq(scene);
     bindStage(hq, 1);
-    const dome = byName(scene, "eaglehq:dome");
     const slice = makeSlice();
     hq.update(slice, 1 / 60);
-    assert.equal(dome.visible, false);
+    assert.equal(byName(scene, "eaglehq:dome"), undefined);
     assert.equal(hq.snapshot().ward, false);
 
     slice.eagleWard = true;
     hq.update(slice, 1 / 60);
+    const dome = byName(scene, "eaglehq:dome");
     assert.equal(dome.visible, true);
     assert.equal(hq.snapshot().ward, true);
     const firstOpacity = dome.material.opacity;
