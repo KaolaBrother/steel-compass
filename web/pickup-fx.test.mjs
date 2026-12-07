@@ -4,6 +4,7 @@ import test from "node:test";
 import { Scene } from "@vrpai/sdk";
 import {
   BONUS,
+  BONUS_PRESENTATION,
   BONUS_TYPES,
   BONUS_VISUALS,
   applyBonusEffect,
@@ -37,77 +38,178 @@ function assertUv2Safe(mesh) {
   assert.equal(mesh.receiveShadow, false, `${mesh.name} must not receive shadows`);
 }
 
+function assertFxMesh(mesh) {
+  if (typeof mesh.geometry.getAttribute === "function") {
+    assertUv2Safe(mesh);
+  } else {
+    assert.equal(mesh.geometry._toJSON().shape, "extrude", `${mesh.name} plate must be an extrude`);
+    assert.equal(mesh.castShadow, false, `${mesh.name} must not cast shadows`);
+    assert.equal(mesh.receiveShadow, false, `${mesh.name} must not receive shadows`);
+  }
+}
+
+function installIconDom() {
+  if (typeof globalThis.document !== "undefined") return () => {};
+  const ctx = {
+    clearRect() {},
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    fillStyle: null,
+    fill() {},
+    getImageData(x, y, width, height) {
+      return { data: new Uint8ClampedArray(width * height * 4) };
+    },
+  };
+  globalThis.Path2D = class Path2D {
+    constructor(path) {
+      this.path = path;
+    }
+  };
+  globalThis.document = {
+    createElement(tag) {
+      if (tag !== "canvas") return null;
+      return { width: 0, height: 0, getContext: () => ctx };
+    },
+  };
+  return () => {
+    delete globalThis.document;
+    delete globalThis.Path2D;
+  };
+}
+
 test("bonus rendering uses emissive materials with zero runtime PointLight entities", () => {
   const source = fs.readFileSync(new URL("./main.js", import.meta.url), "utf8");
   assert.equal(source.includes("PointLight"), false);
+  assert.equal(source.includes('new CustomEvent("pickup-collected"'), true);
+  assert.equal(source.includes('event.type === "bonus-collected"'), true);
   const scene = new Scene();
   const fx = createPickupFx(scene);
   assert.equal(fx.snapshot().pointLights, 0);
 });
 
-test("pickup beacons cover all six types with UV2 cards, blink sync, expiry hide and bounded reuse", () => {
-  const scene = new Scene();
-  const fx = createPickupFx(scene, { groundTop: -0.55 });
-  const slice = createSlice({ player: { x: 0, y: 0, invincible: 0 } });
+test("pickup beacons present category icon plates, rings, pillars, magnet, timer and bounded reuse", () => {
+  const restore = installIconDom();
+  try {
+    const scene = new Scene();
+    const fx = createPickupFx(scene, { groundTop: -0.55 });
+    const slice = createSlice({ player: { x: 0, y: 0, invincible: 0 } });
+    const types = [
+      "invincibility",
+      "eagle-ward",
+      "extra-life",
+      "eagle-shield",
+      "rapid-fire",
+      "freeze-enemies",
+      "missile-strike",
+      "air-support",
+    ];
+    const categoryFor = (type) => {
+      if (type === "invincibility" || type === "eagle-ward" || type === "extra-life") return "defence";
+      if (type === "missile-strike" || type === "air-support") return "ability";
+      return "firepower";
+    };
+    const contourFor = { defence: 36, firepower: 6, ability: 4 };
 
-  for (let i = 0; i < BONUS_TYPES.length; i += 1) {
-    const type = BONUS_TYPES[i];
+    for (let i = 0; i < types.length; i += 1) {
+      slice.bonuses.push({
+        id: `bonus-${i + 1}`,
+        x: -14 + i * 4,
+        y: -4,
+        type: types[i],
+        lifetime: BONUS.lifetime,
+        age: 0.4,
+        spin: 0.5,
+        bob: 0.1,
+        visible: true,
+      });
+    }
+
+    assert.equal(fx.sync(slice, 1 / 60), true);
+    const full = fx.snapshot();
+    assert.equal(full.live.beacons, types.length);
+    assert.equal(full.allocated.beacons, types.length);
+    assert.equal(full.peak.beacons, types.length);
+    assert.deepEqual(full.activeBeacons.map((entry) => entry.category), types.map(categoryFor));
+
+    const meshes = collectMeshes(scene);
+    assert.equal(meshes.length, types.length * 4);
+    for (const mesh of meshes) assertFxMesh(mesh);
+
+    for (let i = 0; i < types.length; i += 1) {
+      const plate = meshes.find((mesh) => mesh.name === `fx:pickup:beacon:plate:${i}`);
+      const icon = meshes.find((mesh) => mesh.name === `fx:pickup:beacon:icon:${i}`);
+      const ring = meshes.find((mesh) => mesh.name === `fx:pickup:beacon:ring:${i}`);
+      const spire = meshes.find((mesh) => mesh.name === `fx:pickup:beacon:spire:${i}`);
+      assert.ok(plate);
+      assert.ok(icon);
+      assert.ok(ring);
+      assert.ok(spire);
+      assert.equal(plate.visible, true);
+      assert.equal(icon.visible, true);
+      assert.equal(ring.visible, true);
+      assert.equal(spire.visible, true);
+      assert.equal(plate.material.color, bonusColor(types[i]));
+      assert.equal(plate.material.emissive, bonusColor(types[i]));
+      assert.equal(plate.geometry._toJSON().contour.length, contourFor[categoryFor(types[i])]);
+      assert.ok(icon.material.map);
+      assert.ok(icon.material.alphaTest > 0);
+    }
+
+    slice.bonuses[0].visible = false;
+    fx.sync(slice, 1 / 60);
+    for (const suffix of ["plate:0", "icon:0", "ring:0", "spire:0"]) {
+      assert.equal(meshes.find((mesh) => mesh.name === `fx:pickup:beacon:${suffix}`).visible, false);
+    }
+
+    slice.bonuses[1].lifetime = BONUS_PRESENTATION.blinkBelow * 0.5;
+    slice.bonuses[1].visible = true;
+    slice.player.x = slice.bonuses[1].x + 1;
+    slice.player.y = slice.bonuses[1].y;
+    fx.sync(slice, 1 / 60);
+    const magnetEntry = fx.snapshot().activeBeacons.find((entry) => entry.id === "bonus-2");
+    assert.equal(magnetEntry.timerScale, 0.5);
+    assert.equal(magnetEntry.magnet.active, true);
+    assert.ok(magnetEntry.magnet.offset > 0);
+    assert.ok(magnetEntry.magnet.offset <= 0.5);
+
+    slice.bonuses[2].age = 0.1;
+    slice.bonuses[2].visible = true;
+    fx.sync(slice, 1 / 60);
+    const dropPlate = meshes.find((mesh) => mesh.name === "fx:pickup:beacon:plate:2");
+    const dropY = dropPlate.parent.position.y;
+    slice.bonuses[2].age = 0.5;
+    fx.sync(slice, 1 / 60);
+    assert.ok(dropY > dropPlate.parent.position.y);
+
+    slice.bonuses.length = 0;
+    fx.sync(slice, 1 / 60);
+    assert.equal(fx.snapshot().live.beacons, 0);
+    for (const mesh of meshes) assert.equal(mesh.visible, false);
+
     slice.bonuses.push({
-      id: `bonus-${i + 1}`,
-      x: -10 + i * 4,
-      y: -4,
-      type,
+      id: "bonus-reused",
+      x: 5,
+      y: 5,
+      type: "missile-strike",
       lifetime: BONUS.lifetime,
-      age: 0.4,
-      spin: 0.5,
-      bob: 0.1,
+      age: 0.2,
+      spin: 0,
+      bob: 0,
       visible: true,
     });
+    fx.sync(slice, 1 / 60);
+    const reused = fx.snapshot();
+    assert.equal(reused.allocated.beacons, types.length);
+    assert.equal(reused.live.beacons, 1);
+    assert.equal(collectMeshes(scene).length, types.length * 4);
+    const reusedPlate = collectMeshes(scene).find((mesh) => mesh.name === "fx:pickup:beacon:plate:0");
+    assert.equal(reusedPlate.geometry._toJSON().contour.length, contourFor.ability);
+    assert.equal(reusedPlate.visible, true);
+  } finally {
+    restore();
   }
-
-  assert.equal(fx.sync(slice, 1 / 60), true);
-  const full = fx.snapshot();
-  assert.equal(full.live.beacons, 6);
-  assert.equal(full.allocated.beacons, 6);
-  assert.equal(full.peak.beacons, 6);
-
-  const meshes = collectMeshes(scene);
-  assert.equal(meshes.length, 12);
-  for (const mesh of meshes) assertUv2Safe(mesh);
-
-  for (let i = 0; i < BONUS_TYPES.length; i += 1) {
-    const pad = meshes.find((mesh) => mesh.name === `fx:pickup:beacon:pad:${i}`);
-    assert.ok(pad);
-    assert.equal(pad.visible, true);
-    assert.equal(pad.material.color, bonusColor(BONUS_TYPES[i]));
-    assert.equal(pad.material.emissive, BONUS_VISUALS[BONUS_TYPES[i]].color);
-  }
-
-  slice.bonuses[0].visible = false;
-  fx.sync(slice, 1 / 60);
-  const blinked = meshes.find((mesh) => mesh.name === "fx:pickup:beacon:pad:0");
-  assert.equal(blinked.visible, false);
-
-  slice.bonuses.length = 0;
-  fx.sync(slice, 1 / 60);
-  assert.equal(fx.snapshot().live.beacons, 0);
-  for (const mesh of meshes) assert.equal(mesh.visible, false);
-
-  slice.bonuses.push({
-    id: "bonus-reused",
-    x: 5,
-    y: 5,
-    type: "extra-life",
-    lifetime: BONUS.lifetime,
-    age: 0.1,
-    spin: 0,
-    bob: 0,
-    visible: true,
-  });
-  fx.sync(slice, 1 / 60);
-  assert.equal(fx.snapshot().allocated.beacons, 6);
-  assert.equal(fx.snapshot().live.beacons, 1);
-  assert.equal(collectMeshes(scene).length, 12);
 });
 
 test("collect burst pool triggers on bonus-collected only, caps slots, pauses at dt=0 and expires cleanly", () => {
@@ -143,6 +245,36 @@ test("collect burst pool triggers on bonus-collected only, caps slots, pauses at
   fx.sync(slice, 0.4);
   assert.equal(fx.snapshot().live.bursts, 0);
   for (const mesh of meshes) assert.equal(mesh.visible, false);
+});
+
+test("carrier rings track only live pickup-carrying enemies", () => {
+  const scene = new Scene();
+  const fx = createPickupFx(scene, { groundTop: -0.55 });
+  const slice = createSlice({
+    enemies: [
+      { variant: "basic", x: 1, y: 2, direction: "right", directionChangeTime: 99, carrier: "invincibility" },
+      { variant: "fast", x: -2, y: 0, direction: "left", directionChangeTime: 99 },
+    ],
+    player: { x: 0, y: 0, invincible: 0 },
+  });
+
+  fx.sync(slice, 1 / 60);
+  const snap = fx.snapshot();
+  assert.equal(snap.live.carriers, 1);
+  assert.deepEqual(snap.carrierEnemies.map((entry) => entry.id), ["enemy-1"]);
+  const mesh = collectMeshes(scene).find((entry) => entry.name === "fx:pickup:carrier:0");
+  assert.ok(mesh);
+  assert.equal(mesh.visible, true);
+  assert.equal(mesh.material.color, bonusColor("invincibility"));
+  assertUv2Safe(mesh);
+
+  slice.enemies[0].carrier = null;
+  fx.sync(slice, 1 / 60);
+  assert.equal(fx.snapshot().live.carriers, 0);
+  assert.equal(mesh.visible, false);
+
+  fx.clear();
+  assert.equal(collectMeshes(scene).length, 0);
 });
 
 test("player protection aura distinguishes vulnerable, spawn immunity, hit grace and pickup immunity", () => {
