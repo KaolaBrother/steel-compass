@@ -43,6 +43,7 @@ import { createPickupFx } from "./pickup-fx.mjs";
 import { createContinueFlow } from "./continue-flow.mjs";
 import { createRecords } from "./records.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
+import { createBattleScars } from "./battle-scars.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -429,6 +430,7 @@ async function main() {
   const shellFx = createShellFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55, lightPool, quality });
   const feel = createFeel(app.scene, { groundTop: GROUND_TOP, enemies: enemyMeshes, player: () => player, slice: () => boundSlice });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
+  const battleScars = createBattleScars(app.scene, { groundTop: GROUND_TOP });
   const liveMissiles = new Set();
   const liveEnemies = new Set();
   const liveExplosions = new Set();
@@ -558,6 +560,7 @@ async function main() {
     telegraphFx.dispose();
     pickupFx.clear();
     combatFx.clear();
+    battleScars.clear();
   }
 
   function syncSliceActors(slice, dt) {
@@ -734,6 +737,7 @@ async function main() {
       }
       stageScene.updateWalls(boundSlice.stage.walls);
     }
+    battleScars.bind(stageScene, boundSlice, nextTheme);
     if (!player) {
       player = makePlayer();
       app.scene.add(player.root);
@@ -1321,6 +1325,7 @@ async function main() {
         dirty = true;
       }
       if (slice.stage && stageScene.updateWalls(slice.stage.walls)) dirty = true;
+      if (battleScars.update(dt, events, slice)) dirty = true;
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }
@@ -1388,6 +1393,7 @@ async function main() {
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
     tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },
+    battleScars: { enumerable: true, get: () => battleScars.snapshot() },
     sceneStats: { enumerable: true, get: () => sceneMeshStats(app.scene) },
     effects: { enumerable: true, get: effectCounts },
     frameNow: {
