@@ -19,6 +19,7 @@ import { createTankModel, facingYaw, tankModelKindForEnemy } from "./tank-models
 import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
+import { createCampaignMap } from "./campaign-map.mjs";
 import { frameObstacles } from "./hud.mjs";
 import { createAudio } from "./audio.mjs";
 import { createBgm } from "./bgm.mjs";
@@ -76,6 +77,13 @@ let reflect = () => {};
 
 const screens = createScreens(document.getElementById("screens"), { onAction: handleScreenAction });
 window.__vrpaiScreens = screens;
+
+const campaignMap = createCampaignMap(screens.levelSelectHost, {
+  records,
+  isVisible: () => campaign.state.screen === SCREENS.levelSelect,
+  onStart: (level) => handleScreenAction({ type: ACTIONS.selectLevel, level }),
+});
+window.__vrpaiCampaignMap = campaignMap;
 
 function syncSoundButton() {
   screens.setMuted(audio.muted);
@@ -729,6 +737,7 @@ async function main() {
     feel.bind(nextTheme);
     screens.hud.bind();
     stageFlow.bind(boundSlice);
+    campaignMap.bind();
     duelFx.bind(boundSlice);
     if (boundSlice === null) {
       stage = null;
@@ -782,7 +791,6 @@ async function main() {
   function syncScreens() {
     const continueSummary = continueFlow.summary();
     screens.setContinueRun(continueSummary);
-    screens.setUnlockedThrough(records.unlockedThrough);
     const continueLabel = continueSummary?.label ?? null;
     const panelHold = campaign.state.screen === SCREENS.gameOver && destructionFx.holdsGameOver();
     const renderState = panelHold ? { ...campaign.state, screen: SCREENS.playing, gameOverMessage: null } : campaign.state;
@@ -1382,6 +1390,7 @@ async function main() {
     continueFlow.update();
     reflect();
     stageFlow.update(dt);
+    campaignMap.update(dt);
     screens.hud.update(dt, frameEvents);
     if (sliceRebound) {
       sliceRebound = false;
