@@ -6,19 +6,29 @@ import { buildStageScene } from "./stage-scene.mjs";
 
 function installCanvasStub() {
   const previous = globalThis.document;
+  const gradient = { addColorStop() {} };
   const noopContext = {
     fillStyle: "",
     strokeStyle: "",
     lineWidth: 0,
+    globalAlpha: 1,
     fillRect() {},
     strokeRect() {},
     clearRect() {},
     beginPath() {},
+    closePath() {},
     moveTo() {},
     lineTo() {},
     arc() {},
+    ellipse() {},
     fill() {},
     stroke() {},
+    createRadialGradient() {
+      return gradient;
+    },
+    createLinearGradient() {
+      return gradient;
+    },
   };
   globalThis.document = {
     createElement(tag) {

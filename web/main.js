@@ -1407,6 +1407,7 @@ async function main() {
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },
     battleScars: { enumerable: true, get: () => battleScars.snapshot() },
     sceneStats: { enumerable: true, get: () => sceneMeshStats(app.scene) },
+    biomeKit: { enumerable: true, get: () => activeKit?.biome ?? null },
     effects: { enumerable: true, get: effectCounts },
     frameNow: {
       enumerable: true,
