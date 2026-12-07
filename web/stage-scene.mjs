@@ -203,12 +203,19 @@ function sharedMeshes(namePrefix, instances, geometry, materialOf, shadows = {})
   return meshes;
 }
 
-function getShell(app, plan, palette) {
-  const key = paletteKey(palette);
+function getShell(app, plan, palette, theme, kit) {
+  const useKit = Boolean(kit && kit.biome === theme.biome);
+  const key = useKit ? `kit:${theme.level}:${paletteKey(palette)}` : paletteKey(palette);
   let shell = shells.get(app.scene);
   if (shell && shell.key !== key) {
     for (const object of shell.objects) app.scene.remove(object);
     shell = null;
+  }
+  if (!shell && useKit) {
+    const objects = kit.buildShell({ app, plan, theme });
+    shell = { key, objects };
+    for (const object of objects) app.scene.add(object);
+    shells.set(app.scene, shell);
   }
   if (!shell) {
     const objects = [];
@@ -277,13 +284,15 @@ function getShell(app, plan, palette) {
   for (const object of shell.objects) {
     if (!object.visible) object.visible = true;
   }
+  if (useKit) kit.bind({ plan, theme });
   return shell;
 }
 
-export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level), canopy = null) {
+export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level), canopy = null, kit = null) {
   const plan = planStage(stage, grid);
   const { palette } = theme;
-  const shell = getShell(app, plan, palette);
+  const kitActive = Boolean(kit && kit.biome === theme.biome);
+  const shell = getShell(app, plan, palette, theme, kit);
   const stageObjects = [];
   const objects = [...shell.objects];
   const cells = new Map();
@@ -429,6 +438,7 @@ export function buildStageScene(stage, grid, app, theme = stageTheme(stage.level
       walls.reset();
     },
     dispose() {
+      if (kitActive) kit.park();
       canopyView.dispose();
       for (const object of stageObjects.splice(0)) app.scene.remove(object);
       for (const object of shell.objects) {

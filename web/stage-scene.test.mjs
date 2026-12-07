@@ -3,23 +3,24 @@ import test from "node:test";
 import { Scene } from "@vrpai/sdk";
 import { GRID, STAGES } from "../slice/stage-layouts.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { createCitadelKit } from "./biomes/citadel.mjs";
+import { stageTheme } from "./stage-themes.mjs";
 
 function installCanvasStub() {
   const previous = globalThis.document;
-  const noopContext = {
-    fillStyle: "",
-    strokeStyle: "",
-    lineWidth: 0,
-    fillRect() {},
-    strokeRect() {},
-    clearRect() {},
-    beginPath() {},
-    moveTo() {},
-    lineTo() {},
-    arc() {},
-    fill() {},
-    stroke() {},
-  };
+  const gradient = () => ({ addColorStop() {} });
+  const noopContext = new Proxy({}, {
+    get(target, key) {
+      if (key in target) return target[key];
+      if (key === "createLinearGradient" || key === "createRadialGradient") return gradient;
+      if (key === "measureText") return () => ({ width: 0 });
+      return () => {};
+    },
+    set(target, key, value) {
+      target[key] = value;
+      return true;
+    },
+  });
   globalThis.document = {
     createElement(tag) {
       if (tag !== "canvas") throw new Error(`unexpected tag: ${tag}`);
@@ -245,6 +246,29 @@ test("each stage reads its palette from the theme table and swaps the shell betw
     assert.equal(groundOf().material, courtyardGround.material);
     again.dispose();
     assert.equal(app.scene.children.length, SHELL);
+  } finally {
+    restore();
+  }
+});
+
+
+test("the citadel kit owns the shell and parks its searchlight on dispose", () => {
+  const restore = installCanvasStub();
+  try {
+    const app = makeApp();
+    const parked = [];
+    const kit = createCitadelKit({ lightPool: { aimLamp() { return true; }, parkLamp(index) { parked.push(index); } } });
+    const built = buildStageScene(STAGES[7], GRID, app, stageTheme(8), null, kit);
+    assert.equal(built.objects.some((object) => object.name === "citadel:ground"), true);
+    assert.equal(built.objects.filter((object) => object.name.startsWith("citadel:perimeter:")).length, 4);
+    assert.equal(built.objects.filter((object) => object.name.startsWith("surround:")).length, 3);
+    assert.equal(built.objects.filter((object) => object.name.startsWith("citadel:steam:")).length, 4);
+    assert.equal(kit.snapshot().level, 8);
+    built.update(0.016, null);
+    built.dispose();
+    assert.equal(parked.at(-1), 3);
+    const generic = buildStageScene(STAGES[0], GRID, app);
+    assert.equal(generic.objects.some((object) => object.name.startsWith("citadel:")), false);
   } finally {
     restore();
   }

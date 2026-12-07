@@ -29,6 +29,7 @@ import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
+import { createCitadelKit } from "./biomes/citadel.mjs";
 import { createEagleHq } from "./eagle-hq.mjs";
 import { createCanopy } from "./tile-canopy.mjs";
 import { createTileWater } from "./tile-water.mjs";
@@ -388,6 +389,7 @@ async function main() {
 
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
+  const citadelKit = createCitadelKit({ lightPool });
   let theme = null;
   let lighting = null;
   function bindTheme(next) {
@@ -724,7 +726,7 @@ async function main() {
       stageScene.reset();
     } else {
       stage = STAGES[campaign.level - 1];
-      stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }));
+      stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }), citadelKit);
       tileWater.bind(stageScene.plan, theme);
     }
     eagleHq.bind({ plan: stageScene.plan, theme: nextTheme, level: campaign.level });
@@ -1325,6 +1327,7 @@ async function main() {
       if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
+    if (dt > 0 && citadelKit.update(dt, boundSlice?.time ?? 0)) dirty = true;
     if (eagleHq.update(boundSlice, dt)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
@@ -1359,6 +1362,10 @@ async function main() {
     apply: (overrides) => applyBattlefieldLighting(engine, overrides),
     read: () => readEngineLightingState(engine),
   };
+  window.__vrpaiCitadel = {
+    snapshot: () => citadelKit.snapshot(),
+    setAlphaVisible: (visible) => citadelKit.setAlphaVisible(visible),
+  };
   window.__vrpaiCameraFeedback = cameraFeedback;
   window.__vrpaiPickupFx = pickupFx;
   window.__vrpaiEagle = eagleHq;
@@ -1389,6 +1396,7 @@ async function main() {
     tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },
     sceneStats: { enumerable: true, get: () => sceneMeshStats(app.scene) },
+    citadel: { enumerable: true, get: () => citadelKit.snapshot() },
     effects: { enumerable: true, get: effectCounts },
     frameNow: {
       enumerable: true,
