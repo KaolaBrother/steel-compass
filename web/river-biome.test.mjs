@@ -188,7 +188,7 @@ test("the registry binds the river kit from the theme table and leaves other bio
   assert.equal(kits.snapshot().level, 5);
   assert.equal(kits.bind(stageTheme(6)), kit);
   assert.equal(kits.snapshot().level, 6);
-  assert.equal(kits.bind(stageTheme(9)), null);
+  assert.equal(kits.bind(stageTheme(1)), null);
   assert.equal(kits.snapshot(), null);
 }));
 
