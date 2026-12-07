@@ -100,6 +100,20 @@ test("controlled drive/fire/hit encounter: same distance, cadence and damage at 
   assert.equal(b.slice.player.health, 2);
 });
 
+test("shot impact events carry shell identity, direction and faction attribution", () => {
+  const result = run(ENCOUNTER, 60);
+  const wallHit = result.events.find((event) => event.type === "wall-hit");
+  assert.ok(wallHit, "expected a wall hit");
+  assert.equal(typeof wallHit.shot, "string");
+  assert.deepEqual(wallHit.direction, { x: 1, y: 0 });
+  assert.equal(wallHit.source, "player");
+  const tankHit = result.events.find((event) => event.type === "tank-hit" && event.target === "player");
+  assert.ok(tankHit, "expected a player hit");
+  assert.equal(typeof tankHit.shot, "string");
+  assert.deepEqual(tankHit.direction, { x: 0, y: -1 });
+  assert.equal(tankHit.source, "enemy");
+});
+
 test("the blocked move stops the tank 1.8 from the wall centre", () => {
   const result = run(ENCOUNTER, 60);
   const wallCentre = cellCenter(5, 11).x;

@@ -14,22 +14,23 @@ function visibleFx(scene) {
   return scene.children.filter((child) => child.name.startsWith("fx:combat:") && child.visible !== false);
 }
 
-test("combat fx maps each fire and contact event to bounded pooled leaves", () => {
+test("non-lethal shell events are owned by shell fx while blocked hits keep their shield cue", () => {
   const { scene, fx } = makeFx();
-  const fired = fx.handleEvents([{ type: "shot-fired", x: 2, y: 3, direction: "up", source: "player" }]);
-  assert.equal(fired, true);
-  assert.equal(visibleFx(scene).length, 2);
-
-  fx.handleEvents([
+  const fired = fx.handleEvents([
+    { type: "shot-fired", x: 2, y: 3, direction: "up", source: "player" },
     { type: "enemy-shot-fired", enemy: "e1", x: -4, y: -2, direction: { x: 1, y: 0 }, damage: 1 },
     { type: "brick-hit", x: 1, y: 1 },
     { type: "wall-hit", element: "steel", x: 2, y: 0, damaged: false, destroyed: false },
     { type: "wall-hit", element: "boundary", x: 0, y: 9, damaged: false, destroyed: false },
-    { type: "tank-hit", x: 0.5, y: 0.5, target: "player", blocked: true, destroyed: false },
     { type: "tank-hit", x: -1, y: -1, target: "e2", blocked: false, destroyed: false },
     { type: "shots-collided", x: 3, y: -3, sources: ["player", "enemy"] },
     { type: "shot-expired", x: 10, y: 0, cause: "bounds" },
   ]);
+  assert.equal(fired, false);
+  assert.equal(visibleFx(scene).length, 0);
+  const blocked = fx.handleEvents([{ type: "tank-hit", x: 0.5, y: 0.5, target: "player", blocked: true, destroyed: false }]);
+  assert.equal(blocked, true);
+  assert.equal(visibleFx(scene).length, 2);
   const snap = fx.snapshot();
   assert.equal(snap.live.total, visibleFx(scene).length);
   assert.ok(snap.live.box > 0 && snap.live.card > 0);
@@ -54,14 +55,10 @@ test("overlapping lethal notifications deduplicate to one burst at the contact",
   assert.equal(added, 10);
 });
 
-test("pool stays bounded under sustained fire and returns to idle", () => {
+test("pool stays bounded under sustained lethal bursts and returns to idle", () => {
   const { scene, fx } = makeFx();
   for (let i = 0; i < 40; i += 1) {
-    fx.handleEvents([
-      { type: "shot-fired", x: 0, y: 0, direction: "right", source: "player" },
-      { type: "enemy-destroyed", enemy: `e${i}`, x: i % 7, y: i % 5, variant: "basic" },
-      { type: "shots-collided", x: i % 4, y: -(i % 4) },
-    ]);
+    fx.handleEvents([{ type: "enemy-destroyed", enemy: `e${i}`, x: i % 7, y: i % 5, variant: "basic" }]);
     fx.update(0.05);
   }
   const peak = fx.snapshot();
@@ -76,12 +73,12 @@ test("pool stays bounded under sustained fire and returns to idle", () => {
 
 test("overflow reclaims a lower priority leaf before dropping a higher priority spawn", () => {
   const { scene, fx } = makeFx();
-  for (let i = 0; i < COMBAT_FX_CAP.card; i += 1) {
-    fx.handleEvents([{ type: "shot-expired", x: i, y: 0, cause: "lifetime" }]);
+  for (let i = 0; i < 4; i += 1) {
+    fx.handleEvents([{ type: "enemy-destroyed", enemy: `e${i}`, x: i, y: 0, variant: "basic" }]);
   }
   fx.update(0.001);
   assert.equal(fx.snapshot().pool.card, COMBAT_FX_CAP.card);
-  fx.handleEvents([{ type: "enemy-destroyed", enemy: "e1", x: 0, y: 0, variant: "basic" }]);
+  fx.handleEvents([{ type: "enemy-destroyed", enemy: "e4", x: 0, y: 0, variant: "basic" }]);
   const snap = fx.snapshot();
   assert.ok(snap.reclaimed > 0);
   assert.ok(snap.live.card > 0, `expected live card leaves, snapshot ${JSON.stringify(snap)}`);
@@ -90,9 +87,7 @@ test("overflow reclaims a lower priority leaf before dropping a higher priority 
 test("leaves share the unit fx geometries and a fixed material set", () => {
   const { scene, fx } = makeFx();
   fx.handleEvents([
-    { type: "shot-fired", x: 0, y: 0, direction: "down", source: "player" },
-    { type: "brick-hit", x: 0, y: 1 },
-    { type: "shots-collided", x: 1, y: 1 },
+    { type: "tank-hit", x: 0.5, y: 0.5, target: "player", blocked: true, destroyed: false },
     { type: "player-destroyed", x: 2, y: 2 },
   ]);
   const sharedBox = uv2BoxGeometry(1, 1, 1);
