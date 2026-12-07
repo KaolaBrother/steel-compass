@@ -102,7 +102,7 @@ function framesUntilSweepEnds(prepare) {
 
 for (const [label, prepare] of [
   ["normal fire", () => {}],
-  ["rapid fire", (slice) => applyBonusEffect(slice, "eagle-shield")],
+  ["rapid fire", (slice) => applyBonusEffect(slice, "rapid-fire")],
 ]) {
   test(`the reload sweep ends within one frame of the next possible shot under ${label}`, () => {
     const sweep = framesUntilSweepEnds(prepare);

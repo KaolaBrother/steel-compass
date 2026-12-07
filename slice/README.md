@@ -265,17 +265,34 @@ amber `stacked-shells` and teal `battlement` icons), matching
 ### Boss duels
 
 `BOSS_DUELS` names the three encounter-ID'd bosses from
-[`encounters.mjs`](encounters.mjs) — `guard` (Bridge Guard, 6 HP, roster
-final at stage 4), `marshal` (Missile Marshal, 9 HP, stage 7) and `crown`
-(Citadel Crown, 12 HP, stage 10). Spawning
+[`encounters.mjs`](encounters.mjs) — `guard` (Bridge Guard, 64 HP, roster
+final at stage 4), `marshal` (Missile Marshal, 60 HP, stage 7) and `crown`
+(Citadel Crown, 78 HP, stage 10). Spawning
 `spawnEnemy(slice, {variant: "boss", encounter: "guard"})` — or the matching
 `createSlice({enemies: [...]})` spec — validates the ID, attaches
 `enemy.encounter` and `enemy.duel = {encounter, phase, pendingPhase, cycle}`,
 and defaults `health`/`maxHealth` to the duel's authored HP unless
 `options.health` overrides it. Any other variant rejects `encounter`. A duel
-boss keeps every shared path — vulnerability to ordinary fire in every stage,
-reap, score, bonus drop — and adds the encounter to `boss-destroyed`; its
-`duel` state and in-flight `attack` serialize through the campaign snapshot.
+boss keeps the shared reap, score and bonus-drop path and adds the encounter to
+`boss-destroyed`; its `duel` state and in-flight `attack` serialize through the
+campaign snapshot.
+
+In a wave the boss is staged. When no enemy is left alive the wave emits
+`boss-incoming` and waits `BOSS_DUEL.incoming` (3.0 s); the boss then appears at
+the stage's `bossGate` cell (default: the top-centre enemy spawn) once no tank
+covers it, and drives to the nearest open cell two rows into the arena
+(`duel.entrance`, `duel-entrance-completed`; a tank in the way ends the drive
+where it stands). While entering it takes no damage and starts no attack.
+
+The `recover` commitment is the weak window (`duel-weak-window-opened` /
+`duel-weak-window-closed`): damage from any source is doubled, the shell hit
+carries `weak: true`, and the first hit of a window lengthens it by 0.5 s.
+
+At zero health the boss enters `duel.finale` (`duel-finale-started`): it stands
+still for 1.5 s, enemy shells and any pending missile warning are cleared, and
+surviving escorts are removed without score (`duel-escort-removed`). Then the
+ordinary `enemy-destroyed`, `boss-destroyed` and score follow, and the stage
+completes after its normal delay.
 
 A duel replaces the think/gunfire loop with a commitment cycle: each tick the
 boss is not in a commitment, `duel.cycle` picks the next turn from
@@ -290,21 +307,23 @@ mid-`"aim"` cancels the windup with `player-inactive`; an in-flight missile
 warning cancels the same way, and the missile turn simply retries on its next
 cycle. While the player is inactive no new turn is selected.
 
-HP thresholds are one-way and queued: crossing a threshold during a
-commitment records `duel.pendingPhase`; when the commitment ends the boss
-spends a `BOSS_DUEL.phaseCue` (1.0 s) `"phase-cue"` commitment — firing
-nothing — then emits `boss-phase-changed`, adopts the phase and resets the
-cycle. Damage that skips thresholds lands on the latest phase with a single
-cue; a kill during the cue still runs the single-destroy path with no phase
-change.
+HP thresholds are one-way and immediate: the step that crosses a threshold
+cancels the current commitment, removes every enemy shell, emits
+`duel-phase-broken` and starts a `BOSS_DUEL.phaseCue` (1.0 s) `"phase-cue"`
+commitment during which the boss takes no damage. The cue ends with
+`boss-phase-changed`, the new phase and a reset cycle. Damage that skips
+thresholds lands on the latest phase with a single cue. A phase's `escorts`
+(ordinary enemies, `escort: true`) then enter through the gate as soon as it is
+clear: none for the guard, one `basic` in the marshal's phase two, and one each
+in the crown's phases two and three.
 
 - `guard` — `guard-shot`: marks the player's dominant cardinal lane for
   1.2 s (`lane: true` + the locked `direction`), then fires one straight
-  shell (`special: "guard-shot"`); recover 1.8 s. At 3 HP `guard-double`
+  shell (`special: "guard-shot"`); recover 1.8 s. At 32 HP `guard-double`
   adds a second shell down the same locked lane 0.35 s later, then recovers
   2.0 s.
 - `marshal` — `marshal-shot` is the same 1.2 s warned shell (2 damage) with
-  a 2.0 s recovery, alternated with 1.0 s `reposition` moves. At 5 HP the
+  a 2.0 s recovery, alternated with 1.0 s `reposition` moves. At 33 HP the
   cycle becomes shot → reposition → `missile` → reposition: the missile turn
   reuses the #54 windup (1.0 s `missile-warning-started`), the 8.0 s
   launch-to-launch cooldown and the arena warning slot, and counts as
@@ -312,8 +331,8 @@ change.
   slot is free — an ineligible turn spends a 2.0 s `recover` commitment and
   retries next cycle; a launched missile still recovers 2.0 s.
 - `crown` — `rail` is a locked cardinal lane windup (1.2 s) firing the rail
-  shell (2 damage) then a 2.0 s recovery. At 8 HP it alternates rail with
-  `mortar` (the specialist 1.4 s marked tile, 1 damage). At 4 HP the cycle is
+  shell (2 damage) then a 2.0 s recovery. At 52 HP it alternates rail with
+  `mortar` (the specialist 1.4 s marked tile, 1 damage). At 26 HP the cycle is
   rail → mortar → missile, each followed by its 2.0 s opening; warning
   durations never shorten.
 
@@ -386,7 +405,8 @@ independent entries. Each step ticks the registry and an expired entry emits
   existing invincibility rule and the flag decays on its own clock, so expiry
   only removes the bookkeeping entry. Re-collecting refreshes the timer to a
   full 6 s. The model blink is rendering and is not ported.
-- `eagle-shield` is the 8 s triple fire: it saves the current `fireCooldown`
+- `rapid-fire` is the 8 s triple fire (a save that still says `eagle-shield`
+  is read as `rapid-fire`): it saves the current `fireCooldown`
   on the player and arms `player.rapidFire`. Each `action.fire` press then
   fires the normal shot plus two burst rounds scheduled on
   `slice.pendingBursts` at +0.1 s and +0.2 s, fired from the player's live
@@ -414,8 +434,14 @@ independent entries. Each step ticks the registry and an expired entry emits
   `stacked: true` and cannot raise a second pip. When an `eagle` wall would
   take a lethal hit the ward absorbs it — the wall keeps its health, the
   flag is consumed and `eagle-ward-absorbed` is emitted; the next lethal
-  impact resolves normally. It never repairs walls or revives a fallen
-  eagle.
+  impact resolves normally. It never revives a fallen eagle.
+  The same pickup fortifies the base (`slice/fortify.mjs`): the brick cells
+  next to the eagle, standing or destroyed, become steel for
+  `BONUS_EFFECT.fortifyDuration` (12 s) and then return as brick at full
+  health. Each change emits `wall-kind-changed` with `cells`, `kind` and
+  `until`. A cell with a tank on it changes only after the tank leaves. A
+  repeat collection refills the 12 s, and a save keeps the remaining time in
+  `slice.fortify`.
 
 Respawn and stage change follow the trace: a respawned or continued player is
 a fresh tank (`rapidFire` cleared, `invincible` back to the 1 s spawn

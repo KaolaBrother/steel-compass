@@ -99,7 +99,7 @@ test("pickup beacons present category icon plates, rings, pillars, magnet, timer
       "invincibility",
       "eagle-ward",
       "extra-life",
-      "eagle-shield",
+      "rapid-fire",
       "rapid-fire",
       "freeze-enemies",
       "missile-strike",
