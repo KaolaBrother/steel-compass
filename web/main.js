@@ -48,6 +48,7 @@ import { createRecords } from "./records.mjs";
 import { createStageFlow } from "./stage-flow.mjs";
 import { createTouchControls } from "./touch-controls.mjs";
 import { createBattleScars } from "./battle-scars.mjs";
+import { createMenuDiorama } from "./menu-diorama.mjs";
 
 const hud = document.getElementById("hud");
 const report = { state: "boot" };
@@ -94,6 +95,10 @@ function handleScreenAction(action) {
     audio.setMuted(!audio.muted);
     bgm.setMuted(audio.muted);
     syncSoundButton();
+    return;
+  }
+  if (action.type === ACTIONS.quit) {
+    globalThis.webkit?.messageHandlers?.quit?.postMessage("quit");
     return;
   }
   const outcome = continueFlow.action(action);
@@ -379,7 +384,12 @@ async function adapterInfo() {
 }
 
 async function main() {
-  const pin = await fetch("/vendor/vrpai-pin.json").then((r) => r.json());
+  const [pin, gameRevision] = await Promise.all([
+    fetch("/vendor/vrpai-pin.json").then((r) => r.json()),
+    fetch("/game-revision.txt").then((r) => r.text()).catch(() => ""),
+  ]);
+  const revision = gameRevision.trim();
+  if (revision) screens.setRevision(revision.slice(0, 12));
   const canvas = document.getElementById("scene");
   await engine.default();
   const shadowMap = requestShadowMapSize(engine);
@@ -419,6 +429,15 @@ async function main() {
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
   const eagleHq = createEagleHq(app.scene);
   const tileWater = createTileWater(app.scene);
+  const menuDiorama = createMenuDiorama({
+    app,
+    camera,
+    setCamera: (next) => app.setCamera(next),
+    tileWater,
+    eagleHq,
+    aspect,
+  });
+  window.__vrpaiMenu = menuDiorama;
 
   const log = [];
   function note(type, detail) {
@@ -697,6 +716,7 @@ async function main() {
       stageScene.dispose();
       stageScene = null;
     }
+    menuDiorama.hide();
     clearEffects();
     if (!sameStage) view = null;
     const baseTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
@@ -712,7 +732,7 @@ async function main() {
     duelFx.bind(boundSlice);
     if (boundSlice === null) {
       stage = null;
-      tileWater.clear();
+      menuDiorama.show();
       if (player && playerVisible) {
         setSubtreeVisible(player.root, false);
         playerVisible = false;
@@ -899,6 +919,7 @@ async function main() {
     continueFlow.action({ type: ACTIONS.selectLevel, level: initialLevel });
   }
   reflect();
+  if (boundSlice === null) menuDiorama.show();
 
   window.__vrpaiMissile = {
     createTarget: (options = {}) => createMissileTarget(options),
@@ -1348,9 +1369,10 @@ async function main() {
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
     if (dt > 0 && activeKit?.update?.(dt, boundSlice?.time ?? 0)) dirty = true;
-    if (eagleHq.update(boundSlice, dt)) dirty = true;
+    if (eagleHq.update(boundSlice ?? menuDiorama.ambientSlice(), dt)) dirty = true;
     if (duelFx.update(dt, boundSlice, frameEvents)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
+    if (dt > 0 && menuDiorama.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
       lighting = applyStageTheme(engine, theme, quality.preset);
       lightPool.setQuality(quality.preset);
