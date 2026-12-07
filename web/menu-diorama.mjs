@@ -24,6 +24,7 @@ export function createMenuDiorama(options = {}) {
   const camera = options.camera;
   const setCamera = typeof options.setCamera === "function" ? options.setCamera : () => {};
   const tileWater = options.tileWater ?? null;
+  const sharedEagle = options.eagleHq ?? null;
   const aspect = typeof options.aspect === "function" ? options.aspect : () => 1;
   const reducedMotion = typeof options.reducedMotion === "function"
     ? options.reducedMotion
@@ -35,6 +36,7 @@ export function createMenuDiorama(options = {}) {
   let handle = null;
   let theme = null;
   let eagleHq = null;
+  let ownsEagle = false;
   let time = 0;
   let baseView = null;
   let baseAspect = null;
@@ -85,7 +87,8 @@ export function createMenuDiorama(options = {}) {
       createCanopy({ app, theme, reducedMotion: reducedMotion() }),
     );
     tileWater?.bind(handle.plan, theme);
-    eagleHq = createEagleHq(app.scene);
+    eagleHq = sharedEagle ?? createEagleHq(app.scene);
+    ownsEagle = sharedEagle === null;
     eagleHq.bind({ plan: handle.plan, theme, level: stage.level ?? 1 });
     time = 0;
     baseView = null;
@@ -104,8 +107,10 @@ export function createMenuDiorama(options = {}) {
     handle.dispose();
     handle = null;
     theme = null;
-    eagleHq?.dispose();
+    if (ownsEagle) eagleHq?.dispose();
+    else eagleHq?.bind({});
     eagleHq = null;
+    ownsEagle = false;
     tileWater?.clear();
     baseView = null;
     lastAngle = null;
@@ -119,7 +124,7 @@ export function createMenuDiorama(options = {}) {
     if (dt > 0) {
       time += dt;
       if (handle.update(dt, null)) dirty = true;
-      if (eagleHq?.update(MENU_SLICE, dt)) dirty = true;
+      if (ownsEagle && eagleHq?.update(MENU_SLICE, dt)) dirty = true;
     }
     const applied = pose();
     const moved = lastAngle === null
@@ -132,6 +137,10 @@ export function createMenuDiorama(options = {}) {
       dirty = true;
     }
     return dirty;
+  }
+
+  function ambientSlice() {
+    return handle ? MENU_SLICE : null;
   }
 
   function snapshot() {
@@ -163,6 +172,7 @@ export function createMenuDiorama(options = {}) {
     show,
     hide,
     update,
+    ambientSlice,
     snapshot,
     get shown() {
       return handle !== null;

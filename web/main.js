@@ -433,6 +433,7 @@ async function main() {
     camera,
     setCamera: (next) => app.setCamera(next),
     tileWater,
+    eagleHq,
     aspect,
   });
   window.__vrpaiMenu = menuDiorama;
@@ -1359,7 +1360,7 @@ async function main() {
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
     if (dt > 0 && activeKit?.update?.(dt, boundSlice?.time ?? 0)) dirty = true;
-    if (eagleHq.update(boundSlice, dt)) dirty = true;
+    if (eagleHq.update(boundSlice ?? menuDiorama.ambientSlice(), dt)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (dt > 0 && menuDiorama.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
