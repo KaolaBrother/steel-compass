@@ -30,6 +30,7 @@ import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trai
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { createEagleHq } from "./eagle-hq.mjs";
+import { createCanopy } from "./tile-canopy.mjs";
 import { createTileWater } from "./tile-water.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
@@ -723,7 +724,7 @@ async function main() {
       stageScene.reset();
     } else {
       stage = STAGES[campaign.level - 1];
-      stageScene = buildStageScene(stage, GRID, app);
+      stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }));
       tileWater.bind(stageScene.plan, theme);
     }
     eagleHq.bind({ plan: stageScene.plan, theme: nextTheme, level: campaign.level });
@@ -1323,7 +1324,7 @@ async function main() {
       if (syncSliceActors(slice, dt)) dirty = true;
       if (combatFx.update(dt)) dirty = true;
     }
-    if (dt > 0 && stageScene && stageScene.update(dt)) dirty = true;
+    if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
     if (eagleHq.update(boundSlice, dt)) dirty = true;
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
