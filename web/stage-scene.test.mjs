@@ -44,7 +44,7 @@ function makeApp() {
   return { scene: new Scene() };
 }
 
-test("stage scenery uses shared plain meshes with explicit uv2 on transparent water", () => {
+test("stage scenery uses shared plain meshes with explicit uv2", () => {
   const restore = installCanvasStub();
   try {
     const app = makeApp();
@@ -56,28 +56,18 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
 
     const bricks = [...built.cells.values()].filter((entry) => entry.tile.kind === "brick");
     const steels = [...built.cells.values()].filter((entry) => entry.tile.kind === "steel");
-    const waters = [...built.cells.values()].filter((entry) => entry.tile.kind === "water");
     assert.equal(bricks.length, built.plan.counts.brick);
     assert.equal(steels.length, built.plan.counts.steel);
-    assert.equal(waters.length, built.plan.counts.water);
+    assert.equal([...built.cells.values()].some((entry) => entry.tile.kind === "water"), false);
+    assert.equal(built.objects.some((obj) => obj.name.startsWith("water:")), false);
 
-    for (const group of [bricks, steels, waters]) {
+    for (const group of [bricks, steels]) {
       const first = group[0].mesh;
       for (const entry of group) {
         assert.equal(entry.mesh.geometry, first.geometry);
         assert.equal(entry.mesh.material, first.material);
       }
     }
-
-    const waterGeometry = waters[0].mesh.geometry;
-    const pos = waterGeometry.getAttribute("position");
-    const uv2 = waterGeometry.getAttribute("uv2");
-    assert.ok(pos && uv2);
-    assert.equal(uv2.itemSize, 2);
-    assert.equal(uv2.count, pos.count);
-    const wire = waterGeometry._toJSON();
-    assert.equal(wire.shape, "custom_mesh");
-    assert.equal(wire.uvs2.length, pos.count * 2);
 
     const canopies = built.objects.filter((obj) => obj.name.startsWith("trees:canopy:"));
     assert.equal(canopies.length, built.plan.counts.trees);
@@ -121,10 +111,6 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
     assert.ok(skirt);
     assert.equal(skirt.castShadow, false);
     assert.ok(skirt.position.y < ground.position.y);
-    for (const entry of waters) {
-      assert.equal(entry.mesh.castShadow, false);
-      assert.equal(entry.mesh.receiveShadow, false);
-    }
     for (const mesh of canopies) {
       assert.equal(mesh.castShadow, true);
       assert.equal(mesh.receiveShadow, false);
@@ -136,35 +122,19 @@ test("stage scenery uses shared plain meshes with explicit uv2 on transparent wa
   }
 });
 
-test("water glints sweep each contiguous cluster and clear on dispose", () => {
+test("stage scene emits no per-tile water meshes and its update stays idle", () => {
   const restore = installCanvasStub();
   try {
     const app = makeApp();
-    const built = buildStageScene(STAGES[0], GRID, app);
-    const glints = built.objects.filter((obj) => obj.name.startsWith("water:glint:"));
-    assert.equal(glints.length, 1);
-    for (const mesh of glints) {
-      assert.equal(mesh._type, "Mesh");
-      assert.equal(mesh.material, glints[0].material);
-      assert.equal(mesh.material.transparent, true);
-      const pos = mesh.geometry.getAttribute("position");
-      const uv2 = mesh.geometry.getAttribute("uv2");
-      assert.ok(pos && uv2);
-      assert.equal(uv2.itemSize, 2);
-      assert.equal(uv2.count, pos.count);
-      assert.equal(mesh.geometry._toJSON().uvs2.length, pos.count * 2);
+    for (const stage of [STAGES[0], STAGES[3]]) {
+      const built = buildStageScene(stage, GRID, app);
+      assert.equal(built.objects.some((obj) => obj.name.startsWith("water:")), false);
+      assert.equal([...built.cells.values()].some((entry) => entry.tile.kind === "water"), false);
+      assert.equal(built.update(0), false);
+      built.dispose();
     }
-    const before = glints[0].position.x;
-    assert.equal(built.update(1.5), true);
-    assert.notEqual(glints[0].position.x, before);
-    built.dispose();
-    assert.equal(app.scene.children.filter((obj) => obj.name.startsWith("water:glint:")).length, 0);
-
-    const wide = buildStageScene(STAGES[3], GRID, app);
-    assert.equal(wide.objects.filter((obj) => obj.name.startsWith("water:glint:")).length, 4);
-    wide.dispose();
     const noWater = buildStageScene({ level: 99, table: "TEST", cells: STAGES[0].cells.map((row) => row.map((cell) => (cell === "water" ? "empty" : cell))), base: null }, GRID, app);
-    assert.equal(noWater.objects.filter((obj) => obj.name.startsWith("water:glint:")).length, 0);
+    assert.equal(noWater.objects.some((obj) => obj.name.startsWith("water:")), false);
     assert.equal(noWater.update(0), false);
     noWater.dispose();
   } finally {
@@ -226,7 +196,7 @@ test("dispose hides shell meshes, removes stage meshes, and supports stage chang
       const next = buildStageScene(stage, GRID, app);
       const shellMeshes = app.scene.children.slice(0, SHELL);
       assert.equal(shellMeshes.every((obj) => obj.visible === true), true);
-      assert.equal(next.cells.size, stage.cells.flat().filter((e) => e === "brick" || e === "steel" || e === "water" || e === "trees" || e === "eagle").length);
+      assert.equal(next.cells.size, stage.cells.flat().filter((e) => e === "brick" || e === "steel" || e === "trees" || e === "eagle").length);
       next.dispose();
       assert.equal(app.scene.children.length, SHELL);
       assert.equal(app.scene.children.every((obj) => obj.visible === false), true);

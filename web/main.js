@@ -24,11 +24,13 @@ import { createAudio } from "./audio.mjs";
 import { createBgm } from "./bgm.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { createCombatFx } from "./combat-fx.mjs";
+import { createShellFx } from "./shell-fx.mjs";
 import { createTelegraphFx } from "./telegraph-fx.mjs";
 import { MISSILE_TRAIL, createTrailSampler, trailChannels } from "./missile-trail.mjs";
 import { BLAST, blastChannels } from "./blast-fx.mjs";
 import { buildStageScene } from "./stage-scene.mjs";
 import { createCanopy } from "./tile-canopy.mjs";
+import { createTileWater } from "./tile-water.mjs";
 import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
 import { STAGE_THEMES, stageTheme } from "./stage-themes.mjs";
@@ -145,13 +147,6 @@ function cachedMaterial(key, create) {
     sharedMaterials.set(key, material);
   }
   return material;
-}
-
-function makeShot() {
-  return new Mesh(
-    cachedGeometry("shot:box", () => new BoxGeometry(0.35, 0.35, 0.35)),
-    cachedMaterial("shot:mat", () => new MeshStandardMaterial({ color: 0xffc845, emissive: 0x6b4a00, roughness: 0.4 })),
-  );
 }
 
 function makeMissile() {
@@ -437,6 +432,7 @@ async function main() {
   bindTheme(STAGE_THEMES.menu);
   const cameraFeedback = createCameraFeedback();
   const pickupFx = createPickupFx(app.scene, { groundTop: GROUND_TOP });
+  const tileWater = createTileWater(app.scene);
 
   const log = [];
   function note(type, detail) {
@@ -455,7 +451,6 @@ async function main() {
   let playerVisible = true;
   let lastFacing = null;
   let lastRendered = null;
-  const shotMeshes = new Map();
   const missileMeshes = new Map();
   const missileTrails = new Map();
   const explosionMeshes = new Map();
@@ -464,9 +459,9 @@ async function main() {
   const fxLeaves = new Map();
   let wardPip = null;
   const combatFx = createCombatFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55 });
+  const shellFx = createShellFx(app.scene, { groundTop: GROUND_TOP, shotAltitude: GROUND_TOP + 0.55, lightPool, quality });
   const feel = createFeel(app.scene, { groundTop: GROUND_TOP, enemies: enemyMeshes, player: () => player, slice: () => boundSlice });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });
-  const liveShots = new Set();
   const liveMissiles = new Set();
   const liveEnemies = new Set();
   const liveExplosions = new Set();
@@ -574,8 +569,6 @@ async function main() {
   }
 
   function clearEffects() {
-    for (const mesh of shotMeshes.values()) app.scene.remove(mesh);
-    shotMeshes.clear();
     for (const parts of missileMeshes.values()) {
       for (const part of parts) app.scene.remove(part.mesh);
     }
@@ -623,28 +616,6 @@ async function main() {
     }
     if (player.setDamage(slice.player.health)) dirty = true;
     if (dt > 0 && player.update(dt)) dirty = true;
-    liveShots.clear();
-    for (const shot of slice.shots) {
-      liveShots.add(shot.id);
-      let mesh = shotMeshes.get(shot.id);
-      if (!mesh) {
-        mesh = makeShot();
-        shotMeshes.set(shot.id, mesh);
-        app.scene.add(mesh);
-        mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
-        dirty = true;
-      } else if (mesh.position.x !== shot.x || mesh.position.z !== shot.y) {
-        mesh.position.set(shot.x, GROUND_TOP + 0.55, shot.y);
-        dirty = true;
-      }
-    }
-    for (const [id, mesh] of shotMeshes) {
-      if (!liveShots.has(id)) {
-        app.scene.remove(mesh);
-        shotMeshes.delete(id);
-        dirty = true;
-      }
-    }
     liveMissiles.clear();
     for (const missile of slice.missiles) {
       liveMissiles.add(missile.id);
@@ -791,10 +762,12 @@ async function main() {
     }
     if (!sameStage) view = null;
     const nextTheme = boundSlice === null ? STAGE_THEMES.menu : stageTheme(campaign.level);
+    shellFx.bindStage({ brickColor: nextTheme.palette.brick });
     if (nextTheme !== theme) bindTheme(nextTheme);
     feel.bind(nextTheme);
     if (boundSlice === null) {
       stage = null;
+      tileWater.clear();
       if (player && playerVisible) {
         setSubtreeVisible(player.root, false);
         playerVisible = false;
@@ -806,6 +779,7 @@ async function main() {
     } else {
       stage = STAGES[campaign.level - 1];
       stageScene = buildStageScene(stage, GRID, app, nextTheme, createCanopy({ app, theme: nextTheme }));
+      tileWater.bind(stageScene.plan, theme);
     }
     if (boundSlice.stage) {
       for (const wall of boundSlice.stage.walls.values()) {
@@ -1050,6 +1024,11 @@ async function main() {
 
   window.__vrpaiCombatFx = {
     snapshot: () => ({ ...combatFx.snapshot(), commits: commitSeq }),
+  };
+
+  window.__vrpaiShellFx = {
+    snapshot: () => ({ ...shellFx.snapshot(), commits: commitSeq }),
+    sceneStats: () => sceneMeshStats(app.scene),
   };
 
   window.__vrpaiTelegraphs = {
@@ -1403,6 +1382,7 @@ async function main() {
       records.observe(campaign, events);
       audio.playEvents(events);
       if (pickupFx.triggerEvents(events)) dirty = true;
+      if (shellFx.update(slice, events, dt)) dirty = true;
       if (combatFx.handleEvents(events)) dirty = true;
       const impactTriggered = cameraFeedback.triggerEvents(events);
       const cameraStep = cameraFeedback.step(dt);
@@ -1416,6 +1396,7 @@ async function main() {
       if (combatFx.update(dt)) dirty = true;
     }
     if (dt > 0 && stageScene && stageScene.update(dt, boundSlice?.player)) dirty = true;
+    if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
       lighting = applyStageTheme(engine, theme, quality.preset);
       lightPool.setQuality(quality.preset);
@@ -1450,6 +1431,7 @@ async function main() {
   };
   window.__vrpaiCameraFeedback = cameraFeedback;
   window.__vrpaiPickupFx = pickupFx;
+  window.__vrpaiTileWater = tileWater;
 
   Object.assign(report, {
     state: "ready",
@@ -1473,6 +1455,7 @@ async function main() {
     cameraFeedback: { enumerable: true, get: () => cameraFeedback.snapshot() },
     feel: { enumerable: true, get: () => feel.snapshot() },
     pickupFx: { enumerable: true, get: () => pickupFx.snapshot() },
+    tileWater: { enumerable: true, get: () => tileWater.snapshot() },
     telegraphs: { enumerable: true, get: () => telegraphFx.snapshot() },
     sceneStats: { enumerable: true, get: () => sceneMeshStats(app.scene) },
     effects: { enumerable: true, get: effectCounts },

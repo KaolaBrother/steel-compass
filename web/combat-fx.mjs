@@ -1,5 +1,4 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { DIRECTIONS } from "../slice/game-slice.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 
 export const COMBAT_FX_CAP = Object.freeze({ box: 32, card: 16 });
@@ -20,15 +19,10 @@ export const COMBAT_FX_EVENT_TYPES = Object.freeze([
 ]);
 
 const PRIORITY = Object.freeze({
-  tracer: 1,
-  missPuff: 1,
-  muzzle: 2,
-  chip: 2,
   spark: 2,
   blocked: 2,
   smoke: 2,
   debris: 3,
-  intercept: 3,
   ring: 4,
   core: 5,
 });
@@ -50,13 +44,8 @@ const LETHAL_RANK = {
 const LETHAL_DEDUPE_RADIUS = 1.8;
 
 const MATERIAL_DEFS = {
-  muzzlePlayer: { color: 0xfff3d0, emissive: 0xffc845, emissiveIntensity: 3, roughness: 0.35 },
-  muzzleEnemy: { color: 0xffd9b0, emissive: 0xff7438, emissiveIntensity: 3, roughness: 0.35 },
-  tracer: { color: 0xffe9a8, emissive: 0xffb52e, emissiveIntensity: 2.5, roughness: 0.3 },
   spark: { color: 0xfff6d8, emissive: 0xffe27a, emissiveIntensity: 3.5, roughness: 0.25 },
   block: { color: 0xd6e6f5, emissive: 0x9dc4ea, emissiveIntensity: 2, roughness: 0.35 },
-  flash: { color: 0xffffff, emissive: 0xfff3c0, emissiveIntensity: 4, roughness: 0.2 },
-  brick: { color: 0xa85a24, roughness: 0.85 },
   debris: { color: 0x55504a, roughness: 0.9 },
   coreEnemy: { color: 0xffb066, emissive: 0xff5a00, emissiveIntensity: 4, roughness: 0.3 },
   corePlayer: { color: 0xeaf6ff, emissive: 0x9fd4ff, emissiveIntensity: 4, roughness: 0.3 },
@@ -65,18 +54,7 @@ const MATERIAL_DEFS = {
   ringNeutral: { color: 0xffe2a0, emissive: 0xffc845, emissiveIntensity: 2, transparent: true, opacity: 0.5, roughness: 0.4 },
   smoke: { color: 0x3c3c3c, transparent: true, opacity: 0.45, roughness: 1 },
   smokePlayer: { color: 0x8a97a6, transparent: true, opacity: 0.4, roughness: 1 },
-  puff: { color: 0x9a9a9a, transparent: true, opacity: 0.35, roughness: 1 },
 };
-
-function directionOf(event) {
-  const raw = event.direction;
-  if (typeof raw === "string") return DIRECTIONS[raw] ?? null;
-  if (raw && typeof raw.x === "number" && typeof raw.y === "number") {
-    const length = Math.hypot(raw.x, raw.y);
-    if (length > 0) return { x: raw.x / length, y: raw.y / length };
-  }
-  return null;
-}
 
 export function createCombatFx(scene, options = {}) {
   const groundTop = options.groundTop ?? 0;
@@ -212,108 +190,6 @@ export function createCombatFx(scene, options = {}) {
     return leaf.s0 + (leaf.s1 - leaf.s0) * Math.sin(Math.PI * Math.min(1, t));
   }
 
-  function muzzleFire(x, z, dir, enemy) {
-    spawn("box", {
-      kind: "muzzle",
-      priority: PRIORITY.muzzle,
-      material: enemy ? "muzzleEnemy" : "muzzlePlayer",
-      x,
-      y: shotAltitude,
-      z,
-      bx: 0.55,
-      by: 0.55,
-      bz: 0.55,
-      s1: 1,
-      life: 0.1,
-      mode: "pop",
-    });
-    spawn("box", {
-      kind: "tracer",
-      priority: PRIORITY.tracer,
-      material: "tracer",
-      x: x + dir.x * 0.7,
-      y: shotAltitude,
-      z: z + dir.y * 0.7,
-      bx: 0.14,
-      by: 0.14,
-      bz: 1.9,
-      ry: Math.atan2(dir.x, dir.y),
-      vx: dir.x * 14,
-      vz: dir.y * 14,
-      s1: 1,
-      life: 0.13,
-      mode: "pop",
-    });
-  }
-
-  function brickChips(x, z, strong = false) {
-    const count = strong ? 7 : 5;
-    for (let i = 0; i < count; i += 1) {
-      const angle = (i / count) * Math.PI * 2 + nextRand() * 0.8;
-      const speed = 2.4 + nextRand() * 2;
-      spawn("box", {
-        kind: "chip",
-        priority: PRIORITY.chip,
-        material: "brick",
-        x: x + Math.cos(angle) * 0.3,
-        y: shotAltitude - 0.15,
-        z: z + Math.sin(angle) * 0.3,
-        bx: 0.22,
-        by: 0.18,
-        bz: 0.14,
-        vx: Math.cos(angle) * speed,
-        vy: 2 + nextRand() * 1.5,
-        vz: Math.sin(angle) * speed,
-        g: -9,
-        spinX: 6,
-        spinY: 5,
-        s1: 1,
-        life: 0.45,
-        mode: "hold",
-        fadeAt: 0.7,
-      });
-    }
-  }
-
-  function steelSparks(x, z) {
-    spawn("box", {
-      kind: "flash",
-      priority: PRIORITY.spark,
-      material: "flash",
-      x,
-      y: shotAltitude,
-      z,
-      bx: 0.5,
-      by: 0.5,
-      bz: 0.5,
-      s1: 1,
-      life: 0.14,
-      mode: "pop",
-    });
-    for (let i = 0; i < 5; i += 1) {
-      const angle = (i / 5) * Math.PI * 2 + nextRand() * 0.7;
-      spawn("box", {
-        kind: "spark",
-        priority: PRIORITY.spark,
-        material: "spark",
-        x,
-        y: shotAltitude,
-        z,
-        bx: 0.08,
-        by: 0.08,
-        bz: 0.7,
-        ry: Math.atan2(Math.cos(angle), Math.sin(angle)),
-        vx: Math.cos(angle) * 5.5,
-        vy: 1 + nextRand() * 2,
-        vz: Math.sin(angle) * 5.5,
-        g: -6,
-        s1: 1,
-        life: 0.22,
-        mode: "pop",
-      });
-    }
-  }
-
   function blockedHit(x, z, shield = false) {
     spawn("box", {
       kind: "blocked",
@@ -341,92 +217,6 @@ export function createCombatFx(scene, options = {}) {
       life: 0.25,
       mode: "grow",
     });
-  }
-
-  function interceptFlash(x, z) {
-    spawn("box", {
-      kind: "intercept",
-      priority: PRIORITY.intercept,
-      material: "flash",
-      x,
-      y: shotAltitude,
-      z,
-      bx: 1.3,
-      by: 1.3,
-      bz: 1.3,
-      s1: 1,
-      life: 0.18,
-      mode: "pop",
-    });
-    spawn("card", {
-      kind: "interceptRing",
-      priority: PRIORITY.intercept,
-      material: "ringNeutral",
-      x,
-      y: groundTop + 0.05,
-      z,
-      s0: 0.3,
-      s1: 2.6,
-      life: 0.3,
-      mode: "grow",
-    });
-  }
-
-  function hitSpark(x, z) {
-    spawn("box", {
-      kind: "spark",
-      priority: PRIORITY.spark,
-      material: "spark",
-      x,
-      y: shotAltitude,
-      z,
-      bx: 0.7,
-      by: 0.7,
-      bz: 0.7,
-      s1: 1,
-      life: 0.16,
-      mode: "pop",
-    });
-    for (let i = 0; i < 3; i += 1) {
-      const angle = nextRand() * Math.PI * 2;
-      spawn("box", {
-        kind: "spark",
-        priority: PRIORITY.spark,
-        material: "spark",
-        x,
-        y: shotAltitude,
-        z,
-        bx: 0.07,
-        by: 0.07,
-        bz: 0.6,
-        ry: Math.atan2(Math.cos(angle), Math.sin(angle)),
-        vx: Math.cos(angle) * 4.5,
-        vy: 1.5 + nextRand(),
-        vz: Math.sin(angle) * 4.5,
-        g: -7,
-        s1: 1,
-        life: 0.2,
-        mode: "pop",
-      });
-    }
-  }
-
-  function missPuff(x, z) {
-    for (let i = 0; i < 2; i += 1) {
-      spawn("card", {
-        kind: "missPuff",
-        priority: PRIORITY.missPuff,
-        material: "puff",
-        x: x + (nextRand() - 0.5) * 0.4,
-        y: shotAltitude - 0.2,
-        z: z + (nextRand() - 0.5) * 0.4,
-        vy: 1.2 + nextRand() * 0.6,
-        s0: 0.3,
-        s1: 1.1,
-        life: 0.5,
-        mode: "grow",
-      });
-    }
   }
 
   function lethalBurst(x, z, playerVariant, big = false) {
@@ -565,57 +355,9 @@ export function createCombatFx(scene, options = {}) {
   function handleEvents(events) {
     let dirty = handleLethal(events);
     for (const event of events) {
-      switch (event.type) {
-        case "shot-fired":
-        case "enemy-shot-fired": {
-          const dir = directionOf(event);
-          if (dir) {
-            muzzleFire(event.x, event.y, dir, event.type === "enemy-shot-fired" || event.source === "enemy");
-            dirty = true;
-          }
-          break;
-        }
-        case "shot-expired":
-          missPuff(event.x, event.y);
-          dirty = true;
-          break;
-        case "brick-hit":
-          brickChips(event.x, event.y);
-          dirty = true;
-          break;
-        case "wall-hit":
-          if (event.element === "steel") {
-            steelSparks(event.x, event.y);
-          } else if (event.damaged === false) {
-            blockedHit(event.x, event.y);
-          } else if (event.element === "brick" || event.element === "trees") {
-            brickChips(event.x, event.y, event.destroyed === true);
-          } else if (event.element === "eagle") {
-            brickChips(event.x, event.y, true);
-            interceptFlash(event.x, event.y);
-          } else {
-            blockedHit(event.x, event.y);
-          }
-          dirty = true;
-          break;
-        case "wall-destroyed":
-          if (event.element === "brick" || event.element === "trees") brickChips(event.x, event.y, true);
-          dirty = true;
-          break;
-        case "tank-hit":
-          if (event.blocked === true) {
-            blockedHit(event.x, event.y, isPlayerLethal(event));
-          } else if (event.destroyed !== true) {
-            hitSpark(event.x, event.y);
-          }
-          dirty = true;
-          break;
-        case "shots-collided":
-          interceptFlash(event.x, event.y);
-          dirty = true;
-          break;
-        default:
-          break;
+      if (event.type === "tank-hit" && event.blocked === true) {
+        blockedHit(event.x, event.y, isPlayerLethal(event));
+        dirty = true;
       }
     }
     return dirty;
