@@ -129,6 +129,7 @@ const TRACK_LOOP_ARC = Math.PI * TRACK_LOOP_RADIUS;
 const TRACK_LOOP_LENGTH = 2 * TRACK_LOOP_STRAIGHT + 2 * TRACK_LOOP_ARC;
 const BARREL_POSITION_Z = -0.8;
 const MUZZLE_Z = 2.4;
+const ELITE_MUZZLE_Y = 0.6;
 const RECOIL_TIME = 0.18;
 const RECOIL_DEPTH = 0.28;
 
@@ -1098,7 +1099,7 @@ export function createTankModel(kind) {
 
   const shootPoint = new Group();
   shootPoint.name = `ShootPoint_${tag}`;
-  if (elite) shootPoint.position.set(elite.muzzle[0], elite.muzzle[1], elite.muzzle[2]);
+  if (elite) shootPoint.position.set(0, ELITE_MUZZLE_Y / model.scale.y, -MUZZLE_Z / model.scale.z);
   else shootPoint.position.set(-barrel.position.x, -(MUZZLE_Z + barrelHomeZ), 0);
   barrel.add(shootPoint);
 

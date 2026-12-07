@@ -60,6 +60,16 @@ test("specialists keep the gunmetal enemy hull and carry their type colour on th
   }
 });
 
+test("every specialist and boss keeps the world muzzle at the slice shot offset", () => {
+  for (const kind of [...SPECIALISTS, ...BOSSES]) {
+    const tank = createTankModel(kind);
+    tank.root.updateMatrixWorld(true);
+    const muzzle = tank.shootPoint.getWorldPosition(new Vector3());
+    assert.ok(Math.abs(muzzle.x) < 1e-6 && Math.abs(muzzle.y - 0.6) < 1e-6 && Math.abs(muzzle.z + 2.4) < 1e-6, `${kind} muzzle`);
+    tank.dispose();
+  }
+});
+
 test("each boss is drawn 1.25 times wide and 1.6 times tall on a dark ground ring", () => {
   function drawn(kind) {
     const tank = createTankModel(kind);

@@ -118,7 +118,6 @@ function mortarDesign() {
       tube(0.86, 0.47, 0.16, 16, 0, 1.16, 0),
     ),
     weaponMaterial: orange,
-    muzzle: [0, 1.24, 0],
     extras: [
       {
         name: "MortarBore",
@@ -154,7 +153,6 @@ function railDesign(hull) {
       box(0.28, 0.32, 0.24, 0.3, 0.72, -3.08),
     ),
     weaponMaterial: blue,
-    muzzle: [0, 0.72, -3.2],
     extras: [],
     railStrip: [0, 0.82, -0.04],
   };
@@ -169,7 +167,6 @@ function bulwarkDesign(hull) {
     turret: () => merged(drum(0.56, 0.56, 0.4, 8, 0, 0.55, -0.15)),
     weapon: () => merged(forwardTube(0.18, 1.2, 0, 0.62, -0.9)),
     weaponMaterial: brown,
-    muzzle: [0, 0.62, -1.5],
     extras: [
       {
         name: "BulwarkShield",
@@ -255,7 +252,6 @@ function guardDesign(hull) {
       forwardTube(0.3, 0.34, 0.44, 0.8, -2.46),
     ),
     weaponMaterial: gunSteel,
-    muzzle: [-0.44, 0.8, -2.64],
     panels: [[...sidePanels(), ...frontPanels()]],
     extras: [
       {
@@ -285,7 +281,6 @@ function marshalDesign(hull) {
     ),
     weapon: () => merged(forwardTube(0.17, 1.5, 0, 0.6, -1.45), forwardTube(0.24, 0.28, 0, 0.6, -2.1)),
     weaponMaterial: gunSteel,
-    muzzle: [0, 0.6, -2.26],
     panels: [[...sidePanels(), ...frontPanels()]],
     warheads: {
       geometry: () => merged(
@@ -326,7 +321,6 @@ function crownDesign(hull) {
       box(0.2, 0.24, 0.2, 0.2, 1.06, -2.7),
     ),
     weaponMaterial: gunSteel,
-    muzzle: [0, 1.06, -2.8],
     panels: [frontPanels(), sidePanels()],
     extras: [
       {
