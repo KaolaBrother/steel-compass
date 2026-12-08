@@ -8,6 +8,7 @@ import {
 } from "@vrpai/sdk";
 import { DIRECTIONS } from "../slice/game-slice.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
+import { enter, leave } from "./fx-park.mjs";
 
 export const SHELL_FX_CAP = Object.freeze({
   shells: 16,
@@ -164,7 +165,8 @@ export function createShellFx(scene, options = {}) {
   }
 
   function createTracer(index) {
-    const mesh = addMesh(new Mesh(CARD_GEOMETRY, material("tracerPlayer0")));
+    const mesh = new Mesh(CARD_GEOMETRY, material("tracerPlayer0"));
+    mesh.visible = false;
     mesh.name = `fx:shell:tracer:${index}`;
     mesh.userData.rank = 0;
     return mesh;
@@ -349,6 +351,7 @@ export function createShellFx(scene, options = {}) {
         const length = (enemy ? 0.48 : 0.34) + rank * 0.1;
         const width = Math.max(0.055, (enemy ? 0.12 : 0.105) - rank * 0.018);
         mesh.visible = true;
+        enter(scene, mesh);
         mesh.material = material(`tracer${enemy ? "Enemy" : "Player"}${rank}`);
         mesh.position.set(slot.x - slot.dx * distance, shotAltitude, slot.z - slot.dz * distance);
         mesh.rotation.set(0, Math.atan2(slot.dx, slot.dz), 0);
@@ -357,7 +360,12 @@ export function createShellFx(scene, options = {}) {
         cursor += 1;
       }
     }
-    for (; cursor < tracerPool.length; cursor += 1) tracerPool[cursor].visible = false;
+    for (; cursor < tracerPool.length; cursor += 1) {
+      const mesh = tracerPool[cursor];
+      if (!mesh.parent) continue;
+      mesh.visible = false;
+      leave(mesh);
+    }
   }
 
   function pulseMuzzle(event, direction, enemy) {

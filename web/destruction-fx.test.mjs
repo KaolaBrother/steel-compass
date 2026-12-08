@@ -49,9 +49,9 @@ test("lethal notifications deduplicate a tank, player and boss into one event ea
 
 test("a tank kill runs flash, fireball, debris, turret, smoke and reports the wreck", () => {
   const { scene, fx, wrecks, pulses } = makeFx();
-  const children = scene.children.length;
+  assert.equal(scene.children.length, 0);
   assert.equal(fx.handleEvents([{ type: "enemy-destroyed", enemy: "e1", x: 2, y: 3, variant: "power" }]), true);
-  assert.equal(scene.children.length, children);
+  assert.equal(scene.children.length, 1);
   let snap = fx.snapshot();
   assert.equal(snap.active.spheres, 1);
   assert.equal(pulses.length, 1);
@@ -74,7 +74,30 @@ test("a tank kill runs flash, fireball, debris, turret, smoke and reports the wr
   assert.deepEqual(wrecks, [{ x: 2, z: 3, kind: "power" }]);
   step(fx, 1.5);
   assert.equal(activeTotal(fx), 0);
-  assert.equal(scene.children.length, children);
+  assert.equal(scene.children.length, 0);
+});
+
+test("idle pool meshes stay out of the scene and the same meshes return for the next kill", () => {
+  const { scene, fx } = makeFx();
+  assert.equal(scene.children.length, 0);
+  fx.handleEvents([{ type: "enemy-destroyed", enemy: "e1", x: 2, y: 3, variant: "basic" }]);
+  step(fx, 0.2);
+  const first = new Set(scene.children);
+  const turret = scene.children.find((child) => child.name.startsWith("fx:destruction:turret:"));
+  assert.ok(turret);
+  assert.deepEqual(turret.children.map((child) => child.visible), [true, true]);
+  assert.equal(scene.children.length, Object.values(fx.snapshot().active).reduce((sum, value) => sum + value, 0));
+  step(fx, 3);
+  assert.equal(scene.children.length, 0);
+  assert.equal(turret.parent, null);
+  assert.equal(turret.children.length, 2);
+  fx.handleEvents([{ type: "enemy-destroyed", enemy: "e2", x: -2, y: 1, variant: "basic" }]);
+  step(fx, 0.2);
+  assert.ok(scene.children.length > 0);
+  for (const child of scene.children) assert.ok(first.has(child));
+  assert.ok(scene.children.includes(turret));
+  fx.clear();
+  assert.equal(scene.children.length, 0);
 });
 
 test("four kills inside one second stay inside every stated pool cap", () => {
