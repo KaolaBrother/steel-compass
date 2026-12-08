@@ -16,6 +16,7 @@ const PASSABLE = new Set(["empty", "trees", "player_spawn", "enemy_spawn"]);
 const MIN_BARRIER_SPAN = 3;
 const DECK_LIFT = 0.22;
 const LAMP_COLOR = [1, 0.72, 0.4];
+const NOON_SAND_SHADE = 0.55;
 
 const sandCanvases = new Map();
 const textures = new Map();
@@ -842,13 +843,11 @@ function bridgeGeometry(crossings, waterCells) {
   return parts.length > 0 ? mergeParts(parts) : null;
 }
 
-function bleached(palette) {
-  const lift = (color) => mix(color, { r: 1, g: 1, b: 1 }, 0.12);
+function noonSand(palette) {
   return {
     ...palette,
-    ground: lift(palette.ground),
-    groundAccent: lift(palette.groundAccent),
-    perimeter: lift(palette.perimeter),
+    ground: shade(palette.ground, NOON_SAND_SHADE),
+    groundAccent: shade(palette.groundAccent, NOON_SAND_SHADE),
   };
 }
 
@@ -877,7 +876,7 @@ export function createDesertKit() {
           grade: { ...base.grade, exposure: 1.05 },
           bloom: { ...base.bloom, intensity: 0.3, threshold: 1.05 },
           lamps: [],
-          palette: bleached(base.palette),
+          palette: noonSand(base.palette),
         };
       }
       if (level === 4) {

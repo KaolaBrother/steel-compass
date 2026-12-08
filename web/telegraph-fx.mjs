@@ -10,6 +10,7 @@ export const TELEGRAPH_RAIL_MIN_WIDTH = 0.12;
 const LANE_START_OFFSET = 1.1;
 const CHEVRON_ANGLE = 0.62;
 const BULWARK_PLATE_OFFSET = 1.18;
+const MORTAR_GROUND_RING_SCALE = 1.3;
 
 const MATERIAL_DEFS = Object.freeze({
   mortarOuter: Object.freeze({
@@ -241,7 +242,7 @@ export function createTelegraphFx(scene, options = {}) {
 
     if (setVisible(outer, true)) dirty = true;
     if (setPosition(outer, x, groundTop + 0.06, z)) dirty = true;
-    if (setScale(outer, 0.96, 1, 0.96)) dirty = true;
+    if (setScale(outer, MORTAR_GROUND_RING_SCALE, 1, MORTAR_GROUND_RING_SCALE)) dirty = true;
     if (setOpacity(outer.material, 0.55 + pulse * 0.35)) dirty = true;
 
     const innerRadius = 0.18 + fraction * 0.74;

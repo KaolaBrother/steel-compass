@@ -48,14 +48,14 @@ test("specialists and bosses stay inside the mesh budget with every state part s
   }
 });
 
-test("specialists keep the gunmetal enemy hull and carry their type colour on the weapon", () => {
+test("specialists keep the steel-blue enemy hull and carry their type colour on the weapon", () => {
   const colours = { mortar: 0xf0861c, rail: 0x3d86f5, bulwark: 0xa86e34 };
   for (const kind of SPECIALISTS) {
     const tank = createTankModel(kind);
-    assert.equal(named(tank, "Chassis")[0].material.color, 0x4a5560);
+    assert.equal(named(tank, "Chassis")[0].material.color, 0x7d95b5);
     assert.equal(named(tank, "Barrel")[0].material.color, colours[kind]);
     tank.setDamage(1, 3);
-    assert.equal(named(tank, "Chassis")[0].material.color, 0x4a5560, `${kind} does not tint red`);
+    assert.equal(named(tank, "Chassis")[0].material.color, 0x7d95b5, `${kind} does not tint red`);
     tank.dispose();
   }
 });
