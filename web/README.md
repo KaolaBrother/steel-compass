@@ -49,8 +49,8 @@ procedural geometry and canvas materials:
 | skirt | box | 240 x 0.1 x 240 just under the ground | palette `groundAccent` |
 | brick | box | 1.8 x 1.5 x 1.8 | palette `brick` canvas courses with `mortar` joints |
 | steel | box | 1.8 x 1.5 x 1.8 | palette `steel` canvas panel, metalness 0.35 / roughness 0.4 (generator 0.8 / 0.2) |
-| water | box | 1.8 x 0.5 x 1.8 | palette `water`, opacity 0.7, roughness 0 |
-| trees | plate + 5 trunks + 5 crowns | 1.8 footprint, canopy 0.66-1.56 | brown trunks, palette `canopy` crowns |
+| water | merged surface and bank per cluster | 1.8 footprint, surface just above the ground top, bank 0.15 wide | palette `water`, animated albedo, three pooled ripple cards per cluster |
+| trees | one merged crown-and-trunk mesh per tile, four skins | 1.8 footprint, canopy top 1.76-2.30 | palette `canopy` with skin tint; a destroyed tile leaves a stump |
 | boundary | steel boxes | 27 x 2 x 2 at x/z +/-14.5 | palette `perimeter` steel |
 | spawn marker | flat disc | radius 0.5, 0.02 high | emissive red (enemy) |
 
@@ -60,12 +60,13 @@ player pad. Spawn markers stay flat discs for the enemy spawn points only; the p
 spawn is marked by the single gold pad described below.
 
 The scale and colours were extracted from the retired Godot baseline's map and wall
-generators (`6851309373bef27f97ce7b3b9e4a8c2073305904`); trees keep that generator's five-tree
-scatter, inset and 0.8-1.2 scale range, and their cells stay passable cover. Each
-scenery kind shares its procedural geometry and material across plain meshes, and
-transparent water supplies an explicit `uv2` vertex stream so WebKit WebGPU draws
-it without hitting the 8-byte fallback stream. Spawn markers are
-flat discs at ground level and are never obstacles.
+generators (`6851309373bef27f97ce7b3b9e4a8c2073305904`); the tree tiles now use
+the four canopy skins of `tile-canopy.mjs` (broadleaf, palm, pine, net) rather
+than the generator's five-tree scatter, and their cells stay passable cover.
+Each scenery kind shares its procedural geometry and material across plain
+meshes; `tile-water.mjs` gives the transparent water an explicit `uv2` vertex
+stream so WebKit WebGPU draws it without hitting the 8-byte fallback stream.
+Spawn markers are flat discs at ground level and are never obstacles.
 
 The plan keeps the generator's steel metalness and roughness (0.8 / 0.2) for
 comparison. The serverless WebGPU engine has no scene environment or IBL, where
