@@ -18,10 +18,10 @@ A 3D remake of *Battle City* shipped as one browser build on the vrpai WebGPU/WA
 
 ## Repository layout
 
-- `slice/` — engine-independent simulation and tests (`game-slice.mjs`, `campaign.mjs`, `screens.mjs`, `stage-layouts.mjs`, `bomber-pass.mjs`)
-- `web/` — WebGPU bootstrap: `main.js`, `input.mjs`, `screens.mjs`, stage/tank/bomber/missile views, `serve.mjs`, and the pinned vrpai packages under `vendor/`
-- `docs/` — project documentation index and historical gameplay reference records
-- `kaola-workflow/` — KPM workflow configuration, composition, and generated context (`context.md`)
+- `slice/` — engine-independent simulation and its tests: `slice/game-slice.mjs`, `slice/campaign.mjs`, `slice/encounters.mjs`, `slice/enemy-intent.mjs`, `slice/stage-layouts.mjs`, `slice/stage-rules.mjs`, `slice/stakes.mjs`, `slice/campaign-snapshot.mjs`, `slice/campaign-map.mjs`, `slice/sim-harness.mjs`, `slice/replay.mjs`, `slice/bomber-pass.mjs`, `slice/screens.mjs` and `slice/fixtures/`; the rest of the `*.mjs` modules and their tests sit beside them.
+- `web/` — WebGPU renderer, input and interface: `web/main.js`, `web/input.mjs`, `web/screens.mjs`, `web/hud.mjs`, `web/stage-flow.mjs`, `web/stage-panels.mjs`, `web/campaign-map.mjs`, `web/menu-diorama.mjs`, `web/touch-controls.mjs`, `web/stage-plan.mjs`, `web/stage-scene.mjs`, `web/stage-themes.mjs`, `web/lighting.mjs`, `web/light-pool.mjs`, `web/quality.mjs`, the tile, effect and tank modules, `web/biomes/`, `web/audio/`, the HTTPS dev server `web/serve.mjs`, and the pinned vrpai packages under `web/vendor/`.
+- `docs/` — `docs/README.md` index, `docs/design.md`, `docs/save-format.md`, the `docs/redesign-captures/` book and the historical records under `docs/reference/`.
+- `kaola-workflow/` — KPM workflow configuration, composition and generated `kaola-workflow/context.md`.
 
 ## KPM mode
 
