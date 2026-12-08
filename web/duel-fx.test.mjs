@@ -318,7 +318,8 @@ test("the weak window is recognisable in a still frame: lit core, icon over the 
   assert.equal(tanks.get(boss.id).weakCalls.at(-1), true);
   const icon = scene.children.find((child) => child.name === "fx:duel:weak-icon");
   assert.ok(icon);
-  assert.equal(icon.visible, true);
+  assert.ok(icon.children.length > 0);
+  assert.ok(icon.children.every((mesh) => mesh.visible));
   assert.ok(Math.abs(icon.position.x - boss.x) < 1e-6);
   assert.ok(Math.abs(icon.position.z - boss.y) < 1e-6);
   assert.ok(icon.position.y > 2);
