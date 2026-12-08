@@ -10,8 +10,9 @@ Historical gameplay reference records were captured from the retired Godot 4.4 b
 - [reference/waves.md](reference/waves.md) — reference record of the wave and outcome rules: spawn cadence and draw order, blocked-point retry, freed-slot refill, per-event score/lives/remaining counts, player death and respawn, eagle loss and the last-kill completion
 - [reference/vrpai-delivery-route.md](reference/vrpai-delivery-route.md) — confirmed vrpai browser WebGPU/WASM delivery route, same-revision three-target comparison (macOS, high-end iPhone tier, low-end Android tablet tier), WebGPU/budget constraints, and the retired Godot baseline revision
 
-Redesign records:
+Design and redesign records:
 
+- [design.md](design.md) — the one-page design record of the shipped ten-stage game: vision and pillars, the day arc and five biomes, tile signatures, the theme table, the light budget and quality presets, stage design rules, scoring and the save rules, each linked to the code that enforces it
 - [redesign-captures/README.md](redesign-captures/README.md) — the before (`03eaec3`) and after capture book of the ten-stage redesign: ten stages at 1280×720, four at 440×956, menu, map, results and a boss duel
 
 Project rules:

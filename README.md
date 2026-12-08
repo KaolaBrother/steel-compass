@@ -2,10 +2,18 @@
 
 **[English](README.md) | [简体中文](README.zh-CN.md)**
 
-A 3D remake of the classic *Battle City* (坦克大战), shipped as a single browser build on
-the vrpai WebGPU/WASM engine. The engine-independent simulation lives in `slice/`, the
-WebGPU renderer and input in `web/`, and every tank, wall, prop and effect is generated
-procedurally in code from that shared slice. The repository imports no 3D models.
+A 3D remake of the classic *Battle City* (坦克大战), shipped as one browser build on the
+vrpai WebGPU/WASM engine. Ten hand-made stages carry one day of battle from a sunlit brick
+courtyard to a siege at night. The engine-independent simulation lives in `slice/`; the
+WebGPU renderer, input and screens live in `web/`. Every tank, wall, prop and effect is
+procedural code; the repository imports no 3D models.
+
+This page describes the build at
+[`ec1d46d`](https://github.com/KaolaBrother/3dbattlecity/commit/ec1d46d2ecf58202f8b8037930ff9e5a5b4cb1c8),
+the #115 verification merge. Documentation commits after it do not change the game.
+The [capture book](docs/redesign-captures/README.md) holds the before/after record of the
+redesign, and the [design record](docs/design.md) is the one-page reference for changing
+the game.
 
 The legacy Godot 4.4 project (`project.godot`, `scenes/`, `scripts/`) was retired in
 [#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) after parity and clean-checkout
@@ -18,7 +26,7 @@ Requirements:
 
 - macOS with a WebGPU-capable browser. Verified with Chromium 158 on macOS 27.2.1
   (`apple metal-3`, non-fallback adapter); the page's WebGPU requirement message also admits
-  Safari 18+.
+  Safari 18 and later.
 - Node.js >= 20.19 and `openssl` for the local HTTPS server (macOS ships both).
 
 From a clean checkout:
@@ -32,7 +40,8 @@ npm run serve
 Open <https://localhost:8443> and accept the self-signed certificate prompt. The first
 `npm run serve` writes the certificate into `web/.certs/` (gitignored).
 `PORT=<port> npm run serve` changes the port. `?stage=N` (or `?level=N`) opens stage N
-directly; a bare URL boots the campaign menu.
+directly; a bare URL boots the campaign menu. `?quality=lite` or `?quality=full` forces the
+quality preset, and `?unlock=all` opens every stage for testing.
 
 The install unpacks the two pinned vrpai tarballs in `web/vendor/`; there is no other build
 step.
@@ -43,50 +52,103 @@ step.
 | --- | --- | --- | --- |
 | Drive | Arrow keys or WASD | on-screen pad | d-pad or left stick (0.5 dead zone) |
 | Fire | Space or Enter | FIRE button | button 0 (A/Cross) |
-| Missile strike | M | — | — |
-| Air support | N | — | — |
-| Pause | on-screen `暂停` button | `暂停` button | — |
+| Missile strike | M | missile button | — |
+| Air support | N | bomber button | — |
+| Pause | Escape or P | `暂停` button | Start |
 | Menus | Tab or arrow keys move focus, Enter activates | tap | d-pad/stick moves focus, A confirms |
 
-Missile strike and air support are keyboard-only in the browser build; touch exposes drive
-and fire.
+Missile strike and air support are earned charges: each missile-strike or air-support pickup
+adds one charge, the maximum is two, and a button is disabled until a charge is ready. The
+touch buttons for both abilities show the charges as two pips and sit beside FIRE. The sound
+toggle is the same button in the menu footer, the game HUD and the pause panel on every
+device. The pause panel
+offers `继续`, `重新开始`, `地图` and the sound toggle. Any key, tap or gamepad button skips
+the stage intro card or finishes the results count; that press does nothing else.
+
+## Ten stages, five biomes, one day
+
+| Stages | Biome | The day | Boss |
+| --- | --- | --- | --- |
+| 1–2 · 砖墙庭院 · 老城小巷 | Brick Courtyard | morning → late morning | — |
+| 3–4 · 沙漠碉堡线 · 运河大桥 | Desert Outpost | hard noon → golden hour | 桥头守卫 (stage 4) |
+| 5–6 · 河畔要塞 · 暮色森林 | River Fortress | dusk → blue hour | — |
+| 7–8 · 钢铁城门 · 铸造厂火线 | Steel Citadel | overcast evening → night | 导弹元帅 (stage 7) |
+| 9–10 · 月下港湾 · 最后的围城 | Night Siege | moonlight → fires and alarms | 城堡王冠 (stage 10) |
+
+The three duels are stages 4, 7 and 10. Every stage is a hand-authored 13×13 board with its
+own landmark, tactical idea, roster and par time.
+
+Four phone captures (440×956) from the #115 capture book:
+
+| Stage 1 · Brick Courtyard | Stage 4 · Desert Outpost, first duel |
+| --- | --- |
+| ![Stage 1 at 440×956](docs/redesign-captures/after/stage01-440x956.jpg) | ![Stage 4 at 440×956](docs/redesign-captures/after/stage04-440x956.jpg) |
+| **Stage 7 · Steel Citadel, second duel** | **Stage 10 · Night Siege, final duel** |
+| ![Stage 7 at 440×956](docs/redesign-captures/after/stage07-440x956.jpg) | ![Stage 10 at 440×956](docs/redesign-captures/after/stage10-440x956.jpg) |
+
+The [capture book](docs/redesign-captures/README.md) also holds all ten stages at 1280×720,
+the menu, the campaign map, the results screen and a boss duel, each in a before and after
+pair from the same deterministic run.
+
+## What is in the build
+
+- Ten 13×13 stages over five biomes, each with an authored roster of 6–16 units and at most
+  four active at once. Seven enemy kinds (basic, fast, power, armor, mortar, rail, bulwark)
+  enter with roam, hunt or raid intent; the three bosses are duels with an entrance, a weak
+  window that takes double damage, phase breaks and a finale.
+- Destructible brick, indestructible steel, water that stops tanks while shells cross it, and
+  canopy that tanks and shells pass through while it hides what is under it. The Eagle base
+  ends the run when it falls.
+- Eight pickups: invincibility (6 s), rapid fire (8 s), freeze enemies (4 s), a heavy shell
+  (three rounds at +1 damage), the Eagle ward (a steel ring for 12 s that returns as brick),
+  an extra life, a missile-strike charge and an air-support charge.
+- Three lives per run, an extra life up to nine, and a clean clear up to five. Kills within
+  four seconds chain to a ×5 multiplier; each stage pays bonuses for no life lost, beating
+  par and keeping the Eagle's wall intact. One star is for clearing, a second for losing no
+  life, a third for also beating par. Best score, best time and stars are kept per stage,
+  and stage N+1 unlocks when stage N is cleared.
+- A title diorama, campaign map, stage intro, pause, results and game-over screens in one
+  Chinese interface, with a HUD for lives, health, score, chain, enemy count and boss health.
+- Ten stage themes on one day arc, up to eight dynamic lights, and `full`/`lite` quality
+  presets with a one-way automatic drop. All models, textures, effects and music cues are
+  procedural or local; nothing is fetched from a CDN.
+
+The exact rules, tables and code links are in the [design record](docs/design.md).
 
 ## Supported devices and verification
 
-All tiers run the same artifact over HTTPS on `localhost`.
+The integrated ten-stage build was verified in
+[#115](https://github.com/KaolaBrother/3dbattlecity/issues/115): all ten stages were cleared
+from the menu, including the duels on stages 4, 7 and 10, with zero WebGPU validation
+messages and zero uncaught errors; a macOS WKWebView fixture loaded and drew every stage; and
+mid-stage saves on every biome and every duel resumed with no differences. The verification
+used proxy profiles, not physical devices:
 
-| Tier | How it was verified | Result |
-| --- | --- | --- |
-| macOS desktop | Chromium 158, native viewport, `apple metal-3` | verified at the #1 three-target route comparison |
-| High-end iPhone tier | desktop mobile-viewport/touch emulation, `440x956` @3x, 5 touch points (Owner policy: simulator or emulation) | p95 10.10 ms against the 16.7 ms budget; cold interactive 192 ms |
-| Low-end Android tablet tier | tablet-viewport emulation, `1280x800` @2x, Android 14 UA, 6x CPU throttle, plus budget feasibility (Owner policy) | p95 10.10 ms against the 33.3 ms budget; cold interactive 383 ms; backing store capped at `1821x1138` |
+- Phone profile: 440×956 at 3×, CPU throttled 4×. `full` measured p95 9.5–14.0 ms against
+  the 16.7 ms budget.
+- Tablet profile: 1280×800, CPU throttled 6×. `full` measured p95 13.8–34.3 ms against the
+  33.3 ms budget; one stage-6 pass measured 34.3 ms under heavy machine load, and the
+  automatic drop engages `lite` on the heaviest stages.
 
-The mobile figures are the 600 s runs of #6 at candidate `e755065` (merged as `0555876`).
-[`docs/reference/vrpai-delivery-route.md`](docs/reference/vrpai-delivery-route.md) records
-the route decision, the emulation profiles and the theoretical low-end tablet analysis.
-
-## Game features
-
-- Ten hand-authored 13×13 stages with the campaign screens (menu, level select, pause, game
-  over, level complete) and a 20-enemy wave per stage, at most 4 active at once
-- Four regular enemy variants (basic, fast, power, armor) plus the boss tank and its homing
-  missile
-- Destructible brick, indestructible steel, water, tree cover and the eagle base
-- Six bonus boxes: invincibility (10 s), eagle shield (60 s rapid fire), missile strike
-  (10 homing missiles), freeze enemies (10 s), extra life, air support (bomber pass)
-- Per-stage looping ElevenLabs background music stored locally for offline playback, unlocked
-  by the first input gesture and controlled with the shared sound toggle
-- Procedural vrpai meshes and instanced stage scenery; no imported models
+The physical iPhone/iPad run is the Owner's post-release step recorded in #115. The vrpai
+delivery route, the emulation profiles and the low-end tablet analysis are in
+[`docs/reference/vrpai-delivery-route.md`](docs/reference/vrpai-delivery-route.md).
 
 ## Project structure
 
-- `web/` — WebGPU bootstrap: `main.js` (render loop, HUD, viewport), `input.mjs`,
-  `screens.mjs`, the stage/tank/bomber/missile views, the HTTPS dev server `serve.mjs`, and
-  the pinned vrpai packages under `vendor/`
 - `slice/` — engine-independent simulation and tests: `game-slice.mjs`, `campaign.mjs`,
-  `screens.mjs`, `stage-layouts.mjs`, `bomber-pass.mjs`, `fixtures/`
-- `docs/` — [documentation index](docs/README.md) and historical gameplay reference records
-- `kaola-workflow/` — KPM workflow configuration and generated context
+  `encounters.mjs`, `enemy-intent.mjs`, `stage-layouts.mjs`, `stage-rules.mjs`, `stakes.mjs`,
+  `campaign-snapshot.mjs`, `campaign-map.mjs`, `sim-harness.mjs`, `replay.mjs`,
+  `bomber-pass.mjs`, `screens.mjs` and `fixtures/`; the rest of the suite sits beside them.
+- `web/` — WebGPU renderer, input and interface: `main.js`, `input.mjs`, `screens.mjs`,
+  `hud.mjs`, `stage-flow.mjs`, `stage-panels.mjs`, `campaign-map.mjs`, `menu-diorama.mjs`,
+  `touch-controls.mjs`, `stage-plan.mjs`, `stage-scene.mjs`, `stage-themes.mjs`,
+  `lighting.mjs`, `light-pool.mjs`, `quality.mjs`, the tile, effect and tank modules,
+  `biomes/`, `audio/`, the HTTPS dev server `serve.mjs`, and the pinned vrpai packages under
+  `vendor/`.
+- `docs/` — [documentation index](docs/README.md), the design record, the save-format rules,
+  the redesign capture book and historical gameplay reference records.
+- `kaola-workflow/` — KPM workflow configuration and generated context (`context.md`).
 
 ## Development
 
@@ -98,7 +160,8 @@ node web/stage-report.mjs
 
 The slice is plain ES modules with no DOM, engine or renderer imports; the browser build
 consumes it at `/slice/`. The engine and SDK are pinned in `web/vendor/vrpai-pin.json` and
-are never rebuilt here.
+are never rebuilt here. The stage design checks run with the slice suite; the design record
+explains the rules they enforce.
 
 ## Godot baseline (historical reproduction)
 
