@@ -99,7 +99,7 @@ test("the static surround stays at three meshes and adds torches and pooled fire
   const staticSurround = names.filter((name) => name === "surround:stone" || name === "surround:river" || name === "surround:pines");
   assert.equal(staticSurround.length, 3);
   assert.ok(names.includes("surround:torches"));
-  assert.ok(names.includes("surround:fireflies"));
+  assert.ok(names.includes("surround:firefly:0"));
   const snapshot = kit.snapshot();
   assert.equal(snapshot.surroundMeshes, 3);
   assert.equal(snapshot.torches, RIVER_KIT.torches);
@@ -108,9 +108,14 @@ test("the static surround stays at three meshes and adds torches and pooled fire
   const torch = built.objects.find((mesh) => mesh.name === "surround:torches");
   assert.equal(torch.geometry.getAttribute("position").count, RIVER_KIT.torches * 4);
   assert.ok(torch.geometry.getAttribute("uv2"));
-  const firefly = built.objects.find((mesh) => mesh.name === "surround:fireflies");
-  assert.equal(firefly.geometry.getAttribute("position").count, RIVER_KIT.fireflies * 4);
-  assert.ok(firefly.geometry.getAttribute("uv2"));
+  const fireflies = built.objects.filter((mesh) => mesh.name.startsWith("surround:firefly:"));
+  assert.equal(fireflies.length, RIVER_KIT.fireflies);
+  for (const mesh of fireflies) {
+    assert.equal(mesh.geometry, fireflies[0].geometry);
+    assert.equal(mesh.material, fireflies[0].material);
+    assert.equal(mesh.geometry.getAttribute("position").count, 4);
+    assert.ok(mesh.geometry.getAttribute("uv2"));
+  }
   built.dispose();
   assert.equal(built.objects.length, 0);
   assert.equal(app.scene.children.length, 4);
@@ -124,7 +129,7 @@ test("stage 5 has no fireflies and cannot exceed four lamps", () => withCanvas((
   assert.equal(theme.lamps.length, 2);
   assert.ok(theme.sun.elevationDeg >= 8 && theme.sun.elevationDeg <= 18);
   const built = buildStageScene(STAGES[4], GRID, app, theme, null, kit);
-  assert.equal(built.objects.some((mesh) => mesh.name === "surround:fireflies"), false);
+  assert.equal(built.objects.some((mesh) => mesh.name.startsWith("surround:firefly")), false);
   assert.equal(kit.snapshot().fireflies, 0);
   built.dispose();
 }));
@@ -135,13 +140,17 @@ test("fireflies drift, the river flows and reduced motion leaves both still", ()
   const theme = stageTheme(6);
   kit.select(theme);
   const built = buildStageScene(STAGES[5], GRID, app, theme, null, kit);
-  const firefly = built.objects.find((mesh) => mesh.name === "surround:fireflies");
-  const before = Array.from(firefly.geometry.getAttribute("position").array.slice(0, 12));
+  const fireflies = built.objects.filter((mesh) => mesh.name.startsWith("surround:firefly:"));
+  const geometry = fireflies[0].geometry;
+  const vertices = Array.from(geometry.getAttribute("position").array);
+  const before = fireflies.map((mesh) => [mesh.position.x, mesh.position.y, mesh.position.z]);
   const river = built.objects.find((mesh) => mesh.name === "surround:river");
   const offset = river.material.map.offset.x;
   assert.equal(kit.update(0.5), true);
-  const after = Array.from(firefly.geometry.getAttribute("position").array.slice(0, 12));
+  const after = fireflies.map((mesh) => [mesh.position.x, mesh.position.y, mesh.position.z]);
   assert.notDeepEqual(after, before);
+  assert.deepEqual(Array.from(geometry.getAttribute("position").array), vertices);
+  assert.equal(geometry._hasDirtyAttributes(), false);
   assert.notEqual(river.material.map.offset.x, offset);
   built.dispose();
 
@@ -169,13 +178,14 @@ test("hiding the kit's alpha cards hides exactly the torch and firefly meshes", 
   kit.select(theme);
   const built = buildStageScene(STAGES[5], GRID, app, theme, null, kit);
   const torch = built.objects.find((mesh) => mesh.name === "surround:torches");
-  const firefly = built.objects.find((mesh) => mesh.name === "surround:fireflies");
+  const fireflies = built.objects.filter((mesh) => mesh.name.startsWith("surround:firefly:"));
+  assert.equal(fireflies.length, RIVER_KIT.fireflies);
   kit.setCardsVisible(false);
   assert.equal(torch.visible, false);
-  assert.equal(firefly.visible, false);
+  assert.equal(fireflies.every((mesh) => mesh.visible === false), true);
   kit.setCardsVisible(true);
   assert.equal(torch.visible, true);
-  assert.equal(firefly.visible, true);
+  assert.equal(fireflies.every((mesh) => mesh.visible === true), true);
   built.dispose();
 }));
 

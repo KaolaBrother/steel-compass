@@ -162,12 +162,17 @@ test("stage 10 builds the last siege surround with fires, embers, windows, flash
   assert.equal(snapshot.fires, 2);
   assert.equal(snapshot.embers, SIEGE_KIT.embers);
   assert.equal(snapshot.alarm, 1);
-  for (const name of ["surround:buildings", "surround:works", "surround:windows:0", "surround:windows:1", "surround:windows:2", "surround:flashes", "surround:burning", "surround:flame:0", "surround:flame:1", "surround:embers", "surround:alarm", "surround:alarm-post"]) {
+  for (const name of ["surround:buildings", "surround:works", "surround:windows:0", "surround:windows:1", "surround:windows:2", "surround:flashes", "surround:burning", "surround:flame:0", "surround:flame:1", "surround:alarm", "surround:alarm-post"]) {
     assert.ok(names.includes(name), `missing ${name}`);
   }
-  const embers = built.objects.find((mesh) => mesh.name === "surround:embers");
-  assert.equal(embers.geometry.getAttribute("position").count, SIEGE_KIT.embers * 4);
-  assert.ok(embers.geometry.getAttribute("uv2"));
+  const embers = built.objects.filter((mesh) => mesh.name.startsWith("surround:ember:"));
+  assert.equal(embers.length, SIEGE_KIT.embers);
+  for (const mesh of embers) {
+    assert.equal(mesh.geometry, embers[0].geometry);
+    assert.equal(mesh.material, embers[0].material);
+    assert.equal(mesh.geometry.getAttribute("position").count, 4);
+    assert.ok(mesh.geometry.getAttribute("uv2"));
+  }
   const flames = built.objects.filter((mesh) => mesh.name.startsWith("surround:flame:"));
   assert.equal(flames.length, 2);
   assert.notEqual(flames[0].material, flames[1].material);
@@ -234,23 +239,27 @@ test("embers rise deterministically from the fires and cards hide and show", () 
   const theme = stageTheme(10);
   kit.select(theme);
   const built = buildStageScene(STAGES[9], GRID, app, theme, null, kit);
-  const embers = built.objects.find((mesh) => mesh.name === "surround:embers");
-  const before = Array.from(embers.geometry.getAttribute("position").array);
+  const embers = built.objects.filter((mesh) => mesh.name.startsWith("surround:ember:"));
+  const geometry = embers[0].geometry;
+  const vertices = Array.from(geometry.getAttribute("position").array);
+  const before = embers.map((mesh) => [mesh.position.x, mesh.position.y, mesh.position.z, mesh.scale.x]);
   kit.update(0.5);
-  const after = Array.from(embers.geometry.getAttribute("position").array);
+  const after = embers.map((mesh) => [mesh.position.x, mesh.position.y, mesh.position.z, mesh.scale.x]);
   assert.notDeepEqual(after, before);
-  const maxY = Math.max(...after.filter((_, index) => index % 3 === 1));
+  assert.deepEqual(Array.from(geometry.getAttribute("position").array), vertices);
+  assert.equal(geometry._hasDirtyAttributes(), false);
+  const maxY = Math.max(...after.map((entry) => entry[1]));
   assert.ok(maxY < 4);
   kit.setCardsVisible(false);
   const flames = built.objects.filter((mesh) => mesh.name.startsWith("surround:flame:"));
   const windows = built.objects.filter((mesh) => mesh.name.startsWith("surround:windows:"));
   const flashes = built.objects.find((mesh) => mesh.name === "surround:flashes");
   const alarm = built.objects.find((mesh) => mesh.name === "surround:alarm");
-  for (const mesh of [...flames, ...windows, embers, flashes, alarm]) {
+  for (const mesh of [...flames, ...windows, ...embers, flashes, alarm]) {
     assert.equal(mesh.visible, false);
   }
   kit.setCardsVisible(true);
-  for (const mesh of [...flames, ...windows, embers, flashes, alarm]) {
+  for (const mesh of [...flames, ...windows, ...embers, flashes, alarm]) {
     assert.equal(mesh.visible, true);
   }
   built.dispose();

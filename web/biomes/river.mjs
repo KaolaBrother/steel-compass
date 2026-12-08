@@ -726,7 +726,7 @@ export function createRiverKit() {
   let time = 0;
   let riverTexture = null;
   let torchMesh = null;
-  let fireflyMesh = null;
+  let fireflyMeshes = [];
   let fireflies = [];
   let surroundMeshes = 0;
   let torches = 0;
@@ -875,7 +875,7 @@ export function createRiverKit() {
     torchMesh = riverMesh(flames.build(), torchMaterial(), "surround:torches", { castShadow: false, receiveShadow: false });
     torchMesh.castShadow = false;
 
-    fireflyMesh = null;
+    fireflyMeshes = [];
     fireflies = [];
     if (level === 6) {
       const card = flatCardGeometry(0.22, 0.22);
@@ -894,13 +894,13 @@ export function createRiverKit() {
           radius: 0.35 + rand() * 0.55,
         });
       }
-      const builder = createBuilder();
-      for (const slot of slots) {
-        builder.addGeometry(card, { x: slot.x, y: slot.y, z: slot.z });
-      }
-      fireflyMesh = riverMesh(builder.build(), fireflyMaterial(), "surround:fireflies", {
-        castShadow: false,
-        receiveShadow: false,
+      fireflyMeshes = slots.map((slot, index) => {
+        const mesh = riverMesh(card, fireflyMaterial(), `surround:firefly:${index}`, {
+          castShadow: false,
+          receiveShadow: false,
+        });
+        mesh.position.set(slot.x, slot.y, slot.z);
+        return mesh;
       });
       fireflies = slots;
     }
@@ -910,13 +910,13 @@ export function createRiverKit() {
     add(waterMesh);
     add(pineMesh);
     add(torchMesh);
-    if (fireflyMesh) add(fireflyMesh);
-    return { meshes: [stoneMesh, waterMesh, pineMesh, torchMesh, fireflyMesh].filter(Boolean) };
+    for (const mesh of fireflyMeshes) add(mesh);
+    return { meshes: [stoneMesh, waterMesh, pineMesh, torchMesh, ...fireflyMeshes].filter(Boolean) };
   }
 
   function setCardsVisible(visible) {
     if (torchMesh) torchMesh.visible = Boolean(visible);
-    if (fireflyMesh) fireflyMesh.visible = Boolean(visible);
+    for (const mesh of fireflyMeshes) mesh.visible = Boolean(visible);
     return true;
   }
 
@@ -927,28 +927,13 @@ export function createRiverKit() {
     if (torchMesh) {
       torchMesh.material.opacity = 0.78 + Math.sin(time * 8.7) * 0.16;
     }
-    if (fireflyMesh && fireflies.length > 0) {
-      const attribute = fireflyMesh.geometry.getAttribute("position");
-      const array = attribute.array;
-      for (let index = 0; index < fireflies.length; index += 1) {
-        const slot = fireflies[index];
-        const dx = Math.sin(time * slot.speed + slot.phase) * slot.radius;
-        const dz = Math.cos(time * slot.speed * 0.8 + slot.phase) * slot.radius;
-        const base = index * 12;
-        const corners = [
-          [-0.11, 0, -0.11],
-          [-0.11, 0, 0.11],
-          [0.11, 0, 0.11],
-          [0.11, 0, -0.11],
-        ];
-        for (let corner = 0; corner < 4; corner += 1) {
-          const offset = base + corner * 3;
-          array[offset] = slot.x + dx + corners[corner][0];
-          array[offset + 1] = slot.y;
-          array[offset + 2] = slot.z + dz + corners[corner][2];
-        }
-      }
-      attribute.needsUpdate = true;
+    for (let index = 0; index < fireflyMeshes.length; index += 1) {
+      const slot = fireflies[index];
+      fireflyMeshes[index].position.set(
+        slot.x + Math.sin(time * slot.speed + slot.phase) * slot.radius,
+        slot.y,
+        slot.z + Math.cos(time * slot.speed * 0.8 + slot.phase) * slot.radius,
+      );
     }
     return true;
   }

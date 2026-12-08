@@ -717,6 +717,17 @@ function createBuilder() {
   };
 }
 
+function placeEmber(mesh, slot, clock) {
+  const t = ((clock * 0.5 + slot.phase) % 1 + 1) % 1;
+  const size = 2 * (0.16 * (1 - t) + 0.045);
+  mesh.position.set(
+    slot.x + Math.sin(t * 8 + slot.phase * 40) * slot.drift,
+    slot.baseY + t * FIRE.reach,
+    slot.z + Math.cos(t * 6.5 + slot.phase * 29) * slot.drift,
+  );
+  mesh.scale.set(size, 1, size);
+}
+
 function siegeMesh(geometry, material, name, shadows = {}) {
   const mesh = new Mesh(geometry, material);
   mesh.name = name;
@@ -1332,7 +1343,7 @@ export function createSiegeKit() {
   let clock = 0;
   let waterTextureRef = null;
   let flameMeshes = [];
-  let emberMesh = null;
+  let emberMeshes = [];
   let emberSlots = [];
   let windowMeshes = [];
   let flashMesh = null;
@@ -1353,7 +1364,7 @@ export function createSiegeKit() {
   function resetStageRefs() {
     waterTextureRef = null;
     flameMeshes = [];
-    emberMesh = null;
+    emberMeshes = [];
     emberSlots = [];
     windowMeshes = [];
     flashMesh = null;
@@ -1522,26 +1533,27 @@ export function createSiegeKit() {
       flameMeshes.push(mesh);
     });
 
-    emberMesh = null;
+    emberMeshes = [];
     emberSlots = [];
     if (fires.length > 0) {
       const card = flatCardGeometry(1, 1);
-      const builder = createBuilder();
       for (let index = 0; index < EMBERS; index += 1) {
         const origin = fires[index % fires.length];
-        builder.addGeometry(card, { x: origin.x, y: FIRE.y + FIRE.lift, z: origin.z });
-        emberSlots.push({
+        const slot = {
           x: origin.x,
           z: origin.z,
           baseY: FIRE.y + FIRE.lift,
           phase: (index * 0.6180339) % 1,
           drift: 0.14 + (index % 4) * 0.05,
+        };
+        emberSlots.push(slot);
+        const mesh = siegeMesh(card, emberMaterial(), `surround:ember:${index}`, {
+          castShadow: false,
+          receiveShadow: false,
         });
+        placeEmber(mesh, slot, 0);
+        emberMeshes.push(mesh);
       }
-      emberMesh = siegeMesh(builder.build(), emberMaterial(), "surround:embers", {
-        castShadow: false,
-        receiveShadow: false,
-      });
     }
 
     alarmPostMesh = null;
@@ -1569,7 +1581,7 @@ export function createSiegeKit() {
     add(flashMesh);
     add(baseMesh);
     for (const mesh of flameMeshes) add(mesh);
-    if (emberMesh) add(emberMesh);
+    for (const mesh of emberMeshes) add(mesh);
     if (alarmPostMesh) add(alarmPostMesh);
     if (alarmMesh) add(alarmMesh);
     return {
@@ -1580,7 +1592,7 @@ export function createSiegeKit() {
         flashMesh,
         baseMesh,
         ...flameMeshes,
-        emberMesh,
+        ...emberMeshes,
         alarmPostMesh,
         alarmMesh,
       ].filter(Boolean),
@@ -1605,7 +1617,7 @@ export function createSiegeKit() {
       }
     };
     for (const mesh of flameMeshes) flag(mesh);
-    flag(emberMesh);
+    for (const mesh of emberMeshes) flag(mesh);
     for (const mesh of windowMeshes) flag(mesh);
     flag(flashMesh);
     flag(beaconMesh);
@@ -1636,31 +1648,8 @@ export function createSiegeKit() {
         const pulse = 0.5 + 0.5 * Math.sin(clock * 4.6);
         alarmMesh.material.emissiveIntensity = 1.8 * (0.72 + 0.28 * pulse);
       }
-      if (emberMesh && emberSlots.length > 0) {
-        const attribute = emberMesh.geometry.getAttribute("position");
-        const array = attribute.array;
-        for (let index = 0; index < emberSlots.length; index += 1) {
-          const slot = emberSlots[index];
-          const t = ((clock * 0.5 + slot.phase) % 1 + 1) % 1;
-          const y = slot.baseY + t * FIRE.reach;
-          const x = slot.x + Math.sin(t * 8 + slot.phase * 40) * slot.drift;
-          const z = slot.z + Math.cos(t * 6.5 + slot.phase * 29) * slot.drift;
-          const size = 0.16 * (1 - t) + 0.045;
-          const base = index * 12;
-          const corners = [
-            [-size, 0, -size],
-            [-size, 0, size],
-            [size, 0, size],
-            [size, 0, -size],
-          ];
-          for (let corner = 0; corner < 4; corner += 1) {
-            const offset = base + corner * 3;
-            array[offset] = x + corners[corner][0];
-            array[offset + 1] = y;
-            array[offset + 2] = z + corners[corner][2];
-          }
-        }
-        attribute.needsUpdate = true;
+      for (let index = 0; index < emberMeshes.length; index += 1) {
+        placeEmber(emberMeshes[index], emberSlots[index], clock);
       }
     }
     return true;
