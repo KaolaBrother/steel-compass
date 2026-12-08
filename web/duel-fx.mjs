@@ -73,25 +73,26 @@ export function createDuelFx(scene, options = {}) {
   for (const part of exclamationParts()) {
     const mesh = new Mesh(part.geometry, iconMaterial);
     mesh.position.y = part.y;
+    mesh.visible = false;
     icon.add(mesh);
   }
-  icon.visible = false;
   let iconAdded = false;
+  let iconVisible = false;
+  function setIconVisible(visible) {
+    if (iconVisible === visible) return false;
+    iconVisible = visible;
+    for (const mesh of icon.children) mesh.visible = visible;
+    return true;
+  }
   function showIcon() {
     if (!iconAdded) {
       iconAdded = true;
       scene.add(icon);
     }
-    if (!icon.visible) {
-      icon.visible = true;
-      return true;
-    }
-    return false;
+    return setIconVisible(true);
   }
   function hideIcon() {
-    if (!icon.visible) return false;
-    icon.visible = false;
-    return true;
+    return setIconVisible(false);
   }
 
   const sparkMaterial = () => new MeshStandardMaterial({
@@ -438,7 +439,7 @@ export function createDuelFx(scene, options = {}) {
       barState,
       duelFill,
       bandVisible,
-      iconVisible: icon.visible,
+      iconVisible,
       sparks: sparks.filter((leaf) => leaf.active).length,
       sparkPool: sparks.length,
       ...stats,

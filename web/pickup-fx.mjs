@@ -3,6 +3,7 @@ import { BONUS, BONUS_PRESENTATION, BONUS_VISUALS } from "../slice/game-slice.mj
 import { PICKUP_ICONS, iconPath } from "./icons.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2PlaneGeometry } from "./fx-cards.mjs";
 import { facingYaw } from "./tank-models.mjs";
+import { removeSubtree } from "./bomber-pass-view.mjs";
 
 export const PICKUP_FX_CAPS = Object.freeze({
   beacons: 8,
@@ -391,17 +392,15 @@ export function createPickupFx(scene, options = {}) {
   }
 
   function buildBeaconMeshes(slot, category, type) {
-    if (slot.root) scene.remove(slot.root);
+    if (slot.root) removeSubtree(scene, slot.root);
     const root = new Group();
     root.name = `fx:pickup:beacon:${slot.index}`;
-    root.visible = false;
     const emblem = new Group();
     const shape = PLATE_SHAPES[category] ?? "diamond";
     const plate = fxMesh(`fx:pickup:beacon:plate:${slot.index}`, plateGeometry(shape), pickupPlateMaterial(type));
     plate.position.z = -0.06;
     const icon = fxMesh(`fx:pickup:beacon:icon:${slot.index}`, beaconIconGeometry, pickupIconMaterial(type));
     icon.position.z = 0.07;
-    icon.visible = pickupIconTexture(type) != null;
     emblem.add(plate);
     emblem.add(icon);
     const ringMat = new MeshStandardMaterial({
@@ -620,8 +619,6 @@ export function createPickupFx(scene, options = {}) {
 
   function hideBeacon(slot) {
     let changed = false;
-    if (slot.root && setVisible(slot.root, false)) changed = true;
-    if (slot.emblem && setVisible(slot.emblem, false)) changed = true;
     if (slot.plate && setVisible(slot.plate, false)) changed = true;
     if (slot.icon && setVisible(slot.icon, false)) changed = true;
     if (slot.ring && setVisible(slot.ring, false)) changed = true;
@@ -796,10 +793,8 @@ export function createPickupFx(scene, options = {}) {
       slot.magnet = magnet;
 
       if (setPosition(slot.root, bonus.x, groundTop, bonus.y)) changed = true;
-      if (setVisible(slot.root, true)) changed = true;
       if (setPosition(slot.emblem, slideX, emblemY, slideZ)) changed = true;
       if (setEuler(slot.emblem, PLATE_TILT + leanX, spin, leanZ)) changed = true;
-      if (setVisible(slot.emblem, visible)) changed = true;
       if (setVisible(slot.plate, visible)) changed = true;
       if (setVisible(slot.icon, iconVisible)) changed = true;
       if (setScale(slot.ring, ringScale, 1, ringScale)) changed = true;
@@ -1014,7 +1009,7 @@ export function createPickupFx(scene, options = {}) {
 
   function clear() {
     for (const slot of beacons) {
-      if (slot.root) scene.remove(slot.root);
+      if (slot.root) removeSubtree(scene, slot.root);
     }
     beacons.length = 0;
     for (const slot of bursts) {
