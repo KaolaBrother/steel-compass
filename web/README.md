@@ -31,9 +31,10 @@ First run generates a self-signed localhost certificate into `.certs/` (gitignor
 The server binds `https://localhost:8443` — open it in your browser and accept
 the certificate prompt. `PORT=<port>` overrides the port.
 
-The page renders one of the ten procedural stages on a WebGPU canvas and shows
-the pinned revision, wasm digest, WebGPU adapter, live frame counter, stage
-bounds and camera coverage in the HUD.
+The page renders one of the ten procedural stages on a WebGPU canvas. The game
+HUD shows the playing state; the menu footer shows the served revision, and
+`window.__vrpaiReport` exposes the pinned revision, packages, adapter and frame
+counter for scripted checks.
 
 ## Stage scenery
 
@@ -136,7 +137,7 @@ entity id, visibility and world position — a repeated `show` on one id reuses
 the same entity. Stage rebinds clear all leaves.
 
 The camera is fitted to the playable bounds (`GRID.bounds`, expanded by 2.5
-units to include the boundary walls) at 50 degree fov and 55 degree elevation.
+units to include the boundary walls) at 36 degree fov and 68 degree elevation.
 The canvas backing store is sized on load, resize and orientation change, and
 the camera is framed for that backing-store aspect each time. `frameView`
 returns the camera position, the framed extents and the normalised device
@@ -290,9 +291,10 @@ and the scenery together, restoring every wall.
 
 `tank-preview.html` renders `web/tank-models.mjs` without the stage, against
 the pinned SDK. `?view=lineup` keeps the original six-kind row, `?view=family`
-shows the ten enemy silhouettes on the same play camera as the game
-(`gameView` at `0, 28.7, 8.7`, fov 50), and `?view=closeup&kind=<kind>` plus
-`?view=damage` behave as before. `face=front` turns the row toward the camera;
+shows the ten enemy silhouettes in a dedicated reference view
+(`gameView` at `0, 28.7, 8.7`, fov 50), not the play camera, and
+`?view=closeup&kind=<kind>` plus `?view=damage` behave as before. `face=front`
+turns the row toward the camera;
 `gray=1` switches the role-based grayscale used for outline comparison (chassis
 0.78, turret 0.5, track 0.16) so base colours cannot carry the class read;
 `hud=0` hides the readout. Long models auto-fit the closeup camera.
