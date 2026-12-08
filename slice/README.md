@@ -387,7 +387,7 @@ extra-life pickup adds one while below 9, and a loaded save is capped at 9.
 ## Pickup effects
 
 `applyBonusEffect(slice, type, events?, at?)` replays
-`game_manager._apply_bonus_effect` for the four immediate
+`game_manager._apply_bonus_effect` for the immediate
 effects of [`docs/reference/pickup-effects.md`](../docs/reference/pickup-effects.md)
 and banks the two chargeable pickups;
 `stepBonuses` calls it on every `bonus-collected`. Each applied effect emits
@@ -503,25 +503,29 @@ game-over Retry start empty.
 
 ## Stage layouts
 
-`stage-layouts.mjs` carries the ten reference stages extracted from the retired
-Godot baseline (`6851309373bef27f97ce7b3b9e4a8c2073305904`). `STAGES` names each
-level, its source table, the 13x13 grid in `cells[row][column]`, the eagle `base`
-and every `spawns` marker; `GRID` gives the columns, rows, cell size, origin and
-the playable `bounds`; `ELEMENTS` is the element enum. `cellCenter(column, row)`
-returns a cell centre and `elementAt(stage, column, row)` the element there, or
-`null` outside the grid. Cell values are element names, so the sheets stay
-independent of any engine or renderer.
+`stage-layouts.mjs` carries the ten hand-authored campaign stages. The grid,
+element enum and tile rules stay compatible with the retired Godot baseline
+(`6851309373bef27f97ce7b3b9e4a8c2073305904`). `STAGES` names each level, its
+name, `landmark`, `tacticalIdea`, source table, the 13x13 grid in
+`cells[row][column]`, the eagle `base`, every `spawns` marker and, where the
+stage declares them, its `bossGate` and `clearings`; `GRID` gives the columns,
+rows, cell size, origin and the playable `bounds`; `ELEMENTS` is the element
+enum. `cellCenter(column, row)` returns a cell centre and
+`elementAt(stage, column, row)` the element there, or `null` outside the grid.
+Cell values are element names, so the sheets stay independent of any engine or
+renderer.
 
 ## Encounters
 
 `encounters.mjs` carries the authored ten-stage encounter tables from issue
-#59: `ENCOUNTERS` names each level's ordered `roster` of unit ids (`UNITS`:
-basic, fast, power, armor, mortar, rail, bulwark; `BOSSES`: guard, marshal,
-crown — each boss one final roster slot that enters alone), its `maxActive`
-cap and `spawnInterval` seconds between successful admissions, and its
-`carriers` — one-based spawn ordinals that carry exactly one `PICKUPS` id
-until destroyed. The tables are data only; nothing reads them until the
-campaign scheduler lands.
+#59 and the redesign: `ENCOUNTERS` names each level's ordered `roster` of unit
+ids (`UNITS`: basic, fast, power, armor, mortar, rail, bulwark; `BOSSES`:
+guard, marshal, crown — each boss one final roster slot that enters alone), its
+`maxActive` cap, `spawnInterval` seconds between successful admissions,
+`raidCap`, authored `par` time, content `revision`, and its `carriers` —
+one-based spawn ordinals that carry exactly one `PICKUPS` id until destroyed.
+The campaign passes `encounter: level`; `game-slice.mjs` reads the roster,
+intents, caps, par and revision from these tables.
 
 ## Bomber pass
 
@@ -538,9 +542,9 @@ custom start pose), `stepBomberPass(pass, dt, targets)` advances bomber flight,
 `campaign.mjs` owns the campaign flow that `docs/reference/campaign.md`
 records: it holds the current `createScreenState` (menu, level-select,
 playing, paused, game-over, level-complete), the live stage `slice`
-(`createSlice({stage: level, wave: {score, lives}})` — `null` on the menus,
-where the Godot build clears the world) and the `maxEnemies` count for the
-completion statistics.
+(`createSlice({stage: level, wave: {score, lives, encounter: level}, abilityCharges})`
+— `null` on the menus, where the Godot build clears the world) and the
+`maxEnemies` count for the completion statistics.
 
 `campaign.action({type, level?})` applies the recorded transitions: `start`
 always enters level 1; `select-level` enters the picked stage; both reset
