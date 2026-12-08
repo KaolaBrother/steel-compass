@@ -2,6 +2,7 @@ import { Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { flatRingGeometry, uv2BoxGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { tankKindPalette } from "./tank-models.mjs";
 import { prefersReducedMotion } from "./feel.mjs";
+import { enter, leave } from "./fx-park.mjs";
 
 export const DESTRUCTION_FX_CAP = Object.freeze({
   sequences: 6,
@@ -173,7 +174,6 @@ export function createDestructionFx(scene, options = {}) {
     const mesh = new Mesh(geometry, material(definition));
     mesh.name = name;
     mesh.visible = false;
-    scene.add(mesh);
     return mesh;
   }
 
@@ -266,7 +266,6 @@ export function createDestructionFx(scene, options = {}) {
     group.add(base, barrel);
     base.visible = false;
     barrel.visible = false;
-    scene.add(group);
     turrets.push({
       group,
       base,
@@ -340,6 +339,7 @@ export function createDestructionFx(scene, options = {}) {
     slot.mesh.material.emissiveIntensity = slot.emissive0;
     slot.mesh.material.opacity = slot.opacity0;
     slot.mesh.visible = true;
+    enter(scene, slot.mesh);
     stats.spawned += 1;
     return slot;
   }
@@ -347,12 +347,14 @@ export function createDestructionFx(scene, options = {}) {
   function releaseLeaf(slot) {
     slot.active = false;
     slot.mesh.visible = false;
+    leave(slot.mesh);
   }
 
   function releaseTurret(slot) {
     slot.active = false;
     slot.base.visible = false;
     slot.barrel.visible = false;
+    leave(slot.group);
   }
 
   function pulse(x, z, color, intensity, range, duration, priority) {
@@ -546,6 +548,7 @@ export function createDestructionFx(scene, options = {}) {
     slot.barrel.material.opacity = 0.98;
     slot.base.visible = true;
     slot.barrel.visible = true;
+    enter(scene, slot.group);
   }
 
   function spawnBeam(x, z) {

@@ -195,6 +195,24 @@ test("sustained fire keeps every pool bounded and the scene mesh count steady", 
   assert.ok(second.live.shells <= SHELL_FX_CAP.shells);
 });
 
+test("tracer cards are in the scene only while a shell trails them", () => {
+  const { scene, fx } = makeFx();
+  const tracersInScene = () => scene.children.filter((child) => child.name.startsWith("fx:shell:tracer:"));
+  fx.update({ shots: [] }, [], 0.016);
+  assert.equal(tracersInScene().length, 0);
+  fx.update({ shots: [shot("p1", "player")] }, [], 0.016);
+  const live = tracersInScene();
+  assert.equal(live.length, 3);
+  assert.ok(live.every((mesh) => mesh.visible));
+  fx.update({ shots: [shot("p1", "player"), shot("e1", "enemy", { x: 2, y: 0 })] }, [], 0.016);
+  assert.equal(tracersInScene().length, 6);
+  fx.update({ shots: [] }, [], 0.016);
+  assert.equal(tracersInScene().length, 0);
+  assert.equal(fx.snapshot().live.tracerCards, 0);
+  fx.update({ shots: [shot("p2", "player")] }, [], 0.016);
+  assert.ok(tracersInScene().every((mesh) => live.includes(mesh)));
+});
+
 test("clear removes every shell fx mesh", () => {
   const { scene, fx } = makeFx();
   fx.update({ shots: [shot("p1", "player")] }, [{ type: "shot-fired", x: 0, y: 0, direction: "right" }], 0.016);
