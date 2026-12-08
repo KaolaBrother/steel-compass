@@ -320,7 +320,7 @@ The ten-family comparison at spawn (one mesh is one engine entity):
 | crown | 17 | 12 | 15 | crown turret with rail prong, mortar tube and missile rack, red and gold |
 
 `elite-tank-models.mjs` holds the specialist and stage-boss shapes. Specialists
-keep the gunmetal enemy hull and carry the type colour on the weapon. Stage
+keep the steel-blue enemy hull and carry the type colour on the weapon. Stage
 bosses are drawn 1.25 times wide and 1.6 times tall on a dark ground ring over
 the unchanged `TANK_HALF_EXTENT = 0.9` footprint. `tank.sync(enemy)` fills the
 rail strip from `attack`, removes one armour panel set per `duel.phase` and sets

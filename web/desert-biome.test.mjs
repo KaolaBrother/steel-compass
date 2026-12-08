@@ -87,7 +87,9 @@ test("desert kit theme fine-tunes stage 3 and stage 4", () => {
   assert.ok(noon.bloom.intensity > base3.bloom.intensity);
   assert.deepEqual(noon.lamps, []);
   assert.notEqual(noon.palette, base3.palette);
-  assert.ok(noon.palette.ground.r > base3.palette.ground.r);
+  assert.ok(noon.palette.ground.r < base3.palette.ground.r);
+  assert.ok(noon.palette.groundAccent.g < base3.palette.groundAccent.g);
+  assert.deepEqual(noon.palette.perimeter, base3.palette.perimeter);
 
   const base4 = stageTheme(4);
   const golden = kit.theme(4, base4, STAGES[3]);

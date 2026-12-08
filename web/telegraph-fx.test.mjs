@@ -127,6 +127,7 @@ test("mortar ring anchors on captured tile, stays stable after player movement, 
   assert.equal(outer.position.x, lockedX);
   assert.equal(outer.position.z, lockedY);
   assert.ok(canopy.position.y > MAX_TREE_CANOPY_TOP);
+  assert.ok(outer.scale.x * 0.85 > SCENERY.cellSize / 2);
 
   slice.player.x = -10;
   slice.player.y = 10;

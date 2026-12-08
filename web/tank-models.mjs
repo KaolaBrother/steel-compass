@@ -74,8 +74,12 @@ const KIND_RGB = {
 
 const CLASSIC_KIND_SET = new Set(["player", ...TANK_CLASSIC_KINDS]);
 const PLAYER_HULL_RGB = [0xf2 / 255, 0xb8 / 255, 0x24 / 255];
-const ENEMY_HULL_RGB = [0x4a / 255, 0x55 / 255, 0x60 / 255];
+const ENEMY_HULL_RGB = [0x7d / 255, 0x95 / 255, 0xb5 / 255];
 const PLAYER_ACCENT_RGB = [0x1f / 255, 0xc0 / 255, 0xb2 / 255];
+const HULL_GLOW_INTENSITY = new Map([
+  [PLAYER_HULL_RGB, 0.3],
+  [ENEMY_HULL_RGB, 0.6],
+]);
 const CLASSIC_HULL_RGB = Object.freeze({
   player: PLAYER_HULL_RGB,
   basic: ENEMY_HULL_RGB,
@@ -1277,8 +1281,8 @@ export function createTankModel(kind) {
         chassis: baseRgb,
         turret: darkened(baseRgb, 0.1),
         track: TRACK_RGB,
-        emissiveRgb: null,
-        emissiveIntensity: 1.0,
+        emissiveRgb: HULL_GLOW_INTENSITY.has(baseRgb) ? baseRgb : null,
+        emissiveIntensity: HULL_GLOW_INTENSITY.get(baseRgb) ?? 1.0,
       };
     }
     if (damageRatio > 0) {
@@ -1484,6 +1488,8 @@ export function createTankModel(kind) {
   function dispose() {
     if (root.parent) removeSubtree(root.parent, root);
   }
+
+  applyAppearance();
 
   return {
     kind,

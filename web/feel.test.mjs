@@ -6,7 +6,7 @@ import { createCampaign } from "../slice/campaign.mjs";
 import { ACTIONS } from "../slice/screens.mjs";
 import { createInput } from "./input.mjs";
 import { createCameraFeedback } from "./camera-feedback.mjs";
-import { createTankModel } from "./tank-models.mjs";
+import { createTankModel, tankKindPalette } from "./tank-models.mjs";
 import {
   DUST_CAP,
   FEEL_EVENTS,
@@ -239,7 +239,7 @@ test("with motion allowed a hit flashes and rocks the hull, and firing rocks the
   assert.equal(chassisEmissive(target), 0xffffff);
   assert.ok(target.model.rotation.x !== 0 || target.model.rotation.z !== 0);
   for (let i = 0; i < 30; i += 1) target.update(FRAME);
-  assert.equal(chassisEmissive(target), 0);
+  assert.equal(chassisEmissive(target), tankKindPalette("basic").hull);
   assert.equal(target.model.rotation.z, 0);
 });
 

@@ -97,10 +97,10 @@ function meshCount(root) {
 test("classic tanks use faction hulls, type accents and one shared 128 pixel albedo atlas", () => {
   const expectedHulls = {
     player: 0xf2b824,
-    basic: 0x4a5560,
-    fast: 0x4a5560,
-    power: 0x4a5560,
-    armor: 0x4a5560,
+    basic: 0x7d95b5,
+    fast: 0x7d95b5,
+    power: 0x7d95b5,
+    armor: 0x7d95b5,
   };
   const expectedTypes = {
     player: 0x1fc0b2,
@@ -116,6 +116,8 @@ test("classic tanks use faction hulls, type accents and one shared 128 pixel alb
     const track = meshNamed(tank.root, "LeftTrack_");
     const details = meshNamed(tank.root, "TypeDetails_");
     assert.equal(chassis.material.color, hull, `${kind} hull colour`);
+    assert.equal(chassis.material.emissive, hull, `${kind} hull glows in its own colour`);
+    assert.ok(chassis.material.emissiveIntensity > 0 && chassis.material.emissiveIntensity < 1, `${kind} hull glow stays below a flash`);
     assert.equal(details.material.color, expectedTypes[kind], `${kind} type colour`);
     assert.equal(details.material.emissive, expectedTypes[kind], `${kind} emissive marker colour`);
     assert.ok(chassis.material.map, `${kind} hull has the atlas`);
@@ -199,7 +201,9 @@ test("the transparent scorch card uses the WebKit-safe uv2 layout", () => {
 test("flash and kick stay invisible until called and decay back to rest", () => {
   const tank = createTankModel("basic");
   const chassis = meshNamed(tank.root, "Chassis_");
-  assert.equal(chassis.material.emissive, 0);
+  const resting = chassis.material.emissive;
+  const restingIntensity = chassis.material.emissiveIntensity;
+  assert.equal(resting, chassis.material.color);
   assert.equal(tank.model.rotation.x, 0);
   assert.equal(tank.model.rotation.z, 0);
 
@@ -210,7 +214,8 @@ test("flash and kick stay invisible until called and decay back to rest", () => 
   tank.update(0.1);
   assert.ok(chassis.material.emissiveIntensity < flashing);
   for (let i = 0; i < 8; i += 1) tank.update(0.1);
-  assert.equal(chassis.material.emissive, 0);
+  assert.equal(chassis.material.emissive, resting);
+  assert.equal(chassis.material.emissiveIntensity, restingIntensity);
 
   assert.equal(tank.kick(0, 0), false);
   assert.equal(tank.model.rotation.x, 0);
@@ -229,11 +234,12 @@ test("flash and kick stay invisible until called and decay back to rest", () => 
 test("a timed flash holds white for its duration and then clears", () => {
   const tank = createTankModel("basic");
   const chassis = meshNamed(tank.root, "Chassis_");
+  const resting = chassis.material.emissive;
   assert.equal(tank.flash(1.5, 0.08), true);
   assert.equal(chassis.material.emissive, 0xffffff);
   tank.update(0.05);
   assert.equal(chassis.material.emissive, 0xffffff);
   tank.update(0.031);
-  assert.equal(chassis.material.emissive, 0);
+  assert.equal(chassis.material.emissive, resting);
   tank.dispose();
 });
