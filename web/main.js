@@ -34,7 +34,7 @@ import { biomeKit, createBiomeKits } from "./biomes/index.mjs";
 import { createEagleHq } from "./eagle-hq.mjs";
 import { createCanopy } from "./tile-canopy.mjs";
 import { createTileWater } from "./tile-water.mjs";
-import { SCENERY, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
+import { SCENERY, fogScaleForView, frameView, stageLevelFromSearch } from "./stage-plan.mjs";
 import { applyBattlefieldLighting, applyStageTheme, readEngineLightingState, requestShadowMapSize } from "./lighting.mjs";
 import { STAGE_THEMES, stageTheme } from "./stage-themes.mjs";
 import { createLightPool } from "./light-pool.mjs";
@@ -421,9 +421,10 @@ async function main() {
   let theme = null;
   let lighting = null;
   let activeKit = null;
+  let fogScale = 1;
   function bindTheme(next) {
     theme = next;
-    lighting = applyStageTheme(engine, theme, quality.preset);
+    lighting = applyStageTheme(engine, theme, quality.preset, fogScale);
     lightPool.setLamps(theme.lamps);
     activeKit = biomeKits.bind(theme);
     quality.reset();
@@ -556,6 +557,11 @@ async function main() {
       insets: chrome.insets,
       shake: PEAK_OFFSET,
     });
+    const nextFogScale = fogScaleForView(stageScene.plan, view.distance);
+    if (nextFogScale !== fogScale) {
+      fogScale = nextFogScale;
+      lighting = applyStageTheme(engine, theme, quality.preset, fogScale);
+    }
     cameraFeedback.applyToCamera(camera, view);
     app.setCamera(camera);
   }
@@ -1095,7 +1101,7 @@ async function main() {
     const wait = () => (engine.get_frame_counter() > clearedAt ? resolve() : requestAnimationFrame(wait));
     requestAnimationFrame(wait);
   });
-  lighting = applyStageTheme(engine, theme, quality.preset);
+  lighting = applyStageTheme(engine, theme, quality.preset, fogScale);
   const adapter = await adapterInfo();
   const firstFrame = typeof engine.get_frame_counter === "function" ? engine.get_frame_counter() : null;
 
@@ -1398,7 +1404,7 @@ async function main() {
     if (dt > 0 && tileWater.update(dt)) dirty = true;
     if (dt > 0 && menuDiorama.update(dt)) dirty = true;
     if (isPlaying() && quality.update(frameMs)) {
-      lighting = applyStageTheme(engine, theme, quality.preset);
+      lighting = applyStageTheme(engine, theme, quality.preset, fogScale);
       lightPool.setQuality(quality.preset);
       note("quality-drop", quality.snapshot());
     }

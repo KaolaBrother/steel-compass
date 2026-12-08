@@ -215,7 +215,7 @@ export function requestShadowMapSize(engineModule, size = STAGE_SHADOW_MAP_SIZE)
   }
 }
 
-export function applyStageTheme(engineModule, theme, quality) {
+export function applyStageTheme(engineModule, theme, quality, fogScale = 1) {
   const base = applyBattlefieldLighting(engineModule, {
     sun: theme.sun,
     ambient: theme.ambient,
@@ -226,7 +226,7 @@ export function applyStageTheme(engineModule, theme, quality) {
       bloomRadius: theme.bloom.radius,
       exposure: theme.grade.exposure,
     },
-    fog: { density: theme.fog.density },
+    fog: { density: theme.fog.density * fogScale },
   });
   const applied = { ...base.applied };
   if (engineModule) {

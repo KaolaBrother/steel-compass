@@ -149,3 +149,12 @@ test("applyStageTheme sets clear colour, grade, vignette, fog colour and quality
   assert.deepEqual(engine.globals.get("set_resolution_scale"), [0.85]);
   assert.deepEqual(engine.globals.get("set_fog_color"), [...theme.fog.color]);
 });
+
+test("applyStageTheme scales the theme fog density by the view's fog scale", () => {
+  const engine = makeRecordingEngine();
+  const theme = STAGE_THEMES[5];
+  applyStageTheme(engine, theme, QUALITY_PRESETS.full);
+  assert.deepEqual(engine.globals.get("set_fog_density"), [theme.fog.density]);
+  applyStageTheme(engine, theme, QUALITY_PRESETS.full, 0.5);
+  assert.deepEqual(engine.globals.get("set_fog_density"), [theme.fog.density * 0.5]);
+});

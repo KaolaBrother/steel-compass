@@ -748,4 +748,9 @@ function frameView(plan, aspect, options = {}) {
   };
 }
 
+export function fogScaleForView(plan, distance) {
+  const reference = frameView(plan, 16 / 9).distance;
+  return distance > reference ? reference / distance : 1;
+}
+
 export { frameView };
