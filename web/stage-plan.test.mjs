@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   SCENERY,
   colorHex,
+  fogScaleForView,
   frameView,
   planStage,
   stageLevelFromSearch,
@@ -412,4 +413,19 @@ test("the stage query selects a level and falls back to one", () => {
   assert.equal(stageLevelFromSearch("?stage=0"), 1);
   assert.equal(stageLevelFromSearch("?stage=11"), 1);
   assert.equal(stageLevelFromSearch("?stage=abc"), 1);
+});
+
+test("fog scale keeps the 16:9 frame and thins fog in proportion for a farther camera", () => {
+  for (const stage of STAGES) {
+    const plan = planStage(stage, GRID);
+    const wide = frameView(plan, 16 / 9);
+    assert.equal(fogScaleForView(plan, wide.distance), 1);
+    assert.equal(fogScaleForView(plan, wide.distance * 0.9), 1);
+    for (const aspect of [440 / 956, 820 / 1180]) {
+      const tall = frameView(plan, aspect);
+      const scale = fogScaleForView(plan, tall.distance);
+      assert.ok(scale > 0 && scale < 1);
+      assert.ok(Math.abs(scale * tall.distance - wide.distance) < 1e-9);
+    }
+  }
 });
