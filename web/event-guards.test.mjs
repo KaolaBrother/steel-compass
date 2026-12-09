@@ -110,7 +110,7 @@ test("screens.css locks the whole screen surface and keeps scroll panes scrollab
     assert.ok(body, `${scroller} rule is missing`);
     assert.equal(declared(body, "touch-action"), null, `${scroller} must stay scrollable`);
   }
-  assertLocked(ruleBody(css, "#pad, #fire, #special button"), LOCKED, "touch controls");
+  assertLocked(ruleBody(css, "#pad-zone, #pad, #fire, #special button"), LOCKED, "touch controls");
 });
 
 test("hud.css, teaching.css and ui-kit.css carry the same lockdown", () => {

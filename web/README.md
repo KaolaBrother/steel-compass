@@ -148,9 +148,12 @@ inside.
 ## Background music
 
 `bgm.mjs` maps each campaign stage to one of the ten local MP3 loops in
-`audio/bgm/` at volume 0.4. Playback starts only after a keyboard, pointer or touch
-gesture, follows the playing screen and stage changes, shares the HUD sound mute toggle,
-and pauses while the page is hidden or unload-cached before resuming on return.
+`audio/bgm/` at volume 0.4. After the first keyboard, pointer or touch gesture it
+decodes the selected track into a Web Audio buffer, trims encoder-edge silence and
+loops a seamless crossfaded region; if decoding is unavailable it falls back to the
+same local files through the HTML audio path. Playback follows the playing screen and
+stage changes, shares the HUD sound mute toggle, and pauses while the page is hidden
+or unload-cached before resuming on return.
 
 ## Campaign checkpoints
 

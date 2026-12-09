@@ -220,6 +220,9 @@ class BufferSourceNode extends Node {
     super(context);
     this.buffer = null;
     this.playbackRate = new Param(1);
+    this.loop = false;
+    this.loopStart = 0;
+    this.loopEnd = 0;
     this.startedAt = null;
     this.stoppedAt = Infinity;
     this.offset = 0;
@@ -229,9 +232,10 @@ class BufferSourceNode extends Node {
     this.ended = false;
   }
 
-  start(at = 0, offset = 0) {
+  start(at = 0, offset = 0, duration = undefined) {
     this.startedAt = at;
     this.offset = offset;
+    if (Number.isFinite(duration)) this.stoppedAt = at + duration;
   }
 
   stop(at = 0) {
@@ -252,11 +256,30 @@ class BufferSourceNode extends Node {
       this.started = true;
     }
     const data = this.buffer.getChannelData(0);
-    const index = Math.floor(this.position) % data.length;
-    const next = (index + 1) % data.length;
-    const fraction = this.position - Math.floor(this.position);
+    if (data.length === 0) return 0;
+    const loopStart = Math.max(0, Math.min(data.length, this.loopStart * this.buffer.sampleRate));
+    const loopEnd = this.loopEnd > 0
+      ? Math.max(loopStart, Math.min(data.length, this.loopEnd * this.buffer.sampleRate))
+      : data.length;
+    if (this.position >= (this.loop ? loopEnd : data.length)) {
+      if (!this.loop) {
+        if (!this.ended) {
+          this.ended = true;
+          queueMicrotask(() => this.onended?.());
+        }
+        return 0;
+      }
+      const span = Math.max(1, loopEnd - loopStart);
+      this.position = loopStart + ((this.position - loopStart) % span);
+    }
+    const index = Math.floor(this.position);
+    let next = index + 1;
+    if (this.loop && next >= loopEnd) next = loopStart;
+    else if (!this.loop && next >= data.length) next = index;
+    else if (this.loop) next %= data.length;
+    const fraction = this.position - index;
     const value = data[index] * (1 - fraction) + data[next] * fraction;
-    this.position += this.playbackRate.valueAt(time);
+    this.position += this.playbackRate.valueAt(time) * (this.buffer.sampleRate / this.context.sampleRate);
     return value;
   }
 }
