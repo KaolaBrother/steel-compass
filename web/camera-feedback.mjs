@@ -1,4 +1,3 @@
-import { DIRECTIONS } from "../slice/game-slice.mjs";
 import { FEEL_TIERS, feelForEvent, prefersReducedMotion } from "./feel.mjs";
 
 export const HEAVY_IMPACT_STRENGTH = Object.freeze({
@@ -12,11 +11,7 @@ export const HEAVY_IMPACT_STRENGTH = Object.freeze({
   "heavy-tank-hit": 0.2,
 });
 
-export const SHOT_KICK = Object.freeze({ distance: 0.08, duration: 0.06 });
-
 export const CAMERA_FEEDBACK_EVENT_TYPES = Object.freeze([
-  "shot-fired",
-  "brick-hit",
   "wall-hit",
   "enemy-destroyed",
   "wall-destroyed",
@@ -51,11 +46,6 @@ export function impactStrengthForEvent(event) {
   return Math.max(FEEL_TIERS[tier].shake, HEAVY_IMPACT_STRENGTH[key] ?? 0);
 }
 
-function shotKickDirection(event) {
-  if (!event || event.type !== "shot-fired" || event.source !== "player") return null;
-  return DIRECTIONS[event.direction] ?? null;
-}
-
 export function createCameraFeedback(options = {}) {
   const config = { ...DEFAULT_CONFIG, ...(options.config ?? {}) };
   const isReducedMotion = typeof options.isReducedMotion === "function"
@@ -68,21 +58,16 @@ export function createCameraFeedback(options = {}) {
   let triggers = 0;
   let shakeX = 0;
   let shakeZ = 0;
-  let kickX = 0;
-  let kickZ = 0;
-  let kickLeft = 0;
-  let kicks = 0;
   let offsetX = 0;
   let offsetY = 0;
   let offsetZ = 0;
 
   function compose() {
-    const fraction = kickLeft > 0 ? kickLeft / SHOT_KICK.duration : 0;
     const limitX = config.maxAmplitude;
     const limitZ = config.maxAmplitude * config.zRatio;
-    offsetX = Math.max(-limitX, Math.min(limitX, shakeX + kickX * fraction));
+    offsetX = Math.max(-limitX, Math.min(limitX, shakeX));
     offsetY = 0;
-    offsetZ = Math.max(-limitZ, Math.min(limitZ, shakeZ + kickZ * fraction));
+    offsetZ = Math.max(-limitZ, Math.min(limitZ, shakeZ));
   }
 
   function computeShake() {
@@ -104,7 +89,7 @@ export function createCameraFeedback(options = {}) {
   }
 
   function isActive() {
-    return amplitude > 0 || kickLeft > 0;
+    return amplitude > 0;
   }
 
   function reset() {
@@ -113,7 +98,6 @@ export function createCameraFeedback(options = {}) {
     elapsed = 0;
     shakeX = 0;
     shakeZ = 0;
-    kickLeft = 0;
     compose();
     return wasActive;
   }
@@ -133,30 +117,14 @@ export function createCameraFeedback(options = {}) {
     return true;
   }
 
-  function kick(dx, dz) {
-    if (!Number.isFinite(dx) || !Number.isFinite(dz) || isReducedMotion()) return false;
-    const length = Math.hypot(dx, dz);
-    if (length === 0) return false;
-    kickX = (dx / length) * SHOT_KICK.distance;
-    kickZ = (dz / length) * SHOT_KICK.distance;
-    kickLeft = SHOT_KICK.duration;
-    kicks += 1;
-    compose();
-    return true;
-  }
-
   function triggerEvents(events) {
     if (!Array.isArray(events) || events.length === 0) return false;
     let peak = 0;
-    let kicked = false;
     for (const event of events) {
       const strength = impactStrengthForEvent(event);
       if (strength > peak) peak = strength;
-      const direction = shotKickDirection(event);
-      if (direction && kick(direction.x, direction.y)) kicked = true;
     }
-    const shook = peak > 0 && trigger(peak);
-    return shook || kicked;
+    return peak > 0 && trigger(peak);
   }
 
   function step(dt) {
@@ -177,7 +145,6 @@ export function createCameraFeedback(options = {}) {
       elapsed += dt;
       computeShake();
     }
-    if (kickLeft > 0) kickLeft = Math.max(0, kickLeft - dt);
     compose();
     const changed = offsetX !== prevX || offsetY !== prevY || offsetZ !== prevZ;
     return { x: offsetX, y: offsetY, z: offsetZ, changed, active: isActive() };
@@ -209,8 +176,6 @@ export function createCameraFeedback(options = {}) {
   function snapshot() {
     return {
       active: isActive(),
-      kicking: kickLeft > 0,
-      kicks,
       reducedMotion: Boolean(isReducedMotion()),
       amplitude,
       elapsed,
@@ -221,7 +186,6 @@ export function createCameraFeedback(options = {}) {
 
   return {
     trigger,
-    kick,
     triggerEvents,
     step,
     reset,

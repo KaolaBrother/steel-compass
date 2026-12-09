@@ -224,7 +224,6 @@ test("reduced motion keeps the flash and drops the stop, shake and kicks", () =>
   const camera = createCameraFeedback({ isReducedMotion: () => true });
   assert.equal(camera.triggerEvents(events), false);
   assert.deepEqual(camera.offset(), { x: 0, y: 0, z: 0 });
-  assert.equal(camera.snapshot().kicks, 0);
 });
 
 test("with motion allowed a hit flashes and rocks the hull, and firing rocks the shooter", () => {

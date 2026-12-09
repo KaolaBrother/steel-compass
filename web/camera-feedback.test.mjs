@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GRID, STAGES } from "../slice/stage-layouts.mjs";
 import { frameView, planStage } from "./stage-plan.mjs";
-import { HEAVY_IMPACT_STRENGTH, PEAK_OFFSET, SHOT_KICK, createCameraFeedback, impactStrengthForEvent } from "./camera-feedback.mjs";
+import { HEAVY_IMPACT_STRENGTH, PEAK_OFFSET, createCameraFeedback, impactStrengthForEvent } from "./camera-feedback.mjs";
 import { FEEL_TIERS } from "./feel.mjs";
 
 function makeStubCamera() {
@@ -28,7 +28,7 @@ function makeStubCamera() {
   };
 }
 
-test("impact strength follows the feel tiers: light 0.05, medium 0.12, heavy keeps existing strengths", () => {
+test("impact strength follows the feel tiers: light 0, medium 0.12, heavy keeps existing strengths", () => {
   assert.equal(impactStrengthForEvent({ type: "boss-destroyed" }), HEAVY_IMPACT_STRENGTH["boss-destroyed"]);
   assert.equal(impactStrengthForEvent({ type: "wall-destroyed", element: "eagle" }), HEAVY_IMPACT_STRENGTH["eagle-destroyed"]);
   assert.equal(impactStrengthForEvent({ type: "bomb-exploded" }), HEAVY_IMPACT_STRENGTH["bomb-exploded"]);
@@ -39,11 +39,11 @@ test("impact strength follows the feel tiers: light 0.05, medium 0.12, heavy kee
   assert.equal(impactStrengthForEvent({ type: "tank-hit", damage: 2, blocked: false }), HEAVY_IMPACT_STRENGTH["heavy-tank-hit"]);
   assert.equal(impactStrengthForEvent({ type: "boss-phase-changed", enemy: "boss" }), 0);
 
-  assert.equal(impactStrengthForEvent({ type: "shot-fired", source: "player", direction: "up" }), FEEL_TIERS.light.shake);
-  assert.equal(impactStrengthForEvent({ type: "brick-hit" }), FEEL_TIERS.light.shake);
-  assert.equal(impactStrengthForEvent({ type: "wall-hit", element: "brick", damaged: true, source: "player" }), FEEL_TIERS.light.shake);
-  assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "enemy-3", damage: 1, blocked: false, destroyed: false }), FEEL_TIERS.light.shake);
-  assert.equal(FEEL_TIERS.light.shake, 0.05);
+  assert.equal(impactStrengthForEvent({ type: "shot-fired", source: "player", direction: "up" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "brick-hit" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "wall-hit", element: "brick", damaged: true, source: "player" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "enemy-3", damage: 1, blocked: false, destroyed: false }), 0);
+  assert.equal(FEEL_TIERS.light.shake, 0);
 
   assert.equal(impactStrengthForEvent({ type: "enemy-destroyed", enemy: "enemy-3" }), FEEL_TIERS.medium.shake);
   assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "player", damage: 1, blocked: false }), FEEL_TIERS.medium.shake);
@@ -61,26 +61,34 @@ test("impact strength follows the feel tiers: light 0.05, medium 0.12, heavy kee
   assert.equal(impactStrengthForEvent(null), 0);
 });
 
-test("a player shot kicks the camera along the shot for 60 ms and settles to zero", () => {
-  const feedback = createCameraFeedback({ isReducedMotion: () => false });
-  assert.equal(feedback.triggerEvents([{ type: "shot-fired", source: "player", direction: "right" }]), true);
-  const snap = feedback.snapshot();
-  assert.equal(snap.kicking, true);
-  assert.ok(feedback.offset().x > 0);
-  feedback.step(SHOT_KICK.duration / 2);
-  assert.equal(feedback.snapshot().kicking, true);
-  feedback.step(SHOT_KICK.duration / 2 + 1e-6);
-  assert.equal(feedback.snapshot().kicking, false);
-  for (let i = 0; i < 30; i += 1) feedback.step(1 / 60);
-  assert.deepEqual(feedback.offset(), { x: 0, y: 0, z: 0 });
-
-  const enemyShot = createCameraFeedback({ isReducedMotion: () => false });
-  enemyShot.triggerEvents([{ type: "shot-fired", source: "enemy", direction: "right" }]);
-  assert.equal(enemyShot.snapshot().kicks, 0);
+test("cannon fire and its routine hits leave the camera still on every frame", () => {
+  for (const source of ["player", "enemy"]) {
+    for (const direction of ["up", "down", "left", "right"]) {
+      const feedback = createCameraFeedback({ isReducedMotion: () => false });
+      const camera = makeStubCamera();
+      const baseView = frameView(planStage(STAGES[0], GRID), 16 / 9);
+      for (let frame = 0; frame < 30; frame += 1) {
+        const events = [
+          ...(frame % 6 === 0 ? [{ type: "shot-fired", source, direction }] : []),
+          ...(frame % 6 === 3 ? [
+            { type: "brick-hit" },
+            { type: "wall-hit", element: "brick", damaged: true, source },
+            { type: "tank-hit", target: "enemy-3", damage: 1, blocked: false, destroyed: false },
+          ] : []),
+        ];
+        assert.equal(feedback.triggerEvents(events), false, `${source} ${direction} fire cycle moves no camera`);
+        assert.equal(feedback.step(1 / 60).changed, false);
+        feedback.applyToCamera(camera, baseView);
+        assert.deepEqual(feedback.offset(), { x: 0, y: 0, z: 0 });
+        assert.deepEqual([camera.position.x, camera.position.y, camera.position.z], [baseView.position.x, baseView.position.y, baseView.position.z]);
+      }
+      assert.equal(feedback.snapshot().active, false);
+      assert.equal(feedback.snapshot().triggers, 0);
+    }
+  }
 
   const heavy = createCameraFeedback({ isReducedMotion: () => false });
   heavy.trigger(0.45);
-  heavy.kick(1, 0);
   assert.ok(Math.abs(heavy.offset().x) <= PEAK_OFFSET.x + 1e-12);
   assert.ok(Math.abs(heavy.offset().z) <= PEAK_OFFSET.z + 1e-12);
 });
@@ -147,8 +155,6 @@ test("reduced motion bypasses impulses and reset clears active offset immediatel
   const feedback = createCameraFeedback({ isReducedMotion: () => reduced });
   assert.equal(feedback.triggerEvents([{ type: "boss-destroyed" }]), false);
   assert.equal(feedback.triggerEvents([{ type: "shot-fired", source: "player", direction: "up" }]), false);
-  assert.equal(feedback.kick(1, 0), false);
-  assert.equal(feedback.snapshot().kicks, 0);
   assert.deepEqual(feedback.offset(), { x: 0, y: 0, z: 0 });
   assert.equal(feedback.snapshot().active, false);
   assert.equal(feedback.snapshot().reducedMotion, true);
