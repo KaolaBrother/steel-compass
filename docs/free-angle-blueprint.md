@@ -200,6 +200,7 @@ needs it today, so it is not built.
 | `x`, `y`, `tier`, `h` | position; `h` derives from the arena's height function |
 | `fx`, `fy`, `tx`, `ty` | hull and turret headings |
 | `vx`, `vy` | velocity; the lateral part bleeds off with surface grip |
+| `drive` | signed track speed in m/s; the drive model steers it toward the throttle target, and contact does not reduce it, so a tank keeps its speed along a wall |
 | `sp`, `spMax`, `armor` | structure points and armour class |
 | `reload`, `reverseTimer`, `invincible` | timers |
 
@@ -1067,6 +1068,16 @@ document first.
    surfaces, props, cover, markers, nav, budget, view }`. `solids[i]` is
    `{ id, shape, material, height, tierMask, chunkOf }` with `shape` one of
    `{ circle: [x, y, r] }`, `{ capsule: [x0, y0, x1, y1, r] }`, `{ polygon: [[x, y], …] }`.
+   A solid stops a tank whose `tier` bit is set in `tierMask` (bit 0 is the ground). A cliff
+   edge is a solid with `material: "cliff"` whose mask holds the tiers on both of its sides; a
+   ramp's two side edges are cliffs too. `tiers` is `[{ tier, shape }]` for the raised regions
+   (tier 0 is everywhere else). `ramps` is `[{ id, from, to, polygon, origin: [x, y],
+   axis: [x, y], length }]`: a convex polygon whose parameter
+   `s = ((p − origin) · axis) / length` runs 0 at the `from` edge to 1 at the `to` edge, with
+   height `(from + (to − from) s)` times `TERRAIN.tierHeight`. `surfaces` is `[{ kind, shape }]`
+   with `kind` a key of the grip table; the last region that contains a point wins and the rest is `road`.
+   `shape` in `tiers` and `surfaces` may be any of the three shapes, and a polygon there may be
+   concave.
    `nav` is `{ origin, cell, columns, rows, blocked, tier, cost, clearance }`. `view` groups the
    same shapes by material for meshing.
 3. **Sim state read by the view** — tanks as in §2.2; shells `{ id, x, y, h, dx, dy, faction }`;

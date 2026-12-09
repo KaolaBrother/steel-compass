@@ -581,6 +581,29 @@ and shared bomber-pass RNG bindings. Rejected restores throw `SnapshotError`
 without mutating the current campaign. Opaque custom test RNGs continue working
 for normal stepping and throw `SnapshotError("unsupported-rng")` on capture.
 
+## Free-angle kinematics
+
+The arena build of `docs/free-angle-blueprint.md` moves tanks through three
+modules beside v9. `tuning.mjs` is the one tuning table: `SIM.dt` (1/60 s),
+the tank radius, the drive rules, the `vanguard` and `heavy` hulls, grip by
+surface, slope factors, the tier height and the collision settings.
+`geom.mjs` turns unit vectors by a capped step (`stepRotation`,
+`turnToward`), finds circle contacts against circles, capsules and convex
+polygons (`prepareShape`, `circleContact`), tests points against shapes and
+buckets shapes in a uniform hash (`createSpatialHash`, `queryCircle`).
+
+`kinematics.mjs` reads the compiled-arena shape of the blueprint's appendix.
+`createWorld(arena)` prepares the solids, their hash and the ramps;
+`createTank(world, spec)` places a tank; `stepTanks(world, tanks, actions)`
+advances every tank by one fixed step: drive (`driveTank`: turn, back-step,
+throttle, slope, grip, turret), then twice a tank-pair pass
+(`separateTanks`) and a static pass for every tank (`resolveStatic`), then
+tier and height (`updateTier`). Tanks are processed by `id`, solids by
+index. A tank that is still inside a solid after the last static pass
+returns to its pose at the start of the step; `stepTanks` returns how many
+did. `slewTurret`, `rampAt`, `tierAt`, `heightAt`, `surfaceAt` and
+`staticPenetration` are exported for the later subsystems and the tests.
+
 ## Fixtures
 
 `fixtures/*.json` name a starting `slice` and a `script` of timed input
