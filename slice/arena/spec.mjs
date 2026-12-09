@@ -1,0 +1,195 @@
+export const MATERIALS = Object.freeze(["masonry", "steel", "rock", "timber", "sandbag"]);
+export const HEIGHTS = Object.freeze(["low", "full"]);
+export const WATER_DEPTHS = Object.freeze(["deep", "ford"]);
+export const COVER_KINDS = Object.freeze(["canopy", "awning", "smoke-vent"]);
+export const TOPPLE_FORMS = Object.freeze(["tower", "chimney", "crane", "tree"]);
+export const TOPPLE_RESULTS = Object.freeze(["low-cover", "wall", "bridge"]);
+export const TRIGGERS = Object.freeze(["switch", "plate", "timer"]);
+
+function point(p, what) {
+  if (!Array.isArray(p) || p.length !== 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) {
+    throw new Error(`${what} needs a point [x, y], got ${JSON.stringify(p)}`);
+  }
+  return [p[0], p[1]];
+}
+
+function points(list, min, what) {
+  if (!Array.isArray(list) || list.length < min) throw new Error(`${what} needs at least ${min} points`);
+  return list.map((p) => point(p, what));
+}
+
+function oneOf(value, allowed, what) {
+  if (!allowed.includes(value)) throw new Error(`${what} must be one of ${allowed.join(", ")}, got ${value}`);
+  return value;
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Object.keys(value)) deepFreeze(value[key]);
+  }
+  return value;
+}
+
+export function polygon(list) {
+  return { polygon: points(list, 3, "polygon") };
+}
+
+export function circle(x, y, r) {
+  if (!(r > 0)) throw new Error(`circle needs a positive radius, got ${r}`);
+  return { circle: [...point([x, y], "circle"), r] };
+}
+
+export function box(cx, cy, w, h, angle = 0) {
+  const a = (angle * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const hw = w / 2;
+  const hh = h / 2;
+  return polygon([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]));
+}
+
+export function polyline(list) {
+  return { polyline: points(list, 2, "polyline") };
+}
+
+export function arc(cx, cy, r, from, to) {
+  if (!(r > 0) || !Number.isFinite(from) || !Number.isFinite(to) || from === to) {
+    throw new Error(`arc needs a positive radius and two different angles`);
+  }
+  return { arc: [cx, cy, r, from, to] };
+}
+
+export function plateau({ tier, shape }) {
+  if (!Number.isInteger(tier) || tier < 1 || tier > 2) throw new Error(`plateau tier must be 1 or 2, got ${tier}`);
+  if (!shape?.polygon) throw new Error("plateau shape must be a polygon");
+  return { terrain: "plateau", tier, shape };
+}
+
+export function ramp({ from, to, quad }) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) throw new Error("ramp joins two different tiers");
+  return { terrain: "ramp", from, to, quad: points(quad, 4, "ramp quad").slice(0, 4) };
+}
+
+export function water({ shape, depth, flow = [0, 0] }) {
+  return { terrain: "water", depth: oneOf(depth, WATER_DEPTHS, "water depth"), flow: point(flow, "water flow"), shape };
+}
+
+export function surface({ kind, shape }) {
+  return { terrain: "surface", kind, shape };
+}
+
+export function wall({ material, height, path }) {
+  if (!path?.polyline && !path?.arc) throw new Error("wall path must be a polyline or an arc");
+  return {
+    solid: "wall",
+    material: oneOf(material, MATERIALS, "wall material"),
+    height: oneOf(height, HEIGHTS, "wall height"),
+    path,
+  };
+}
+
+export function block({ material, height, shape }) {
+  if (!shape?.polygon && !shape?.circle) throw new Error("block shape must be a polygon or a circle");
+  return {
+    solid: "block",
+    material: oneOf(material, MATERIALS, "block material"),
+    height: oneOf(height, HEIGHTS, "block height"),
+    shape,
+  };
+}
+
+export function barrel(x, y) {
+  return { prop: "barrel", at: point([x, y], "barrel") };
+}
+
+export function ammoDump(x, y, angle = 0) {
+  return { prop: "ammo-dump", at: point([x, y], "ammo dump"), angle };
+}
+
+export function topple({ form, at, falls, becomes }) {
+  return {
+    prop: "topple",
+    form: oneOf(form, TOPPLE_FORMS, "topple form"),
+    at: point(at, "topple"),
+    falls: points(falls, 1, "topple falls"),
+    becomes: oneOf(becomes, TOPPLE_RESULTS, "topple result"),
+  };
+}
+
+export function tower(options) {
+  return topple({ ...options, form: "tower" });
+}
+
+export function barrier({ path, trigger, at = null, period = null, open = false }) {
+  if (!path?.polyline) throw new Error("barrier path must be a polyline");
+  return {
+    prop: "barrier",
+    path,
+    trigger: oneOf(trigger, TRIGGERS, "barrier trigger"),
+    at: at === null ? null : point(at, "barrier switch"),
+    period,
+    open: Boolean(open),
+  };
+}
+
+export function bridge({ from, to, width, drawbridge = false }) {
+  if (!(width > 0)) throw new Error("bridge needs a positive width");
+  return { prop: "bridge", from: point(from, "bridge"), to: point(to, "bridge"), width, drawbridge: Boolean(drawbridge) };
+}
+
+export function emplacement({ at, facing, arc: sweep = 120, capture = false }) {
+  return { prop: "emplacement", at: point(at, "emplacement"), facing: point(facing, "emplacement facing"), arc: sweep, capture: Boolean(capture) };
+}
+
+export function concealment(kind, shape) {
+  return { cover: oneOf(kind, COVER_KINDS, "concealment kind"), shape };
+}
+
+export function canopy(shape) {
+  return concealment("canopy", shape);
+}
+
+export function awning(shape) {
+  return concealment("awning", shape);
+}
+
+export function smokeVent(shape) {
+  return concealment("smoke-vent", shape);
+}
+
+export function gate(name, at) {
+  return { name, at: point(at, `gate ${name}`) };
+}
+
+export function objective(name, at) {
+  return { name, at: point(at, `objective ${name}`) };
+}
+
+export function arena(spec) {
+  const markers = spec.markers ?? {};
+  return deepFreeze({
+    level: spec.level,
+    name: spec.name,
+    biome: spec.biome,
+    landmark: spec.landmark,
+    tacticalIdea: spec.tacticalIdea,
+    size: { w: spec.size.w, h: spec.size.h },
+    outline: spec.outline,
+    terrain: [...(spec.terrain ?? [])],
+    solids: [...(spec.solids ?? [])],
+    props: [...(spec.props ?? [])],
+    cover: [...(spec.cover ?? [])],
+    lamps: (spec.lamps ?? []).map((p) => point(p, "lamp")),
+    markers: {
+      start: point(markers.start, "start"),
+      beacon: markers.beacon ? point(markers.beacon, "beacon") : null,
+      gates: [...(markers.gates ?? [])],
+      perches: (markers.perches ?? []).map((p) => point(p, "perch")),
+      supply: (markers.supply ?? []).map((p) => point(p, "supply")),
+      objectives: [...(markers.objectives ?? [])],
+      convoy: (markers.convoy ?? []).map((p) => point(p, "convoy")),
+    },
+    boss: spec.boss ? { gate: spec.boss.gate, floor: spec.boss.floor } : null,
+  });
+}
