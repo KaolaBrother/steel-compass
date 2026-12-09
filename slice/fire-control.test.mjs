@@ -1,0 +1,216 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { armTank, createBallistics, createShellState, fireShell, stepShells } from "./ballistics.mjs";
+import {
+  createFireControl,
+  intercept,
+  selectTarget,
+  stepEnemyGun,
+  stepFireControl,
+  targetScore,
+} from "./fire-control.mjs";
+import { createTank, createWorld } from "./kinematics.mjs";
+import { FIRE, GUNS, SIM, UNITS } from "./tuning.mjs";
+
+const DEG = Math.PI / 180;
+const OPEN = { solids: [], tiers: [], ramps: [], surfaces: [], props: [] };
+
+function tank(world, id, faction, unit, x, y, fx = 0, fy = 1) {
+  return armTank(createTank(world, { id, faction, hull: UNITS[unit].hull, x, y, fx, fy }), unit);
+}
+
+function angleBetween(ax, ay, bx, by) {
+  const c = Math.max(-1, Math.min(1, ax * bx + ay * by));
+  return Math.acos(c) / DEG;
+}
+
+function crossingShot(distance, speed, lead = true) {
+  const world = createWorld(OPEN);
+  const ctx = createBallistics(OPEN, world);
+  const state = createShellState();
+  const shooter = tank(world, 1, "player", "player", 0, 0);
+  const target = tank(world, 2, "enemy", "basic", -8, distance, 1, 0);
+  target.invincible = Infinity;
+  target.vx = speed;
+  target.vy = 0;
+  const fc = createFireControl();
+  const tanks = [shooter, target];
+  const events = [];
+  let fired = null;
+  for (let step = 0; step < 6 / SIM.dt; step += 1) {
+    target.x += target.vx * SIM.dt;
+    const shot = stepFireControl(fc, shooter, { move: null, aim: null, fire: fired === null }, { tanks });
+    if (shot && lead) fired = fireShell(state, shooter, events);
+    if (shot && !lead) fired = fireShell(state, shooter, events, { dx: target.x, dy: target.y });
+    stepShells(ctx, state, tanks, events);
+    if (fired && state.shells.length === 0) break;
+  }
+  return { fired, hits: events.filter((e) => e.type === "armour-hit" && e.target === 2) };
+}
+
+test("the intercept solves the crossing quadratic and caps the lead", () => {
+  const out = { x: 0, y: 0, t: 0, exact: false };
+  assert.ok(intercept(out, 0, 0, 0, 12, 4, 0, 22));
+  const t = out.t;
+  const hx = 4 * t;
+  const hy = 12;
+  assert.ok(Math.abs(Math.hypot(hx, hy) - 22 * t) < 1e-9);
+  assert.ok(Math.abs(out.x - hx / Math.hypot(hx, hy)) < 1e-12);
+  assert.equal(out.exact, true);
+
+  assert.ok(intercept(out, 0, 0, 0, 40, 6, 0, 14));
+  assert.equal(out.t, FIRE.leadCap);
+  assert.equal(out.exact, false);
+
+  assert.ok(intercept(out, 0, 0, 0, 10, 0, 30, 14));
+  assert.equal(out.exact, false);
+  assert.equal(out.t, FIRE.leadCap);
+});
+
+test("a smart-aim shot hits a target crossing at constant speed at 6, 12 and 18 m", () => {
+  for (const distance of [6, 12, 18]) {
+    for (const speed of [3, 5.6, -4.4]) {
+      const { fired, hits } = crossingShot(distance, speed);
+      assert.ok(fired, `${distance} m at ${speed} m/s fires`);
+      assert.equal(hits.length, 1, `${distance} m at ${speed} m/s hits`);
+    }
+    if (distance > 6) assert.equal(crossingShot(distance, 5.6, false).hits.length, 0, `${distance} m without lead misses`);
+  }
+});
+
+test("the lock holds between two targets whose scores differ by less than 15 %", () => {
+  const world = createWorld(OPEN);
+  const shooter = tank(world, 1, "player", "player", 0, 0);
+  const a = tank(world, 2, "enemy", "basic", -3, 10);
+  const b = tank(world, 3, "enemy", "basic", 3, 10);
+  const fc = createFireControl();
+  const both = [a, b];
+  assert.ok(Math.abs(targetScore(fc, shooter, a) - targetScore(fc, shooter, b)) < 1e-12);
+
+  for (const [current, other] of [[a, b], [b, a]]) {
+    for (const [extra, switches] of [[0.1, false], [0.14, false], [0.16, true], [0.3, true]]) {
+      current.priority = 0;
+      other.priority = extra;
+      fc.target = current.id;
+      const ratio = targetScore(fc, shooter, other) / targetScore(fc, shooter, current);
+      assert.ok(Math.abs(ratio - (1 + extra)) < 1e-12);
+      const chosen = selectTarget(fc, shooter, both);
+      assert.equal(chosen.id, switches ? other.id : current.id, `ratio ${ratio.toFixed(2)} from ${current.id}`);
+    }
+  }
+});
+
+test("the bow, or the last manual aim for 1.5 s, steers the score", () => {
+  const world = createWorld(OPEN);
+  const shooter = tank(world, 1, "player", "player", 0, 0, 0, 1);
+  const ahead = tank(world, 2, "enemy", "basic", 0, 10);
+  const left = tank(world, 3, "enemy", "basic", -10, 0);
+  const tanks = [shooter, ahead, left];
+  const fc = createFireControl();
+  stepFireControl(fc, shooter, { aim: null }, { tanks });
+  assert.equal(fc.target, ahead.id);
+  stepFireControl(fc, shooter, { aim: { x: -127, y: 0 } }, { tanks });
+  let steps = 0;
+  while (fc.manualAge + SIM.dt <= FIRE.manualMemory) {
+    stepFireControl(fc, shooter, { aim: null }, { tanks });
+    assert.equal(fc.target, left.id, `memory at ${steps}`);
+    steps += 1;
+  }
+  shooter.tx = 0;
+  shooter.ty = 1;
+  stepFireControl(fc, shooter, { aim: null }, { tanks });
+  stepFireControl(fc, shooter, { aim: null }, { tanks });
+  assert.equal(fc.target, ahead.id);
+  assert.ok(Math.abs(steps * SIM.dt - FIRE.manualMemory) <= SIM.dt);
+});
+
+test("held fire waits until the barrel is within 4° of the solution", () => {
+  const world = createWorld(OPEN);
+  const shooter = tank(world, 1, "player", "player", 0, 0, 0, 1);
+  shooter.tx = 0;
+  shooter.ty = -1;
+  const target = tank(world, 2, "enemy", "basic", 5, 12);
+  const tanks = [shooter, target];
+  const fc = createFireControl();
+  let firedAt = -1;
+  const offAtStep = [];
+  for (let step = 0; step < 120 && firedAt < 0; step += 1) {
+    const before = angleBetween(shooter.tx, shooter.ty, ...unit(target.x, target.y));
+    if (stepFireControl(fc, shooter, { aim: null, fire: true }, { tanks })) firedAt = step;
+    offAtStep.push([before, angleBetween(shooter.tx, shooter.ty, fc.sx, fc.sy)]);
+  }
+  assert.ok(firedAt > 0);
+  assert.ok(offAtStep[firedAt][1] <= FIRE.holdCone + 1e-9);
+  for (let s = 0; s < firedAt; s += 1) assert.ok(offAtStep[s][1] > FIRE.holdCone, `step ${s} waits`);
+});
+
+function unit(x, y) {
+  const l = Math.hypot(x, y);
+  return [x / l, y / l];
+}
+
+test("fire shoots along the barrel, never along the manual input", () => {
+  const world = createWorld(OPEN);
+  const state = createShellState();
+  const shooter = tank(world, 1, "player", "player", 0, 0, 0, 1);
+  const fc = createFireControl();
+  const shot = stepFireControl(fc, shooter, { aim: { x: 127, y: 0 }, fire: true }, { tanks: [shooter] });
+  assert.equal(shot, true);
+  const shell = fireShell(state, shooter, null);
+  assert.ok(shell.dx < 0.2 && shell.dy > 0.9, `shell ${shell.dx},${shell.dy} follows the barrel`);
+  assert.ok(angleBetween(shell.dx, shell.dy, 1, 0) > 80);
+  assert.equal(fc.reload, GUNS.cannon.reload);
+  assert.equal(stepFireControl(fc, shooter, { aim: { x: 127, y: 0 }, fire: true }, { tanks: [shooter] }), false);
+});
+
+test("a manual aim snaps to an intercept within 6° only when assist is set", () => {
+  const world = createWorld(OPEN);
+  const target = tank(world, 2, "enemy", "basic", 0, 12);
+  const sol = { x: 0, y: 0, t: 0, exact: false };
+  for (const [offset, assist, snaps] of [[5, true, true], [5, false, false], [7, true, false], [-5.5, true, true]]) {
+    const shooter = tank(world, 1, "player", "player", 0, 0, 0, 1);
+    const fc = createFireControl();
+    intercept(sol, 0, 0, target.x, target.y, 0, 0, GUNS.cannon.speed);
+    const a = Math.atan2(sol.y, sol.x) + offset * DEG;
+    const aim = { x: Math.round(Math.cos(a) * 127), y: Math.round(Math.sin(a) * 127) };
+    for (let step = 0; step < 60; step += 1) stepFireControl(fc, shooter, { aim, assist }, { tanks: [shooter, target] });
+    const toSolution = angleBetween(shooter.tx, shooter.ty, sol.x, sol.y);
+    const [ax, ay] = unit(aim.x, aim.y);
+    const toAim = angleBetween(shooter.tx, shooter.ty, ax, ay);
+    if (snaps) assert.ok(toSolution < 1e-6, `${offset}° assist=${assist} snaps`);
+    else assert.ok(toAim < 1e-6, `${offset}° assist=${assist} follows the aim`);
+  }
+});
+
+test("an enemy gun glints for 0.3 s before every shot and waits for its sight delay", () => {
+  const world = createWorld(OPEN);
+  const enemy = tank(world, 2, "enemy", "basic", 0, 0, 0, 1);
+  const player = tank(world, 1, "player", "player", 0, 12);
+  const fc = createFireControl();
+  const events = [];
+  const shots = [];
+  const glints = [];
+  for (let step = 0; step < 600; step += 1) {
+    const ready = step >= 30;
+    const before = events.length;
+    if (stepEnemyGun(fc, enemy, { target: player, fire: true, ready }, { events, at: step })) shots.push(step);
+    for (const e of events.slice(before)) if (e.type === "barrel-glint") glints.push(step);
+  }
+  assert.ok(shots.length >= 2);
+  assert.ok(glints[0] >= 30);
+  const glintSteps = Math.round(FIRE.glint / SIM.dt);
+  assert.equal(glints.length, shots.length + (glints.length > shots.length ? 1 : 0));
+  shots.forEach((s, k) => assert.equal(s - glints[k], glintSteps, `shot ${k}`));
+  for (let k = 1; k < shots.length; k += 1) {
+    assert.ok((shots[k] - shots[k - 1]) * SIM.dt >= GUNS.light.reload + FIRE.glint - 1e-9);
+  }
+
+  const cancel = createFireControl();
+  let fired = false;
+  for (let step = 0; step < 60; step += 1) {
+    if (stepEnemyGun(cancel, enemy, { target: player, fire: step < 5, ready: true }, { events: [] })) fired = true;
+  }
+  assert.equal(fired, false);
+  assert.equal(cancel.glint, 0);
+});

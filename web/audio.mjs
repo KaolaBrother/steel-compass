@@ -9,6 +9,7 @@ export const SILENT_EVENT_TYPES = Object.freeze([
   "missile-cleanup",
   "enemy-cleanup",
   "explosion-cleaned",
+  "barrel-glint",
 ]);
 
 const CUE_JITTER_CENTS = 18;
