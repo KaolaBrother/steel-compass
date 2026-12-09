@@ -4,6 +4,7 @@ export const SIM = Object.freeze({
 
 export const TANK = Object.freeze({
   radius: 0.95,
+  hitbox: Object.freeze({ length: 2.2, width: 1.6 }),
 });
 
 export const DRIVE = Object.freeze({
@@ -34,6 +35,51 @@ export const HULLS = Object.freeze({
     reverseShare: 0.65,
     mass: 2,
   }),
+});
+
+export const SHELL = Object.freeze({
+  radius: 0.12,
+  bounces: 1,
+  keep: 0.85,
+  ricochetAngle: 60,
+  range: 60,
+  legs: 4,
+});
+
+export const ARMOUR = Object.freeze({
+  frontArc: 55,
+  rearArc: 45,
+  classes: Object.freeze({
+    light: Object.freeze({ front: 0.5, side: 1, rear: 1.5 }),
+    medium: Object.freeze({ front: 0.5, side: 1, rear: 2 }),
+    heavy: Object.freeze({ front: 0, side: 0.75, rear: 2 }),
+    fortress: Object.freeze({ front: 0, side: 0, rear: 0 }),
+  }),
+});
+
+export const GUNS = Object.freeze({
+  cannon: Object.freeze({ damage: 4, speed: 22 }),
+  light: Object.freeze({ damage: 2, speed: 14 }),
+  rapid: Object.freeze({ damage: 2, speed: 18 }),
+  power: Object.freeze({ damage: 4, speed: 18 }),
+  heavy: Object.freeze({ damage: 2, speed: 16 }),
+});
+
+export const UNITS = Object.freeze({
+  player: Object.freeze({ armor: "medium", sp: 8, gun: "cannon" }),
+  basic: Object.freeze({ armor: "light", sp: 4, gun: "light" }),
+  fast: Object.freeze({ armor: "light", sp: 4, gun: "rapid" }),
+  power: Object.freeze({ armor: "medium", sp: 8, gun: "power" }),
+  mortar: Object.freeze({ armor: "medium", sp: 8, gun: "light" }),
+  rail: Object.freeze({ armor: "medium", sp: 8, gun: "light" }),
+  armor: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy" }),
+  bulwark: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy", frontArc: 75 }),
+  boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power" }),
+});
+
+export const SPLASH = Object.freeze({
+  innerShare: 0.5,
+  outer: 0.5,
 });
 
 export const GRIP = Object.freeze({
