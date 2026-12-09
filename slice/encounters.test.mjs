@@ -56,7 +56,7 @@ const REFERENCE = [
   {
     level: 7,
     maxActive: 4,
-    spawnInterval: 4.5,
+    spawnInterval: 5.25,
     roster: intents("bulwark:roam basic:hunt fast:roam basic:raid basic:hunt power:roam mortar:hunt fast:hunt basic:roam power:roam basic:hunt fast:hunt mortar:hunt power:hunt basic:roam mortar:hunt basic:hunt power:roam mortar:hunt marshal"),
     carriers: [[2, "heavy-shell"], [5, "freeze-enemies"], [8, "air-support"], [12, "eagle-ward"], [17, "missile-strike"]],
   },
