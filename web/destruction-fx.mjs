@@ -78,6 +78,20 @@ function hexRgb(color) {
   return [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
 }
 
+const ARENA_PALETTE = Object.freeze({
+  masonry: Object.freeze({ hull: 0xb8573a, turret: 0x8e4a33, track: 0x6d5a4a, accent: 0xc9a27e }),
+  barrel: Object.freeze({ hull: 0xbd3324, turret: 0x4d4d52, track: 0x2b2b2e, accent: 0xffb13c }),
+  "ammo-dump": Object.freeze({ hull: 0x5c6b42, turret: 0x808452, track: 0x3a3a34, accent: 0xdbb233 }),
+  topple: Object.freeze({ hull: 0x9e8f7a, turret: 0x75664f, track: 0x80402e, accent: 0xc8bba4 }),
+});
+
+function headingOf(value) {
+  const x = Number(value?.x ?? 0);
+  const y = Number(value?.y ?? 0);
+  const length = Math.hypot(x, y);
+  return length > 0.0001 ? { x: x / length, y: y / length } : null;
+}
+
 const LETHAL_TYPES = new Set(["tank-destroyed", "enemy-destroyed", "player-destroyed", "boss-destroyed"]);
 const LETHAL_RANK = Object.freeze({
   "tank-destroyed": 1,
@@ -420,10 +434,12 @@ export function createDestructionFx(scene, options = {}) {
     });
   }
 
-  function spawnDebris(x, z, palette, scale = 1, count = 8, priority = 4, seedBase = 1) {
+  function spawnDebris(x, z, palette, scale = 1, count = 8, priority = 4, seedBase = 1, heading = null) {
     const colors = [palette.hull, palette.turret, palette.track, palette.accent];
     for (let index = 0; index < count; index += 1) {
-      const angle = index * 2.3999632 + randomUnit(seedBase, index) * 0.45;
+      const angle = heading
+        ? Math.atan2(heading.y, heading.x) + (randomUnit(seedBase, index) - 0.5) * 1.4
+        : index * 2.3999632 + randomUnit(seedBase, index) * 0.45;
       const speed = (2.1 + randomUnit(seedBase, index + 20) * 1.5) * scale;
       const size = (0.12 + randomUnit(seedBase, index + 40) * 0.14) * scale;
       spawn(debris, {
@@ -732,6 +748,43 @@ export function createDestructionFx(scene, options = {}) {
     return changed;
   }
 
+  function arenaEvent(event) {
+    if (!event || !Number.isFinite(event.x) || !Number.isFinite(event.y)) return false;
+    if (event.type === "prop-triggered" && Number.isFinite(event.blast)) {
+      const palette = ARENA_PALETTE[event.kind] ?? ARENA_PALETTE.barrel;
+      const scale = event.blast / 3.5;
+      seed += 1;
+      if (event.kind === "ammo-dump") largeBlast(event.x, event.y, palette, scale, seed * 13 + event.prop);
+      else {
+        spawnFlash(event.x, event.y, scale, 6);
+        smallBlast(event.x, event.y, palette, scale, seed * 13 + event.prop);
+        spawnSmoke(event.x, event.y, scale, 2, seed);
+        pulse(event.x, event.y, 0xff8a2a, 26, 6, 0.24, 6);
+      }
+      return true;
+    }
+    if (event.type === "chunk-collapsed" || event.type === "chunk-cleared") {
+      const collapsed = event.type === "chunk-collapsed";
+      const seedBase = 31 + (event.chunk ?? 0) * 7 + (collapsed ? 0 : 3);
+      spawnDebris(event.x, event.y, ARENA_PALETTE.masonry, collapsed ? 0.9 : 0.6, collapsed ? 6 : 3, 3, seedBase, headingOf(event.heading));
+      spawnSmoke(event.x, event.y, collapsed ? 0.9 : 0.6, 1, seedBase, collapsed ? 0.8 : 0.5);
+      return true;
+    }
+    if (event.type === "prop-settled" && event.kind === "topple" && event.state === "fallen") {
+      const heading = headingOf(event.heading);
+      const reach = Number.isFinite(event.length) ? event.length : 6;
+      for (let step = 1; step <= 3; step += 1) {
+        const k = (step / 3) * reach;
+        const x = event.x + (heading?.x ?? 0) * k;
+        const z = event.y + (heading?.y ?? 0) * k;
+        spawnSmoke(x, z, 1.1, 2, 400 + event.prop * 5 + step, 0.9);
+      }
+      spawnDebris(event.x + (heading?.x ?? 0) * reach, event.y + (heading?.y ?? 0) * reach, ARENA_PALETTE.topple, 1, 6, 3, 500 + event.prop, heading);
+      return true;
+    }
+    return false;
+  }
+
   function handleEvents(events) {
     let dirty = false;
     for (const cluster of lethalClusters(events)) {
@@ -760,6 +813,7 @@ export function createDestructionFx(scene, options = {}) {
         spawnBeam(event.x, event.y);
         dirty = true;
       }
+      if (arenaEvent(event)) dirty = true;
     }
     return dirty;
   }

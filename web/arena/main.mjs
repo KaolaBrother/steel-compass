@@ -12,14 +12,16 @@ import { createQuality } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
 import { createFollowCamera, fitFollowView, outlineLimits } from "./camera.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
-import { createInstancedMasonry, runMeshes } from "./masonry.mjs";
-import { createPropMeshes } from "./props.mjs";
-import { countMeshes, createFrameStats, formatReadout, installPassCounter } from "./readout.mjs";
-import { buildScene } from "./scenes.mjs";
+import { createDemolition } from "./demolition.mjs";
+import { runMeshes } from "./masonry.mjs";
+import { countMeshes, createFrameStats, formatReadout, installPassCounter, meshGroups } from "./readout.mjs";
+import { buildScene, budgetStates } from "./scenes.mjs";
 import { createPoseScript } from "./script.mjs";
 import { createShadowFollow } from "./shadow-follow.mjs";
 import { createTankPool, createTankView, tankKindFaction } from "./tank-view.mjs";
+import { createToyViews } from "./toys.mjs";
 import { createWorldMeshes } from "./world-mesh.mjs";
+import { createWorldView } from "./world-view.mjs";
 
 const ARENA_PAGE = Object.freeze({
   maxPixelRatio: 2,
@@ -31,7 +33,10 @@ const ARENA_PAGE = Object.freeze({
   threatCount: 4,
   nudged: 4,
   maxFrameSeconds: 0.25,
+  tide: Object.freeze({ amplitude: 0.25, period: 20 }),
 });
+
+const DUMMY_UNIT = Object.freeze({ vanguard: "player" });
 
 const params = new URLSearchParams(window.location.search);
 const passCounter = installPassCounter(window);
@@ -91,7 +96,7 @@ function fillerMeshes(count, limits) {
 
 async function main() {
   const sceneName = params.get("scene") === "budget" ? "budget" : "proving-ground";
-  const masonry = params.get("masonry") === "instanced" ? "instanced" : "runs";
+  const masonry = params.get("masonry") === "runs" ? "runs" : "instanced";
   const scene = buildScene(sceneName);
   const arena = scene.compiled;
   const canvas = document.getElementById("scene");
@@ -115,15 +120,17 @@ async function main() {
   let lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
 
-  for (const mesh of createWorldMeshes(arena)) enter(app.scene, mesh);
   let instanced = null;
+  let view = null;
   if (masonry === "instanced") {
-    instanced = createInstancedMasonry(arena, scene.states);
-    for (const mesh of instanced.meshes) enter(app.scene, mesh);
+    view = createWorldView({ scene: app.scene, arena, lightPool, quality });
+    instanced = view.masonry;
+    if (params.get("chunks") === "pattern") for (const [id, state] of budgetStates(arena).entries()) instanced.set(id, state);
   } else {
+    for (const mesh of createWorldMeshes(arena)) enter(app.scene, mesh);
     for (const mesh of runMeshes(arena, scene.states)) enter(app.scene, mesh);
+    for (const mesh of createToyViews(arena).meshes) enter(app.scene, mesh);
   }
-  for (const mesh of createPropMeshes(arena)) enter(app.scene, mesh);
   const world = createWorld(arena);
   const height = (x, y) => heightAt(world, x, y);
   const solo = soloFromParams();
@@ -150,7 +157,44 @@ async function main() {
   if (pad > before) for (const mesh of fillerMeshes(pad - before, limits)) enter(app.scene, mesh);
 
   const script = createPoseScript(arena, scene.tanks);
-  const loop = createFixedLoop({ dt: SIM.dt, step: (dt) => script.step(dt), capture: () => script.capture() });
+  const demolition = view && params.has("demolition")
+    ? createDemolition(arena, {
+        seed: Number(params.get("seed") ?? 1),
+        period: Number(params.get("period") ?? 0.3),
+        only: params.get("only"),
+        dummies: scene.tanks.map((spec) => ({ id: spec.id, unit: DUMMY_UNIT[spec.kind] ?? spec.kind, faction: spec.faction, x: 0, y: 0 })),
+      })
+    : null;
+  const frozen = params.get("freeze") === "1";
+  const pending = [];
+  let resets = 0;
+  function simStep() {
+    demolition.pose(script.capture());
+    const result = demolition.step();
+    if (result.reset) {
+      view.reset();
+      pending.length = 0;
+      resets += 1;
+    }
+    for (const event of result.events) pending.push(event);
+  }
+  const loop = createFixedLoop({
+    dt: SIM.dt,
+    step: (dt) => {
+      script.step(dt);
+      if (demolition && !frozen) simStep();
+    },
+    capture: () => script.capture(),
+  });
+  if (demolition) {
+    const prime = Math.round(Number(params.get("prime") ?? 0) / SIM.dt);
+    for (let k = 0; k < prime; k += 1) simStep();
+    pending.length = 0;
+    view.frame({ dt: 0, time: demolition.time, world: demolition.state, shells: demolition.shells, events: [] });
+  }
+  const waterParam = Number(params.get("water"));
+  if (view && Number.isFinite(waterParam)) view.setWaterLevel(waterParam);
+  const tide = view && params.get("tide") === "1";
   const soloPose = solo
     ? (() => {
         const rad = (solo.deg * Math.PI) / 180;
@@ -273,7 +317,12 @@ async function main() {
       pose = follow.step(seconds, player, { zoom: forceZoom || threats >= ARENA_PAGE.threatCount });
       applyCamera();
       refreshLamps(pose.focus.x, pose.focus.y);
-      if (instanced) {
+      if (demolition) {
+        const events = pending.splice(0, pending.length);
+        view.frame({ dt: seconds, time: demolition.time, world: demolition.state, shells: demolition.shells, events });
+      } else if (view) view.frame({ dt: seconds });
+      if (tide) view.setWaterLevel(ARENA_PAGE.tide.amplitude * Math.sin((2 * Math.PI * loop.time) / ARENA_PAGE.tide.period));
+      if (instanced && (params.get("nudge") === "1" || params.get("masonry") === "instanced")) {
         const ids = [];
         for (let k = 0; k < ARENA_PAGE.nudged; k += 1) ids.push((nudgeAt + k * 37) % instanced.count);
         nudgeAt += 1;
@@ -303,6 +352,7 @@ async function main() {
       revision: arena.revision,
       budget: arena.budget,
       meshes: countMeshes(app.scene),
+      meshGroups: meshGroups(app.scene),
       passes: passCounter?.last() ?? null,
       bundlesEncoded: passCounter?.bundlesEncoded() ?? null,
       frames: frames.snapshot(),
@@ -318,6 +368,8 @@ async function main() {
       lighting: lighting?.readback ?? null,
       commits,
       commitErrors: log.filter((entry) => entry.type === "commit-error").length,
+      world: view ? view.snapshot() : null,
+      demolition: demolition ? { ...demolition.snapshot(), resets } : null,
       cull: typeof engine.get_cull_stats === "function" ? JSON.parse(engine.get_cull_stats()) : null,
       frameCounter: engine.get_frame_counter(),
     };

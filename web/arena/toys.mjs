@@ -1,0 +1,364 @@
+import { Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "@vrpai/sdk";
+import { createWorld, heightAt } from "../../slice/kinematics.mjs";
+import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
+import { createBuilder, shapeRing, toGeometry } from "./mesh-builder.mjs";
+
+const DEG = Math.PI / 180;
+const W = ARENA_VIEW.world;
+const UP = new Vector3(0, 1, 0);
+const AXIS_Z = new Vector3(0, 0, 1);
+
+export const TOY_LOOK = Object.freeze({
+  barrel: Object.freeze({ body: Object.freeze([0.74, 0.2, 0.14]), hoop: Object.freeze([0.3, 0.3, 0.32]), height: 1.1 }),
+  "ammo-dump": Object.freeze({ body: Object.freeze([0.36, 0.42, 0.26]), lid: Object.freeze([0.5, 0.52, 0.32]), mark: Object.freeze([0.86, 0.7, 0.2]) }),
+  topple: Object.freeze({ body: Object.freeze([0.62, 0.56, 0.48]), band: Object.freeze([0.46, 0.4, 0.34]), roof: Object.freeze([0.5, 0.24, 0.18]), width: 1.4 }),
+  barrier: Object.freeze({ body: Object.freeze([0.85, 0.7, 0.2]), band: Object.freeze([0.16, 0.16, 0.18]), height: 1.3 }),
+  bridge: Object.freeze({ deck: Object.freeze([0.46, 0.33, 0.21]), rail: Object.freeze([0.36, 0.26, 0.17]), thick: 0.25, railHeight: 0.6 }),
+  emplacement: Object.freeze({ base: Object.freeze([0.42, 0.44, 0.4]), gun: Object.freeze([0.3, 0.32, 0.3]), height: 0.7 }),
+  fixture: Object.freeze({ post: Object.freeze([0.3, 0.3, 0.34]), lamp: Object.freeze([0.95, 0.75, 0.2]), plate: Object.freeze([0.55, 0.55, 0.5]), pad: Object.freeze([0.3, 0.55, 0.5]) }),
+});
+
+const MATERIAL_DEFS = Object.freeze({
+  toy: { color: 0xffffff, roughness: 0.8, metalness: 0.05 },
+  hot: { color: 0xffffff, emissive: 0xff5a1a, emissiveIntensity: 1.4, roughness: 0.6, metalness: 0.05 },
+  scorched: { color: 0x9a8a7a, roughness: 0.9, metalness: 0 },
+  charred: { color: 0x3a3632, roughness: 0.95, metalness: 0 },
+  ally: { color: 0x9cf0dc, emissive: 0x0b4a40, emissiveIntensity: 0.6, roughness: 0.7, metalness: 0.1 },
+});
+
+const materials = new Map();
+
+export function toyMaterial(name) {
+  if (!materials.has(name)) materials.set(name, new MeshStandardMaterial({ vertexColors: true, ...MATERIAL_DEFS[name] }));
+  return materials.get(name);
+}
+
+export function yawOf(dx, dy) {
+  return Math.atan2(-dy, dx);
+}
+
+function ease(t) {
+  const k = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  return k * k * (3 - 2 * k);
+}
+
+function unit(x, y) {
+  const l = Math.sqrt(x * x + y * y) || 1;
+  return [x / l, y / l];
+}
+
+function ring(cx, cy, r, n = 12) {
+  return shapeRing({ circle: [cx, cy, r] }, n);
+}
+
+function barrelBody() {
+  const look = TOY_LOOK.barrel;
+  const r = PROPS.barrel.radius;
+  const g = createBuilder();
+  g.prism(ring(0, 0, r), 0, look.height, look.body);
+  for (const y of [0.18, look.height - 0.26]) g.prism(ring(0, 0, r + 0.03), y, y + 0.08, look.hoop);
+  return { g };
+}
+
+function dumpBody() {
+  const look = TOY_LOOK["ammo-dump"];
+  const [w, d] = PROPS.ammoDump.size;
+  const g = createBuilder();
+  g.box(-w / 4, 0, 0, w / 2 - 0.06, 0.6, d, 0, look.body);
+  g.box(w / 4, 0, 0, w / 2 - 0.06, 0.6, d, 0, look.body);
+  g.box(-0.1, 0.6, 0.05, w * 0.42, 0.45, d * 0.7, 0.12, look.lid);
+  g.box(-0.1, 1.05, 0.05, 0.3, 0.02, 0.3, 0.12, look.mark);
+  return { g };
+}
+
+function toppleBody(prop) {
+  const look = TOY_LOOK.topple;
+  const length = PROPS.topple.length[prop.form];
+  const half = look.width / 2;
+  const square = [[-half, -half], [half, -half], [half, half], [-half, half]];
+  const g = createBuilder();
+  g.prism(square, 0, length - 1, look.body);
+  for (const y of [length * 0.35, length * 0.7]) g.prism(square.map(([x, z]) => [x * 1.08, z * 1.08]), y, y + 0.22, look.band);
+  g.prism(square.map(([x, z]) => [x * 1.15, z * 1.15]), length - 1, length - 0.75, look.band);
+  g.prism(square.map(([x, z]) => [x * 0.55, z * 0.55]), length - 0.75, length, look.roof);
+  return { g };
+}
+
+function barrierBody(prop, world) {
+  const look = TOY_LOOK.barrier;
+  const points = prop.path.polyline;
+  const [ox, oy] = points[0];
+  const base = heightAt(world, ox, oy);
+  const g = createBuilder();
+  for (let i = 0; i + 1 < points.length; i += 1) {
+    const a = [points[i][0] - ox, points[i][1] - oy];
+    const b = [points[i + 1][0] - ox, points[i + 1][1] - oy];
+    const leaf = shapeRing({ capsule: [a[0], a[1], b[0], b[1], PROPS.barrier.radius] });
+    g.prism(leaf, 0, look.height - 0.3, look.body);
+    g.prism(leaf, look.height - 0.3, look.height, look.band);
+  }
+  return { g, pivot: [ox, oy], base };
+}
+
+function bridgeBody(prop, world) {
+  const look = TOY_LOOK.bridge;
+  const [sx, sy] = unit(prop.to[0] - prop.from[0], prop.to[1] - prop.from[1]);
+  const span = Math.hypot(prop.to[0] - prop.from[0], prop.to[1] - prop.from[1]);
+  const half = prop.width / 2;
+  const deck = Math.max(heightAt(world, prop.from[0], prop.from[1]), heightAt(world, prop.to[0], prop.to[1])) + 0.12;
+  const g = createBuilder();
+  g.box(span / 2, -look.thick, 0, span, look.thick, prop.width, 0, look.deck);
+  for (const side of [-1, 1]) g.box(span / 2, 0, side * (half - 0.15), span, look.railHeight, 0.3, 0, look.rail);
+  return { g, pivot: [prop.from[0], prop.from[1]], base: deck, yaw: yawOf(sx, sy) };
+}
+
+function emplacementBody() {
+  const look = TOY_LOOK.emplacement;
+  const r = PROPS.emplacement.radius;
+  const g = createBuilder();
+  g.prism(ring(0, 0, r, 14), 0, look.height, look.base);
+  g.box(0, look.height, 0, 1.2, 0.5, 1.1, 0, look.gun);
+  g.box(1.1, look.height + 0.12, 0, 1.6, 0.22, 0.22, 0, look.gun);
+  return { g };
+}
+
+function bodyOf(prop, world) {
+  if (prop.kind === "barrel") return barrelBody();
+  if (prop.kind === "ammo-dump") return dumpBody();
+  if (prop.kind === "topple") return toppleBody(prop);
+  if (prop.kind === "barrier") return barrierBody(prop, world);
+  if (prop.kind === "bridge") return bridgeBody(prop, world);
+  if (prop.kind === "emplacement") return emplacementBody();
+  throw new Error(`no toy view for ${prop.kind}`);
+}
+
+export function fixtureBuilder(arena, world) {
+  const look = TOY_LOOK.fixture;
+  const g = createBuilder();
+  for (const prop of arena.props) {
+    if (prop.kind === "barrier" && prop.at && prop.trigger === "switch") {
+      const [x, y] = prop.at;
+      const base = heightAt(world, x, y);
+      g.prism(ring(x, y, PROPS.barrier.switchRadius, 10), base, base + 1.1, look.post);
+      g.prism(ring(x, y, PROPS.barrier.switchRadius * 0.7, 10), base + 1.1, base + 1.35, look.lamp);
+    } else if (prop.kind === "barrier" && prop.at && prop.trigger === "plate") {
+      const [x, y] = prop.at;
+      const base = heightAt(world, x, y);
+      g.prism(ring(x, y, PROPS.barrier.plate, 16), base, base + 0.05, look.plate);
+    } else if (prop.kind === "emplacement" && prop.capture) {
+      const [fx, fy] = unit(prop.facing[0], prop.facing[1]);
+      const off = PROPS.emplacement.radius + PROPS.emplacement.padOffset;
+      const x = prop.at[0] - fx * off;
+      const y = prop.at[1] - fy * off;
+      const base = heightAt(world, x, y);
+      g.prism(ring(x, y, PROPS.emplacement.pad, 16), base, base + 0.04, look.pad);
+    }
+  }
+  return g;
+}
+
+function createToy(prop, world) {
+  const body = bodyOf(prop, world);
+  const mesh = new Mesh(toGeometry(body.g), toyMaterial("toy"));
+  mesh.name = `arena:toy:${prop.id}:${prop.kind}`;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  const [x, y] = body.pivot ?? prop.at;
+  const base = body.base ?? heightAt(world, x, y);
+  const rest = {
+    x,
+    y,
+    base,
+    yaw: body.yaw ?? (prop.kind === "ammo-dump" ? -(prop.angle ?? 0) * DEG : prop.kind === "emplacement" ? yawOf(...unit(prop.facing[0], prop.facing[1])) : 0),
+  };
+  mesh.position.set(rest.x, rest.base, rest.y);
+  mesh.rotation.set(0, rest.yaw, 0);
+  return { prop, mesh, rest, material: "toy", seen: null, done: false, rising: false, writes: 0 };
+}
+
+const qa = new Quaternion();
+const qb = new Quaternion();
+const dir = new Vector3();
+
+function setMaterial(toy, name) {
+  if (toy.material === name) return false;
+  toy.material = name;
+  toy.mesh.material = toyMaterial(name);
+  return true;
+}
+
+function place(toy, dx = 0, dy = 0, dz = 0) {
+  toy.mesh.position.set(toy.rest.x + dx, toy.rest.base + dy, toy.rest.y + dz);
+}
+
+function poseBarrel(toy, s, time) {
+  if (s.state === "spent") {
+    setMaterial(toy, "charred");
+    toy.mesh.scale.set(1.3, 0.16, 1.3);
+    toy.mesh.rotation.set(0, toy.rest.yaw, 0);
+    return;
+  }
+  if (s.state === "fused") {
+    setMaterial(toy, "hot");
+    const k = 1.05 + 0.05 * Math.sin(time * 70);
+    toy.mesh.scale.set(k, k, k);
+    return;
+  }
+  setMaterial(toy, "toy");
+  toy.mesh.scale.set(1, 1, 1);
+}
+
+function poseDump(toy, s) {
+  if (s.state === "spent") {
+    setMaterial(toy, "charred");
+    toy.mesh.scale.set(1.15, 0.22, 1.15);
+    toy.mesh.rotation.set(0, toy.rest.yaw, 0);
+    return;
+  }
+  if (s.state === "damaged") {
+    setMaterial(toy, "scorched");
+    toy.mesh.scale.set(1, 0.9, 1);
+    toy.mesh.rotation.set(0, toy.rest.yaw, 0.07);
+    return;
+  }
+  setMaterial(toy, "toy");
+  toy.mesh.scale.set(1, 1, 1);
+  toy.mesh.rotation.set(0, toy.rest.yaw, 0);
+}
+
+function poseTopple(toy, s, time) {
+  const prop = toy.prop;
+  if (s.state === "standing") {
+    toy.mesh.quaternion.set(0, 0, 0, 1);
+    place(toy);
+    return;
+  }
+  const [fx, fy] = unit(prop.falls[Math.max(0, s.dir)][0], prop.falls[Math.max(0, s.dir)][1]);
+  const angle = s.state === "creaking"
+    ? W.creakWobble * (0.5 + 0.5 * Math.sin(time * W.creakRate * 2 * Math.PI))
+    : (Math.PI / 2) * ease(s.t / W.fall);
+  dir.set(Math.sin(angle) * fx, Math.cos(angle), Math.sin(angle) * fy);
+  toy.mesh.quaternion.setFromUnitVectors(UP, dir);
+  place(toy, 0, (TOY_LOOK.topple.width / 2) * Math.sin(angle), 0);
+}
+
+function poseBarrier(toy, s) {
+  const sink = TOY_LOOK.barrier.height + 0.05;
+  let k = 0;
+  if (s.state === "open") k = toy.seen === null ? 1 : ease(s.t / W.gateTravel);
+  else if (s.state === "closing") k = 1;
+  else if (toy.seen === "closing" || toy.seen === "open" || toy.rising) {
+    toy.rising = s.t < W.gateTravel;
+    k = 1 - ease(s.t / W.gateTravel);
+  }
+  setMaterial(toy, s.state === "closing" ? "hot" : "toy");
+  place(toy, 0, -sink * k, 0);
+}
+
+function poseBridge(toy, s) {
+  const travel = PROPS.bridge.travel;
+  const top = W.drawbridgeAngle * DEG;
+  let pitch = 0;
+  let drop = 0;
+  if (s.state === "destroyed") {
+    setMaterial(toy, "charred");
+    pitch = -0.12 * ease(s.t / W.fall);
+    drop = -W.bridgeSag * ease(s.t / W.fall);
+  } else {
+    setMaterial(toy, "toy");
+    if (s.state === "raising") pitch = top * ease(s.t / travel);
+    else if (s.state === "raised") pitch = top;
+    else if (s.state === "lowering") pitch = top * (1 - ease(s.t / travel));
+  }
+  qa.setFromAxisAngle(UP, toy.rest.yaw);
+  qb.setFromAxisAngle(AXIS_Z, pitch);
+  toy.mesh.quaternion.multiplyQuaternions(qa, qb);
+  place(toy, 0, drop, 0);
+}
+
+function poseEmplacement(toy, s) {
+  if (s.state === "destroyed") {
+    setMaterial(toy, "charred");
+    toy.mesh.scale.set(1, 0.45, 1);
+    toy.mesh.rotation.set(0, yawOf(s.ax, s.ay), 0.15);
+    return;
+  }
+  setMaterial(toy, s.faction === "player" ? "ally" : "toy");
+  toy.mesh.scale.set(1, 1, 1);
+  toy.mesh.rotation.set(0, yawOf(s.ax, s.ay), 0);
+}
+
+const POSE = Object.freeze({
+  barrel: poseBarrel,
+  "ammo-dump": poseDump,
+  topple: poseTopple,
+  barrier: poseBarrier,
+  bridge: poseBridge,
+  emplacement: poseEmplacement,
+});
+
+const MOVING = Object.freeze({
+  barrel: (s) => s.state === "fused",
+  "ammo-dump": () => false,
+  topple: (s) => s.state === "creaking" || (s.state === "fallen" && s.t < W.fall),
+  barrier: (s, toy) => (s.state === "open" && s.t < W.gateTravel) || toy.rising === true,
+  bridge: (s) => s.state === "raising" || s.state === "lowering" || (s.state === "destroyed" && s.t < W.fall),
+  emplacement: (s) => s.state === "active",
+});
+
+export function createToyViews(arena) {
+  const world = createWorld(arena);
+  const toys = arena.view.props.map((index) => createToy(arena.props[index], world));
+  const fixtures = fixtureBuilder(arena, world);
+  let fixtureMesh = null;
+  if (fixtures.vertexCount > 0) {
+    fixtureMesh = new Mesh(toGeometry(fixtures), toyMaterial("toy"));
+    fixtureMesh.name = "arena:toy-fixtures";
+    fixtureMesh.castShadow = true;
+    fixtureMesh.receiveShadow = true;
+  }
+  const byProp = new Map(toys.map((toy) => [toy.prop.id, toy]));
+  let poses = 0;
+  return {
+    toys,
+    fixtures: fixtureMesh,
+    meshes: fixtureMesh ? [...toys.map((toy) => toy.mesh), fixtureMesh] : toys.map((toy) => toy.mesh),
+    sync(props, time = 0) {
+      let posed = 0;
+      for (const s of props) {
+        const toy = byProp.get(s.id);
+        if (!toy) continue;
+        const changed = toy.seen !== s.state;
+        const moving = MOVING[toy.prop.kind](s, toy);
+        if (!changed && !moving && toy.done) continue;
+        POSE[toy.prop.kind](toy, s, time);
+        toy.seen = s.state;
+        toy.done = !moving;
+        toy.writes += 1;
+        posed += 1;
+      }
+      poses += posed;
+      return posed;
+    },
+    reset() {
+      for (const toy of toys) {
+        toy.seen = null;
+        toy.done = false;
+        toy.rising = false;
+        setMaterial(toy, "toy");
+        toy.mesh.scale.set(1, 1, 1);
+        toy.mesh.quaternion.set(0, 0, 0, 1);
+        toy.mesh.rotation.set(0, toy.rest.yaw, 0);
+        place(toy);
+      }
+    },
+    snapshot() {
+      return {
+        toys: toys.length,
+        fixtures: fixtureMesh ? 1 : 0,
+        poses,
+        states: toys.map((toy) => ({ id: toy.prop.id, kind: toy.prop.kind, state: toy.seen, material: toy.material })),
+      };
+    },
+  };
+}

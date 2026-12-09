@@ -369,17 +369,51 @@ launches a controlled pass over the 26×26 stage bounds (or `?extent=godot` for
 served beside `index.html` and sharing its lighting, light pool, quality
 presets and mesh parking. It draws a compiled arena (`slice/arena/`): the
 static world merged into one mesh per material (`arena/world-mesh.mjs`),
-masonry runs, one stand-in mesh per toy and four-mesh stand-in tanks that
-follow a scripted pose stream through the fixed-step loop
-(`arena/loop.mjs`, `SIM.dt`, at most three steps a frame, drawn between
-the two latest states). The follow camera (`arena/camera.mjs`) and the
-texel-snapped shadow target (`arena/shadow-follow.mjs`) take their numbers
-from `ARENA_VIEW` in `slice/tuning.mjs`. The page takes no player input.
+the world view of #149 and four-mesh tanks that follow a scripted pose
+stream through the fixed-step loop (`arena/loop.mjs`, `SIM.dt`, at most
+three steps a frame, drawn between the two latest states). The follow
+camera (`arena/camera.mjs`) and the texel-snapped shadow target
+(`arena/shadow-follow.mjs`) take their numbers from `ARENA_VIEW` in
+`slice/tuning.mjs`. The page takes no player input.
+
+The world view (`arena/world-view.mjs`) draws the world state of
+`slice/world-props.mjs` and its events. Every change is a transform, a
+material swap or an instance matrix; no geometry is written after a mesh
+enters the scene.
+
+- Masonry (`arena/masonry.mjs`): three `InstancedMesh`es per arena (whole,
+  cracked, rubble). A chunk changes state by moving its matrix from one
+  mesh to another; a cleared chunk is parked in all three. Rubble is drawn
+  as low cover.
+- Toys (`arena/toys.mjs`): one mesh per toy, pivoted so that a barrel
+  flattens, a tower falls along its authored line, a gate sinks, a
+  drawbridge rises and an emplacement aims. Switch posts, pressure plates
+  and capture pads share one static fixture mesh.
+- Fire patches (`arena/fires.mjs`): pooled cards that leave the scene when
+  they burn out, each with a light pulse from the light pool.
+- Water: the merged water mesh moves on its vertical axis
+  (`setWaterLevel`).
+- Effects: `shell-fx`, `combat-fx`, `destruction-fx` and `battle-scars`
+  take heading vectors, arena materials, armour zones and chunk ids; the
+  view adds the breaching shell's heading to `chunk-collapsed` and the fall
+  line to a fallen topple's `prop-settled`.
+
+`arena/demolition.mjs` drives the real `slice/ballistics.mjs` and
+`slice/world-props.mjs` against the arena: hidden batteries shoot every
+chunk and toy from a cell with a line of fire, a share of shots hits the
+scripted tanks (kept alive) in front, side and rear, and the arena is
+rebuilt every 75 s.
 
 | Query | Effect |
 |---|---|
 | `scene=budget` | the budget arena of `arena/scenes.mjs`: 36 masonry runs (160 chunks), 24 toys, 8 lamps and seven tanks |
-| `masonry=instanced` | masonry as three `InstancedMesh`es (whole, cracked, rubble), four matrices rewritten a frame; default: up to three meshes per run |
+| `masonry=runs` | the #142 comparison: up to three static meshes per run and no world view; `masonry=instanced` (the default view) also rewrites four matrices a frame, as #142 measured |
+| `demolition` | runs the demolition script; `seed=N`, `period=S` (seconds between shots, default 0.3) |
+| `only=chunk\|prop` | the demolition shoots only masonry or only toys |
+| `prime=S` | runs the demolition `S` seconds before the first frame |
+| `freeze=1` | stops the demolition after `prime` |
+| `chunks=pattern` | without `demolition`: each run shows whole, cracked and rubble chunks in turn |
+| `water=M`, `tide=1` | water level offset in metres; a 20 s tide of ±0.25 m |
 | `pad=N` | adds small filler meshes until the scene holds `N` |
 | `focus=centre`, `focus=corner`, `focus=x,y` | pins the camera focus instead of following |
 | `dolly=1` | holds the 1.15 dolly |
@@ -387,7 +421,10 @@ from `ARENA_VIEW` in `slice/tuning.mjs`. The page takes no player input.
 | `quality=full\|lite` | as `index.html` |
 
 `window.__arena.snapshot()` returns the same numbers plus the engine's cull
-statistics and the commit and `commit-error` counts.
+statistics, the commit and `commit-error` counts, the meshes by group
+(`world`, `tanks`, `scars`, `effects`), the world view's counts of drawn
+events and chunk states, and the demolition's shots, cycles and chunk
+states.
 
 ## Device checks
 

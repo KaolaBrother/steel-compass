@@ -42,12 +42,14 @@ export function chunkBoxes(arena) {
 
 export function chunkMatrix(box, state, out = new Array(16)) {
   const look = MASONRY_LOOK[state];
-  const h = box.height * look.height;
+  const rubble = state === "rubble";
+  const h = rubble ? ARENA_VIEW.heights.low * ARENA_VIEW.world.rubble.height : box.height * look.height;
+  const w = rubble ? box.width * ARENA_VIEW.world.rubble.spread : box.width;
   const c = Math.cos(box.yaw);
   const s = Math.sin(box.yaw);
   out[0] = c * box.length; out[1] = 0; out[2] = -s * box.length; out[3] = 0;
   out[4] = 0; out[5] = h; out[6] = 0; out[7] = 0;
-  out[8] = s * box.width; out[9] = 0; out[10] = c * box.width; out[11] = 0;
+  out[8] = s * w; out[9] = 0; out[10] = c * w; out[11] = 0;
   out[12] = box.x; out[13] = box.base + h / 2; out[14] = box.y; out[15] = 1;
   return out;
 }
@@ -94,12 +96,36 @@ export function runMeshes(arena, states) {
   return meshes;
 }
 
+const UNIT_PIECES = Object.freeze({
+  cracked: Object.freeze([
+    [-0.5, -0.5, -0.5, 0.47, 1, 1, 0],
+    [-0.01, -0.5, -0.5, 0.51, 0.84, 1, 0],
+    [0.05, 0.34, -0.42, 0.3, 0.1, 0.62, 0.35],
+  ]),
+  rubble: Object.freeze([
+    [-0.5, -0.5, -0.5, 1, 0.38, 1, 0],
+    [-0.42, -0.12, -0.34, 0.36, 0.5, 0.42, 0.4],
+    [-0.02, -0.12, -0.18, 0.4, 0.62, 0.38, -0.3],
+    [0.22, -0.12, -0.42, 0.26, 0.36, 0.3, 0.9],
+    [-0.3, -0.12, 0.12, 0.3, 0.32, 0.3, -0.7],
+    [0.18, -0.12, 0.1, 0.28, 0.44, 0.34, 0.2],
+  ]),
+});
+
+function chunkGeometry(state) {
+  const pieces = UNIT_PIECES[state];
+  if (!pieces) return uv2BoxGeometry(1, 1, 1);
+  const g = createBuilder();
+  for (const [x, y, z, sx, sy, sz, yaw] of pieces) g.box(x + sx / 2, y, z + sz / 2, sx, sy, sz, yaw, [1, 1, 1]);
+  return toGeometry(g, { vertexColors: false });
+}
+
 export function createInstancedMasonry(arena, states) {
   const boxes = chunkBoxes(arena);
   const count = boxes.length;
   const scratch = new Array(16);
   const meshes = CHUNK_STATES.map((state) => {
-    const mesh = new InstancedMesh(uv2BoxGeometry(1, 1, 1), masonryMaterial(state, false), count);
+    const mesh = new InstancedMesh(chunkGeometry(state), masonryMaterial(state, false), count);
     mesh.name = `arena:masonry:${state}`;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -111,17 +137,48 @@ export function createInstancedMasonry(arena, states) {
       meshes[k].setMatrixAt(box.id, state === current[box.id] ? chunkMatrix(box, state, scratch) : parkedMatrix(scratch));
     });
   }
+  let moves = 0;
+  function set(id, state) {
+    const was = current[id];
+    if (was === state || !boxes[id]) return false;
+    const from = CHUNK_STATES.indexOf(was);
+    const to = CHUNK_STATES.indexOf(state);
+    if (from >= 0) meshes[from].setMatrixAt(id, parkedMatrix(scratch));
+    if (to >= 0) meshes[to].setMatrixAt(id, chunkMatrix(boxes[id], state, scratch));
+    current[id] = state;
+    moves += 1;
+    return true;
+  }
   return {
     meshes,
     boxes,
     count,
+    set,
+    sync(chunks) {
+      let changed = 0;
+      for (const chunk of chunks) if (set(chunk.id, chunk.state)) changed += 1;
+      return changed;
+    },
+    stateOf(id) {
+      return current[id];
+    },
+    shown() {
+      const out = { whole: 0, cracked: 0, rubble: 0, cleared: 0 };
+      for (const state of current) out[state] = (out[state] ?? 0) + 1;
+      return out;
+    },
+    get moves() {
+      return moves;
+    },
     nudge(ids, t) {
       for (const id of ids) {
         const box = boxes[id];
         const state = current[id];
+        const k = CHUNK_STATES.indexOf(state);
+        if (k < 0) continue;
         const m = chunkMatrix(box, state, scratch);
         m[13] += 0.06 * Math.sin(t * 9 + id);
-        meshes[CHUNK_STATES.indexOf(state)].setMatrixAt(id, m);
+        meshes[k].setMatrixAt(id, m);
       }
       return ids.length;
     },
