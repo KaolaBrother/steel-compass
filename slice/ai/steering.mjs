@@ -36,7 +36,7 @@ export function createNavigator() {
 }
 
 export function createStall() {
-  return { ax: 0, ay: 0, at: null, level: 0, reverseUntil: -Infinity, count: 0 };
+  return { ax: 0, ay: 0, at: null, level: 0, rungAt: -Infinity, reverseUntil: -Infinity, reversing: false, count: 0 };
 }
 
 export function findPathAvoiding(planner, from, to, avoid, { breach = false } = {}) {
@@ -199,17 +199,35 @@ export function steer(world, tank, tanks, dir, out) {
   return brake(tank, tanks, out.x, out.y);
 }
 
-export function brake(tank, tanks, ux, uy) {
-  let throttle = 1;
+export function blockedAhead(tank, tanks) {
   for (const other of tanks) {
     if (other === tank || !(other.sp > 0)) continue;
     const dx = other.x - tank.x;
     const dy = other.y - tank.y;
     const d = Math.sqrt(dx * dx + dy * dy);
     if (d < EPS || d >= 2 * TANK.radius + STEERING.brakeGap) continue;
-    const c = (dx * ux + dy * uy) / d;
-    if (c < BRAKE_COS && !(c > 0 && d < 2 * TANK.radius + STEERING.contactGap)) continue;
-    const room = (d - 2 * TANK.radius) / STEERING.brakeGap;
+    if ((dx * tank.fx + dy * tank.fy) / d >= BRAKE_COS) return true;
+  }
+  return false;
+}
+
+export function brake(tank, tanks, ux, uy) {
+  let throttle = 1;
+  const speed = Math.sqrt(tank.vx * tank.vx + tank.vy * tank.vy);
+  const vx = speed > EPS ? tank.vx / speed : 0;
+  const vy = speed > EPS ? tank.vy / speed : 0;
+  for (const other of tanks) {
+    if (other === tank || !(other.sp > 0)) continue;
+    const dx = other.x - tank.x;
+    const dy = other.y - tank.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d < EPS || d >= 2 * TANK.radius + STEERING.brakeGap) continue;
+    const cu = (dx * ux + dy * uy) / d;
+    const cv = (dx * vx + dy * vy) / d;
+    const c = cu > cv ? cu : cv;
+    let room = 1;
+    if (c >= BRAKE_COS) room = (d - 2 * TANK.radius) / STEERING.brakeGap;
+    else if (c > 0) room = 1 - (c / BRAKE_COS) * (1 - (d - 2 * TANK.radius) / STEERING.brakeGap);
     if (room < throttle) throttle = room < 0 ? 0 : room;
   }
   if (throttle >= STEERING.brakeFloor) return throttle;
@@ -230,24 +248,33 @@ export function trackStall(stall, tank, wants, time, events) {
     return 0;
   }
   if (time < stall.reverseUntil - EPS) return 2;
+  if (stall.reversing) {
+    stall.reversing = false;
+    stall.ax = tank.x;
+    stall.ay = tank.y;
+    stall.at = time;
+    return 0;
+  }
   const dx = tank.x - stall.ax;
   const dy = tank.y - stall.ay;
   if (dx * dx + dy * dy >= STALL.progress * STALL.progress) {
     stall.ax = tank.x;
     stall.ay = tank.y;
     stall.at = time;
-    stall.level = 0;
+    if (time - stall.rungAt >= STALL.window - EPS) stall.level = 0;
     return 0;
   }
-  if (time - stall.at < STALL.window - EPS) return 0;
+  if (time - stall.at < (stall.level === 1 ? STALL.escalate : STALL.window) - EPS) return 0;
   stall.level += 1;
   stall.count += 1;
+  stall.rungAt = time;
   stall.ax = tank.x;
   stall.ay = tank.y;
   stall.at = time;
   events?.push({ type: "enemy-stalled", id: tank.id, x: tank.x, y: tank.y, level: stall.level });
   if (stall.level >= 2) {
     stall.reverseUntil = time + STALL.reverse;
+    stall.reversing = true;
     return 2;
   }
   return 1;
@@ -267,6 +294,11 @@ export function navigate(planner, world, navigator, tank, tanks, goal, time, ste
     navigator.avoid = avoidCellsNear(planner, tank, tanks);
     navigator.avoidUntil = time + STALL.avoidTime;
     navigator.path = null;
+    if (blockedAhead(tank, tanks)) {
+      navigator.stall.reverseUntil = time + STALL.reverse;
+      navigator.stall.reversing = true;
+      return reverseMove(navigator.stall, tank);
+    }
   }
   if (goal === null || goal === undefined) {
     navigator.wants = false;

@@ -141,9 +141,8 @@ export const STEERING = Object.freeze({
   brakeCone: 40,
   brakeGap: 0.8,
   brakeFloor: 0.1,
-  contactGap: 0.15,
   yieldReach: 0.8,
-  yieldCos: 0.3,
+  yieldCos: 0,
   yieldStep: 2.6,
   yieldAhead: 0.5,
   yieldTime: 2,
@@ -151,6 +150,7 @@ export const STEERING = Object.freeze({
 
 export const STALL = Object.freeze({
   window: 1.5,
+  escalate: 0.75,
   progress: 0.5,
   reverse: 0.6,
   reverseTurn: 45,

@@ -532,7 +532,7 @@ function makeWay(squad, brain, tank, ctx, time) {
     brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };
     return;
   }
-  const holding = brain.goal === null;
+  const holding = brain.goal === null || !brain.navigator.wants;
   if (!holding && brain.navigator.stall.level < 1) return;
   const reach = 2 * TANK.radius + STEERING.brakeGap + STEERING.yieldReach;
   for (const other of ctx.brains) {
@@ -547,6 +547,19 @@ function makeWay(squad, brain, tank, ctx, time) {
     if (!holding && -(dx * tank.fx + dy * tank.fy) / d < STEERING.yieldCos) continue;
     if (yieldTo(squad, brain, tank, ot, time)) return;
   }
+  if (holding) return;
+  let blocker = null;
+  let nearest = reach;
+  for (const t of ctx.tanks) {
+    if (t === tank || !(t.sp > 0)) continue;
+    const dx = t.x - tank.x;
+    const dy = t.y - tank.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d >= nearest || d < EPS || (dx * tank.fx + dy * tank.fy) / d <= 0) continue;
+    blocker = t;
+    nearest = d;
+  }
+  if (blocker) yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time);
 }
 
 const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper });
