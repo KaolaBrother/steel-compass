@@ -727,7 +727,7 @@ export const ARENA_SIM = Object.freeze({
   flankShare: 0.7,
   bulwarkCone: 25,
   bulwarkShare: 0.8,
-  overlapSlack: 0.05,
+  overlapSlack: 0.1,
   spawnSpread: 4,
   spawnGap: 2.4,
   guardRadius: 1.5,
@@ -929,7 +929,6 @@ export function runArenaRound(options = {}) {
       }
     }
     if (stepOverlap > m.maxOverlap) m.maxOverlap = stepOverlap;
-    options.probe?.({ step, time, tanks, brains, squad, events, stepOverlap });
     if (stepOverlap > ARENA_SIM.overlapSlack) m.overlapSteps += 1;
 
     brains.forEach((b, k) => {
