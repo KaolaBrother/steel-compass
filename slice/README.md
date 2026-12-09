@@ -718,8 +718,8 @@ its `hull` (drive rates in `HULLS`) and its `roles`. The `sapper` is the eighth 
     2. `STALL.escalate` s later, it reverses and turns for `STALL.reverse` s.
   - Each rung emits `enemy-stalled { id, x, y, level }`, which only the harness reads.
 - **Roles** (`ai/roles.mjs`)
-  - The seven roles are `assault`, `hunter`, `flanker`, `sniper`, `artillery`, `bulwark`
-    and `sapper`. `thinkSquad` turns each role into `{ move, fire, special }`, and
+  - The eight roles are `assault`, `hunter`, `flanker`, `sniper`, `artillery`, `bulwark`,
+    `sapper` and `runner` (a hunt target making for its gate). `thinkSquad` turns each role into `{ move, fire, special }`, and
     `fireSquad` runs the guns.
   - Attack tokens: at most `TOKENS.cap` enemies shoot at the player at once, or
     `TOKENS.lateCap` from stage `TOKENS.lateLevel`. A token is held for `TOKENS.hold` s,
@@ -795,6 +795,96 @@ sets three charges; beacon ward arms one absorption through `absorbBeaconHit`;
 support charges share one capped pool. `firePickupShell` consumes a heavy
 charge and fires through `ballistics.fireShell` with `pierceFront`, so a front
 hit uses the target's side multiplier for that shell.
+
+## Free-angle stage: objectives, director and orchestrator
+
+`arena-slice.mjs` runs one arena stage (blueprint §2.9, §2.10). It stands beside
+`game-slice.mjs`, which v9 keeps shipping until the cutover. A stage is plain data:
+`{ id, name, arena, level, par, phases }`. A phase is `{ objective, cap?, beats }`, and a
+beat is `{ id, gates, trigger, units }`. The trigger is one of `{ at: s }` (time since the
+phase began), `{ left: n }` (live units plus the queue at or below `n`) or
+`{ progress: share }` (the objective's progress). A unit entry is
+`{ unit, role?, carrier?, mark? }`. `arenas/proving-stage.mjs` is the scripted test stage:
+Defend, then Hunt, 15 units.
+
+- `createArenaSlice(stage, { seed, lives, score })` returns `{ stage, ctx, state, events }`.
+  `state` is plain data. `ctx` is rebuilt from the stage alone.
+- `stepArenaSlice(sim, action)` quantises the action (`normalizeAction`), then runs one
+  fixed step in the order of §2.10. It returns the step's events.
+- While a supply offer is open, only the pick runs, and no time passes.
+- `arenaView(sim)` is the state the view reads.
+
+**Objectives** (`objectives.mjs`)
+
+- **Defend.** `createBeacon` makes the beacon a static target with `OBJECTIVES.beacon.sp`
+  SP and the `structure` armour class. Enemy shells, mortar splash and rail beams reach it
+  through the normal damage path. Props do not.
+- Each step, `warnBeacon` looks `OBJECTIVES.warning.lead` s ahead along every enemy shell
+  and checks every aimed wind-up. It emits v9's `eagle-threatened` once per new threat, and
+  the event names those `shells` and `enemies`. `hitWarned` checks that a hit was named
+  first.
+- The phase is won when the director has spent its beats and the field is empty. It is
+  lost when the beacon's SP reach 0.
+- A `beacon-ward` pickup absorbs the next hit on the beacon (`eagle-ward-absorbed`).
+- **Hunt.** The beat entry with `mark: true` is the target. Destroying it wins the phase.
+  With `escape: { gate, after }`, the target switches to the `runner` role `after` s after
+  it spawns (`target-escaping`). Reaching its gate loses the phase.
+- Assault units shoot the beacon when they have a line of fire to it. Within
+  `ROLES.assault.breach` m they shoot the masonry chunk that blocks it.
+
+**Director** (`ai/director.mjs`)
+
+- The director replaces the wave timer and keeps the pacing of #136.
+- A phase's cap is its `cap`, else `DIRECTOR.caps` by phase index (3, 5, 6).
+- One unit spawns every `DIRECTOR.interval` s while the field is below the cap.
+- An empty field spawns at once. If no unit is queued, the next beat fires at once.
+- A blocked gate emits `enemy-spawn-blocked` and retries on the next step.
+- `validateStage` checks the roster (`DIRECTOR.roster`, 15–22), the gates, the roles, the
+  hunt mark and the supply marker.
+
+**Lives and phases**
+
+- Lives, the respawn delay, the spawn shield and the game-over rule are v9's
+  (`STAGE`, `STAKES`).
+- Between phases, `landSupply` drops a supply crate. The next phase begins at the pick, or
+  after `DIRECTOR.intermission` s while no offer is open.
+- The last phase won ends with v9's `level-complete` and its stars. A lost objective or
+  the last life ends with `game-over`, whose `cause` is `beacon`, `escaped` or `lives`.
+- The support button spends a support charge on a missile strike (`SUPPORT`).
+
+### Version-2 snapshot and replay
+
+`arena-snapshot.mjs` writes a version-2 snapshot for an arena stage. `campaign-snapshot.mjs`
+keeps writing version 1 for v9.
+
+- `captureArenaSnapshot(sim)` stores:
+  - `{ version: 2, kind: "arena", stage, arena: { name, revision }, revision, score, lives, seed }`;
+  - the state graph: heading vectors, chunk ids, Maps, Sets, shared references and
+    non-finite numbers;
+  - the planner's revision and the recipe of each flow field.
+- The compiled arena, the nav grid, the spatial hash and every flow field that matches the
+  current nav are rebuilt on hydrate. Only a field older than the nav is stored.
+- `hydrateArenaSnapshot` rebuilds `ctx` and replays the world props onto it.
+- A stage whose revision changed restarts at its start with the saved score and lives
+  (`stageStart: true`).
+- `readSnapshot` reads both versions. `hydrateCampaignSnapshot` still refuses version 2.
+- `arenaHash(sim)` hashes the same encoding.
+- `replay.mjs` adds `recordArenaRun`, `replayArena` and `packActions` on the quantised
+  action stream: `{ kind: "arena-replay", stage, revision, seed, steps, actions, hash }`.
+
+### Bot table
+
+`sim-harness.mjs` adds `createStageBot`, `runArenaStage`, `runArenaSeedSet` and
+`runArenaStageSweep`:
+
+```sh
+node slice/arena-table.mjs [--seeds 50] [--seconds 300] [--bots idle,defender,hunter]
+node slice/arena-table.mjs --sweep [--seeds 200] [--seconds 60]
+```
+
+The first command prints the 50-seed table with a digest of every run's state hash. The
+second command runs the B3 sweep criteria while the director spawns and enemies die. The
+player is invincible in that sweep.
 
 ## Fixtures
 

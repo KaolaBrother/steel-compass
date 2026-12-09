@@ -1,12 +1,12 @@
 import { navCellCentre, navCellIndex } from "../arena/compile.mjs";
 import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
 import { tierAt } from "../kinematics.mjs";
-import { fieldNext, lineCost, lineOfSight } from "../nav.mjs";
-import { ARMOUR, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS } from "../tuning.mjs";
+import { fieldNext, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
+import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS } from "../tuning.mjs";
 import { createPerception, perceive, sightReady } from "./perception.mjs";
 import { createNavigator, faceMove, navigate } from "./steering.mjs";
 
-export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper"]);
+export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner"]);
 
 const DEG = Math.PI / 180;
 const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
@@ -40,8 +40,9 @@ export function tokenCap(level) {
   return level >= TOKENS.lateLevel ? TOKENS.lateCap : TOKENS.cap;
 }
 
-export function createSquad(arena, planner, { level = 1, objective = null, intel = null } = {}) {
+export function createSquad(arena, planner, { level = 1, objective = null, intel = null, target = null } = {}) {
   return {
+    target,
     arena,
     planner,
     world: planner.world,
@@ -208,9 +209,29 @@ function breachChunk(squad, tank) {
   return null;
 }
 
+function beaconAim(squad, tank) {
+  const b = squad.target;
+  if (!b || !(b.sp > 0)) return null;
+  const d = dist(tank.x, tank.y, b.x, b.y);
+  if (d > FIRE.range) return null;
+  if (lineOfFire(squad.planner, tank.x, tank.y, tank.tier, b.x, b.y, b.tier)) return { target: b, point: null };
+  if (d > ROLES.assault.breach) return null;
+  const chunk = chunkBetween(squad, tank, b);
+  return chunk ? { target: null, point: chunk.point } : null;
+}
+
 function assault(squad, brain, tank, player, time) {
   engage(squad, brain, tank, player, time);
   brain.goal = { at: squad.objective, key: "objective", radius: ROLES.assault.arrive, breach: true };
+  const aim = brain.order.fire ? null : beaconAim(squad, tank);
+  if (aim) {
+    const order = brain.order;
+    order.target = aim.target;
+    order.point = aim.point;
+    order.fire = true;
+    order.ready = true;
+    return;
+  }
   const wall = breachChunk(squad, tank);
   if (!wall) return;
   brain.goal = null;
@@ -463,12 +484,20 @@ export function sapperTarget(squad, tank, player) {
   }
   if (best) return best;
   if (dist(tank.x, tank.y, player.x, player.y) > ROLES.sapper.range) return null;
-  const cost = lineCost(planner.sight, arena.cover, tank.x, tank.y, tank.tier, player.x, player.y, player.tier, false, true, planner.isActive);
+  return chunkBetween(squad, tank, player, bestD);
+}
+
+function chunkBetween(squad, tank, target, within = Infinity) {
+  const planner = squad.planner;
+  const arena = squad.arena;
+  const cost = lineCost(planner.sight, arena.cover, tank.x, tank.y, tank.tier, target.x, target.y, target.tier, false, true, planner.isActive);
   if (!(cost > 0 && cost < Infinity)) return null;
+  let best = null;
+  let bestD = within;
   for (const chunk of arena.chunks) {
     if (!planner.isActive(chunk.solid)) continue;
     const shape = arena.solids[chunk.solid].shape.capsule;
-    if (!segmentNearCapsule(tank.x, tank.y, player.x, player.y, shape)) continue;
+    if (!segmentNearCapsule(tank.x, tank.y, target.x, target.y, shape)) continue;
     const cx = (chunk.a[0] + chunk.b[0]) / 2;
     const cy = (chunk.a[1] + chunk.b[1]) / 2;
     const d = dist(tank.x, tank.y, cx, cy);
@@ -562,7 +591,12 @@ function makeWay(squad, brain, tank, ctx, time) {
   if (blocker) yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time);
 }
 
-const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper });
+function runner(squad, brain, tank, player, time) {
+  engage(squad, brain, tank, player, time);
+  brain.goal = brain.exit ? { at: brain.exit, radius: ROLES.runner.reach } : null;
+}
+
+const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner });
 
 export function thinkSquad(squad, brains, tanks, player, time, step, events) {
   const actions = new Map();
