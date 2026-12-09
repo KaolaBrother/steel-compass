@@ -189,6 +189,7 @@ needs it today, so it is not built.
 |---|---|
 | `move: { x, y }` | −127…127 per axis, screen-relative; zero when idle |
 | `aim: { x, y }` or `null` | a manual aim direction; `null` hands the turret to smart aim |
+| `assist` | boolean; `true` lets a manual aim snap to an intercept (§2.7). Touch sets it, mouse and gamepad do not |
 | `aimPoint: { x, y }` or `null` | the world point under a mouse pointer, for arcing guns |
 | `fire`, `ability`, `support` | booleans |
 | `pick: 0, 1, 2` or `null` | the field-upgrade choice while a supply drop is open |
@@ -273,7 +274,8 @@ damage × the multiplier of the target's armour class:
 Health is counted in structure points (SP); the HUD draws two SP as one pip. With a base cannon
 damage of 4: a basic tank (4 SP) falls to one side or rear hit or two frontal hits; a Heavy
 (12 SP) cannot be hurt from the front at all, takes four side hits or two rear hits. The player
-(Vanguard, 8 SP) loses 1 SP to a frontal hit from a basic gun, 2 from the side, 3 from behind.
+(Vanguard, 8 SP) loses 1 SP to a frontal hit from a basic gun (base damage 2), 2 from the
+side, 4 from behind.
 
 - **Ricochet.** A multiplier of 0 means the shell bounces off the plate and flies on, live, and
   the HUD says 「跳弹」. Steel and rock bounce a shell that arrives more than 60° off the surface
@@ -396,6 +398,11 @@ orchestrator plus subsystems, each owned by one issue:
 `slice/stakes.mjs`, `slice/campaign.mjs`, `slice/screens.mjs`, `slice/campaign-map.mjs` and
 `slice/replay.mjs` keep their roles and are extended; `slice/campaign-snapshot.mjs` gains
 version 2 (§6); `slice/sim-harness.mjs` gets free-angle bots.
+
+Until the cutover (F5) v9 keeps running on the existing `slice/game-slice.mjs` and keeps
+writing version-1 snapshots. The thin orchestrator is therefore built beside it, as
+`slice/arena-slice.mjs`, and F5 moves it into place. The aim rules of §2.7 live in
+`slice/fire-control.mjs`, used by the player's turret and by every enemy turret.
 
 ## 3. Arenas and the interactive battlefield
 
@@ -797,7 +804,7 @@ flowchart LR
   end
   subgraph W1[Wave 1 · combat core]
     B1[B1 shells + armour] --> B2[B2 toys] ; B1 --> B3[B3 enemy AI]
-    B1 --> B4[B4 specials] ; B1 --> B8[B8 upgrades]
+    B1 --> B4[B4 specials] ; B1 --> B8[B8 upgrades] ; B2 --> B8
     B5[B5 tank view] ; B6[B6 world view] ; B7[B7 HUD]
   end
   subgraph W2[Wave 2 · vertical slice]
@@ -812,7 +819,7 @@ flowchart LR
   subgraph W5[Wave 5 · finish]
     F3[F3 balance] --> F4[F4 verification] --> F5[F5 cutover] --> F6{{F6 Owner sign-off}}
   end
-  A1 --> B1 ; A4 --> B3 ; A3 --> B5 ; A3 --> B6 ; A5 --> B7 ; B2 --> B6
+  A1 --> B1 ; A4 --> B2 ; A4 --> B3 ; A3 --> B5 ; A3 --> B6 ; A5 --> B7 ; B2 --> B6
   B3 --> C0 ; B4 --> C0 ; B8 --> C0 ; B5 --> C1 ; B6 --> C1 ; B7 --> C1
   C2 --> W3 ; C2 --> W4 ; DS --> F3 ; E1 --> F3
 ```
@@ -828,13 +835,17 @@ until F5.
 **A1 · Free-angle kinematics kernel** — Elite · depends on: none
 - In: `slice/geom.mjs`, `slice/kinematics.mjs`, `slice/tuning.mjs` and tests: the drive model
   (§2.3), circle sliding against circles, capsules and convex polygons (§2.4), tank-against-tank
-  separation, the fixed step.
-- Out: arena data, shells, AI.
+  separation, tiers, ramps and surface grip read from the compiled-arena shape of the appendix,
+  the fixed step.
+- Out: authoring and compiling arenas, shells, AI.
 - Done when a test file proves: (1) 10,000 seeded steps against mixed shapes leave no
   penetration above 1e-6 m; (2) a tank driven at 30° into a straight wall keeps at least 90 % of
   its tangential speed; (3) a 180° turn and a run from rest to top speed take the table's time
   within one step; (4) the same seed and action stream give the same state hash twice;
-  (5) six tanks in a 6 m pen end 500 steps with every pair separated.
+  (5) six tanks in a 6 m pen end 500 steps with every pair separated; (6) a stick held 180° off
+  the heading reverses without turning for the grace time and then turns; (7) on a hand-built
+  two-tier world a tank changes tier only on the ramp and is stopped by the cliff from both
+  sides.
 
 **A2 · Arena spec, compiler and rules** — Elite · depends on: none
 - In: `slice/arena/spec.mjs`, `slice/arena/compile.mjs`, `slice/arena/rules.mjs` and
@@ -856,13 +867,16 @@ until F5.
 - Done when, on the two proxy profiles of #126 with the budget scene of §5.2: p95 frame time is
   at most 16.7 ms (phone) and 33 ms (tablet) over three interleaved passes; the report gives
   draws per pass with the camera at the arena centre and at a corner — which answers whether the
-  pinned engine culls what is off screen — and says whether sector parking is needed; no
-  `commit-error`; captures at 1280×720 and 440×956.
+  pinned engine culls what is off screen — and says whether sector parking is needed; the
+  report says whether `InstancedMesh` holds in Chromium and in WKWebView (160 instances, four
+  matrices rewritten per frame) and so which masonry technique B6 uses; no `commit-error`;
+  captures at 1280×720 and 440×956.
 
 **A4 · Navigation grid, flow fields and paths** — Elite · depends on: A2
 - In: `slice/nav.mjs`: heap-based flow fields with breach cost and tiers; A\* with
   string-pulling; the line-of-sight query (solids, cliffs, concealment, the tier rule);
-  invalidation by world revision.
+  invalidation by world revision, with the refresh of the nav cells a changed chunk, prop or
+  bridge touches (through the rasteriser A2 exports).
 - Done when: no field direction points into a blocked cell; no route crosses a cell whose
   clearance is below the tank radius; removing a masonry chunk changes the route after one
   rebuild; a 3,000-cell field builds in under 2 ms in Node (median of 100); line of sight is
@@ -886,7 +900,7 @@ until F5.
   higher origin; a cliff stops a shell from below; a full-height wall stops splash; 10,000
   seeded shells at 30 m/s never tunnel a 0.5 m wall; two opposing shells cancel.
 
-**B2 · Destructible walls and battlefield toys** — Elite · depends on: A2, B1
+**B2 · Destructible walls and battlefield toys** — Elite · depends on: A2, A4, B1
 - In: `slice/world-props.mjs`: chunk states and rubble, barrel, ammo dump with cook-off, fire
   patches, topple, gate and switch, bridge, emplacement; the world-revision bump.
 - Done when: each toy's state machine is tested; five chained barrels finish in 0.48 s within a
@@ -894,13 +908,16 @@ until F5.
   its `becomes` shape; a destroyed bridge removes the route; cook-off repeats under one seed.
 
 **B3 · Enemy AI: perception, steering, roles, tokens** — Elite · depends on: A1, A4, B1
-- In: `slice/ai/steering.mjs`, `slice/ai/roles.mjs`, the stall ladder (§2.8); free-angle idle,
-  defender and hunter bots in `slice/sim-harness.mjs`.
+- In: `slice/ai/steering.mjs`, `slice/ai/roles.mjs`, the stall ladder (§2.8);
+  `slice/fire-control.mjs`, the aim rules of §2.7 for the player and for enemy turrets;
+  free-angle idle, defender and hunter bots in `slice/sim-harness.mjs`.
 - Done when, over 200 seeds on the proving ground with six enemies: no enemy is stalled for
   more than 4 s, leaves the outline or overlaps another tank; the token caps hold on every step;
   against the idle bot a Flanker reaches the player's rear arc within 20 s in at least 70 % of
   seeds; a Bulwark keeps its front within 25° of its threat for at least 80 % of its engaged
-  time.
+  time. And tests prove: a smart-aim shot hits a target crossing at constant speed at 6, 12
+  and 18 m; the lock does not change between two targets whose scores differ by less than
+  15 %; held fire waits until the barrel is within 4° of the solution.
 
 **B4 · Specials, missiles, air support and pickups in the new space** — Implementer · depends on: B1
 - In: the mortar at any point with a minimum range; the rail beam at any angle with its
@@ -934,7 +951,7 @@ until F5.
 - Done when: contract tests pass; the HUD never enters the camera's protected rectangle; captures
   at 440×956 with safe-area insets are legible.
 
-**B8 · Field upgrades and momentum** — Implementer · depends on: B1
+**B8 · Field upgrades and momentum** — Implementer · depends on: B1, B2
 - In: `slice/upgrades.mjs` with the twelve cards, the supply drop and pick state, style kills
   and Overdrive in `slice/stakes.mjs`, the pick screen.
 - Done when: every card's effect is tested; the offer repeats under one seed; a replay that
@@ -943,9 +960,10 @@ until F5.
 ### Wave 2 — the vertical slice
 
 **C0 · Objectives, director and the new orchestrator** — Elite · depends on: B1, B2, B3, B4, B8
-- In: `slice/objectives.mjs` (Defend and Hunt), `slice/ai/director.mjs`, the rewritten step of
-  `slice/game-slice.mjs` for arena stages, lives and respawn, snapshot version 2 for an arena
-  stage, `slice/replay.mjs` on the quantised action stream, `runSeedSet` for arenas.
+- In: `slice/objectives.mjs` (Defend and Hunt), `slice/ai/director.mjs`, the thin orchestrator
+  `slice/arena-slice.mjs` with the step order of §2.10, lives and respawn, snapshot version 2
+  for an arena stage beside the unchanged version-1 writer, `slice/replay.mjs` on the quantised
+  action stream, `runSeedSet` for arenas.
 - Done when: a scripted two-phase stage runs headless to both outcomes; save → hydrate →
   continue equals the uninterrupted run at 20 random cut points; a replay ends on the recorded
   hash; the 50-seed bot table prints.
@@ -953,16 +971,17 @@ until F5.
 **C1 · Stage 1 end to end: Market Plaza** — Elite · depends on: A5, B5, B6, B7, C0
 - In: `slice/arenas/stage-01.mjs` and its encounter; the courtyard look; intro → play → supply
   pick → results in `web/arena.html`; teaching beats for driving, aiming, the back-step and
-  armour facing.
+  armour facing; track 1 and the existing cues for every event that keeps its v9 name.
 - Done when: the arena passes every rule; over 50 seeds the idle bot loses and the defender bot
-  clears at least 80 %; the real-input play-pass driver of #114 clears the stage by touch and by
-  keyboard and mouse; p95 holds the budget through the heaviest beat; no `commit-error`; a
-  capture set.
+  clears at least 80 %; the 200-seed stall sweep of §2.8 passes; the real-input play-pass driver
+  of #114 clears the stage by touch and by keyboard and mouse; p95 holds the budget through the
+  heaviest beat; no `commit-error`; a capture set.
 
 **C2 · Vertical-slice gate** — Expert · depends on: C1 · accepted by: the Owner
 - In: verification on both proxies and in the WKWebView harness; a table of the drive and aim
   values tried and kept; what the slice proved and what it changes in this blueprint; the Owner
-  plays stage 1 and answers go, adjust or stop; on go, waves 3–5 are filed.
+  plays stage 1, answers go, adjust or stop, and chooses the game's name (Owner decision 7); on
+  go, waves 3–5 are filed.
 - Done when: the Owner's answer is recorded on the issue.
 
 ### Wave 3 — content (after the gate)
