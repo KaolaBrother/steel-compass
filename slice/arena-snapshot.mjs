@@ -1,0 +1,240 @@
+import { buildField } from "./nav.mjs";
+import { createArenaContext, createArenaSlice, stageRevision } from "./arena-slice.mjs";
+import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
+import { SnapshotError, hydrateCampaignSnapshot } from "./campaign-snapshot.mjs";
+import { STAKES } from "./stakes.mjs";
+import { syncWorldProps } from "./world-props.mjs";
+
+export const ARENA_SNAPSHOT_VERSION = 2;
+export const ARENA_STAGES = Object.freeze([PROVING_STAGE]);
+
+const TYPED = Object.freeze({ Float64Array, Float32Array, Int32Array, Int16Array, Int8Array, Uint8Array, Uint16Array, Uint32Array });
+const EXTERNALS = Object.freeze(["arena", "planner", "world", "random"]);
+
+function fail(code, message) {
+  throw new SnapshotError(code, message);
+}
+
+function externalsOf(ctx) {
+  return new Map([[ctx.arena, "arena"], [ctx.planner, "planner"], [ctx.world, "world"], [ctx.random, "random"]]);
+}
+
+function plain(value) {
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+export function encodeGraph(root, externals) {
+  const seen = new Map();
+  const visit = (v) => {
+    if (v === null || typeof v !== "object" || externals.has(v)) return;
+    const n = seen.get(v) ?? 0;
+    seen.set(v, n + 1);
+    if (n > 0 || ArrayBuffer.isView(v)) return;
+    if (v instanceof Map) {
+      for (const [k, x] of v) {
+        visit(k);
+        visit(x);
+      }
+    } else if (v instanceof Set) {
+      for (const x of v) visit(x);
+    } else if (Array.isArray(v)) {
+      for (const x of v) visit(x);
+    } else {
+      for (const k of Object.keys(v)) visit(v[k]);
+    }
+  };
+  visit(root);
+  const ids = new Map();
+  const table = [];
+  for (const [obj, n] of seen) {
+    if (n > 1) {
+      ids.set(obj, table.length);
+      table.push(null);
+    }
+  }
+  const value = (v) => {
+    if (typeof v === "number") {
+      if (Object.is(v, -0)) return { $n: "-0" };
+      return Number.isFinite(v) ? v : { $n: String(v) };
+    }
+    if (v === undefined) return { $u: 1 };
+    if (typeof v === "function") {
+      const token = externals.get(v);
+      if (token === undefined) throw new Error("state holds an unknown function");
+      return { $x: token };
+    }
+    if (v === null || typeof v !== "object") return v;
+    if (externals.has(v)) return { $x: externals.get(v) };
+    if (ids.has(v)) return { $r: ids.get(v) };
+    return body(v);
+  };
+  const body = (v) => {
+    if (ArrayBuffer.isView(v)) return { $t: v.constructor.name, v: Array.from(v, value) };
+    if (v instanceof Map) return { $m: [...v].map(([k, x]) => [value(k), value(x)]) };
+    if (v instanceof Set) return { $s: [...v].map(value) };
+    if (Array.isArray(v)) return v.map(value);
+    if (!plain(v)) throw new Error("state holds a class instance");
+    const out = {};
+    for (const k of Object.keys(v)) {
+      if (k.startsWith("$")) throw new Error(`state key ${k} is reserved`);
+      out[k] = value(v[k]);
+    }
+    return out;
+  };
+  for (const [obj, id] of ids) table[id] = body(obj);
+  return { table, root: value(root) };
+}
+
+function shellOf(entry) {
+  if (Array.isArray(entry)) return [];
+  if (entry && typeof entry === "object") {
+    if ("$m" in entry) return new Map();
+    if ("$s" in entry) return new Set();
+    if ("$t" in entry) {
+      const T = TYPED[entry.$t];
+      if (!T || !Array.isArray(entry.v)) fail("invalid-shape", `unknown typed array ${entry.$t}`);
+      return new T(entry.v.length);
+    }
+    return {};
+  }
+  fail("invalid-shape", "a shared entry must be an object");
+}
+
+export function decodeGraph(graph, externals) {
+  if (!graph || typeof graph !== "object" || !Array.isArray(graph.table)) fail("invalid-shape", "state graph is malformed");
+  const made = graph.table.map(shellOf);
+  const value = (v) => {
+    if (v === null || typeof v !== "object") return v;
+    if (Array.isArray(v)) return v.map(value);
+    if ("$n" in v) {
+      const n = v.$n === "-0" ? -0 : Number(v.$n);
+      if (Number.isNaN(n) && v.$n !== "NaN") fail("invalid-number", `bad number ${v.$n}`);
+      return n;
+    }
+    if ("$u" in v) return undefined;
+    if ("$x" in v) {
+      if (!externals.has(v.$x)) fail("invalid-shape", `unknown external ${v.$x}`);
+      return externals.get(v.$x);
+    }
+    if ("$r" in v) {
+      if (!Number.isInteger(v.$r) || v.$r < 0 || v.$r >= made.length) fail("invalid-shape", `bad reference ${v.$r}`);
+      return made[v.$r];
+    }
+    return fill(shellOf(v), v);
+  };
+  const fill = (target, entry) => {
+    if (Array.isArray(entry)) {
+      for (const x of entry) target.push(value(x));
+    } else if (target instanceof Map) {
+      for (const [k, x] of entry.$m) target.set(value(k), value(x));
+    } else if (target instanceof Set) {
+      for (const x of entry.$s) target.add(value(x));
+    } else if (ArrayBuffer.isView(target)) {
+      entry.v.forEach((x, i) => {
+        target[i] = value(x);
+      });
+    } else {
+      for (const k of Object.keys(entry)) target[k] = value(entry[k]);
+    }
+    return target;
+  };
+  graph.table.forEach((entry, i) => fill(made[i], entry));
+  return value(graph.root);
+}
+
+function navRecord(planner) {
+  const fields = [];
+  for (const [key, f] of planner.fields) {
+    const rec = { key, revision: f.revision, goal: f.goal, at: [f.at[0], f.at[1]], radius: f.radius, breach: f.breach, step: f.step };
+    if (f.revision !== planner.revision) rec.dist = encodeGraph(f.dist, new Map()).root;
+    fields.push(rec);
+  }
+  return { revision: planner.revision, lastBuild: planner.lastBuild, builds: planner.builds, fields };
+}
+
+function restoreNav(planner, rec) {
+  planner.revision = rec.revision;
+  planner.fields.clear();
+  for (const r of rec.fields) {
+    let field;
+    if (r.dist === undefined) {
+      field = buildField(planner, r.at, { radius: r.radius, breach: r.breach });
+      if (field.goal !== r.goal) fail("stale-nav", `field ${r.key} rebuilt to another goal`);
+    } else {
+      field = { revision: r.revision, goal: r.goal, at: [r.at[0], r.at[1]], radius: r.radius, breach: r.breach, dist: decodeGraph({ table: [], root: r.dist }, new Map()), step: null };
+    }
+    field.step = r.step;
+    planner.fields.set(r.key, field);
+  }
+  planner.lastBuild = rec.lastBuild;
+  planner.builds = rec.builds;
+}
+
+export function encodeArenaState(sim) {
+  return { state: encodeGraph(sim.state, externalsOf(sim.ctx)), nav: navRecord(sim.ctx.planner) };
+}
+
+export function arenaHash(sim) {
+  const text = JSON.stringify(encodeArenaState(sim));
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+    b = (b ^ (b >>> 13)) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+
+export function captureArenaSnapshot(sim) {
+  const { stage, ctx, state } = sim;
+  if (state.outcome !== null) fail("invalid-checkpoint", `cannot capture a finished stage (${state.outcome})`);
+  return {
+    version: ARENA_SNAPSHOT_VERSION,
+    kind: "arena",
+    stage: stage.id,
+    level: stage.level ?? null,
+    arena: { name: stage.arena.name, revision: ctx.compiled.revision },
+    revision: stageRevision(stage),
+    score: state.score,
+    lives: state.pickups.lives,
+    seed: state.seed,
+    ...encodeArenaState(sim),
+  };
+}
+
+function stageStart(stage, snapshot) {
+  const score = Number.isInteger(snapshot.score) && snapshot.score >= 0 ? snapshot.score : 0;
+  const lives = Number.isInteger(snapshot.lives) && snapshot.lives > 0 ? Math.min(snapshot.lives, STAKES.maxLives) : STAKES.startLives;
+  const seed = Number.isInteger(snapshot.seed) && snapshot.seed >= 0 ? snapshot.seed : 1;
+  const sim = createArenaSlice(stage, { seed, score, lives });
+  sim.stageStart = true;
+  return sim;
+}
+
+export function hydrateArenaSnapshot(snapshot, options = {}) {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) fail("invalid-shape", "snapshot must be an object");
+  if (snapshot.version !== ARENA_SNAPSHOT_VERSION) fail("unsupported-version", `unsupported snapshot version: ${snapshot.version}`);
+  if (snapshot.kind !== "arena") fail("invalid-shape", `version 2 snapshot kind ${snapshot.kind} is not arena`);
+  const stages = options.stages ?? ARENA_STAGES;
+  const stage = stages.find((s) => s.id === snapshot.stage);
+  if (!stage) fail("invalid-stage", `unknown arena stage ${snapshot.stage}`);
+  if (snapshot.revision !== stageRevision(stage)) return stageStart(stage, snapshot);
+  if (!snapshot.state || !snapshot.nav || !Array.isArray(snapshot.nav.fields)) fail("invalid-shape", "snapshot state is missing");
+  const ctx = createArenaContext(stage);
+  const state = decodeGraph(snapshot.state, new Map(EXTERNALS.map((k) => [k, ctx[k]])));
+  if (!state || typeof state !== "object" || !Number.isInteger(state.rng)) fail("invalid-shape", "snapshot state has no random source");
+  ctx.bind(state);
+  syncWorldProps(ctx.props, state.world);
+  restoreNav(ctx.planner, snapshot.nav);
+  return { stage, ctx, state, events: [], stageStart: false };
+}
+
+export function readSnapshot(snapshot, options = {}) {
+  if (snapshot && typeof snapshot === "object" && snapshot.version === ARENA_SNAPSHOT_VERSION && snapshot.kind === "arena") {
+    return { version: ARENA_SNAPSHOT_VERSION, arena: hydrateArenaSnapshot(snapshot, options) };
+  }
+  return { version: 1, campaign: hydrateCampaignSnapshot(snapshot, options) };
+}

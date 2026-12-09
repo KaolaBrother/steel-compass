@@ -13,6 +13,10 @@ import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks } from "./kinematics.mjs";
 import { createPlanner } from "./nav.mjs";
 import { FIRE, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { hitWarned } from "./objectives.mjs";
+import { arenaHash } from "./arena-snapshot.mjs";
+import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 
 export const SIM = Object.freeze({
   seconds: 300,
@@ -1038,4 +1042,339 @@ export function formatArenaSweep(table) {
     lines.push(`${r.bot}: seeds stalled > ${ARENA_SIM.stallLimit} s: ${seedList(r.stalledSeeds)}; overlap > ${ARENA_SIM.overlapSlack} m: ${seedList(r.overlapSeeds)}; flank missed: ${seedList(r.flankMissed)}`);
   }
   return lines.join("\n");
+}
+
+export const ARENA_STAGE_SIM = Object.freeze({
+  seconds: 300,
+  seeds: 50,
+  seedBase: 1,
+  guardShare: 0.5,
+  supplyReach: 0.5,
+});
+
+function stageGoal(mode, sim) {
+  const { state, ctx } = sim;
+  const drop = state.upgrades.drop;
+  if (drop && drop.phase === "ground") return { at: [drop.x, drop.y], radius: ARENA_STAGE_SIM.supplyReach };
+  const p = state.player;
+  if (mode === "defender") {
+    const s = ctx.compiled.markers.start;
+    const b = ctx.compiled.markers.beacon ?? s;
+    const k = ARENA_STAGE_SIM.guardShare;
+    return { at: [b[0] + (s[0] - b[0]) * k, b[1] + (s[1] - b[1]) * k], radius: ARENA_SIM.guardRadius };
+  }
+  const marked = state.objective.kind === "hunt" && state.objective.target !== null ? state.enemies.find((t) => t.id === state.objective.target) : null;
+  let near = marked ?? null;
+  if (!near) {
+    let best = Infinity;
+    for (const t of state.enemies) {
+      const d = Math.hypot(t.x - p.x, t.y - p.y);
+      if (d < best) {
+        best = d;
+        near = t;
+      }
+    }
+  }
+  return near ? { at: [near.x, near.y], radius: ARENA_SIM.huntRadius } : null;
+}
+
+export function createStageBot(mode) {
+  if (!ARENA_BOTS.includes(mode)) throw new Error(`unknown arena bot ${mode}`);
+  const navigator = createNavigator();
+  return (sim) => {
+    const { state, ctx } = sim;
+    if (state.upgrades.drop?.phase === "offer") return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, pick: 0 };
+    if (mode === "idle" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
+    const tanks = state.enemies.length > 0 ? [state.player, ...state.enemies] : [state.player];
+    const move = navigate(ctx.planner, ctx.world, navigator, state.player, tanks, stageGoal(mode, sim), state.time, state.step, null);
+    return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  };
+}
+
+export function runArenaStage(options = {}) {
+  const stage = options.stage ?? PROVING_STAGE;
+  const seed = options.seed ?? ARENA_STAGE_SIM.seedBase;
+  const mode = options.bot ?? "idle";
+  const limit = Math.round((options.seconds ?? ARENA_STAGE_SIM.seconds) / STEP.dt);
+  const sim = createArenaSlice(stage, { seed });
+  if (options.invinciblePlayer === true) {
+    sim.state.player.invincible = Infinity;
+    sim.state.player.invincibleSource = null;
+  }
+  const bot = createStageBot(mode);
+  const sweep = options.sweep === true ? createStageSweep(sim) : null;
+  const actions = options.record ? [] : null;
+  const m = {
+    seed,
+    bot: mode,
+    outcome: "timeout",
+    cause: null,
+    time: 0,
+    score: 0,
+    livesLost: 0,
+    stars: 0,
+    phase: 0,
+    beaconSp: null,
+    spawned: 0,
+    blocked: 0,
+    maxActive: 0,
+    overCap: 0,
+    refillMax: 0,
+    refillPending: 0,
+    threats: 0,
+    beaconHits: 0,
+    unwarnedHits: 0,
+    picks: [],
+    steps: 0,
+  };
+  const warnings = [];
+  let emptyAt = null;
+  for (let k = 0; k < limit && sim.state.outcome === null; k += 1) {
+    const action = bot(sim);
+    actions?.push(action);
+    const events = stepArenaSlice(sim, action);
+    const { state } = sim;
+    for (const e of events) {
+      if (e.type === "enemy-spawned") m.spawned += 1;
+      else if (e.type === "enemy-spawn-blocked") m.blocked += 1;
+      else if (e.type === "eagle-threatened") {
+        m.threats += 1;
+        warnings.push(e);
+      } else if (e.type === "tank-hit" && state.beacon && e.target === state.beacon.id && e.damage > 0) {
+        m.beaconHits += 1;
+        if (!hitWarned(e, warnings)) m.unwarnedHits += 1;
+      } else if (e.type === "upgrade-picked") m.picks.push(e.card);
+    }
+    const active = state.enemies.length;
+    if (active > m.maxActive) m.maxActive = active;
+    if (state.intermission === null && active > state.director.cap) m.overCap += 1;
+    const waiting = active === 0 && state.director.queue.length > 0 && state.intermission === null;
+    if (waiting && emptyAt === null) emptyAt = state.step;
+    if (!waiting && emptyAt !== null) {
+      m.refillMax = Math.max(m.refillMax, state.step - emptyAt);
+      emptyAt = null;
+    }
+    if (sweep) sweep.step(sim, events);
+    m.steps += 1;
+  }
+  const { state } = sim;
+  if (state.outcome !== null) {
+    m.outcome = state.outcome;
+    m.cause = state.cause;
+  }
+  m.time = state.time;
+  m.score = state.score;
+  m.livesLost = state.livesLost;
+  m.stars = state.result?.stars ?? 0;
+  m.phase = state.phase;
+  m.beaconSp = state.beacon ? state.beacon.sp : null;
+  m.refillPending = emptyAt === null ? 0 : state.step - emptyAt;
+  m.hash = arenaHash(sim);
+  if (actions) m.actions = actions;
+  if (sweep) m.sweep = sweep.done();
+  return m;
+}
+
+function createStageSweep(sim) {
+  const outline = sim.ctx.compiled.outline;
+  const r2 = 2 * TANK.radius;
+  const stall = new Map();
+  const glintAt = new Map();
+  const w = { maxStall: 0, stallId: null, outside: 0, maxOverlap: 0, overlapSteps: 0, tokenMax: 0, tokenOver: 0, specialOver: 0, glintOver: 0, enemyShots: 0, stalls: 0, cap: sim.state.squad.cap };
+  return {
+    step(s, events) {
+      const { state } = s;
+      const step = state.step - 1;
+      const time = step * STEP.dt;
+      for (const e of events) {
+        if (e.type === "barrel-glint") glintAt.set(e.owner, step);
+        else if (e.type === "enemy-stalled") w.stalls += 1;
+        else if (e.type === "shot-fired" && e.source === "enemy" && typeof e.owner === "number" && e.special === undefined) {
+          w.enemyShots += 1;
+          if (glintAt.get(e.owner) !== step - GLINT_STEPS) w.glintOver += 1;
+        }
+      }
+      const tanks = state.alive ? [state.player, ...state.enemies] : state.enemies;
+      let overlap = 0;
+      for (let i = 0; i < tanks.length; i += 1) {
+        const a = tanks[i];
+        if (!pointInPolygon(outline, a.x, a.y)) w.outside += 1;
+        for (let j = i + 1; j < tanks.length; j += 1) {
+          const o = r2 - Math.hypot(tanks[j].x - a.x, tanks[j].y - a.y);
+          if (o > overlap) overlap = o;
+        }
+      }
+      if (overlap > w.maxOverlap) w.maxOverlap = overlap;
+      if (overlap > ARENA_SIM.overlapSlack) w.overlapSteps += 1;
+      w.tokenMax = Math.max(w.tokenMax, state.squad.tokens.size);
+      if (state.squad.tokens.size > state.squad.cap) w.tokenOver += 1;
+      if (state.enemies.filter((t) => t.attack?.stage === "aim").length > 1) w.specialOver += 1;
+      const ids = new Set();
+      for (const b of state.brains) {
+        const tank = state.enemies.find((t) => t.id === b.id);
+        if (!tank) continue;
+        ids.add(b.id);
+        let t = stall.get(b.id);
+        if (!t) {
+          t = { ax: tank.x, ay: tank.y, at: time };
+          stall.set(b.id, t);
+        }
+        const moved = Math.hypot(tank.x - t.ax, tank.y - t.ay) >= STALL.progress;
+        if (!b.navigator.wants || moved || tank.frozen === true) {
+          t.ax = tank.x;
+          t.ay = tank.y;
+          t.at = time;
+        } else if (time - t.at > w.maxStall) {
+          w.maxStall = time - t.at;
+          w.stallId = b.id;
+        }
+      }
+      for (const id of stall.keys()) if (!ids.has(id)) stall.delete(id);
+    },
+    done: () => w,
+  };
+}
+
+export function runArenaStageSweep(options = {}) {
+  const seeds = options.seeds ?? ARENA_SIM.seeds;
+  const base = options.seedBase ?? ARENA_SIM.seedBase;
+  const bots = options.bots ?? ARENA_BOTS;
+  const seconds = options.seconds ?? ARENA_SIM.seconds;
+  const rows = [];
+  for (const bot of bots) {
+    const runs = [];
+    for (let k = 0; k < seeds; k += 1) runs.push(runArenaStage({ ...options, bot, seed: base + k, seconds, sweep: true, invinciblePlayer: true }));
+    const sw = runs.map((r) => r.sweep);
+    const worst = runs.reduce((a, r) => (r.sweep.maxStall > a.sweep.maxStall ? r : a), runs[0]);
+    rows.push({
+      bot,
+      seeds: runs.length,
+      maxStall: worst.sweep.maxStall,
+      worstSeed: worst.seed,
+      stalledSeeds: runs.filter((r) => r.sweep.maxStall > ARENA_SIM.stallLimit).map((r) => r.seed),
+      outside: sw.reduce((a, x) => a + x.outside, 0),
+      maxOverlap: Math.max(...sw.map((x) => x.maxOverlap)),
+      overlapSeeds: runs.filter((r) => r.sweep.overlapSteps > 0).map((r) => r.seed),
+      tokenMax: Math.max(...sw.map((x) => x.tokenMax)),
+      cap: sw[0].cap,
+      tokenOver: sw.reduce((a, x) => a + x.tokenOver, 0),
+      specialOver: sw.reduce((a, x) => a + x.specialOver, 0),
+      glintOver: sw.reduce((a, x) => a + x.glintOver, 0),
+      enemyShots: sw.reduce((a, x) => a + x.enemyShots, 0),
+      stalls: sw.reduce((a, x) => a + x.stalls, 0),
+      spawned: runs.reduce((a, r) => a + r.spawned, 0),
+      overCap: runs.reduce((a, r) => a + r.overCap, 0),
+      refillMax: Math.max(...runs.map((r) => Math.max(r.refillMax, r.refillPending))),
+    });
+  }
+  return { stage: options.stage?.id ?? PROVING_STAGE.id, seeds, seconds, rows };
+}
+
+export function formatArenaStageSweep(table) {
+  const lines = [`director sweep: ${table.stage}, ${table.seeds} seeds × ${table.seconds} s per bot, enemies from the director, player invincible`];
+  lines.push("bot       | max stall s (seed) | >4 s | exits | max overlap m | tokens max/cap over | specials over | glint over | enemy shots | stall events | spawned | over cap | refill steps");
+  for (const r of table.rows) {
+    lines.push(
+      [
+        r.bot.padEnd(9),
+        `${r.maxStall.toFixed(2)} (${r.worstSeed})`.padEnd(18),
+        String(r.stalledSeeds.length).padStart(4),
+        String(r.outside).padStart(5),
+        r.maxOverlap.toFixed(3).padStart(13),
+        `${r.tokenMax}/${r.cap} ${r.tokenOver}`.padStart(19),
+        String(r.specialOver).padStart(13),
+        String(r.glintOver).padStart(10),
+        String(r.enemyShots).padStart(11),
+        String(r.stalls).padStart(12),
+        String(r.spawned).padStart(7),
+        String(r.overCap).padStart(8),
+        String(r.refillMax).padStart(12),
+      ].join(" | "),
+    );
+  }
+  for (const r of table.rows) lines.push(`${r.bot}: seeds stalled > ${ARENA_SIM.stallLimit} s: ${seedList(r.stalledSeeds)}; overlap > ${ARENA_SIM.overlapSlack} m: ${seedList(r.overlapSeeds)}`);
+  return lines.join("\n");
+}
+
+export function runArenaSeedSet(options = {}) {
+  const stage = options.stage ?? PROVING_STAGE;
+  const seeds = options.seeds ?? ARENA_STAGE_SIM.seeds;
+  const base = options.seedBase ?? ARENA_STAGE_SIM.seedBase;
+  const bots = options.bots ?? ARENA_BOTS;
+  const rows = [];
+  for (const bot of bots) {
+    const runs = [];
+    for (let k = 0; k < seeds; k += 1) runs.push(runArenaStage({ ...options, stage, bot, seed: base + k }));
+    rows.push(summarizeArenaStage(bot, runs));
+  }
+  return { stage: stage.id, seeds, seconds: options.seconds ?? ARENA_STAGE_SIM.seconds, rows };
+}
+
+export function summarizeArenaStage(bot, runs) {
+  const count = (f) => runs.filter(f).length;
+  const sum = (f) => runs.reduce((a, r) => a + f(r), 0);
+  const wins = runs.filter((r) => r.outcome === "level-complete");
+  const causes = {};
+  for (const r of runs) if (r.outcome !== "level-complete") causes[r.cause ?? r.outcome] = (causes[r.cause ?? r.outcome] ?? 0) + 1;
+  return {
+    bot,
+    seeds: runs.length,
+    wins: wins.length,
+    losses: causes,
+    medianClear: wins.length ? median(wins.map((r) => r.time)) : null,
+    medianTime: median(runs.map((r) => r.time)),
+    medianScore: median(runs.map((r) => r.score)),
+    medianLivesLost: median(runs.map((r) => r.livesLost)),
+    stars: [1, 2, 3].map((s) => count((r) => r.stars === s)),
+    reachedHunt: count((r) => r.phase >= 1),
+    medianBeacon: median(runs.filter((r) => r.beaconSp !== null).map((r) => r.beaconSp)),
+    maxActive: Math.max(...runs.map((r) => r.maxActive)),
+    overCap: sum((r) => r.overCap),
+    refillMax: Math.max(...runs.map((r) => Math.max(r.refillMax, r.refillPending))),
+    spawned: sum((r) => r.spawned),
+    blocked: sum((r) => r.blocked),
+    beaconHits: sum((r) => r.beaconHits),
+    unwarnedHits: sum((r) => r.unwarnedHits),
+    hashes: runs.map((r) => r.hash),
+  };
+}
+
+export function formatArenaStageTable(table) {
+  const lines = [`arena bot table: ${table.stage}, ${table.seeds} seeds per bot, ${table.seconds} s limit`];
+  lines.push("bot       | won   | losses                      | median clear s | median s | median score | lives lost | stars 1/2/3 | reached hunt | beacon SP | max active | over cap | refill steps | spawned/blocked | beacon hits (unwarned)");
+  for (const r of table.rows) {
+    const losses = Object.keys(r.losses).sort().map((k) => `${k} ${r.losses[k]}`).join(", ") || "none";
+    lines.push(
+      [
+        r.bot.padEnd(9),
+        `${r.wins}/${r.seeds}`.padEnd(5),
+        losses.padEnd(27),
+        fmt(r.medianClear, 1).padStart(14),
+        fmt(r.medianTime, 1).padStart(8),
+        fmt(r.medianScore).padStart(12),
+        fmt(r.medianLivesLost).padStart(10),
+        r.stars.join("/").padStart(11),
+        String(r.reachedHunt).padStart(12),
+        fmt(r.medianBeacon).padStart(9),
+        String(r.maxActive).padStart(10),
+        String(r.overCap).padStart(8),
+        String(r.refillMax).padStart(12),
+        `${r.spawned}/${r.blocked}`.padStart(15),
+        `${r.beaconHits} (${r.unwarnedHits})`.padStart(22),
+      ].join(" | "),
+    );
+  }
+  const digest = arenaTableDigest(table);
+  lines.push(`run digest: ${digest}`);
+  return lines.join("\n");
+}
+
+export function arenaTableDigest(table) {
+  let a = 0x811c9dc5;
+  for (const r of table.rows) {
+    for (const h of r.hashes) {
+      for (let i = 0; i < h.length; i += 1) a = Math.imul(a ^ h.charCodeAt(i), 0x01000193) >>> 0;
+    }
+  }
+  return a.toString(16).padStart(8, "0");
 }

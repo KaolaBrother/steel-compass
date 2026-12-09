@@ -1079,7 +1079,10 @@ These four shapes let A1–A5 start in parallel. A change to one of them is a ch
 document first.
 
 1. **Action** — §2.2. Produced by `web/arena/input.mjs`, by bots and by replays; consumed only
-   by the sim step.
+   by the sim step. C0 (`slice/arena-slice.mjs`) fixes the boundary: `normalizeAction`
+   rounds and clamps `move` and `aim` to −127…127, keeps `aimPoint` only when finite, turns
+   every flag into a boolean and `pick` into 0, 1, 2 or `null`. `stepArenaSlice` applies
+   exactly that form, and `slice/replay.mjs` records it run-length packed.
 2. **Compiled arena** — `compileArena(spec)` of `slice/arena/compile.mjs` returns `{ revision,
    size, outline, solids, chunks, tiers, ramps, water, surfaces, props, cover, markers, nav,
    budget, view }`. `revision` is a 16-hex-digit hash of the authored spec. `solids[i]` is
@@ -1141,6 +1144,13 @@ document first.
    low wreck), with `faction`, `sp`, aim `ax, ay` and pad `hold`. `t` is the time in the current
    state. `fires` is `[{ id, x, y, radius, until, tick }]`. `stepWorldProps(ctx, state, tanks,
    shells, events)` runs after `stepShells` and reads its `wall-hit` events.
+   C0 fixes the rest: `arenaView(sim)` returns `{ time, phase, phases, outcome, score, lives,
+   tanks, beacon, shells, chunks, props, objective, worldRevision, supply }`. `objective` is
+   `{ kind: "defend" | "hunt", status: "active" | "won" | "lost", progress, markers }`, with
+   `progress` running 0 to 1 (beacon SP lost, or the hunt target's SP lost). The beacon is a
+   static target `{ id: -1, unit: "beacon", armor: "structure", x, y, fx, fy, sp, spMax }`;
+   the `structure` armour class takes ×1 from every side. A tank may carry `carrier` (the
+   pickup it drops) and `marked` (the hunt target).
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
    `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
@@ -1202,3 +1212,15 @@ document first.
    zone is front uses the target's side multiplier instead. `absorbBeaconHit` is the objective
    seam for the one-hit ward and emits v9's `eagle-ward-absorbed` because the ward meaning is
    unchanged. Timed pickup effects keep v9's `bonus-effect-applied` and `bonus-effect-expired`.
+   C0 (`slice/arena-slice.mjs`, `slice/objectives.mjs`, `slice/ai/director.mjs`) adds
+   `phase-changed { at, phase, phases, objective }`; `objective-progress { at, kind, status,
+   progress, cause, sp?, spMax? }`, whose `cause` on a settled objective is `spent`,
+   `destroyed`, `beacon` or `escaped`; `beat-started { at, phase, beat, units }`; and
+   `target-escaping { at, enemy, x, y }`. v9's names keep their meaning:
+   `eagle-threatened { at, source, x, y, beacon, shells, enemies }` precedes every hit on the
+   beacon and names the threats; `enemy-spawned { at, enemy, unit, variant, role, x, y,
+   heading, carrier, marked, phase }`; `enemy-spawn-blocked`; `player-destroyed`;
+   `player-respawned`; `missile-strike-started`, `missile-launched`,
+   `missile-strike-complete` for the support strike; `eagle-ward-absorbed`;
+   `level-complete` with v9's stars; and `game-over { cause }` with `beacon`, `escaped` or
+   `lives`.
