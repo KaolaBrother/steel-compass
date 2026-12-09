@@ -95,7 +95,7 @@ test("level select opens and returns without touching the run", () => {
   assert.equal(campaign.state.level, 3);
   assert.equal(campaign.state.score, 0);
   assert.equal(campaign.state.lives, 3);
-  assert.equal(campaign.state.enemies, 9);
+  assert.equal(campaign.state.enemies, 17);
 });
 
 test("start always begins level 1 and a level pick starts that level", () => {
@@ -176,7 +176,7 @@ test("the pause button on game over restarts the same level fresh", () => {
   assert.equal(campaign.state.level, 4);
   assert.equal(campaign.state.score, 0);
   assert.equal(campaign.state.lives, 3);
-  assert.equal(campaign.state.enemies, 8);
+  assert.equal(campaign.state.enemies, 18);
   assert.notEqual(campaign.slice, finished);
 });
 
@@ -193,7 +193,7 @@ test("retry on game over restarts the same level fresh", () => {
   assert.equal(campaign.state.level, 4);
   assert.equal(campaign.state.score, 0);
   assert.equal(campaign.state.lives, 3);
-  assert.equal(campaign.state.enemies, 8);
+  assert.equal(campaign.state.enemies, 18);
   assert.equal(campaign.state.countdown, null);
   assert.notEqual(campaign.slice, finished);
 });
@@ -240,7 +240,7 @@ test("level complete shows the statistics and continue carries score and lives",
   assert.ok(events.some((event) => event.type === "level-complete"));
   assert.equal(campaign.state.screen, SCREENS.levelComplete);
   assert.equal(campaign.state.stats.score, campaign.slice.score);
-  assert.equal(campaign.state.stats.tanksDestroyed, 6);
+  assert.equal(campaign.state.stats.tanksDestroyed, 15);
   assert.equal(campaign.state.stats.timeSeconds, Math.round(campaign.slice.clearTime * 1000) / 1000);
   const carried = { score: campaign.slice.score, lives: campaign.slice.lives };
   campaign.action({ type: ACTIONS.continue });
@@ -248,7 +248,7 @@ test("level complete shows the statistics and continue carries score and lives",
   assert.equal(campaign.state.level, 2);
   assert.equal(campaign.slice.score, carried.score);
   assert.equal(campaign.slice.lives, carried.lives);
-  assert.equal(campaign.state.enemies, 8);
+  assert.equal(campaign.state.enemies, 16);
 });
 
 test("continue on stage ten exits to the menu", () => {

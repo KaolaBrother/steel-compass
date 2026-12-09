@@ -58,9 +58,9 @@ the hour and palette come from [`web/stage-themes.mjs`](../web/stage-themes.mjs)
 | 9 | 月下港湾 · Flooded Harbour | siege | moonlight | narrow ground — whoever holds a causeway holds everything behind it | — |
 | 10 | 最后的围城 · The Last Siege | siege | fires and alarms | everything at once, and the walls are already failing | 城堡王冠 |
 
-The three duels are stages 4, 7 and 10. Each stage has an authored roster of 6–16 units in
-[`slice/encounters.mjs`](../slice/encounters.mjs), with at most four active, per-entry
-roam/hunt/raid intent, a spawn interval, a raid cap, a par time and pickup carriers.
+The three duels are stages 4, 7 and 10. Each stage has an authored roster of 15–22 units in
+[`slice/encounters.mjs`](../slice/encounters.mjs), with three active slots in stages 1–2 and four thereafter, per-entry
+roam/hunt/raid intent, a 4–5.5 second spawn interval, a raid cap, a par time and pickup carriers. Clearing the field brings the next regular tank forward to a 0.2 second beat. Bosses retain their solo entrance warning.
 
 ## Tile roles and their signatures
 

@@ -6,9 +6,8 @@ import { createCampaign } from "./campaign.mjs";
 import { ACTIONS, BONUS_HUD_MESSAGES, SCREENS } from "./screens.mjs";
 import { STAGES } from "./stage-layouts.mjs";
 
-const EPS = 1e-6;
 const DTS = [1 / 30, 1 / 60];
-const ROSTER_TOTALS = [6, 8, 9, 8, 10, 12, 10, 14, 16, 13];
+const ROSTER_TOTALS = ENCOUNTERS.map((encounter) => encounter.roster.length);
 
 function eventsOfType(events, type) {
   return events.filter((event) => event.type === type);
@@ -85,7 +84,7 @@ test("every encounter admits its authored roster in order at 30 and 60 Hz", () =
       for (let i = 1; i < spawned.length; i += 1) {
         if (BOSSES[encounter.roster[i]]) continue;
         const gap = spawned[i].event.at - spawned[i - 1].event.at;
-        assert.ok(gap >= encounter.spawnInterval - 2 * dt - EPS, `stage ${encounter.level} spawn gap ${gap} under ${encounter.spawnInterval}`);
+        assert.ok(gap <= 0.35, `stage ${encounter.level} spawn gap ${gap} exceeds empty-field beat`);
       }
       assert.equal(slice.wave.remaining, 0, `stage ${encounter.level} remaining`);
     }
@@ -163,6 +162,27 @@ function run(slice, seconds, dt, type) {
   }
   return found;
 }
+
+test("an occupied field keeps its cadence and a full field holds its roster cursor", () => {
+  for (const dt of DTS) {
+    const encounter = ENCOUNTERS[0];
+    const slice = createSlice({
+      stage: STAGES[0],
+      wave: { encounter: 1 },
+      enemySeed: 7,
+      player: { invincible: 1e9 },
+    });
+    const spawned = run(slice, encounter.spawnInterval * encounter.maxActive, dt, "enemy-spawned");
+    assert.equal(spawned.length, encounter.maxActive);
+    for (let i = 1; i < spawned.length; i += 1) {
+      assert.ok(Math.abs(spawned[i].at - spawned[i - 1].at - encounter.spawnInterval) < 2 * dt);
+    }
+    const remaining = slice.wave.remaining;
+    assert.deepEqual(run(slice, encounter.spawnInterval + dt, dt, "enemy-spawned"), []);
+    assert.equal(slice.wave.active, encounter.maxActive);
+    assert.equal(slice.wave.remaining, remaining);
+  }
+});
 
 test("blocked markers leave the entry pending and retry at the authored interval until released", () => {
   for (const dt of DTS) {
@@ -498,10 +518,10 @@ test("an unknown encounter level or stale revision is refused at attach", () => 
   );
   assert.throws(
     () => createSlice({ stage: STAGES[0], wave: { encounter: { level: 1, revision: 99 } } }),
-    /revision 99 does not match authored 3/,
+    /revision 99 does not match authored 4/,
   );
   assert.throws(
-    () => createSlice({ stage: STAGES[0], wave: { encounter: 1, remaining: 7 } }),
-    /exceeds the encounter roster of 6/,
+    () => createSlice({ stage: STAGES[0], wave: { encounter: 1, remaining: 16 } }),
+    /exceeds the encounter roster of 15/,
   );
 });

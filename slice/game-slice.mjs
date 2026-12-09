@@ -1340,7 +1340,12 @@ function reapEnemies(slice, events, at) {
     }
     slice.counters.enemiesDestroyed += 1;
     if (slice.wave) {
-      if (enemy.fromWave && slice.wave.active > 0) slice.wave.active -= 1;
+      if (enemy.fromWave && slice.wave.active > 0) {
+        slice.wave.active -= 1;
+        if (slice.wave.encounter && slice.wave.active === 0 && slice.wave.remaining > 0) {
+          slice.wave.timer = Math.min(slice.wave.timer, 0.2);
+        }
+      }
       if (advanceChain(slice.chain, at())) pushChain(slice, events, at, "kill");
       const value = enemyScore(enemy.variant, enemy.encounter);
       slice.score += value * slice.chain.multiplier;

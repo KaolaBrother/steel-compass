@@ -3,11 +3,6 @@ import assert from "node:assert/strict";
 import { BOSSES, ENCOUNTERS, PICKUPS, UNITS } from "./encounters.mjs";
 import { STAGES } from "./stage-layouts.mjs";
 
-function entry(spec) {
-  const [unit, intent] = spec.split(":");
-  return { unit, intent };
-}
-
 function intents(spec) {
   return spec.split(" ").map((entry) => {
     const [unit, intent] = entry.split(":");
@@ -18,119 +13,77 @@ function intents(spec) {
 const REFERENCE = [
   {
     level: 1,
-    maxActive: 4,
-    spawnInterval: 13,
-    roster: [
-      { unit: "basic", intent: "roam" },
-      { unit: "basic", intent: "roam" },
-      { unit: "basic", intent: "roam" },
-      { unit: "basic", intent: "roam" },
-      { unit: "basic", intent: "raid" },
-      { unit: "basic", intent: "raid" },
-    ],
-    carriers: [[2, "invincibility"], [4, "rapid-fire"]],
+    maxActive: 3,
+    spawnInterval: 5.5,
+    roster: intents("basic:roam basic:roam basic:roam basic:roam basic:raid basic:roam basic:roam basic:roam basic:raid basic:roam basic:roam basic:roam basic:raid basic:roam basic:roam"),
+    carriers: [[2, "invincibility"], [7, "eagle-ward"], [12, "rapid-fire"]],
   },
   {
     level: 2,
-    maxActive: 4,
-    spawnInterval: 13,
-    roster: [
-      { unit: "fast", intent: "hunt" },
-      { unit: "fast", intent: "hunt" },
-      { unit: "basic", intent: "roam" },
-      { unit: "basic", intent: "raid" },
-      { unit: "fast", intent: "raid" },
-      { unit: "basic", intent: "raid" },
-      { unit: "fast", intent: "raid" },
-      { unit: "basic", intent: "raid" },
-    ],
-    carriers: [[2, "rapid-fire"], [5, "invincibility"]],
+    maxActive: 3,
+    spawnInterval: 5.5,
+    roster: intents("fast:hunt fast:hunt basic:raid basic:raid fast:raid basic:raid fast:raid basic:raid basic:roam basic:roam basic:roam fast:roam basic:roam basic:roam basic:raid basic:roam"),
+    carriers: [[2, "rapid-fire"], [13, "invincibility"]],
   },
   {
     level: 3,
     maxActive: 4,
-    spawnInterval: 18,
-    roster: ["mortar:hunt", "basic:roam", "basic:roam", "fast:raid", "mortar:hunt", "basic:roam", "power:roam", "fast:raid", "basic:roam"].map(entry),
-    carriers: [[1, "freeze-enemies"], [5, "missile-strike"], [7, "extra-life"]],
+    spawnInterval: 5.25,
+    roster: intents("mortar:hunt basic:roam basic:roam fast:raid mortar:hunt basic:roam power:roam fast:raid basic:roam basic:roam basic:roam basic:roam fast:roam basic:roam basic:roam basic:raid basic:roam"),
+    carriers: [[1, "freeze-enemies"], [5, "missile-strike"], [14, "extra-life"]],
   },
   {
     level: 4,
     maxActive: 4,
-    spawnInterval: 14,
-    roster: [...["basic:roam", "basic:roam", "basic:roam", "fast:raid", "mortar:hunt", "basic:raid", "fast:raid"].map(entry), "guard"],
-    carriers: [[2, "rapid-fire"], [5, "invincibility"]],
+    spawnInterval: 5,
+    roster: intents("basic:roam basic:roam basic:hunt fast:raid mortar:hunt basic:hunt fast:hunt basic:hunt basic:hunt basic:hunt fast:hunt basic:hunt basic:hunt basic:hunt basic:hunt fast:hunt basic:hunt guard"),
+    carriers: [[2, "rapid-fire"], [15, "invincibility"]],
   },
   {
     level: 5,
     maxActive: 4,
-    spawnInterval: 12,
-    roster: [
-      { unit: "rail", intent: "hunt" },
-      { unit: "basic", intent: "roam" },
-      { unit: "basic", intent: "roam" },
-      { unit: "fast", intent: "raid" },
-      { unit: "power", intent: "raid" },
-      { unit: "basic", intent: "raid" },
-      { unit: "rail", intent: "hunt" },
-      { unit: "armor", intent: "raid" },
-      { unit: "fast", intent: "raid" },
-      { unit: "basic", intent: "raid" },
-    ],
-    carriers: [[1, "heavy-shell"], [5, "eagle-ward"], [8, "missile-strike"]],
+    spawnInterval: 5,
+    roster: intents("rail:hunt basic:roam basic:roam fast:raid power:raid basic:raid rail:hunt armor:raid fast:raid basic:raid basic:roam basic:roam basic:roam fast:roam basic:roam basic:roam basic:raid basic:roam"),
+    carriers: [[1, "heavy-shell"], [5, "eagle-ward"], [15, "missile-strike"]],
   },
   {
     level: 6,
     maxActive: 4,
-    spawnInterval: 12,
-    roster: [
-      { unit: "basic", intent: "roam" },
-      { unit: "basic", intent: "roam" },
-      { unit: "mortar", intent: "hunt" },
-      { unit: "fast", intent: "raid" },
-      { unit: "power", intent: "raid" },
-      { unit: "basic", intent: "raid" },
-      { unit: "rail", intent: "hunt" },
-      { unit: "fast", intent: "raid" },
-      { unit: "mortar", intent: "hunt" },
-      { unit: "armor", intent: "raid" },
-      { unit: "power", intent: "raid" },
-      { unit: "fast", intent: "raid" },
-    ],
-    carriers: [[2, "eagle-ward"], [7, "air-support"], [10, "extra-life"]],
+    spawnInterval: 4.75,
+    roster: intents("basic:roam basic:roam mortar:hunt fast:raid power:roam basic:roam rail:hunt fast:raid mortar:hunt armor:raid power:raid fast:raid basic:roam basic:roam fast:roam basic:roam basic:roam basic:raid basic:roam"),
+    carriers: [[2, "eagle-ward"], [7, "air-support"], [16, "extra-life"]],
   },
   {
     level: 7,
     maxActive: 4,
-    spawnInterval: 13,
-    roster: ["bulwark:roam", "basic:roam", "fast:hunt", "basic:raid", "rail:hunt", "power:raid", "bulwark:raid", "fast:raid", "basic:raid"].map(entry).concat("marshal"),
-    carriers: [[2, "heavy-shell"], [5, "freeze-enemies"], [8, "eagle-ward"]],
+    spawnInterval: 4.5,
+    roster: intents("bulwark:roam basic:hunt fast:roam basic:raid basic:hunt power:roam mortar:hunt fast:hunt basic:roam power:roam basic:hunt fast:hunt mortar:hunt power:hunt basic:roam mortar:hunt basic:hunt power:roam mortar:hunt marshal"),
+    carriers: [[2, "heavy-shell"], [5, "freeze-enemies"], [8, "air-support"], [12, "eagle-ward"], [17, "missile-strike"]],
   },
   {
     level: 8,
-    maxActive: 3,
-    spawnInterval: 15,
-    roster: ["fast:hunt", "fast:hunt", "basic:raid", "mortar:hunt", "bulwark:raid", "power:raid", "basic:roam", "fast:raid", "rail:hunt", "armor:raid", "mortar:hunt", "fast:roam", "bulwark:raid", "basic:raid"].map(entry),
-    carriers: [[2, "air-support"], [7, "eagle-ward"], [10, "rapid-fire"]],
+    maxActive: 4,
+    spawnInterval: 4.5,
+    roster: intents("fast:hunt fast:hunt basic:raid mortar:hunt bulwark:raid power:raid basic:roam fast:raid rail:hunt armor:raid mortar:hunt fast:roam bulwark:raid basic:raid basic:roam fast:roam basic:roam basic:roam basic:raid basic:roam"),
+    carriers: [[2, "air-support"], [7, "eagle-ward"], [17, "rapid-fire"]],
   },
   {
     level: 9,
     maxActive: 4,
-    spawnInterval: 13,
-    roster: intents("rail:hunt basic:roam fast:hunt power:raid bulwark:roam mortar:hunt basic:raid armor:raid rail:hunt fast:roam bulwark:raid power:roam fast:roam mortar:hunt armor:raid basic:raid"),
-    carriers: [[2, "heavy-shell"], [7, "extra-life"], [12, "missile-strike"]],
+    spawnInterval: 4.25,
+    roster: intents("rail:hunt basic:roam fast:hunt power:raid bulwark:roam mortar:hunt basic:raid armor:raid rail:hunt fast:roam bulwark:raid power:roam fast:roam mortar:hunt armor:raid basic:raid basic:roam fast:roam basic:roam basic:raid basic:roam"),
+    carriers: [[2, "heavy-shell"], [7, "extra-life"], [18, "missile-strike"]],
   },
   {
     level: 10,
     maxActive: 4,
-    spawnInterval: 12,
-    roster: intents("basic:roam basic:roam mortar:hunt power:raid rail:hunt bulwark:raid armor:raid fast:hunt mortar:hunt bulwark:raid power:raid rail:hunt crown"),
-    carriers: [[2, "eagle-ward"], [7, "air-support"], [12, "invincibility"]],
+    spawnInterval: 4,
+    roster: intents("basic:roam basic:roam mortar:hunt power:raid rail:hunt bulwark:raid armor:raid fast:hunt mortar:hunt bulwark:raid power:raid rail:hunt basic:roam basic:roam fast:roam basic:roam basic:raid basic:roam basic:roam fast:roam basic:roam crown"),
+    carriers: [[2, "eagle-ward"], [7, "air-support"], [19, "invincibility"]],
   },
 ];
 
-const EXPECTED_TOTALS = [6, 8, 9, 8, 10, 12, 10, 14, 16, 13];
-
-const EXPECTED_REVISIONS = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3];
+const EXPECTED_TOTALS = [15, 16, 17, 18, 18, 19, 20, 20, 21, 22];
 
 const EXPECTED_INTRODUCTIONS = Object.freeze({
   basic: 1,
@@ -168,7 +121,7 @@ test("ten encounters are carried in level order beside the stage definitions", (
   ENCOUNTERS.forEach((encounter, index) => {
     assert.equal(encounter.level, index + 1, `encounter ${index + 1} level`);
     assert.equal(encounter.level, STAGES[index].level, `encounter ${index + 1} matches stage ${index + 1}`);
-    assert.equal(encounter.revision, EXPECTED_REVISIONS[index], `encounter ${index + 1} revision`);
+    assert.equal(encounter.revision, 4, `encounter ${index + 1} revision`);
   });
 });
 
