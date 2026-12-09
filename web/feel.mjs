@@ -4,7 +4,7 @@ import { flatCardGeometry } from "./fx-cards.mjs";
 
 export const FEEL_TIERS = Object.freeze({
   none: Object.freeze({ stop: 0, shake: 0, flash: false }),
-  light: Object.freeze({ stop: 0, shake: 0.05, flash: false }),
+  light: Object.freeze({ stop: 0, shake: 0, flash: false }),
   medium: Object.freeze({ stop: 0.045, shake: 0.12, flash: true }),
   heavy: Object.freeze({ stop: 0.09, shake: 0, flash: true }),
 });
