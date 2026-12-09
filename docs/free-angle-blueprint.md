@@ -1,0 +1,1055 @@
+# 蓝图：全向立体坦克战（issue #138）
+
+> 状态：设计稿，等待 Owner 决策。本文没有改动任何游戏代码，也没有向任务板登记子任务。
+> 基线：`main` @ `f353ec5`（v9）。第 0 节是给 Owner 的一页中文摘要，第 1–8 节是给实现者的技术设计（英文）。
+
+## 0. 给 Owner 的一页
+
+### 一句话
+
+把「格子里只能走四个方向的坦克」做成「立体战场上任意方向的坦克动作游戏」：摇杆指哪走哪，炮塔独立瞄准，
+绕到背后一炮致命；战场会塌、会炸、会涨潮；每一关打法不同，每一局都能改装自己的坦克。
+
+### 核心循环
+
+| 时间尺度 | 玩家在做什么 |
+|---|---|
+| 30 秒 | 走位 → 瞄准 → 利用装甲朝向（正面硬、侧面软、背后脆）和战场（高地、掩体、油桶）击毁敌人 |
+| 一关，3–5 分钟 | 两到三个阶段的任务（守、护送、破点、占领、猎杀）→ 阶段之间空投「三选一」改装 → 星级与勋章结算 |
+| 整个战役 | 一天十关，护送「信标」从清晨的集市打到深夜的围城；星星解锁车体、主炮和支援，勋章解锁变异规则与「远征」模式 |
+
+### 六项创新
+
+1. **全向驾驶，炮塔独立。** 默认智能瞄准，拖动右手区即手动接管，桌面用鼠标指哪打哪。向后拉摇杆是倒车，正面始终对着敌人。
+2. **方位装甲与跳弹。** 所有坦克正面硬、背后脆；重甲的正面直接把炮弹弹开，弹飞的炮弹仍然能伤人。v9 里只有 Boss 和壁垒车才有的「绕后」，变成每一辆坦克都遵守的规则。
+3. **立体战场。** 阶地、坡道、河道，弧形和斜向的工事。站在高处，炮弹能越过对方躲着的矮掩体。
+4. **会变形的战场。** 砖墙一段段垮成瓦砾，油桶连锁，弹药堆殉爆，钟楼和吊车可以打倒，倒下后变成掩体或者桥；还有闸门、吊桥、沙暴、涨落潮。敌人的工兵也会这样对付你。
+5. **每关一种打法，全程一个故事。** 守、护送、破点、占领、猎杀五种任务围绕同一个「信标」展开；三个 Boss 都无法正面硬拼，必须绕着打、借助场地打。
+6. **越打越强，打完还想再打。** 关内三选一改装、势能连击与花式击杀、车体／主炮／支援搭配、每关三枚勋章、变异规则、十关连打的「远征」。
+
+### 保留下来的
+
+钉死的 vrpai 1.2.0 引擎、100% 代码生成的模型与材质（零外部素材、零外部链接）、WKWebView 的 UV2 安全布局、
+10 首无缝循环 BGM（第 N 关仍播第 N 首）、全套合成音效、无闪烁的命中反馈、全屏触控锁定、确定性的 `slice/` 模拟、
+一天十关五种生态的结构、七种特种敌人、三场 Boss 战的阶段结构、空袭与导弹齐射、v9 的出兵节奏（15→22 辆，清场即补）。
+
+### 需要您决定的 8 件事
+
+每一项都给了推荐默认值；全部采纳推荐即可直接开工。
+
+| # | 决策 | 选项 | 推荐 | 理由 |
+|---|---|---|---|---|
+| 1 | 瞄准与驾驶 | A 双摇杆（右摇杆瞄准，按住连射）· B 全自动瞄准 · C 混合：默认智能瞄准，右手区点按开火、拖动即手动瞄准，鼠标直接瞄准 | **C** | 手机上一只拇指也能打，高手有操作上限，桌面最自然。车体跟随摇杆方向转向，后拉为倒车 |
+| 2 | 镜头 | A 固定全景（现状）· B 跟随俯视：朝向固定，随瞄准方向前探，敌多或 Boss 时自动拉远 · C 车后跟随并旋转 | **B** | 场地可以做到两三屏大；手机上坦克的显示尺寸目标是 v9 的 1.7 倍左右；画面不转，摇杆方向永远不会乱。C 在手机上最难看清 |
+| 3 | 地形的立体程度 | A 平地加高矮道具 · B 阶地加坡道 · C 在 B 之上再加可从桥下穿行的桥面和跳崖 | **B** | 「高打低能越过矮掩体」一眼就懂，模拟仍然是确定性的。C 留到垂直切片之后再评估 |
+| 4 | 任务与基地 | A 十关都是守基地 · B 五种任务围绕一个会移动的「信标」，守基地保留在第 1、3、10 关；基地有血量，不再一击即溃 | **B** | 十关十种打法，仍是同一个故事；一击即溃在全向战场上太不公平 |
+| 5 | 成长与重玩 | A 只有掉落道具（现状）· B 加上关内三选一改装和势能 · C 再加车体／主炮／支援解锁、勋章、变异规则、远征 | **C** | 没有货币，没有内购，没有重复劳动；解锁只靠星星和勋章 |
+| 6 | 存档迁移 | A 保留已解锁关卡和星星；最高分与最快时间清零（计分和标准时间都变了）；关卡中途的存档从该关开头继续，保留分数与生命 · B 全部重新开始 | **A** | 与 #137 的原意和现行存档规则一致；v1 数据原样留在设备上 |
+| 7 | 名字与形象 | A 沿用现名与鹰徽基地 · B 起自己的名字，基地改为原创的「信标」 | **B** | 见下 |
+| 8 | 交付方式 | A 直接在主线上改（期间游戏不可玩）· B 新版在独立入口页上生长，v9 保持为线上版本，过了切片关口再一次切换并删除格子代码 · C 永久保留 v9 作「经典模式」 | **B** | 主线始终可玩；不长期维护两套游戏 |
+
+**关于第 7 项。** 这次改动之后，规则、关卡、敌人、目标都是新的，它不再是哪一款老游戏的复刻。沿用老游戏的名字和鹰徽，只会让它被当成翻版，
+也把别人的标志带进自己的作品里。所以本蓝图里的关卡、Boss 和基地都按原创形态书写，并建议起一个自己的名字。
+备选：「钢铁罗盘 · Steel Compass」（罗盘即 360°）、「信标之日 · Beacon Day」、「一日战线 · One-Day Front」，或由您命名。
+
+### 代价与节奏
+
+- 共 41 个子任务，分 6 波（第 7 节）。第 0–1 波打地基和战斗核心，第 2 波做出**垂直切片**：第 1 关在新系统里完整可玩。
+- 切片完成后有一道 **Owner 关口**：您亲手试玩第 1 关，决定继续、调整还是停止。此前 v9 一直是线上版本，没有任何玩家可见的变化。
+- 建议采纳后先登记前 16 个任务（第 0–2 波）；其余 25 个在关口之后按实测结果登记，避免把注定要改的任务提前写死。
+
+### 最大的三个风险
+
+| 风险 | 依据 | 对策 |
+|---|---|---|
+| 帧时间 | v9 的帧成本主要在「每个网格一次绘制」的 CPU 编码上，隐藏的网格也要算（#126）；v9 每个格子一个网格，已经贴着预算 | 新战场把静态世界合并成十几个网格，坦克从 10–12 个网格减到 4 个；场景总网格数不超过 220，写进关卡规则；第 0 波的渲染验证任务先在手机和平板档位上实测 |
+| 触屏手感 | 全向驾驶加瞄准是全新的操作 | 智能瞄准兜底；真实多点触控自动化检查；切片关口由您亲手验收 |
+| 敌人卡死 | v9 出现过（#120），而 20 个种子的测试没有发现 | 圆形碰撞加滑动、敌人之间软分离、停滞检测；每张图 200 个种子的「无停滞」检查 |
+
+### 不做的事
+
+联机对战、外部美术素材、更换或升级引擎、货币与内购、车后旋转视角、随机生成关卡、无尽模式（等远征验证了需求再说）。
+
+## 1. Audit of v9 (`main` @ `f353ec5`)
+
+### 1.1 What v9 is
+
+A continuous-position simulation with a four-direction model on top: tanks hold real `x, y`
+coordinates but a heading that is one of four strings, collide as axis-aligned boxes, and fire
+along an axis. Stages are 13×13 tables of tile names on a 2 m cell (26 m arena). The renderer
+frames the whole arena with one fixed perspective camera and draws about one mesh per non-empty
+cell. `slice/` has 32 test files and 463 tests.
+
+Three findings shaped this blueprint more than the rest:
+
+- **The free-angle pieces already exist in v9, as special cases.** The homing missile and the
+  bomber pass are continuous and three-dimensional (`slice/game-slice.mjs:3039`,
+  `slice/bomber-pass.mjs`); the bulwark already has frontal armour (`:1040`); the boss already
+  has a weak window (`:2197`); the turret is already its own scene node
+  (`web/tank-models.mjs:1008`), though nothing turns it.
+- **The frame budget is a mesh budget.** #115 and #126 measured that the cost is CPU draw
+  encoding per mesh, that hidden meshes still cost, and that lowering the resolution does not
+  help. v9 spends that budget
+  on one mesh per cell (44–97 tiles a stage) and 10–12 meshes per tank.
+- **The sim has no fixed step.** `web/main.js:1309` passes the clamped frame time straight to
+  the sim.
+
+### 1.2 Grid-locked: replaced
+
+| Area | Where | The assumption |
+|---|---|---|
+| Stage data | `slice/stage-layouts.mjs` | 13×13 `cells`, `GRID`, `TILE_RULES` by tile name |
+| Player movement | `slice/game-slice.mjs:759`–`885` | one axis at a time, box clamps, the corridor assist that snaps to lane centres |
+| Headings | `:35`, `:235`, `:1296`, `:1802`, `:2999` | `DIRECTIONS` strings; enemies re-roll among four cardinals |
+| Shells | `:979`, `:2975`, `:1125` | half-sizes chosen by axis; a square boundary |
+| Enemy movement | `:1808`–`1920`, `:1926` | `moveIntentEnemy` centres on a lane; `sweepTank` sweeps boxes |
+| Enemy planning | `slice/enemy-intent.mjs` | a 13×13 Dijkstra with four neighbours, cell occupancy, cardinal `laneTarget`, threat by cell distance and map side |
+| Special attacks | `:2099`, `:2154`, `:2107` | the mortar snaps to a cell centre and hits a cell square; the rail fires only along a cardinal lane |
+| Boss duels | `:2445`, `:2382`, `:2362`, `:2772` | cardinal lane attacks; an entrance searched over cells; spawn facings fixed to `down` |
+| Fortify | `slice/fortify.mjs` | the ±1-cell ring round the base |
+| Stage rules | `slice/stage-rules.mjs` | every rule counts cells |
+| Bots | `slice/sim-harness.mjs` | the defender and hunter route and shoot by cells |
+| Snapshot v1 | `slice/campaign-snapshot.mjs` | heading strings, cell keys (`intentCell`, `avoidCells`, `wallChanges`), a revision hashed from cells |
+| World build | `web/stage-plan.mjs`, `web/stage-scene.mjs`, `web/tile-walls.mjs`, `web/tile-water.mjs`, `web/tile-canopy.mjs` | the plan is read from cells; one mesh per wall or tree cell; the ground texture draws 13 grid lines |
+| Camera | `web/stage-plan.mjs:496` | `frameView` fits the whole grid; fov 36°, elevation 68°, never follows |
+| Actor sync | `web/main.js:131`, `:604` | `FACING[direction]`; `removeCell("col,row")`; no interpolation, turns snap |
+| Input | `web/input.mjs:212`–`275`, `:135`–`204` | the floating stick (#133) and the gamepad both snap to four headings; one tap is one shot; no pointer aim |
+| Surroundings | `web/campaign-map.mjs:109`, `web/teaching.mjs:5`, `web/hud.mjs:277`, parts of the desert, citadel and siege kits | map thumbnails painted from cells; the move hint measured in cells; threat edges named by map side; a few cell reads |
+
+### 1.3 Carried over
+
+| Layer | Kept | Change needed |
+|---|---|---|
+| Determinism | the seeded generator and its snapshot (`slice/bomber-pass.mjs:54`); the event list as the one interface (about 65 event types) | heading strings in events become vectors |
+| Run structure | `slice/stakes.mjs` (lives, score, chain, stars), `slice/campaign.mjs`, `slice/screens.mjs`, `slice/campaign-map.mjs` | extended for objectives, medals and loadouts |
+| Weapons | the homing missile, the bomber pass, the mortar's aim → impact → recover phases, the single special slot, the six non-ability pickups | bound to arena solids; lanes become any angle |
+| Bosses | phase thresholds, the cue, the weak window, escorts, the finale (`BOSS_DUEL`, `BOSS_DUELS`) | attacks and entrances redesigned (§3.5) |
+| Pacing | rosters of 15–22, empty-field reinforcement, progressive active count (#136) | moved into the director |
+| Engine layer | boot, coalesced commits, `web/lighting.mjs` with the theme table, `web/light-pool.mjs`, `web/quality.mjs`, `web/fx-park.mjs`, the WKWebView-safe geometry layout of `web/fx-cards.mjs` | the shadow target follows the camera (the calls are already there, `web/lighting.mjs:150`) |
+| Effects | `web/destruction-fx.mjs`, `web/combat-fx.mjs`, `web/shell-fx.mjs`, `web/feel.mjs`, `web/camera-feedback.mjs`, `web/telegraph-fx.mjs`, `web/duel-fx.mjs`, `web/pickup-fx.mjs`, `web/missile-trail.mjs`, `web/bomber-pass-view.mjs`, `web/battle-scars.mjs` | already take world positions; rubble is re-keyed from cells to chunks |
+| Tanks | `web/tank-models.mjs`, `web/elite-tank-models.mjs`, `web/tank-geometry.mjs` (`facingYaw` takes any angle) | mesh count cut to four; the turret driven |
+| Interface | the UI kit, the HUD band, screens, stage flow, records, checkpoint and continue flow, `web/event-guards.mjs`, `web/touch-controls.mjs`, gamepad polling | new HUD elements (§5.4) |
+| Audio | `web/audio.mjs` (all cues synthesised, eight voices), `web/bgm.mjs` (ten gapless tracks), `web/flow-score.mjs` | new cues, stereo placement (§5.5) |
+| Method | the proxy perf profiles (#126), the real-touch driver (#133, #114), the readability audit (#124), the capture book (#115) | reused as the acceptance checks of the DAG |
+
+### 1.4 Removed at cutover (issue F5)
+
+- `slice/`: `stage-layouts.mjs`, `stage-rules.mjs`, `enemy-intent.mjs`, `fortify.mjs`, the grid
+  bots, and the tests that pin grid behaviour: `corridor-assist`, `drive-fire-hit`, `enemy-sim`,
+  `boss-sim`, `stage-sim`, `wave-sim`, `specialist-attacks`, `boss-duels`, `boss-staging`,
+  `enemy-intent`, `stage-rules`, `stage-layouts`, `desert-stages`, `night-stages`,
+  `citadel-foundry`, `fortify`, `campaign-balance`, `game-slice`. The snapshot, replay and
+  fixture tests are rewritten for version 2. `slice/fixtures/v1/` stays: those saves must keep
+  loading.
+- `web/`: `stage-plan.mjs`, `stage-scene.mjs`, `tile-walls.mjs`, `tile-water.mjs`,
+  `tile-canopy.mjs`, `eagle-hq.mjs`, the four-heading snap in `input.mjs`, and the cell-reading
+  halves of the five biome kits, whose looks move onto the new world view.
+
+Until F5 none of these is touched: the arena build lives in new files beside them.
+
+## 2. Simulation architecture (`slice/`)
+
+The simulation stays what it is today: plain ES modules, no DOM, no engine, one seeded random
+source, events out. What changes is the model of space. Everything below is a starting value in
+one tuning table; the balance issue (F3 in the DAG) owns the final numbers.
+
+### 2.1 Rules of the new model
+
+1. **World space in metres.** The sim plane is `(x, y)`; the renderer maps it to `(x, z)` and
+   draws the sim's height `h` on its `y`. A tank is about 2.2 × 1.6 m; arenas are 44–60 m across
+   (v9: 26 m).
+2. **Headings are unit vectors**, not strings and not angles. A hull has `(fx, fy)`, a turret has
+   `(tx, ty)`. Turning is a rotation toward a target vector by a capped step; hot paths use only
+   `+ − × ÷` and `Math.sqrt`. Trigonometry is allowed in arena authoring helpers, which run once
+   at compile time.
+3. **Fixed step.** `SIM.dt = 1/60`. `web/` owns an accumulator (at most 3 steps per frame) and
+   interpolates the two latest states for drawing. v9 steps with the variable frame `dt`
+   (`web/main.js:1309`), so a 30 Hz tablet and a 60 Hz phone already run different physics; with
+   sliding collision and turn rates that difference becomes visible, and the bot harness would
+   no longer measure the game the device plays.
+4. **Analog input is quantised at the boundary.** The action carries `move` and `aim` as
+   integers in −127…127 per axis. What is recorded is exactly what is applied, so a replay is
+   the seed plus the action stream.
+5. **State is plain data.** Caches that can be rebuilt (flow fields, spatial hash) are not part
+   of the snapshot. The arena's `revision` is a hash of its authored spec, never of compiled
+   floats.
+6. **Same kinematics for everyone.** Enemy AI outputs the same `move`/`aim` intent the player
+   does and goes through the same drive model. One tuning table, one collision path.
+
+Bit-exact replay is guaranteed per JS engine, as today. Cross-engine bit-exactness (a Node-recorded
+replay verified in WKWebView) would need deterministic trig in the authoring helpers; no consumer
+needs it today, so it is not built.
+
+### 2.2 The action and the tank
+
+| Action field | Meaning |
+|---|---|
+| `move: { x, y }` | −127…127 per axis, screen-relative; zero when idle |
+| `aim: { x, y }` or `null` | a manual aim direction; `null` hands the turret to smart aim |
+| `aimPoint: { x, y }` or `null` | the world point under a mouse pointer, for arcing guns |
+| `fire`, `ability`, `support` | booleans |
+| `pick: 0, 1, 2` or `null` | the field-upgrade choice while a supply drop is open |
+
+| Tank field | Meaning |
+|---|---|
+| `id`, `faction`, `hull`, `gun` | identity and loadout |
+| `x`, `y`, `tier`, `h` | position; `h` derives from the arena's height function |
+| `fx`, `fy`, `tx`, `ty` | hull and turret headings |
+| `vx`, `vy` | velocity; the lateral part bleeds off with surface grip |
+| `sp`, `spMax`, `armor` | structure points and armour class |
+| `reload`, `reverseTimer`, `invincible` | timers |
+
+### 2.3 Drive model
+
+The stick points where the player wants to go on screen; the hull turns toward it and drives.
+There is no strafing: a tank that wants to keep its front toward a threat backs up.
+
+| Rule | Behaviour | Start value (player, Vanguard hull) |
+|---|---|---|
+| Turn | rotate the hull toward the stick direction at a capped rate; 25 % faster below 20 % speed | 230°/s |
+| Throttle | target speed = top speed × stick length × `max(0, cos e)^1.5`, where `e` is the heading error | 6.5 m/s, accelerate 20 m/s², brake 30 m/s² |
+| Back-step | stick more than 120° off the heading: drive in reverse without turning for the grace time, then commit to the turn | 0.45 s grace, reverse at 65 % speed |
+| Grip | lateral velocity is removed by the surface's grip each step | road 1.0, sand 0.8, mud 0.6, ice or oil 0.15 |
+| Slope | ramps slow the climb and speed the descent | −25 % up, +10 % down |
+| Turret | slews toward the aim direction independently of the hull | 400°/s |
+
+Enemy hulls use the same model with slower rates (a Heavy turns at 80°/s and slews at 90°/s), so
+out-turning a slow turret is a real tactic rather than a script.
+
+### 2.4 Collision: circles that slide
+
+- **A tank moves as a circle** of radius 0.95 m. A circle cannot snag when it rotates and slides
+  cleanly along any surface.
+- **Static shapes** are circles, capsules (a segment with a radius) and convex polygons of at
+  most eight vertices. Wall runs compile to capsules, so the joints between wall chunks produce
+  the same normal as the faces around them and a breach has rounded jambs.
+- **Resolution** is projection, at most four passes per step: find overlaps through a uniform
+  spatial hash (4 m cells), push out along the deepest contact, remove the velocity into the
+  surface, repeat. At 60 Hz the fastest tank moves 0.15 m per step, far less than its radius, so
+  tanks need no swept test.
+- **Tank against tank** is circle against circle, separated by mass share (a boss does not
+  move; the player can shoulder a Scout aside). Pairs are processed in id order, twice per step.
+  Enemy pairs separate softly, so two enemies can never lock each other in place — the cause of
+  v9's #120.
+- **Order is fixed**: shapes by compile index, tanks by id. Ties resolve by that order.
+
+### 2.5 Height: terraces, ramps and what they do to shells
+
+The arena is 2.5D: every walkable point belongs to a **tier** (0, 1 or 2, about 1.2 m apart) or
+to a **ramp** joining two tiers. `heightAt(x, y)` is flat on a tier and linear on a ramp.
+
+- A cliff edge compiles to a collider for tanks on both of its sides; tiers are changed only on
+  ramps. (Ledge drops and drive-under decks are held back; see Owner decision 3.)
+- A shell remembers its `originTier` and its current tier. It follows ramps. Crossing a cliff
+  edge downward it carries on over the lower ground; meeting a cliff from below it bursts on the
+  face.
+- **Low cover** (sandbags, parapets, wrecks, rubble) blocks tanks and blocks shells fired from
+  its own tier, but not shells whose `originTier` is higher. That one rule is the whole
+  high-ground advantage, and it reads at a glance: from above you shoot over what they hide
+  behind.
+- Arcing weapons (mortar, howitzer, air support, missiles) ignore tiers and cover, as the v9
+  mortar already ignores walls.
+
+### 2.6 Shells, armour facing and ricochet
+
+A shell is a point with a small radius, swept each step as a segment against tank hitboxes
+(oriented boxes, 2.2 × 1.6 m, turned with the hull), solids, props, the arena outline and other
+shells. v9's `segmentContact` generalises from axis-aligned boxes to convex shapes.
+
+**Armour facing** is decided by where the shell came from in the hull's frame: within 55° of
+the bow is *front*, within 45° of the stern is *rear*, the rest is *side*. Damage is base
+damage × the multiplier of the target's armour class:
+
+| Armour class | Front | Side | Rear | v9 units in this class |
+|---|---|---|---|---|
+| light | ×0.5 | ×1 | ×1.5 | basic, fast |
+| medium | ×0.5 | ×1 | ×2 | power, mortar, rail, the player |
+| heavy | ×0 — ricochet | ×0.75 | ×2 | armor, bulwark (front arc widened to 75°) |
+| fortress | ×0 | ×0 | weak points only | boss plating |
+
+Health is counted in structure points (SP); the HUD draws two SP as one pip. With a base cannon
+damage of 4: a basic tank (4 SP) falls to one side or rear hit or two frontal hits; a Heavy
+(12 SP) cannot be hurt from the front at all, takes four side hits or two rear hits. The player
+(Vanguard, 8 SP) loses 1 SP to a frontal hit from a basic gun, 2 from the side, 3 from behind.
+
+- **Ricochet.** A multiplier of 0 means the shell bounces off the plate and flies on, live, and
+  the HUD says 「跳弹」. Steel and rock bounce a shell that arrives more than 60° off the surface
+  normal; otherwise it bursts. A standard shell bounces once and keeps 85 % of its speed.
+- **Masonry** takes the hit: a wall chunk has two damage states, then becomes rubble (low
+  cover). Timber is pierced once. Water never stops a shell.
+- **Splash** (high-explosive, barrels, mortar) has a full inner ring and a half outer ring, and
+  is blocked by full-height solids with one ray per candidate — cover works against explosions.
+- **Shell speed** is 22 m/s for the player and 14–18 m/s for enemies. An enemy shell crossing
+  12 m takes about 0.75 s, which a moving tank can sidestep. Dodging is new: v9's lanes allowed
+  none.
+
+v9 already contains the seeds of all this in axis-aligned form: the bulwark's frontal glance
+(`glanceDot`, `slice/game-slice.mjs:1040`), the boss weak window (`:2197`) and the mortar that
+ignores walls (`:2154`). The redesign turns three special cases into one rule every tank obeys.
+
+### 2.7 Aim: smart by default, manual on demand
+
+Aim assistance lives in the sim, so it is deterministic and bots and replays see it.
+
+- **Smart aim** (`aim: null`): score every enemy that is in line of sight and in range by
+  distance, by angle from the hull's bow (or from the last manual aim for 1.5 s after it ends),
+  by turret travel time and by priority (threat to the objective, a telegraphing special, low
+  health), with a 15 % bonus for the current target so the lock does not flicker. The turret
+  slews to an intercept solution (a quadratic; one `sqrt`) capped at 1.2 s of lead.
+- **Manual aim** (`aim` set): the turret follows the given direction. On touch only, an aim
+  within 6° of a valid intercept snaps to it.
+- **Fire** shoots along the barrel, never along the input: a turret still slewing shoots where
+  it points. With smart aim, `fire` held waits until the barrel is within 4° of the solution.
+
+### 2.8 Enemy navigation and steering
+
+**Navigation grid.** `compileArena` rasterises the arena into a 1 m navigation grid (about
+2,000–2,600 cells). The grid is how enemies *plan*; they move in continuous space. Each cell
+carries: blocked, tier, ramp link, surface cost, breach cost (masonry can be shot through, as
+v9's `brickCost`), hazard cost and clearance (a two-pass distance transform; cells closer to a
+solid than the tank radius are blocked, cells near solids cost more, so routes keep to the
+middle of a passage).
+
+- **Flow fields** per shared goal (the objective, the player's last known position), built by
+  Dijkstra with a binary heap — v9's field (`slice/enemy-intent.mjs:112`) with a heap instead of
+  its O(n²) scan. A field is rebuilt when the world revision or the goal cell changes, at most
+  one field per six steps. Sampling the distance bilinearly gives a continuous direction.
+- **A\*** with string-pulling for private goals: a flank point behind the player, a perch on
+  high ground. At most two flankers hold a path at once; replanning every 1.5 s.
+- **Steering** blends the route direction with separation from other tanks and three short
+  feeler rays against the collision world, and emits a `move` vector.
+
+**Roles** replace v9's `raid`/`hunt`/`roam` intents:
+
+| Role | Does | v9 unit that takes it |
+|---|---|---|
+| Assault | drives on the objective, breaching masonry when that is cheaper than going round | basic, power |
+| Hunter | closes on the player and holds mid range | power, basic |
+| Flanker | routes to the player's rear arc and attacks from there | fast |
+| Sniper | holds a perch with a long sightline, relocates after three shots | rail |
+| Artillery | stays out of sight, shells the player's position, flees inside 6 m | mortar |
+| Bulwark | keeps its front on the biggest threat; others advance behind it | armor, bulwark |
+| Sapper (new) | targets the toys: cover the player uses, bridges, barrels next to the player | — |
+
+**Fairness on a phone**, carried from v9 and extended: at most two enemies (three from stage 7)
+hold an *attack token* against the player at once; one special wind-up at a time
+(`specialSlotBusy`, `:2046`); every shot is preceded by a 0.3 s barrel glint; a turret needs
+0.35–0.6 s after gaining sight before it may fire.
+
+**Perception.** Line of sight is a ray against full-height solids, cliffs and concealment
+volumes (canopy, smoke, sandstorm). Enemies keep a last known position for 3 s. Breaking sight
+and coming back from another side is therefore real.
+
+**No stuck tanks** is an invariant, not a hope. The ladder: circle sliding → soft separation
+between enemies → a stall detector (less than 0.5 m of progress in 1.5 s while wanting to move)
+that penalises the local cells and replans (v9's `avoidCells`) → a 0.6 s reverse-and-turn. The
+harness asserts that no enemy is stalled for more than 4 s across a 200-seed sweep of every
+arena; that number comes from #120, which a 20-seed sweep missed.
+
+### 2.9 Encounters, objectives and the director
+
+A stage is one to three **phases**. Each phase has one objective and a list of encounter beats;
+between phases a supply drop lands and the player picks one of three field upgrades (§4).
+
+| Objective | Won when | Lost when |
+|---|---|---|
+| Defend | the phase's waves are spent | the beacon's SP reach 0 (it has pips, it is not one-hit, and a threat warning precedes every hit, as v9's `eagle-threatened`) |
+| Escort | the convoy reaches the end of its authored path | the convoy is destroyed |
+| Breach | every strongpoint is destroyed | — (time pressure comes from par and reinforcements) |
+| Hold | the capture meter fills; it rises while the player is in the zone with no enemy in it | — |
+| Hunt | the marked target is destroyed | the target escapes, where the stage says it can |
+
+The **director** replaces the wave timer but keeps v9's pacing rules from #136: rosters of 15–22,
+three active units early rising to five or six, and an immediate reinforcement when the field is
+empty. A beat names its entry gates, its units and roles, and its trigger (time, units left or
+objective progress). Player lives, respawn and the game-over rule stay as in v9.
+
+### 2.10 Step order
+
+One step runs: player intent → director → AI intent → drive integration → collision → turrets
+and fire control → shells, beams, mortar timers, missiles → damage → props and hazards →
+objectives → pickups and upgrades → reap and spawn → events. The event list remains the one
+interface to the renderer and audio; v9's event types (about 65) keep their names where the meaning
+is unchanged, and events that carried `direction` strings carry a heading vector instead.
+
+### 2.11 Module plan
+
+`slice/game-slice.mjs` is 3,347 lines, and its movement, shell, enemy, special-attack, duel and
+spawn code all assume an axis or a cell (§1.2 lists the lines). Patching free-angle rules into it in place was considered and rejected: nearly every
+function would be rewritten anyway, and one file blocks parallel work. The replacement is a thin
+orchestrator plus subsystems, each owned by one issue:
+
+| New module | Replaces |
+|---|---|
+| `slice/geom.mjs`, `slice/kinematics.mjs` | `movePlayer*`, `clamp*`, corridor assist, `sweepTank`, `moveEnemy` |
+| `slice/arena/spec.mjs`, `slice/arena/compile.mjs`, `slice/arena/rules.mjs`, `slice/arenas/` | `slice/stage-layouts.mjs`, `slice/stage-rules.mjs` |
+| `slice/ballistics.mjs` | `stepShots`, `shotContact`, `damageTank`, `resolveWallHit`, `stepShotPairs` |
+| `slice/world-props.mjs` | wall state in `buildStageState`, `slice/fortify.mjs` |
+| `slice/nav.mjs`, `slice/ai/steering.mjs`, `slice/ai/roles.mjs`, `slice/ai/director.mjs` | `slice/enemy-intent.mjs`, `thinkEnemy`, `moveIntentEnemy`, `stepWave` |
+| `slice/objectives.mjs`, `slice/upgrades.mjs`, `slice/loadout.mjs` | new |
+| `slice/missiles.mjs` (extracted), `slice/bomber-pass.mjs` (kept) | homing-missile code inside `game-slice.mjs` |
+| `slice/game-slice.mjs` (rewritten, thin) | itself |
+
+`slice/stakes.mjs`, `slice/campaign.mjs`, `slice/screens.mjs`, `slice/campaign-map.mjs` and
+`slice/replay.mjs` keep their roles and are extended; `slice/campaign-snapshot.mjs` gains
+version 2 (§6); `slice/sim-harness.mjs` gets free-angle bots.
+
+## 3. Arenas and the interactive battlefield
+
+### 3.1 The arena data model
+
+A stage is no longer a 13×13 table of tile names. It is an **arena spec**: shapes in metres,
+written in code with a few combinators, compiled once into what the sim and the renderer need.
+"Procedural" keeps its v9 meaning — built by code, no imported assets — and every arena is
+authored by hand.
+
+```js
+export const STAGE_01 = arena({
+  level: 1,
+  name: "集市广场 · Market Plaza",
+  biome: "courtyard",
+  landmark: "the fountain and the bell tower",
+  tacticalIdea: "the plaza is round and has no back wall — keep turning",
+  size: { w: 44, h: 40 },
+  outline: polygon([[-22, -18], [-6, -20], [14, -19], [22, -8], [20, 14], [0, 20], [-21, 15]]),
+  terrain: [
+    plateau({ tier: 1, shape: polygon([[10, -19], [22, -8], [21, 0], [12, -4]]) }),
+    ramp({ from: 0, to: 1, quad: [[8, -6], [12, -4], [10, -1], [6, -3]] }),
+    water({ shape: circle(0, 1, 3.2), depth: "deep" }),
+  ],
+  solids: [
+    wall({ material: "masonry", height: "full", path: arc(0, 1, 9.5, 205, 335) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[-6, 9], [-2, 11], [3, 10.5]]) }),
+    block({ material: "steel", height: "full", shape: box(-14, 5, 3, 2, 28) }),
+  ],
+  props: [
+    barrel(6.5, -3), barrel(7.4, -2.2), ammoDump(-11, 8),
+    tower({ at: [15, -9], falls: [[-1, 0.2], [0, 1]], becomes: "low-cover" }),
+  ],
+  cover: [canopy(circle(-15, -9, 3.5))],
+  markers: {
+    start: [0, 14], beacon: [0, 17],
+    gates: [gate("north", [2, -19]), gate("west-alley", [-21, -3]), gate("east-stair", [21, -4])],
+    perches: [[16, -11]],
+    supply: [[0, 7]],
+  },
+});
+```
+
+| Spec part | Holds | Compiles to |
+|---|---|---|
+| `outline` | one closed polygon, concave allowed | boundary colliders, camera limits, nav mask |
+| `terrain` | plateaus (tier 1–2), ramps, water (deep or ford, with a flow vector), surfaces (sand, mud, ice, road) | `heightAt`, tier map, cliff colliders, grip and speed table |
+| `solids` | walls along a polyline or an arc, and blocks (box, circle, polygon); a material (masonry, steel, rock, timber, sandbag) and a height (low or full) | capsule and polygon colliders; masonry walls are cut into chunks about 2 m long, each with its own state |
+| `props` | the interactive toys of §3.3 | prop state machines |
+| `cover` | concealment volumes (canopy, awning, smoke vent) | sight blockers that stop neither tanks nor shells |
+| `markers` | start, beacon, gates, perches, supply points, objective points, the convoy path | spawn, objective and AI anchors |
+
+`compileArena(spec)` returns colliders with a spatial hash, the chunk list, the height function,
+the 1 m navigation grid with clearance, the markers, a budget report and a `revision` hashed
+from the spec. It also returns *view descriptors* (the same shapes, grouped by material) so that
+`web/` meshes exactly what the sim collides with and `slice/` still imports nothing from `web/`.
+
+### 3.2 Arena rules
+
+`slice/arena/rules.mjs` succeeds `slice/stage-rules.mjs`: every arena passes every rule, the
+allow-list stays empty, a failure names the arena, the rule and the place.
+
+| Rule | Check |
+|---|---|
+| Reach (kept) | every gate has a tank-wide route to every objective when masonry counts as passable |
+| Two approaches (kept) | two routes from the gates to each objective share no nav cell beyond 6 m of their ends |
+| Breach cost (kept) | the fewest masonry chunks between a gate and a line of fire on the beacon is 1 on stages 1–2, 1–2 on 3–6, 2–3 on 7–10, never 0 |
+| Fair start (kept) | the start has two exits; no gate or perch sees it |
+| Asymmetry (kept) | at most 60 % of the nav mask equals its mirror image, except on stage 1 |
+| Identity (kept) | `landmark` and `tacticalIdea`; a boss stage also declares its boss gate and an open duel floor of at least 12 m |
+| No pocket (new) | every walkable cell can reach the start; nothing can be driven into and not out of |
+| Width (new) | every routed passage is at least 2.6 m wide |
+| High ground has an answer (new) | every raised region has two ramps, or one ramp and an approach that cannot be seen from it |
+| Not a grid (new) | at most half of the total wall length lies within 5° of an axis; the arena has at least one curved run and one diagonal sightline of 18 m or more |
+| Budget (new) | at most 36 wall runs, 160 chunks, 24 props, 8 concealment volumes, 8 lamps and 3,000 nav cells |
+
+*Not a grid* is the rule that keeps the next ten arenas from drifting back into corridors.
+*Budget* ties authoring to the frame-time limits of §5.2 before anything is drawn.
+
+### 3.3 Battlefield toys
+
+Every toy is a small state machine in `slice/world-props.mjs` with a view in `web/`; every one
+changes the navigation grid's revision, so the enemy reacts to what the player did to the map.
+
+| Toy | Behaviour | What the player does with it |
+|---|---|---|
+| Masonry wall | chunks: whole → cracked → rubble; rubble is low cover | opens a flank where there was none; enemies do the same to the player's cover |
+| Fuel barrel | one hit; blast 3.5 m; neighbours go 0.12 s later; leaves fire for 4 s | chain a row; cut a street with fire |
+| Ammo dump | two hits; blast 5 m; six cook-off shells in seeded directions that ricochet | punishes whatever shelters beside it |
+| Topple (bell tower, chimney, crane, marked tree) | shot at the base, it creaks for 1 s and falls along the authored direction nearest the shot; crushes; becomes cover, a wall or a bridge | drop it on a Heavy; bridge a canal; close an alley |
+| Gate and switch | a solid that a shot switch, a pressure plate or a timer opens and closes | choose which route exists |
+| Bridge | a span with SP; destroyed, it takes what stands on it; a drawbridge toggles | deny a crossing; drop a boss |
+| Emplacement | a fixed gun with a 120° arc and an immune front; some can be captured by holding their pad | go round it — or take it |
+
+Each biome adds its signature mechanics, introduced in its first stage and tested in its second:
+
+| Biome | Signature mechanics |
+|---|---|
+| Courtyard | the bell tower (the first topple); market awnings (concealment that burns away) |
+| Desert | sandstorm fronts that cross the arena every 35 s and cut sight to 8 m for both sides; oil pipelines that burn along their length when shot |
+| River (the fort, then the forest) | a sluice wheel that drains a channel for 20 s, opening one crossing and closing another, and a current that carries tanks downstream in a ford; canopy and fog that conceal, and marked trees that fall to block a trail or bridge a ravine |
+| Citadel | a turntable that turns every hull standing on it; a crucible channel poured on a visible timer, lethal for 6 s |
+| Siege | a tide that opens sandbars and floods the low quay on a 40 s clock; ring-wall sections that collapse on a timer |
+
+### 3.4 The ten stages
+
+The day arc, the five biomes, the three boss stages and the ten BGM tracks keep their v9 order;
+track N still plays on stage N. Every arena is new.
+
+| # | Name | Biome · hour | Phases | Arena | Teaches |
+|---|---|---|---|---|---|
+| 1 | 集市广场 · Market Plaza | courtyard · morning | Defend → Hunt one Heavy | a round plaza about a fountain; five streets enter at uneven angles; a bell tower | driving, smart aim, the back-step; a Heavy's front bounces shells — circle the fountain to its stern, or drop the tower on it |
+| 2 | 老城弯街 · Crescent Street | courtyard · late morning | Escort → Hold the terrace | a crescent street round a hill block cut by diagonal alleys; a rooftop terrace with a stair ramp at each end | high ground shoots over parapets; Scouts come through the alleys for your stern |
+| 3 | 碉堡弧线 · Bunker Arc | desert · hard noon | Breach three bunkers → Defend the pass | two dune terraces; an arc of steel bunkers across a pass; a dry wadi behind them | bank a shell off the pass wall into a bunker's rear door; move under the sandstorm; mortar warnings |
+| 4 | 运河大桥 · Canal Bridge | desert · golden hour | Hold the bridgehead → **Boss: the Warden** | a canal crossing the arena on the diagonal; one stone bridge, one ford with a current, one dock crane | making and denying crossings |
+| 5 | 河畔星堡 · Star Fort | river · dusk | Breach two bastion batteries → Hold the keep | a star fort with four angled bastions inside a moat; a sluice wheel outside | break the line of sight; drain the moat and go in under the walls |
+| 6 | 暮色林地 · Twilight Forest | river · blue hour | Escort → Hunt the Ghost | clearings joined by winding trails; a ravine with one log bridge; a watchtower knoll | concealment works both ways; find a hidden gun by its tracer, its sound and its tracks |
+| 7 | 钢铁城门 · Citadel Gate | citadel · overcast evening | Breach two winch houses → **Boss: the Marshal** | a fan-shaped forecourt; a curved colonnade of steel pillars; two raised galleries with ammo hoists | pillars break a missile's sight; fronts are walls — go round |
+| 8 | 铸造厂 · Foundry Crossfire | citadel · night | Hold three relays in turn → Hunt the Twin Furnaces | two conveyor lanes crossing on the diagonal; a turntable on the crossing; a crucible channel; catwalks | timing a hazard; using the floor against two Heavies that guard each other's stern |
+| 9 | 月下港湾 · Moonlit Harbour | siege · moonlight | Escort to the lighthouse → Hunt the gunboat | piers and causeways at angles round a basin; sandbars at low tide; a drawbridge; two coastal guns | reading a clock in the world; capturing an emplacement |
+| 10 | 最后的围城 · The Last Siege | siege · fires and alarms | Defend → Breach two siege batteries → **Boss: the Crown** | two concentric ring walls, already breached, with sections still falling; the beacon tower at the centre | everything at once |
+
+Across the campaign: Defend three times, Escort three, Breach four, Hold four, Hunt four, and
+three boss duels. No two neighbouring stages open with the same objective.
+
+### 3.5 Bosses
+
+Each boss is built so that it cannot be beaten head-on and never has to be fought head-on. Phase
+breaks, the incoming warning, escorts and the 1.5 s finale keep their v9 structure
+(`BOSS_DUEL`, `BOSS_DUELS`); what replaces the cardinal lane attacks is below.
+
+**桥头守卫 · The Warden** (stage 4). A casemate assault gun: no turret, the gun fixed in the bow
+with 20° of traverse, a hull that turns at 45°/s, and a dozer blade that makes its whole front
+arc fortress-class.
+- *Weak points:* the two track units (three side hits stop it for 4 s) and the radiator grille
+  on the stern (×2).
+- *Attacks:* an aimed heavy shell with a visible aim line, then two in quick succession
+  (v9's `guard-shot` and `guard-double`, at any angle). Phase 2 adds a dozer charge along a
+  marked line; it flattens cover, and stuns the Warden for 3 s if it ends in the bridge abutment
+  or a steel pylon.
+- *The arena's answer:* bait the charge onto the bridge and shoot out the span; drop the crane
+  on it.
+
+**导弹元帅 · The Marshal** (stage 7). A wide launcher with two missile racks and a radar mast.
+- *Weak points:* each rack can be shot off, which halves the volley and is the phase break.
+  After every volley the racks stand open for 2 s and take double damage — v9's weak window, now
+  a place as well as a moment, because the racks open toward the stern.
+- *Attacks:* aimed shot and reposition (v9), then volleys of v9's homing missile. A missile
+  guides for 0.75 s and then flies straight, so the colonnade matters: lead a missile into a
+  pillar, or back into the Marshal. Phase 2 brings a Scout escort and fire from the gallery.
+
+**城堡王冠 · The Crown** (stage 10). A fortress crawler three tanks wide.
+- *Phase 1:* a shield collar covers 240° of it and turns at 25°/s. Four corner turrets can only
+  be hit through the 120° gap, so the player circles with the gap or banks a shell off the ring
+  wall into it.
+- *Phase 2:* the collar drops. The Crown sweeps its rail beam through a full circle — outrun it,
+  or stand behind a wall section, which the beam then destroys — and shells the player's
+  position.
+- *Phase 3:* the core opens on the stern only; escorts arrive and missiles join.
+
+Three smaller set-piece encounters close stages 6, 8 and 9:
+
+- **幽灵 · The Ghost** — a Rail elite that is invisible under canopy until it fires.
+- **熔炉双子 · The Twin Furnaces** — two Heavies that keep back to back; the pour or the
+  turntable separates them.
+- **炮艇 · The Gunboat** — it cannot be shot from the shore; the player captures a coastal gun
+  and holds its pad through three salvos while the gunboat shells marked ground.
+
+### 3.6 The enemy roster
+
+The seven v9 units stay, each with the role of §2.8 and an armour class of §2.6. One unit is
+added, the **Sapper**, because a battlefield that can be reshaped needs an enemy that reshapes
+it. Fixed **emplacements** are arena props, not roster units.
+
+## 4. Progression and replayability
+
+Three layers, each answering one question. Nothing here is a currency, a grind or a purchase.
+
+### 4.1 Inside a stage: field upgrades (战地改装)
+
+*"What do I become in this fight?"* Between phases a supply drop lands at a marked point. Driving
+onto it pauses the sim and offers three cards from a seeded draw; the pick lasts until the stage
+ends. A stage has one or two drops. Twelve cards to start, in four families:
+
+| Family | Card | Effect |
+|---|---|---|
+| Firepower | 穿甲弹芯 AP core | every front multiplier improves one class: a Heavy's front takes ×0.5 instead of bouncing |
+| | 高爆弹 HE shells | 2 m splash; a masonry chunk breaks in one hit |
+| | 双发装填 Double tap | two-round burst; reload +25 % |
+| | 跳弹大师 Bank shot | one more bounce; a bounced shell deals ×1.5 |
+| Mobility | 强化引擎 Tuned engine | +15 % speed; the back-step runs at full speed |
+| | 稳定履带 Wide tracks | ignores grip and slope penalties |
+| | 快速炮塔 Fast traverse | +50 % turret speed; reload −15 % |
+| Protection | 侧裙装甲 Side skirts | side hits count as frontal |
+| | 维修无人机 Repair drone | 1 SP back every 6 s after 4 s without a hit |
+| | 应急护盾 Reactive plate | absorbs the first hit after 10 s unhit |
+| Battlefield | 地雷 Mines | the ability button also drops a mine; three charges |
+| | 爆破专家 Demolition | barrels and dumps the player sets off reach 40 % further and do not hurt the player |
+
+### 4.2 Inside a fight: momentum (势能)
+
+*"Why play boldly?"* v9's chain stays (`slice/stakes.mjs`): a kill within four seconds of the
+last raises the multiplier from ×1 to ×5, and a hit on the player resets it. Two additions:
+
+- **Style kills** raise the chain one extra step and are named on screen: 背击 (rear), 跳弹
+  (ricochet), 连锁 (chain blast), 高地 (from high ground), 碾压 (crush).
+- At ×5 the tank enters **超载 Overdrive** for 6 s: reload −40 %. The chain also charges the
+  support ability.
+
+So the score, the ability and the spectacle all reward the same thing: flanking and using the
+battlefield.
+
+### 4.3 Across the campaign: loadout
+
+*"How do I want to play?"* Chosen on the stage intro card, unlocked by stars.
+
+| Slot | Choices (unlock) |
+|---|---|
+| Hull | 先锋 Vanguard — 8 SP, 6.5 m/s (start) · 轻骑 Scout — 6 SP, 8.5 m/s, turret 480°/s (6 stars) · 堡垒 Bastion — 12 SP, 5 m/s, front one armour class higher (14 stars) |
+| Gun | 主炮 Cannon (start) · 速射炮 Autocannon — four rounds a second, light damage (4 stars) · 榴弹炮 Howitzer — arcs to the aim point over cover and tiers, splash, slow reload (10 stars) · 磁轨炮 Railgun — 0.8 s charge, pierces masonry and one tank (18 stars) |
+| Support | 空袭 Air support and 导弹齐射 Missile strike (both are v9 code, kept) · 工事 Fortify (v9's fortify, generalised from the 3×3 ring to the nearest objective or cover) · 烟幕 Smoke — a concealment volume for 8 s |
+
+v9's two ability pickups become one *support charge* pickup, because the ability is now a
+choice. The other six pickups stay, restated for the new model: shield, rapid fire, freeze, extra
+life, heavy shell (the next three shells ignore front armour) and beacon ward; one is added,
+repair (+3 SP).
+
+### 4.4 After the campaign: mastery, mutators, the Gauntlet
+
+*"Why come back?"*
+
+- **Stars** stay exactly as in v9: clear; clear without losing a life; also beat par.
+- **Medals**: three per stage, authored for that arena so that each one teaches a use of its
+  toys — "drop the bell tower on a tank", "destroy a bunker with a banked shell", "never be hit
+  by the Warden's charge". Thirty in all. Medals unlock mutators and paint schemes.
+- **Mutators** (变异), picked on the stage card, each with a score multiplier: 镜像 Mirror (the
+  arena is flipped — free, because an arena is data), 精英 Elite (every enemy one armour class
+  up), 铁雨 Iron rain (marked shelling at random), 夜战 Blackout (lamps off), 急行 Rush
+  (reinforcements 30 % faster).
+- **远征 Gauntlet**: all ten arenas in one run on one pool of lives; field upgrades carry from
+  stage to stage; the day's seed fixes the upgrade draws and two mutators. Best run is a local
+  record.
+
+Deliberately left out: an endless mode (until the Gauntlet shows the demand), online
+leaderboards (there is no server), random arena generation (the vision of `docs/design.md` is
+ten hand-made places).
+
+## 5. Camera, rendering, controls and audio (`web/`)
+
+### 5.1 Camera
+
+v9 frames the whole 26 m arena from a fixed point. The arena build follows the player through a
+battlefield two to three screens across.
+
+| Property | Value | Why |
+|---|---|---|
+| Type | the same `PerspectiveCamera`, fov 36° | the browser route of the pinned SDK passes position, target, up, fov and clip planes only; orthographic and `zoom` are not wired |
+| Yaw | fixed, north up | the stick stays screen-relative for the whole game; nobody loses their bearings on a phone |
+| Elevation | 58° (v9: 68°) | shows wall faces, slopes and tank sides; a 2 m wall hides 1.25 m of ground behind it |
+| Visible ground | target 30 m wide in 16:9 landscape, 17 m wide and about 30 m deep in phone portrait | a tank is drawn about 1.7× as large as in v9, which must fit 31 m into the screen's short side; a target that A3 confirms on the proxies |
+| Follow | the target is the player plus 3 m along the aim and 0.35 s of velocity, on a critically damped spring | the view opens toward what the player is aiming at |
+| Zoom | the distance scales 1.0 → 1.15 when four or more threats are near or a boss is active, over 0.8 s | zoom is a dolly, never a lens change |
+| Limits | the view rectangle stays inside the arena outline plus a 3 m margin | no view of the void |
+| Feedback | `web/camera-feedback.mjs` unchanged: it already offsets position and target together | — |
+| Directed shots | a stage-intro flyover from the objective to the player, the boss entrance, a push-in on the last kill; all skippable; none during input | the "3D" moments, at no cost to play |
+
+The solver in `frameView` that keeps HUD rectangles and safe-area insets out of the play view
+is reused; it now fits a view window around the target instead of the whole arena. Because the
+arena is larger than the screen, the HUD gains off-screen arrows (§5.4), and the player hidden
+behind a tall structure keeps v9's gold locator ring.
+
+### 5.2 Rendering within the pinned engine
+
+**The budget.** #126 established that frame time on the proxies is CPU draw encoding: every
+mesh in the scene costs, hidden or not; draws track unique materials; the shadow pass draws
+every mesh created with `castShadow`. So the budget is counted in meshes, and it is enforced by
+an arena rule (§3.2) before anything is drawn.
+
+| Part | v9 | Arena build |
+|---|---|---|
+| Static world | about one mesh per cell (44–97) plus 10–25 surround meshes | at most 16 merged meshes: ground, cliffs, water, steel, rock, static masonry, timber, backdrop, decor |
+| Breakable masonry | one mesh per brick cell | at most three meshes per wall run (whole, cracked, rubble), rebuilt when the run is hit; at most 36 runs |
+| Toys | — | one mesh each, at most 24 |
+| Tanks | 10–12 meshes each, created and disposed per enemy | four each (hull, turret, two track strips), pooled; seven tanks at most |
+| Effects in the scene at once | pooled and parked (`web/fx-park.mjs`) | the same pools and caps |
+| **Peak total**, transient effects aside | roughly 150–200, counted from the stage data rather than measured in this run | **at most 220**, on a battlefield four to six times the area |
+
+Two things decide how much headroom exists beyond that, and A3 measures both before any content
+is built:
+
+1. **Instancing.** The SDK exports `InstancedMesh` with a browser route, and v9 has never used
+   it. If it holds on the pinned engine and in WKWebView (160 instances, four matrices rewritten
+   per frame, no `commit-error`), all masonry chunks of an arena become three instanced meshes
+   and the run-rebuild scheme is not needed.
+2. **Culling.** The engine reports frustum-cull statistics, but whether an off-screen mesh still
+   costs draw encoding is unknown. If it does, the static world is split into sectors that are
+   parked when far from the view; if it does not, nothing is needed.
+
+**Rules every view module obeys** (each one is a defect v9 already paid for):
+
+- Animate by transform, material and engine-global writes; never rewrite a geometry (#123).
+- Every custom geometry carries the WKWebView-safe position / normal / uv / uv2 / index layout
+  that `web/fx-cards.test.mjs` pins.
+- No `alphaTest` cut-outs (#98); never fade a material to exactly 0 (#95); no `visible` writes
+  on a `Group` and children-first removal (#125); idle pool members leave the scene (#126).
+- `castShadow` is decided at creation.
+
+**What gets visibly better, and how each is paid for:**
+
+| Leap | Technique | Cost |
+|---|---|---|
+| Sculpted ground: terraces, ramps, cliffs, banks | one vertex-coloured terrain mesh and one cliff mesh from the compiled arena | two meshes |
+| A world larger than the screen | the follow camera; the shadow frustum (±17 m, 1024 map, as today) re-centred on the view in whole-texel steps with `set_shadow_target` | none |
+| Tanks that aim and ride | the turret node is driven; recoil, pitch and roll on slopes, suspension kick — all transforms | fewer meshes than v9 |
+| Things fall, burn and stay | topple animations by transform; fire patches as pooled cards with a light pulse; rubble and wrecks as today's scars | pool members |
+| Water with a level | the water surface is one mesh moved on its vertical axis for the tide and the sluice | one transform |
+| Light as a mechanic | up to eight authored lamps per arena, the four nearest the view live, cross-faded; the pour's glow and fire patches use the three pulse slots | the same eight lights |
+| Weather and alarm | sandstorm and fog as animated `set_fog_density` and `set_fog_color`; the siege alarm as a tint pulse | engine-global writes |
+
+Depth of field, ambient occlusion and the engine's particle emitters exist as raw engine calls
+but have never run in this project; they are not part of the plan. The intro flyover may try
+depth of field in F2 and keep it only if the proxies hold.
+
+The quality presets of `web/quality.mjs` stay as they are.
+
+### 5.3 Controls
+
+| Device | Move | Aim | Fire | Ability · support |
+|---|---|---|---|---|
+| Touch | the floating left stick of #133, now passing its full 360° vector (dead zone 0.16, full speed at the ring) | the right half of the screen: a tap fires at the smart-aim target; a drag sets a manual aim direction from where the thumb landed | a tap, or automatically while a drag is held and the gun is loaded | two buttons in an arc above the right thumb |
+| Mouse and keyboard | WASD or arrows, eight directions, eased | the pointer, projected onto the ground | left button; Space fires with smart aim, so the keyboard alone still plays | right button or Shift · Q |
+| Gamepad | left stick | right stick; released, smart aim takes over | right trigger | left trigger · a face button |
+
+- The fire and special buttons of v9 fire once per tap; holding now repeats at the reload rate.
+- Menus, pause, the upgrade pick and the loadout card work on every device, as v9's screens do.
+- The full-screen lockdown is unchanged: `web/event-guards.mjs` and the `touch-action`,
+  `user-select` and callout rules stay; the aim pad captures its pointer as the stick does.
+- Touch controls still appear only for a coarse pointer or after the first touch.
+
+### 5.4 HUD and screens
+
+The constant top band stays. Added: structure pips; a reload ring on the fire button and at the
+reticle; an aim line that shortens where the shell would stop; up to eight off-screen arrows
+(threats red, the objective gold, pickups white), replacing v9's north / west / east threat
+edges; an objective banner with phase progress; momentum and style-kill callouts; a world-clock
+slot for the tide and the pour. The stage intro card gains the loadout; the results screen gains
+medals; the campaign map repaints its thumbnails from arena view descriptors and shows stars and
+medals. All text stays Chinese, icons first.
+
+### 5.5 Audio
+
+- **Music.** The ten gapless tracks and their mapping are untouched (`web/bgm.mjs`): stage N
+  plays `web/audio/bgm/stage-NN.mp3`.
+- **New synthesised cues**, in `web/audio.mjs`'s existing table: turret servo, reload click,
+  ricochet ping (pitched by remaining speed), style-kill stings, masonry collapse, barrel and
+  dump blasts, topple creak and crash, gate, bridge break, tide bell, pour hiss, sandstorm,
+  supply drop, upgrade picked, Overdrive.
+- **Placement.** Cues gain a stereo pan and a level by their position relative to the view
+  centre — v9 has none. With enemies off screen, sound is the second way to know where they are.
+- **Engine hum** already follows speed (`web/main.js:1333`); it gains a turn component.
+- The eight-voice cap, priorities, ducking and unlock-on-gesture stay as they are.
+
+## 6. Saves and records
+
+The two rules of `docs/save-format.md` already cover this change; nothing new is invented.
+
+- **Snapshot.** The arena build must store what a version-1 reader would reject (heading
+  vectors, chunk ids, an arena revision), so `SNAPSHOT_VERSION` rises to 2 — the case rule one
+  names. The version-2 reader still reads version 1.
+- **A version-1 mid-stage save** has valid content for a stage whose content changed. Rule two
+  applies as written: the campaign resumes at the start of that same stage with the saved score
+  and lives, and Continue says 「从本关开头」. The ten committed v1 fixtures become the test of
+  this.
+- **Records** (recommended option A of Owner decision 6). A new key,
+  `3dbattlecity:records:v2`, is seeded once from `3dbattlecity:records:v1`: `unlockedThrough`
+  and each stage's `stars` carry over; `bestScore` and `bestTime` start empty because scoring
+  and par change; the teaching flags restart because the hints are new. The v1 key is left
+  untouched. Version 2 adds `medals` per stage, the chosen `loadout` and the Gauntlet's best
+  run. Unlocks are derived from stars and medals, never stored.
+- **Storage keys keep their prefix** whatever the Owner decides about the name, so no player
+  loses a save to a rename.
+
+## 7. Delivery DAG
+
+Forty-one child issues in six waves. The arena build grows beside v9 on its own entry page
+(`web/arena.html`); `web/index.html` keeps shipping v9 until the cutover issue (Owner
+decision 8). Nothing below is filed or admitted until the Owner adopts this blueprint.
+
+**Proposed filing rule:** on adoption, file waves 0–2 (16 issues). Waves 3–5 are filed by the
+gate issue C2, adjusted to what the vertical slice proved. Twenty-five issues written before the
+first playable would be rewritten after it.
+
+```mermaid
+flowchart LR
+  subgraph W0[Wave 0 · foundations]
+    A1[A1 kinematics] ; A2[A2 arena model] ; A5[A5 input]
+    A2 --> A3[A3 render spike] ; A2 --> A4[A4 navigation]
+  end
+  subgraph W1[Wave 1 · combat core]
+    B1[B1 shells + armour] --> B2[B2 toys] ; B1 --> B3[B3 enemy AI]
+    B1 --> B4[B4 specials] ; B1 --> B8[B8 upgrades]
+    B5[B5 tank view] ; B6[B6 world view] ; B7[B7 HUD]
+  end
+  subgraph W2[Wave 2 · vertical slice]
+    C0[C0 objectives + director] --> C1[C1 stage 1] --> C2{{C2 Owner gate}}
+  end
+  subgraph W3[Wave 3 · content]
+    D0[D0 objectives 2] ; DK[D1–D5 biome kits] --> DS[D6–D10 stages] --> DB[D11–D13 bosses]
+  end
+  subgraph W4[Wave 4 · progression]
+    E1[E1 loadouts] --> E2[E2 medals + mutators] --> E5[E5 Gauntlet] ; E3[E3 saves] ; E4[E4 teaching]
+  end
+  subgraph W5[Wave 5 · finish]
+    F3[F3 balance] --> F4[F4 verification] --> F5[F5 cutover] --> F6{{F6 Owner sign-off}}
+  end
+  A1 --> B1 ; A4 --> B3 ; A3 --> B5 ; A3 --> B6 ; A5 --> B7 ; B2 --> B6
+  B3 --> C0 ; B4 --> C0 ; B8 --> C0 ; B5 --> C1 ; B6 --> C1 ; B7 --> C1
+  C2 --> W3 ; C2 --> W4 ; DS --> F3 ; E1 --> F3
+```
+
+Seat classes follow the filing rule of the Workflow reference: Elite for cross-component work
+and hard trade-offs, Implementer where the deliverable, scope and check are stated, Worker for
+one bounded task, Expert for the two Owner gates. Every issue also runs
+`node --test slice/*.test.mjs web/*.test.mjs` green and leaves `web/index.html` (v9) untouched
+until F5.
+
+### Wave 0 — foundations
+
+**A1 · Free-angle kinematics kernel** — Elite · depends on: none
+- In: `slice/geom.mjs`, `slice/kinematics.mjs`, `slice/tuning.mjs` and tests: the drive model
+  (§2.3), circle sliding against circles, capsules and convex polygons (§2.4), tank-against-tank
+  separation, the fixed step.
+- Out: arena data, shells, AI.
+- Done when a test file proves: (1) 10,000 seeded steps against mixed shapes leave no
+  penetration above 1e-6 m; (2) a tank driven at 30° into a straight wall keeps at least 90 % of
+  its tangential speed; (3) a 180° turn and a run from rest to top speed take the table's time
+  within one step; (4) the same seed and action stream give the same state hash twice;
+  (5) six tanks in a 6 m pen end 500 steps with every pair separated.
+
+**A2 · Arena spec, compiler and rules** — Elite · depends on: none
+- In: `slice/arena/spec.mjs`, `slice/arena/compile.mjs`, `slice/arena/rules.mjs` and
+  `slice/arenas/proving-ground.mjs`, a test arena that uses every spec part (a terrace with two
+  ramps, deep water and a ford, a curved masonry wall, steel, low cover, a marker for each toy);
+  view descriptors; the revision hash.
+- Out: flow fields (A4), toy behaviour (B2), meshes (A3).
+- Done when: the proving ground passes every rule of §3.2 with an empty allow-list; each rule
+  has a failing fixture that it names correctly; compiling twice is deep-equal and takes under
+  50 ms in Node; `heightAt` is continuous across every ramp edge; the budget report equals a
+  hand count.
+
+**A3 · Render spike: follow camera, terrain, one free-angle tank** — Elite · depends on: A2
+- In: `web/arena.html` and `web/arena/`: merged static meshes per material from the view
+  descriptors; the follow camera (§5.1); a shadow frustum that follows it; one tank at any
+  heading with an independent turret; the fixed-step loop with interpolation; a mesh and
+  draw-call readout.
+- Out: destruction, toys, HUD, enemies.
+- Done when, on the two proxy profiles of #126 with the budget scene of §5.2: p95 frame time is
+  at most 16.7 ms (phone) and 33 ms (tablet) over three interleaved passes; the report gives
+  draws per pass with the camera at the arena centre and at a corner — which answers whether the
+  pinned engine culls what is off screen — and says whether sector parking is needed; no
+  `commit-error`; captures at 1280×720 and 440×956.
+
+**A4 · Navigation grid, flow fields and paths** — Elite · depends on: A2
+- In: `slice/nav.mjs`: heap-based flow fields with breach cost and tiers; A\* with
+  string-pulling; the line-of-sight query (solids, cliffs, concealment, the tier rule);
+  invalidation by world revision.
+- Done when: no field direction points into a blocked cell; no route crosses a cell whose
+  clearance is below the tank radius; removing a masonry chunk changes the route after one
+  rebuild; a 3,000-cell field builds in under 2 ms in Node (median of 100); line of sight is
+  symmetric on one tier.
+
+**A5 · 360° input: twin-zone touch, mouse, keyboard, gamepad** — Implementer · depends on: none
+- In: `web/arena/input.mjs`, producing the quantised action of §2.2, beside the untouched
+  `web/input.mjs`; the controls of §5.3; the existing lockdown of `web/event-guards.mjs`.
+- Done when: unit tests cover mapping, dead zone and quantisation; a headless-Chromium check
+  with real `Input.dispatchTouchEvent` (the #133 method) holds move, aim and fire with two
+  thumbs at once with no selection, callout or scroll; portrait and landscape layouts are
+  captured.
+
+### Wave 1 — combat core
+
+**B1 · Shells, armour facing, ricochet, splash** — Elite · depends on: A1, A2
+- In: `slice/ballistics.mjs` (§2.5, §2.6).
+- Done when tests prove: the facing class on both sides of each arc boundary; a shell that
+  bounces off a Heavy's front stays live and can destroy a tank behind the shooter; steel
+  bounces beyond 60° and bursts inside it; low cover stops a same-tier shell and passes one of
+  higher origin; a cliff stops a shell from below; a full-height wall stops splash; 10,000
+  seeded shells at 30 m/s never tunnel a 0.5 m wall; two opposing shells cancel.
+
+**B2 · Destructible walls and battlefield toys** — Elite · depends on: A2, B1
+- In: `slice/world-props.mjs`: chunk states and rubble, barrel, ammo dump with cook-off, fire
+  patches, topple, gate and switch, bridge, emplacement; the world-revision bump.
+- Done when: each toy's state machine is tested; five chained barrels finish in 0.48 s within a
+  step; a toppled tower crushes a tank in its footprint and afterwards collides and routes as
+  its `becomes` shape; a destroyed bridge removes the route; cook-off repeats under one seed.
+
+**B3 · Enemy AI: perception, steering, roles, tokens** — Elite · depends on: A1, A4, B1
+- In: `slice/ai/steering.mjs`, `slice/ai/roles.mjs`, the stall ladder (§2.8); free-angle idle,
+  defender and hunter bots in `slice/sim-harness.mjs`.
+- Done when, over 200 seeds on the proving ground with six enemies: no enemy is stalled for
+  more than 4 s, leaves the outline or overlaps another tank; the token caps hold on every step;
+  against the idle bot a Flanker reaches the player's rear arc within 20 s in at least 70 % of
+  seeds; a Bulwark keeps its front within 25° of its threat for at least 80 % of its engaged
+  time.
+
+**B4 · Specials, missiles, air support and pickups in the new space** — Implementer · depends on: B1
+- In: the mortar at any point with a minimum range; the rail beam at any angle with its
+  telegraph, piercing masonry; `slice/missiles.mjs` extracted and bound to arena solids and
+  tiers; the bomber pass along any authored approach; pickups by circle overlap; the support
+  charge.
+- Done when: the world-space tests of `homing-missile`, `bomber-pass`, `special-attacks` and
+  `bonus-effects` pass against arena fixtures; a beam at 37° hits exactly what a ray at 37° hits.
+
+**B5 · Tank view v2** — Implementer · depends on: A3
+- In: any heading, independent turret, recoil, pitch and roll from `heightAt`, suspension kick;
+  four meshes per regular tank; pooled enemy views; the eight roster units and three player
+  hulls.
+- Done when: tests assert the mesh count per unit; a parked view adds no draw; hull and turret
+  follow the interpolated sim state; captures of every unit at 0°, 37° and 90°; the 30-luma
+  actor-against-ground rule of #124 holds on the proving ground.
+
+**B6 · World view v2: walls that break, toys that move** — Implementer · depends on: A3, B2
+- In: masonry runs that split on damage (§5.2), rubble, every toy's view (transform and
+  material animation only), the water plane with a level, and `web/destruction-fx.mjs`,
+  `web/shell-fx.mjs`, `web/combat-fx.mjs`, `web/battle-scars.mjs` re-pointed at heading vectors
+  and chunk ids.
+- Done when: after N breaches the scene holds exactly the predicted mesh count; the #123 guard
+  proves no geometry is rewritten at run time; a three-minute destruction soak logs no
+  `commit-error`; before and after captures.
+
+**B7 · HUD v2** — Implementer · depends on: A5
+- In: SP pips, reload ring, aim line, up to eight off-screen threat arrows, objective banner and
+  markers, phase progress, momentum and style-kill callouts, ability and support buttons, a
+  world-clock slot (tide, pour); the constant top band stays.
+- Done when: contract tests pass; the HUD never enters the camera's protected rectangle; captures
+  at 440×956 with safe-area insets are legible.
+
+**B8 · Field upgrades and momentum** — Implementer · depends on: B1
+- In: `slice/upgrades.mjs` with the twelve cards, the supply drop and pick state, style kills
+  and Overdrive in `slice/stakes.mjs`, the pick screen.
+- Done when: every card's effect is tested; the offer repeats under one seed; a replay that
+  contains a pick ends on the same hash; the pick works by touch, mouse, keyboard and gamepad.
+
+### Wave 2 — the vertical slice
+
+**C0 · Objectives, director and the new orchestrator** — Elite · depends on: B1, B2, B3, B4, B8
+- In: `slice/objectives.mjs` (Defend and Hunt), `slice/ai/director.mjs`, the rewritten step of
+  `slice/game-slice.mjs` for arena stages, lives and respawn, snapshot version 2 for an arena
+  stage, `slice/replay.mjs` on the quantised action stream, `runSeedSet` for arenas.
+- Done when: a scripted two-phase stage runs headless to both outcomes; save → hydrate →
+  continue equals the uninterrupted run at 20 random cut points; a replay ends on the recorded
+  hash; the 50-seed bot table prints.
+
+**C1 · Stage 1 end to end: Market Plaza** — Elite · depends on: A5, B5, B6, B7, C0
+- In: `slice/arenas/stage-01.mjs` and its encounter; the courtyard look; intro → play → supply
+  pick → results in `web/arena.html`; teaching beats for driving, aiming, the back-step and
+  armour facing.
+- Done when: the arena passes every rule; over 50 seeds the idle bot loses and the defender bot
+  clears at least 80 %; the real-input play-pass driver of #114 clears the stage by touch and by
+  keyboard and mouse; p95 holds the budget through the heaviest beat; no `commit-error`; a
+  capture set.
+
+**C2 · Vertical-slice gate** — Expert · depends on: C1 · accepted by: the Owner
+- In: verification on both proxies and in the WKWebView harness; a table of the drive and aim
+  values tried and kept; what the slice proved and what it changes in this blueprint; the Owner
+  plays stage 1 and answers go, adjust or stop; on go, waves 3–5 are filed.
+- Done when: the Owner's answer is recorded on the issue.
+
+### Wave 3 — content (after the gate)
+
+| ID | Title | Class | Depends on | Done when |
+|---|---|---|---|---|
+| D0 | Objectives: Escort, Breach, Hold | Implementer | C0 | each state machine tested to both outcomes; the convoy follows its path and waits for a blocked road; HUD markers |
+| D1 | Courtyard kit: terrain skin, props, awnings | Implementer | B6, C0 | the two signature mechanics tested in `slice/` and captured in `web/`; theme lamps chosen four-nearest of up to eight; biome contact sheet differs from its neighbour by the 12-luma or 20°-hue rule of `docs/design.md` |
+| D2 | Desert kit: sandstorm fronts, pipelines | Implementer | B6, C0 | as D1 |
+| D3 | River kit: sluice and current; canopy, fog, felled trees | Elite | B6, C0 | as D1; a drained channel changes routes and water level together |
+| D4 | Citadel kit: turntable, crucible pour | Elite | B6, C0 | as D1; a hull on the turntable turns in the sim and on screen alike |
+| D5 | Siege kit: tide, collapsing ring walls | Elite | B6, C0 | as D1; the tide changes passability, routes and the water plane on one clock |
+| D6 | Stage 2: Crescent Street | Implementer | D0, D1 | arena rules pass; 50-seed table and 200-seed stall sweep; three medal conditions evaluated in `slice/`; captures |
+| D7 | Stages 3–4: Bunker Arc, Canal Bridge | Implementer | D0, D2 | as D6 |
+| D8 | Stages 5–6: Star Fort, Twilight Forest (with the Ghost) | Implementer | D0, D3 | as D6 |
+| D9 | Stages 7–8: Citadel Gate, Foundry Crossfire (with the Twin Furnaces) | Implementer | D0, D4 | as D6 |
+| D10 | Stages 9–10: Moonlit Harbour (with the Gunboat), The Last Siege | Implementer | D0, D5 | as D6 |
+| D11 | Boss: the Warden | Elite | D7 | 50-seed duel table: the hunter bot wins at least 60 %, the idle bot loses, and a bot that never leaves the boss's front arc cannot win; phase events in order; captures |
+| D12 | Boss: the Marshal | Elite | D9 | as D11 |
+| D13 | Boss: the Crown | Elite | D10 | as D11 |
+
+### Wave 4 — progression (after the gate, beside wave 3)
+
+| ID | Title | Class | Depends on | Done when |
+|---|---|---|---|---|
+| E1 | Loadouts and records v2 | Implementer | C0 | three hulls, four guns and four supports tested; unlock thresholds read from one table; the loadout is chosen on the intro card; records migrate by §6 |
+| E2 | Medals, mutators, campaign map and results v2 | Implementer | E1, D6–D10 | thirty medal conditions evaluated in `slice/`; Mirror passes the arena rules on all ten arenas; the map shows stars and medals |
+| E3 | Save migration and version-2 fixtures | Implementer | C0, D6–D10 | every v1 fixture loads by the rule of §6; a committed v2 fixture per stage hydrates; `docs/save-format.md` states the rule |
+| E4 | Teaching v2: first-encounter callouts | Worker | D6–D10 | one callout per new unit, toy and biome mechanic, each shown once (the `web/teaching.mjs` pattern) |
+| E5 | The Gauntlet | Implementer | E2 | a seeded ten-stage run carries upgrades and lives; the same day's seed gives the same draws; the best run is recorded |
+
+### Wave 5 — finish
+
+| ID | Title | Class | Depends on | Done when |
+|---|---|---|---|---|
+| F1 | Audio pass (§5.5) | Implementer | C1 | every new event has a sound; the #130 audibility check passes; BGM mapping and gapless loop unchanged |
+| F2 | Camera direction: intro flyover, boss entrance, last-kill push | Implementer | C1 | each shot is skippable, ends on the play framing and never moves the camera during input |
+| F3 | Balance and pacing of the ten stages | Elite | D6–D13, E1 | the 50-seed table per stage and per boss sits in the target bands; par and medal thresholds set from it; a human or real-input pass per stage |
+| F4 | Integrated verification and capture book v2 | Elite | F3 | both proxies within budget on all ten stages; WKWebView harness clean; no `commit-error`; the capture book |
+| F5 | Cutover | Implementer | F4 | `web/index.html` is the arena build; the grid modules, their tests and v1-only fixtures of §1.4 are deleted; `AGENTS.md` layout, `web/README.md` and `docs/design.md` describe the shipped game; `web/docs-paths.test.mjs` passes |
+| F6 | Full-game UAT and release sign-off | Expert | F5 | accepted by the Owner |
+
+### Critical path and width
+
+A2 → A4 → B3 → C0 → C1 → **C2** → kits → stages → bosses → F3 → F4 → F5 → **F6**. Wave 0 runs
+three seats wide, wave 1 up to five, waves 3 and 4 together up to eight.
+
+## 8. Risks, limits and open points
+
+| Risk | Evidence | Answer in this plan |
+|---|---|---|
+| Frame time | v9 already sits at the proxy budget (#115, #126); the arena is four to six times larger | the mesh budget as an arena rule; A3 measures instancing and culling before content exists; C1 and F4 re-measure |
+| Touch feel of 360° drive and aim | new to this game | smart aim as the floor; A5's real-touch check; the Owner plays the slice at C2 before 25 further issues are filed |
+| Stuck or jammed enemies | #120; a 20-seed sweep missed it | circles, soft separation, the stall ladder, a 200-seed no-stall invariant per arena |
+| Readability with a moving camera | v9's rule: actors clear the ground by 30 luma (#124) | the rule and its harness carry over; off-screen arrows; stereo placement |
+| Scope | 41 issues | one gate after 16; waves 3–5 are filed after it |
+| Pinned-SDK surprises | #95, #98, #118, #123, #125 each cost a run | the view rules of §5.2; nothing in the plan depends on an SDK feature v9 has not already shipped, except instancing, which is measured first and has a fallback |
+
+**Limits stated plainly.**
+
+- Tiers are 2.5D. Two walkable surfaces never overlap; a bridge crosses water, not a road.
+  Drive-under decks and ledge drops are a later decision (Owner decision 3, option C).
+- Bit-exact replay holds per JS engine, as today.
+- The numbers in §2 and §4 are starting values. They are written down so that the first
+  implementation and its tests agree; F3 sets the shipped values from the bot tables and a play
+  pass.
+- Formal verification was considered and not used: the design changes no shared state machine,
+  writer or protocol; it is deterministic local calculation covered by seeded tests.
+
+**Open points this design leaves to the gate (C2):** the final drive values (turn rate,
+back-step grace); whether the aim pad fires on release or while held; the visible-ground width
+per device class; instancing or run-rebuild for masonry.
+
+## Appendix: interfaces the wave-0 issues share
+
+These four shapes let A1–A5 start in parallel. A change to one of them is a change to this
+document first.
+
+1. **Action** — §2.2. Produced by `web/arena/input.mjs`, by bots and by replays; consumed only
+   by the sim step.
+2. **Compiled arena** — `{ revision, size, outline, solids, chunks, tiers, ramps, water,
+   surfaces, props, cover, markers, nav, budget, view }`. `solids[i]` is
+   `{ id, shape, material, height, tierMask, chunkOf }` with `shape` one of
+   `{ circle: [x, y, r] }`, `{ capsule: [x0, y0, x1, y1, r] }`, `{ polygon: [[x, y], …] }`.
+   `nav` is `{ origin, cell, columns, rows, blocked, tier, cost, clearance }`. `view` groups the
+   same shapes by material for meshing.
+3. **Sim state read by the view** — tanks as in §2.2; shells `{ id, x, y, h, dx, dy, faction }`;
+   chunks `{ id, state }`; props `{ id, kind, state, t }`; objective
+   `{ kind, status, progress, markers }`; `worldRevision`.
+4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
+   `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
+   `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
+   `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`, `overdrive-started`,
+   `overdrive-ended`, `enemy-stalled` (harness only).
