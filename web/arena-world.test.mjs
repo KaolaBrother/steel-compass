@@ -1,0 +1,150 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ARENA_BUDGET, ARENA_VIEW } from "../slice/tuning.mjs";
+import { CHUNK_STATES, chunkBoxes, chunkMatrix, createInstancedMasonry, runMeshes } from "./arena/masonry.mjs";
+import { triangulate } from "./arena/mesh-builder.mjs";
+import { createPropMeshes } from "./arena/props.mjs";
+import { BUDGET_ARENA, buildScene } from "./arena/scenes.mjs";
+import { createRoute } from "./arena/script.mjs";
+import { shadowTexel, snapShadowTarget, sunBasis } from "./arena/shadow-follow.mjs";
+import { createStandInTank } from "./arena/tank.mjs";
+import { createWorldMeshes } from "./arena/world-mesh.mjs";
+
+const B = ARENA_VIEW.budget;
+
+function assertLayout(geometry, name) {
+  const pos = geometry.getAttribute("position");
+  for (const key of ["normal", "uv", "uv2"]) {
+    const attribute = geometry.getAttribute(key);
+    assert.ok(attribute, `${name} carries ${key}`);
+    assert.equal(attribute.count, pos.count, `${name} ${key} count`);
+  }
+  assert.equal(geometry.getAttribute("uv2").itemSize, 2);
+  const index = geometry.getIndex();
+  assert.ok(index && index.count > 0 && index.count % 3 === 0, `${name} is indexed triangles`);
+  for (const i of index.array) assert.ok(i < pos.count);
+}
+
+function sceneMeshes(name) {
+  const scene = buildScene(name);
+  const world = createWorldMeshes(scene.compiled);
+  const runs = runMeshes(scene.compiled, scene.states);
+  const props = createPropMeshes(scene.compiled);
+  const tanks = scene.tanks.map((spec) => createStandInTank(spec));
+  return { scene, world, runs, props, tanks };
+}
+
+test("the static world merges into at most 16 meshes, one per material, with the WKWebView-safe layout", () => {
+  for (const name of ["proving-ground", "budget"]) {
+    const { world } = sceneMeshes(name);
+    assert.ok(world.length <= B.staticMeshes, `${name}: ${world.length} static meshes`);
+    assert.equal(new Set(world.map((m) => m.material)).size, world.length);
+    assert.equal(new Set(world.map((m) => m.name)).size, world.length);
+    for (const mesh of world) assertLayout(mesh.geometry, mesh.name);
+    for (const key of ["ground", "backdrop", "cliffs", "water", "steel", "rock", "timber", "sandbag", "decor"]) {
+      assert.ok(world.some((m) => m.name === `arena:${key}`), `${name} draws ${key}`);
+    }
+  }
+});
+
+test("every solid, chunk, terrain region and water body of the view descriptors is meshed once", () => {
+  const { scene, runs, props } = sceneMeshes("proving-ground");
+  const view = scene.compiled.view;
+  const chunks = view.runs.flatMap((run) => run.chunks);
+  assert.equal(new Set(chunks).size, scene.compiled.chunks.length);
+  assert.equal(runs.length, view.runs.length);
+  assert.equal(props.length, view.props.length);
+  const ids = view.solids.flatMap((group) => group.solids);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("the budget arena sits at the budget rule's limits and its scene stays within 220 meshes", () => {
+  const { scene, world, runs, props, tanks } = sceneMeshes("budget");
+  const budget = scene.compiled.budget;
+  assert.equal(budget.wallRuns, ARENA_BUDGET.wallRuns);
+  assert.equal(budget.chunks, ARENA_BUDGET.chunks);
+  assert.equal(budget.props, ARENA_BUDGET.props);
+  assert.equal(budget.lamps, ARENA_BUDGET.lamps);
+  assert.ok(budget.navCells <= ARENA_BUDGET.navCells);
+  assert.equal(scene.spec, BUDGET_ARENA);
+  assert.equal(runs.length, budget.wallRuns * B.runMeshes, "every run shows whole, cracked and rubble");
+  assert.equal(tanks.length, B.tanks);
+  for (const tank of tanks) assert.equal(tank.meshes.length, B.tankMeshes);
+  const total = world.length + runs.length + props.length + tanks.length * B.tankMeshes;
+  assert.ok(total <= B.sceneMeshes, `${total} meshes`);
+});
+
+test("instanced masonry keeps one matrix per chunk in exactly one of three meshes", () => {
+  const { scene } = sceneMeshes("budget");
+  const masonry = createInstancedMasonry(scene.compiled, scene.states);
+  assert.equal(masonry.meshes.length, CHUNK_STATES.length);
+  assert.equal(masonry.count, ARENA_BUDGET.chunks);
+  for (const mesh of masonry.meshes) assert.equal(mesh.count, ARENA_BUDGET.chunks);
+  for (let id = 0; id < masonry.count; id += 1) {
+    const shown = masonry.meshes.filter((mesh) => mesh.getMatrixAt(id)[13] > -10);
+    assert.equal(shown.length, 1);
+    assert.equal(masonry.meshes.indexOf(shown[0]), CHUNK_STATES.indexOf(scene.states[id]));
+  }
+  assert.equal(masonry.nudge([0, 1, 2, 3], 0.5), 4);
+  const box = chunkBoxes(scene.compiled)[5];
+  const m = chunkMatrix(box, "whole");
+  assert.ok(Math.abs(Math.hypot(m[0], m[1], m[2]) - box.length) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(m[8], m[9], m[10]) - box.width) < 1e-9);
+});
+
+test("the stand-in tank is four meshes whose turret turns on its own", () => {
+  const tank = createStandInTank({ id: 9 });
+  assert.equal(tank.meshes.length, B.tankMeshes);
+  for (const mesh of tank.meshes) assertLayout(mesh.geometry, mesh.name);
+  tank.pose({ x: 3, y: -2, h: 1.2, fx: 0, fy: 1, tx: 1, ty: 0 });
+  assert.deepEqual([tank.root.position.x, tank.root.position.y, tank.root.position.z], [3, 1.2, -2]);
+  assert.ok(Math.abs(tank.root.rotation.y + Math.PI / 2) < 1e-12);
+  const turret = tank.meshes[3];
+  assert.ok(Math.abs(turret.rotation.y - Math.PI / 2) < 1e-12);
+});
+
+test("the scripted routes stay on cells where a tank centre can stand", () => {
+  for (const name of ["proving-ground", "budget"]) {
+    const scene = buildScene(name);
+    const nav = scene.compiled.nav;
+    for (const tank of scene.tanks) {
+      const route = createRoute(tank.route);
+      for (let d = 0; d < route.total; d += 0.25) {
+        const p = route.at(d);
+        const i = Math.floor((p.y - nav.origin[1]) / nav.cell) * nav.columns + Math.floor((p.x - nav.origin[0]) / nav.cell);
+        assert.equal(nav.blocked[i], 0, `${name} tank ${tank.id} at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test("ear clipping covers a concave outline with n - 2 triangles", () => {
+  const ring = [[0, 0], [4, 0], [4, 4], [2, 1], [0, 4]];
+  const tris = triangulate(ring);
+  assert.equal(tris.length, ring.length - 2);
+  const area = tris.reduce((s, [a, b, c]) => s + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2, 0);
+  assert.ok(Math.abs(area - 10) < 1e-9);
+});
+
+test("the shadow target snaps to whole texels in light space and holds still under sub-texel motion", () => {
+  const basis = sunBasis(20, 58);
+  const texel = shadowTexel();
+  assert.equal(texel, (2 * ARENA_VIEW.shadow.half) / ARENA_VIEW.shadow.mapSize);
+  const dot = (p, v) => p[0] * v[0] + p[1] * v[1] + p[2] * v[2];
+  assert.ok(Math.abs(dot(basis.r, basis.u)) < 1e-12 && Math.abs(dot(basis.r, basis.d)) < 1e-12 && Math.abs(dot(basis.u, basis.d)) < 1e-12);
+  for (const point of [[3.21, 0, -7.7], [-15.02, 0, 12.4], [0.004, 0, 0.003]]) {
+    const snapped = snapShadowTarget(point, basis, texel);
+    for (const axis of [basis.r, basis.u]) {
+      const k = dot(snapped, axis) / texel;
+      assert.ok(Math.abs(k - Math.round(k)) < 1e-6);
+    }
+    assert.ok(Math.abs(dot(snapped, basis.d) - dot(point, basis.d)) < 1e-9, "depth along the light is unchanged");
+    assert.ok(Math.hypot(snapped[0] - point[0], snapped[1] - point[1], snapped[2] - point[2]) <= texel);
+  }
+  const anchor = snapShadowTarget([1, 0, 1], basis, texel);
+  for (const [dr, du] of [[0.3, 0], [-0.4, 0.2], [0.1, -0.45], [0.49, 0.49]]) {
+    const moved = anchor.map((v, i) => v + (basis.r[i] * dr + basis.u[i] * du) * texel);
+    const again = snapShadowTarget(moved, basis, texel);
+    assert.ok(Math.hypot(again[0] - anchor[0], again[1] - anchor[1], again[2] - anchor[2]) < 1e-9);
+  }
+});
