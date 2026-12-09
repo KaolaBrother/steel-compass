@@ -1,0 +1,595 @@
+import { navCellCentre, navCellIndex } from "../arena/compile.mjs";
+import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
+import { tierAt } from "../kinematics.mjs";
+import { fieldNext, lineCost, lineOfSight } from "../nav.mjs";
+import { ARMOUR, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS } from "../tuning.mjs";
+import { createPerception, perceive, sightReady } from "./perception.mjs";
+import { createNavigator, faceMove, navigate } from "./steering.mjs";
+
+export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper"]);
+
+const DEG = Math.PI / 180;
+const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
+const EPS = 1e-9;
+
+function ring(n) {
+  const out = [];
+  for (let k = 0; k < n; k += 1) out.push([Math.cos((2 * Math.PI * k) / n), Math.sin((2 * Math.PI * k) / n)]);
+  return Object.freeze(out);
+}
+
+const SNIPER_RING = ring(ROLES.sniper.candidates);
+const FLANK_TURNS = Object.freeze(
+  ROLES.flanker.turns.flatMap((a) => (a === 0 ? [a] : [a, -a])).map((a) => Object.freeze([Math.cos(a * DEG), Math.sin(a * DEG)])),
+);
+const HIDE_RING = ring(ROLES.artillery.candidates);
+
+export function rolesOf(unit) {
+  const u = UNITS[unit];
+  if (!u) throw new Error(`unknown unit ${unit}`);
+  return u.roles;
+}
+
+export function roleOf(unit, pick = 0) {
+  const roles = rolesOf(unit);
+  if (roles.length === 0) throw new Error(`unit ${unit} has no role`);
+  return roles[pick % roles.length];
+}
+
+export function tokenCap(level) {
+  return level >= TOKENS.lateLevel ? TOKENS.lateCap : TOKENS.cap;
+}
+
+export function createSquad(arena, planner, { level = 1, objective = null, intel = null } = {}) {
+  return {
+    arena,
+    planner,
+    world: planner.world,
+    level,
+    cap: tokenCap(level),
+    tokens: new Map(),
+    cooldown: new Map(),
+    special: null,
+    flankers: new Set(),
+    objective: objective ?? arena.markers.beacon ?? arena.markers.objectives[0]?.at ?? arena.markers.start,
+    known: intel ? { x: intel.x, y: intel.y, fx: intel.fx, fy: intel.fy, at: 0 } : null,
+  };
+}
+
+export function createBrain(tank, role, rng) {
+  if (!ROLE_NAMES.includes(role)) throw new Error(`unknown role ${role}`);
+  return {
+    id: tank.id,
+    role,
+    rng,
+    perception: createPerception(),
+    navigator: createNavigator(),
+    fc: createFireControl(),
+    order: { target: null, point: null, face: null, fire: false, ready: false },
+    special: null,
+    shots: 0,
+    spot: null,
+    yieldAt: null,
+    yieldUntil: -Infinity,
+    settleUntil: -Infinity,
+    flankAt: null,
+    flankBan: null,
+    flankBanUntil: -Infinity,
+    engaged: false,
+    goal: null,
+  };
+}
+
+export function holdsToken(squad, id) {
+  return squad.tokens.has(id);
+}
+
+export function requestToken(squad, id, time) {
+  const until = squad.tokens.get(id);
+  if (until !== undefined) {
+    if (time < until - EPS) return true;
+    releaseToken(squad, id, time);
+    return false;
+  }
+  if ((squad.cooldown.get(id) ?? -Infinity) > time + EPS) return false;
+  if (squad.tokens.size >= squad.cap) return false;
+  squad.tokens.set(id, time + TOKENS.hold);
+  return true;
+}
+
+export function releaseToken(squad, id, time) {
+  if (!squad.tokens.delete(id)) return;
+  squad.cooldown.set(id, time + TOKENS.cooldown);
+}
+
+export function requestSpecial(squad, id, time) {
+  if (squad.special && time < squad.special.until - EPS) return squad.special.id === id ? "held" : null;
+  squad.special = { id, until: time + TOKENS.windup };
+  return "started";
+}
+
+export function specialBusy(squad, time) {
+  return squad.special !== null && time < squad.special.until - EPS;
+}
+
+function dist(ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+export function inRearArc(victim, x, y) {
+  const dx = x - victim.x;
+  const dy = y - victim.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < EPS) return false;
+  return -(dx * victim.fx + dy * victim.fy) / d >= REAR_COS;
+}
+
+function passableNear(planner, x, y, reach = 3) {
+  const nav = planner.nav;
+  const i = navCellIndex(nav, x, y);
+  if (i >= 0 && nav.blocked[i] === 0) return [x, y];
+  let best = null;
+  let bestD = Infinity;
+  const c0 = Math.floor((x - reach - nav.origin[0]) / nav.cell);
+  const r0 = Math.floor((y - reach - nav.origin[1]) / nav.cell);
+  const span = Math.ceil((2 * reach) / nav.cell);
+  for (let r = r0; r <= r0 + span; r += 1) {
+    for (let c = c0; c <= c0 + span; c += 1) {
+      if (c < 0 || r < 0 || c >= nav.columns || r >= nav.rows) continue;
+      const k = r * nav.columns + c;
+      if (nav.blocked[k] !== 0) continue;
+      const [cx, cy] = navCellCentre(nav, k);
+      const d = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+      if (d < bestD) {
+        bestD = d;
+        best = [cx, cy];
+      }
+    }
+  }
+  return best;
+}
+
+function standable(planner, x, y) {
+  const i = navCellIndex(planner.nav, x, y);
+  return i >= 0 && planner.nav.blocked[i] === 0;
+}
+
+function engage(squad, brain, tank, player, time) {
+  const p = brain.perception;
+  const order = brain.order;
+  order.point = null;
+  order.face = null;
+  if (p.sees) {
+    const token = requestToken(squad, brain.id, time);
+    order.target = player;
+    order.fire = token;
+    order.ready = token && sightReady(p, time);
+    return;
+  }
+  releaseToken(squad, brain.id, time);
+  order.target = null;
+  order.fire = false;
+  order.ready = false;
+  if (p.known) order.point = [p.lastX, p.lastY];
+}
+
+function knownPoint(squad) {
+  return squad.known ? [squad.known.x, squad.known.y] : squad.objective;
+}
+
+function huntGoal(squad, radius) {
+  return { at: knownPoint(squad), key: "player", radius };
+}
+
+function towardPlayer(tank, player) {
+  return [player.x - tank.x, player.y - tank.y];
+}
+
+function breachChunk(squad, tank) {
+  const planner = squad.planner;
+  const field = planner.fields.get("objective");
+  if (!field) return null;
+  const nav = planner.nav;
+  const i = navCellIndex(nav, tank.x, tank.y);
+  if (i < 0) return null;
+  let k = i;
+  for (let n = 0; n < 3; n += 1) {
+    const next = fieldNext(planner, field, k);
+    if (next < 0) return null;
+    if (nav.blocked[next] !== 0 && nav.chunk[next] > 0) {
+      const chunk = squad.arena.chunks[nav.chunk[next] - 1];
+      if (!planner.isActive(chunk.solid)) return null;
+      return [(chunk.a[0] + chunk.b[0]) / 2, (chunk.a[1] + chunk.b[1]) / 2];
+    }
+    k = next;
+  }
+  return null;
+}
+
+function assault(squad, brain, tank, player, time) {
+  engage(squad, brain, tank, player, time);
+  brain.goal = { at: squad.objective, key: "objective", radius: ROLES.assault.arrive, breach: true };
+  const wall = breachChunk(squad, tank);
+  if (!wall) return;
+  brain.goal = null;
+  brain.face = [wall[0] - tank.x, wall[1] - tank.y];
+  if (!brain.perception.sees) {
+    brain.order.point = wall;
+    brain.order.fire = true;
+    brain.order.ready = true;
+  }
+}
+
+function escortPoint(squad, brains, tanks, tank, player) {
+  let guard = null;
+  let bestD = ROLES.hunter.escort;
+  for (const b of brains) {
+    if (b.role !== "bulwark" || !b.engaged) continue;
+    const bt = tanks.find((t) => t.id === b.id);
+    if (!bt || !(bt.sp > 0)) continue;
+    const d = dist(tank.x, tank.y, bt.x, bt.y);
+    if (d >= bestD) continue;
+    guard = bt;
+    bestD = d;
+  }
+  if (!guard) return null;
+  const td = dist(guard.x, guard.y, player.x, player.y);
+  if (td < EPS) return null;
+  const ux = (guard.x - player.x) / td;
+  const uy = (guard.y - player.y) / td;
+  const clear = 2 * TANK.radius + STEERING.brakeGap;
+  for (const off of ROLES.hunter.escortOffsets) {
+    const x = guard.x + ux * ROLES.hunter.behindBulwark - uy * off;
+    const y = guard.y + uy * ROLES.hunter.behindBulwark + ux * off;
+    if (!standable(squad.planner, x, y)) continue;
+    if (tanks.some((t) => t !== tank && t.sp > 0 && dist(t.x, t.y, x, y) < clear)) continue;
+    return [x, y];
+  }
+  return null;
+}
+
+function hunter(squad, brain, tank, player, time, ctx) {
+  engage(squad, brain, tank, player, time);
+  const p = brain.perception;
+  const escort = escortPoint(squad, ctx.brains, ctx.tanks, tank, player);
+  if (escort) {
+    brain.goal = { at: escort, radius: 1.5 };
+    if (p.sees) brain.face = towardPlayer(tank, player);
+    return;
+  }
+  if (p.sees && dist(tank.x, tank.y, player.x, player.y) <= ROLES.hunter.far) {
+    brain.goal = null;
+    brain.face = towardPlayer(tank, player);
+    return;
+  }
+  brain.goal = huntGoal(squad, ROLES.hunter.near);
+}
+
+function bulwark(squad, brain, tank, player, time) {
+  engage(squad, brain, tank, player, time);
+  const p = brain.perception;
+  brain.engaged = p.sees;
+  if (p.sees) brain.face = towardPlayer(tank, player);
+  if (p.sees && dist(tank.x, tank.y, player.x, player.y) <= ROLES.bulwark.hold) {
+    brain.goal = null;
+    return;
+  }
+  brain.goal = huntGoal(squad, ROLES.bulwark.hold);
+}
+
+function flankPoint(squad, brain, tanks, time) {
+  const k = squad.known;
+  if (!k) return null;
+  const ban = time < brain.flankBanUntil - EPS ? brain.flankBan : null;
+  const planner = squad.planner;
+  const world = squad.world;
+  const kt = tierAt(world, k.x, k.y);
+  const clear = 2 * TANK.radius + STEERING.brakeGap;
+  for (const reach of ROLES.flanker.distances) {
+    for (const [c, sn] of FLANK_TURNS) {
+      const bx = -(k.fx * c - k.fy * sn);
+      const by = -(k.fx * sn + k.fy * c);
+      const x = k.x + bx * reach;
+      const y = k.y + by * reach;
+      if (!standable(planner, x, y)) continue;
+      if (ban && dist(ban[0], ban[1], x, y) < ROLES.flanker.ban) continue;
+      if (tanks.some((t) => t.id !== brain.id && t.sp > 0 && dist(t.x, t.y, x, y) < clear)) continue;
+      if (!lineOfSight(planner, x, y, tierAt(world, x, y), k.x, k.y, kt)) continue;
+      return [x, y];
+    }
+  }
+  return null;
+}
+
+function avoidAround(planner, x, y, r) {
+  const nav = planner.nav;
+  const out = [];
+  const c0 = Math.floor((x - r - nav.origin[0]) / nav.cell);
+  const r0 = Math.floor((y - r - nav.origin[1]) / nav.cell);
+  const span = Math.ceil((2 * r) / nav.cell);
+  for (let row = r0; row <= r0 + span; row += 1) {
+    for (let c = c0; c <= c0 + span; c += 1) {
+      if (c < 0 || row < 0 || c >= nav.columns || row >= nav.rows) continue;
+      const k = row * nav.columns + c;
+      const [cx, cy] = navCellCentre(nav, k);
+      if ((cx - x) * (cx - x) + (cy - y) * (cy - y) <= r * r) out.push(k);
+    }
+  }
+  return out;
+}
+
+function flanker(squad, brain, tank, player, time, ctx) {
+  engage(squad, brain, tank, player, time);
+  const p = brain.perception;
+  const behind = p.sees && inRearArc(player, tank.x, tank.y) && dist(tank.x, tank.y, player.x, player.y) <= ROLES.hunter.far;
+  if (behind) {
+    squad.flankers.delete(brain.id);
+    brain.goal = null;
+    brain.face = towardPlayer(tank, player);
+    return;
+  }
+  if (brain.navigator.stall.level >= 1 && brain.flankAt) {
+    brain.flankBan = brain.flankAt;
+    brain.flankBanUntil = time + ROLES.flanker.banTime;
+  }
+  const point = flankPoint(squad, brain, ctx.tanks, time);
+  brain.flankAt = point;
+  const slot = squad.flankers.has(brain.id) || squad.flankers.size < ROLES.flanker.paths;
+  if (!point || !slot) {
+    squad.flankers.delete(brain.id);
+    hunter(squad, brain, tank, player, time, ctx);
+    return;
+  }
+  squad.flankers.add(brain.id);
+  const k = squad.known;
+  brain.goal = { at: point, radius: 1, avoid: avoidAround(squad.planner, k.x, k.y, ROLES.flanker.clear) };
+}
+
+function claimed(brains, brain, x, y) {
+  const clear = 2 * TANK.radius + STEERING.brakeGap;
+  return brains.some((b) => b !== brain && b.spot && dist(b.spot[0], b.spot[1], x, y) < clear);
+}
+
+function vantage(squad, brain, tank, from, radius, minMove, wantSight, brains = []) {
+  const planner = squad.planner;
+  const world = squad.world;
+  const offset = Math.floor(brain.rng() * SNIPER_RING.length);
+  const ringPts = wantSight ? SNIPER_RING : HIDE_RING;
+  for (let n = 0; n < ringPts.length; n += 1) {
+    const [ux, uy] = ringPts[(n + offset) % ringPts.length];
+    const x = from[0] + ux * radius;
+    const y = from[1] + uy * radius;
+    if (!standable(planner, x, y)) continue;
+    if (dist(x, y, tank.x, tank.y) < minMove || claimed(brains, brain, x, y)) continue;
+    const ft = tierAt(world, from[0], from[1]);
+    const seen = lineOfSight(planner, x, y, tierAt(world, x, y), from[0], from[1], ft);
+    if (seen === wantSight) return [x, y];
+  }
+  return null;
+}
+
+function sniper(squad, brain, tank, player, time, ctx) {
+  engage(squad, brain, tank, player, time);
+  const R = ROLES.sniper;
+  if (brain.shots >= R.shots) {
+    brain.spot = vantage(squad, brain, tank, knownPoint(squad), R.ring, R.minMove, true, ctx.brains) ?? brain.spot;
+    brain.shots = 0;
+  }
+  if (!brain.spot) {
+    const perch = squad.arena.markers.perches
+      .map((p) => passableNear(squad.planner, p[0], p[1]))
+      .find((p) => p && !claimed(ctx.brains, brain, p[0], p[1]));
+    brain.spot = perch ?? vantage(squad, brain, tank, knownPoint(squad), R.ring, 0, true, ctx.brains);
+  }
+  if (brain.perception.sees) brain.face = towardPlayer(tank, player);
+  brain.goal = brain.spot ? { at: brain.spot, radius: 1 } : huntGoal(squad, ROLES.hunter.far);
+}
+
+function artillery(squad, brain, tank, player, time, ctx) {
+  const A = ROLES.artillery;
+  const p = brain.perception;
+  const order = brain.order;
+  order.target = null;
+  order.point = null;
+  order.fire = false;
+  order.ready = false;
+  releaseToken(squad, brain.id, time);
+  brain.special = null;
+  const k = squad.known;
+  const d = k ? dist(tank.x, tank.y, k.x, k.y) : Infinity;
+  if (k) order.point = [k.x, k.y];
+  if (p.sees && d < A.flee) {
+    const away = A.fleeTo / Math.max(d, EPS);
+    brain.goal = { at: passableNear(squad.planner, tank.x + (tank.x - k.x) * away, tank.y + (tank.y - k.y) * away, A.fleeTo) ?? squad.objective, radius: 1 };
+    return;
+  }
+  if (p.sees) {
+    brain.spot = vantage(squad, brain, tank, [k.x, k.y], d < A.hide ? A.hide : Math.min(d, A.maxRange), 0, false, ctx.brains) ?? brain.spot;
+  }
+  brain.goal = brain.spot && dist(tank.x, tank.y, brain.spot[0], brain.spot[1]) > 1 ? { at: brain.spot, radius: 1 } : null;
+  if (!brain.goal && !p.sees && d > A.maxRange && k) brain.goal = huntGoal(squad, A.maxRange - A.hide);
+  if (!brain.goal && k) brain.face = [k.x - tank.x, k.y - tank.y];
+  const fresh = k && time - k.at <= PERCEPTION.memory + EPS;
+  if (fresh && d >= A.minRange && d <= A.maxRange && brain.fc.reload === 0) {
+    const slot = requestSpecial(squad, brain.id, time);
+    if (slot === "started") {
+      brain.special = { kind: "barrage", at: [k.x, k.y] };
+      brain.fc.reload = A.interval;
+    }
+  }
+  if (!k) brain.goal = { at: squad.objective, key: "objective", radius: ROLES.assault.arrive };
+}
+
+function segmentNearCapsule(ax, ay, bx, by, cap) {
+  const [x0, y0, x1, y1, r] = cap;
+  const steps = 8;
+  let best = Infinity;
+  for (let s = 0; s <= steps; s += 1) {
+    const t = s / steps;
+    const px = x0 + (x1 - x0) * t;
+    const py = y0 + (y1 - y0) * t;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    let u = l2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2;
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    const ex = ax + dx * u - px;
+    const ey = ay + dy * u - py;
+    const d = Math.sqrt(ex * ex + ey * ey);
+    if (d < best) best = d;
+  }
+  return best <= r;
+}
+
+export function sapperTarget(squad, tank, player) {
+  const planner = squad.planner;
+  const arena = squad.arena;
+  let best = null;
+  let bestD = Infinity;
+  for (const prop of arena.props) {
+    if (prop.kind !== "barrel") continue;
+    if (!prop.solids.every((s) => planner.isActive(s))) continue;
+    const [bx, by] = prop.at;
+    const toPlayer = dist(bx, by, player.x, player.y);
+    if (toPlayer > PROPS.barrel.blast) continue;
+    if (dist(tank.x, tank.y, bx, by) > ROLES.sapper.range) continue;
+    const own = new Set(prop.solids);
+    const clear = lineCost(planner.sight, arena.cover, tank.x, tank.y, tank.tier, bx, by, tierAt(squad.world, bx, by), false, false, (k) => planner.isActive(k) && !own.has(k)) === 0;
+    if (!clear || toPlayer >= bestD) continue;
+    best = { kind: "barrel", id: prop.id, point: [bx, by] };
+    bestD = toPlayer;
+  }
+  if (best) return best;
+  if (dist(tank.x, tank.y, player.x, player.y) > ROLES.sapper.range) return null;
+  const cost = lineCost(planner.sight, arena.cover, tank.x, tank.y, tank.tier, player.x, player.y, player.tier, false, true, planner.isActive);
+  if (!(cost > 0 && cost < Infinity)) return null;
+  for (const chunk of arena.chunks) {
+    if (!planner.isActive(chunk.solid)) continue;
+    const shape = arena.solids[chunk.solid].shape.capsule;
+    if (!segmentNearCapsule(tank.x, tank.y, player.x, player.y, shape)) continue;
+    const cx = (chunk.a[0] + chunk.b[0]) / 2;
+    const cy = (chunk.a[1] + chunk.b[1]) / 2;
+    const d = dist(tank.x, tank.y, cx, cy);
+    if (d < bestD) {
+      best = { kind: "chunk", id: chunk.id, point: [cx, cy] };
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function sapper(squad, brain, tank, player, time) {
+  engage(squad, brain, tank, player, time);
+  const target = sapperTarget(squad, tank, player);
+  brain.toy = target;
+  if (target) {
+    const order = brain.order;
+    order.target = null;
+    order.point = target.point;
+    order.fire = true;
+    order.ready = true;
+    brain.goal = null;
+    return;
+  }
+  brain.goal = huntGoal(squad, ROLES.hunter.near);
+}
+
+function settle(brain, tank, player, time) {
+  const goal = brain.goal;
+  if (!goal || goal.key !== "player" || !brain.perception.sees) {
+    brain.settleUntil = -Infinity;
+    return;
+  }
+  if (time >= brain.settleUntil - EPS && brain.navigator.stall.level < 1) return;
+  if (time >= brain.settleUntil - EPS) brain.settleUntil = time + STALL.settle;
+  brain.goal = null;
+  brain.face = towardPlayer(tank, player);
+}
+
+function yieldTo(squad, brain, tank, ot, time) {
+  const dx = tank.x - ot.x;
+  const dy = tank.y - ot.y;
+  const side = dx * -ot.fy + dy * ot.fx >= 0 ? 1 : -1;
+  const options = [side, -side].map((s) => [
+    tank.x - ot.fy * s * STEERING.yieldStep + ot.fx * STEERING.yieldAhead,
+    tank.y + ot.fx * s * STEERING.yieldStep + ot.fy * STEERING.yieldAhead,
+  ]);
+  options.push([tank.x - tank.fx * STEERING.yieldStep, tank.y - tank.fy * STEERING.yieldStep]);
+  for (const [x, y] of options) {
+    if (!standable(squad.planner, x, y)) continue;
+    brain.yieldAt = [x, y];
+    brain.yieldUntil = time + STEERING.yieldTime;
+    brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };
+    return true;
+  }
+  return false;
+}
+
+function makeWay(squad, brain, tank, ctx, time) {
+  if (time < brain.yieldUntil - EPS) {
+    brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };
+    return;
+  }
+  const holding = brain.goal === null;
+  if (!holding && brain.navigator.stall.level < 1) return;
+  const reach = 2 * TANK.radius + STEERING.brakeGap + STEERING.yieldReach;
+  for (const other of ctx.brains) {
+    if (other === brain || other.navigator.stall.level < 1 || !other.navigator.wants) continue;
+    if (!holding && other.id > brain.id) continue;
+    const ot = ctx.tanks.find((t) => t.id === other.id);
+    if (!ot || !(ot.sp > 0)) continue;
+    const dx = tank.x - ot.x;
+    const dy = tank.y - ot.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d > reach || d < EPS || (dx * ot.fx + dy * ot.fy) / d < STEERING.yieldCos) continue;
+    if (!holding && -(dx * tank.fx + dy * tank.fy) / d < STEERING.yieldCos) continue;
+    if (yieldTo(squad, brain, tank, ot, time)) return;
+  }
+}
+
+const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper });
+
+export function thinkSquad(squad, brains, tanks, player, time, step, events) {
+  const actions = new Map();
+  for (const brain of brains) {
+    const tank = tanks.find((t) => t.id === brain.id);
+    if (!tank || !(tank.sp > 0)) continue;
+    if (perceive(brain.perception, squad.planner, tank, player, time, brain.rng)) {
+      squad.known = { x: player.x, y: player.y, fx: player.fx, fy: player.fy, at: time };
+    }
+  }
+  if (squad.special && time >= squad.special.until - EPS) squad.special = null;
+  const ctx = { brains, tanks };
+  for (const brain of brains) {
+    const tank = tanks.find((t) => t.id === brain.id);
+    if (!tank || !(tank.sp > 0)) {
+      releaseToken(squad, brain.id, time);
+      squad.flankers.delete(brain.id);
+      continue;
+    }
+    brain.face = null;
+    brain.special = null;
+    ROLE_STEPS[brain.role](squad, brain, tank, player, time, ctx);
+    settle(brain, tank, player, time);
+    makeWay(squad, brain, tank, ctx, time);
+    let move = navigate(squad.planner, squad.world, brain.navigator, tank, tanks, brain.goal, time, step, events);
+    if (!move && brain.face) move = faceMove(tank, brain.face[0], brain.face[1]);
+    actions.set(brain.id, { move: move ?? { x: 0, y: 0 }, aim: null, fire: brain.order.fire, special: brain.special });
+  }
+  return actions;
+}
+
+export function fireSquad(squad, brains, tanks, player, time, events) {
+  const shooters = [];
+  for (const brain of brains) {
+    const tank = tanks.find((t) => t.id === brain.id);
+    if (!tank || !(tank.sp > 0)) continue;
+    if (stepEnemyGun(brain.fc, tank, brain.order, { events, at: time })) {
+      shooters.push(tank);
+      if (brain.order.target === player) brain.shots += 1;
+    }
+  }
+  return shooters;
+}
