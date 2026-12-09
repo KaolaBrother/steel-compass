@@ -11,9 +11,11 @@ import {
   MENU_TRACK,
   OPEN_FILTER_HZ,
   PAUSE_FILTER_HZ,
+  audibleFrameBounds,
   bgmTrackNumber,
   bgmTrackPath,
   createBgm,
+  prepareGaplessLoop,
 } from "./bgm.mjs";
 import { createOfflineAudioContext } from "./audio-offline.mjs";
 
@@ -93,6 +95,26 @@ function loudSamples(seconds = 4, sampleRate = 44100, amplitude = 0.5) {
   return data;
 }
 
+function syntheticLoopSource(context, options = {}) {
+  const sampleRate = options.sampleRate ?? 1000;
+  const length = options.length ?? 4000;
+  const leading = options.leading ?? 100;
+  const trailing = options.trailing ?? 1000;
+  const frequency = options.frequency ?? 5;
+  const buffer = context.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let index = leading; index < length - trailing; index += 1) {
+    data[index] = 0.45 + 0.2 * Math.sin((2 * Math.PI * frequency * index) / sampleRate);
+  }
+  return { buffer, data, leading, trailing, length, sampleRate };
+}
+
+async function flushAsync(turns = 8) {
+  for (let index = 0; index < turns; index += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
 test("stage numbers wrap into the ten local looping tracks", () => {
   assert.equal(bgmTrackNumber(1), 1);
   assert.equal(bgmTrackNumber(10), 10);
@@ -111,6 +133,177 @@ test("all ten local MP3 assets are present for offline playback", () => {
     const file = fileURLToPath(new URL(`./audio/bgm/${name}`, import.meta.url));
     assert.equal(statSync(file).size, 481004);
   }
+});
+
+test("audible bounds trim leading and trailing silence with only edge padding retained", () => {
+  const context = createOfflineAudioContext({ sampleRate: 1000, seconds: 1 });
+  const source = syntheticLoopSource(context);
+  const bounds = audibleFrameBounds([source.data], source.sampleRate);
+  assert.equal(bounds.start, 94);
+  assert.equal(bounds.end, 3006);
+});
+
+test("the prepared loop trims silence and crossfades its tail into the following head samples", () => {
+  const context = createOfflineAudioContext({ sampleRate: 1000, seconds: 1 });
+  const source = syntheticLoopSource(context);
+  const prepared = prepareGaplessLoop(context, source.buffer, { crossfadeSeconds: 0.1 });
+  const output = prepared.buffer.getChannelData(0);
+  const start = 94;
+  const fade = 100;
+  const loopStartFrame = Math.round(prepared.loopStart * source.sampleRate);
+  assert.equal(prepared.buffer.length, 2912);
+  assert.equal(loopStartFrame, fade);
+  assert.ok(Math.abs(prepared.loopEnd - 2.912) < 1e-9);
+  assert.ok(Math.abs(output[0] - source.data[start]) < 1e-7);
+  assert.ok(Math.abs(output[fade - 1] - source.data[start + fade - 1]) < 1e-7);
+  assert.ok(Math.abs(output[loopStartFrame] - source.data[start + fade]) < 1e-7);
+  assert.ok(Math.abs(output.at(-1) - source.data[start + fade - 1]) < 1e-6);
+  const seamStep = Math.abs(output.at(-1) - output[loopStartFrame]);
+  const sourceStep = Math.abs(source.data[start + fade - 1] - source.data[start + fade]);
+  assert.ok(Math.abs(seamStep - sourceStep) < 1e-6);
+});
+
+test("decoded tracks use looping audio buffers with trimmed bounds instead of element looping", async () => {
+  const context = createOfflineAudioContext({ sampleRate: 1000, seconds: 1 });
+  const source = syntheticLoopSource(context);
+  const paths = [];
+  const { bgm, elements } = makeBgm({
+    context,
+    extra: {
+      loop: { crossfadeSeconds: 0.1 },
+      loadTrack(path) {
+        paths.push(path);
+        return Promise.resolve(source.buffer);
+      },
+    },
+  });
+  bgm.setScene("stage");
+  bgm.unlock();
+  await flushAsync();
+  const snap = bgm.snapshot();
+  assert.equal(snap.buffered, true);
+  assert.equal(snap.playing, true);
+  assert.equal(snap.routed, false);
+  assert.deepEqual(paths, ["./audio/bgm/stage-01.mp3"]);
+  assert.equal(elements[0].playCount, 0);
+  assert.equal(elements[1].playCount, 0);
+  const player = context.sources.find((node) => node.loop === true);
+  assert.ok(player, "looping buffer source scheduled");
+  assert.ok(Math.abs(player.loopStart - 0.1) < 1e-9);
+  assert.ok(Math.abs(player.loopEnd - 2.912) < 1e-9);
+  assert.equal(player.buffer.length, 2912);
+  assert.equal(snap.decks[0].buffered, true);
+  const ready = snap.automation.find((entry) => entry.kind === "loop-ready");
+  assert.ok(Math.abs(ready.trimStart - 0.094) < 1e-9);
+  assert.ok(Math.abs(ready.trimEnd - 3.006) < 1e-9);
+});
+
+test("buffered playback keeps its loop position across mute and visibility pauses", async () => {
+  const context = createOfflineAudioContext({ sampleRate: 1000, seconds: 1 });
+  const source = syntheticLoopSource(context);
+  const { bgm } = makeBgm({
+    context,
+    extra: {
+      loop: { crossfadeSeconds: 0.1 },
+      loadTrack: () => Promise.resolve(source.buffer),
+    },
+  });
+  bgm.setScene("stage");
+  bgm.unlock();
+  await flushAsync();
+  context.advanceTo(1.2);
+  bgm.setMuted(true);
+  assert.equal(bgm.snapshot().playing, false);
+  const held = bgm.snapshot().decks[0].position;
+  assert.ok(Math.abs(held - 1.2) < 0.001, `held position ${held}`);
+  bgm.setMuted(false);
+  assert.equal(bgm.snapshot().playing, true);
+  assert.ok(Math.abs(bgm.snapshot().decks[0].position - held) < 0.001);
+  bgm.setBackgrounded(true);
+  assert.equal(bgm.snapshot().playing, false);
+  bgm.setBackgrounded(false);
+  assert.equal(bgm.snapshot().playing, true);
+  assert.ok(Math.abs(bgm.snapshot().decks[0].position - held) < 0.001);
+});
+
+test("buffered stage changes crossfade onto the next decoded track without element playback", async () => {
+  const context = createOfflineAudioContext({ sampleRate: 1000, seconds: 1 });
+  const source = syntheticLoopSource(context);
+  const paths = [];
+  const { bgm, elements, timers } = makeBgm({
+    context,
+    extra: {
+      loop: { crossfadeSeconds: 0.1 },
+      loadTrack(path) {
+        paths.push(path);
+        return Promise.resolve(source.buffer);
+      },
+    },
+  });
+  bgm.setScene("menu");
+  bgm.unlock();
+  await flushAsync();
+  assert.equal(bgm.snapshot().track, MENU_TRACK);
+  bgm.setScene("stage");
+  bgm.setStage(3);
+  await flushAsync();
+  const snap = bgm.snapshot();
+  assert.equal(snap.track, 3);
+  assert.equal(snap.owner, 1);
+  assert.equal(snap.decks[1].buffered, true);
+  assert.deepEqual(paths, ["./audio/bgm/stage-01.mp3", "./audio/bgm/stage-03.mp3"]);
+  assert.ok(elements.every((element) => element.playCount === 0));
+  timers.runAll();
+  assert.equal(bgm.snapshot().decks.filter((deck) => deck.playing).length, 1);
+});
+
+test("buffered playback keeps the pause filter and explosion duck on the music bus", async () => {
+  const context = createOfflineAudioContext({ sampleRate: 1000, seconds: 2 });
+  const source = syntheticLoopSource(context);
+  const { bgm } = makeBgm({
+    context,
+    extra: {
+      loop: { crossfadeSeconds: 0.1 },
+      loadTrack: () => Promise.resolve(source.buffer),
+    },
+  });
+  bgm.setScene("stage");
+  bgm.unlock();
+  await flushAsync();
+  context.advanceTo(0.4);
+  bgm.setPaused(true);
+  context.advanceTo(1.0);
+  assert.ok(bgm.snapshot().filterHz < 2000, `paused filter ${bgm.snapshot().filterHz}`);
+  bgm.duck(0.4);
+  const entry = bgm.snapshot().automation.at(-1);
+  assert.equal(entry.kind, "duck");
+  assert.equal(entry.seconds, 0.4);
+  const duckGain = context.nodes.find(
+    (node) => node.gain?.events?.some((event) => event.value === DUCK_LEVEL),
+  );
+  assert.ok(duckGain, "duck automation scheduled on the buffered music bus");
+  assert.ok(duckGain.gain.valueAt(1.06) < 0.75);
+  assert.ok(duckGain.gain.valueAt(1.45) > 0.9);
+});
+
+test("a decode failure falls back to the element loop with the existing behavior", async () => {
+  const context = createOfflineAudioContext({ sampleRate: 1000, seconds: 1 });
+  const { bgm, elements } = makeBgm({
+    context,
+    extra: {
+      loadTrack: () => Promise.reject(new Error("decode failed")),
+    },
+  });
+  bgm.setScene("stage");
+  bgm.unlock();
+  await flushAsync();
+  const snap = bgm.snapshot();
+  assert.equal(snap.buffered, false);
+  assert.equal(snap.routed, true);
+  assert.equal(snap.playing, true);
+  assert.equal(elements[0].src, "./audio/bgm/stage-01.mp3");
+  assert.equal(elements[0].playCount > 0, true);
+  assert.match(snap.lastError, /decode failed/);
 });
 
 test("nothing plays before the first gesture and the menu scene uses the stage-1 loop filtered and quieter", () => {
