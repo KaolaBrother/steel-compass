@@ -468,17 +468,22 @@ allow-list stays empty, a failure names the arena, the rule and the place.
 
 | Rule | Check |
 |---|---|
-| Reach (kept) | every gate has a tank-wide route to every objective when masonry counts as passable |
-| Two approaches (kept) | two routes from the gates to each objective share no nav cell beyond 6 m of their ends |
-| Breach cost (kept) | the fewest masonry chunks between a gate and a line of fire on the beacon is 1 on stages 1–2, 1–2 on 3–6, 2–3 on 7–10, never 0 |
-| Fair start (kept) | the start has two exits; no gate or perch sees it |
-| Asymmetry (kept) | at most 60 % of the nav mask equals its mirror image, except on stage 1 |
+| Reach (kept) | every gate has a tank-wide route to within 3 m of every objective when masonry counts as passable |
+| Two approaches (kept) | two routes from the gates to each objective, masonry passable, stay a passage width (2.6 m) apart beyond 6 m of their ends |
+| Breach cost (kept) | the fewest masonry chunks a tank digs from a gate plus those its line of fire on the beacon then crosses is 1 on stages 1–2, 1–2 on 3–6, 2–3 on 7–10, never 0 |
+| Fair start (kept) | two routes leave 6 m around the start a passage width apart beyond 2 m of it; no gate or perch sees it |
+| Asymmetry (kept) | at most 60 % of the nav grid's cells have the blocked value of their left–right mirror cell, and at most 60 % that of their top–bottom mirror cell, except on stage 1 |
 | Identity (kept) | `landmark` and `tacticalIdea`; a boss stage also declares its boss gate and an open duel floor of at least 12 m |
 | No pocket (new) | every walkable cell can reach the start; nothing can be driven into and not out of |
-| Width (new) | every routed passage is at least 2.6 m wide |
-| High ground has an answer (new) | every raised region has two ramps, or one ramp and an approach that cannot be seen from it |
-| Not a grid (new) | at most half of the total wall length lies within 5° of an axis; the arena has at least one curved run and one diagonal sightline of 18 m or more |
-| Budget (new) | at most 36 wall runs, 160 chunks, 24 props, 8 concealment volumes, 8 lamps and 3,000 nav cells |
+| Width (new) | wherever the start reaches a gate, perch, supply point or objective point, and a gate an objective point, it does so through cells at least 1.3 m (half of 2.6 m) from every solid |
+| High ground has an answer (new) | every raised region has two ramps, or one ramp and a route from a gate to its foot that no walkable cell of the region sees beyond 4 m of the foot and the gates |
+| Not a grid (new) | at most half of the total wall length lies within 5° of an axis; the arena has at least one curved run and one diagonal sightline (20°–70° off the axes) of 18 m or more |
+| Budget (new) | at most 36 wall runs, 160 chunks, 24 props, 8 concealment volumes, 8 lamps and 3,000 nav cells inside the outline |
+
+Lines of sight and fire follow §2.5: water never blocks them; a cliff blocks unless one end stands
+on its upper tier; low cover blocks unless one end stands higher; concealment blocks sight only.
+A route moves between the four neighbours of a nav cell and changes tier only on a ramp. The
+numbers live in `ARENA_RULES` and `ARENA_BUDGET` of `slice/tuning.mjs`.
 
 *Not a grid* is the rule that keeps the next ten arenas from drifting back into corridors.
 *Budget* ties authoring to the frame-time limits of §5.2 before anything is drawn.
@@ -1064,22 +1069,47 @@ document first.
 
 1. **Action** — §2.2. Produced by `web/arena/input.mjs`, by bots and by replays; consumed only
    by the sim step.
-2. **Compiled arena** — `{ revision, size, outline, solids, chunks, tiers, ramps, water,
-   surfaces, props, cover, markers, nav, budget, view }`. `solids[i]` is
-   `{ id, shape, material, height, tierMask, chunkOf }` with `shape` one of
-   `{ circle: [x, y, r] }`, `{ capsule: [x0, y0, x1, y1, r] }`, `{ polygon: [[x, y], …] }`.
+2. **Compiled arena** — `compileArena(spec)` of `slice/arena/compile.mjs` returns `{ revision,
+   size, outline, solids, chunks, tiers, ramps, water, surfaces, props, cover, markers, nav,
+   budget, view }`. `revision` is a 16-hex-digit hash of the authored spec. `solids[i]` is
+   `{ id, shape, material, height, tierMask, chunkOf }` with `id` equal to `i` and `shape` one of
+   `{ circle: [x, y, r] }`, `{ capsule: [x0, y0, x1, y1, r] }`, `{ polygon: [[x, y], …] }`. The
+   order is fixed: the outline's edges (`material: "boundary"`, every tier), cliffs, deep-water
+   banks (`material: "water"`, `height: "none"`: they stop tanks and never shells), walls and
+   blocks with their authored material, then prop colliders (`material: "prop"`).
    A solid stops a tank whose `tier` bit is set in `tierMask` (bit 0 is the ground). A cliff
    edge is a solid with `material: "cliff"` whose mask holds the tiers on both of its sides; a
-   ramp's two side edges are cliffs too. `tiers` is `[{ tier, shape }]` for the raised regions
-   (tier 0 is everywhere else). `ramps` is `[{ id, from, to, polygon, origin: [x, y],
-   axis: [x, y], length }]`: a convex polygon whose parameter
+   ramp's two side edges are cliffs too. `chunkOf` is the index of the masonry chunk the solid
+   is, else `null`; `chunks` is `[{ id, run, solid, a: [x, y], b: [x, y] }]`, masonry walls cut
+   into capsules about 2 m long. `tiers` is `[{ tier, shape }]` for the raised regions (tier 0 is
+   everywhere else) with a polygon shape that may be concave. `ramps` is `[{ id, from, to,
+   polygon, origin: [x, y], axis: [x, y], length }]`: a convex polygon whose parameter
    `s = ((p − origin) · axis) / length` runs 0 at the `from` edge to 1 at the `to` edge, with
-   height `(from + (to − from) s)` times `TERRAIN.tierHeight`. `surfaces` is `[{ kind, shape }]`
-   with `kind` a key of the grip table; the last region that contains a point wins and the rest is `road`.
-   `shape` in `tiers` and `surfaces` may be any of the three shapes, and a polygon there may be
-   concave.
-   `nav` is `{ origin, cell, columns, rows, blocked, tier, cost, clearance }`. `view` groups the
-   same shapes by material for meshing.
+   height `(from + (to − from) s)` times `TERRAIN.tierHeight`; its upper edge lies on an edge of
+   its plateau and its lower edge meets ground of its lower tier, which the compiler checks.
+   `surfaces` is `[{ kind, shape }]` with `kind` a key of the grip table; the last region that
+   contains a point wins and the rest is `road`; any of the three shapes, a polygon possibly
+   concave. `water` is `[{ id, depth: "deep" | "ford", flow: [x, y], shape }]`; a bridge deck
+   opens the banks it crosses and carries a rail on each side. `props` is `[{ id, kind, …the
+   authored fields, solids }]` with `solids` the ids of its colliders and, for a bridge, its
+   `deck` polygon. `cover` is `[{ id, kind, shape }]`. `markers` is `{ start, beacon,
+   gates: [{ name, at }], perches, supply, objectives: [{ name, at }], convoy }`.
+   `nav` is `{ origin, cell, columns, rows, blocked, chunk, tier, ramp, distance, clearance,
+   cost }` over a 1 m grid, one typed-array entry per cell: `blocked` is 1 where a tank centre
+   cannot stand (outside the outline, in deep water off a deck, or closer than the tank radius to
+   a solid of the cell's tier); `chunk` is the masonry chunk + 1 when masonry alone blocks the
+   cell; `ramp` is the ramp index + 1, and cells of different tiers are neighbours only on a
+   ramp; `distance` is the exact distance to the nearest solid within `ARENA.clearanceProbe`;
+   `clearance` is the two-pass chamfer transform of `distance`; `cost` is the step cost with its
+   surface, ford, hazard (barrel and dump blast radii), near-wall and breach terms, `Infinity`
+   where no breach opens the cell. `rasterizeNav(createWorld(arena), nav, { rect, active })`
+   refreshes a rectangle of it after the world changes. The spatial hash is the one A1's
+   `createWorld` builds from `solids`, and `heightAt` and `tierAt` are A1's over that world.
+   `budget` is `{ wallRuns, chunks, props, concealment, lamps, navCells }`. `view` is
+   `{ solids: [{ material, height, solids }], runs: [{ run, material, height, chunks }],
+   terrain: { tiers, ramps, surfaces }, water, cover, props, lamps }`, indices into the arrays
+   above grouped for meshing, so that every solid, chunk, terrain region and water body appears
+   exactly once; `lamps` holds the authored lamp positions.
 3. **Sim state read by the view** — tanks as in §2.2; shells `{ id, x, y, h, dx, dy, faction }`;
    chunks `{ id, state }`; props `{ id, kind, state, t }`; objective
    `{ kind, status, progress, markers }`; `worldRevision`.
