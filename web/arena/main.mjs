@@ -2,6 +2,7 @@ import { App, Mesh, MeshStandardMaterial, PerspectiveCamera } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
+import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
 import { enter } from "../fx-park.mjs";
 import { uv2BoxGeometry } from "../fx-cards.mjs";
@@ -17,7 +18,7 @@ import { countMeshes, createFrameStats, formatReadout, installPassCounter } from
 import { buildScene } from "./scenes.mjs";
 import { createPoseScript } from "./script.mjs";
 import { createShadowFollow } from "./shadow-follow.mjs";
-import { createStandInTank } from "./tank.mjs";
+import { createTankPool, createTankView, tankKindFaction } from "./tank-view.mjs";
 import { createWorldMeshes } from "./world-mesh.mjs";
 
 const ARENA_PAGE = Object.freeze({
@@ -50,6 +51,19 @@ function focusFromParams(limits) {
   if (value === "corner") return { x: limits.minX, y: limits.minZ };
   const [x, y] = value.split(",").map(Number);
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+}
+
+function soloFromParams() {
+  const value = params.get("solo");
+  if (!value) return null;
+  const [kind, deg, x, y] = value.split(":");
+  if (!kind || !tankKindFaction(kind)) return null;
+  return {
+    kind,
+    deg: Number.isFinite(Number(deg)) ? Number(deg) : 0,
+    x: Number.isFinite(Number(x)) ? Number(x) : 10,
+    y: Number.isFinite(Number(y)) ? Number(y) : 0,
+  };
 }
 
 function nearestLamps(lamps, x, y) {
@@ -110,8 +124,26 @@ async function main() {
     for (const mesh of runMeshes(arena, scene.states)) enter(app.scene, mesh);
   }
   for (const mesh of createPropMeshes(arena)) enter(app.scene, mesh);
-  const tanks = scene.tanks.map((spec) => createStandInTank(spec));
-  for (const tank of tanks) enter(app.scene, tank.root);
+  const world = createWorld(arena);
+  const height = (x, y) => heightAt(world, x, y);
+  const solo = soloFromParams();
+  const tankSpecs = solo ? [{ id: 0, faction: tankKindFaction(solo.kind), kind: solo.kind }] : scene.tanks;
+  const pool = createTankPool({ scene: app.scene, height });
+  const tanks = tankSpecs.map((spec) => {
+    if (spec.faction === "player") {
+      const view = createTankView({ kind: spec.kind, id: spec.id, height });
+      view.enterScene(app.scene);
+      return view;
+    }
+    return pool.acquire(spec);
+  });
+  let parkLeft = Math.max(0, Number(params.get("park") ?? 0));
+  for (const spec of tankSpecs) {
+    if (parkLeft <= 0) break;
+    if (spec.faction !== "enemy") continue;
+    pool.release(spec.id);
+    parkLeft -= 1;
+  }
   const limits = outlineLimits(arena.outline);
   const pad = Number(params.get("pad") ?? 0);
   const before = countMeshes(app.scene).meshes;
@@ -119,8 +151,17 @@ async function main() {
 
   const script = createPoseScript(arena, scene.tanks);
   const loop = createFixedLoop({ dt: SIM.dt, step: (dt) => script.step(dt), capture: () => script.capture() });
-  let poses = loop.current;
-  for (let k = 0; k < tanks.length; k += 1) tanks[k].pose(poses[k]);
+  const soloPose = solo
+    ? (() => {
+        const rad = (solo.deg * Math.PI) / 180;
+        const fx = Math.cos(rad);
+        const fy = Math.sin(rad);
+        return { x: solo.x, y: solo.y, h: height(solo.x, solo.y), fx, fy, tx: fx, ty: fy, vx: 0, vy: 0 };
+      })()
+    : null;
+  let poses = soloPose ? [soloPose] : loop.current;
+  for (let k = 0; k < tanks.length; k += 1) if (tanks[k]?.inScene) tanks[k].pose(poses[k]);
+  const shotAt = tanks.map((_, k) => 2 + k * 1.1);
 
   const feedback = createCameraFeedback();
   let fit = null;
@@ -164,7 +205,7 @@ async function main() {
     fit = fitFollowView({ aspect: cssWidth / cssHeight });
     if (!follow) {
       follow = createFollowCamera({ outline: arena.outline, fit, start: poses[0] });
-      follow.pin(focusFromParams(limits));
+      follow.pin(soloPose ? { x: soloPose.x, y: soloPose.y } : focusFromParams(limits));
       pose = follow.snap(poses[0]);
     } else pose = follow.refit(fit);
     applyCamera();
@@ -213,8 +254,17 @@ async function main() {
       passCounter?.endFrame();
       const seconds = Math.min(frameMs / 1000, ARENA_PAGE.maxFrameSeconds);
       const result = loop.frame(seconds);
-      poses = result.previous.map((p, k) => blendPose(p, result.current[k], result.alpha));
-      for (let k = 0; k < tanks.length; k += 1) tanks[k].pose(poses[k]);
+      poses = soloPose ? [soloPose] : result.previous.map((p, k) => blendPose(p, result.current[k], result.alpha));
+      for (let k = 0; k < tanks.length; k += 1) {
+        const view = tanks[k];
+        if (!view) continue;
+        if (view.inScene && poses[k]) view.pose(poses[k]);
+        view.update(seconds);
+        if (loop.time >= shotAt[k]) {
+          view.recoil();
+          shotAt[k] += 3.4 + (k % 3);
+        }
+      }
       const player = poses[0];
       let threats = 0;
       for (let k = 1; k < poses.length; k += 1) {
@@ -257,7 +307,9 @@ async function main() {
       bundlesEncoded: passCounter?.bundlesEncoded() ?? null,
       frames: frames.snapshot(),
       steps: { steps: loop.steps, dropped: loop.dropped, time: loop.time },
-      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint, position: pose.position, target: pose.target } : null,
+      tanks: tanks.map((v) => (v ? { id: v.id, kind: v.kind, faction: v.faction, inScene: v.inScene } : null)),
+      pool: { size: pool.size, cap: pool.cap, active: pool.active.size, idle: pool.idle.length },
+      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint, position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect } : null,
       limits,
       shadow: shadow.snapshot(),
       shadowMap,
@@ -282,6 +334,18 @@ async function main() {
       applyCamera();
       flush();
       return pose;
+    },
+    setTankParked(index, on) {
+      const view = tanks[index];
+      if (!view) return false;
+      const spec = tankSpecs[index];
+      if (on) {
+        if (spec.faction === "enemy") return pool.release(spec.id);
+        return view.park();
+      }
+      if (view.inScene) return true;
+      if (spec.faction === "enemy") pool.reinstate(view);
+      return view.enterScene(app.scene);
     },
   });
   if (showReadout) {

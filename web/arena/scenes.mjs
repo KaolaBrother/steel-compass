@@ -128,9 +128,11 @@ export function buildScene(name) {
   if (name === "budget") {
     const compiled = compileArena(BUDGET_ARENA);
     const lanes = [[2, 0, 5.5], [0, 10, 4], [1, 25, 4.5], [2, 50, 5.5], [3, 5, 3.5], [4, 40, 4.2], [4, 0, 4.2]];
+    const kinds = ["vanguard", "basic", "fast", "power", "armor", "mortar", "sapper"];
     const tanks = lanes.map(([street, offset, speed], id) => ({
       id,
       faction: id === 0 ? "player" : "enemy",
+      kind: kinds[id],
       route: streetLoop(STREETS[street], -21, 21, 1.2),
       offset,
       speed,
@@ -140,7 +142,7 @@ export function buildScene(name) {
     return { name, spec: BUDGET_ARENA, compiled, tanks, states: budgetStates(compiled) };
   }
   const compiled = compileArena(PROVING_GROUND);
-  const tanks = [{ id: 0, faction: "player", route: PROVING_ROUTE, offset: 0, speed: 5, turretRate: 0.8, turretPhase: 0 }];
+  const tanks = [{ id: 0, faction: "player", kind: "vanguard", route: PROVING_ROUTE, offset: 0, speed: 5, turretRate: 0.8, turretPhase: 0 }];
   return { name: "proving-ground", spec: PROVING_GROUND, compiled, tanks, states: new Array(compiled.chunks.length).fill("whole") };
 }
 
