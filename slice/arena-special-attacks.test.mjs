@@ -145,6 +145,7 @@ test("a 37 degree rail beam telegraphs, pierces masonry and hits exactly the 37 
   assert.equal(walls.length, 1);
   assert.equal(walls[0].material, "masonry");
   assert.equal(walls[0].pierced, true);
+  assert.equal(walls[0].damage, SPECIALS.rail.damage);
   const entryS = distance - (TANK.hitbox.width / 2) / Math.sin(angle);
   const expectedX = ux * entryS;
   const expectedY = uy * entryS;

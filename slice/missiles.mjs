@@ -481,6 +481,7 @@ function resolveArenaMissileWallHit(slice, wall, x, y, z, missile, events, at) {
     chunk: wall.chunk,
     prop: wall.prop,
     pierced: false,
+    damage: missile.damage,
     heading: { x: missile.dx, y: missile.dy },
     source: attribution.source,
     enemy: attribution.enemy,

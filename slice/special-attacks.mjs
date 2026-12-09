@@ -197,6 +197,7 @@ function pushWallHit(events, contact, info, pierced) {
     chunk: contact.chunk,
     prop: contact.prop,
     pierced,
+    damage: info.damage,
     heading: { x: info.ux, y: info.uy },
     source: info.source,
     owner: info.owner,
@@ -238,7 +239,7 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
     source: attacker.faction,
     owner: attacker.id,
   });
-  const info = { at, shot, ux, uy, source: attacker.faction, owner: attacker.id };
+  const info = { at, shot, ux, uy, damage: SPECIALS.rail.damage, source: attacker.faction, owner: attacker.id };
   for (const contact of trace.pierced) pushWallHit(events, contact, info, true);
   if (trace.tank !== null) {
     const zone = armourZone(trace.tank, ux, uy);

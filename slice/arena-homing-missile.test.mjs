@@ -88,6 +88,7 @@ test("a missile bursts on a full-height arena solid whatever its altitude", () =
   assert.equal(walls.length, 1);
   assert.equal(walls[0].missile, missile.id);
   assert.equal(walls[0].material, "steel");
+  assert.equal(walls[0].damage, HOMING_MISSILE.damage);
   assert.equal(state.missiles.length, 0);
   assert.equal(state.effects.length, 1);
   assert.equal(state.effects[0].type, "missile-explosion");
