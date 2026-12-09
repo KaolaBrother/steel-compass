@@ -707,6 +707,17 @@ is built:
    costs draw encoding is unknown. If it does, the static world is split into sectors that are
    parked when far from the view; if it does not, nothing is needed.
 
+**Measured in A3 (#142).** The budget scene (169 meshes as runs, 220 padded, 64 instanced)
+held p95 at 6.7 ms worst on the phone proxy and 14.8 ms on the tablet proxy, against v9 stage
+1 at 9.2 and 13.5 ms in the same passes. The engine culls on the GPU only: from the arena
+centre to a corner, the depth stage drops from 62 to 45 draws, but the shadow pass still draws
+all 166 casters and the main pass still encodes 175 bundled draws. Sector parking is not needed
+inside the 220-mesh budget. `InstancedMesh` holds in Chromium and in WKWebView (three meshes,
+480 instance slots, four matrices a frame, two minutes, no `commit-error`), and it cuts the
+shadow pass from 166 to 61 draws, so B6 builds masonry as three instanced meshes per arena (whole,
+cracked, rubble). A chunk changes state by moving its matrix between them, and the
+run-rebuild scheme is dropped.
+
 **Rules every view module obeys** (each one is a defect v9 already paid for):
 
 - Animate by transform, material and engine-global writes; never rewrite a geometry (#123).
@@ -1060,7 +1071,7 @@ three seats wide, wave 1 up to five, waves 3 and 4 together up to eight.
 
 **Open points this design leaves to the gate (C2):** the final drive values (turn rate,
 back-step grace); whether the aim pad fires on release or while held; the visible-ground width
-per device class; instancing or run-rebuild for masonry.
+per device class. Instancing or run-rebuild for masonry was answered by A3 (§5.2).
 
 ## Appendix: interfaces the wave-0 issues share
 

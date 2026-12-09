@@ -123,3 +123,22 @@ export const ARENA_BUDGET = Object.freeze({
   lamps: 8,
   navCells: 3000,
 });
+
+export const ARENA_VIEW = Object.freeze({
+  camera: Object.freeze({
+    fov: 36,
+    elevation: 58,
+    groundWidth: Object.freeze({ landscape: 30, portrait: 17 }),
+    aimLead: 3,
+    velocityLead: 0.35,
+    spring: 6,
+    dolly: Object.freeze({ near: 1, far: 1.15, time: 0.8 }),
+    outlineMargin: 3,
+    near: 0.1,
+    far: 400,
+  }),
+  loop: Object.freeze({ maxSteps: 3 }),
+  shadow: Object.freeze({ half: 17, near: 1, far: 60, mapSize: 1024 }),
+  heights: Object.freeze({ full: 2, low: 0.9 }),
+  budget: Object.freeze({ staticMeshes: 16, sceneMeshes: 220, tankMeshes: 4, tanks: 7, runMeshes: 3 }),
+});

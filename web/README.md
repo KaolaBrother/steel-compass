@@ -363,6 +363,32 @@ launches a controlled pass over the 26×26 stage bounds (or `?extent=godot` for
 `-20..20`) with target markers and exposes `window.__bomberDemo` and
 `window.__bomberDemoReport` for trajectory, drop, damage and despawn checks.
 
+## Arena render spike
+
+`arena.html` (`arena/main.mjs`) is the free-angle render spike of #142,
+served beside `index.html` and sharing its lighting, light pool, quality
+presets and mesh parking. It draws a compiled arena (`slice/arena/`): the
+static world merged into one mesh per material (`arena/world-mesh.mjs`),
+masonry runs, one stand-in mesh per toy and four-mesh stand-in tanks that
+follow a scripted pose stream through the fixed-step loop
+(`arena/loop.mjs`, `SIM.dt`, at most three steps a frame, drawn between
+the two latest states). The follow camera (`arena/camera.mjs`) and the
+texel-snapped shadow target (`arena/shadow-follow.mjs`) take their numbers
+from `ARENA_VIEW` in `slice/tuning.mjs`. The page takes no player input.
+
+| Query | Effect |
+|---|---|
+| `scene=budget` | the budget arena of `arena/scenes.mjs`: 36 masonry runs (160 chunks), 24 toys, 8 lamps and seven tanks |
+| `masonry=instanced` | masonry as three `InstancedMesh`es (whole, cracked, rubble), four matrices rewritten a frame; default: up to three meshes per run |
+| `pad=N` | adds small filler meshes until the scene holds `N` |
+| `focus=centre`, `focus=corner`, `focus=x,y` | pins the camera focus instead of following |
+| `dolly=1` | holds the 1.15 dolly |
+| `readout` | meshes, draws per render pass (bundled draws included), frame p50/p95 |
+| `quality=full\|lite` | as `index.html` |
+
+`window.__arena.snapshot()` returns the same numbers plus the engine's cull
+statistics and the commit and `commit-error` counts.
+
 ## Device checks
 
 `window.__vrpaiDrive` drives the same input path for scripted checks:
