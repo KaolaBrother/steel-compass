@@ -17,6 +17,7 @@ import { ACTIONS, SCREENS } from "/slice/screens.mjs";
 import { GRID, STAGES } from "/slice/stage-layouts.mjs";
 import { createTankModel, facingYaw, tankModelKindForEnemy } from "./tank-models.mjs";
 import { bindGamepad, bindKeyboard, bindPad, createInput } from "./input.mjs";
+import { bindEventGuards } from "./event-guards.mjs";
 import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createCampaignMap } from "./campaign-map.mjs";
@@ -86,6 +87,8 @@ const campaignMap = createCampaignMap(screens.levelSelectHost, {
   onStart: (level) => handleScreenAction({ type: ACTIONS.selectLevel, level }),
 });
 window.__vrpaiCampaignMap = campaignMap;
+
+bindEventGuards(window);
 
 function syncSoundButton() {
   screens.setMuted(audio.muted);
