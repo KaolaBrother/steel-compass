@@ -742,6 +742,60 @@ An overlap counts only past `ARENA_SIM.overlapSlack` (0.1 m). That is one step o
 the scout's top speed. Within it, contacts are left over from A1's soft separation of enemy
 pairs.
 
+## Free-angle specials and support weapons
+
+`special-attacks.mjs` carries v9's mortar and rail patterns into arena space.
+`SPECIALS` in `tuning.mjs` holds their aim and recovery times, damage, mortar
+blast and minimum range, and rail range. `startSpecialAttack(tanks, attacker,
+kind, target, events)` captures the exact world point (mortar) or the exact
+unit vector to it (rail); `stepSpecialAttacks(ctx, tanks, events)` advances
+aim, impact and recovery by the fixed step. A mortar refuses a start inside
+its minimum range and resolves through `splash`. A rail is a zero-radius ray
+at any heading: it telegraphs with `special-windup-started`, fires with the
+existing shot event marked `special: "rail"` and `beam: true`, pierces masonry
+and timber, obeys the shell low-cover and cliff rules, and stops at the first
+other full-height solid or opposing tank. `specialSlotBusy` is the one hostile
+aiming-pattern/enemy-missile slot.
+
+`missiles.mjs` owns the v9 homing projectile extraction. `game-slice.mjs`
+re-exports `HOMING_MISSILE`, `createMissileTarget` and `launchHomingMissile`
+and supplies only its stage/contact target adapters, so v9 replays keep their
+meaning. For an arena, `createMissileState`, `createArenaMissileContext`,
+`stepArenaMissiles` and `stepMissileEffects` are the seam. The missile sweeps
+its ground-plane segment against full-height solids and the outline only; low
+cover, water and tier cliffs never stop it. Targets use the oriented tank
+hitbox at their ground height, damage through `tank-hit` with `cause:
+"missile"`, and keep the v9 missile impact, wall-impact, ground-impact,
+expiry, explosion and cleanup events.
+
+`bomber-pass.mjs` keeps the v9 pass and adds authored approaches. `approach`
+is a ground-plane polyline of at least two `[x, y]` or `{x, y}` points (the
+bomber's z is the arena's y); the aircraft follows each segment at its speed
+and continues on the final heading after the authored end.
+`createArenaBomberPass` uses the arena polygon as its bombing region and its
+bounding box only for despawn. `stepArenaBomberPass` resolves bomb blasts
+through `splash`, including the full-height solid block.
+
+## Free-angle pickups
+
+`pickups.mjs` implements pickup drops and effects independently of enemy AI
+and player fire control. The canonical types are `shield`, `rapid-fire`,
+`freeze`, `extra-life`, `heavy-shell`, `beacon-ward`, `repair` and the unified
+`support-charge`; v9's `invincibility`, `freeze-enemies`, `eagle-ward`,
+`missile-strike` and `air-support` names are aliases. `spawnPickup` creates a
+plain `{ id, type, x, y, lifetime }`; `stepPickups` expires it or collects it
+when the pickup circle and the tank radius circle overlap, using the existing
+`bonus-spawned`, `bonus-collected` and `bonus-expired` events.
+
+`applyPickupEffect` owns the effect state: shield and rapid fire are timed
+flags expired by `stepPickupEffects`; freeze writes `frozen`/`frozenTimer` on
+the supplied enemies (bosses for half the duration); extra life uses the
+campaign cap; repair restores `PICKUP.repair` SP up to `spMax`; heavy shell
+sets three charges; beacon ward arms one absorption through `absorbBeaconHit`;
+support charges share one capped pool. `firePickupShell` consumes a heavy
+charge and fires through `ballistics.fireShell` with `pierceFront`, so a front
+hit uses the target's side multiplier for that shell.
+
 ## Fixtures
 
 `fixtures/*.json` name a starting `slice` and a `script` of timed input

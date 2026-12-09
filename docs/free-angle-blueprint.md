@@ -1169,3 +1169,36 @@ document first.
    with `cause` `splash`, `fire`, `crush` or `fall`. Cook-off shells are `shot-fired` with
    `source` `neutral` and `owner` `prop:<id>`; an emplacement's shells carry its `faction`. The
    numbers live in `PROPS`, `MASONRY` and `BURN` of `slice/tuning.mjs`.
+   B4 fixes the special, missile, air-support and pickup seams. `slice/special-attacks.mjs` keeps
+   v9's serializable attack shape `{ kind, stage, remaining, duration, aim, direction }`; mortar
+   and rail timing and damage live in `SPECIALS` in `slice/tuning.mjs`. A mortar aim is the exact
+   world point, its blast is B1 `splash`, and a start inside `SPECIALS.mortar.minRange` is refused.
+   A rail beam is emitted as `shot-fired` or `enemy-shot-fired` with `special: "rail"` and
+   `beam: true`; it is a zero-radius ray at any heading, follows the shell low-cover and cliff
+   rules, pierces masonry and timber with `wall-hit { pierced: true }`, and stops at the first
+   other full-height solid or opposing tank. Its SP damage uses the normal `armour-hit` and
+   `tank-hit` events with `cause: "beam"`. `specialSlotBusy` keeps the one hostile aiming pattern
+   or enemy missile rule.
+   For those seams `slice/ballistics.mjs` also exports its shape ray, oriented tank ray, hull
+   distance and SP damage helpers, and `fireShell` accepts the additive `pierceFront` option used
+   only by a heavy-shell pickup: a front-zone hit then uses the target's side multiplier.
+   `slice/missiles.mjs` owns the extracted v9 homing projectile. `createMissileState`,
+   `createArenaMissileContext`, `stepArenaMissiles` and `stepMissileEffects` are the arena seam:
+   full-height solids and the outline stop the missile in the ground plane, while low cover,
+   water and tier cliffs never do; arena targets use their oriented tank hitbox and `h` ground
+   height. Arena target damage is `tank-hit` with `cause: "missile"` followed by the unchanged
+   `missile-impact` event; wall contacts use the arena `wall-hit` shape plus `missile`.
+   `slice/bomber-pass.mjs` keeps the v9 bomber and adds `approach`, an ordered ground-plane
+   polyline of `[x, y]` or `{ x, y }` points (the bomber's z is the arena y). The aircraft follows
+   every segment at its speed and continues on the last heading after the authored end.
+   `createArenaBomberPass` derives rectangular despawn bounds from the arena outline but starts
+   and stops bombing by the polygon itself. `stepArenaBomberPass` resolves every bomb through B1
+   `splash`, so blast damage is `tank-hit` with `cause: "splash"` and full-height solids block it.
+   `slice/pickups.mjs` uses canonical pickup types `shield`, `rapid-fire`, `freeze`, `extra-life`,
+   `heavy-shell`, `beacon-ward`, `repair` and `support-charge`; the v9 aliases are
+   `invincibility` → `shield`, `freeze-enemies` → `freeze`, `eagle-ward` → `beacon-ward`, and
+   `missile-strike` or `air-support` → `support-charge`. Collection is circle overlap of the
+   pickup radius and tank radius. `firePickupShell` consumes `heavyShell`; a heavy shell whose hit
+   zone is front uses the target's side multiplier instead. `absorbBeaconHit` is the objective
+   seam for the one-hit ward and emits v9's `eagle-ward-absorbed` because the ward meaning is
+   unchanged. Timed pickup effects keep v9's `bonus-effect-applied` and `bonus-effect-expired`.
