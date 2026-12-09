@@ -209,61 +209,73 @@ function markPressed(el, pressed) {
   el.classList.toggle("pressed", pressed);
 }
 
-export function bindPad(input, pad, fireButton, specials) {
-  const arrows = [...pad.querySelectorAll("[data-dir]")];
-  const pointers = new Map();
-  const containsPoint = (el, x, y) => {
-    const r = el.getBoundingClientRect();
-    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+export const STICK = Object.freeze({ radius: 52, deadzone: 0.16, hysteresis: 8 });
+
+const HEADINGS = Object.freeze({ right: 0, down: 90, left: 180, up: 270 });
+
+export function stickHeading(dx, dy, previous = null) {
+  if (Math.hypot(dx, dy) <= STICK.radius * STICK.deadzone) return null;
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const off = (heading) => Math.abs(((angle - HEADINGS[heading] + 540) % 360) - 180);
+  if (previous && off(previous) <= 45 + STICK.hysteresis) return previous;
+  return Object.keys(HEADINGS).reduce((best, heading) => (off(heading) < off(best) ? heading : best));
+}
+
+function bindStick(input, zone) {
+  const pad = zone.querySelector("#pad");
+  const base = pad.querySelector(".pad-base");
+  const nub = pad.querySelector(".pad-nub");
+  let stick = null;
+  const place = (el, x, y) => {
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
-  const syncPressed = () => {
-    const held = new Set(pointers.values());
-    for (const el of arrows) markPressed(el, held.has(el.dataset.dir));
+  const steer = (heading) => {
+    if (heading === stick.heading) return;
+    if (heading) input.press(heading);
+    if (stick.heading) input.release(stick.heading);
+    stick.heading = heading;
+    pad.dataset.heading = heading ?? "";
   };
-  const releaseDirection = (d) => {
-    for (const held of pointers.values()) {
-      if (held === d) return;
-    }
-    input.release(d);
+  const track = (event) => {
+    const dx = event.clientX - stick.x;
+    const dy = event.clientY - stick.y;
+    const scale = Math.min(1, STICK.radius / (Math.hypot(dx, dy) || 1));
+    place(nub, dx * scale, dy * scale);
+    steer(stickHeading(dx, dy, stick.heading));
   };
   const drop = (event) => {
+    if (event.pointerId !== stick?.pointerId) return;
     event.preventDefault();
-    if (!pointers.has(event.pointerId)) return;
-    const current = pointers.get(event.pointerId);
-    pointers.delete(event.pointerId);
-    if (current !== null) releaseDirection(current);
-    syncPressed();
+    steer(null);
+    stick = null;
+    pad.dataset.active = "false";
+    place(base, 0, 0);
+    place(nub, 0, 0);
   };
-  for (const el of arrows) {
-    const d = el.dataset.dir;
-    el.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
-      el.setPointerCapture?.(event.pointerId);
-      pointers.set(event.pointerId, d);
-      input.press(d);
-      syncPressed();
-    });
-    el.addEventListener("pointermove", (event) => {
-      if (!pointers.has(event.pointerId)) return;
-      const current = pointers.get(event.pointerId);
-      const target = arrows.find((arrow) => containsPoint(arrow, event.clientX, event.clientY));
-      if (target) {
-        const next = target.dataset.dir;
-        if (next !== current) {
-          pointers.set(event.pointerId, next);
-          input.press(next);
-          if (current !== null) releaseDirection(current);
-        }
-      } else if (current !== null && !containsPoint(pad, event.clientX, event.clientY)) {
-        pointers.set(event.pointerId, null);
-        releaseDirection(current);
-      }
-      syncPressed();
-    });
-    el.addEventListener("pointerup", drop);
-    el.addEventListener("pointercancel", drop);
-    el.addEventListener("lostpointercapture", drop);
-  }
+  zone.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (stick) return;
+    const r = pad.getBoundingClientRect();
+    const centre = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+    const onRing = Math.hypot(event.clientX - centre.x, event.clientY - centre.y) <= (r.right - r.left) / 2;
+    const origin = onRing ? centre : { x: event.clientX, y: event.clientY };
+    stick = { pointerId: event.pointerId, x: origin.x, y: origin.y, heading: null };
+    zone.setPointerCapture?.(event.pointerId);
+    pad.dataset.active = "true";
+    place(base, origin.x - centre.x, origin.y - centre.y);
+    track(event);
+  });
+  zone.addEventListener("pointermove", (event) => {
+    if (event.pointerId === stick?.pointerId) track(event);
+  });
+  zone.addEventListener("pointerup", drop);
+  zone.addEventListener("pointercancel", drop);
+  zone.addEventListener("lostpointercapture", drop);
+  zone.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+
+export function bindPad(input, zone, fireButton, specials) {
+  bindStick(input, zone);
   fireButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     markPressed(fireButton, true);

@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { PLAYER_TANK, abilityStatuses, applyBonusEffect, createSlice, stepSlice } from "../slice/game-slice.mjs";
 import { iconSvg } from "./icons.mjs";
-import { NUB_TRAVEL, createTouchControls, reloadRemaining } from "./touch-controls.mjs";
+import { createTouchControls, reloadRemaining } from "./touch-controls.mjs";
 
 function fakeElement({ dataset = {}, attributes = {}, rect, children = {} } = {}) {
   const listeners = new Map();
@@ -48,8 +48,6 @@ function fakeElement({ dataset = {}, attributes = {}, rect, children = {} } = {}
 }
 
 function setup() {
-  const nub = fakeElement();
-  const pad = fakeElement({ rect: { left: 16, top: 280, right: 160, bottom: 424 }, children: { ".pad-nub": [nub] } });
   const shell = fakeElement({ dataset: { icon: "shell" } });
   const fire = fakeElement({ children: { "[data-icon]": [shell] } });
   const support = fakeElement({ dataset: { action: "air-support" }, attributes: { "aria-label": "air support" } });
@@ -61,8 +59,8 @@ function setup() {
   const target = fakeElement();
   const resizes = [];
   target.dispatchEvent = (event) => resizes.push(event.type);
-  const controls = createTouchControls({ pad, fire, special, root, target });
-  return { controls, pad, nub, fire, shell, support, strike, bomber, missile, root, target, resizes };
+  const controls = createTouchControls({ fire, special, root, target });
+  return { controls, fire, shell, support, strike, bomber, missile, root, target, resizes };
 }
 
 const FRAME = 1 / 60;
@@ -183,32 +181,28 @@ test("the first touch reveals the controls once and a mouse never does", () => {
   assert.deepEqual(resizes, ["resize"]);
 });
 
-test("the nub follows the thumb inside the ring and returns on release", () => {
-  const { pad, nub } = setup();
-  const arrow = { closest: () => ({}) };
-  const centre = { x: 88, y: 352 };
-
-  pad.dispatch("pointerdown", { pointerId: 4, clientX: centre.x, clientY: centre.y - 20, target: arrow });
-  assert.equal(nub.style.transform, "translate(0px, -20px)");
-  pad.dispatch("pointermove", { pointerId: 9, clientX: centre.x - 20, clientY: centre.y });
-  assert.equal(nub.style.transform, "translate(0px, -20px)");
-  pad.dispatch("pointermove", { pointerId: 4, clientX: centre.x + 500, clientY: centre.y });
-  assert.equal(nub.style.transform, `translate(${NUB_TRAVEL}px, 0px)`);
-  pad.dispatch("pointerup", { pointerId: 4 });
-  assert.equal(nub.style.transform, "translate(0px, 0px)");
-
-  pad.dispatch("pointerdown", { pointerId: 5, clientX: centre.x, clientY: centre.y, target: { closest: () => null } });
-  pad.dispatch("pointermove", { pointerId: 5, clientX: centre.x + 30, clientY: centre.y });
-  assert.equal(nub.style.transform, "translate(0px, 0px)");
-});
-
 test("every control carries an icon or a chevron and no words", () => {
   const { shell, bomber, missile } = setup();
   assert.equal(shell.innerHTML, iconSvg("shell"));
   assert.equal(bomber.innerHTML, iconSvg("bomber"));
   assert.equal(missile.innerHTML, iconSvg("missile"));
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  const markup = html.slice(html.indexOf('<div id="pad"'), html.indexOf('<script type="module"'));
+  const markup = html.slice(html.indexOf('<div id="pad-zone"'), html.indexOf('<script type="module"'));
   assert.equal(markup.replace(/<[^>]*>/g, "").trim(), "");
   assert.equal(/#pad|#fire|#special/u.test(html.slice(0, html.indexOf("</style>"))), false);
+});
+
+test("the touch driver is one joystick inside its capture zone, with no direction buttons", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const zone = html.slice(html.indexOf('<div id="pad-zone"'), html.indexOf('<button id="fire"'));
+  assert.match(zone, /id="pad"[^>]*aria-label="drive joystick"/u);
+  for (const part of ["pad-base", "pad-arc", "pad-nub"]) assert.ok(zone.includes(`class="${part}"`), part);
+  assert.equal(zone.includes("<button"), false);
+});
+
+test("the joystick never selects text and hides with the other touch controls", () => {
+  const css = readFileSync(new URL("./screens.css", import.meta.url), "utf8");
+  assert.match(css, /#pad-zone,\n#pad,\n#fire,\n#special button \{[^}]*touch-action: none;[^}]*user-select: none;[^}]*-webkit-touch-callout: none;/u);
+  assert.match(css, /body:not\(\[data-touch\]\) #pad-zone,/u);
+  assert.match(css, /body\[data-screen\]:not\(\[data-screen="playing"\]\) #pad-zone,/u);
 });

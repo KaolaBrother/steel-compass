@@ -46,6 +46,7 @@ const REQUIRED = [
   "moon",
   "flame",
   "dpad",
+  "joystick",
   "warning",
   "map",
 ];
