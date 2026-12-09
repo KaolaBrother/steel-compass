@@ -1074,8 +1074,8 @@ document first.
    (tier 0 is everywhere else). `ramps` is `[{ id, from, to, polygon, origin: [x, y],
    axis: [x, y], length }]`: a convex polygon whose parameter
    `s = ((p − origin) · axis) / length` runs 0 at the `from` edge to 1 at the `to` edge, with
-   height `(from + (to − from) s)` times `TERRAIN.tierHeight`. `surfaces` is `[{ kind, shape }]` with `kind` a key of
-   the grip table; the last region that contains a point wins and the rest is `road`.
+   height `(from + (to − from) s)` times `TERRAIN.tierHeight`. `surfaces` is `[{ kind, shape }]`
+   with `kind` a key of the grip table; the last region that contains a point wins and the rest is `road`.
    `shape` in `tiers` and `surfaces` may be any of the three shapes, and a polygon there may be
    concave.
    `nav` is `{ origin, cell, columns, rows, blocked, tier, cost, clearance }`. `view` groups the
