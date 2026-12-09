@@ -1,0 +1,377 @@
+import { iconSvg } from "../icons.mjs";
+import { ARENA_HUD, ARENA_HUD_LABELS, arenaCalloutFor } from "../../slice/screens.mjs";
+
+export const ARENA_HUD_POOL = Object.freeze({ arrows: ARENA_HUD.maxArrows, markers: 8, callouts: 3 });
+const LIFE_ICON_LIMIT = 3;
+const ANNOUNCE_SECONDS = 2;
+
+const PIP_CLASS = Object.freeze({ 0: "", 0.5: " is-half", 1: " is-filled" });
+
+function pipFillName(fill) {
+  return fill === 1 ? "1" : fill === 0 ? "0" : "0.5";
+}
+
+export function createArenaHud(parent, { doc = globalThis.document, target = globalThis.window } = {}) {
+  const written = new WeakMap();
+
+  function write(element, key, value, apply) {
+    let cache = written.get(element);
+    if (cache === undefined) {
+      cache = new Map();
+      written.set(element, cache);
+    }
+    if (cache.get(key) === value) return;
+    cache.set(key, value);
+    apply(value);
+  }
+
+  const text = (element, value) => write(element, "text", String(value), (next) => {
+    element.textContent = next;
+  });
+  const attr = (element, name, value) => write(element, name, String(value), (next) => element.setAttribute(name, next));
+  const show = (element, visible) => write(element, "hidden", !visible, (next) => {
+    element.hidden = next;
+  });
+  const css = (element, name, value) => write(element, name, String(value), (next) => element.style.setProperty(name, next));
+  const transform = (element, value) => css(element, "transform", value);
+
+  function node(host, className, tag = "span") {
+    const element = doc.createElement(tag);
+    element.className = className;
+    host.append(element);
+    return element;
+  }
+
+  function icon(host, name, className = "ahud-icon") {
+    const element = node(host, className);
+    element.innerHTML = iconSvg(name);
+    element.setAttribute("aria-hidden", "true");
+    return element;
+  }
+
+  const band = node(parent, "ahud-band", "div");
+  const left = node(band, "ahud-group ahud-left", "div");
+  const stage = node(left, "ahud-stage");
+  stage.setAttribute("role", "img");
+  const vitals = node(left, "ahud-vitals", "div");
+  const lives = node(vitals, "ahud-lives");
+  lives.setAttribute("role", "img");
+  const lifeIcons = Array.from({ length: LIFE_ICON_LIMIT }, () => icon(lives, "tank", "ahud-life"));
+  const lifeCount = node(lives, "ahud-life-count");
+  const structure = node(vitals, "ahud-structure");
+  structure.setAttribute("role", "img");
+  const structurePips = [];
+
+  const centre = node(band, "ahud-group ahud-centre", "div");
+  const objective = node(centre, "ahud-objective", "div");
+  const objectiveTop = node(objective, "ahud-objective-top");
+  const objectiveLabel = node(objectiveTop, "ahud-objective-label");
+  const objectivePhase = node(objectiveTop, "ahud-objective-phase");
+  const objectiveBar = node(objective, "ahud-objective-bar", "div");
+  const objectiveFill = node(objectiveBar, "ahud-objective-fill", "i");
+  const objectivePips = node(objective, "ahud-objective-pips");
+  const objectivePipList = [];
+
+  const right = node(band, "ahud-group ahud-right", "div");
+  const enemies = node(right, "ahud-enemies");
+  enemies.setAttribute("role", "img");
+  icon(enemies, "enemy-tank");
+  const enemiesCount = node(enemies, "ahud-enemies-count ui-num");
+  const clock = node(right, "ahud-clock");
+  clock.setAttribute("role", "img");
+  const clockRing = node(clock, "ahud-clock-ring");
+  const clockIcon = icon(clockRing, "clock", "ahud-icon ahud-clock-icon");
+  const clockText = node(clock, "ahud-clock-text");
+  const clockLabel = node(clockText, "ahud-clock-label");
+  const clockSeconds = node(clockText, "ahud-clock-seconds ui-num");
+  const momentum = node(right, "ahud-momentum", "span");
+  const momentumLabel = node(momentum, "ahud-momentum-label");
+  const scoreWrap = node(right, "ahud-score-wrap", "div");
+  const chain = node(scoreWrap, "ahud-chain");
+  const score = node(scoreWrap, "ahud-score ui-num");
+
+  const callouts = node(parent, "ahud-callouts", "div");
+  const calloutPool = Array.from({ length: ARENA_HUD_POOL.callouts }, () => {
+    const element = node(callouts, "ahud-callout");
+    const calloutIcon = icon(element, "star", "ahud-icon ahud-callout-icon");
+    const calloutText = node(element, "ahud-callout-text");
+    show(element, false);
+    return { element, icon: calloutIcon, text: calloutText };
+  });
+
+  const arrows = node(parent, "ahud-arrows", "div");
+  arrows.setAttribute("aria-hidden", "true");
+  const arrowPool = Array.from({ length: ARENA_HUD_POOL.arrows }, () => {
+    const element = node(arrows, "ahud-arrow");
+    const arrowIcon = icon(element, "arrow", "ahud-icon ahud-arrow-icon");
+    show(element, false);
+    return { element, icon: arrowIcon };
+  });
+
+  const markers = node(parent, "ahud-markers", "div");
+  markers.setAttribute("aria-hidden", "true");
+  const markerPool = Array.from({ length: ARENA_HUD_POOL.markers }, () => {
+    const element = node(markers, "ahud-marker");
+    const markerIcon = icon(element, "arrow", "ahud-icon ahud-marker-icon");
+    const markerLabel = node(element, "ahud-marker-label");
+    show(element, false);
+    return { element, icon: markerIcon, label: markerLabel };
+  });
+
+  const aim = node(parent, "ahud-aim", "div");
+  aim.setAttribute("aria-hidden", "true");
+  const aimLine = node(aim, "ahud-aim-line");
+  const reticle = node(aim, "ahud-reticle");
+  icon(reticle, "shell", "ahud-icon ahud-reticle-icon");
+  show(aimLine, false);
+  show(reticle, false);
+
+  const controls = node(parent, "ahud-controls", "div");
+  const fire = node(controls, "ahud-fire", "span");
+  fire.setAttribute("role", "img");
+  fire.setAttribute("aria-label", ARENA_HUD_LABELS.fire);
+  const fireRing = node(fire, "ahud-fire-ring");
+  icon(fireRing, "shell", "ahud-icon ahud-fire-icon");
+  const buttonChips = new Map();
+
+  const live = node(parent, "ahud-live", "div");
+  live.setAttribute("role", "status");
+  live.setAttribute("aria-live", "polite");
+
+  let targetScore = 0;
+  let shownScore = 0;
+  let lastChain = 0;
+  let announceLeft = 0;
+  const queue = [];
+
+  function announce(message) {
+    text(live, message);
+    announceLeft = ANNOUNCE_SECONDS;
+  }
+
+  function pushCallout({ icon: iconName, tone, text: message }) {
+    if (queue.length >= ARENA_HUD_POOL.callouts) queue.shift();
+    queue.push({ icon: iconName, tone, text: message, left: ARENA_HUD.calloutSeconds });
+    drawCallouts();
+    announce(message);
+  }
+
+  function drawCallouts() {
+    for (const [index, slot] of calloutPool.entries()) {
+      const item = queue[index] ?? null;
+      show(slot.element, item !== null);
+      if (item === null) continue;
+      attr(slot.element, "data-tone", item.tone);
+      write(slot.icon, "svg", item.icon, (name) => {
+        slot.icon.innerHTML = iconSvg(name);
+      });
+      text(slot.text, item.text);
+    }
+  }
+
+  function renderStructure(model) {
+    const pips = model.band.structure.pips;
+    while (structurePips.length < pips.length) structurePips.push(node(structure, "ahud-sp"));
+    structurePips.forEach((pip, index) => {
+      const fill = index < pips.length ? pips[index] : 0;
+      attr(pip, "data-fill", pipFillName(fill));
+      show(pip, index < pips.length);
+    });
+    attr(structure, "aria-label", `${ARENA_HUD_LABELS.structure} ${model.band.structure.sp}/${model.band.structure.spMax}`);
+  }
+
+  function renderLives(model) {
+    const compact = model.band.lives > LIFE_ICON_LIMIT;
+    const shown = compact ? 1 : model.band.lives;
+    lifeIcons.forEach((element, index) => show(element, index < shown));
+    show(lifeCount, compact);
+    if (compact) text(lifeCount, `×${model.band.lives}`);
+    attr(lives, "data-danger", model.band.livesDanger);
+    attr(lives, "aria-label", `${ARENA_HUD_LABELS.lives} ${model.band.lives}`);
+  }
+
+  function renderObjective(model) {
+    const entry = model.objective;
+    show(objective, entry !== null);
+    if (entry === null) return;
+    text(objectiveLabel, entry.label);
+    show(objectivePhase, entry.phaseLabel !== "");
+    if (entry.phaseLabel !== "") text(objectivePhase, entry.phaseLabel);
+    css(objectiveFill, "width", `${Math.round(entry.progress * 1000) / 10}%`);
+    const pips = entry.pips ?? [];
+    while (objectivePipList.length < pips.length) objectivePipList.push(node(objectivePips, "ahud-sp"));
+    show(objectivePips, pips.length > 0);
+    objectivePipList.forEach((pip, index) => {
+      const fill = index < pips.length ? pips[index] : 0;
+      attr(pip, "data-fill", pipFillName(fill));
+      show(pip, index < pips.length);
+    });
+  }
+
+  function renderClock(model) {
+    const entry = model.band.clock;
+    show(clock, entry !== null);
+    if (entry === null) return;
+    write(clockIcon, "svg", entry.icon, (name) => {
+      clockIcon.innerHTML = iconSvg(name);
+    });
+    text(clockLabel, entry.label);
+    text(clockSeconds, Math.ceil(entry.seconds));
+    css(clockRing, "--ratio", String(Math.round(entry.ratio * 100) / 100));
+    attr(clock, "data-urgent", entry.ratio <= 0.15);
+    attr(clock, "aria-label", `${entry.label} ${Math.ceil(entry.seconds)}`);
+  }
+
+  function renderArrows(model) {
+    for (const [index, slot] of arrowPool.entries()) {
+      const arrow = model.arrows[index] ?? null;
+      show(slot.element, arrow !== null);
+      if (arrow === null) continue;
+      attr(slot.element, "data-kind", arrow.kind);
+      transform(slot.element, `translate(${arrow.x - ARENA_HUD.arrowSize / 2}px, ${arrow.y - ARENA_HUD.arrowSize / 2}px)`);
+      transform(slot.icon, `rotate(${arrow.angle}deg)`);
+    }
+  }
+
+  function renderMarkers(model) {
+    for (const [index, slot] of markerPool.entries()) {
+      const marker = model.markers[index] ?? null;
+      show(slot.element, marker !== null);
+      if (marker === null) continue;
+      attr(slot.element, "data-kind", marker.kind);
+      transform(slot.element, `translate(${marker.x}px, ${marker.y}px)`);
+      show(slot.label, marker.label !== null);
+      if (marker.label !== null) text(slot.label, marker.label);
+    }
+  }
+
+  function renderAim(model) {
+    show(aimLine, model.aim !== null);
+    show(reticle, model.reticle !== null);
+    if (model.aim !== null) {
+      const dx = model.aim.x1 - model.aim.x0;
+      const dy = model.aim.y1 - model.aim.y0;
+      const length = Math.round(Math.hypot(dx, dy) * 10) / 10;
+      const angle = Math.round((Math.atan2(dy, dx) * 180) / Math.PI * 10) / 10;
+      transform(aimLine, `translate(${model.aim.x0}px, ${model.aim.y0}px) rotate(${angle}deg)`);
+      css(aimLine, "width", `${length}px`);
+    }
+    if (model.reticle !== null) {
+      transform(reticle, `translate(${model.reticle.x - 18}px, ${model.reticle.y - 18}px)`);
+    }
+  }
+
+  function renderReload(model) {
+    const ratio = String(Math.round(model.reload.ratio * 100) / 100);
+    css(fireRing, "--ratio", ratio);
+    css(reticle, "--ratio", ratio);
+    attr(fire, "data-ready", model.reload.ready);
+    attr(reticle, "data-ready", model.reload.ready);
+    attr(fire, "aria-label", model.reload.ready ? `${ARENA_HUD_LABELS.fire}${ARENA_HUD_LABELS.ready}` : ARENA_HUD_LABELS.fire);
+  }
+
+  function renderButtons(model) {
+    const seen = new Set();
+    for (const entry of model.buttons) {
+      seen.add(entry.key);
+      let chip = buttonChips.get(entry.key);
+      if (chip === undefined) {
+        const element = node(controls, `ahud-button ahud-${entry.key}`, "button");
+        element.type = "button";
+        element.setAttribute("data-key", entry.key);
+        icon(element, entry.icon, "ahud-icon ahud-button-icon");
+        const charges = node(element, "ahud-charges");
+        const pips = Array.from({ length: entry.maxCharges }, () => node(charges, "ahud-pip"));
+        const label = node(element, "ahud-button-label");
+        chip = { element, pips, label };
+        buttonChips.set(entry.key, chip);
+      }
+      show(chip.element, true);
+      text(chip.label, entry.name);
+      chip.pips.forEach((pip, index) => attr(pip, "data-filled", index < entry.charges));
+      attr(chip.element, "data-usable", entry.usable);
+      attr(chip.element, "aria-label", `${entry.name} ${entry.charges}`);
+    }
+    for (const [key, chip] of buttonChips) {
+      if (!seen.has(key)) show(chip.element, false);
+    }
+  }
+
+  function render(model) {
+    text(stage, model.band.stage);
+    attr(stage, "aria-label", model.band.stageLabel);
+    renderLives(model);
+    renderStructure(model);
+    renderObjective(model);
+    const hasEnemies = model.band.enemies !== null;
+    show(enemies, hasEnemies);
+    if (hasEnemies) {
+      text(enemiesCount, model.band.enemies);
+      attr(enemies, "aria-label", `${ARENA_HUD_LABELS.enemies} ${model.band.enemies}`);
+    }
+    renderClock(model);
+    const active = model.band.momentum.multiplier > 1 || model.band.momentum.overdrive;
+    show(momentum, active);
+    if (active) {
+      text(momentumLabel, model.band.momentum.overdrive
+        ? ARENA_HUD_LABELS.overdrive
+        : `${ARENA_HUD_LABELS.momentum} ×${model.band.momentum.multiplier}`);
+      attr(momentum, "data-overdrive", model.band.momentum.overdrive);
+    }
+    targetScore = model.band.score;
+    if (targetScore < shownScore) shownScore = targetScore;
+    text(score, shownScore);
+    show(chain, model.band.chain > 0);
+    if (model.band.chain > 0) text(chain, `×${model.band.chain}`);
+    renderReload(model);
+    renderAim(model);
+    renderArrows(model);
+    renderMarkers(model);
+    renderButtons(model);
+    if (model.band.chain > lastChain && model.band.chain > 1) {
+      pushCallout({ icon: "speed", tone: "player", text: `${ARENA_HUD_LABELS.momentum} ×${model.band.chain}` });
+    }
+    lastChain = model.band.chain;
+  }
+
+  function update(dt, events = []) {
+    for (const event of events) {
+      const callout = arenaCalloutFor(event);
+      if (callout !== null) pushCallout(callout);
+    }
+    let expired = false;
+    for (const item of queue) item.left -= dt;
+    while (queue.length > 0 && queue[0].left <= 0) {
+      queue.shift();
+      expired = true;
+    }
+    if (expired) drawCallouts();
+    if (announceLeft > 0) {
+      announceLeft -= dt;
+      if (announceLeft <= 0) text(live, "");
+    }
+    if (shownScore !== targetScore) {
+      const gap = targetScore - shownScore;
+      shownScore += Math.min(gap, Math.max(1, Math.ceil(gap * Math.min(1, dt * 10))));
+      text(score, shownScore);
+    }
+  }
+
+  function bind() {
+    queue.length = 0;
+    drawCallouts();
+    announceLeft = 0;
+    text(live, "");
+    shownScore = targetScore;
+    text(score, shownScore);
+    lastChain = 0;
+  }
+
+  show(enemies, false);
+  show(momentum, false);
+  show(chain, false);
+  show(objective, false);
+  show(clock, false);
+
+  return { band, fire, buttons: buttonChips, render, update, bind };
+}
