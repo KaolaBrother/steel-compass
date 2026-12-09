@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { ARENA_BUDGET, ARENA_VIEW } from "../slice/tuning.mjs";
 import { CHUNK_STATES, chunkBoxes, chunkMatrix, createInstancedMasonry, runMeshes } from "./arena/masonry.mjs";
 import { triangulate } from "./arena/mesh-builder.mjs";
-import { createPropMeshes } from "./arena/props.mjs";
 import { BUDGET_ARENA, buildScene } from "./arena/scenes.mjs";
 import { createRoute } from "./arena/script.mjs";
 import { shadowTexel, snapShadowTarget, sunBasis } from "./arena/shadow-follow.mjs";
 import { createTankView } from "./arena/tank-view.mjs";
+import { createToyViews } from "./arena/toys.mjs";
 import { createWorldMeshes } from "./arena/world-mesh.mjs";
 
 const B = ARENA_VIEW.budget;
@@ -29,7 +29,7 @@ function sceneMeshes(name) {
   const scene = buildScene(name);
   const world = createWorldMeshes(scene.compiled);
   const runs = runMeshes(scene.compiled, scene.states);
-  const props = createPropMeshes(scene.compiled);
+  const props = createToyViews(scene.compiled).toys.map((toy) => toy.mesh);
   const tanks = scene.tanks.map((spec) => createTankView({ kind: spec.kind, id: spec.id }));
   return { scene, world, runs, props, tanks };
 }

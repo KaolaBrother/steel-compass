@@ -23,6 +23,21 @@ export function countMeshes(root) {
   return { meshes: out.meshes, instanced: out.instanced, instances: out.instances, materials: out.materials.size };
 }
 
+const MESH_GROUPS = Object.freeze([["tanks", "arena:tank:"], ["world", "arena:"], ["scars", "scar:"], ["effects", "fx:"]]);
+
+export function meshGroups(root) {
+  const out = { world: 0, tanks: 0, scars: 0, effects: 0, other: 0 };
+  const walk = (node) => {
+    if (node._type === "Mesh" || node._type === "InstancedMesh") {
+      const group = MESH_GROUPS.find(([, prefix]) => node.name.startsWith(prefix));
+      out[group ? group[0] : "other"] += 1;
+    }
+    for (const child of node.children ?? []) walk(child);
+  };
+  walk(root);
+  return out;
+}
+
 export function installPassCounter(scope = globalThis) {
   const Encoder = scope.GPUCommandEncoder;
   const Pass = scope.GPURenderPassEncoder;

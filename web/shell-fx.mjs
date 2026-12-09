@@ -25,7 +25,11 @@ export const SHELL_FX_EVENT_TYPES = Object.freeze([
   "tank-hit",
   "shots-collided",
   "shot-expired",
+  "shell-ricochet",
+  "armour-hit",
 ]);
+
+const ARENA_ELEMENT = Object.freeze({ steel: "steel", rock: "steel", boundary: "boundary", cliff: "boundary", water: "water" });
 
 const PLAYER_GEOMETRY = new LatheGeometry([
   [0, -0.36],
@@ -306,13 +310,14 @@ export function createShellFx(scene, options = {}) {
       slot.heavy = heavy;
       slot.x = shot.x;
       slot.z = shot.y;
+      slot.lift = Number.isFinite(shot.h) ? shot.h : 0;
       slot.dx = direction.x;
       slot.dz = direction.y;
       const body = faction === "player" ? slot.playerBody : slot.enemyBody;
       const other = faction === "player" ? slot.enemyBody : slot.playerBody;
       body.visible = true;
       other.visible = false;
-      body.position.set(shot.x, shotAltitude, shot.y);
+      body.position.set(shot.x, shotAltitude + slot.lift, shot.y);
       scratchDirection.set(direction.x, 0, direction.y).normalize();
       body.quaternion.setFromUnitVectors(SHELL_AXIS, scratchDirection);
       const heavyScale = heavy ? 1.34 : 1;
@@ -353,7 +358,7 @@ export function createShellFx(scene, options = {}) {
         mesh.visible = true;
         enter(scene, mesh);
         mesh.material = material(`tracer${enemy ? "Enemy" : "Player"}${rank}`);
-        mesh.position.set(slot.x - slot.dx * distance, shotAltitude, slot.z - slot.dz * distance);
+        mesh.position.set(slot.x - slot.dx * distance, shotAltitude + (slot.lift ?? 0), slot.z - slot.dz * distance);
         mesh.rotation.set(0, Math.atan2(slot.dx, slot.dz), 0);
         mesh.scale.set(width, 1, length);
         mesh.userData = { ...mesh.userData, faction: slot.faction, rank, shotId: slot.shotId };
@@ -383,7 +388,7 @@ export function createShellFx(scene, options = {}) {
   }
 
   function muzzle(event, enemy) {
-    const direction = directionVector(event.direction);
+    const direction = directionVector(event.heading ?? event.direction);
     const yaw = Math.atan2(direction.x, direction.y);
     const materialName = enemy ? "flashEnemy" : "flashPlayer";
     for (const cross of [0, 1]) {
@@ -423,6 +428,7 @@ export function createShellFx(scene, options = {}) {
   }
 
   function impactDirection(event) {
+    if (event.heading) return directionVector(event.heading);
     if (event.direction) return directionVector(event.direction);
     let best = null;
     let bestDistance = Infinity;
@@ -578,6 +584,14 @@ export function createShellFx(scene, options = {}) {
     }, 2);
   }
 
+  function armourImpact(event) {
+    if (event.zone === "rear") {
+      sparkBurst("armour-spark", event, 7, "hotSpark", 3, 0.24, 3);
+      tankImpact(event);
+    } else if (event.zone === "side") tankImpact(event);
+    else sparkBurst("armour-spark", event, 2, "spark", 2, 0.16, 1);
+  }
+
   function shellPop(event) {
     sparkBurst("shell-pop", event, 3, "shellPop", 1.5, 0.14, 1);
   }
@@ -608,14 +622,24 @@ export function createShellFx(scene, options = {}) {
       return true;
     }
     if (event.type === "wall-hit") {
-      if (event.element === "water" || Number.isFinite(event.altitude)) return false;
-      if (event.element === "steel") steelImpact(event);
-      else if (event.element === "boundary") boundaryImpact(event);
+      const element = event.element ?? ARENA_ELEMENT[event.material];
+      if (element === "water" || Number.isFinite(event.altitude)) return false;
+      if (element === "steel") steelImpact(event);
+      else if (element === "boundary") boundaryImpact(event);
       else brickImpact(event);
       return true;
     }
+    if (event.type === "shell-ricochet") {
+      sparkBurst("ricochet-spark", event, 5, "hotSpark", 3.4, 0.2, 2);
+      return true;
+    }
+    if (event.type === "armour-hit") {
+      if (event.ricochet === true) return false;
+      armourImpact(event);
+      return true;
+    }
     if (event.type === "tank-hit") {
-      if (event.destroyed === true || event.blocked === true) return false;
+      if (event.destroyed === true || event.blocked === true || event.zone !== undefined) return false;
       tankImpact(event);
       return true;
     }

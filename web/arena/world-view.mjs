@@ -1,0 +1,115 @@
+import { createWorld, heightAt } from "../../slice/kinematics.mjs";
+import { PROPS } from "../../slice/tuning.mjs";
+import { createBattleScars } from "../battle-scars.mjs";
+import { createCombatFx } from "../combat-fx.mjs";
+import { createDestructionFx } from "../destruction-fx.mjs";
+import { enter } from "../fx-park.mjs";
+import { createShellFx } from "../shell-fx.mjs";
+import { createFirePool } from "./fires.mjs";
+import { createInstancedMasonry } from "./masonry.mjs";
+import { createToyViews } from "./toys.mjs";
+import { createWorldMeshes } from "./world-mesh.mjs";
+
+export const WORLD_EVENTS = Object.freeze([
+  "chunk-cracked",
+  "chunk-collapsed",
+  "prop-triggered",
+  "prop-settled",
+  "fire-started",
+  "fire-ended",
+  "shell-ricochet",
+  "armour-hit",
+]);
+
+function unit(x, y) {
+  const l = Math.sqrt(x * x + y * y) || 1;
+  return { x: x / l, y: y / l };
+}
+
+export function enrichWorldEvents(arena, events) {
+  const headings = new Map();
+  for (const event of events) {
+    if (event.type === "wall-hit" && Number.isInteger(event.chunk) && event.heading) headings.set(event.chunk, event.heading);
+  }
+  return events.map((event) => {
+    if ((event.type === "chunk-collapsed" || event.type === "chunk-cleared") && !event.heading && headings.has(event.chunk)) {
+      return { ...event, heading: headings.get(event.chunk) };
+    }
+    if (event.type === "prop-settled" && event.kind === "topple" && event.state === "fallen" && Number.isInteger(event.dir)) {
+      const prop = arena.props[event.prop];
+      const [fx, fy] = prop.falls[event.dir];
+      return { ...event, x: prop.at[0], y: prop.at[1], heading: unit(fx, fy), length: PROPS.topple.length[prop.form] };
+    }
+    return event;
+  });
+}
+
+export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined }) {
+  const world = createWorld(arena);
+  const height = (x, y) => heightAt(world, x, y);
+  const statics = createWorldMeshes(arena);
+  const water = statics.find((mesh) => mesh.name === "arena:water") ?? null;
+  const masonry = createInstancedMasonry(arena, []);
+  const toys = createToyViews(arena);
+  const meshes = [...statics, ...masonry.meshes, ...toys.meshes];
+  for (const mesh of meshes) enter(scene, mesh);
+  const fires = createFirePool(scene, { lightPool, height });
+  const shellFx = createShellFx(scene, { groundTop: 0, lightPool, quality });
+  const combatFx = createCombatFx(scene, { groundTop: 0 });
+  const destructionFx = createDestructionFx(scene, { groundTop: 0, lightPool, ...(isReducedMotion ? { isReducedMotion } : {}) });
+  const scars = createBattleScars(scene, { groundTop: 0 });
+  const drawn = Object.fromEntries(WORLD_EVENTS.map((type) => [type, 0]));
+  let waterLevel = 0;
+  let frames = 0;
+
+  return {
+    meshes,
+    masonry,
+    toys,
+    fires,
+    water,
+    frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [] }) {
+      const enriched = enrichWorldEvents(arena, events);
+      for (const event of enriched) if (event.type in drawn) drawn[event.type] += 1;
+      if (worldState) {
+        masonry.sync(worldState.chunks);
+        toys.sync(worldState.props, time);
+        fires.sync(worldState.fires, time);
+      }
+      shellFx.update({ shots: shells }, enriched, dt);
+      combatFx.handleEvents(enriched);
+      combatFx.update(dt);
+      destructionFx.handleEvents(enriched);
+      destructionFx.update(dt);
+      scars.update(dt, enriched, null);
+      frames += 1;
+      return enriched;
+    },
+    setWaterLevel(level) {
+      if (!water || level === waterLevel) return false;
+      waterLevel = level;
+      water.position.y = level;
+      return true;
+    },
+    reset() {
+      for (let id = 0; id < masonry.count; id += 1) masonry.set(id, "whole");
+      toys.reset();
+      fires.clear();
+      scars.clear();
+    },
+    snapshot() {
+      return {
+        frames,
+        drawn: { ...drawn },
+        masonry: { ...masonry.shown(), moves: masonry.moves },
+        toys: toys.snapshot(),
+        fires: fires.snapshot(),
+        waterLevel,
+        shellFx: shellFx.snapshot(),
+        combatFx: combatFx.snapshot(),
+        destructionFx: destructionFx.snapshot(),
+        scars: (({ scorch, chunkScars }) => ({ scorch, chunkScars: chunkScars.length }))(scars.snapshot()),
+      };
+    },
+  };
+}

@@ -32,7 +32,8 @@ export const BATTLE_SCARS = Object.freeze({
   rubbleMaxHeight: 0.25,
   wreckMaxHeight: 0.2,
   bossWreckScale: 1.6,
-  size: Object.freeze({ tank: 2.2, blast: 3, boss: 4.5 }),
+  size: Object.freeze({ tank: 2.2, blast: 3, boss: 4.5, chunk: 2.4 }),
+  blastRadius: 3.5,
 });
 
 const SCORCH_VARIANTS = 3;
@@ -335,6 +336,7 @@ export function createBattleScars(scene, options = {}) {
   const scorches = [];
   const wrecks = [];
   const rubble = new Map();
+  const chunkScars = new Map();
   let stageScene = null;
   let palette = null;
   let sequence = 0;
@@ -383,6 +385,15 @@ export function createBattleScars(scene, options = {}) {
       const oldest = live.reduce((first, entry) => (entry.born < first.born ? entry : first));
       oldest.fading = true;
     }
+    return card;
+  }
+
+  function chunkScar(event) {
+    const held = chunkScars.get(event.chunk);
+    if (held && held.card.active && held.card.born === held.born) return false;
+    const card = placeScorch(event.x, event.y, BATTLE_SCARS.size.chunk);
+    chunkScars.set(event.chunk, { card, born: card.born });
+    return true;
   }
 
   function placeWreck(x, z, scale) {
@@ -427,6 +438,13 @@ export function createBattleScars(scene, options = {}) {
     if (event.type === "bomb-exploded" && event.position) {
       placeScorch(event.position.x, event.position.z, BATTLE_SCARS.size.blast);
       return true;
+    }
+    if (event.type === "prop-triggered" && Number.isFinite(event.blast) && Number.isFinite(event.x) && Number.isFinite(event.y)) {
+      placeScorch(event.x, event.y, BATTLE_SCARS.size.blast * (event.blast / BATTLE_SCARS.blastRadius));
+      return true;
+    }
+    if ((event.type === "chunk-collapsed" || event.type === "chunk-cleared") && Number.isInteger(event.chunk) && Number.isFinite(event.x)) {
+      return chunkScar(event);
     }
     return false;
   }
@@ -528,6 +546,7 @@ export function createBattleScars(scene, options = {}) {
     },
     clear() {
       const changed = clearTransient();
+      chunkScars.clear();
       for (const key of [...rubble.keys()]) dropRubble(key, false);
       stageScene = null;
       return changed;
@@ -539,6 +558,7 @@ export function createBattleScars(scene, options = {}) {
         scorchPool: scorches.length,
         wreck: wrecks.filter((wreck) => wreck.active).length,
         wreckPool: wrecks.length,
+        chunkScars: [...chunkScars.keys()],
         rubble: [...rubble.values()].map((entry) => ({ column: entry.column, row: entry.row, variant: rubbleVariant(entry.column, entry.row) })),
         scorches: scorches.filter((card) => card.active).map((card) => ({ x: card.mesh.position.x, z: card.mesh.position.z, size: card.mesh.scale.x, opacity: card.opacity })),
         wrecks: wrecks.filter((wreck) => wreck.active).map((wreck) => ({ x: wreck.mesh.position.x, z: wreck.mesh.position.z, scale: wreck.mesh.scale.x })),

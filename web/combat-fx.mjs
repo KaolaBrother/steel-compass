@@ -12,6 +12,7 @@ export const COMBAT_FX_EVENT_TYPES = Object.freeze([
   "wall-destroyed",
   "tank-hit",
   "shots-collided",
+  "armour-hit",
 ]);
 
 const PRIORITY = Object.freeze({
@@ -190,6 +191,9 @@ export function createCombatFx(scene, options = {}) {
     for (const event of events) {
       if (event.type === "tank-hit" && event.blocked === true) {
         blockedHit(event.x, event.y, isPlayerLethal(event));
+        dirty = true;
+      } else if (event.type === "armour-hit" && event.multiplier === 0) {
+        blockedHit(event.x, event.y, false);
         dirty = true;
       }
     }
