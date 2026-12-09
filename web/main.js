@@ -21,7 +21,7 @@ import { createBomberPassView, removeSubtree } from "./bomber-pass-view.mjs";
 import { createScreens, TOGGLE_SOUND_ACTION } from "./screens.mjs";
 import { createCampaignMap } from "./campaign-map.mjs";
 import { frameObstacles } from "./hud.mjs";
-import { createAudio } from "./audio.mjs";
+import { createAudio, ducksBgm } from "./audio.mjs";
 import { createBgm } from "./bgm.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { createCombatFx } from "./combat-fx.mjs";
@@ -77,7 +77,10 @@ window.__vrpaiBgm = bgm;
 
 let reflect = () => {};
 
-const screens = createScreens(document.getElementById("screens"), { onAction: handleScreenAction });
+const screens = createScreens(document.getElementById("screens"), {
+  onAction: handleScreenAction,
+  onNavigate: () => audio.playEvents([{ type: "ui-click" }]),
+});
 window.__vrpaiScreens = screens;
 
 const campaignMap = createCampaignMap(screens.levelSelectHost, {
@@ -105,6 +108,7 @@ function syncBgm() {
 }
 
 function handleScreenAction(action) {
+  audio.playEvents([{ type: "ui-confirm" }]);
   if (action.type === TOGGLE_SOUND_ACTION) {
     audio.setMuted(!audio.muted);
     bgm.setMuted(audio.muted);
@@ -751,6 +755,9 @@ async function main() {
     feel.bind(nextTheme);
     screens.hud.bind();
     stageFlow.bind(boundSlice);
+    if (boundSlice !== null && boundSlice.time === 0 && campaign.state.screen === SCREENS.playing) {
+      audio.playEvents([{ type: "stage-started" }]);
+    }
     flowScore.bind(boundSlice);
     campaignMap.bind();
     duelFx.bind(boundSlice);
@@ -1373,7 +1380,7 @@ async function main() {
       frameEvents = events;
       continueFlow.afterStep(events);
       records.observe(campaign, events);
-      audio.playEvents(events);
+      if (ducksBgm(audio.playEvents(events))) bgm.duck();
       if (pickupFx.triggerEvents(events)) dirty = true;
       if (shellFx.update(slice, events, dt)) dirty = true;
       if (destructionFx.handleEvents(events)) dirty = true;
