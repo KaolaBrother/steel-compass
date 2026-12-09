@@ -101,6 +101,7 @@ export function fireShell(state, tank, events, opts = {}) {
     bounces: SHELL.bounces,
     pierced: -1,
     range: SHELL.range,
+    pierceFront: opts.pierceFront === true,
   };
   state.nextShellId += 1;
   state.shells.push(shell);
@@ -252,7 +253,7 @@ function rayPolygon(out, p, px, py, ux, uy, len, r) {
   return found;
 }
 
-function rayShape(out, shape, px, py, ux, uy, len, r) {
+export function rayShape(out, shape, px, py, ux, uy, len, r) {
   if (shape.kind === SHAPE_CIRCLE) return rayCircle(out, px, py, ux, uy, len, shape.x, shape.y, shape.r + r);
   if (shape.kind === SHAPE_CAPSULE) {
     return raySegment(out, px, py, ux, uy, len, shape.x0, shape.y0, shape.dx, shape.dy, shape.len2, shape.r + r);
@@ -318,6 +319,14 @@ function rayTank(out, tank, px, py, ux, uy, len, r) {
   out.nx = fa * fx - fb * fy;
   out.ny = fa * fy + fb * fx;
   return true;
+}
+
+export function applyTankDamage(tank, damage, events, info) {
+  return applyDamage(tank, damage, events, info);
+}
+
+export function rayTankHitbox(out, tank, px, py, ux, uy, len, clearance = 0) {
+  return rayTank(out, tank, px, py, ux, uy, len, clearance);
 }
 
 export function armourZone(tank, ux, uy) {
@@ -404,7 +413,8 @@ function ricochet(shell, nx, ny) {
 
 function hitTank(shell, tank, nx, ny, events, at) {
   const zone = armourZone(tank, shell.dx, shell.dy);
-  const multiplier = ARMOUR.classes[tank.armor][zone];
+  const damageZone = shell.pierceFront === true && zone === "front" ? "side" : zone;
+  const multiplier = ARMOUR.classes[tank.armor][damageZone];
   const damage = shell.damage * multiplier;
   const bounce = multiplier === 0 && shell.bounces > 0;
   events.push({
@@ -558,6 +568,10 @@ export function stepShells(ctx, state, tanks, events, { at = null, active = null
   }
   shells.length = kept;
   return kept;
+}
+
+export function tankHullDistance(tank, x, y) {
+  return hullDistance(tank, x, y);
 }
 
 function hullDistance(tank, x, y) {

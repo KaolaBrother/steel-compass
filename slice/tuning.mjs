@@ -82,6 +82,23 @@ export const SPLASH = Object.freeze({
   outer: 0.5,
 });
 
+export const SPECIALS = Object.freeze({
+  mortar: Object.freeze({ aim: 1.4, recover: 2, damage: 2, blast: 2.5, minRange: 6 }),
+  rail: Object.freeze({ aim: 1.2, recover: 2, damage: 2, range: SHELL.range }),
+});
+
+export const PICKUP = Object.freeze({
+  lifetime: 15,
+  radius: 0.6,
+  shield: 6,
+  rapidFire: 8,
+  freeze: 4,
+  freezeBoss: 2,
+  heavyShellCount: 3,
+  repair: 3,
+  supportChargeMax: 2,
+});
+
 export const GRIP = Object.freeze({
   road: 1.0,
   sand: 0.8,
