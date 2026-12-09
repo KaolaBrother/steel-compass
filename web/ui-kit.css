@@ -3,6 +3,10 @@
   font-family: var(--ui-font);
   font-size: var(--ui-text-md);
   line-height: 1.45;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .ui-root [hidden] {
@@ -38,6 +42,8 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--ui-motion-fast) ease,
     box-shadow var(--ui-motion-fast) ease,
