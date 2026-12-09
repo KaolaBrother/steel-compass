@@ -126,11 +126,11 @@ test("enemy pips disappear one by one and the boss pip keeps the crown", () => {
   const { hud, all } = mount();
   const spent = () => all("hud-enemy").filter((pip) => pip.attributes.get("data-spent") === "true").length;
   const crowned = () => all("hud-enemy").map((pip) => pip.attributes.get("data-boss"));
-  hud.render(model({ level: 4, enemies: 8 }));
-  assert.equal(all("hud-enemy").length, 8);
+  hud.render(model({ level: 4, enemies: 18 }));
+  assert.equal(all("hud-enemy").length, 18);
   assert.equal(spent(), 0);
-  assert.deepEqual(crowned(), [...Array(7).fill("false"), "true"]);
-  hud.render(model({ level: 4, enemies: 7 }));
+  assert.deepEqual(crowned(), [...Array(17).fill("false"), "true"]);
+  hud.render(model({ level: 4, enemies: 17 }));
   assert.equal(spent(), 1);
   assert.equal(all("hud-enemy")[0].attributes.get("data-spent"), "true");
 });

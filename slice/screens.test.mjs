@@ -115,7 +115,7 @@ test("the gameplay HUD model carries lives, stage, score, remaining enemies and 
   assert.equal(view.hud.stageLabel, "第三关 - 沙漠碉堡线");
   assert.equal(view.hud.score, 1334);
   assert.equal(view.hud.enemies, 4);
-  assert.equal(view.hud.enemyTotal, 9);
+  assert.equal(view.hud.enemyTotal, 17);
   assert.equal(view.hud.bossPip, false);
   assert.equal(view.fields["hud-pause"], "暂停");
   assert.equal(view.level, 3);
@@ -305,7 +305,7 @@ test("the HUD model carries health, chain and the boss pip", () => {
   assert.equal(calm.hud.health, 3);
   assert.equal(calm.hud.maxHealth, 3);
   assert.equal(calm.hud.chain, 0);
-  assert.equal(calm.hud.enemyTotal, 8);
+  assert.equal(calm.hud.enemyTotal, 18);
   assert.equal(calm.hud.bossPip, true);
   const hot = screenView({ screen: SCREENS.playing, level: 4, enemies: 0, health: 1, chain: 3 });
   assert.equal(hot.hud.health, 1);

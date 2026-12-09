@@ -92,7 +92,7 @@ pair from the same deterministic run.
 
 ## What is in the build
 
-- Ten 13×13 stages over five biomes, each with an authored roster of 6–16 units and at most
+- Ten 13×13 stages over five biomes, each with an authored roster of 15–22 units and at most
   four active at once. Seven enemy kinds (basic, fast, power, armor, mortar, rail, bulwark)
   enter with roam, hunt or raid intent; the three bosses are duels with an entrance, a weak
   window that takes double damage, phase breaks and a finale.

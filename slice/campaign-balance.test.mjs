@@ -4,37 +4,37 @@ import assert from "node:assert/strict";
 import { ENCOUNTERS } from "./encounters.mjs";
 import { SIM, balanceTable, formatBalanceTable } from "./sim-harness.mjs";
 
-const TABLE = balanceTable({ seeds: SIM.seeds });
+const TABLE = balanceTable({ seeds: SIM.tableSeeds });
 const ROW = Object.fromEntries(TABLE.rows.map((row) => [row.level, row]));
 const LEVELS = TABLE.rows.map((row) => row.level);
 
 const IDLE_MEDIAN = {
   1: [80, 125],
-  2: [42, 66],
-  3: [50, 80],
-  4: [38, 62],
-  5: [34, 54],
-  6: [34, 56],
-  7: [42, 66],
-  8: [32, 55],
-  9: [38, 62],
-  10: [35, 60],
+  2: [20, 35],
+  3: [18, 32],
+  4: [17, 32],
+  5: [16, 30],
+  6: [17, 31],
+  7: [20, 38],
+  8: [17, 32],
+  9: [17, 32],
+  10: [16, 30],
 };
 
 const DEFENDER_CLEARED = {
-  1: [0.85, 1],
-  2: [0.6, 1],
-  3: [0.6, 1],
-  4: [0.6, 0.95],
-  5: [0.75, 1],
-  6: [0.6, 0.95],
-  7: [0, 0.15],
-  8: [0.3, 0.75],
-  9: [0.2, 0.55],
-  10: [0.2, 0.6],
+  1: [0.8, 1],
+  2: [0.55, 0.9],
+  3: [0.4, 0.8],
+  4: [0.55, 0.9],
+  5: [0.6, 0.95],
+  6: [0.3, 0.65],
+  7: [0.02, 0.15],
+  8: [0.2, 0.55],
+  9: [0.12, 0.45],
+  10: [0.18, 0.55],
 };
 
-const HUNTER_EAGLE_LOST = { 5: 0.7, 6: 0.6, 7: 0.4, 8: 0.15, 9: 0.15, 10: 0.15 };
+const HUNTER_EAGLE_LOST = { 5: 0.7, 6: 0.5, 7: 0.2, 8: 0.15, 9: 0.15, 10: 0.15 };
 
 const BIOMES = [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]];
 
@@ -45,7 +45,7 @@ function within(value, [low, high], label) {
 test("the table covers ten stages with every bot on the same seeds", () => {
   assert.deepEqual(LEVELS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   for (const row of TABLE.rows) {
-    for (const bot of ["idle", "defender", "hunter"]) assert.equal(row[bot].runs, SIM.seeds, `stage ${row.level} ${bot}`);
+    for (const bot of ["idle", "defender", "hunter"]) assert.equal(row[bot].runs, SIM.tableSeeds, `stage ${row.level} ${bot}`);
   }
 });
 
@@ -66,8 +66,8 @@ test("the defender clears each stage inside its band and keeps its lives early",
     within(ROW[level].defender.clearedPct, DEFENDER_CLEARED[level], `stage ${level} defender cleared`);
     if (level <= 5) assert.ok(ROW[level].defender.livesLost <= 1.5, `stage ${level} lives lost ${ROW[level].defender.livesLost}`);
   }
-  within(ROW[1].defender.medianClear, [55, 90], "stage 1 defender median clear");
-  within(ROW[10].defender.medianClear, [170, 240], "stage 10 defender median clear");
+  within(ROW[1].defender.medianClear, [80, 120], "stage 1 defender median clear");
+  within(ROW[10].defender.medianClear, [150, 210], "stage 10 defender median clear");
 });
 
 test("a hunter that ignores the base pays for it from stage 5 on", () => {
