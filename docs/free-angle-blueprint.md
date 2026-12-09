@@ -196,7 +196,7 @@ needs it today, so it is not built.
 
 | Tank field | Meaning |
 |---|---|
-| `id`, `faction`, `hull`, `gun` | identity and loadout |
+| `id`, `faction`, `unit`, `hull`, `gun` | identity and loadout; `unit` keys the roster row of the tuning table (`UNITS`) that gives the armour class, SP and gun |
 | `x`, `y`, `tier`, `h` | position; `h` derives from the arena's height function |
 | `fx`, `fy`, `tx`, `ty` | hull and turret headings |
 | `vx`, `vy` | velocity; the lateral part bleeds off with surface grip |
@@ -1129,3 +1129,11 @@ document first.
    `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
    `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`, `overdrive-started`,
    `overdrive-ended`, `enemy-stalled` (harness only).
+   B1 (`slice/ballistics.mjs`) fixes the shell events: every shell–tank contact is
+   `armour-hit { shell, target, zone, multiplier, damage, ricochet, heading }` with `zone` one of
+   `front`, `side`, `rear`; a bounce off armour, steel or rock is
+   `shell-ricochet { shell, x, y, heading, surface, target, solid }` with the new heading; SP taken
+   is v9's `tank-hit` with `sp` in place of `health` and `cause` `shell` or `splash`; a shell that
+   stops on a solid is v9's `wall-hit` with `solid`, `material`, `chunk` (the masonry chunk, for
+   B2) and `prop`, and `pierced: true` when it went through timber. `shot-fired`, `shots-collided`,
+   `shot-expired` and `tank-destroyed` keep their v9 meaning; headings are vectors.

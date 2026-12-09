@@ -123,6 +123,8 @@ export const EVENT_CUES = Object.freeze({
   "eagle-ward-absorbed": "ward-absorb",
   "eagle-threatened": "threat",
   "tank-hit": (event) => (event.weak === true ? "weak-hit" : "tank-clank"),
+  "armour-hit": "tank-clank",
+  "shell-ricochet": "steel-ping",
   "tank-destroyed": (event) => (event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "enemy-destroyed": (event) => (event.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "player-destroyed": "tank-destroy",
