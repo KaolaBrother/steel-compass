@@ -1137,3 +1137,8 @@ document first.
    stops on a solid is v9's `wall-hit` with `solid`, `material`, `chunk` (the masonry chunk, for
    B2) and `prop`, and `pierced: true` when it went through timber. `shot-fired`, `shots-collided`,
    `shot-expired` and `tank-destroyed` keep their v9 meaning; headings are vectors.
+   B3 (`slice/fire-control.mjs`, `slice/ai/`) adds
+   `barrel-glint { at, owner, x, y, heading, target }`. An enemy gun emits it `FIRE.glint` s
+   before every shot, and it is silent in `web/audio.mjs`. B3 also fixes
+   `enemy-stalled { id, x, y, level }`, with `level` the stall-ladder rung. Each `UNITS` row of
+   `slice/tuning.mjs` gains `hull` (a `HULLS` key) and `roles`. `GUNS` gains `reload`.
