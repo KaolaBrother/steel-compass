@@ -109,6 +109,17 @@ test("muzzle fire draws crossed flash cards, smoke and a low priority light puls
   assert.equal(visibleNamed(scene, "fx:shell:card:").filter((mesh) => mesh.userData.kind === "muzzle-smoke").length, 1);
 });
 
+test("player and enemy muzzle lights supply normalized RGB channels", () => {
+  const { fx, pulses } = makeFx();
+  for (const type of ["shot-fired", "enemy-shot-fired"]) {
+    fx.update({ shots: [] }, [{ type, x: 1, y: 2, direction: "up" }], 0.016);
+  }
+  assert.deepEqual(pulses.map((pulse) => pulse.color), [
+    [1, 229 / 255, 154 / 255],
+    [1, 74 / 255, 24 / 255],
+  ]);
+});
+
 test("lite quality skips the light pulse and still draws the flash and smoke", () => {
   const { scene, fx, pulses } = makeFx({ quality: { preset: { pulses: false } } });
   fx.update({ shots: [] }, [{ type: "enemy-shot-fired", x: 1, y: 2, direction: { x: 1, y: 0 } }], 0.016);
