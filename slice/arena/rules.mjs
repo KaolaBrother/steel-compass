@@ -1,5 +1,6 @@
-import { pointInPolygon, pointInShape } from "../geom.mjs";
+import { pointInShape } from "../geom.mjs";
 import { createWorld } from "../kinematics.mjs";
+import { lineCost as navLineCost, navLinked, sightSolids } from "../nav.mjs";
 import { ARENA_BUDGET, ARENA_RULES } from "../tuning.mjs";
 import { compileArena, navCellCentre, navCellIndex } from "./compile.mjs";
 
@@ -21,69 +22,6 @@ export const ARENA_ALLOW = Object.freeze([]);
 
 const DEG = Math.PI / 180;
 
-function distPointSegment2(px, py, ax, ay, bx, by) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const l2 = dx * dx + dy * dy;
-  let t = l2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const ex = ax + dx * t - px;
-  const ey = ay + dy * t - py;
-  return ex * ex + ey * ey;
-}
-
-function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
-  const d1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-  const d2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
-  const d3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
-  const d4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
-  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
-}
-
-function segmentDistance2(ax, ay, bx, by, cx, cy, dx, dy) {
-  if (segmentsCross(ax, ay, bx, by, cx, cy, dx, dy)) return 0;
-  return Math.min(
-    distPointSegment2(ax, ay, cx, cy, dx, dy),
-    distPointSegment2(bx, by, cx, cy, dx, dy),
-    distPointSegment2(cx, cy, ax, ay, bx, by),
-    distPointSegment2(dx, dy, ax, ay, bx, by),
-  );
-}
-
-function ringHits(ring, ax, ay, bx, by) {
-  if (pointInPolygon(ring, ax, ay) || pointInPolygon(ring, bx, by)) return true;
-  for (let i = 0; i < ring.length; i += 1) {
-    const [cx, cy] = ring[i];
-    const [dx, dy] = ring[(i + 1) % ring.length];
-    if (segmentDistance2(ax, ay, bx, by, cx, cy, dx, dy) === 0) return true;
-  }
-  return false;
-}
-
-function segmentHitsShape(shape, ax, ay, bx, by) {
-  if (shape.circle) {
-    const [x, y, r] = shape.circle;
-    return distPointSegment2(x, y, ax, ay, bx, by) < r * r;
-  }
-  if (shape.capsule) {
-    const [x0, y0, x1, y1, r] = shape.capsule;
-    return segmentDistance2(ax, ay, bx, by, x0, y0, x1, y1) < r * r;
-  }
-  return ringHits(shape.polygon, ax, ay, bx, by);
-}
-
-function lowestBit(mask) {
-  let t = 0;
-  while (t < 31 && (mask & (1 << t)) === 0) t += 1;
-  return t;
-}
-
-function highestBit(mask) {
-  let t = 30;
-  while (t > 0 && (mask & (1 << t)) === 0) t -= 1;
-  return t;
-}
-
 function context(spec) {
   const compiled = compileArena(spec);
   const world = createWorld(compiled);
@@ -95,12 +33,7 @@ function context(spec) {
     centres[2 * i] = x;
     centres[2 * i + 1] = y;
   }
-  const solids = compiled.solids.map((s, i) => ({
-    solid: s,
-    box: world.shapes[i],
-    top: highestBit(s.tierMask),
-    base: lowestBit(s.tierMask),
-  }));
+  const solids = sightSolids(compiled, world);
   return { spec, compiled, nav, n, centres, solids, name: spec.name };
 }
 
@@ -109,30 +42,7 @@ function centre(ctx, i) {
 }
 
 function lineCost(ctx, ax, ay, atier, bx, by, btier, sight, countChunks) {
-  const minX = Math.min(ax, bx);
-  const maxX = Math.max(ax, bx);
-  const minY = Math.min(ay, by);
-  const maxY = Math.max(ay, by);
-  const high = Math.max(atier, btier);
-  let chunks = 0;
-  for (const s of ctx.solids) {
-    const b = s.box;
-    if (b.maxX < minX || b.minX > maxX || b.maxY < minY || b.minY > maxY) continue;
-    const solid = s.solid;
-    if (solid.material === "water") continue;
-    if (solid.material === "cliff") {
-      if (high >= s.top) continue;
-    } else if (solid.height === "low" && high > s.base) continue;
-    if (!segmentHitsShape(solid.shape, ax, ay, bx, by)) continue;
-    if (!countChunks || solid.chunkOf === null) return Infinity;
-    chunks += 1;
-  }
-  if (sight) {
-    for (const c of ctx.compiled.cover) {
-      if (segmentHitsShape(c.shape, ax, ay, bx, by)) return Infinity;
-    }
-  }
-  return chunks;
+  return navLineCost(ctx.solids, ctx.compiled.cover, ax, ay, atier, bx, by, btier, sight, countChunks, null);
 }
 
 function lineBlocked(ctx, ax, ay, atier, bx, by, btier, sight) {
@@ -148,11 +58,12 @@ function openBreaching(ctx, i) {
 }
 
 function forNeighbours(ctx, i, visit) {
-  const { columns, rows, tier, ramp } = ctx.nav;
+  const nav = ctx.nav;
+  const { columns, rows } = nav;
   const c = i % columns;
   const r = (i - c) / columns;
   const step = (j) => {
-    if (tier[i] === tier[j] || ramp[i] > 0 || ramp[j] > 0) visit(j);
+    if (navLinked(nav, i, j)) visit(j);
   };
   if (c > 0) step(i - 1);
   if (c < columns - 1) step(i + 1);

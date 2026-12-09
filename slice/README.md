@@ -604,6 +604,45 @@ returns to its pose at the start of the step; `stepTanks` returns how many
 did. `slewTurret`, `rampAt`, `tierAt`, `heightAt`, `surfaceAt` and
 `staticPenetration` are exported for the later subsystems and the tests.
 
+## Free-angle navigation
+
+`nav.mjs` plans over the 1 m navigation grid of a compiled arena
+(`compileArena(spec).nav`); tanks still move in continuous space.
+`createPlanner(arena)` copies the grid, so the compiled arena is never
+mutated, and holds the world `revision` (0 at creation). A route moves
+between the four neighbours of a cell, joins two tiers only where one of the
+cells is a ramp cell (`navLinked`), and enters only cells a tank centre can
+stand in, or with `breach: true` also cells that masonry alone blocks
+(`navPassable`). A step between neighbours costs the mean of their two
+`cost` values.
+
+- `buildField(planner, at, { radius, breach })` is a Dijkstra with a binary
+  heap from every passable cell within `radius` of `at` (or the nearest one).
+  `fieldFor(planner, key, at, step, options)` caches one field per key and
+  rebuilds it when the revision, the goal cell or the options change, at most
+  one rebuild per `NAV.fieldInterval` (6) steps across all keys; a key with no
+  field yet is built at once. `fieldNext(planner, field, cell)` is the
+  discrete next cell; `fieldDirection(planner, field, x, y, out)` writes a
+  unit vector from the bilinear gradient of the field's distance, falling
+  back to the discrete step where that vector would enter a cell off the
+  field within one cell, and returns `false` at the goal.
+- `findPath(planner, from, to, { breach })` is an A* with a Manhattan
+  heuristic, returning `{ revision, target, breach, cost, cells, points }`
+  with `points` string-pulled through passable cells only;
+  `pathStale(planner, path, to)` tells when to plan again.
+- `lineOfSight(planner, ax, ay, atier, bx, by, btier)` and `lineOfFire`
+  apply the tier rule of the blueprint's §3.2: water never blocks, a cliff
+  blocks unless one end stands on its upper tier, low cover blocks unless one
+  end stands higher, and concealment blocks sight only. Both are symmetric.
+  `arena/rules.mjs` uses the same `lineCost` and `navLinked`.
+- `setSolidsActive(planner, ids, on)` switches solids (a masonry chunk, a
+  prop collider) off or on, re-rasterises the cells around them through
+  `rasterizeNav` and bumps the revision; `refreshNav(planner, rect)` does the
+  same for any rectangle.
+
+Ties are broken by cell index, so the same arena and calls give the same
+fields and paths.
+
 ## Fixtures
 
 `fixtures/*.json` name a starting `slice` and a `script` of timed input
