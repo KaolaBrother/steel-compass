@@ -14,8 +14,6 @@ function makeFx(options = {}) {
     onWreck: (x, z, kind) => wrecks.push({ x, z, kind }),
     isReducedMotion: () => options.reduced === true,
     eagleHq: options.eagleHq ?? null,
-    flashOverlay: options.overlay ?? null,
-    shake: options.shake ?? (() => {}),
     ...options,
   });
   return { scene, fx, wrecks, pulses };
@@ -128,20 +126,17 @@ test("reduced motion shortens a kill to flash and smoke", () => {
   assert.equal(activeTotal(fx), 0);
 });
 
-test("boss death fires five secondaries before the large blast, overlay and shake", () => {
+test("boss death fires five secondaries followed by a local fireball and debris", () => {
   const overlay = { style: { opacity: "0" } };
-  const shakes = [];
-  const { fx } = makeFx({ overlay, shake: (strength) => shakes.push(strength) });
+  const { fx } = makeFx({ flashOverlay: overlay, shake: () => assert.fail("boss blast moved the camera") });
   fx.handleEvents([{ type: "boss-destroyed", enemy: "b", x: 0, y: 0, encounter: "guard" }]);
   step(fx, 1.1);
   const before = fx.snapshot();
   assert.ok(before.spawned >= 5 * 3);
-  assert.equal(overlay.style.opacity, "0");
   step(fx, 0.12);
-  assert.ok(Number(overlay.style.opacity) > 0.09);
-  assert.deepEqual(shakes, [0.42]);
-  step(fx, 0.5);
-  assert.equal(Number(overlay.style.opacity), 0);
+  assert.ok(fx.snapshot().spawned > before.spawned);
+  assert.ok(fx.snapshot().active.debris >= 6);
+  assert.equal(overlay.style.opacity, "0");
 });
 
 test("the eagle sequence locks the headquarters, cracks it, destroys it and holds the panel", () => {

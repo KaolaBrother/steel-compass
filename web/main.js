@@ -493,7 +493,6 @@ async function main() {
     groundTop: GROUND_TOP,
     lightPool,
     eagleHq,
-    shake: (strength) => cameraFeedback.trigger(strength),
     onWreck: (x, z, kind) => note("wreck", { x, z, kind }),
   });
   const telegraphFx = createTelegraphFx(app.scene, { groundTop: GROUND_TOP });

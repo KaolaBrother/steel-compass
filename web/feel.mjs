@@ -16,11 +16,11 @@ export const FEEL_KEYS = Object.freeze({
   "player-hit": "medium",
   "heavy-tank-hit": "medium",
   "steel-ricochet": "medium",
-  "enemy-destroyed": "medium",
+  "enemy-destroyed": "light",
   "missile-wall-impact": "medium",
   "missile-ground-impact": "medium",
-  "boss-phase-break": "heavy",
-  "boss-destroyed": "heavy",
+  "boss-phase-break": "light",
+  "boss-destroyed": "light",
   "eagle-destroyed": "heavy",
   "bomb-exploded": "heavy",
   "player-destroyed": "heavy",
@@ -28,10 +28,8 @@ export const FEEL_KEYS = Object.freeze({
 });
 
 export const HEAVY_STOP = Object.freeze({
-  "boss-destroyed": 0.12,
   "eagle-destroyed": 0.12,
   "player-destroyed": 0.12,
-  "boss-phase-break": 0.1,
 });
 
 const damaged = (event) => event.blocked !== true && Number(event.damage) > 0;
@@ -53,8 +51,7 @@ export const FEEL_EVENTS = Object.freeze({
   "eagle-threatened": null,
   "tank-hit": (event) => {
     if (!damaged(event)) return null;
-    if (Number(event.damage) >= 2) return "heavy-tank-hit";
-    if (event.target === "player") return "player-hit";
+    if (event.target === "player") return Number(event.damage) >= 2 ? "heavy-tank-hit" : "player-hit";
     return event.destroyed ? null : "enemy-hit";
   },
   "tank-destroyed": null,
@@ -89,7 +86,7 @@ export const FEEL_EVENTS = Object.freeze({
   "missile-launched": null,
   "missile-homing": null,
   "missile-target-lost": null,
-  "missile-impact": "missile-impact",
+  "missile-impact": (event) => event.faction === "enemy" ? "enemy-hit" : "missile-impact",
   "missile-wall-impact": "missile-wall-impact",
   "missile-ground-impact": "missile-ground-impact",
   "missile-expired": null,
@@ -104,7 +101,10 @@ export const FEEL_EVENTS = Object.freeze({
   "bomber-exited-map": null,
   "bomber-despawned": null,
   "bomb-dropped": null,
-  "bomb-exploded": "bomb-exploded",
+  "bomb-exploded": (event) => {
+    const targets = event.hitTargetIds ?? [];
+    return targets.length > 0 && !targets.includes("player") ? "enemy-hit" : "bomb-exploded";
+  },
   "explosion-cleaned": null,
   "target-damaged": null,
   "target-damage-ignored": null,

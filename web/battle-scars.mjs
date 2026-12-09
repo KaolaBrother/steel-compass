@@ -51,12 +51,14 @@ function cached(store, key, create) {
   return store.get(key);
 }
 
-function canvasTexture(key, width, height, draw) {
+function canvasTexture(key, width, height, draw, scale = 1) {
   return cached(textures, key, () => {
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    draw(canvas.getContext("2d"), width, height);
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.scale(scale, scale);
+    draw(context, width, height);
     return new CanvasTexture(canvas);
   });
 }
@@ -104,7 +106,7 @@ export function scorchTexture(variant) {
       g.fillStyle = rgba(SOOT, 0.25 + random() * 0.3);
       g.fillRect(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, 2, 2);
     }
-  });
+  }, 0.5);
 }
 
 function rubbleTexture(palette) {
@@ -161,7 +163,7 @@ function wreckTexture() {
     for (const [px, py, pw, ph] of [[0.36, 0.38, 0.2, 0.12], [0.52, 0.5, 0.14, 0.16], [0.42, 0.58, 0.12, 0.08]]) {
       g.fillRect(half + half * px, height * py, half * pw, height * ph);
     }
-  });
+  }, 0.5);
 }
 
 function scarMaterial(key, map) {
