@@ -7,7 +7,7 @@ import { createPropMeshes } from "./arena/props.mjs";
 import { BUDGET_ARENA, buildScene } from "./arena/scenes.mjs";
 import { createRoute } from "./arena/script.mjs";
 import { shadowTexel, snapShadowTarget, sunBasis } from "./arena/shadow-follow.mjs";
-import { createStandInTank } from "./arena/tank.mjs";
+import { createTankView } from "./arena/tank-view.mjs";
 import { createWorldMeshes } from "./arena/world-mesh.mjs";
 
 const B = ARENA_VIEW.budget;
@@ -30,7 +30,7 @@ function sceneMeshes(name) {
   const world = createWorldMeshes(scene.compiled);
   const runs = runMeshes(scene.compiled, scene.states);
   const props = createPropMeshes(scene.compiled);
-  const tanks = scene.tanks.map((spec) => createStandInTank(spec));
+  const tanks = scene.tanks.map((spec) => createTankView({ kind: spec.kind, id: spec.id }));
   return { scene, world, runs, props, tanks };
 }
 
@@ -92,13 +92,13 @@ test("instanced masonry keeps one matrix per chunk in exactly one of three meshe
   assert.ok(Math.abs(Math.hypot(m[8], m[9], m[10]) - box.width) < 1e-9);
 });
 
-test("the stand-in tank is four meshes whose turret turns on its own", () => {
-  const tank = createStandInTank({ id: 9 });
+test("the tank view is four meshes whose turret turns on its own", () => {
+  const tank = createTankView({ kind: "basic", id: 9 });
   assert.equal(tank.meshes.length, B.tankMeshes);
   for (const mesh of tank.meshes) assertLayout(mesh.geometry, mesh.name);
-  tank.pose({ x: 3, y: -2, h: 1.2, fx: 0, fy: 1, tx: 1, ty: 0 });
+  tank.pose({ x: 3, y: -2, h: 1.2, fx: 0, fy: 1, tx: 1, ty: 0, vx: 0, vy: 0 });
   assert.deepEqual([tank.root.position.x, tank.root.position.y, tank.root.position.z], [3, 1.2, -2]);
-  assert.ok(Math.abs(tank.root.rotation.y + Math.PI / 2) < 1e-12);
+  assert.ok(Math.abs(Math.abs(tank.root.rotation.y) - Math.PI) < 1e-12);
   const turret = tank.meshes[3];
   assert.ok(Math.abs(turret.rotation.y - Math.PI / 2) < 1e-12);
 });
