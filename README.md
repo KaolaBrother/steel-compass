@@ -50,7 +50,7 @@ step.
 
 | Action | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- |
-| Drive | Arrow keys or WASD | on-screen pad | d-pad or left stick (0.5 dead zone) |
+| Drive | Arrow keys or WASD | on-screen joystick | d-pad or left stick (0.5 dead zone) |
 | Fire | Space or Enter | FIRE button | button 0 (A/Cross) |
 | Missile strike | M | missile button | — |
 | Air support | N | bomber button | — |

@@ -2,7 +2,7 @@ import { iconSvg } from "./icons.mjs";
 
 const CONTROL_HINTS = Object.freeze({
   touch: Object.freeze([
-    { inputs: [{ icon: "dpad" }], action: "tank" },
+    { inputs: [{ icon: "joystick" }], action: "tank" },
     { inputs: [{ button: "shell" }], action: "shell" },
     { inputs: [{ button: "missile" }], action: "missile" },
     { inputs: [{ button: "bomber" }], action: "bomber" },

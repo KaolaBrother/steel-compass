@@ -797,7 +797,6 @@ async function main() {
   }
 
   const touchControls = createTouchControls({
-    pad: document.getElementById("pad"),
     fire: document.getElementById("fire"),
     special: document.getElementById("special"),
   });
@@ -1122,7 +1121,7 @@ async function main() {
     override: (direction) => input.override(direction),
   };
   bindKeyboard(gameKeyboard, window, isPlaying);
-  bindPad(gameKeyboard, document.getElementById("pad"), document.getElementById("fire"), document.getElementById("special"));
+  bindPad(gameKeyboard, document.getElementById("pad-zone"), document.getElementById("fire"), document.getElementById("special"));
   const gamepad = bindGamepad(input, {
     active: () => isPlaying() && !stageFlow.busy(),
     navigate: (direction) => {
@@ -1500,7 +1499,7 @@ async function main() {
     "",
     "",
     "",
-    `input       arrows/WASD drive · Space/Enter fire · M strike · N support · gamepad d-pad/stick + button A · touch pad below`,
+    `input       arrows/WASD drive · Space/Enter fire · M strike · N support · gamepad d-pad/stick + button A · touch joystick bottom left`,
     `stage api   __vrpaiStage.select(n) · ?stage=n · __vrpaiDrive.run([…])`,
   ];
   function refreshHud() {

@@ -1,7 +1,5 @@
 import { iconSvg } from "./icons.mjs";
 
-export const NUB_TRAVEL = 34;
-
 const ABILITY_BY_ACTION = { "missile-strike": "missileStrike", "air-support": "airSupport" };
 const TOUCH_POINTERS = new Set(["touch", "pen"]);
 
@@ -25,38 +23,7 @@ function revealOnTouch(root, target) {
   target.addEventListener("pointerdown", reveal, true);
 }
 
-function followThumb(pad) {
-  const nub = pad.querySelector(".pad-nub");
-  let tracked = null;
-  const place = (x, y) => {
-    nub.style.transform = `translate(${x}px, ${y}px)`;
-  };
-  const move = (event) => {
-    const r = pad.getBoundingClientRect();
-    const dx = event.clientX - (r.left + r.right) / 2;
-    const dy = event.clientY - (r.top + r.bottom) / 2;
-    const scale = Math.min(1, NUB_TRAVEL / (Math.hypot(dx, dy) || 1));
-    place(Math.round(dx * scale), Math.round(dy * scale));
-  };
-  pad.addEventListener("pointerdown", (event) => {
-    if (!event.target?.closest?.("[data-dir]")) return;
-    tracked = event.pointerId;
-    move(event);
-  });
-  pad.addEventListener("pointermove", (event) => {
-    if (event.pointerId === tracked) move(event);
-  });
-  const settle = (event) => {
-    if (event.pointerId !== tracked) return;
-    tracked = null;
-    place(0, 0);
-  };
-  pad.addEventListener("pointerup", settle);
-  pad.addEventListener("pointercancel", settle);
-  pad.addEventListener("lostpointercapture", settle);
-}
-
-export function createTouchControls({ pad, fire, special, root = document.body, target = window }) {
+export function createTouchControls({ fire, special, root = document.body, target = window }) {
   for (const node of [...fire.querySelectorAll("[data-icon]"), ...special.querySelectorAll("[data-icon]")]) {
     node.innerHTML = iconSvg(node.dataset.icon);
   }
@@ -71,7 +38,6 @@ export function createTouchControls({ pad, fire, special, root = document.body, 
     entry.element.addEventListener("animationcancel", stop);
   }
   revealOnTouch(root, target);
-  followThumb(pad);
 
   let boundSlice = null;
   let reload = null;

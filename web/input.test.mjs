@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bindGamepad, bindPad, createInput } from "./input.mjs";
+import { STICK, bindGamepad, bindPad, createInput, stickHeading } from "./input.mjs";
 
 function padFixture() {
   return {
@@ -215,9 +215,9 @@ test("the left stick keeps the half dead zone", () => {
 function fakeElement(rect) {
   const listeners = new Map();
   const classes = new Set();
-  const el = {
+  return {
     dataset: {},
-    listeners,
+    style: { transform: "" },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -231,112 +231,175 @@ function fakeElement(rect) {
     },
     getBoundingClientRect: () => rect,
     setPointerCapture() {},
-    releasePointerCapture() {},
+    querySelectorAll: () => [],
   };
-  return el;
 }
 
-function padDom() {
-  const pad = fakeElement({ left: 16, top: 194, right: 196, bottom: 374 });
-  const arrows = {
-    up: fakeElement({ left: 78, top: 194, right: 134, bottom: 250 }),
-    left: fakeElement({ left: 16, top: 256, right: 72, bottom: 312 }),
-    right: fakeElement({ left: 140, top: 256, right: 196, bottom: 312 }),
-    down: fakeElement({ left: 78, top: 318, right: 134, bottom: 374 }),
-  };
-  for (const [d, el] of Object.entries(arrows)) el.dataset.dir = d;
-  pad.querySelectorAll = (sel) => (sel === "[data-dir]" ? Object.values(arrows) : []);
-  const fire = fakeElement({ left: 732, top: 278, right: 828, bottom: 374 });
-  const special = fakeElement({ left: 732, top: 170, right: 828, bottom: 266 });
-  special.querySelectorAll = () => [];
-  return { pad, arrows, fire, special };
+const CENTRE = { x: 88, y: 352 };
+
+function padDom(note) {
+  const base = fakeElement();
+  const nub = fakeElement();
+  const pad = fakeElement({ left: 16, top: 280, right: 160, bottom: 424 });
+  pad.querySelector = (selector) => ({ ".pad-base": base, ".pad-nub": nub })[selector];
+  const zone = fakeElement({ left: 0, top: 100, right: 202, bottom: 440 });
+  zone.querySelector = () => pad;
+  const fire = fakeElement();
+  const strike = fakeElement();
+  strike.dataset.action = "missile-strike";
+  const support = fakeElement();
+  support.dataset.action = "air-support";
+  const special = fakeElement();
+  special.querySelectorAll = () => [strike, support];
+  const input = createInput(note);
+  bindPad(input, zone, fire, special);
+  return { input, zone, pad, base, nub, fire, strike, support };
 }
 
 const touch = (pointerId, x, y) => ({ pointerId, clientX: x, clientY: y, pointerType: "touch" });
 
-test("a thumb drag across the pad switches direction and keeps it through gutters", () => {
-  const { pad, arrows, fire, special } = padDom();
-  const input = createInput();
-  bindPad(input, pad, fire, special);
+function at(pointerId, degrees, distance = 40, from = CENTRE) {
+  const radians = (degrees * Math.PI) / 180;
+  return touch(pointerId, from.x + Math.cos(radians) * distance, from.y + Math.sin(radians) * distance);
+}
 
-  arrows.up.dispatch("pointerdown", touch(1, 106, 222));
-  assert.equal(input.action().direction, "up");
-  assert.equal(arrows.up.classList.contains("pressed"), true);
+const nearest = (degrees) => ["right", "down", "left", "up"][Math.round((((degrees % 360) + 360) % 360) / 90) % 4];
 
-  arrows.up.dispatch("pointermove", touch(1, 106, 253));
+test("the heading is the nearest cardinal at every angle", () => {
+  for (let degrees = 0; degrees < 360; degrees += 1) {
+    if (degrees % 90 === 45) continue;
+    const radians = (degrees * Math.PI) / 180;
+    assert.equal(stickHeading(Math.cos(radians) * 40, Math.sin(radians) * 40), nearest(degrees), `${degrees} deg`);
+  }
+});
+
+test("the dead zone is a share of the stick radius and releases the heading", () => {
+  assert.ok(STICK.deadzone >= 0.14 && STICK.deadzone <= 0.18);
+  const edge = STICK.radius * STICK.deadzone;
+  assert.equal(stickHeading(0, 0, "up"), null);
+  assert.equal(stickHeading(edge - 0.5, 0, "right"), null);
+  assert.equal(stickHeading(edge + 0.5, 0), "right");
+
+  const { input, zone } = padDom();
+  zone.dispatch("pointerdown", at(1, 0, 0));
+  assert.equal(input.direction(), null);
+  zone.dispatch("pointermove", at(1, -90, 30));
   assert.equal(input.direction(), "up");
-  assert.equal(arrows.up.classList.contains("pressed"), true);
-
-  arrows.up.dispatch("pointermove", touch(1, 168, 284));
-  assert.equal(input.direction(), "right");
-  assert.equal(arrows.up.classList.contains("pressed"), false);
-  assert.equal(arrows.right.classList.contains("pressed"), true);
-
-  arrows.up.dispatch("pointermove", touch(1, 106, 315));
-  assert.equal(input.direction(), "right");
-
-  arrows.up.dispatch("pointermove", touch(1, 106, 346));
+  zone.dispatch("pointermove", at(1, -90, edge - 1));
+  assert.equal(input.direction(), null);
+  zone.dispatch("pointermove", at(1, 90, 30));
   assert.equal(input.direction(), "down");
+});
 
-  arrows.up.dispatch("pointermove", touch(1, 44, 284));
+for (const [label, step] of [["clockwise", 1], ["anticlockwise", -1]]) {
+  test(`a ${label} roll steps through all four headings without a gap or a reversal`, () => {
+    const seen = [];
+    const { input, zone } = padDom((type, detail) => {
+      if (type === "direction") seen.push(detail.direction);
+    });
+    zone.dispatch("pointerdown", at(1, 0));
+    for (let turned = 1; turned <= 360; turned += 1) {
+      zone.dispatch("pointermove", at(1, turned * step));
+      assert.notEqual(input.direction(), null, `${turned} deg`);
+    }
+    const order = step > 0 ? ["right", "down", "left", "up", "right"] : ["right", "up", "left", "down", "right"];
+    assert.deepEqual(seen.filter((direction, index) => direction !== seen[index - 1]), order);
+    assert.equal(input.state().held.length, 1);
+  });
+}
+
+test("jitter on a diagonal keeps the held heading until it clearly leaves", () => {
+  const changes = [];
+  const { input, zone } = padDom((type, detail) => {
+    if (type === "direction") changes.push(detail.direction);
+  });
+  zone.dispatch("pointerdown", at(1, 0));
+  for (const degrees of [44, 46, 43, 48, 45, 45 + STICK.hysteresis - 1]) {
+    zone.dispatch("pointermove", at(1, degrees));
+    assert.equal(input.direction(), "right", `${degrees} deg`);
+  }
+  zone.dispatch("pointermove", at(1, 45 + STICK.hysteresis + 1));
+  assert.equal(input.direction(), "down");
+  for (const degrees of [46, 44, 45 - STICK.hysteresis + 1]) {
+    zone.dispatch("pointermove", at(1, degrees));
+    assert.equal(input.direction(), "down", `${degrees} deg`);
+  }
+  zone.dispatch("pointermove", at(1, 45 - STICK.hysteresis - 1));
+  assert.equal(input.direction(), "right");
+  assert.deepEqual(changes.filter((direction, index) => direction !== changes[index - 1]), ["right", "down", "right"]);
+});
+
+test("the knob follows the thumb to the stick radius and returns on release", () => {
+  const { input, zone, pad, base, nub } = padDom();
+  zone.dispatch("pointerdown", at(4, -90, 20));
+  assert.equal(base.style.transform, "translate(0px, 0px)");
+  assert.equal(nub.style.transform, "translate(0px, -20px)");
+  assert.equal(pad.dataset.active, "true");
+  assert.equal(pad.dataset.heading, "up");
+  zone.dispatch("pointermove", at(4, 30, 20));
+  assert.equal(nub.style.transform, "translate(17px, 10px)");
+  zone.dispatch("pointermove", at(4, 0, 500));
+  assert.equal(nub.style.transform, `translate(${STICK.radius}px, 0px)`);
+  assert.equal(input.direction(), "right");
+  assert.equal(pad.dataset.heading, "right");
+  zone.dispatch("pointerup", at(4, 0, 500));
+  assert.equal(nub.style.transform, "translate(0px, 0px)");
+  assert.equal(pad.dataset.active, "false");
+  assert.equal(pad.dataset.heading, "");
+  assert.equal(input.direction(), null);
+});
+
+test("a touch away from the ring anchors the stick where the thumb landed", () => {
+  const { input, zone, base, nub } = padDom();
+  const landed = { x: 150, y: 180 };
+  zone.dispatch("pointerdown", touch(1, landed.x, landed.y));
+  assert.equal(input.direction(), null);
+  assert.equal(base.style.transform, `translate(${landed.x - CENTRE.x}px, ${landed.y - CENTRE.y}px)`);
+  assert.equal(nub.style.transform, "translate(0px, 0px)");
+  zone.dispatch("pointermove", at(1, 180, 30, landed));
   assert.equal(input.direction(), "left");
-  assert.equal(arrows.down.classList.contains("pressed"), false);
-  assert.equal(arrows.left.classList.contains("pressed"), true);
-
-  arrows.up.dispatch("pointerup", touch(1, 44, 284));
-  assert.equal(input.direction(), null);
-  for (const el of Object.values(arrows)) assert.equal(el.classList.contains("pressed"), false);
+  zone.dispatch("pointerup", at(1, 180, 30, landed));
+  assert.equal(base.style.transform, "translate(0px, 0px)");
 });
 
-test("dragging outside the pad releases until the stroke ends", () => {
-  const { pad, arrows, fire, special } = padDom();
-  const input = createInput();
-  bindPad(input, pad, fire, special);
-
-  arrows.up.dispatch("pointerdown", touch(2, 106, 222));
-  arrows.up.dispatch("pointermove", touch(2, 400, 120));
-  assert.equal(input.direction(), null);
-  for (const el of Object.values(arrows)) assert.equal(el.classList.contains("pressed"), false);
-
-  arrows.up.dispatch("pointermove", touch(2, 106, 346));
-  assert.equal(input.direction(), "down");
-  assert.equal(arrows.down.classList.contains("pressed"), true);
-
-  arrows.up.dispatch("pointercancel", touch(2, 106, 346));
-  assert.equal(input.direction(), null);
-  assert.equal(arrows.down.classList.contains("pressed"), false);
+test("cancel and capture loss release the heading and centre the knob", () => {
+  for (const ending of ["pointercancel", "lostpointercapture"]) {
+    const { input, zone, nub } = padDom();
+    zone.dispatch("pointerdown", at(3, 0));
+    assert.equal(input.direction(), "right");
+    zone.dispatch(ending, at(3, 0));
+    assert.equal(input.direction(), null);
+    assert.equal(nub.style.transform, "translate(0px, 0px)");
+    zone.dispatch("pointermove", at(3, 90));
+    assert.equal(input.direction(), null);
+  }
 });
 
-test("capture loss releases the held direction, not only the highlight", () => {
-  const { pad, arrows, fire, special } = padDom();
-  const input = createInput();
-  bindPad(input, pad, fire, special);
-
-  arrows.up.dispatch("pointerdown", touch(3, 106, 222));
-  arrows.up.dispatch("pointermove", touch(3, 168, 284));
-  assert.equal(input.direction(), "right");
-
-  arrows.up.dispatch("lostpointercapture", touch(3, 168, 284));
+test("a second finger on the stick zone neither steers nor releases the first", () => {
+  const { input, zone } = padDom();
+  zone.dispatch("pointerdown", at(1, -90));
+  zone.dispatch("pointerdown", at(2, 180));
+  zone.dispatch("pointermove", at(2, 90));
+  assert.equal(input.direction(), "up");
+  zone.dispatch("pointerup", at(2, 90));
+  assert.equal(input.direction(), "up");
+  zone.dispatch("pointerup", at(1, -90));
   assert.equal(input.direction(), null);
-  for (const el of Object.values(arrows)) assert.equal(el.classList.contains("pressed"), false);
 });
 
-test("a second finger fires and steers independently of the first", () => {
-  const { pad, arrows, fire, special } = padDom();
-  const input = createInput();
-  bindPad(input, pad, fire, special);
-
-  arrows.up.dispatch("pointerdown", touch(1, 106, 222));
+test("fire, air support and missile strike work while the stick is held", () => {
+  const { input, zone, fire, strike, support } = padDom();
+  zone.dispatch("pointerdown", at(1, -90));
   fire.dispatch("pointerdown", touch(2, 780, 326));
-  assert.deepEqual(input.action(), { direction: "up", fire: true, missileStrike: false, airSupport: false });
-  assert.equal(input.direction(), "up");
+  strike.dispatch("pointerdown", touch(3, 700, 326));
+  support.dispatch("pointerdown", touch(4, 780, 240));
+  assert.deepEqual(input.action(), { direction: "up", fire: true, missileStrike: true, airSupport: true });
+  zone.dispatch("pointermove", at(1, 0));
+  assert.equal(input.direction(), "right");
   fire.dispatch("pointerup", touch(2, 780, 326));
-
-  arrows.left.dispatch("pointerdown", touch(2, 44, 284));
-  assert.equal(input.direction(), "left");
-  arrows.up.dispatch("pointerup", touch(1, 106, 222));
-  assert.equal(input.direction(), "left");
-  arrows.left.dispatch("pointerup", touch(2, 44, 284));
+  fire.dispatch("lostpointercapture", touch(2, 780, 326));
+  assert.equal(input.direction(), "right");
+  zone.dispatch("pointerup", at(1, 0));
   assert.equal(input.direction(), null);
 });
 

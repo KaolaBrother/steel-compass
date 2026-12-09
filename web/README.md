@@ -243,12 +243,16 @@ The page runs the campaign driver `slice/campaign.mjs`, which owns the screen
 state machine and the live `slice/game-slice.mjs` run (`createSlice({stage,
 wave})`) — spawning, score, lives, respawn, loss and level completion follow
 the recorded campaign transitions of `docs/reference/campaign.md`. Arrow keys
-or WASD drive the player, Space or Enter fires, and the on-screen pad and
+or WASD drive the player, Space or Enter fires, and the on-screen joystick and
 fire and ability buttons give the same actions on touch. `touch-controls.mjs`
-draws them: they stay hidden while the primary pointer is fine until the first
-touch or pen contact, the pad nub follows the thumb, the fire button's radial
-sweep reads `slice.fireCooldown / slice.fireRate`, and each ability button shows
-its charges as two pips and pulses once when one is gained. A standard gamepad maps its
+runs the buttons: they stay hidden while the primary pointer is fine until the
+first touch or pen contact, the fire button's radial sweep reads
+`slice.fireCooldown / slice.fireRate`, and each ability button shows its charges
+as two pips and pulses once when one is gained. `input.mjs` runs the joystick: a
+thumb on the ring drives from the ring centre, a thumb elsewhere in the
+bottom-left zone moves the ring under itself, the knob follows to a 52 px radius,
+and the tank takes the nearest of the four directions outside a 16 % deadzone,
+changing only once the thumb is 8° past a diagonal. A standard gamepad maps its
 d-pad and left stick (0.5 deadzone) to the four directions and button 0
 (A/Cross) to fire in play and to confirm the focused menu control on the
 screens, with d-pad/stick moving the focus — the `ui_*` bindings of the

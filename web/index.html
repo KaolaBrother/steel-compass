@@ -30,12 +30,17 @@
 <div id="teaching" aria-hidden="true"></div>
 <div id="screens"></div>
 <pre id="hud">booting the vrpai web engine…</pre>
-<div id="pad" aria-label="drive pad">
-  <span class="pad-nub" aria-hidden="true"></span>
-  <button data-dir="up" aria-label="drive up"></button>
-  <button data-dir="left" aria-label="drive left"></button>
-  <button data-dir="right" aria-label="drive right"></button>
-  <button data-dir="down" aria-label="drive down"></button>
+<div id="pad-zone">
+  <div id="pad" role="group" aria-label="drive joystick" data-active="false" data-heading="">
+    <span class="pad-base" aria-hidden="true">
+      <span class="pad-arc"></span>
+      <i class="pad-chevron" data-chevron="up"></i>
+      <i class="pad-chevron" data-chevron="left"></i>
+      <i class="pad-chevron" data-chevron="right"></i>
+      <i class="pad-chevron" data-chevron="down"></i>
+      <span class="pad-nub"></span>
+    </span>
+  </div>
 </div>
 <button id="fire" aria-label="fire">
   <span class="control-icon" data-icon="shell" aria-hidden="true"></span>
