@@ -93,6 +93,10 @@ export const NAV_COST = Object.freeze({
   nearDistance: 2,
 });
 
+export const NAV = Object.freeze({
+  fieldInterval: 6,
+});
+
 export const ARENA_RULES = Object.freeze({
   objectiveRadius: 3,
   approachEnd: 6,
