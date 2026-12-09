@@ -147,7 +147,7 @@ function tickReload(fc) {
 }
 
 function shoot(fc, tank) {
-  fc.reload = gunOf(tank).reload;
+  fc.reload = gunOf(tank).reload * (tank.mods?.reload ?? 1);
   return true;
 }
 

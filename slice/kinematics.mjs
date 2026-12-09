@@ -22,6 +22,7 @@ function derive(hull) {
       turn: stepRotation(hull.turnRate * DEG * SIM.dt),
       turnSlow: stepRotation(hull.turnRate * (1 + DRIVE.slowTurnBoost) * DEG * SIM.dt),
       turret: stepRotation(hull.turretRate * DEG * SIM.dt),
+      factored: new Map(),
     };
     derivedHulls.set(hull, d);
   }
@@ -152,10 +153,22 @@ function slopeFactor(world, tank, sign) {
   return a > 0 ? 1 + SLOPE.up * a : 1 - SLOPE.down * a;
 }
 
+function turretStep(d, hull, f) {
+  let r = d.factored.get(f);
+  if (!r) {
+    r = stepRotation(hull.turretRate * f * DEG * SIM.dt);
+    d.factored.set(f, r);
+  }
+  return r;
+}
+
 export function slewTurret(tank, ax, ay) {
   const l = Math.sqrt(ax * ax + ay * ay);
   if (l === 0) return true;
-  const rot = derive(hullOf(tank)).turret;
+  const hull = hullOf(tank);
+  const d = derive(hull);
+  const f = tank.mods?.turret ?? 1;
+  const rot = f === 1 ? d.turret : turretStep(d, hull, f);
   const done = turnToward(heading, tank.tx, tank.ty, ax / l, ay / l, rot.cos, rot.sin);
   tank.tx = heading.x;
   tank.ty = heading.y;
@@ -166,6 +179,8 @@ export function driveTank(world, tank, action) {
   const hull = hullOf(tank);
   const d = derive(hull);
   const dt = SIM.dt;
+  const mods = tank.mods;
+  const top = hull.topSpeed * (mods?.speed ?? 1);
   const mx = action?.move?.x ?? 0;
   const my = action?.move?.y ?? 0;
   const ml = Math.sqrt(mx * mx + my * my);
@@ -177,28 +192,28 @@ export function driveTank(world, tank, action) {
     const behind = tank.fx * dx + tank.fy * dy < BACK_STEP_COS;
     if (behind && tank.reverseTimer < hull.backStepGrace - dt / 2) {
       tank.reverseTimer += dt;
-      target = -hull.topSpeed * hull.reverseShare * stick;
+      target = -top * (mods?.reverse ?? hull.reverseShare) * stick;
     } else {
       if (!behind) tank.reverseTimer = 0;
       const speed = Math.sqrt(tank.vx * tank.vx + tank.vy * tank.vy);
-      const rot = speed < DRIVE.slowTurnBelow * hull.topSpeed ? d.turnSlow : d.turn;
+      const rot = speed < DRIVE.slowTurnBelow * top ? d.turnSlow : d.turn;
       turnToward(heading, tank.fx, tank.fy, dx, dy, rot.cos, rot.sin);
       tank.fx = heading.x;
       tank.fy = heading.y;
       const c = tank.fx * dx + tank.fy * dy;
-      if (c > 0) target = hull.topSpeed * stick * c * Math.sqrt(c);
+      if (c > 0) target = top * stick * c * Math.sqrt(c);
     }
   } else {
     tank.reverseTimer = 0;
   }
-  if (target !== 0) target *= slopeFactor(world, tank, target > 0 ? 1 : -1);
+  if (target !== 0 && mods?.slope !== true) target *= slopeFactor(world, tank, target > 0 ? 1 : -1);
 
   let u = tank.drive;
   if (u < target) u = Math.min(target, u + (u >= 0 ? hull.accel : hull.brake) * dt);
   else if (u > target) u = Math.max(target, u - (u <= 0 ? hull.accel : hull.brake) * dt);
   tank.drive = u;
 
-  const grip = GRIP[surfaceAt(world, tank.x, tank.y)];
+  const grip = mods?.grip === true ? 1 : GRIP[surfaceAt(world, tank.x, tank.y)];
   const lateral = (tank.vx * -tank.fy + tank.vy * tank.fx) * (1 - grip);
   tank.vx = u * tank.fx - lateral * tank.fy;
   tank.vy = u * tank.fy + lateral * tank.fx;

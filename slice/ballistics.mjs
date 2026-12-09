@@ -8,6 +8,7 @@ const RICOCHET_COS = Math.cos(SHELL.ricochetAngle * DEG);
 const FRONT_COS = Object.freeze(
   Object.fromEntries(Object.entries(UNITS).map(([unit, u]) => [unit, Math.cos((u.frontArc ?? ARMOUR.frontArc) * DEG)])),
 );
+const ARMOUR_ORDER = Object.freeze(Object.keys(ARMOUR.classes));
 const DEFAULT_FRONT_COS = Math.cos(ARMOUR.frontArc * DEG);
 const HALF_LENGTH = TANK.hitbox.length / 2;
 const HALF_WIDTH = TANK.hitbox.width / 2;
@@ -105,9 +106,14 @@ export function fireShell(state, tank, events, opts = {}) {
     radius: SHELL.radius,
     originTier: opts.originTier ?? tank.tier,
     tier: tierOfHeight(h),
-    bounces: SHELL.bounces,
+    bounces: SHELL.bounces + (tank.mods?.bounces ?? 0),
     pierced: -1,
     range: SHELL.range,
+    bounced: false,
+    bounceDamage: tank.mods?.bounceDamage ?? 1,
+    frontShift: tank.mods?.frontShift ?? 0,
+    splash: tank.mods?.splash ?? 0,
+    he: tank.mods?.he === true,
     pierceFront: opts.pierceFront === true,
   };
   state.nextShellId += 1;
@@ -399,11 +405,16 @@ export function applyDamage(tank, damage, events, info) {
     events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage: 0, sp: tank.sp, blocked: true });
     return false;
   }
+  if (tank.absorb === true) {
+    tank.absorb = false;
+    events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage: 0, sp: tank.sp, blocked: true, absorbed: true });
+    return false;
+  }
   const sp = tank.sp - damage;
   tank.sp = sp > 0 ? sp : 0;
   events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage, sp: tank.sp, blocked: false });
   if (tank.sp > 0) return false;
-  events.push({ type: "tank-destroyed", at: info.at, x: tank.x, y: tank.y, target: tank.id, faction: tank.faction, source: info.source, owner: info.owner });
+  events.push({ type: "tank-destroyed", at: info.at, x: tank.x, y: tank.y, target: tank.id, faction: tank.faction, source: info.source, owner: info.owner, by: info.by });
   return true;
 }
 
@@ -416,12 +427,23 @@ function ricochet(shell, nx, ny) {
   shell.dy = ry / l;
   shell.speed *= SHELL.keep;
   shell.bounces -= 1;
+  if (!shell.bounced) {
+    shell.bounced = true;
+    if (shell.bounceDamage > 1) shell.damage *= shell.bounceDamage;
+  }
+}
+
+function armourKey(tank, zone, shell) {
+  if (zone !== "front" || !(shell.frontShift > 0)) return tank.armor;
+  const i = ARMOUR_ORDER.indexOf(tank.armor);
+  return ARMOUR_ORDER[Math.max(0, i - shell.frontShift)] ?? tank.armor;
 }
 
 function hitTank(shell, tank, nx, ny, events, at) {
   const zone = armourZone(tank, shell.dx, shell.dy);
-  const damageZone = shell.pierceFront === true && zone === "front" ? "side" : zone;
-  const multiplier = ARMOUR.classes[tank.armor][damageZone];
+  const effZone = zone === "side" && tank.mods?.sideAsFront ? "front" : zone;
+  const damageZone = shell.pierceFront === true && effZone === "front" ? "side" : effZone;
+  const multiplier = ARMOUR.classes[armourKey(tank, damageZone, shell)][damageZone];
   const damage = shell.damage * multiplier;
   const bounce = multiplier === 0 && shell.bounces > 0;
   events.push({
@@ -445,7 +467,7 @@ function hitTank(shell, tank, nx, ny, events, at) {
     return true;
   }
   if (damage > 0) {
-    applyDamage(tank, damage, events, { at, x: shell.x, y: shell.y, cause: "shell", zone, shell: shell.id, source: shell.faction, owner: shell.owner });
+    applyDamage(tank, damage, events, { at, x: shell.x, y: shell.y, cause: "shell", zone, shell: shell.id, bounced: shell.bounced, originTier: shell.originTier, source: shell.faction, owner: shell.owner });
   }
   return false;
 }
@@ -472,6 +494,7 @@ function hitSolid(ctx, shell, i, nx, ny, events, at) {
     chunk: solid.chunkOf,
     prop: ctx.prop[i] < 0 ? null : ctx.prop[i],
     pierced: pierce,
+    he: shell.he === true,
     damage: shell.damage,
     heading: { x: shell.dx, y: shell.dy },
     source: shell.faction,
@@ -502,7 +525,18 @@ function advance(ctx, shell, tanks, events, at, active) {
     const live = kind === HIT_TANK
       ? hitTank(shell, best.tank, best.nx, best.ny, events, at)
       : hitSolid(ctx, shell, best.solid, best.nx, best.ny, events, at);
-    if (!live) return false;
+    if (!live) {
+      if (shell.splash > 0) {
+        splash(ctx, tanks, shell.x, shell.y, shell.splash, shell.damage, events, {
+          at,
+          source: shell.faction,
+          owner: shell.owner,
+          exclude: best.tank?.id ?? null,
+          active,
+        });
+      }
+      return false;
+    }
     remaining *= shell.speed / keep;
   }
   return true;
@@ -621,7 +655,7 @@ export function splashShare(ctx, x, y, tx, ty, distance, blast, active = null) {
 }
 
 export function splash(ctx, tanks, x, y, blast, damage, events, opts = {}) {
-  const { at = null, source = null, owner = null, spare = null, exclude = null, active = null } = opts;
+  const { at = null, source = null, owner = null, spare = null, exclude = null, by = null, active = null } = opts;
   let hits = 0;
   for (let i = 0; i < tanks.length; i += 1) {
     const tank = tanks[i];
@@ -630,7 +664,7 @@ export function splash(ctx, tanks, x, y, blast, damage, events, opts = {}) {
     if (share === 0) continue;
     const dealt = damage * share * ARMOUR.classes[tank.armor].side;
     hits += 1;
-    if (dealt > 0) applyDamage(tank, dealt, events, { at, x, y, cause: "splash", zone: null, shell: null, source, owner });
+    if (dealt > 0) applyDamage(tank, dealt, events, { at, x, y, cause: "splash", zone: null, shell: null, source, owner, by });
   }
   return hits;
 }

@@ -1,0 +1,318 @@
+import { fireShell, splash } from "./ballistics.mjs";
+import { classifyKill, createMomentum, momentumHit, momentumKill, stepMomentum } from "./stakes.mjs";
+import { MOMENTUM, SIM, UPGRADES } from "./tuning.mjs";
+
+const EPS = 1e-9;
+
+export const CARDS = Object.freeze([
+  Object.freeze({ id: "ap-core", family: "firepower", name: "穿甲弹芯", en: "AP core", text: "every front multiplier improves one class: a Heavy's front takes ×0.5 instead of bouncing" }),
+  Object.freeze({ id: "he-shells", family: "firepower", name: "高爆弹", en: "HE shells", text: "2 m splash; a masonry chunk breaks in one hit" }),
+  Object.freeze({ id: "double-tap", family: "firepower", name: "双发装填", en: "Double tap", text: "two-round burst; reload +25 %" }),
+  Object.freeze({ id: "bank-shot", family: "firepower", name: "跳弹大师", en: "Bank shot", text: "one more bounce; a bounced shell deals ×1.5" }),
+  Object.freeze({ id: "tuned-engine", family: "mobility", name: "强化引擎", en: "Tuned engine", text: "+15 % speed; the back-step runs at full speed" }),
+  Object.freeze({ id: "wide-tracks", family: "mobility", name: "稳定履带", en: "Wide tracks", text: "ignores grip and slope penalties" }),
+  Object.freeze({ id: "fast-traverse", family: "mobility", name: "快速炮塔", en: "Fast traverse", text: "+50 % turret speed; reload −15 %" }),
+  Object.freeze({ id: "side-skirts", family: "protection", name: "侧裙装甲", en: "Side skirts", text: "side hits count as frontal" }),
+  Object.freeze({ id: "repair-drone", family: "protection", name: "维修无人机", en: "Repair drone", text: "1 SP back every 6 s after 4 s without a hit" }),
+  Object.freeze({ id: "reactive-plate", family: "protection", name: "应急护盾", en: "Reactive plate", text: "absorbs the first hit after 10 s unhit" }),
+  Object.freeze({ id: "mines", family: "battlefield", name: "地雷", en: "Mines", text: "the ability button also drops a mine; three charges" }),
+  Object.freeze({ id: "demolition", family: "battlefield", name: "爆破专家", en: "Demolition", text: "barrels and dumps the player sets off reach 40 % further and do not hurt the player" }),
+]);
+
+const CARD_INDEX = new Map(CARDS.map((card, i) => [card.id, i]));
+
+function random(state) {
+  let t = (state.rng + 0x6d2b79f5) >>> 0;
+  state.rng = t;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+export function createUpgrades({ compiled, ballistics = null, isActive = null }) {
+  return { compiled, ballistics, isActive };
+}
+
+export function createUpgradeState(ctx, { seed = 1, drops = 1 } = {}) {
+  const state = {
+    step: 0,
+    rng: seed >>> 0,
+    deck: CARDS.map((_, i) => i),
+    dropsLeft: drops,
+    nextDrop: 1,
+    nextMine: 1,
+    drop: null,
+    picked: [],
+    mines: [],
+    mineCharges: 0,
+    drone: { on: false, lastHit: 0, next: UPGRADES.repairDrone.wait + UPGRADES.repairDrone.rate },
+    plate: { on: false, lastHit: 0 },
+    burstLeft: 0,
+    burstPending: 0,
+    burstNext: 0,
+    abilityWas: false,
+    momentum: createMomentum(),
+  };
+  for (let i = state.deck.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random(state) * (i + 1));
+    const t = state.deck[i];
+    state.deck[i] = state.deck[j];
+    state.deck[j] = t;
+  }
+  return state;
+}
+
+export function landSupply(ctx, state, events, at = null) {
+  if (state.dropsLeft <= 0 || state.drop !== null) return false;
+  const points = ctx.compiled.markers?.supply ?? [];
+  if (points.length === 0) return false;
+  const i = Math.floor(random(state) * points.length) % points.length;
+  const [x, y] = points[i];
+  state.drop = { id: state.nextDrop, x, y, phase: "ground", cards: null };
+  state.nextDrop += 1;
+  state.dropsLeft -= 1;
+  events.push({ type: "supply-landed", at: at ?? state.step * SIM.dt, drop: state.drop.id, x, y });
+  return true;
+}
+
+function modsOf(tank) {
+  if (!tank.mods) {
+    tank.mods = {
+      speed: 1,
+      reverse: null,
+      grip: false,
+      slope: false,
+      turret: 1,
+      reload: 1,
+      reloadCard: 1,
+      burst: 1,
+      frontShift: 0,
+      splash: 0,
+      he: false,
+      bounces: 0,
+      bounceDamage: 1,
+      sideAsFront: false,
+      demolition: 0,
+    };
+  }
+  return tank.mods;
+}
+
+function applyCard(player, cardId, state) {
+  const m = modsOf(player);
+  switch (cardId) {
+    case "ap-core":
+      m.frontShift += UPGRADES.apCore.frontShift;
+      break;
+    case "he-shells":
+      m.splash = Math.max(m.splash, UPGRADES.heShells.splash);
+      m.he = true;
+      break;
+    case "double-tap":
+      m.burst = Math.max(m.burst, UPGRADES.doubleTap.burst);
+      m.reloadCard *= UPGRADES.doubleTap.reload;
+      break;
+    case "bank-shot":
+      m.bounces += UPGRADES.bankShot.bounces;
+      m.bounceDamage = Math.max(m.bounceDamage, UPGRADES.bankShot.damage);
+      break;
+    case "tuned-engine":
+      m.speed *= UPGRADES.tunedEngine.speed;
+      m.reverse = UPGRADES.tunedEngine.reverse;
+      break;
+    case "wide-tracks":
+      m.grip = true;
+      m.slope = true;
+      break;
+    case "fast-traverse":
+      m.turret *= UPGRADES.fastTraverse.turret;
+      m.reloadCard *= UPGRADES.fastTraverse.reload;
+      break;
+    case "side-skirts":
+      m.sideAsFront = true;
+      break;
+    case "repair-drone": {
+      const at = state.step * SIM.dt;
+      state.drone.on = true;
+      state.drone.next = Math.max(at + UPGRADES.repairDrone.rate, state.drone.lastHit + UPGRADES.repairDrone.wait + UPGRADES.repairDrone.rate);
+      break;
+    }
+    case "reactive-plate":
+      state.plate.on = true;
+      break;
+    case "mines":
+      state.mineCharges += UPGRADES.mines.charges;
+      break;
+    case "demolition":
+      m.demolition += 1;
+      break;
+    default:
+      throw new Error(`unknown card ${cardId}`);
+  }
+}
+
+function dropMine(state, player, events, at) {
+  const mine = { id: state.nextMine, x: player.x, y: player.y, t: 0 };
+  state.nextMine += 1;
+  state.mines.push(mine);
+  state.mineCharges -= 1;
+  events.push({ type: "mine-dropped", at, mine: mine.id, x: mine.x, y: mine.y, owner: player.id });
+}
+
+function stepMines(ctx, state, tanks, player, events, at) {
+  const table = UPGRADES.mines;
+  let kept = 0;
+  for (const mine of state.mines) {
+    mine.t += SIM.dt;
+    if (mine.t < table.arm - EPS) {
+      state.mines[kept] = mine;
+      kept += 1;
+      continue;
+    }
+    let hot = null;
+    for (const tank of tanks) {
+      if (!(tank.sp > 0) || tank.id === player?.id || tank.faction === player?.faction) continue;
+      const d2 = (tank.x - mine.x) * (tank.x - mine.x) + (tank.y - mine.y) * (tank.y - mine.y);
+      if (d2 <= table.trigger * table.trigger) {
+        hot = tank;
+        break;
+      }
+    }
+    if (hot === null) {
+      state.mines[kept] = mine;
+      kept += 1;
+      continue;
+    }
+    events.push({ type: "mine-detonated", at, mine: mine.id, x: mine.x, y: mine.y, owner: player?.id ?? null });
+    if (ctx.ballistics) {
+      splash(ctx.ballistics, tanks, mine.x, mine.y, table.blast, table.damage, events, {
+        at,
+        source: "mine",
+        owner: player?.id ?? null,
+        exclude: player?.id ?? null,
+        active: ctx.isActive,
+      });
+    }
+  }
+  state.mines.length = kept;
+}
+
+function scanEvents(ctx, state, tanks, player, events, at) {
+  const hits = new Map();
+  for (let k = 0; k < events.length; k += 1) {
+    const e = events[k];
+    if (e.type === "tank-hit") {
+      if (player && e.target === player.id) {
+        state.drone.lastHit = at;
+        state.drone.next = at + UPGRADES.repairDrone.wait + UPGRADES.repairDrone.rate;
+        state.plate.lastHit = at;
+        if (e.damage > 0 || e.absorbed === true) momentumHit(state.momentum, at, events);
+      } else {
+        hits.set(e.target, e);
+      }
+      continue;
+    }
+    if (e.type === "tank-destroyed") {
+      if (!player || (e.owner !== player.id && e.by !== player.id)) continue;
+      const target = tanks.find((t) => t.id === e.target);
+      const kind = classifyKill(hits.get(e.target), target?.tier ?? null);
+      momentumKill(state.momentum, at, kind, events, { target: e.target, x: e.x, y: e.y });
+      continue;
+    }
+    if (e.type === "shot-fired" && player && e.owner === player.id) {
+      if (state.burstPending > 0) {
+        state.burstPending -= 1;
+        continue;
+      }
+      const burst = player.mods?.burst ?? 1;
+      if (burst > 1) {
+        state.burstLeft = burst - 1;
+        state.burstPending = burst - 1;
+        state.burstNext = at + UPGRADES.doubleTap.gap;
+      }
+    }
+  }
+}
+
+function openOffer(state, events, at) {
+  const drop = state.drop;
+  const n = Math.min(UPGRADES.offer, state.deck.length);
+  const cards = state.deck.splice(0, n);
+  drop.cards = cards;
+  drop.phase = "offer";
+  events.push({ type: "upgrade-offered", at, drop: drop.id, cards: cards.map((i) => CARDS[i].id) });
+}
+
+function closeOffer(state, player, pick, events, at) {
+  const drop = state.drop;
+  const card = CARDS[drop.cards[pick]];
+  state.picked.push(card.id);
+  applyCard(player, card.id, state);
+  for (let k = 0; k < drop.cards.length; k += 1) if (k !== pick) state.deck.push(drop.cards[k]);
+  events.push({ type: "upgrade-picked", at, drop: drop.id, pick, card: card.id });
+  state.drop = null;
+}
+
+export function stepUpgrades(ctx, state, tanks, shells, events, { action = null, player = null } = {}) {
+  const at = state.step * SIM.dt;
+  player = player ?? tanks.find((t) => t.faction === "player") ?? null;
+  const drop = state.drop;
+
+  if (drop && drop.phase === "offer") {
+    if (player && action && (action.pick === 0 || action.pick === 1 || action.pick === 2)) {
+      closeOffer(state, player, action.pick, events, at);
+    }
+    if (player) {
+      const mods = modsOf(player);
+      mods.reload = mods.reloadCard * (state.momentum.overdrive.active ? MOMENTUM.overdrive.reload : 1);
+    }
+    return state;
+  }
+
+  scanEvents(ctx, state, tanks, player, events, at);
+
+  if (drop && drop.phase === "ground" && player && player.sp > 0) {
+    const dx = player.x - drop.x;
+    const dy = player.y - drop.y;
+    if (dx * dx + dy * dy <= UPGRADES.supplyTake * UPGRADES.supplyTake) openOffer(state, events, at);
+  }
+
+  if (!player || player.sp <= 0) {
+    state.burstLeft = 0;
+    state.burstPending = 0;
+  } else if (state.burstLeft > 0 && at >= state.burstNext - EPS) {
+    fireShell(shells, player, events, { at });
+    state.burstLeft -= 1;
+    state.burstNext += UPGRADES.doubleTap.gap;
+  }
+
+  if (player && player.sp > 0 && action?.ability === true && !state.abilityWas && state.mineCharges > 0) {
+    dropMine(state, player, events, at);
+  }
+  state.abilityWas = action?.ability === true;
+  stepMines(ctx, state, tanks, player, events, at);
+
+  const drone = state.drone;
+  if (drone.on && player && player.sp > 0 && player.sp < player.spMax && at - drone.lastHit >= UPGRADES.repairDrone.wait - EPS && at >= drone.next - EPS) {
+    player.sp = Math.min(player.spMax, player.sp + UPGRADES.repairDrone.sp);
+    drone.next += UPGRADES.repairDrone.rate;
+  }
+
+  if (state.plate.on && player && player.absorb !== true && at - state.plate.lastHit >= UPGRADES.reactivePlate.charge - EPS) {
+    player.absorb = true;
+  }
+
+  stepMomentum(state.momentum, at, events);
+  if (player) {
+    const mods = modsOf(player);
+    mods.reload = mods.reloadCard * (state.momentum.overdrive.active ? MOMENTUM.overdrive.reload : 1);
+  }
+
+  state.step += 1;
+  return state;
+}
+
+export function cardOf(id) {
+  const i = CARD_INDEX.get(id);
+  return i === undefined ? null : CARDS[i];
+}

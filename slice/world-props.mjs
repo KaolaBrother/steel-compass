@@ -3,7 +3,7 @@ import { applyDamage, createBallistics, fireShell, refreshSolid, splash, splashB
 import { circleContact, pointInPolygon, prepareShape, stepRotation, turnToward } from "./geom.mjs";
 import { createWorld, heightAt, tierAt } from "./kinematics.mjs";
 import { createPlanner, lineCost, refreshNav } from "./nav.mjs";
-import { ARENA, BURN, FIRE, GUNS, MASONRY, PROPS, SIM, TANK } from "./tuning.mjs";
+import { ARENA, BURN, FIRE, GUNS, MASONRY, PROPS, SIM, TANK, UPGRADES } from "./tuning.mjs";
 
 const DEG = Math.PI / 180;
 const EPS = 1e-9;
@@ -316,23 +316,33 @@ function setState(p, next) {
   p.t = 0;
 }
 
-function hitChunk(ctx, state, id, events, at) {
-  const c = state.chunks[id];
-  if (c.state === "cleared") return;
-  c.hits += 1;
-  if (c.hits < MASONRY.hits[c.state]) return;
-  c.hits = 0;
-  c.state = CHUNK_NEXT[c.state];
-  const chunk = ctx.compiled.chunks[id];
+function chunkEvent(ctx, state, c, events, at) {
+  const chunk = ctx.compiled.chunks[c.id];
   const x = (chunk.a[0] + chunk.b[0]) / 2;
   const y = (chunk.a[1] + chunk.b[1]) / 2;
-  const info = { at, chunk: id, run: chunk.run, x, y, state: c.state };
+  const info = { at, chunk: c.id, run: chunk.run, x, y, state: c.state };
   if (c.state === "cracked") events.push({ type: "chunk-cracked", ...info, revision: null });
   else if (c.state === "rubble") events.push({ type: "chunk-collapsed", ...info, revision: commit(ctx, state, [chunk.solid]) });
   else events.push({ type: "chunk-cleared", ...info, revision: commit(ctx, state, [chunk.solid]) });
 }
 
-function blastProps(ctx, state, tanks, shells, from, x, y, blast, when, events, at) {
+function hitChunk(ctx, state, id, events, at, he) {
+  const c = state.chunks[id];
+  if (c.state === "cleared") return;
+  if (he === true) {
+    c.hits = 0;
+    c.state = c.state === "rubble" ? "cleared" : "rubble";
+    chunkEvent(ctx, state, c, events, at);
+    return;
+  }
+  c.hits += 1;
+  if (c.hits < MASONRY.hits[c.state]) return;
+  c.hits = 0;
+  c.state = CHUNK_NEXT[c.state];
+  chunkEvent(ctx, state, c, events, at);
+}
+
+function blastProps(ctx, state, tanks, shells, from, x, y, blast, when, events, at, by) {
   for (const q of ctx.arena.props) {
     if (q.id === from) continue;
     const s = state.props[q.id];
@@ -344,28 +354,40 @@ function blastProps(ctx, state, tanks, shells, from, x, y, blast, when, events, 
     if (splashBlocked(ctx.ballistics, x, y, qx, qy, ctx.isActive)) continue;
     if (q.kind === "barrel") {
       const due = when + PROPS.barrel.chain;
-      if (s.state === "idle") setState(s, "fused");
+      if (s.state === "idle") {
+        setState(s, "fused");
+        s.by = by?.id ?? null;
+      }
       if (s.fuse === null || s.fuse > due) s.fuse = due;
-    } else hitDump(ctx, state, tanks, shells, q, s, events, at);
+    } else hitDump(ctx, state, tanks, shells, q, s, events, at, by);
   }
 }
 
-function explode(ctx, state, tanks, shells, q, s, events, at, when) {
+function explode(ctx, state, tanks, shells, q, s, events, at, when, by = null) {
   const table = q.kind === "barrel" ? PROPS.barrel : PROPS.ammoDump;
+  const demo = by?.mods?.demolition > 0;
+  const blast = table.blast * (demo ? 1 + UPGRADES.demolition.reach : 1);
   const [x, y] = q.at;
   setState(s, "spent");
   s.fuse = null;
-  triggered(events, at, s, { x, y, blast: table.blast });
-  const revision = commit(ctx, state, propSolids(ctx, q.id), table.blast + ARENA.navCell);
+  triggered(events, at, s, { x, y, blast });
+  const revision = commit(ctx, state, propSolids(ctx, q.id), blast + ARENA.navCell);
   settled(events, at, s, revision, { x, y });
-  splash(ctx.ballistics, tanks, x, y, table.blast, table.damage, events, { at, source: "prop", owner: `prop:${q.id}`, active: ctx.isActive });
+  splash(ctx.ballistics, tanks, x, y, blast, table.damage, events, {
+    at,
+    source: "prop",
+    owner: `prop:${q.id}`,
+    exclude: demo ? by.id : null,
+    by: by?.id ?? null,
+    active: ctx.isActive,
+  });
   if (q.kind === "barrel") {
     const fire = { id: state.nextFire, x, y, radius: BURN.radius, until: when + BURN.time, tick: when };
     state.nextFire += 1;
     state.fires.push(fire);
     events.push({ type: "fire-started", at, fire: fire.id, prop: q.id, x, y, radius: fire.radius, until: fire.until });
   } else cookOff(ctx, state, shells, q, events, at);
-  blastProps(ctx, state, tanks, shells, q.id, x, y, table.blast, when, events, at);
+  blastProps(ctx, state, tanks, shells, q.id, x, y, blast, when, events, at, by);
 }
 
 function cookOff(ctx, state, shells, q, events, at) {
@@ -386,10 +408,10 @@ function cookOff(ctx, state, shells, q, events, at) {
   }
 }
 
-function hitDump(ctx, state, tanks, shells, q, s, events, at) {
+function hitDump(ctx, state, tanks, shells, q, s, events, at, by = null) {
   if (s.state === "spent") return;
   s.hits += 1;
-  if (s.hits >= PROPS.ammoDump.hits) explode(ctx, state, tanks, shells, q, s, events, at, at);
+  if (s.hits >= PROPS.ammoDump.hits) explode(ctx, state, tanks, shells, q, s, events, at, at, by);
   else {
     setState(s, "damaged");
     triggered(events, at, s, { x: q.at[0], y: q.at[1] });
@@ -415,12 +437,14 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
   if (!part) return;
   const q = ctx.arena.props[part.prop];
   const s = state.props[part.prop];
+  const by = tanks.find((t) => t.id === e.owner) ?? null;
   if (q.kind === "barrel" && part.part === "body") {
-    if (s.state !== "spent") explode(ctx, state, tanks, shells, q, s, events, at, at);
+    if (s.state !== "spent") explode(ctx, state, tanks, shells, q, s, events, at, at, by);
   } else if (q.kind === "ammo-dump" && part.part === "body") {
-    hitDump(ctx, state, tanks, shells, q, s, events, at);
+    hitDump(ctx, state, tanks, shells, q, s, events, at, by);
   } else if (q.kind === "topple" && part.part === "body" && s.state === "standing") {
     s.dir = nearestFall(q, e.heading.x, e.heading.y);
+    s.by = by?.id ?? null;
     setState(s, "creaking");
     triggered(events, at, s, { x: q.at[0], y: q.at[1], dir: s.dir });
   } else if (q.kind === "barrier" && part.part === "switch") {
@@ -489,7 +513,7 @@ function fall(ctx, state, tanks, q, s, events, at) {
   for (const tank of tanks) {
     if (!live(tank)) continue;
     if (overlaps(ctx, fallen.solids, tank) || (fallen.deck && onDeck(fallen.deck, tank))) {
-      kill(tank, "crush", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
+      kill(tank, "crush", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}`, by: s.by ?? null });
     }
   }
   setState(s, "fallen");
@@ -612,7 +636,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
   for (let k = from; k < end; k += 1) {
     const e = events[k];
     if (e.type !== "wall-hit") continue;
-    if (e.chunk !== null && e.chunk !== undefined) hitChunk(ctx, state, e.chunk, events, at);
+    if (e.chunk !== null && e.chunk !== undefined) hitChunk(ctx, state, e.chunk, events, at, e.he);
     else if (e.prop !== null && e.prop !== undefined) hitProp(ctx, state, tanks, shells, e, events, at);
   }
   for (;;) {
@@ -624,7 +648,8 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
     }
     if (!next) break;
     const s = state.props[next.id];
-    explode(ctx, state, tanks, shells, next, s, events, at, s.fuse);
+    const by = s.by === undefined || s.by === null ? null : tanks.find((t) => t.id === s.by) ?? null;
+    explode(ctx, state, tanks, shells, next, s, events, at, s.fuse, by);
   }
   for (const q of ctx.arena.props) {
     const s = state.props[q.id];
