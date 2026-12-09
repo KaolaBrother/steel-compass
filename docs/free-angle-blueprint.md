@@ -921,8 +921,9 @@ until F5.
 
 **B4 · Specials, missiles, air support and pickups in the new space** — Implementer · depends on: B1
 - In: the mortar at any point with a minimum range; the rail beam at any angle with its
-  telegraph, piercing masonry; `slice/missiles.mjs` extracted and bound to arena solids and
-  tiers; the bomber pass along any authored approach; pickups by circle overlap; the support
+  telegraph, piercing masonry; `slice/missiles.mjs` extracted and bound to arena solids (a
+  missile bursts on a full-height one and, as every arcing weapon, ignores low cover and
+  tiers); the bomber pass along any authored approach; pickups by circle overlap; the support
   charge.
 - Done when: the world-space tests of `homing-missile`, `bomber-pass`, `special-attacks` and
   `bonus-effects` pass against arena fixtures; a beam at 37° hits exactly what a ray at 37° hits.
