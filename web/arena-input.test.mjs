@@ -1,0 +1,474 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { ARENA_INPUT, createArenaInput } from "./arena/input.mjs";
+
+const RADIUS = ARENA_INPUT.stickRadius;
+const DEADZONE = ARENA_INPUT.deadzone;
+
+function fakeElement() {
+  const listeners = new Map();
+  const classes = new Set();
+  return {
+    dataset: {},
+    listeners,
+    addEventListener(type, fn, opts) {
+      const key = `${type}:${opts === true || opts?.capture === true ? "1" : "0"}`;
+      if (!listeners.has(key)) listeners.set(key, []);
+      listeners.get(key).push(fn);
+    },
+    removeEventListener(type, fn, opts) {
+      const key = `${type}:${opts === true || opts?.capture === true ? "1" : "0"}`;
+      listeners.set(key, (listeners.get(key) ?? []).filter((f) => f !== fn));
+    },
+    dispatch(type, event) {
+      for (const fn of listeners.get(`${type}:0`) ?? []) fn({ preventDefault() {}, type, ...event });
+      for (const fn of listeners.get(`${type}:1`) ?? []) fn({ preventDefault() {}, type, ...event });
+    },
+    classList: {
+      toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+      contains: (name) => classes.has(name),
+    },
+    setPointerCapture() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 144, bottom: 144 }),
+  };
+}
+
+function makeInput(over = {}) {
+  const target = fakeElement();
+  const moveZone = fakeElement();
+  const aimZone = fakeElement();
+  const ability = fakeElement();
+  const support = fakeElement();
+  const root = fakeElement();
+  let t = 0;
+  const input = createArenaInput({
+    target,
+    root,
+    controls: { move: moveZone, aim: aimZone, ability, support },
+    now: () => t,
+    ...over,
+  });
+  const tick = (ms = 16) => {
+    t += ms;
+    return input.action(t);
+  };
+  return { input, target, moveZone, aimZone, ability, support, root, tick };
+}
+
+const touch = (id, x, y) => ({ pointerId: id, clientX: x, clientY: y, pointerType: "touch" });
+const mouse = (x, y, extra = {}) => ({ pointerType: "mouse", clientX: x, clientY: y, ...extra });
+
+function padFixture() {
+  return {
+    connected: true,
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })),
+  };
+}
+
+function setButton(pad, index, pressed) {
+  pad.buttons[index].pressed = pressed;
+  pad.buttons[index].value = pressed ? 1 : 0;
+}
+
+function usePad(pad) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { getGamepads: () => [pad] },
+  });
+  return () => {
+    if (original) {
+      Object.defineProperty(globalThis, "navigator", original);
+    } else {
+      delete globalThis.navigator;
+    }
+  };
+}
+
+const angleOf = (v) => (Math.atan2(v.y, v.x) * 180) / Math.PI;
+const angleDiff = (a, b) => {
+  let d = Math.abs(a - b) % 360;
+  if (d > 180) d = 360 - d;
+  return d;
+};
+
+test("a 360° sweep of the touch stick gives a move within 1° of the thumb", () => {
+  const { input, moveZone, tick } = makeInput();
+  moveZone.dispatch("pointerdown", touch(1, 100, 600));
+  const r = RADIUS * 0.9;
+  for (let deg = 0; deg < 360; deg += 3) {
+    const rad = (deg * Math.PI) / 180;
+    moveZone.dispatch("pointermove", touch(1, 100 + Math.cos(rad) * r, 600 + Math.sin(rad) * r));
+    const a = tick();
+    assert.ok(Math.hypot(a.move.x, a.move.y) > 100, `${deg}° move too small: ${JSON.stringify(a.move)}`);
+    assert.ok(angleDiff(angleOf(a.move), deg) <= 1, `${deg}° → ${JSON.stringify(a.move)} (${angleOf(a.move)}°)`);
+  }
+  assert.equal(input.state().stick.pointerId, 1);
+});
+
+test("the stick dead zone is idle, the ring is full deflection and release is zero", () => {
+  const { moveZone, tick } = makeInput();
+  const dz = RADIUS * DEADZONE;
+  moveZone.dispatch("pointerdown", touch(1, 100, 600));
+  moveZone.dispatch("pointermove", touch(1, 100 + dz - 1, 600));
+  assert.deepEqual(tick().move, { x: 0, y: 0 });
+  moveZone.dispatch("pointermove", touch(1, 100 + dz + 1, 600));
+  const a = tick();
+  assert.ok(a.move.x > 0 && a.move.y === 0, JSON.stringify(a.move));
+  moveZone.dispatch("pointermove", touch(1, 100 + RADIUS, 600));
+  assert.equal(tick().move.x, ARENA_INPUT.axis);
+  moveZone.dispatch("pointermove", touch(1, 100 + RADIUS * 3, 600));
+  assert.equal(tick().move.x, ARENA_INPUT.axis);
+  moveZone.dispatch("pointerup", touch(1, 100, 600));
+  assert.deepEqual(tick().move, { x: 0, y: 0 });
+});
+
+test("a second finger on the stick zone neither steers nor releases the first", () => {
+  const { moveZone, tick } = makeInput();
+  moveZone.dispatch("pointerdown", touch(1, 100, 600));
+  moveZone.dispatch("pointermove", touch(1, 100, 560));
+  moveZone.dispatch("pointerdown", touch(2, 60, 500));
+  moveZone.dispatch("pointermove", touch(2, 60, 600));
+  assert.deepEqual(tick().move, { x: 0, y: -92 });
+  moveZone.dispatch("pointerup", touch(2, 60, 600));
+  assert.equal(tick().move.y, -92);
+  moveZone.dispatch("pointerup", touch(1, 100, 560));
+  assert.deepEqual(tick().move, { x: 0, y: 0 });
+});
+
+test("an aim-pad tap fires on smart aim and a drag aims manually with assist", () => {
+  const { aimZone, tick } = makeInput();
+  aimZone.dispatch("pointerdown", touch(2, 300, 500));
+  let a = tick();
+  assert.equal(a.fire, true);
+  assert.equal(a.aim, null);
+  assert.equal(a.assist, false);
+  aimZone.dispatch("pointermove", touch(2, 360, 500));
+  a = tick();
+  assert.deepEqual(a.aim, { x: 127, y: 0 });
+  assert.equal(a.assist, true);
+  assert.equal(a.fire, true);
+  aimZone.dispatch("pointermove", touch(2, 300, 560));
+  a = tick();
+  assert.deepEqual(a.aim, { x: 0, y: 127 });
+  aimZone.dispatch("pointermove", touch(2, 300, 504));
+  a = tick();
+  assert.equal(a.aim, null);
+  assert.equal(a.assist, false);
+  assert.equal(a.fire, true);
+  aimZone.dispatch("pointerup", touch(2, 300, 504));
+  a = tick();
+  assert.equal(a.aim, null);
+  assert.equal(a.fire, false);
+  assert.equal(tick().fire, false);
+});
+
+test("fire-on-release mode holds the shot until the finger lifts", () => {
+  const { aimZone, tick } = makeInput({ fireMode: "release" });
+  aimZone.dispatch("pointerdown", touch(2, 300, 500));
+  assert.equal(tick().fire, false);
+  aimZone.dispatch("pointermove", touch(2, 360, 500));
+  let a = tick();
+  assert.equal(a.fire, false);
+  assert.deepEqual(a.aim, { x: 127, y: 0 });
+  assert.equal(a.assist, true);
+  aimZone.dispatch("pointerup", touch(2, 360, 500));
+  a = tick();
+  assert.equal(a.fire, true);
+  assert.equal(a.aim, null);
+  assert.equal(tick().fire, false);
+});
+
+test("a release-mode cancel does not fire", () => {
+  const { aimZone, tick } = makeInput({ fireMode: "release" });
+  aimZone.dispatch("pointerdown", touch(2, 300, 500));
+  aimZone.dispatch("pointermove", touch(2, 360, 500));
+  assert.equal(tick().fire, false);
+  aimZone.dispatch("pointercancel", touch(2, 360, 500));
+  assert.equal(tick().fire, false);
+  assert.equal(tick().fire, false);
+});
+
+test("a sub-frame tap in hold mode still lands one shot", () => {
+  const { aimZone, tick } = makeInput();
+  aimZone.dispatch("pointerdown", touch(2, 300, 500));
+  aimZone.dispatch("pointerup", touch(2, 300, 500));
+  assert.equal(tick().fire, true);
+  assert.equal(tick().fire, false);
+});
+
+test("ability and support buttons hold while pressed and clear on release", () => {
+  const { ability, support, tick } = makeInput();
+  ability.dispatch("pointerdown", touch(3, 0, 0));
+  support.dispatch("pointerdown", touch(4, 0, 0));
+  const a = tick();
+  assert.equal(a.ability, true);
+  assert.equal(a.support, true);
+  ability.dispatch("pointerup", touch(3, 0, 0));
+  support.dispatch("pointercancel", touch(4, 0, 0));
+  const b = tick();
+  assert.equal(b.ability, false);
+  assert.equal(b.support, false);
+});
+
+test("stick, aim and fire hold with two thumbs and clear together", () => {
+  const { moveZone, aimZone, tick } = makeInput();
+  moveZone.dispatch("pointerdown", touch(1, 100, 600));
+  moveZone.dispatch("pointermove", touch(1, 100, 560));
+  aimZone.dispatch("pointerdown", touch(2, 300, 500));
+  aimZone.dispatch("pointermove", touch(2, 360, 500));
+  const a = tick();
+  assert.equal(a.move.y, -92);
+  assert.deepEqual(a.aim, { x: 127, y: 0 });
+  assert.equal(a.fire, true);
+  moveZone.dispatch("pointerup", touch(1, 100, 560));
+  aimZone.dispatch("pointerup", touch(2, 360, 500));
+  const b = tick();
+  assert.deepEqual(b.move, { x: 0, y: 0 });
+  assert.equal(b.aim, null);
+  assert.equal(b.fire, false);
+});
+
+test("pointer cancel and capture loss leave no stuck input", () => {
+  for (const ending of ["pointercancel", "lostpointercapture"]) {
+    const { moveZone, aimZone, tick } = makeInput();
+    moveZone.dispatch("pointerdown", touch(1, 100, 600));
+    moveZone.dispatch("pointermove", touch(1, 140, 600));
+    aimZone.dispatch("pointerdown", touch(2, 300, 500));
+    aimZone.dispatch("pointermove", touch(2, 360, 500));
+    tick();
+    moveZone.dispatch(ending, touch(1, 140, 600));
+    aimZone.dispatch(ending, touch(2, 360, 500));
+    const a = tick();
+    assert.deepEqual(a.move, { x: 0, y: 0 }, ending);
+    assert.equal(a.aim, null, ending);
+    assert.equal(a.fire, false, ending);
+    moveZone.dispatch("pointermove", touch(1, 180, 600));
+    aimZone.dispatch("pointermove", touch(2, 400, 500));
+    const b = tick();
+    assert.deepEqual(b.move, { x: 0, y: 0 });
+    assert.equal(b.aim, null);
+  }
+});
+
+test("the pointer sets aimPoint and aim through the injected projection", () => {
+  const target = fakeElement();
+  let t = 0;
+  const input = createArenaInput({
+    target,
+    root: fakeElement(),
+    now: () => t,
+    project: (x, y) => ({ x: x / 10, y: y / 10 }),
+    playerPosition: () => ({ x: 5, y: 5 }),
+  });
+  const tick = (ms = 16) => {
+    t += ms;
+    return input.action(t);
+  };
+  target.dispatch("pointermove", mouse(150, 50));
+  let a = tick();
+  assert.deepEqual(a.aimPoint, { x: 15, y: 5 });
+  assert.deepEqual(a.aim, { x: 127, y: 0 });
+  assert.equal(a.assist, false);
+  target.dispatch("pointermove", mouse(150, 150));
+  a = tick();
+  assert.deepEqual(a.aimPoint, { x: 15, y: 15 });
+  assert.deepEqual(a.aim, { x: 90, y: 90 });
+  target.dispatch("pointerdown", mouse(150, 150, { button: 0 }));
+  assert.equal(tick().fire, true);
+  target.dispatch("pointerup", mouse(150, 150, { button: 0 }));
+  assert.equal(tick().fire, false);
+});
+
+test("the right button or Shift is the ability and Q is support", () => {
+  const target = fakeElement();
+  let t = 0;
+  const input = createArenaInput({ target, root: fakeElement(), now: () => t });
+  const tick = (ms = 16) => {
+    t += ms;
+    return input.action(t);
+  };
+  target.dispatch("pointerdown", mouse(10, 10, { button: 2 }));
+  assert.equal(tick().ability, true);
+  target.dispatch("pointerup", mouse(10, 10, { button: 2 }));
+  target.dispatch("keydown", { code: "ShiftLeft" });
+  assert.equal(tick().ability, true);
+  target.dispatch("keyup", { code: "ShiftLeft" });
+  assert.equal(tick().ability, false);
+  target.dispatch("keydown", { code: "KeyQ" });
+  assert.equal(tick().support, true);
+  target.dispatch("keyup", { code: "KeyQ" });
+  assert.equal(tick().support, false);
+});
+
+test("Space fires on smart aim while a pointer aim exists", () => {
+  const target = fakeElement();
+  let t = 0;
+  const input = createArenaInput({
+    target,
+    root: fakeElement(),
+    now: () => t,
+    project: (x, y) => ({ x: x / 10, y: y / 10 }),
+    playerPosition: () => ({ x: 0, y: 0 }),
+  });
+  const tick = (ms = 16) => {
+    t += ms;
+    return input.action(t);
+  };
+  target.dispatch("pointermove", mouse(100, 0));
+  assert.deepEqual(tick().aim, { x: 127, y: 0 });
+  target.dispatch("keydown", { code: "Space" });
+  let a = tick();
+  assert.equal(a.fire, true);
+  assert.equal(a.aim, null);
+  assert.deepEqual(a.aimPoint, { x: 10, y: 0 });
+  target.dispatch("keyup", { code: "Space" });
+  a = tick();
+  assert.equal(a.fire, false);
+  assert.deepEqual(a.aim, { x: 127, y: 0 });
+});
+
+test("WASD and arrows ease to the eight-way direction and decay on release", () => {
+  const target = fakeElement();
+  let t = 0;
+  const input = createArenaInput({ target, root: fakeElement(), now: () => t });
+  const tick = (ms = 16) => {
+    t += ms;
+    return input.action(t);
+  };
+  target.dispatch("keydown", { code: "KeyW" });
+  target.dispatch("keydown", { code: "ArrowRight" });
+  const first = tick();
+  assert.deepEqual(first.move, { x: 0, y: 0 });
+  const ramp = tick(16);
+  const ramped = Math.hypot(ramp.move.x, ramp.move.y);
+  assert.ok(ramped > 0 && ramped < 100, `eased magnitude ${ramped}`);
+  let full;
+  for (let i = 0; i < 8; i += 1) full = tick(100);
+  assert.deepEqual(full.move, { x: 90, y: -90 });
+  target.dispatch("keyup", { code: "KeyW" });
+  const turned = tick(200);
+  assert.ok(turned.move.x > 0 && Math.abs(turned.move.y) < 90, JSON.stringify(turned.move));
+  target.dispatch("keyup", { code: "ArrowRight" });
+  let idle;
+  for (let i = 0; i < 8; i += 1) idle = tick(100);
+  assert.deepEqual(idle.move, { x: 0, y: 0 });
+});
+
+test("opposite keys cancel and key repeat changes nothing", () => {
+  const target = fakeElement();
+  let t = 0;
+  const input = createArenaInput({ target, root: fakeElement(), now: () => t });
+  const tick = (ms = 16) => {
+    t += ms;
+    return input.action(t);
+  };
+  target.dispatch("keydown", { code: "KeyW" });
+  target.dispatch("keydown", { code: "KeyS" });
+  let a = tick(300);
+  assert.deepEqual(a.move, { x: 0, y: 0 });
+  target.dispatch("keydown", { code: "KeyW", repeat: true });
+  tick(16);
+  target.dispatch("keyup", { code: "KeyS" });
+  for (let i = 0; i < 8; i += 1) a = tick(100);
+  assert.equal(a.move.y, -127);
+});
+
+test("the gamepad sticks drive move and aim and the triggers map fire and ability", () => {
+  const pad = padFixture();
+  const restore = usePad(pad);
+  try {
+    const { tick } = makeInput();
+    pad.axes = [1, 0, 0, 0];
+    assert.deepEqual(tick().move, { x: 127, y: 0 });
+    pad.axes = [0.5, 0.5, 0, 0];
+    let a = tick();
+    assert.ok(a.move.x > 30 && a.move.x < 90, JSON.stringify(a.move));
+    pad.axes = [0, 0, 0, -1];
+    a = tick();
+    assert.deepEqual(a.move, { x: 0, y: 0 });
+    assert.deepEqual(a.aim, { x: 0, y: -127 });
+    assert.equal(a.assist, false);
+    pad.axes = [0, 0, 0.05, 0.05];
+    assert.equal(tick().aim, null);
+    setButton(pad, ARENA_INPUT.padButtons.fire, true);
+    assert.equal(tick().fire, true);
+    setButton(pad, ARENA_INPUT.padButtons.ability, true);
+    setButton(pad, ARENA_INPUT.padButtons.support, true);
+    a = tick();
+    assert.equal(a.ability, true);
+    assert.equal(a.support, true);
+    setButton(pad, ARENA_INPUT.padButtons.fire, false);
+    assert.equal(tick().fire, false);
+  } finally {
+    restore();
+  }
+});
+
+test("a gamepad disconnect drops held fire", () => {
+  const pad = padFixture();
+  const restore = usePad(pad);
+  try {
+    const { tick } = makeInput();
+    setButton(pad, ARENA_INPUT.padButtons.fire, true);
+    assert.equal(tick().fire, true);
+    pad.connected = false;
+    assert.equal(tick().fire, false);
+  } finally {
+    restore();
+  }
+});
+
+test("a first touch reveals the controls on the root element", () => {
+  const { target, root } = makeInput();
+  target.dispatch("pointerdown", { pointerType: "mouse", clientX: 1, clientY: 1 });
+  assert.equal(root.dataset.touch, undefined);
+  target.dispatch("pointerdown", { pointerType: "touch", clientX: 1, clientY: 1 });
+  assert.equal(root.dataset.touch, "true");
+});
+
+test("window blur clears keys, buttons, sticks and held fire", () => {
+  const { target, moveZone, aimZone, tick } = makeInput();
+  target.dispatch("keydown", { code: "KeyW" });
+  target.dispatch("keydown", { code: "Space" });
+  moveZone.dispatch("pointerdown", touch(1, 100, 600));
+  moveZone.dispatch("pointermove", touch(1, 140, 600));
+  aimZone.dispatch("pointerdown", touch(2, 300, 500));
+  aimZone.dispatch("pointermove", touch(2, 360, 500));
+  target.dispatch("blur", {});
+  const a = tick(100);
+  assert.deepEqual(a.move, { x: 0, y: 0 });
+  assert.equal(a.aim, null);
+  assert.equal(a.fire, false);
+  assert.equal(moveZone.dataset.active, "false");
+  assert.equal(aimZone.dataset.active, "false");
+  assert.equal(aimZone.dataset.aiming, "false");
+});
+
+test("the pick setter feeds one action and clears", () => {
+  const { input, tick } = makeInput();
+  input.setPick(1);
+  assert.equal(tick().pick, 1);
+  assert.equal(tick().pick, null);
+  input.setPick(9);
+  assert.equal(tick().pick, null);
+  input.setPick(2);
+  input.setPick(null);
+  assert.equal(tick().pick, null);
+});
+
+test("an idle input returns a zero action", () => {
+  const { tick } = makeInput();
+  assert.deepEqual(tick(), {
+    move: { x: 0, y: 0 },
+    aim: null,
+    assist: false,
+    aimPoint: null,
+    fire: false,
+    ability: false,
+    support: false,
+    pick: null,
+  });
+});
