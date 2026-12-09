@@ -97,22 +97,28 @@ test("the feel table names every event type the simulation emits, with an explic
 test("tiers resolve to the documented stops", () => {
   assert.equal(feelForEvent({ type: "shot-fired", source: "player" }).tier, "light");
   assert.equal(feelForEvent({ type: "brick-hit" }).tier, "light");
-  assert.equal(feelForEvent({ type: "enemy-destroyed", enemy: "e" }).tier, "medium");
+  assert.equal(feelForEvent({ type: "enemy-destroyed", enemy: "e" }).tier, "light");
   assert.equal(feelForEvent({ type: "tank-hit", target: "player", damage: 1 }).tier, "medium");
   assert.equal(feelForEvent({ type: "wall-hit", element: "steel", source: "player" }).tier, "medium");
-  assert.equal(feelForEvent({ type: "boss-phase-changed" }).tier, "heavy");
-  assert.equal(feelForEvent({ type: "boss-destroyed" }).tier, "heavy");
+  assert.equal(feelForEvent({ type: "boss-phase-changed" }).tier, "light");
+  assert.equal(feelForEvent({ type: "boss-destroyed" }).tier, "light");
   assert.equal(feelForEvent({ type: "wall-destroyed", element: "eagle" }).tier, "heavy");
   assert.equal(feelForEvent({ type: "bomb-exploded" }).tier, "heavy");
   assert.equal(feelForEvent({ type: "enemy-spawned" }).tier, "none");
 
   assert.equal(stopForEvent({ type: "shot-fired", source: "player" }), 0);
-  assert.equal(stopForEvent({ type: "enemy-destroyed", enemy: "e" }), 0.045);
   for (const event of [
+    { type: "enemy-destroyed" },
+    { type: "tank-hit", target: "enemy-1", damage: 2 },
+    { type: "missile-impact", faction: "enemy" },
+    { type: "bomb-exploded", hitTargetIds: ["enemy-1"] },
     { type: "boss-phase-changed" },
     { type: "boss-destroyed" },
+  ]) assert.equal(stopForEvent(event), 0);
+  for (const event of [
     { type: "wall-destroyed", element: "eagle" },
     { type: "bomb-exploded" },
+    { type: "bomb-exploded", hitTargetIds: ["enemy-1", "player"] },
   ]) {
     const stop = stopForEvent(event);
     assert.ok(stop >= 0.09 && stop <= 0.12, `${event.type} stops ${stop}`);
@@ -120,7 +126,7 @@ test("tiers resolve to the documented stops", () => {
   for (const stop of Object.values(HEAVY_STOP)) assert.ok(stop >= 0.09 && stop <= 0.12);
 });
 
-test("an enemy kill freezes the simulation for three 60 fps frames while the flash continues", () => {
+test("an enemy kill flashes the victim while the simulation keeps advancing", () => {
   const { scene, feel, enemies } = makeFeel();
   const victim = placeTank(scene, "basic", 3, 3);
   enemies.set("enemy-1", victim);
@@ -134,13 +140,9 @@ test("an enemy kill freezes the simulation for three 60 fps frames while the fla
   assert.equal(feel.snapshot().held, 1);
   assert.equal(chassisEmissive(victim), 0xffffff);
 
-  const frames = [];
-  for (let i = 0; i < 6; i += 1) {
-    frames.push(feel.step(FRAME, advance) === null ? "frozen" : "stepped");
-  }
-  assert.deepEqual(frames, ["frozen", "frozen", "frozen", "stepped", "stepped", "stepped"]);
-  assert.equal(steps, 4);
-  assert.equal(feel.snapshot().stoppedFrames, 3);
+  for (let i = 0; i < 6; i += 1) assert.notEqual(feel.step(FRAME, advance), null);
+  assert.equal(steps, 7);
+  assert.equal(feel.snapshot().stoppedFrames, 0);
   assert.equal(feel.snapshot().held, 0);
   assert.equal(victim.root.parent, null);
 });
@@ -187,7 +189,7 @@ test("a fire press made during a stop produces a shot on the next step", () => {
   for (let i = 0; i < 90; i += 1) feel.step(FRAME, () => campaign.step(input.action(), FRAME));
   const cooledShots = campaign.slice.shots.length;
   assert.equal(cooledShots, 0);
-  feel.step(FRAME, () => [{ type: "enemy-destroyed", enemy: "absent" }]);
+  feel.step(FRAME, () => [{ type: "tank-hit", target: "player", damage: 1 }]);
   assert.equal(feel.snapshot().stopping, true);
 
   input.fire();
@@ -242,21 +244,21 @@ test("with motion allowed a hit flashes and rocks the hull, and firing rocks the
   assert.equal(target.model.rotation.z, 0);
 });
 
-test("ten kills in two seconds never stop the simulation for more than 150 ms in any second", () => {
+test("ten bomb blasts in two seconds never stop the simulation for more than 150 ms in any second", () => {
   const { feel } = makeFeel();
-  let kills = 0;
+  let blasts = 0;
   const stoppedAt = [];
   let clock = 0;
   for (let frame = 0; frame < 240; frame += 1) {
     clock += FRAME;
     const result = feel.step(FRAME, () => {
-      if (kills >= 10 || clock > 2) return [];
-      kills += 1;
-      return [{ type: "enemy-destroyed", enemy: `e${kills}` }, { type: "boss-destroyed", enemy: `e${kills}` }];
+      if (blasts >= 10 || clock > 2) return [];
+      blasts += 1;
+      return [{ type: "bomb-exploded" }];
     });
     if (result === null) stoppedAt.push(clock);
   }
-  assert.equal(kills, 10);
+  assert.equal(blasts, 10);
   assert.ok(stoppedAt.length > 0);
   for (const end of stoppedAt) {
     const inWindow = stoppedAt.filter((t) => t > end - 1 + 1e-9 && t <= end + 1e-9).length * FRAME;
@@ -267,7 +269,7 @@ test("ten kills in two seconds never stop the simulation for more than 150 ms in
 
 test("a stop never starts or runs while nothing steps, and bind clears it", () => {
   const { feel } = makeFeel();
-  feel.step(FRAME, () => [{ type: "boss-destroyed", enemy: "b" }]);
+  feel.step(FRAME, () => [{ type: "player-destroyed" }]);
   assert.equal(feel.snapshot().stopping, true);
   assert.equal(feel.step(0, () => assert.fail("no step on a zero frame")), null);
   feel.bind(null);

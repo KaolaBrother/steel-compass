@@ -84,6 +84,14 @@ test("missile explosion effect defaults to the shared blast radius", () => {
   assert.equal(effect.radius, HOMING_MISSILE.explosionRadius);
 });
 
+test("a missile impact identifies the enemy that received the hit", () => {
+  const slice = createSlice({ enemies: [{ x: 0, y: 0, speed: 0 }] });
+  const target = slice.enemies[0];
+  launchHomingMissile(slice, { position: { x: 0, y: 0, altitude: 0.3 }, target });
+  const events = stepSlice(slice, {}, 1 / 60);
+  assert.equal(events.find((event) => event.type === "missile-impact")?.faction, "enemy");
+});
+
 test("homing missile replay hits a moving target, applies two damage and cleans up at 30 and 60 fps", () => {
   const runs = [30, 60].map(movingTargetHit);
   for (const { slice, target, events } of runs) {

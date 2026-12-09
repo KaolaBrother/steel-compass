@@ -25,7 +25,8 @@ player who can read the board at a glance. Every change is judged against these 
    run out. The ten themes are stages 1–10 of [`web/stage-themes.mjs`](../web/stage-themes.mjs);
    a stage never inherits the previous stage's light.
 4. **Every action answers back.** Sight, sound and screen react in three strengths: light,
-   medium and heavy. [`web/feel.mjs`](../web/feel.mjs),
+   medium and heavy. Enemy hits and kills keep the camera steady and simulation running while
+   the hull flash, debris and fireball mark the impact. [`web/feel.mjs`](../web/feel.mjs),
    [`web/camera-feedback.mjs`](../web/camera-feedback.mjs) and
    [`web/combat-fx.mjs`](../web/combat-fx.mjs) own that response.
 5. **The Eagle is the story.** Enemies come for it, the player is warned, and losing it is

@@ -22,7 +22,6 @@ export const DESTRUCTION_TIMING = Object.freeze({
   bossSecondariesEnd: 1.2,
   eagleEnd: 1.6,
   reducedEnd: 0.3,
-  overlayFade: 0.28,
 });
 
 const GRAVITY = 9.8;
@@ -153,22 +152,11 @@ export function createDestructionFx(scene, options = {}) {
   const lightPool = options.lightPool ?? null;
   const eagleHq = options.eagleHq ?? null;
   const onWreck = typeof options.onWreck === "function" ? options.onWreck : () => {};
-  const shake = typeof options.shake === "function" ? options.shake : () => {};
   const isReducedMotion = typeof options.isReducedMotion === "function" ? options.isReducedMotion : prefersReducedMotion;
-  const overlay = options.flashOverlay ?? makeOverlay();
-  const stats = { spawned: 0, dropped: 0, reclaimed: 0, started: 0, wrecks: 0, pulses: 0, overlayFlashes: 0 };
+  const stats = { spawned: 0, dropped: 0, reclaimed: 0, started: 0, wrecks: 0, pulses: 0 };
   const sequences = [];
-  let overlayAge = -1;
   let seed = 17;
   let pendingFinaleBoss = false;
-
-  function makeOverlay() {
-    if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
-    const element = document.createElement("div");
-    element.style.cssText = "position:fixed;inset:0;z-index:15;pointer-events:none;background:#fff;opacity:0;";
-    document.body?.append(element);
-    return element;
-  }
 
   function addMesh(name, geometry, definition) {
     const mesh = new Mesh(geometry, material(definition));
@@ -615,14 +603,6 @@ export function createDestructionFx(scene, options = {}) {
     pulse(x, z, 0xff6a1a, 38, 8, 0.32, 8);
   }
 
-  function screenFlash() {
-    if (!overlay) return;
-    overlayAge = 0;
-    overlay.style.opacity = "0.12";
-    stats.overlayFlashes += 1;
-    shake(0.42);
-  }
-
   function tankSteps(seq) {
     if (seq.reduced) {
       return [
@@ -673,7 +653,6 @@ export function createDestructionFx(scene, options = {}) {
     });
     steps.push({ at: DESTRUCTION_TIMING.bossSecondariesEnd, run: () => {
       largeBlast(seq.x, seq.z, seq.palette, seq.scale, seq.seed + 200);
-      screenFlash();
     } });
     steps.push({ at: 1.34, run: () => {
       spawnSmoke(seq.x, seq.z, seq.scale * 1.25, 3, seq.seed);
@@ -867,13 +846,6 @@ export function createDestructionFx(scene, options = {}) {
       for (const slot of pool) if (slot.active && updateLeaf(slot, dt)) dirty = true;
     }
     for (const slot of turrets) if (slot.active && updateTurret(slot, dt)) dirty = true;
-    if (overlayAge >= 0) {
-      overlayAge += dt;
-      const left = Math.max(0, 1 - overlayAge / DESTRUCTION_TIMING.overlayFade);
-      overlay.style.opacity = (0.12 * left).toFixed(4);
-      if (left === 0) overlayAge = -1;
-      dirty = true;
-    }
     return dirty;
   }
 
@@ -884,8 +856,6 @@ export function createDestructionFx(scene, options = {}) {
       for (const slot of pool) releaseLeaf(slot);
     }
     for (const slot of turrets) releaseTurret(slot);
-    if (overlay) overlay.style.opacity = "0";
-    overlayAge = -1;
     return true;
   }
 

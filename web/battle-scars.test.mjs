@@ -12,6 +12,7 @@ import {
   rubbleVariant,
   scarGeometry,
   scorchHeight,
+  scorchTexture,
   wreckParts,
 } from "./battle-scars.mjs";
 import { SCENERY } from "./stage-plan.mjs";
@@ -20,7 +21,7 @@ import { stageTheme } from "./stage-themes.mjs";
 
 const GROUND_TOP = SCENERY.ground.y + SCENERY.ground.thickness / 2;
 
-function installCanvasStub() {
+function installCanvasStub(onContext) {
   const previous = globalThis.document;
   const gradient = { addColorStop() {} };
   const context = new Proxy({}, {
@@ -37,7 +38,14 @@ function installCanvasStub() {
   globalThis.document = {
     createElement(tag) {
       if (tag !== "canvas") throw new Error(`unexpected tag: ${tag}`);
-      return { width: 0, height: 0, getContext: () => context };
+      return {
+        width: 0,
+        height: 0,
+        getContext(type, options) {
+          onContext?.(type, options);
+          return context;
+        },
+      };
     },
   };
   return () => {
@@ -46,14 +54,23 @@ function installCanvasStub() {
   };
 }
 
-function withCanvas(run) {
-  const restore = installCanvasStub();
+function withCanvas(run, onContext) {
+  const restore = installCanvasStub(onContext);
   try {
     return run();
   } finally {
     restore();
   }
 }
+
+test("scorch canvases select a readback context before the renderer requests pixels", () => {
+  let first;
+  withCanvas(() => {
+    const texture = scorchTexture(0);
+    assert.deepEqual([texture.width, texture.height], [64, 64]);
+    assert.deepEqual(first, { type: "2d", options: { willReadFrequently: true } });
+  }, (type, options) => { first ??= { type, options }; });
+});
 
 function countMeshes(node) {
   let count = node._type === "Mesh" ? 1 : 0;

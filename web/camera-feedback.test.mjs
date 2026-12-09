@@ -29,14 +29,14 @@ function makeStubCamera() {
 }
 
 test("impact strength follows the feel tiers: light 0, medium 0.12, heavy keeps existing strengths", () => {
-  assert.equal(impactStrengthForEvent({ type: "boss-destroyed" }), HEAVY_IMPACT_STRENGTH["boss-destroyed"]);
+  assert.equal(impactStrengthForEvent({ type: "boss-destroyed" }), 0);
   assert.equal(impactStrengthForEvent({ type: "wall-destroyed", element: "eagle" }), HEAVY_IMPACT_STRENGTH["eagle-destroyed"]);
   assert.equal(impactStrengthForEvent({ type: "bomb-exploded" }), HEAVY_IMPACT_STRENGTH["bomb-exploded"]);
   assert.equal(impactStrengthForEvent({ type: "player-destroyed" }), HEAVY_IMPACT_STRENGTH["player-destroyed"]);
   assert.equal(impactStrengthForEvent({ type: "missile-impact" }), HEAVY_IMPACT_STRENGTH["missile-impact"]);
   assert.equal(impactStrengthForEvent({ type: "missile-wall-impact" }), HEAVY_IMPACT_STRENGTH["missile-wall-impact"]);
   assert.equal(impactStrengthForEvent({ type: "missile-ground-impact" }), HEAVY_IMPACT_STRENGTH["missile-ground-impact"]);
-  assert.equal(impactStrengthForEvent({ type: "tank-hit", damage: 2, blocked: false }), HEAVY_IMPACT_STRENGTH["heavy-tank-hit"]);
+  assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "player", damage: 2, blocked: false }), HEAVY_IMPACT_STRENGTH["heavy-tank-hit"]);
   assert.equal(impactStrengthForEvent({ type: "boss-phase-changed", enemy: "boss" }), 0);
 
   assert.equal(impactStrengthForEvent({ type: "shot-fired", source: "player", direction: "up" }), 0);
@@ -45,7 +45,7 @@ test("impact strength follows the feel tiers: light 0, medium 0.12, heavy keeps 
   assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "enemy-3", damage: 1, blocked: false, destroyed: false }), 0);
   assert.equal(FEEL_TIERS.light.shake, 0);
 
-  assert.equal(impactStrengthForEvent({ type: "enemy-destroyed", enemy: "enemy-3" }), FEEL_TIERS.medium.shake);
+  assert.equal(impactStrengthForEvent({ type: "enemy-destroyed", enemy: "enemy-3" }), 0);
   assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "player", damage: 1, blocked: false }), FEEL_TIERS.medium.shake);
   assert.equal(impactStrengthForEvent({ type: "wall-hit", element: "steel", source: "player" }), FEEL_TIERS.medium.shake);
   assert.equal(FEEL_TIERS.medium.shake, 0.12);
@@ -73,7 +73,11 @@ test("cannon fire and its routine hits leave the camera still on every frame", (
           ...(frame % 6 === 3 ? [
             { type: "brick-hit" },
             { type: "wall-hit", element: "brick", damaged: true, source },
-            { type: "tank-hit", target: "enemy-3", damage: 1, blocked: false, destroyed: false },
+            { type: "enemy-destroyed", enemy: "enemy-4" },
+            { type: "boss-destroyed", enemy: "boss" },
+            { type: "missile-impact", faction: "enemy" },
+            { type: "bomb-exploded", hitTargetIds: ["enemy-3"] },
+            { type: "tank-hit", target: "enemy-3", damage: 2, blocked: false, destroyed: false },
           ] : []),
         ];
         assert.equal(feedback.triggerEvents(events), false, `${source} ${direction} fire cycle moves no camera`);
@@ -153,7 +157,7 @@ test("heavy-impact camera offset is damped, bounded, settles to exact zero, and 
 test("reduced motion bypasses impulses and reset clears active offset immediately", () => {
   let reduced = true;
   const feedback = createCameraFeedback({ isReducedMotion: () => reduced });
-  assert.equal(feedback.triggerEvents([{ type: "boss-destroyed" }]), false);
+  assert.equal(feedback.triggerEvents([{ type: "player-destroyed" }]), false);
   assert.equal(feedback.triggerEvents([{ type: "shot-fired", source: "player", direction: "up" }]), false);
   assert.deepEqual(feedback.offset(), { x: 0, y: 0, z: 0 });
   assert.equal(feedback.snapshot().active, false);
@@ -170,7 +174,7 @@ test("reduced motion bypasses impulses and reset clears active offset immediatel
   assert.deepEqual(feedback.offset(), { x: 0, y: 0, z: 0 });
 
   reduced = false;
-  feedback.triggerEvents([{ type: "boss-destroyed" }]);
+  feedback.triggerEvents([{ type: "player-destroyed" }]);
   assert.equal(feedback.snapshot().active, true);
   assert.equal(feedback.reset(), true);
   assert.equal(feedback.reset(), false);

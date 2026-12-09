@@ -3140,6 +3140,7 @@ function stepHomingMissiles(slice, dt, events, at) {
       events.push({
         type: "missile-impact",
         at: at(),
+        faction: missile.target.faction ?? null,
         id: missile.id,
         x: missile.x,
         y: missile.y,

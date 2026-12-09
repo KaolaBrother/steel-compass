@@ -448,8 +448,8 @@ test("the siren and weak-hit cues and the phase-break feel are wired to their ev
   assert.equal(cueForEvent({ type: "boss-incoming" }), "siren");
   assert.equal(cueForEvent({ type: "tank-hit", weak: true }), "weak-hit");
   assert.equal(cueForEvent({ type: "tank-hit" }), "tank-clank");
-  assert.deepEqual(feelForEvent({ type: "duel-phase-broken" }), { tier: "heavy", key: "boss-phase-break" });
-  assert.equal(stopForEvent({ type: "duel-phase-broken" }), 0.1);
+  assert.deepEqual(feelForEvent({ type: "duel-phase-broken" }), { tier: "light", key: "boss-phase-break" });
+  assert.equal(stopForEvent({ type: "duel-phase-broken" }), 0);
 });
 
 test("a bind mid-window restores the lit core and icon, and a bind mid-entrance re-holds the gate", () => {
