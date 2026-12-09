@@ -1,3 +1,7 @@
+import { createBallistics, splash, splashShare, tankHullDistance } from "./ballistics.mjs";
+import { pointInShape } from "./geom.mjs";
+import { createWorld } from "./kinematics.mjs";
+
 export const BOMBER_CONFIG = Object.freeze({
   speed: 15.0,
   altitude: 8.0,
@@ -147,6 +151,44 @@ export function normalizeMapBounds(bounds) {
   return { minX, maxX, minZ, maxZ };
 }
 
+function approachPoint(point, what) {
+  let x;
+  let z;
+  if (Array.isArray(point)) {
+    x = point[0];
+    z = point[1];
+  } else if (point && typeof point === "object") {
+    x = point.x;
+    z = point.z ?? point.y;
+  }
+  if (!Number.isFinite(x) || !Number.isFinite(z)) throw new Error(`${what} needs a finite ground point`);
+  return { x, z };
+}
+
+export function normalizeBomberApproach(approach) {
+  let input = null;
+  if (Array.isArray(approach)) input = approach;
+  else if (Array.isArray(approach?.points)) input = approach.points;
+  else if (approach?.from && approach?.to) input = [approach.from, approach.to];
+  if (!input || input.length < 2) throw new Error("bomber approach needs at least two points");
+  const points = input.map((point, index) => approachPoint(point, `approach point ${index}`));
+  const cumulative = [0];
+  for (let i = 1; i < points.length; i += 1) {
+    const dx = points[i].x - points[i - 1].x;
+    const dz = points[i].z - points[i - 1].z;
+    const length = Math.hypot(dx, dz);
+    if (length <= EPSILON) throw new Error(`approach points ${i - 1} and ${i} coincide`);
+    cumulative.push(cumulative[i - 1] + length);
+  }
+  return { points, cumulative, total: cumulative[cumulative.length - 1] };
+}
+
+function normalizeDropZone(shape) {
+  if (shape === null || shape === undefined) return null;
+  if (!shape.polygon && !shape.circle && !shape.capsule) throw new Error("bomber drop zone must be a polygon, circle or capsule");
+  return shape;
+}
+
 function normalizeDirection(direction) {
   const x = direction?.x ?? 0;
   const y = direction?.y ?? 0;
@@ -177,6 +219,22 @@ export function selectEntryPose(mapBounds, options = {}) {
       position: pos,
       direction: dir,
       yaw: Math.atan2(-dir.z || 0, dir.x),
+    };
+  }
+  if (options.approach) {
+    const path = normalizeBomberApproach(options.approach);
+    const first = path.points[0];
+    const second = path.points[1];
+    const dx = second.x - first.x;
+    const dz = second.z - first.z;
+    const length = Math.hypot(dx, dz);
+    const dir = { x: dx / length, y: 0, z: dz / length };
+    return {
+      side: options.side ?? "approach",
+      position: { x: first.x, y: altitude, z: first.z },
+      direction: dir,
+      yaw: Math.atan2(-dir.z || 0, dir.x),
+      path,
     };
   }
   const rng = typeof options.rng === "function" ? options.rng : Math.random;
@@ -312,6 +370,7 @@ export function createBomberPass(options = {}) {
     laneFraction: options.laneFraction,
     startPosition: options.startPosition,
     direction: options.direction,
+    approach: options.approach,
     altitude: options.altitude ?? BOMBER_CONFIG.altitude,
     entryOffset: options.entryOffset ?? BOMBER_CONFIG.entryOffset,
     rng: initRng,
@@ -319,6 +378,7 @@ export function createBomberPass(options = {}) {
   const pass = {
     time: 0,
     bounds,
+    dropZone: normalizeDropZone(options.dropZone),
     bomber: {
       active: true,
       side: pose.side,
@@ -332,6 +392,9 @@ export function createBomberPass(options = {}) {
       bombTimer: 0,
       bombingActive: false,
       extensionDistance: options.extensionDistance ?? BOMBER_CONFIG.extensionDistance,
+      path: pose.path ?? null,
+      pathDistance: 0,
+      pathSegment: 0,
     },
     bombConfig: {
       fallTime: options.fallTime ?? BOMB_CONFIG.fallTime,
@@ -496,6 +559,38 @@ function applyExplosionDamage(pass, bomb, impactPosition, targets, at, events) {
   return hitTargetIds;
 }
 
+function advanceBomberAlongPath(bomber, travel) {
+  const path = bomber.path;
+  bomber.pathDistance += travel;
+  const last = path.points.length - 2;
+  let segment = bomber.pathSegment ?? 0;
+  while (segment < last && bomber.pathDistance >= path.cumulative[segment + 1] - EPSILON) segment += 1;
+  bomber.pathSegment = segment;
+  const a = path.points[segment];
+  const b = path.points[segment + 1];
+  const span = path.cumulative[segment + 1] - path.cumulative[segment];
+  const dx = (b.x - a.x) / span;
+  const dz = (b.z - a.z) / span;
+  if (bomber.pathDistance >= path.total) {
+    const over = bomber.pathDistance - path.total;
+    bomber.position.x = b.x + dx * over;
+    bomber.position.z = b.z + dz * over;
+  } else {
+    const along = bomber.pathDistance - path.cumulative[segment];
+    bomber.position.x = a.x + dx * along;
+    bomber.position.z = a.z + dz * along;
+  }
+  bomber.direction.x = dx;
+  bomber.direction.y = 0;
+  bomber.direction.z = dz;
+  bomber.yaw = Math.atan2(-dz || 0, dx);
+}
+
+function bomberInDropZone(pass, position) {
+  if (pass.dropZone) return pointInShape(pass.dropZone, position.x, position.z);
+  return isInMap(position, pass.bounds);
+}
+
 export function stepBomberPass(pass, dt, targets = [], options = {}) {
   if (!Number.isFinite(dt) || dt <= 0) {
     throw new Error(`invalid elapsed time: ${dt}`);
@@ -518,7 +613,9 @@ export function stepBomberPass(pass, dt, targets = [], options = {}) {
 
     if (bomb.timer >= bomb.fallTime - EPSILON) {
       const impactPosition = { x: bomb.position.x, y: pass.bombConfig.targetHeight, z: bomb.position.z };
-      const hitTargetIds = applyExplosionDamage(pass, bomb, impactPosition, targets, at, events);
+      const hitTargetIds = typeof options.resolveExplosion === "function"
+        ? options.resolveExplosion(pass, bomb, impactPosition, targets, at, events) ?? []
+        : applyExplosionDamage(pass, bomb, impactPosition, targets, at, events);
       const explosionId = pass.nextExplosionId;
       pass.nextExplosionId += 1;
       const visual = explosionVisualState(0, bomb.explosionRadius);
@@ -579,9 +676,13 @@ export function stepBomberPass(pass, dt, targets = [], options = {}) {
 
   const bomber = pass.bomber;
   if (bomber.active) {
-    bomber.position.x += bomber.direction.x * bomber.speed * dt;
-    bomber.position.y += bomber.direction.y * bomber.speed * dt;
-    bomber.position.z += bomber.direction.z * bomber.speed * dt;
+    if (bomber.path) {
+      advanceBomberAlongPath(bomber, bomber.speed * dt);
+    } else {
+      bomber.position.x += bomber.direction.x * bomber.speed * dt;
+      bomber.position.y += bomber.direction.y * bomber.speed * dt;
+      bomber.position.z += bomber.direction.z * bomber.speed * dt;
+    }
 
     if (bomber.bombingActive) {
       bomber.bombTimer -= dt;
@@ -614,7 +715,7 @@ export function stepBomberPass(pass, dt, targets = [], options = {}) {
         position: { ...bomber.position },
       });
     } else {
-      const inside = isInMap(bomber.position, pass.bounds);
+      const inside = bomberInDropZone(pass, bomber.position);
       if (inside && !bomber.bombingActive) {
         bomber.bombingActive = true;
         bomber.bombTimer = 0;
@@ -649,4 +750,82 @@ export function isBomberPassComplete(pass) {
 
 export function clampLaneFraction(value) {
   return clamp(value, 0, 1);
+}
+
+function arenaOutlinePoints(arena) {
+  const outline = Array.isArray(arena?.outline) ? arena.outline : arena?.outline?.polygon;
+  if (!outline) throw new Error("arena bomber bounds need a polygon outline");
+  return outline;
+}
+
+export function arenaBomberBounds(arena) {
+  const outline = arenaOutlinePoints(arena);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const [x, z] of outline) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  }
+  return { minX, maxX, minZ, maxZ };
+}
+
+export function createArenaBomberPass(arena, options = {}) {
+  return createBomberPass({
+    ...options,
+    bounds: options.bounds ?? arenaBomberBounds(arena),
+    dropZone: options.dropZone ?? { polygon: arenaOutlinePoints(arena) },
+  });
+}
+
+export function createArenaBomberContext(arena, world = createWorld(arena)) {
+  return { arena, world, ballistics: createBallistics(arena, world) };
+}
+
+function arenaExplosionTargets(ctx, targets, x, y, blast, opts) {
+  const ids = [];
+  for (const target of targets) {
+    if (!(target.sp > 0) || (opts.exclude !== null && target.id === opts.exclude) || (opts.spare !== null && target.faction === opts.spare)) continue;
+    if (splashShare(ctx.ballistics, x, y, target.x, target.y, tankHullDistance(target, x, y), blast, opts.active) > 0) ids.push(target.id ?? null);
+  }
+  return ids;
+}
+
+function resolveArenaExplosion(ctx, pass, bomb, impactPosition, targets, at, events, opts) {
+  const x = impactPosition.x;
+  const y = impactPosition.z;
+  const hitTargetIds = arenaExplosionTargets(ctx, targets, x, y, bomb.explosionRadius, opts);
+  const destroyedBefore = new Set(targets.filter((target) => !(target.sp > 0)).map((target) => target.id));
+  splash(ctx.ballistics, targets, x, y, bomb.explosionRadius, bomb.damage, events, {
+    at,
+    source: opts.source,
+    owner: opts.owner,
+    spare: opts.spare,
+    exclude: opts.exclude,
+    active: opts.active,
+  });
+  pass.counters.hits += hitTargetIds.length;
+  pass.counters.totalDamage += bomb.damage * hitTargetIds.length;
+  for (const target of targets) {
+    if (!hitTargetIds.includes(target.id ?? null) || destroyedBefore.has(target.id) || target.sp > 0) continue;
+    pass.counters.targetsDestroyed += 1;
+  }
+  return hitTargetIds;
+}
+
+export function stepArenaBomberPass(ctx, pass, dt, targets = [], opts = {}) {
+  const options = {
+    source: opts.source ?? null,
+    owner: opts.owner ?? null,
+    spare: opts.spare ?? null,
+    exclude: opts.exclude ?? null,
+    active: opts.active ?? null,
+  };
+  return stepBomberPass(pass, dt, targets, {
+    rng: opts.rng,
+    resolveExplosion: (livePass, bomb, impactPosition, liveTargets, at, events) => resolveArenaExplosion(ctx, livePass, bomb, impactPosition, liveTargets, at, events, options),
+  });
 }

@@ -29,6 +29,16 @@ import {
   defaultRaidCap,
   enemyIdRank,
 } from "./enemy-intent.mjs";
+import {
+  damageTarget,
+  launchHomingMissile,
+  missileAttribution,
+  segmentBoxContact,
+  segmentTargetContact,
+  stepHomingMissiles as stepHomingMissilesCore,
+  targetPresent,
+} from "./missiles.mjs";
+export { HOMING_MISSILE, createMissileTarget, launchHomingMissile } from "./missiles.mjs";
 
 const enemyIntent = createEnemyIntent();
 
@@ -240,20 +250,6 @@ const ENEMY_DIRECTIONS = Object.freeze([
 ]);
 const ENEMY_DEFAULT_SEED = 0x2bc72424;
 
-export const HOMING_MISSILE = Object.freeze({
-  speed: 12,
-  damage: 2,
-  lifetime: 8,
-  initialHeight: 3,
-  turnRate: 2,
-  collisionRadius: 0.2,
-  explosionLifetime: 1,
-  explosionRadius: 1.6,
-  targetWidth: 1.8,
-  targetDepth: 1.8,
-  targetHeight: 1.5,
-});
-
 export function createSlice(options = {}) {
   const player = options.player ?? {};
   const brick = options.brick ?? {};
@@ -431,81 +427,6 @@ export function buildStageState(stage) {
     walls,
     ...(stage.bossGate ? { bossGate: { column: stage.bossGate.column, row: stage.bossGate.row } } : {}),
   };
-}
-
-export function createMissileTarget(options = {}) {
-  const target = {
-    x: options.x ?? 0,
-    y: options.y ?? 0,
-    altitude: options.altitude ?? 0,
-    width: options.width ?? HOMING_MISSILE.targetWidth,
-    depth: options.depth ?? HOMING_MISSILE.targetDepth,
-    height: options.height ?? HOMING_MISSILE.targetHeight,
-    health: options.health ?? 1,
-    active: options.active ?? true,
-    takeDamage: null,
-  };
-  target.takeDamage = (damage) => {
-    if (target.active === false) return target.health;
-    target.health -= damage;
-    if (target.health <= 0) target.active = false;
-    return target.health;
-  };
-  return target;
-}
-
-export function launchHomingMissile(slice, options = {}) {
-  if (!slice || !Array.isArray(slice.missiles) || !Array.isArray(slice.effects) || !slice.counters) {
-    throw new Error("launchHomingMissile requires a slice created by createSlice");
-  }
-  const target = options.target ?? null;
-  if (target !== null && typeof target !== "object") {
-    throw new Error("missile target must be an object or null");
-  }
-  const position = options.position ?? {};
-  const next = (slice.counters.missilesLaunched ?? 0) + 1;
-  slice.counters.missilesLaunched = next;
-  const missile = {
-    id: `missile-${next}`,
-    x: position.x ?? 0,
-    y: position.y ?? 0,
-    altitude: position.altitude ?? 1.5,
-    dx: 0,
-    dy: 0,
-    dAltitude: 1,
-    speed: options.speed ?? HOMING_MISSILE.speed,
-    damage: options.damage ?? HOMING_MISSILE.damage,
-    lifetime: options.lifetime ?? HOMING_MISSILE.lifetime,
-    initialHeight: options.initialHeight ?? HOMING_MISSILE.initialHeight,
-    turnRate: options.turnRate ?? HOMING_MISSILE.turnRate,
-    collisionRadius: options.collisionRadius ?? HOMING_MISSILE.collisionRadius,
-    explosionRadius: options.explosionRadius ?? HOMING_MISSILE.explosionRadius,
-    phase: options.phase ?? "launch",
-    target,
-    source: options.source ?? null,
-    targetLost: false,
-    age: 0,
-    guidance: options.guidance
-      ? {
-          turnRate: options.guidance.turnRate ?? (Math.PI / 180) * 45,
-          window: options.guidance.window ?? 0.75,
-        }
-      : null,
-  };
-  const heading = options.heading ?? null;
-  if (heading) {
-    const hx = heading.x ?? 0;
-    const hy = heading.y ?? 0;
-    const ha = heading.altitude ?? 0;
-    const length = Math.hypot(hx, hy, ha);
-    if (length > 0) {
-      missile.dx = hx / length;
-      missile.dy = hy / length;
-      missile.dAltitude = ha / length;
-    }
-  }
-  slice.missiles.push(missile);
-  return missile;
 }
 
 export function attachEnemyTakeDamage(enemy) {
@@ -1152,14 +1073,6 @@ function missileBoundaryContact(x0, y0, z0, x1, y1, z1, radius) {
   return best;
 }
 
-function missileAttribution(missile) {
-  const source = missile.source ?? null;
-  return {
-    source: source?.faction ?? null,
-    enemy: source?.faction === "enemy" ? source.id ?? null : null,
-  };
-}
-
 function resolveMissileWallHit(slice, wall, cx, cy, cz, missile, events, at) {
   const attribution = missileAttribution(missile);
   if (wall === null) {
@@ -1200,6 +1113,76 @@ function resolveMissileWallHit(slice, wall, cx, cy, cz, missile, events, at) {
   slice.counters.wallsRemoved += 1;
   if (wall.element === "brick") slice.counters.bricksRemoved += 1;
   events.push({ type: "wall-destroyed", at: at(), element: wall.element, column: wall.column, row: wall.row, x: cx, y: cy, altitude: cz, ...attribution });
+}
+
+function hitV9MissileTarget(slice, missile, events, at) {
+  const isPlayer = missile.target === slice.player;
+  let blocked = false;
+  let appliedDamage = missile.damage;
+  let targetHealth;
+  let playerDestroyed = false;
+  if (isPlayer) {
+    const result = applyPlayerDamage(slice, missile.damage, events, at);
+    blocked = result.blocked;
+    appliedDamage = result.applied;
+    targetHealth = result.health;
+    playerDestroyed = result.destroyed;
+  } else {
+    const duelHit = duelHitFacts(missile.target);
+    const before = missile.target.health;
+    targetHealth = damageTarget(missile.target, missile.damage);
+    if (duelHit !== null) {
+      appliedDamage = before - targetHealth;
+      blocked = duelHit.shielded;
+    }
+  }
+  return { appliedDamage, blocked, targetHealth, playerDestroyed };
+}
+
+function v9MissileEvent(event) {
+  if (event.type === "missile-expired") return { type: "missile-expired", at: event.at, id: event.id, x: event.x, y: event.y, altitude: event.altitude };
+  if (event.type === "missile-homing") return { type: "missile-homing", at: event.at, id: event.id, x: event.x, y: event.y, altitude: event.altitude };
+  if (event.type === "missile-target-lost") return { type: "missile-target-lost", at: event.at, id: event.id, x: event.x, y: event.y, altitude: event.altitude };
+  if (event.type === "missile-wall-impact") {
+    return {
+      type: "missile-wall-impact",
+      at: event.at,
+      id: event.id,
+      x: event.x,
+      y: event.y,
+      altitude: event.altitude,
+      element: event.element,
+      column: event.column,
+      row: event.row,
+    };
+  }
+  if (event.type === "missile-impact") {
+    return {
+      type: "missile-impact",
+      at: event.at,
+      faction: event.faction,
+      id: event.id,
+      x: event.x,
+      y: event.y,
+      altitude: event.altitude,
+      damage: event.damage,
+      blocked: event.blocked,
+      targetHealth: event.targetHealth,
+    };
+  }
+  if (event.type === "missile-ground-impact") return { type: "missile-ground-impact", at: event.at, id: event.id, x: event.x, y: event.y, altitude: event.altitude };
+  return event;
+}
+
+function stepHomingMissiles(slice, dt, events, at) {
+  const extracted = [];
+  stepHomingMissilesCore(slice, dt, extracted, at, {
+    contact: missileContact,
+    resolveWallHit: resolveMissileWallHit,
+    hitTarget: hitV9MissileTarget,
+    playerDestroyed: resolvePlayerDestroyed,
+  });
+  for (const event of extracted) events.push(v9MissileEvent(event));
 }
 
 function resolveWallHit(slice, wall, cx, cy, shot, events, at) {
@@ -3036,146 +3019,6 @@ function boundaryContact(x0, y0, x1, y1, face) {
   return best;
 }
 
-function stepHomingMissiles(slice, dt, events, at) {
-  for (const missile of [...slice.missiles]) {
-    if (slice.outcome !== null) break;
-    missile.lifetime -= dt;
-    if (missile.lifetime <= 0) {
-      finishMissile(slice, missile, "lifetime");
-      events.push({
-        type: "missile-expired",
-        at: at(),
-        id: missile.id,
-        x: missile.x,
-        y: missile.y,
-        altitude: missile.altitude,
-      });
-      continue;
-    }
-    const sx = missile.x;
-    const sy = missile.y;
-    const sa = missile.altitude;
-    let nx = sx;
-    let ny = sy;
-    let na = sa;
-    if (missile.phase === "launch") {
-      na = sa + missile.speed * dt;
-      if (na >= missile.initialHeight) {
-        missile.phase = "homing";
-        events.push({ type: "missile-homing", at: at(), id: missile.id, x: sx, y: sy, altitude: na });
-      }
-    } else {
-      const present = targetPresent(missile.target);
-      if (!present && missile.target && !missile.targetLost) {
-        missile.targetLost = true;
-        events.push({ type: "missile-target-lost", at: at(), id: missile.id, x: sx, y: sy, altitude: sa });
-      }
-      if (missile.guidance !== null) {
-        missile.age += dt;
-        if (present && !missile.targetLost && missile.age <= missile.guidance.window) {
-          steerMissileToward(missile, targetAim(missile.target), missile.guidance.turnRate * dt);
-        }
-      } else if (present) {
-        missile.targetLost = false;
-        const aim = targetAim(missile.target);
-        const tx = aim.x - sx;
-        const ty = aim.y - sy;
-        const ta = aim.altitude - sa;
-        const distance = Math.hypot(tx, ty, ta);
-        if (distance > 0) {
-          const blend = missile.turnRate * dt;
-          missile.dx += ((tx / distance) - missile.dx) * blend;
-          missile.dy += ((ty / distance) - missile.dy) * blend;
-          missile.dAltitude += ((ta / distance) - missile.dAltitude) * blend;
-          const length = Math.hypot(missile.dx, missile.dy, missile.dAltitude);
-          if (length > 0) {
-            missile.dx /= length;
-            missile.dy /= length;
-            missile.dAltitude /= length;
-          }
-        }
-      }
-      nx = sx + missile.dx * missile.speed * dt;
-      ny = sy + missile.dy * missile.speed * dt;
-      na = sa + missile.dAltitude * missile.speed * dt;
-    }
-    const contact = missileContact(slice, missile, sx, sy, sa, nx, ny, na);
-    if (contact !== null) {
-      missile.x = sx + (nx - sx) * contact.t;
-      missile.y = sy + (ny - sy) * contact.t;
-      missile.altitude = sa + (na - sa) * contact.t;
-      if (contact.kind === "wall") {
-        resolveMissileWallHit(slice, contact.wall, missile.x, missile.y, missile.altitude, missile, events, at);
-        finishMissile(slice, missile, "wall");
-        events.push({
-          type: "missile-wall-impact",
-          at: at(),
-          id: missile.id,
-          x: missile.x,
-          y: missile.y,
-          altitude: missile.altitude,
-          element: contact.wall?.element ?? "boundary",
-          column: contact.wall?.column ?? null,
-          row: contact.wall?.row ?? null,
-        });
-        continue;
-      }
-      const isPlayer = missile.target === slice.player;
-      let blocked = false;
-      let appliedDamage = missile.damage;
-      let targetHealth;
-      let playerDestroyed = false;
-      if (isPlayer) {
-        const result = applyPlayerDamage(slice, missile.damage, events, at);
-        blocked = result.blocked;
-        appliedDamage = result.applied;
-        targetHealth = result.health;
-        playerDestroyed = result.destroyed;
-      } else {
-        const duelHit = duelHitFacts(missile.target);
-        const before = missile.target.health;
-        targetHealth = damageTarget(missile.target, missile.damage);
-        if (duelHit !== null) {
-          appliedDamage = before - targetHealth;
-          blocked = duelHit.shielded;
-        }
-      }
-      slice.counters.missileHits += 1;
-      finishMissile(slice, missile, "target");
-      events.push({
-        type: "missile-impact",
-        at: at(),
-        faction: missile.target.faction ?? null,
-        id: missile.id,
-        x: missile.x,
-        y: missile.y,
-        altitude: missile.altitude,
-        damage: appliedDamage,
-        blocked,
-        targetHealth,
-      });
-      if (playerDestroyed) {
-        resolvePlayerDestroyed(slice, events, at);
-      }
-      continue;
-    }
-    missile.x = nx;
-    missile.y = ny;
-    missile.altitude = na;
-    if (missile.altitude <= 0) {
-      finishMissile(slice, missile, "ground");
-      events.push({
-        type: "missile-ground-impact",
-        at: at(),
-        id: missile.id,
-        x: missile.x,
-        y: missile.y,
-        altitude: missile.altitude,
-      });
-    }
-  }
-}
-
 function stepEffects(slice, dt, events, at) {
   for (const effect of [...slice.effects]) {
     effect.age += dt;
@@ -3206,112 +3049,6 @@ function stepEffects(slice, dt, events, at) {
       });
     }
   }
-}
-
-function finishMissile(slice, missile, cause) {
-  const index = slice.missiles.indexOf(missile);
-  if (index >= 0) slice.missiles.splice(index, 1);
-  slice.effects.push({
-    id: `${missile.id}-explosion`,
-    type: "missile-explosion",
-    missile: missile.id,
-    cause,
-    x: missile.x,
-    y: missile.y,
-    altitude: missile.altitude,
-    radius: missile.explosionRadius ?? HOMING_MISSILE.explosionRadius,
-    age: 0,
-    lifetime: HOMING_MISSILE.explosionLifetime,
-  });
-}
-
-function targetPresent(target) {
-  return target !== null
-    && typeof target === "object"
-    && target.active !== false
-    && Number.isFinite(target.x)
-    && Number.isFinite(target.y);
-}
-
-function targetAim(target) {
-  return { x: target.x, y: target.y, altitude: target.altitude ?? 0 };
-}
-
-function steerMissileToward(missile, aim, maxTurn) {
-  const tx = aim.x - missile.x;
-  const ty = aim.y - missile.y;
-  const ta = aim.altitude - missile.altitude;
-  const distance = Math.hypot(tx, ty, ta);
-  if (distance <= 0) return;
-  const dx = tx / distance;
-  const dy = ty / distance;
-  const da = ta / distance;
-  const dot = missile.dx * dx + missile.dy * dy + missile.dAltitude * da;
-  const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
-  if (angle <= 0 || maxTurn <= 0) return;
-  const blend = Math.min(1, maxTurn / angle);
-  const nx = missile.dx + (dx - missile.dx) * blend;
-  const ny = missile.dy + (dy - missile.dy) * blend;
-  const na = missile.dAltitude + (da - missile.dAltitude) * blend;
-  const length = Math.hypot(nx, ny, na);
-  if (length <= 0) return;
-  missile.dx = nx / length;
-  missile.dy = ny / length;
-  missile.dAltitude = na / length;
-}
-
-function damageTarget(target, damage) {
-  if (typeof target.takeDamage === "function") {
-    target.takeDamage(damage);
-  } else if (Number.isFinite(target.health)) {
-    target.health -= damage;
-    if (target.health <= 0) target.active = false;
-  }
-  return Number.isFinite(target.health) ? target.health : null;
-}
-
-function segmentTargetContact(x0, y0, a0, x1, y1, a1, target, radius) {
-  const width = (target.width ?? HOMING_MISSILE.targetWidth) + radius * 2;
-  const depth = (target.depth ?? HOMING_MISSILE.targetDepth) + radius * 2;
-  const height = (target.height ?? HOMING_MISSILE.targetHeight) + radius * 2;
-  const altitude = target.altitude ?? 0;
-  return segmentBoxContact(
-    x0,
-    y0,
-    a0,
-    x1,
-    y1,
-    a1,
-    target.x - width / 2,
-    target.x + width / 2,
-    target.y - depth / 2,
-    target.y + depth / 2,
-    altitude - height / 2,
-    altitude + height / 2,
-  );
-}
-
-function segmentBoxContact(x0, y0, z0, x1, y1, z1, minX, maxX, minY, maxY, minZ, maxZ) {
-  let tmin = 0;
-  let tmax = 1;
-  const axes = [
-    [x0, x1 - x0, minX, maxX],
-    [y0, y1 - y0, minY, maxY],
-    [z0, z1 - z0, minZ, maxZ],
-  ];
-  for (const [p, d, lo, hi] of axes) {
-    if (d === 0) {
-      if (p < lo || p > hi) return null;
-      continue;
-    }
-    let t0 = (lo - p) / d;
-    let t1 = (hi - p) / d;
-    if (t0 > t1) [t0, t1] = [t1, t0];
-    tmin = Math.max(tmin, t0);
-    tmax = Math.min(tmax, t1);
-    if (tmin > tmax) return null;
-  }
-  return tmin;
 }
 
 function insideBounds(x, y, bounds) {

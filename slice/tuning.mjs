@@ -84,6 +84,7 @@ export const ARMOUR = Object.freeze({
     medium: Object.freeze({ front: 0.5, side: 1, rear: 2 }),
     heavy: Object.freeze({ front: 0, side: 0.75, rear: 2 }),
     fortress: Object.freeze({ front: 0, side: 0, rear: 0 }),
+    structure: Object.freeze({ front: 1, side: 1, rear: 1 }),
   }),
 });
 
@@ -161,13 +162,14 @@ export const STALL = Object.freeze({
 });
 
 export const ROLES = Object.freeze({
-  assault: Object.freeze({ arrive: 3 }),
+  assault: Object.freeze({ arrive: 3, breach: 8 }),
   hunter: Object.freeze({ near: 7, far: 14, behindBulwark: 3, escort: 12, escortOffsets: Object.freeze([0, 2.6, -2.6, 5.2, -5.2]) }),
   flanker: Object.freeze({ paths: 2, distances: Object.freeze([7, 5.5, 4]), turns: Object.freeze([0, 20, 35]), clear: 3, ban: 2.5, banTime: 4 }),
   sniper: Object.freeze({ shots: 3, ring: 18, minMove: 6, candidates: 24 }),
   artillery: Object.freeze({ flee: 6, fleeTo: 10, minRange: 6, maxRange: 26, hide: 5, candidates: 16, interval: 4 }),
   bulwark: Object.freeze({ hold: 10 }),
   sapper: Object.freeze({ range: 16 }),
+  runner: Object.freeze({ reach: 2 }),
 });
 
 export const TOKENS = Object.freeze({
@@ -182,6 +184,24 @@ export const TOKENS = Object.freeze({
 export const SPLASH = Object.freeze({
   innerShare: 0.5,
   outer: 0.5,
+});
+
+export const SPECIALS = Object.freeze({
+  mortar: Object.freeze({ aim: 1.4, recover: 2, damage: 2, blast: 2.5, minRange: 6 }),
+  rail: Object.freeze({ aim: 1.2, recover: 2, damage: 2, range: SHELL.range }),
+});
+
+export const PICKUP = Object.freeze({
+  lifetime: 15,
+  radius: 0.6,
+  shield: 6,
+  rapidFire: 8,
+  freeze: 4,
+  freezeBoss: 2,
+  heavyShellCount: 3,
+  repair: 3,
+  supportChargeMax: 2,
+  rapidFireReload: 0.5,
 });
 
 export const GRIP = Object.freeze({
@@ -342,4 +362,54 @@ export const ARENA_VIEW = Object.freeze({
     firePulse: Object.freeze({ intensity: 14, range: 5, priority: 2 }),
     fireFlicker: 11,
   }),
+});
+
+export const UPGRADES = Object.freeze({
+  offer: 3,
+  supplyTake: 1.4,
+  apCore: Object.freeze({ frontShift: 1 }),
+  heShells: Object.freeze({ splash: 2 }),
+  doubleTap: Object.freeze({ burst: 2, reload: 1.25, gap: 0.12 }),
+  bankShot: Object.freeze({ bounces: 1, damage: 1.5 }),
+  tunedEngine: Object.freeze({ speed: 1.15, reverse: 1 }),
+  fastTraverse: Object.freeze({ turret: 1.5, reload: 0.85 }),
+  repairDrone: Object.freeze({ wait: 4, rate: 6, sp: 1 }),
+  reactivePlate: Object.freeze({ charge: 10 }),
+  mines: Object.freeze({ charges: 3, arm: 0.5, trigger: 1.3, blast: 2.5, damage: 5 }),
+  demolition: Object.freeze({ reach: 0.4 }),
+});
+
+export const MOMENTUM = Object.freeze({
+  styleStep: 1,
+  chargePerStep: 1,
+  overdrive: Object.freeze({ seconds: 6, reload: 0.6 }),
+});
+
+export const OBJECTIVES = Object.freeze({
+  beacon: Object.freeze({ sp: 12, pip: 2 }),
+  warning: Object.freeze({ lead: 0.75, margin: 0.4 }),
+  hunt: Object.freeze({ escapeReach: 2.5 }),
+});
+
+export const DIRECTOR = Object.freeze({
+  roster: Object.freeze([15, 22]),
+  caps: Object.freeze([3, 5, 6]),
+  firstDelay: 1,
+  interval: 3,
+  intermission: 15,
+  spawnSpread: 3,
+  spawnGap: 2.4,
+  spawnTries: 24,
+});
+
+export const STAGE = Object.freeze({
+  respawnDelay: 2,
+  spawnInvincible: 1,
+});
+
+export const SUPPORT = Object.freeze({
+  count: 10,
+  interval: 2,
+  altitude: 1.5,
+  damage: 2,
 });

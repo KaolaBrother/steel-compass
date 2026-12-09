@@ -1,3 +1,5 @@
+import { MOMENTUM } from "./tuning.mjs";
+
 export const STAKES = Object.freeze({
   startLives: 3,
   maxLives: 9,
@@ -55,6 +57,73 @@ export function resetChain(chain) {
   chain.multiplier = 1;
   chain.lastKillAt = null;
   return changed;
+}
+
+export const STYLE_KINDS = Object.freeze(["rear", "ricochet", "chain", "high", "crush"]);
+
+export function classifyKill(hit, targetTier = null) {
+  if (!hit || hit.blocked) return null;
+  if (hit.cause === "crush") return "crush";
+  if (hit.cause === "splash" && hit.source === "prop") return "chain";
+  if (hit.cause !== "shell") return null;
+  if (hit.zone === "rear") return "rear";
+  if (hit.bounced === true) return "ricochet";
+  if (
+    targetTier !== null
+    && hit.originTier !== null
+    && hit.originTier !== undefined
+    && hit.originTier > targetTier
+  ) return "high";
+  return null;
+}
+
+export function createMomentum() {
+  return {
+    chain: createChain(),
+    overdrive: { active: false, until: 0 },
+    support: 0,
+  };
+}
+
+export function momentumKill(m, at, kind, events, { target = null, x = null, y = null } = {}) {
+  const styled = kind !== null;
+  const step = 1 + (styled ? MOMENTUM.styleStep : 0);
+  const chain = m.chain;
+  const linked = chain.lastKillAt !== null && !chainExpired(chain, at);
+  chain.multiplier = linked
+    ? Math.min(chain.multiplier + step, STAKES.chainMax)
+    : Math.min(step, STAKES.chainMax);
+  chain.lastKillAt = at;
+  m.support += step * MOMENTUM.chargePerStep;
+  if (styled) events?.push({ type: "style-kill", at, kind, target, x, y });
+  const od = m.overdrive;
+  if (chain.multiplier >= STAKES.chainMax) {
+    if (!od.active) events?.push({ type: "overdrive-started", at });
+    od.active = true;
+    od.until = at + MOMENTUM.overdrive.seconds;
+  }
+  return chain.multiplier;
+}
+
+export function momentumHit(m, at, events) {
+  resetChain(m.chain);
+  const od = m.overdrive;
+  if (!od.active) return false;
+  od.active = false;
+  od.until = 0;
+  events?.push({ type: "overdrive-ended", at });
+  return true;
+}
+
+export function stepMomentum(m, at, events) {
+  const od = m.overdrive;
+  if (od.active && at >= od.until - TIME_EPSILON) {
+    od.active = false;
+    od.until = 0;
+    events?.push({ type: "overdrive-ended", at });
+    return true;
+  }
+  return false;
 }
 
 export function createTally() {

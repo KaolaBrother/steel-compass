@@ -1,0 +1,513 @@
+import { arenaRevision, compileArena, navCellIndex } from "./arena/compile.mjs";
+import { canSee } from "./ai/perception.mjs";
+import { createDirector, phaseSpent, startPhase, stepDirector } from "./ai/director.mjs";
+import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad } from "./ai/roles.mjs";
+import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
+import { createTank, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
+import { createArenaMissileContext, createMissileState, launchHomingMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
+import { createBeacon, createObjective, huntEscaping, markTarget, stepObjective } from "./objectives.mjs";
+import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
+import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
+import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
+import { createFireControl, stepFireControl } from "./fire-control.mjs";
+import { DIRECTOR, DRIVE, PICKUP, SIM, STAGE, SUPPORT, UNITS } from "./tuning.mjs";
+import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
+import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
+
+const EPS = 1e-9;
+const compiledArenas = new WeakMap();
+
+export function compiledArena(spec) {
+  let arena = compiledArenas.get(spec);
+  if (!arena) {
+    arena = compileArena(spec);
+    compiledArenas.set(spec, arena);
+  }
+  return arena;
+}
+
+export function stageRevision(stage) {
+  return arenaRevision({ arena: compiledArena(stage.arena).revision, id: stage.id, level: stage.level, par: stage.par ?? null, phases: stage.phases });
+}
+
+function mix(seed, salt) {
+  return (Math.imul((seed >>> 0) ^ salt, 0x9e3779b1) >>> 0) || salt;
+}
+
+export function createArenaContext(stage) {
+  const compiled = compiledArena(stage.arena);
+  const props = createWorldProps(compiled);
+  const box = { state: null };
+  const random = () => {
+    const state = box.state;
+    let t = (state.rng + 0x6d2b79f5) >>> 0;
+    state.rng = t;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    stage,
+    compiled,
+    props,
+    arena: props.arena,
+    planner: props.planner,
+    world: props.world,
+    ballistics: props.ballistics,
+    missiles: createArenaMissileContext(props.arena, props.world),
+    upgrades: createUpgrades({ compiled, ballistics: props.ballistics, isActive: props.isActive }),
+    isActive: props.isActive,
+    visible: (a, b) => canSee(props.planner, a, b),
+    random,
+    bind: (state) => {
+      box.state = state;
+    },
+  };
+}
+
+export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, score = 0 } = {}) {
+  const state = { rng: seed >>> 0 };
+  const ctx = createArenaContext(stage);
+  ctx.bind(state);
+  const { compiled, world } = ctx;
+  const [sx, sy] = compiled.markers.start;
+  const heading = compiled.markers.beacon ? [compiled.markers.beacon[0] - sx, compiled.markers.beacon[1] - sy] : [0, 1];
+  const player = armTank(createTank(world, { id: 0, faction: "player", hull: UNITS.player.hull, x: sx, y: sy, fx: heading[0], fy: heading[1] }), "player");
+  player.invincible = STAGE.spawnInvincible;
+  player.invincibleSource = "spawn";
+  const needsBeacon = stage.phases.some((p) => p.objective.kind === "defend");
+  const beacon = needsBeacon ? createBeacon(world, compiled.markers.beacon) : null;
+  Object.assign(state, {
+    seed: seed >>> 0,
+    step: 0,
+    time: 0,
+    outcome: null,
+    cause: null,
+    score,
+    livesLost: 0,
+    tally: createTally(),
+    player,
+    alive: true,
+    respawnAt: null,
+    spawnHeading: [player.fx, player.fy],
+    playerFc: createFireControl(),
+    supportWas: false,
+    strike: null,
+    enemies: [],
+    brains: [],
+    nextId: 1,
+    beacon,
+    squad: null,
+    shells: createShellState(),
+    world: createWorldPropsState(ctx.props, { seed: mix(seed, 0x51ed270b) }),
+    missiles: createMissileState(),
+    pickups: createPickupState({ lives }),
+    upgrades: createUpgradeState(ctx.upgrades, { seed: mix(seed, 0x2c1b3c6d), drops: stage.phases.length - 1 }),
+    phase: 0,
+    objective: null,
+    intermission: null,
+    director: createDirector(),
+    result: null,
+  });
+  state.squad = createSquad(ctx.arena, ctx.planner, { level: stage.level ?? 1, intel: player, target: beacon });
+  const events = [];
+  beginPhase({ stage, ctx, state }, 0, events);
+  return { stage, ctx, state, events };
+}
+
+function beginPhase(sim, index, events) {
+  const { stage, ctx, state } = sim;
+  const spec = stage.phases[index];
+  state.phase = index;
+  state.objective = createObjective(ctx.compiled, spec.objective);
+  state.intermission = null;
+  startPhase(state.director, stage, index, state.time);
+  if (spec.objective.kind === "defend" && state.beacon) {
+    state.squad.objective = [state.beacon.x, state.beacon.y];
+    state.squad.target = state.beacon;
+  } else {
+    state.squad.target = null;
+  }
+  events.push({ type: "phase-changed", at: state.time, phase: index, phases: stage.phases.length, objective: spec.objective.kind });
+}
+
+function liveTanks(state) {
+  return state.alive ? [state.player, ...state.enemies] : [...state.enemies];
+}
+
+function placeEnemy(sim, entry) {
+  const { ctx, state } = sim;
+  const nav = ctx.planner.nav;
+  const gates = entry.gates.map((name) => ctx.compiled.markers.gates.find((g) => g.name === name).at);
+  const tanks = liveTanks(state);
+  const start = Math.floor(ctx.random() * gates.length);
+  for (let tries = 0; tries < DIRECTOR.spawnTries; tries += 1) {
+    const [gx, gy] = gates[(start + tries) % gates.length];
+    const x = gx + (ctx.random() * 2 - 1) * DIRECTOR.spawnSpread;
+    const y = gy + (ctx.random() * 2 - 1) * DIRECTOR.spawnSpread;
+    const i = navCellIndex(nav, x, y);
+    if (i < 0 || nav.blocked[i] !== 0) continue;
+    if (tanks.some((t) => (t.x - x) * (t.x - x) + (t.y - y) * (t.y - y) < DIRECTOR.spawnGap * DIRECTOR.spawnGap)) continue;
+    return [x, y];
+  }
+  return null;
+}
+
+function spawnEnemy(sim, entry, [x, y], events) {
+  const { ctx, state } = sim;
+  const goal = state.beacon && state.objective.kind === "defend" ? state.beacon : state.player;
+  const id = state.nextId;
+  state.nextId += 1;
+  const tank = armTank(createTank(ctx.world, { id, faction: "enemy", hull: UNITS[entry.unit].hull, x, y, fx: goal.x - x, fy: goal.y - y }), entry.unit);
+  if (entry.carrier) tank.carrier = entry.carrier;
+  if (entry.mark) tank.marked = true;
+  const role = entry.role ?? roleOf(entry.unit, Math.floor(ctx.random() * rolesOf(entry.unit).length));
+  const brain = createBrain(tank, role, ctx.random);
+  state.enemies.push(tank);
+  state.brains.push(brain);
+  if (entry.mark) markTarget(state.objective, tank, state.time);
+  events.push({
+    type: "enemy-spawned",
+    at: state.time,
+    enemy: id,
+    unit: entry.unit,
+    variant: entry.unit,
+    role,
+    x,
+    y,
+    heading: { x: tank.fx, y: tank.fy },
+    carrier: tank.carrier ?? null,
+    marked: entry.mark === true,
+    phase: state.phase,
+  });
+  return tank;
+}
+
+function startStrike(sim, events) {
+  const { state } = sim;
+  const charges = state.pickups;
+  if (state.strike !== null || charges.supportCharges <= 0) return;
+  charges.supportCharges -= 1;
+  state.strike = { timer: 0, launched: 0, max: SUPPORT.count };
+  events.push({ type: "missile-strike-started", at: state.time, max: SUPPORT.count });
+  launchStrikeMissile(sim, events);
+}
+
+function launchStrikeMissile(sim, events) {
+  const { ctx, state } = sim;
+  const strike = state.strike;
+  const targets = state.enemies.filter((t) => t.sp > 0);
+  if (!state.alive || targets.length === 0) return;
+  const target = targets[Math.floor(ctx.random() * targets.length) % targets.length];
+  const p = state.player;
+  const missile = launchHomingMissile(state.missiles, {
+    position: { x: p.x, y: p.y, altitude: p.h + SUPPORT.altitude },
+    target,
+    damage: SUPPORT.damage,
+    source: p,
+  });
+  strike.launched += 1;
+  events.push({
+    type: "missile-launched",
+    at: state.time,
+    id: missile.id,
+    x: missile.x,
+    y: missile.y,
+    altitude: missile.altitude,
+    damage: missile.damage,
+    target: target.id,
+    targetPresent: true,
+    strike: true,
+    strikeLaunched: strike.launched,
+    strikeMax: strike.max,
+  });
+  if (strike.launched >= strike.max) {
+    state.strike = null;
+    events.push({ type: "missile-strike-complete", at: state.time, launched: strike.launched });
+  }
+}
+
+function stepStrike(sim, events) {
+  const strike = sim.state.strike;
+  if (strike === null) return;
+  strike.timer += SIM.dt;
+  if (strike.timer >= SUPPORT.interval - EPS) {
+    strike.timer = 0;
+    launchStrikeMissile(sim, events);
+  }
+}
+
+function playerReload(state) {
+  const p = state.player;
+  if (p.rapidFire === true && p.mods) p.mods.reload *= PICKUP.rapidFireReload;
+}
+
+function reap(sim, from, events) {
+  const { state } = sim;
+  const at = state.time;
+  const end = events.length;
+  for (let k = from; k < end; k += 1) {
+    const e = events[k];
+    if (e.type !== "tank-destroyed") continue;
+    if (e.target === state.player.id && state.alive) {
+      state.alive = false;
+      state.livesLost += 1;
+      state.pickups.lives -= 1;
+      state.strike = null;
+      events.push({ type: "player-destroyed", at, x: state.player.x, y: state.player.y, lives: state.pickups.lives, score: state.score });
+      if (state.pickups.lives <= 0) finish(sim, "game-over", "lives", events);
+      else state.respawnAt = at + STAGE.respawnDelay;
+      continue;
+    }
+    const i = state.enemies.findIndex((t) => t.id === e.target);
+    if (i < 0) continue;
+    const tank = state.enemies[i];
+    if (e.owner === state.player.id || e.by === state.player.id) {
+      const value = enemyScore(tank.unit);
+      const multiplier = state.upgrades.momentum.chain.multiplier;
+      state.score += value * multiplier;
+      recordKill(state.tally, tank.unit, value, multiplier);
+    }
+    if (tank.carrier) spawnPickup(state.pickups, tank.carrier, tank.x, tank.y, events, { at, enemy: tank.id });
+    state.enemies.splice(i, 1);
+    const b = state.brains.findIndex((x) => x.id === tank.id);
+    if (b >= 0) state.brains.splice(b, 1);
+    releaseToken(state.squad, tank.id, at);
+    state.squad.flankers.delete(tank.id);
+  }
+  if (state.outcome !== null) return;
+  if (!state.alive && state.respawnAt !== null && at >= state.respawnAt - EPS) respawn(sim, events);
+  const p = state.player;
+  if (p.invincibleSource === "spawn" && p.invincible > 0) {
+    p.invincible = Math.max(0, p.invincible - SIM.dt);
+    if (p.invincible === 0) p.invincibleSource = null;
+  }
+}
+
+function respawn(sim, events) {
+  const { ctx, state } = sim;
+  const p = state.player;
+  const [sx, sy] = ctx.compiled.markers.start;
+  p.x = sx;
+  p.y = sy;
+  p.fx = state.spawnHeading[0];
+  p.fy = state.spawnHeading[1];
+  p.tx = p.fx;
+  p.ty = p.fy;
+  p.vx = 0;
+  p.vy = 0;
+  p.drive = 0;
+  p.reverseTimer = 0;
+  p.tier = tierAt(ctx.world, sx, sy);
+  updateTier(ctx.world, p);
+  p.sp = p.spMax;
+  p.invincible = STAGE.spawnInvincible;
+  p.invincibleSource = "spawn";
+  state.alive = true;
+  state.respawnAt = null;
+  events.push({ type: "player-respawned", at: state.time, x: p.x, y: p.y, sp: p.sp, invincible: p.invincible, lives: state.pickups.lives });
+}
+
+function finish(sim, outcome, cause, events) {
+  const { stage, state } = sim;
+  if (state.outcome !== null) return;
+  state.outcome = outcome;
+  state.cause = cause;
+  state.respawnAt = null;
+  if (outcome === "game-over") {
+    events.push({ type: "game-over", at: state.time, cause, score: state.score, lives: state.pickups.lives, phase: state.phase });
+    return;
+  }
+  const result = settleStage({ time: state.time, par: stage.par ?? null, livesLost: state.livesLost, lives: state.pickups.lives, stage: null });
+  state.score += result.bonusScore;
+  state.pickups.lives = result.lives;
+  state.result = result;
+  events.push({
+    type: "level-complete",
+    at: state.time,
+    score: state.score,
+    lives: state.pickups.lives,
+    timeSeconds: result.timeSeconds,
+    parSeconds: result.parSeconds,
+    bonuses: result.bonuses,
+    bonusScore: result.bonusScore,
+    stars: result.stars,
+  });
+}
+
+function advancePhase(sim, events) {
+  const { stage, ctx, state } = sim;
+  const objective = state.objective;
+  if (state.intermission !== null) {
+    const picked = events.some((e) => e.type === "upgrade-picked");
+    const offer = state.upgrades.drop?.phase === "offer";
+    if (picked || (!offer && state.time >= state.intermission.until - EPS)) beginPhase(sim, state.phase + 1, events);
+    return;
+  }
+  if (objective.status === "lost") {
+    finish(sim, "game-over", objective.cause, events);
+    return;
+  }
+  if (objective.status !== "won") return;
+  if (state.phase >= stage.phases.length - 1) {
+    finish(sim, "level-complete", objective.cause, events);
+    return;
+  }
+  landSupply(ctx.upgrades, state.upgrades, events, state.time);
+  state.intermission = { until: state.time + DIRECTOR.intermission };
+}
+
+function axis(v) {
+  const n = Math.round(Number(v) || 0);
+  return n > DRIVE.axisMax ? DRIVE.axisMax : n < -DRIVE.axisMax ? -DRIVE.axisMax : n;
+}
+
+function stick(v) {
+  return v && typeof v === "object" ? { x: axis(v.x), y: axis(v.y) } : null;
+}
+
+export function normalizeAction(action) {
+  const a = action ?? {};
+  const point = a.aimPoint && Number.isFinite(a.aimPoint.x) && Number.isFinite(a.aimPoint.y) ? { x: a.aimPoint.x, y: a.aimPoint.y } : null;
+  return {
+    move: stick(a.move) ?? { x: 0, y: 0 },
+    aim: stick(a.aim),
+    assist: a.assist === true,
+    aimPoint: point,
+    fire: a.fire === true,
+    ability: a.ability === true,
+    support: a.support === true,
+    pick: a.pick === 0 || a.pick === 1 || a.pick === 2 ? a.pick : null,
+  };
+}
+
+export function stepArenaSlice(sim, input = null) {
+  const { stage, ctx, state } = sim;
+  const events = [];
+  if (state.outcome !== null) return events;
+  const action = normalizeAction(input);
+  const p = state.player;
+  const at = state.time;
+  if (state.upgrades.drop?.phase === "offer") {
+    stepUpgrades(ctx.upgrades, state.upgrades, liveTanks(state), state.shells, events, { action, player: p });
+    playerReload(state);
+    if (state.intermission !== null) advancePhase(sim, events);
+    return events;
+  }
+
+  const playerAction = state.alive ? action : null;
+
+  if (state.intermission === null) {
+    const view = {
+      time: at,
+      dt: SIM.dt,
+      active: state.enemies.length,
+      progress: state.objective.progress,
+      place: (entry) => placeEnemy(sim, entry),
+    };
+    for (const { entry, tank } of stepDirector(state.director, stage, view, events)) spawnEnemy(sim, entry, tank, events);
+  }
+  const all = liveTanks(state);
+  const beacon = state.objective.kind === "defend" ? state.beacon : null;
+  const allTargets = beacon ? [...all, beacon] : all;
+
+  if (huntEscaping(state.objective, at)) {
+    const runner = state.brains.find((b) => b.id === state.objective.target);
+    if (runner && runner.role !== "runner") {
+      runner.role = "runner";
+      runner.exit = state.objective.escape.at;
+      events.push({ type: "target-escaping", at, enemy: runner.id, x: runner.exit[0], y: runner.exit[1] });
+    }
+  }
+  const awake = state.brains.filter((b) => {
+    const t = state.enemies.find((e) => e.id === b.id);
+    return t && t.frozen !== true;
+  });
+  const enemyActions = thinkSquad(state.squad, awake, all, p, at, state.step, events);
+  const actions = all.map((t) => (t === p ? playerAction : enemyActions.get(t.id) ?? null));
+  stepTanks(ctx.world, all, actions);
+
+  if (state.alive) {
+    if (stepFireControl(state.playerFc, p, playerAction, { tanks: all, visible: ctx.visible })) {
+      firePickupShell(state.pickups, state.shells, p, events, { at });
+    }
+    const support = playerAction?.support === true;
+    if (support && !state.supportWas) startStrike(sim, events);
+    state.supportWas = support;
+  } else {
+    state.supportWas = false;
+  }
+  for (const b of awake) {
+    if (!b.special || b.special.kind !== "barrage") continue;
+    const tank = state.enemies.find((e) => e.id === b.id);
+    startSpecialAttack(allTargets, tank, "mortar", { x: b.special.at[0], y: b.special.at[1] }, events, { at, missiles: state.missiles.missiles });
+  }
+  for (const shooter of fireSquad(state.squad, awake, all, p, at, events)) {
+    if (shooter.unit === "rail") {
+      const b = awake.find((x) => x.id === shooter.id);
+      const target = b?.order.target ?? null;
+      if (target) startSpecialAttack(allTargets, shooter, "rail", target, events, { at, missiles: state.missiles.missiles });
+      continue;
+    }
+    fireShell(state.shells, shooter, events, { at });
+  }
+
+  const from = events.length;
+  if (beacon) beacon.absorb = state.pickups.beaconWard === true;
+  stepShells(ctx.ballistics, state.shells, allTargets, events, { at, active: ctx.isActive });
+  stepSpecialAttacks(ctx.ballistics, allTargets, events, { at, active: ctx.isActive });
+  stepStrike(sim, events);
+  stepArenaMissiles(ctx.missiles, state.missiles, SIM.dt, events, { at, active: ctx.isActive });
+  stepMissileEffects(state.missiles, SIM.dt, events, { at });
+  if (beacon && state.pickups.beaconWard === true && beacon.absorb !== true) {
+    const hit = events.findLast((e) => e.type === "tank-hit" && e.target === beacon.id && e.absorbed === true);
+    absorbBeaconHit(state.pickups, events, { at, x: beacon.x, y: beacon.y, source: hit?.source ?? null });
+  }
+  if (beacon) beacon.absorb = false;
+
+  stepWorldProps(ctx.props, state.world, all, state.shells, events, { from });
+
+  stepObjective(state.objective, {
+    at,
+    time: at,
+    events: events.slice(from),
+    beacon: state.beacon,
+    shells: state.shells.shells,
+    tanks: all,
+    spent: state.intermission === null && phaseSpent(state.director) && state.enemies.length === 0,
+  }, events);
+
+  if (state.alive) {
+    stepPickups(state.pickups, p, state.enemies, events, { at });
+    stepPickupEffects(state.pickups, p, state.enemies, events, { at });
+  }
+  stepUpgrades(ctx.upgrades, state.upgrades, all, state.shells, events, { action: playerAction, player: state.alive ? p : null });
+  playerReload(state);
+
+  reap(sim, from, events);
+  state.step += 1;
+  state.time = state.step * SIM.dt;
+  if (state.outcome === null) advancePhase(sim, events);
+  return events;
+}
+
+export function arenaView(sim) {
+  const { state } = sim;
+  const tanks = liveTanks(state);
+  return {
+    time: state.time,
+    phase: state.phase,
+    phases: sim.stage.phases.length,
+    outcome: state.outcome,
+    score: state.score,
+    lives: state.pickups.lives,
+    tanks,
+    beacon: state.beacon,
+    shells: state.shells.shells.map((s) => ({ id: s.id, x: s.x, y: s.y, h: s.h, dx: s.dx, dy: s.dy, faction: s.faction })),
+    chunks: state.world.chunks.map((c) => ({ id: c.id, state: c.state })),
+    props: state.world.props.map((q) => ({ id: q.id, kind: q.kind, state: q.state, t: q.t })),
+    objective: { kind: state.objective.kind, status: state.objective.status, progress: state.objective.progress, markers: state.objective.markers },
+    worldRevision: state.world.worldRevision,
+    supply: state.upgrades.drop,
+  };
+}
