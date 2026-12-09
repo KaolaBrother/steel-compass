@@ -1,0 +1,238 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ARENA_HUD, arenaHudModel } from "../slice/screens.mjs";
+import { ARENA_HUD_POOL, createArenaHud } from "./arena/hud.mjs";
+
+const RECT = { x: 100, y: 100, w: 200, h: 200 };
+const VIEWPORT = { w: 400, h: 400 };
+const CENTRE = { x: 200, y: 200 };
+const identity = (x, y) => ({ x, y });
+
+function stubDom() {
+  const writes = { count: 0 };
+  const listeners = new Map();
+  const element = (tag) => {
+    const attributes = new Map();
+    const node = {
+      tag,
+      className: "",
+      children: [],
+      attributes,
+      style: {
+        values: new Map(),
+        setProperty(name, value) {
+          writes.count += 1;
+          this.values.set(name, value);
+        },
+      },
+      append(...nodes) {
+        writes.count += 1;
+        node.children.push(...nodes);
+      },
+      setAttribute(name, value) {
+        writes.count += 1;
+        attributes.set(name, String(value));
+      },
+    };
+    for (const key of ["textContent", "innerHTML", "hidden"]) {
+      let value = key === "hidden" ? false : "";
+      Object.defineProperty(node, key, {
+        get: () => value,
+        set(next) {
+          writes.count += 1;
+          value = next;
+          if (key === "textContent") node.children.length = 0;
+        },
+      });
+    }
+    return node;
+  };
+  const doc = { createElement: element };
+  const target = {
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    emit: (type, detail) => listeners.get(type)?.({ detail }),
+  };
+  return { doc, target, writes, root: element("section") };
+}
+
+function find(node, className) {
+  const found = [];
+  const walk = (current) => {
+    if (String(current.className).split(" ").includes(className)) found.push(current);
+    current.children.forEach(walk);
+  };
+  walk(node);
+  return found;
+}
+
+function baseInput(patch = {}) {
+  return {
+    stage: 1,
+    stageLabel: "第一关 · 集市广场",
+    lives: 3,
+    enemies: 6,
+    score: 1250,
+    chain: 1,
+    structure: { sp: 8, spMax: 8 },
+    reload: { remaining: 0, total: 0.8 },
+    aim: { from: { x: 200, y: 200 }, to: { x: 260, y: 200 } },
+    entities: [{ x: 700, y: 200, kind: "threat" }],
+    markers: [{ x: 150, y: 150, kind: "objective", label: "信标" }],
+    objective: { kind: "defend", phase: { index: 1, count: 2 }, progress: 0.5, sp: 6, spMax: 6 },
+    buttons: [
+      { key: "ability", name: "导弹齐射", icon: "missile", charges: 1, maxCharges: 2, usable: true },
+      { key: "support", name: "支援", icon: "heart", charges: 2, maxCharges: 2, usable: false },
+    ],
+    clock: { kind: "tide", seconds: 12, total: 40 },
+    ...patch,
+  };
+}
+
+const model = (patch = {}) =>
+  arenaHudModel(baseInput(patch), { project: identity, protectedRect: RECT, viewport: VIEWPORT });
+
+function mount() {
+  const dom = stubDom();
+  const hud = createArenaHud(dom.root, { doc: dom.doc, target: dom.target });
+  const one = (className) => find(dom.root, className)[0];
+  return { ...dom, hud, one, all: (className) => find(dom.root, className) };
+}
+
+test("the model drives the DOM: band, pips, banner, arrows, aim, buttons and clock", () => {
+  const { hud, one, all } = mount();
+  hud.render(model({ structure: { sp: 5, spMax: 8 }, enemies: 9 }));
+  assert.equal(one("ahud-stage").textContent, "1");
+  assert.equal(one("ahud-stage").attributes.get("aria-label"), "第一关 · 集市广场");
+  assert.deepEqual(
+    all("ahud-sp").slice(0, 4).map((pip) => pip.attributes.get("data-fill")),
+    ["1", "1", "0.5", "0"],
+  );
+  assert.equal(one("ahud-enemies-count").textContent, "9");
+  assert.equal(one("ahud-objective-label").textContent, "保卫");
+  assert.equal(one("ahud-objective-phase").textContent, "阶段 1/2");
+  assert.equal(one("ahud-objective-fill").style.values.get("width"), "50%");
+  assert.equal(one("ahud-clock-seconds").textContent, "12");
+  assert.equal(one("ahud-clock-label").textContent, "潮汐");
+  const arrow = all("ahud-arrow")[0];
+  assert.equal(arrow.hidden, false);
+  assert.equal(arrow.attributes.get("data-kind"), "threat");
+  assert.match(arrow.style.values.get("transform"), /^translate\(3\d\d\.?.*px, 183px\)$/u);
+  const arrowIcon = find(arrow, "ahud-arrow-icon")[0];
+  assert.equal(arrowIcon.style.values.get("transform"), "rotate(0deg)");
+  const line = one("ahud-aim-line");
+  assert.equal(line.hidden, false);
+  assert.equal(line.style.values.get("width"), "60px");
+  assert.equal(line.style.values.get("transform"), "translate(200px, 200px) rotate(0deg)");
+  const reticle = one("ahud-reticle");
+  assert.equal(reticle.style.values.get("transform"), "translate(242px, 182px)");
+  assert.equal(reticle.style.values.get("--ratio"), "1");
+  const ability = hud.buttons.get("ability");
+  assert.ok(ability);
+  assert.equal(ability.label.textContent, "导弹齐射");
+  assert.deepEqual(ability.pips.map((pip) => pip.attributes.get("data-filled")), ["true", "false"]);
+  const support = hud.buttons.get("support");
+  assert.equal(support.element.attributes.get("data-usable"), "false");
+  hud.render(model({ enemies: null, objective: null, clock: null, entities: [], aim: null }));
+  assert.equal(one("ahud-enemies").hidden, true);
+  assert.equal(one("ahud-objective").hidden, true);
+  assert.equal(one("ahud-clock").hidden, true);
+  assert.equal(all("ahud-arrow")[0].hidden, true);
+  assert.equal(one("ahud-aim-line").hidden, true);
+  assert.equal(one("ahud-reticle").hidden, true);
+});
+
+test("a frame with no value change performs no DOM write", () => {
+  const { hud, writes } = mount();
+  const busy = model({ chain: 1, score: 0 });
+  hud.render(busy);
+  for (let i = 0; i < 200; i += 1) hud.update(1 / 60);
+  const settled = writes.count;
+  for (let i = 0; i < 60; i += 1) {
+    hud.render(busy);
+    hud.update(1 / 60, []);
+  }
+  assert.equal(writes.count, settled);
+});
+
+test("the score counts up to its target and snaps on bind", () => {
+  const { hud, one } = mount();
+  hud.render(model({ score: 0 }));
+  hud.render(model({ score: 500 }));
+  assert.equal(one("ahud-score").textContent, "0");
+  hud.update(1 / 60);
+  const part = Number(one("ahud-score").textContent);
+  assert.ok(part > 0 && part < 500, `mid count ${part}`);
+  for (let i = 0; i < 120; i += 1) hud.update(1 / 60);
+  assert.equal(one("ahud-score").textContent, "500");
+  hud.render(model({ score: 900 }));
+  hud.bind();
+  assert.equal(one("ahud-score").textContent, "900");
+});
+
+test("style-kill, supply, phase and overdrive events raise Chinese callouts that expire", () => {
+  const { hud, all, one } = mount();
+  hud.render(model());
+  const shown = () => all("ahud-callout").filter((c) => c.hidden === false);
+  hud.update(1 / 60, [{ type: "style-kill", kind: "rear" }]);
+  assert.equal(shown().length, 1);
+  hud.update(1.5, []);
+  assert.equal(shown().length, 1);
+  hud.update(0, [{ type: "overdrive-started" }]);
+  assert.equal(shown().length, 2);
+  const texts = shown().map((c) => find(c, "ahud-callout-text")[0].textContent);
+  assert.deepEqual(texts, ["背击", "超载！"]);
+  assert.equal(one("ahud-live").textContent, "超载！");
+  hud.update(1.0, []);
+  assert.equal(shown().length, 1);
+  assert.equal(find(shown()[0], "ahud-callout-text")[0].textContent, "超载！");
+  hud.update(ARENA_HUD.calloutSeconds, []);
+  assert.equal(shown().length, 0);
+  hud.update(1 / 60, [{ type: "phase-changed", phase: 2, phases: 3 }]);
+  assert.equal(shown()[0].attributes.get("data-tone"), "info");
+  assert.equal(find(shown()[0], "ahud-callout-text")[0].textContent, "阶段 2/3");
+});
+
+test("a chain increase raises a momentum callout once", () => {
+  const { hud, all } = mount();
+  hud.render(model({ chain: 1 }));
+  hud.render(model({ chain: 3 }));
+  const shown = all("ahud-callout").filter((c) => c.hidden === false);
+  assert.equal(shown.length, 1);
+  assert.equal(find(shown[0], "ahud-callout-text")[0].textContent, "势能 ×3");
+  hud.render(model({ chain: 3 }));
+  assert.equal(all("ahud-callout").filter((c) => c.hidden === false).length, 1);
+});
+
+test("markers render at projected positions with their label", () => {
+  const { hud, all } = mount();
+  hud.render(model());
+  const marker = all("ahud-marker")[0];
+  assert.equal(marker.hidden, false);
+  assert.equal(marker.attributes.get("data-kind"), "objective");
+  assert.equal(marker.style.values.get("transform"), "translate(150px, 150px)");
+  assert.equal(find(marker, "ahud-marker-label")[0].textContent, "信标");
+});
+
+test("the arrow pool matches the model cap", () => {
+  const { all } = mount();
+  assert.equal(all("ahud-arrow").length, ARENA_HUD_POOL.arrows);
+  assert.equal(all("ahud-marker").length, ARENA_HUD_POOL.markers);
+  assert.equal(all("ahud-callout").length, ARENA_HUD_POOL.callouts);
+});
+
+test("no rendered text carries an English word", () => {
+  const { hud, root } = mount();
+  hud.render(model({ chain: 3 }));
+  hud.update(1 / 60, [{ type: "style-kill", kind: "crush" }, { type: "supply-landed" }]);
+  const words = [];
+  const walk = (node) => {
+    if (node.hidden !== true && typeof node.textContent === "string" && node.textContent.length > 0) {
+      words.push(node.textContent);
+    }
+    node.children.forEach(walk);
+  };
+  walk(root);
+  for (const value of words) {
+    assert.equal(/[A-Za-z]/u.test(value), false, `English text: ${value}`);
+  }
+});

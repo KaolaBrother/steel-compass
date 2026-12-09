@@ -483,3 +483,399 @@ export function screenView(state) {
     gameOverCause: current.gameOverMessage === LABELS.eagleDestroyed ? "eagle" : "tank",
   };
 }
+
+export const ARENA_HUD = Object.freeze({
+  spPerPip: 2,
+  maxArrows: 8,
+  arrowSize: 34,
+  arrowGap: 6,
+  calloutSeconds: 2.4,
+});
+
+export const ARENA_HUD_LABELS = Object.freeze({
+  lives: "生命",
+  score: "分数",
+  enemies: "敌军",
+  structure: "结构",
+  momentum: "势能",
+  overdrive: "超载",
+  fire: "开火",
+  ready: "就绪",
+});
+
+export const ARENA_OBJECTIVE_LABELS = Object.freeze({
+  defend: "保卫",
+  escort: "护送",
+  breach: "破袭",
+  hold: "坚守",
+  hunt: "猎杀",
+});
+
+export const ARENA_CLOCK_KINDS = Object.freeze({
+  tide: Object.freeze({ label: "潮汐", icon: "clock" }),
+  pour: Object.freeze({ label: "浇注", icon: "flame" }),
+});
+
+export const ARENA_STYLE_KILLS = Object.freeze({
+  rear: "背击",
+  ricochet: "跳弹",
+  chain: "连锁",
+  high: "高地",
+  crush: "碾压",
+});
+
+const ARROW_KINDS = new Set(["threat", "objective", "pickup"]);
+const ARROW_PRIORITY = Object.freeze({ threat: 30, objective: 20, pickup: 10 });
+const OBJECTIVE_KINDS = new Set(Object.keys(ARENA_OBJECTIVE_LABELS));
+
+function finitePoint(point, name) {
+  if (
+    point === null
+    || typeof point !== "object"
+    || !Number.isFinite(point.x)
+    || !Number.isFinite(point.y)
+  ) {
+    throw new TypeError(`invalid ${name}`);
+  }
+  return { x: point.x, y: point.y };
+}
+
+function clampUnitInterval(value, name) {
+  if (!Number.isFinite(value)) {
+    throw new TypeError(`invalid ${name}: ${value}`);
+  }
+  return Math.min(1, Math.max(0, value));
+}
+
+function structurePips(sp, spMax) {
+  const total = Math.ceil(spMax / ARENA_HUD.spPerPip);
+  const pips = [];
+  for (let index = 0; index < total; index += 1) {
+    const fill = Math.min(ARENA_HUD.spPerPip, Math.max(0, sp - index * ARENA_HUD.spPerPip))
+      / ARENA_HUD.spPerPip;
+    pips.push(fill === 1 ? 1 : fill === 0 ? 0 : 0.5);
+  }
+  return pips;
+}
+
+function normalizeArenaObjective(input) {
+  if (input === undefined || input === null) return null;
+  if (typeof input !== "object" || !OBJECTIVE_KINDS.has(input.kind)) {
+    throw new TypeError("invalid objective.kind");
+  }
+  const progress = clampUnitInterval(input.progress, "objective.progress");
+  let phase = null;
+  if (input.phase !== undefined && input.phase !== null) {
+    if (
+      typeof input.phase !== "object"
+      || !Number.isInteger(input.phase.index)
+      || input.phase.index < 1
+      || !Number.isInteger(input.phase.count)
+      || input.phase.count < input.phase.index
+    ) {
+      throw new TypeError("invalid objective.phase");
+    }
+    phase = { index: input.phase.index, count: input.phase.count };
+  }
+  let pips = null;
+  if (input.sp !== undefined || input.spMax !== undefined) {
+    if (!Number.isFinite(input.sp) || input.sp < 0 || !Number.isFinite(input.spMax) || input.spMax <= 0) {
+      throw new TypeError("invalid objective structure");
+    }
+    pips = structurePips(input.sp, input.spMax);
+  }
+  if (input.label !== undefined && input.label !== null && typeof input.label !== "string") {
+    throw new TypeError("invalid objective.label");
+  }
+  return {
+    kind: input.kind,
+    label: input.label ?? ARENA_OBJECTIVE_LABELS[input.kind],
+    phase,
+    phaseLabel: phase === null ? "" : `阶段 ${phase.index}/${phase.count}`,
+    progress,
+    pips,
+  };
+}
+
+function normalizeArenaClock(input) {
+  if (input === undefined || input === null) return null;
+  if (
+    typeof input !== "object"
+    || !Number.isFinite(input.seconds)
+    || input.seconds < 0
+    || !Number.isFinite(input.total)
+    || input.total <= 0
+  ) {
+    throw new TypeError("invalid clock");
+  }
+  const preset = ARENA_CLOCK_KINDS[input.kind] ?? null;
+  const icon = input.icon ?? preset?.icon ?? "clock";
+  const label = input.label ?? preset?.label ?? "";
+  if (typeof icon !== "string" || typeof label !== "string") {
+    throw new TypeError("invalid clock face");
+  }
+  return {
+    kind: input.kind ?? null,
+    icon,
+    label,
+    seconds: input.seconds,
+    total: input.total,
+    ratio: clampUnitInterval(input.seconds / input.total, "clock.ratio"),
+  };
+}
+
+function normalizeArenaButton(input) {
+  if (
+    input === null
+    || typeof input !== "object"
+    || typeof input.key !== "string"
+    || input.key.length === 0
+    || typeof input.name !== "string"
+    || input.name.length === 0
+    || typeof input.icon !== "string"
+    || input.icon.length === 0
+    || !Number.isInteger(input.charges)
+    || !Number.isInteger(input.maxCharges)
+    || input.maxCharges < 1
+    || typeof input.usable !== "boolean"
+  ) {
+    throw new TypeError("invalid button");
+  }
+  return {
+    key: input.key,
+    name: input.name,
+    icon: input.icon,
+    charges: Math.min(input.maxCharges, Math.max(0, input.charges)),
+    maxCharges: input.maxCharges,
+    usable: input.usable,
+  };
+}
+
+function arrowLayout(entities, project, rect, viewport) {
+  const centre = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+  const reach = ARENA_HUD.arrowSize / 2 + ARENA_HUD.arrowGap;
+  const ring = {
+    x: rect.x - reach,
+    y: rect.y - reach,
+    w: rect.w + reach * 2,
+    h: rect.h + reach * 2,
+  };
+  const inset = ARENA_HUD.arrowSize / 2 + 2;
+  const candidates = [];
+  for (const [order, entity] of entities.entries()) {
+    const projected = finitePoint(project(entity.x, entity.y), "projected entity");
+    if (
+      projected.x >= rect.x && projected.x <= rect.x + rect.w
+      && projected.y >= rect.y && projected.y <= rect.y + rect.h
+    ) {
+      continue;
+    }
+    const dx = projected.x - centre.x;
+    const dy = projected.y - centre.y;
+    if (dx === 0 && dy === 0) continue;
+    const tx = dx > 0
+      ? (ring.x + ring.w - centre.x) / dx
+      : dx < 0 ? (ring.x - centre.x) / dx : Number.POSITIVE_INFINITY;
+    const ty = dy > 0
+      ? (ring.y + ring.h - centre.y) / dy
+      : dy < 0 ? (ring.y - centre.y) / dy : Number.POSITIVE_INFINITY;
+    const t = Math.min(tx, ty);
+    const anchor = {
+      x: Math.min(viewport.w - inset, Math.max(inset, centre.x + dx * t)),
+      y: Math.min(viewport.h - inset, Math.max(inset, centre.y + dy * t)),
+    };
+    candidates.push({
+      x: Math.round(anchor.x * 10) / 10,
+      y: Math.round(anchor.y * 10) / 10,
+      angle: Math.round((Math.atan2(dy, dx) * 180) / Math.PI * 10) / 10,
+      kind: entity.kind,
+      priority: entity.priority,
+      distance: Math.hypot(dx, dy),
+      order,
+    });
+  }
+  candidates.sort((a, b) => b.priority - a.priority || a.distance - b.distance || a.order - b.order);
+  return candidates.slice(0, ARENA_HUD.maxArrows).map(({ order, distance, ...arrow }) => arrow);
+}
+
+export function arenaHudModel(input, seams) {
+  if (input === null || typeof input !== "object") {
+    throw new TypeError("invalid arena hud input");
+  }
+  if (typeof seams?.project !== "function") {
+    throw new TypeError("invalid project seam");
+  }
+  const project = seams.project;
+  const rect = seams.protectedRect;
+  if (
+    rect === null
+    || typeof rect !== "object"
+    || !Number.isFinite(rect.x)
+    || !Number.isFinite(rect.y)
+    || !Number.isFinite(rect.w)
+    || rect.w <= 0
+    || !Number.isFinite(rect.h)
+    || rect.h <= 0
+  ) {
+    throw new TypeError("invalid protectedRect seam");
+  }
+  const viewport = seams.viewport;
+  if (
+    viewport === null
+    || typeof viewport !== "object"
+    || !Number.isFinite(viewport.w)
+    || viewport.w <= 0
+    || !Number.isFinite(viewport.h)
+    || viewport.h <= 0
+  ) {
+    throw new TypeError("invalid viewport seam");
+  }
+
+  if (!Number.isInteger(input.stage) || input.stage < 1) {
+    throw new TypeError("invalid stage");
+  }
+  if (input.stageLabel !== undefined && input.stageLabel !== null && typeof input.stageLabel !== "string") {
+    throw new TypeError("invalid stageLabel");
+  }
+  for (const key of ["lives", "score", "chain"]) {
+    if (!Number.isFinite(input[key])) {
+      throw new TypeError(`invalid ${key}: ${input[key]}`);
+    }
+  }
+  if (input.enemies !== null && input.enemies !== undefined && !Number.isInteger(input.enemies)) {
+    throw new TypeError("invalid enemies");
+  }
+  if (
+    input.structure === null
+    || typeof input.structure !== "object"
+    || !Number.isFinite(input.structure.sp)
+    || input.structure.sp < 0
+    || !Number.isFinite(input.structure.spMax)
+    || input.structure.spMax <= 0
+  ) {
+    throw new TypeError("invalid structure");
+  }
+  if (
+    input.reload === null
+    || typeof input.reload !== "object"
+    || !Number.isFinite(input.reload.remaining)
+    || input.reload.remaining < 0
+    || !Number.isFinite(input.reload.total)
+    || input.reload.total <= 0
+  ) {
+    throw new TypeError("invalid reload");
+  }
+  if (!Array.isArray(input.entities)) {
+    throw new TypeError("invalid entities");
+  }
+  const entities = input.entities.map((entity) => {
+    if (
+      entity === null
+      || typeof entity !== "object"
+      || !ARROW_KINDS.has(entity.kind)
+      || !Number.isFinite(entity.x)
+      || !Number.isFinite(entity.y)
+      || (entity.priority !== undefined && !Number.isFinite(entity.priority))
+    ) {
+      throw new TypeError("invalid entity");
+    }
+    return {
+      x: entity.x,
+      y: entity.y,
+      kind: entity.kind,
+      priority: entity.priority ?? ARROW_PRIORITY[entity.kind],
+    };
+  });
+  if (!Array.isArray(input.markers)) {
+    throw new TypeError("invalid markers");
+  }
+  const markers = input.markers.flatMap((marker) => {
+    if (marker === null || typeof marker !== "object" || typeof marker.kind !== "string") {
+      throw new TypeError("invalid marker");
+    }
+    const projected = finitePoint(project(marker.x, marker.y), "projected marker");
+    if (
+      projected.x < 0 || projected.x > viewport.w
+      || projected.y < 0 || projected.y > viewport.h
+    ) {
+      return [];
+    }
+    return [{
+      x: projected.x,
+      y: projected.y,
+      kind: marker.kind,
+      label: marker.label ?? null,
+    }];
+  });
+  if (!Array.isArray(input.buttons)) {
+    throw new TypeError("invalid buttons");
+  }
+  const buttons = input.buttons.map(normalizeArenaButton);
+
+  let aim = null;
+  if (input.aim !== undefined && input.aim !== null) {
+    const from = finitePoint(input.aim.from, "aim.from");
+    const to = finitePoint(input.aim.to, "aim.to");
+    const a = finitePoint(project(from.x, from.y), "projected aim.from");
+    const b = finitePoint(project(to.x, to.y), "projected aim.to");
+    aim = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+  }
+
+  const reloadRatio = 1 - Math.min(1, input.reload.remaining / input.reload.total);
+  const chain = input.chain > 1 ? Math.floor(input.chain) : 0;
+  const overdrive = input.overdrive !== undefined && input.overdrive !== null
+    ? clampUnitInterval(input.overdrive.seconds ?? 0, "overdrive.seconds") > 0
+    : false;
+
+  return {
+    band: {
+      stage: input.stage,
+      stageLabel: input.stageLabel ?? `第${NUMERALS[input.stage - 1] ?? input.stage}关`,
+      lives: Math.max(0, Math.floor(input.lives)),
+      livesDanger: input.lives <= STAKES.dangerLives,
+      enemies: input.enemies ?? null,
+      score: Math.max(0, Math.round(input.score)),
+      chain,
+      momentum: {
+        multiplier: chain,
+        overdrive,
+      },
+      structure: {
+        pips: structurePips(input.structure.sp, input.structure.spMax),
+        sp: input.structure.sp,
+        spMax: input.structure.spMax,
+      },
+      clock: normalizeArenaClock(input.clock),
+    },
+    reload: {
+      ratio: reloadRatio,
+      ready: input.reload.remaining <= 0,
+    },
+    aim,
+    reticle: aim === null ? null : { x: aim.x1, y: aim.y1 },
+    arrows: arrowLayout(entities, seams.project, rect, viewport),
+    markers,
+    objective: normalizeArenaObjective(input.objective),
+    buttons,
+  };
+}
+
+export function arenaCalloutFor(event) {
+  if (event === null || typeof event !== "object" || typeof event.type !== "string") return null;
+  if (event.type === "style-kill") {
+    const text = ARENA_STYLE_KILLS[event.kind];
+    if (text === undefined) return null;
+    return { icon: "star", tone: "player", text };
+  }
+  if (event.type === "overdrive-started") {
+    return { icon: "rapid-fire", tone: "player", text: `${ARENA_HUD_LABELS.overdrive}！` };
+  }
+  if (event.type === "supply-landed") {
+    return { icon: "heart", tone: "support", text: "补给已着陆" };
+  }
+  if (event.type === "phase-changed") {
+    if (!Number.isInteger(event.phase) || !Number.isInteger(event.phases)) return null;
+    return { icon: "arrow", tone: "info", text: `阶段 ${event.phase}/${event.phases}` };
+  }
+  return null;
+}
