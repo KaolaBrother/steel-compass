@@ -1,0 +1,680 @@
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { ARENA_VIEW } from "../../slice/tuning.mjs";
+import { uv2BoxGeometry } from "../fx-cards.mjs";
+import { enter, leave } from "../fx-park.mjs";
+import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
+
+const GOLD = [0.48, 0.33, 0.07];
+const TEAL = [0.08, 0.5, 0.44];
+const ENEMY_HULL = [0.28, 0.34, 0.44];
+const TRACK_RGB = [0.12, 0.12, 0.13];
+const DARK = [0.07, 0.07, 0.08];
+
+const RECOIL_TIME = 0.18;
+const RECOIL_DEPTH = 0.26;
+const KICK_TIME = 0.22;
+const KICK_STRENGTH = 0.09;
+const KICK_DV = 1.6;
+
+function hex(hex) {
+  return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+}
+
+function darkened(rgb, k) {
+  return rgb.map((c) => c * (1 - k));
+}
+
+function rotatePoint(x, y, z, rx, ry, rz) {
+  let px = x;
+  let py = y;
+  let pz = z;
+  if (rx) {
+    const c = Math.cos(rx);
+    const s = Math.sin(rx);
+    const ny = py * c - pz * s;
+    const nz = py * s + pz * c;
+    py = ny;
+    pz = nz;
+  }
+  if (ry) {
+    const c = Math.cos(ry);
+    const s = Math.sin(ry);
+    const nx = px * c + pz * s;
+    const nz = -px * s + pz * c;
+    px = nx;
+    pz = nz;
+  }
+  if (rz) {
+    const c = Math.cos(rz);
+    const s = Math.sin(rz);
+    const nx = px * c - py * s;
+    const ny = px * s + py * c;
+    px = nx;
+    py = ny;
+  }
+  return [px, py, pz];
+}
+
+function mergeColored(parts) {
+  let vertexCount = 0;
+  let indexCount = 0;
+  for (const part of parts) {
+    const geometry = part.geometry;
+    vertexCount += geometry.getAttribute("position").count;
+    indexCount += geometry.getIndex() ? geometry.getIndex().array.length : geometry.getAttribute("position").count;
+  }
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  const uvs = new Float32Array(vertexCount * 2);
+  const uv2s = new Float32Array(vertexCount * 2);
+  const colors = new Float32Array(vertexCount * 3);
+  const indices = new Uint32Array(indexCount);
+  let vertexBase = 0;
+  let indexBase = 0;
+  for (const part of parts) {
+    const geometry = part.geometry;
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    const uv = geometry.getAttribute("uv");
+    const index = geometry.getIndex();
+    const [r, g, b] = part.color;
+    for (let i = 0; i < position.count; i += 1) {
+      const source = i * 3;
+      const rotated = rotatePoint(
+        position.array[source] * (part.sx ?? 1),
+        position.array[source + 1] * (part.sy ?? 1),
+        position.array[source + 2] * (part.sz ?? 1),
+        part.rx ?? 0,
+        part.ry ?? 0,
+        part.rz ?? 0,
+      );
+      const target = (vertexBase + i) * 3;
+      positions[target] = rotated[0] + (part.x ?? 0);
+      positions[target + 1] = rotated[1] + (part.y ?? 0);
+      positions[target + 2] = rotated[2] + (part.z ?? 0);
+      const rotatedNormal = rotatePoint(
+        normal?.array[source] ?? 0,
+        normal?.array[source + 1] ?? 1,
+        normal?.array[source + 2] ?? 0,
+        part.rx ?? 0,
+        part.ry ?? 0,
+        part.rz ?? 0,
+      );
+      const length = Math.hypot(rotatedNormal[0], rotatedNormal[1], rotatedNormal[2]) || 1;
+      normals[target] = rotatedNormal[0] / length;
+      normals[target + 1] = rotatedNormal[1] / length;
+      normals[target + 2] = rotatedNormal[2] / length;
+      const uvSource = i * 2;
+      const uvTarget = (vertexBase + i) * 2;
+      uvs[uvTarget] = uv?.array[uvSource] ?? 0;
+      uvs[uvTarget + 1] = uv?.array[uvSource + 1] ?? 0;
+      const colorTarget = (vertexBase + i) * 3;
+      colors[colorTarget] = r;
+      colors[colorTarget + 1] = g;
+      colors[colorTarget + 2] = b;
+    }
+    if (index) {
+      for (let i = 0; i < index.array.length; i += 1) indices[indexBase + i] = index.array[i] + vertexBase;
+      indexBase += index.array.length;
+    } else {
+      for (let i = 0; i < position.count; i += 1) indices[indexBase + i] = i + vertexBase;
+      indexBase += position.count;
+    }
+    vertexBase += position.count;
+  }
+  const merged = new BufferGeometry();
+  merged.setAttribute("position", new BufferAttribute(positions, 3));
+  merged.setAttribute("normal", new BufferAttribute(normals, 3));
+  merged.setAttribute("uv", new BufferAttribute(uvs, 2));
+  merged.setAttribute("uv2", new BufferAttribute(uv2s, 2));
+  merged.setAttribute("color", new BufferAttribute(colors, 3));
+  merged.setIndex(new BufferAttribute(indices, 1));
+  return merged;
+}
+
+function box(w, h, d, extra = {}) {
+  return { geometry: uv2BoxGeometry(w, h, d), ...extra };
+}
+
+function drum(rt, rb, h, segments, extra = {}) {
+  return { geometry: cappedCylinderGeometry(rt, rb, h, segments), ...extra };
+}
+
+function tube(outer, inner, h, segments, extra = {}) {
+  return { geometry: tubeGeometry(outer, inner, h, segments), ...extra };
+}
+
+function barrel(radius, length, x, y, z, extra = {}) {
+  return drum(radius, radius, length, 10, { x, y, z, rx: -Math.PI / 2, ...extra });
+}
+
+function frustumGeometry(bottomY, topY, bottomRing, topRing) {
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+  let cx = 0;
+  let cz = 0;
+  for (const [x, z] of bottomRing) {
+    cx += x;
+    cz += z;
+  }
+  cx /= bottomRing.length;
+  cz /= bottomRing.length;
+  function emit(face, want) {
+    const base = positions.length / 3;
+    const [a, b, c] = face;
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let nx = ab[1] * ac[2] - ab[2] * ac[1];
+    let ny = ab[2] * ac[0] - ab[0] * ac[2];
+    let nz = ab[0] * ac[1] - ab[1] * ac[0];
+    let flip = false;
+    if (want) {
+      flip = nx * want[0] + ny * want[1] + nz * want[2] < 0;
+    } else {
+      const mx = (a[0] + b[0] + c[0]) / 3 - cx;
+      const mz = (a[2] + b[2] + c[2]) / 3 - cz;
+      flip = nx * mx + nz * mz < 0;
+    }
+    const order = flip ? [a, c, b] : [a, b, c];
+    if (flip) {
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+    }
+    const length = Math.hypot(nx, ny, nz) || 1;
+    for (const p of order) {
+      positions.push(p[0], p[1], p[2]);
+      normals.push(nx / length, ny / length, nz / length);
+      uvs.push(0, 0);
+    }
+    for (let i = 1; i < order.length - 1; i += 1) indices.push(base, base + i, base + i + 1);
+  }
+  for (let i = 0; i < bottomRing.length; i += 1) {
+    const j = (i + 1) % bottomRing.length;
+    emit([
+      [bottomRing[i][0], bottomY, bottomRing[i][1]],
+      [bottomRing[j][0], bottomY, bottomRing[j][1]],
+      [topRing[j][0], topY, topRing[j][1]],
+      [topRing[i][0], topY, topRing[i][1]],
+    ]);
+  }
+  for (let i = 0; i < topRing.length - 2; i += 1) {
+    emit([[topRing[0][0], topY, topRing[0][1]], [topRing[i + 2][0], topY, topRing[i + 2][1]], [topRing[i + 1][0], topY, topRing[i + 1][1]]], [0, 1, 0]);
+    emit([[bottomRing[0][0], bottomY, bottomRing[0][1]], [bottomRing[i + 1][0], bottomY, bottomRing[i + 1][1]], [bottomRing[i + 2][0], bottomY, bottomRing[i + 2][1]]], [0, -1, 0]);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
+  geometry.setIndex(new BufferAttribute(new Uint32Array(indices), 1));
+  return geometry;
+}
+
+const HULL_BOTTOM = 0.26;
+const HULL_TOP = 0.92;
+const HULL_RING_B = [[-0.95, 1.05], [0.95, 1.05], [0.78, -1.08], [-0.78, -1.08]];
+const HULL_RING_T = [[-0.9, 0.95], [0.9, 0.95], [0.85, -0.68], [-0.85, -0.68]];
+
+function scaleParts(parts, s) {
+  if (s === 1) return parts;
+  return parts.map((part) => ({
+    ...part,
+    x: (part.x ?? 0) * s,
+    y: (part.y ?? 0) * s,
+    z: (part.z ?? 0) * s,
+    sx: (part.sx ?? 1) * s,
+    sy: (part.sy ?? 1) * s,
+    sz: (part.sz ?? 1) * s,
+  }));
+}
+
+function baseHull(c) {
+  return [
+    { geometry: frustumGeometry(HULL_BOTTOM, HULL_TOP, HULL_RING_B, HULL_RING_T), color: c.hull },
+  ];
+}
+
+function fenders(c) {
+  return [
+    box(0.1, 0.08, 2.1, { x: -0.97, y: HULL_TOP - 0.02, z: 0.02, color: c.accent }),
+    box(0.1, 0.08, 2.1, { x: 0.97, y: HULL_TOP - 0.02, z: 0.02, color: c.accent }),
+  ];
+}
+
+function skirts() {
+  return [
+    box(0.28, 0.52, 1.95, { x: -1.08, y: 0.42, color: DARK }),
+    box(0.28, 0.52, 1.95, { x: 1.08, y: 0.42, color: DARK }),
+  ];
+}
+
+function frontPlate(c) {
+  return [box(1.55, 0.42, 0.2, { y: 0.62, z: -1.06, rx: -0.35, color: c.accent })];
+}
+
+function roundTurret(c, radius, height) {
+  return [drum(radius, radius, height, 10, { y: height / 2, color: c.turret })];
+}
+
+const BUILDS = {
+  basic(c) {
+    return {
+      hull: [...baseHull(c), ...fenders(c), box(1.4, 0.08, 0.3, { y: HULL_TOP + 0.01, z: -0.72, color: c.accent })],
+      turret: [...roundTurret(c, 0.6, 0.4), barrel(0.09, 1.5, 0, 0.3, -0.9, { color: c.turret }), drum(0.13, 0.13, 0.14, 10, { y: 0.3, z: -1.52, rx: -Math.PI / 2, color: DARK })],
+      track: {},
+      turretY: HULL_TOP,
+    };
+  },
+  fast(c) {
+    const hull = [
+      ...baseHull(c),
+      box(0.34, 0.14, 0.78, { x: -0.74, y: 0.82, z: 1.02, ry: -0.28, color: c.accent }),
+      box(0.34, 0.14, 0.78, { x: 0.74, y: 0.82, z: 1.02, ry: 0.28, color: c.accent }),
+      box(1.5, 0.06, 0.24, { y: HULL_TOP + 0.01, z: -0.6, color: c.accent }),
+    ];
+    return {
+      hull,
+      turret: [...roundTurret(c, 0.46, 0.32), barrel(0.07, 1.25, 0, 0.24, -0.78, { color: c.turret })],
+      track: { x: 0.95, len: 2.0 },
+      turretY: HULL_TOP,
+    };
+  },
+  power(c) {
+    return {
+      hull: [...baseHull(c), ...fenders(c), box(1.7, 0.1, 0.4, { y: HULL_TOP + 0.02, z: 0.5, color: c.accent })],
+      turret: [
+        box(1.24, 0.42, 1.04, { y: 0.21, color: c.turret }),
+        box(0.9, 0.1, 0.2, { y: 0.46, z: 0.3, color: c.accent }),
+        barrel(0.12, 1.7, 0, 0.26, -1.0, { color: c.turret }),
+        drum(0.2, 0.2, 0.3, 10, { y: 0.26, z: -1.78, rx: -Math.PI / 2, color: c.accent }),
+      ],
+      track: {},
+      turretY: HULL_TOP,
+    };
+  },
+  armor(c) {
+    return {
+      hull: [...baseHull(c), ...skirts(), ...frontPlate(c), box(1.4, 0.08, 0.9, { y: HULL_TOP + 0.01, z: 0.5, color: c.accent })],
+      turret: [box(1.3, 0.46, 1.1, { y: 0.23, color: c.turret }), barrel(0.1, 1.3, 0, 0.26, -0.85, { color: c.turret })],
+      track: {},
+      turretY: HULL_TOP,
+    };
+  },
+  mortar(c) {
+    return {
+      hull: [
+        box(1.8, 0.12, 2.05, { y: 0.34, color: c.hull }),
+        box(0.26, 0.58, 2.05, { x: -0.77, y: 0.62, color: c.hull }),
+        box(0.26, 0.58, 2.05, { x: 0.77, y: 0.62, color: c.hull }),
+        box(1.8, 0.58, 0.24, { y: 0.62, z: -0.91, color: c.hull }),
+        box(1.8, 0.58, 0.24, { y: 0.62, z: 0.91, color: c.hull }),
+        box(1.7, 0.07, 0.14, { y: 0.93, z: -0.91, color: c.accent }),
+        box(1.7, 0.07, 0.14, { y: 0.93, z: 0.91, color: c.accent }),
+        box(0.2, 0.16, 0.9, { x: -1.05, y: 0.5, z: 0.75, ry: -0.7, color: DARK }),
+        box(0.2, 0.16, 0.9, { x: 1.05, y: 0.5, z: 0.75, ry: 0.7, color: DARK }),
+      ],
+      turret: [
+        drum(0.58, 0.68, 0.28, 12, { y: 0.14, color: c.turret }),
+        tube(0.72, 0.46, 0.9, 16, { y: 0.72, color: c.accent }),
+        tube(0.8, 0.46, 0.16, 16, { y: 1.14, color: c.accent }),
+        drum(0.46, 0.46, 0.08, 16, { y: 0.58, color: DARK }),
+      ],
+      track: {},
+      turretY: 0.94,
+    };
+  },
+  rail(c) {
+    return {
+      hull: [...baseHull(c), ...fenders(c)],
+      turret: [
+        box(0.98, 0.36, 0.98, { y: 0.18, z: -0.05, color: c.turret }),
+        box(0.86, 0.36, 0.56, { y: 0.42, z: -0.28, color: c.turret }),
+        box(0.18, 0.22, 3.1, { x: -0.28, y: 0.42, z: -1.7, color: c.turret }),
+        box(0.18, 0.22, 3.1, { x: 0.28, y: 0.42, z: -1.7, color: c.turret }),
+        box(0.28, 0.3, 0.24, { x: -0.3, y: 0.42, z: -3.2, color: c.accent }),
+        box(0.28, 0.3, 0.24, { x: 0.3, y: 0.42, z: -3.2, color: c.accent }),
+        box(0.3, 0.1, 1.1, { y: 0.62, z: -0.55, color: c.accent }),
+      ],
+      track: {},
+      turretY: HULL_TOP,
+    };
+  },
+  bulwark(c) {
+    return {
+      hull: [
+        ...baseHull(c),
+        box(2.6, 0.78, 0.3, { y: 0.62, z: -1.3, color: c.accent }),
+        box(0.62, 0.78, 0.26, { x: -1.55, y: 0.62, z: -1.14, ry: 0.6, color: c.accent }),
+        box(0.62, 0.78, 0.26, { x: 1.55, y: 0.62, z: -1.14, ry: -0.6, color: c.accent }),
+        box(2.62, 0.1, 0.34, { y: 1.05, z: -1.3, color: hex(0xffe2a8) }),
+        box(0.64, 0.1, 0.3, { x: -1.55, y: 1.05, z: -1.14, ry: 0.6, color: hex(0xffe2a8) }),
+        box(0.64, 0.1, 0.3, { x: 1.55, y: 1.05, z: -1.14, ry: -0.6, color: hex(0xffe2a8) }),
+        box(1.4, 0.12, 0.82, { y: HULL_TOP + 0.02, z: 0.72, color: hex(0xff6a1a) }),
+        box(1.55, 0.14, 0.14, { y: HULL_TOP + 0.04, z: 0.32, color: DARK }),
+        box(1.55, 0.14, 0.14, { y: HULL_TOP + 0.04, z: 1.12, color: DARK }),
+      ],
+      turret: [drum(0.54, 0.54, 0.38, 8, { y: 0.19, z: -0.15, color: c.turret }), barrel(0.16, 1.15, 0, 0.3, -0.95, { color: c.turret })],
+      track: { x: 1.12, w: 0.5 },
+      turretY: HULL_TOP,
+    };
+  },
+  sapper(c) {
+    return {
+      hull: [
+        ...baseHull(c),
+        box(2.1, 0.68, 0.14, { y: 0.5, z: -1.24, rx: -0.42, color: c.accent }),
+        box(0.16, 0.16, 0.7, { x: -0.82, y: 0.62, z: -1.02, rx: -0.3, color: DARK }),
+        box(0.16, 0.16, 0.7, { x: 0.82, y: 0.62, z: -1.02, rx: -0.3, color: DARK }),
+        box(1.2, 0.5, 0.5, { y: 1.02, z: 0.78, color: c.accent }),
+        drum(0.08, 0.08, 0.42, 8, { x: -0.4, y: 1.32, z: 0.78, color: hex(0xffe2a8) }),
+        drum(0.08, 0.08, 0.42, 8, { x: 0, y: 1.32, z: 0.78, color: hex(0xffe2a8) }),
+        drum(0.08, 0.08, 0.42, 8, { x: 0.4, y: 1.32, z: 0.78, color: hex(0xffe2a8) }),
+      ],
+      turret: [...roundTurret(c, 0.5, 0.36), barrel(0.11, 0.95, 0, 0.28, -0.7, { color: c.turret })],
+      track: {},
+      turretY: HULL_TOP,
+    };
+  },
+  vanguard(c) {
+    return {
+      hull: [
+        ...baseHull(c),
+        box(1.7, 0.07, 0.22, { y: HULL_TOP + 0.01, z: -0.5, color: c.accent }),
+        box(0.4, 0.06, 0.32, { y: HULL_TOP + 0.03, z: 0.2, color: c.accent }),
+      ],
+      turret: [...roundTurret(c, 0.6, 0.4), barrel(0.09, 1.55, 0, 0.3, -0.95, { color: c.turret }), drum(0.12, 0.12, 0.16, 10, { y: 0.3, z: -1.6, rx: -Math.PI / 2, color: c.accent })],
+      track: {},
+      turretY: HULL_TOP,
+    };
+  },
+  scout(c) {
+    return {
+      hull: [
+        ...baseHull(c),
+        box(1.5, 0.06, 0.2, { y: HULL_TOP + 0.01, z: -0.55, color: c.accent }),
+        drum(0.03, 0.03, 1.1, 6, { x: 0.72, y: 1.4, z: 0.85, color: DARK }),
+        box(0.2, 0.1, 0.3, { x: 0.72, y: 1.0, z: 0.85, color: c.accent }),
+      ],
+      turret: [...roundTurret(c, 0.48, 0.34), barrel(0.08, 1.35, 0, 0.26, -0.85, { color: c.turret })],
+      track: { x: 0.95, len: 2.05 },
+      turretY: HULL_TOP,
+    };
+  },
+  bastion(c) {
+    return {
+      hull: [
+        { geometry: frustumGeometry(HULL_BOTTOM, HULL_TOP + 0.08, HULL_RING_B.map(([x, z]) => [x * 1.1, z * 1.08]), HULL_RING_T.map(([x, z]) => [x * 1.1, z * 1.08])), color: c.hull },
+        ...skirts(),
+        ...frontPlate(c),
+        box(1.9, 0.1, 0.5, { y: HULL_TOP + 0.1, z: 0.4, color: c.accent }),
+      ],
+      turret: [box(1.4, 0.48, 1.15, { y: 0.24, color: c.turret }), barrel(0.13, 1.5, 0, 0.3, -0.95, { color: c.turret })],
+      track: { x: 1.18, w: 0.52, len: 2.5 },
+      turretY: HULL_TOP + 0.08,
+    };
+  },
+};
+
+export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper"]);
+export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
+export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
+
+const KIND_INFO = Object.freeze({
+  basic: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f8a74), scale: 1 }),
+  fast: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x1d8f88), scale: 0.85 }),
+  power: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x99251c), scale: 1.05 }),
+  armor: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f781f), scale: 1.08 }),
+  mortar: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0xb35910), scale: 1 }),
+  rail: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x123a80), scale: 1 }),
+  bulwark: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x4a3012), scale: 1.12 }),
+  sapper: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x6b7524), scale: 1 }),
+  vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
+  scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),
+  bastion: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1.12 }),
+});
+
+export function tankKindFaction(kind) {
+  return KIND_INFO[kind]?.faction ?? null;
+}
+
+let sharedMaterial = null;
+function tankMaterial() {
+  if (!sharedMaterial) {
+    sharedMaterial = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.72, metalness: 0.12 });
+  }
+  return sharedMaterial;
+}
+
+const geometryCache = new Map();
+
+function kindGeometry(kind, slot, build) {
+  const key = `${kind}:${slot}`;
+  if (!geometryCache.has(key)) geometryCache.set(key, build());
+  return geometryCache.get(key);
+}
+
+function trackGeometry(t) {
+  const len = t.len ?? 2.3;
+  const w = t.w ?? 0.44;
+  const h = t.h ?? 0.56;
+  const parts = [box(w, h * 0.86, len, { color: TRACK_RGB })];
+  const pads = 7;
+  for (let i = 0; i < pads; i += 1) {
+    parts.push(box(w + 0.06, 0.06, len / (pads * 1.6), { y: h * 0.43 + 0.03, z: -len / 2 + (i + 0.5) * (len / pads), color: DARK }));
+  }
+  parts.push(box(w * 0.9, h * 0.3, 0.3, { y: -h * 0.2, z: -len / 2 - 0.02, rx: 0.5, color: TRACK_RGB }));
+  parts.push(box(w * 0.9, h * 0.3, 0.3, { y: -h * 0.2, z: len / 2 + 0.02, rx: -0.5, color: TRACK_RGB }));
+  return parts;
+}
+
+function kindParts(kind) {
+  const info = KIND_INFO[kind];
+  if (!info) throw new Error(`unknown tank view kind: ${kind}`);
+  const c = { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent };
+  const built = BUILDS[kind](c);
+  const scale = info.scale;
+  const track = built.track ?? {};
+  return {
+    hull: kindGeometry(kind, "hull", () => mergeColored(scaleParts(built.hull, scale))),
+    turret: kindGeometry(kind, "turret", () => mergeColored(scaleParts(built.turret, scale))),
+    track: kindGeometry(kind, "track", () => mergeColored(scaleParts(trackGeometry(track), scale))),
+    trackX: (track.x ?? 1.02) * scale,
+    trackY: ((track.h ?? 0.56) / 2) * scale,
+    turretY: (built.turretY ?? HULL_TOP) * scale,
+    turretZ: (built.turretZ ?? 0) * scale,
+    wheelbase: ((track.len ?? 2.3) / 2 - 0.3) * scale,
+    trackSpan: (track.x ?? 1.02) * scale,
+  };
+}
+
+export function facingYaw(fx, fy) {
+  return Math.atan2(-fx, -fy);
+}
+
+export function createTankView({ kind, id, height = () => 0 }) {
+  if (!KIND_INFO[kind]) throw new Error(`unknown tank view kind: ${kind}`);
+  let parts = kindParts(kind);
+  const root = new Group();
+  const slope = new Group();
+  root.add(slope);
+  const material = tankMaterial();
+  let meshes = [];
+  let turretMesh = null;
+  let recoilClock = 0;
+  let kickClock = 0;
+  let kickPitch = 0;
+  let kickRoll = 0;
+  let lastV = null;
+
+  function name() {
+    root.name = `arena:tank:${id}`;
+    slope.name = `arena:tank:${id}:slope`;
+    meshes[0].name = `arena:tank:${id}:hull`;
+    meshes[1].name = `arena:tank:${id}:track-left`;
+    meshes[2].name = `arena:tank:${id}:track-right`;
+    meshes[3].name = `arena:tank:${id}:turret`;
+  }
+
+  function layout() {
+    meshes[1].position.set(-parts.trackX, parts.trackY, 0);
+    meshes[2].position.set(parts.trackX, parts.trackY, 0);
+    turretMesh.position.set(0, parts.turretY, parts.turretZ);
+  }
+
+  function buildMeshes() {
+    for (const mesh of meshes) slope.remove(mesh);
+    const hull = new Mesh(parts.hull, material);
+    const trackLeft = new Mesh(parts.track, material);
+    const trackRight = new Mesh(parts.track, material);
+    turretMesh = new Mesh(parts.turret, material);
+    meshes = [hull, trackLeft, trackRight, turretMesh];
+    for (const mesh of meshes) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      slope.add(mesh);
+    }
+    layout();
+    name();
+  }
+
+  const view = {
+    get id() {
+      return id;
+    },
+    get kind() {
+      return kind;
+    },
+    faction: KIND_INFO[kind].faction,
+    root,
+    slope,
+    get meshes() {
+      return meshes;
+    },
+    get turret() {
+      return turretMesh;
+    },
+    get inScene() {
+      return root.parent !== null && root.parent !== undefined;
+    },
+    pose(p) {
+      const yaw = facingYaw(p.fx, p.fy);
+      root.position.set(p.x, p.h, p.y);
+      root.rotation.y = yaw;
+      const fx = p.fx;
+      const fy = p.fy;
+      const wb = parts.wheelbase;
+      const ts = parts.trackSpan;
+      if (lastV) {
+        const dvx = p.vx - lastV[0];
+        const dvy = p.vy - lastV[1];
+        const localForward = dvx * fx + dvy * fy;
+        const localLateral = dvx * -fy + dvy * fx;
+        if (Math.hypot(dvx, dvy) > KICK_DV && kickClock < KICK_TIME * 0.4) view.kick(localLateral, localForward);
+      }
+      lastV = [p.vx, p.vy];
+      const hFront = height(p.x + fx * wb, p.y + fy * wb);
+      const hBack = height(p.x - fx * wb, p.y - fy * wb);
+      const hRight = height(p.x - fy * ts, p.y + fx * ts);
+      const hLeft = height(p.x + fy * ts, p.y - fx * ts);
+      const kick = kickClock > 0 ? kickClock / KICK_TIME : 0;
+      slope.rotation.x = Math.atan2(hFront - hBack, 2 * wb) + kickPitch * kick;
+      slope.rotation.z = Math.atan2(hRight - hLeft, 2 * ts) + kickRoll * kick;
+      const turretYaw = facingYaw(p.tx, p.ty) - yaw;
+      turretMesh.rotation.y = turretYaw;
+      const env = recoilClock > 0 ? Math.sin(Math.PI * (1 - recoilClock / RECOIL_TIME)) : 0;
+      turretMesh.position.set(
+        env * RECOIL_DEPTH * Math.sin(turretYaw),
+        parts.turretY,
+        parts.turretZ + env * RECOIL_DEPTH * Math.cos(turretYaw),
+      );
+    },
+    recoil() {
+      recoilClock = RECOIL_TIME;
+    },
+    kick(dx, dy) {
+      const magnitude = Math.hypot(dx, dy);
+      if (!(magnitude > 0)) return;
+      const strength = Math.min(1, magnitude / 4);
+      kickPitch = (dy / magnitude) * KICK_STRENGTH * strength;
+      kickRoll = (-dx / magnitude) * KICK_STRENGTH * strength;
+      kickClock = KICK_TIME;
+    },
+    update(dt) {
+      if (!(dt > 0)) return;
+      if (recoilClock > 0) recoilClock = Math.max(0, recoilClock - dt);
+      if (kickClock > 0) kickClock = Math.max(0, kickClock - dt);
+    },
+    reskin(nextKind, nextId) {
+      if (!KIND_INFO[nextKind]) throw new Error(`unknown tank view kind: ${nextKind}`);
+      kind = nextKind;
+      id = nextId;
+      parts = kindParts(kind);
+      view.faction = KIND_INFO[kind].faction;
+      recoilClock = 0;
+      kickClock = 0;
+      lastV = null;
+      buildMeshes();
+    },
+    enterScene(scene) {
+      return enter(scene, root);
+    },
+    park() {
+      return leave(root);
+    },
+  };
+  buildMeshes();
+  return view;
+}
+
+export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height }) {
+  const active = new Map();
+  const idle = [];
+  let created = 0;
+  return {
+    get size() {
+      return created;
+    },
+    get cap() {
+      return size;
+    },
+    active,
+    idle,
+    acquire(spec) {
+      let view = null;
+      const same = idle.findIndex((v) => v.kind === spec.kind);
+      if (same >= 0) {
+        view = idle.splice(same, 1)[0];
+        view.reskin(spec.kind, spec.id);
+      } else if (idle.length > 0) {
+        view = idle.shift();
+        view.reskin(spec.kind, spec.id);
+      } else if (created < size) {
+        view = createTankView({ kind: spec.kind, id: spec.id, height });
+        created += 1;
+      } else {
+        return null;
+      }
+      view.enterScene(scene);
+      active.set(spec.id, view);
+      return view;
+    },
+    release(idOrView) {
+      const entry = typeof idOrView === "object" ? idOrView : active.get(idOrView);
+      if (!entry) return false;
+      active.delete(entry.id);
+      if (entry.park()) idle.push(entry);
+      return true;
+    },
+    reinstate(view) {
+      const index = idle.indexOf(view);
+      if (index >= 0) idle.splice(index, 1);
+      active.set(view.id, view);
+      return true;
+    },
+    views() {
+      return [...active.values(), ...idle];
+    },
+  };
+}

@@ -35,6 +35,14 @@ function lowestBit(mask) {
   return t;
 }
 
+function solidKind(s) {
+  if (s.material === "boundary") return KIND_BOUNDARY;
+  if (s.material === "cliff") return KIND_CLIFF;
+  if (s.material === "water" || s.height === "none") return KIND_WATER;
+  if (s.height === "low") return KIND_LOW;
+  return KIND_FULL;
+}
+
 export function createBallistics(arena, world = createWorld(arena)) {
   const solids = arena.solids ?? [];
   const n = solids.length;
@@ -42,18 +50,17 @@ export function createBallistics(arena, world = createWorld(arena)) {
   const base = new Int8Array(n);
   const prop = new Int32Array(n).fill(-1);
   for (let i = 0; i < n; i += 1) {
-    const s = solids[i];
-    base[i] = lowestBit(s.tierMask);
-    if (s.material === "boundary") kind[i] = KIND_BOUNDARY;
-    else if (s.material === "cliff") kind[i] = KIND_CLIFF;
-    else if (s.material === "water" || s.height === "none") kind[i] = KIND_WATER;
-    else if (s.height === "low") kind[i] = KIND_LOW;
-    else kind[i] = KIND_FULL;
+    base[i] = lowestBit(solids[i].tierMask);
+    kind[i] = solidKind(solids[i]);
   }
   for (const p of arena.props ?? []) {
     for (const id of p.solids ?? []) prop[id] = p.id;
   }
   return { arena, world, solids, kind, base, prop, list: [] };
+}
+
+export function refreshSolid(ctx, i) {
+  ctx.kind[i] = solidKind(ctx.solids[i]);
 }
 
 export function createShellState() {
@@ -387,7 +394,7 @@ function settleHeight(ctx, shell) {
   shell.tier = tierOfHeight(shell.h);
 }
 
-function applyDamage(tank, damage, events, info) {
+export function applyDamage(tank, damage, events, info) {
   if (tank.invincible > 0) {
     events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage: 0, sp: tank.sp, blocked: true });
     return false;
@@ -465,6 +472,7 @@ function hitSolid(ctx, shell, i, nx, ny, events, at) {
     chunk: solid.chunkOf,
     prop: ctx.prop[i] < 0 ? null : ctx.prop[i],
     pierced: pierce,
+    damage: shell.damage,
     heading: { x: shell.dx, y: shell.dy },
     source: shell.faction,
     owner: shell.owner,

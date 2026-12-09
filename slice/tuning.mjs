@@ -35,6 +35,36 @@ export const HULLS = Object.freeze({
     reverseShare: 0.65,
     mass: 2,
   }),
+  scout: Object.freeze({
+    turnRate: 190,
+    turretRate: 200,
+    topSpeed: 5.6,
+    accel: 16,
+    brake: 24,
+    backStepGrace: 0.45,
+    reverseShare: 0.65,
+    mass: 0.8,
+  }),
+  light: Object.freeze({
+    turnRate: 140,
+    turretRate: 150,
+    topSpeed: 4.4,
+    accel: 13,
+    brake: 20,
+    backStepGrace: 0.45,
+    reverseShare: 0.65,
+    mass: 1,
+  }),
+  medium: Object.freeze({
+    turnRate: 110,
+    turretRate: 120,
+    topSpeed: 3.9,
+    accel: 11,
+    brake: 18,
+    backStepGrace: 0.45,
+    reverseShare: 0.65,
+    mass: 1.3,
+  }),
 });
 
 export const SHELL = Object.freeze({
@@ -58,23 +88,95 @@ export const ARMOUR = Object.freeze({
 });
 
 export const GUNS = Object.freeze({
-  cannon: Object.freeze({ damage: 4, speed: 22 }),
-  light: Object.freeze({ damage: 2, speed: 14 }),
-  rapid: Object.freeze({ damage: 2, speed: 18 }),
-  power: Object.freeze({ damage: 4, speed: 18 }),
-  heavy: Object.freeze({ damage: 2, speed: 16 }),
+  cannon: Object.freeze({ damage: 4, speed: 22, reload: 0.6 }),
+  light: Object.freeze({ damage: 2, speed: 14, reload: 2 }),
+  rapid: Object.freeze({ damage: 2, speed: 18, reload: 1.2 }),
+  power: Object.freeze({ damage: 4, speed: 18, reload: 1.8 }),
+  heavy: Object.freeze({ damage: 2, speed: 16, reload: 2.4 }),
 });
 
 export const UNITS = Object.freeze({
-  player: Object.freeze({ armor: "medium", sp: 8, gun: "cannon" }),
-  basic: Object.freeze({ armor: "light", sp: 4, gun: "light" }),
-  fast: Object.freeze({ armor: "light", sp: 4, gun: "rapid" }),
-  power: Object.freeze({ armor: "medium", sp: 8, gun: "power" }),
-  mortar: Object.freeze({ armor: "medium", sp: 8, gun: "light" }),
-  rail: Object.freeze({ armor: "medium", sp: 8, gun: "light" }),
-  armor: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy" }),
-  bulwark: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy", frontArc: 75 }),
-  boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power" }),
+  player: Object.freeze({ armor: "medium", sp: 8, gun: "cannon", hull: "vanguard", roles: Object.freeze([]) }),
+  basic: Object.freeze({ armor: "light", sp: 4, gun: "light", hull: "light", roles: Object.freeze(["assault", "hunter"]) }),
+  fast: Object.freeze({ armor: "light", sp: 4, gun: "rapid", hull: "scout", roles: Object.freeze(["flanker"]) }),
+  power: Object.freeze({ armor: "medium", sp: 8, gun: "power", hull: "medium", roles: Object.freeze(["hunter", "assault"]) }),
+  mortar: Object.freeze({ armor: "medium", sp: 8, gun: "light", hull: "medium", roles: Object.freeze(["artillery"]) }),
+  rail: Object.freeze({ armor: "medium", sp: 8, gun: "light", hull: "medium", roles: Object.freeze(["sniper"]) }),
+  armor: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy", hull: "heavy", roles: Object.freeze(["bulwark"]) }),
+  bulwark: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy", frontArc: 75, hull: "heavy", roles: Object.freeze(["bulwark"]) }),
+  sapper: Object.freeze({ armor: "light", sp: 6, gun: "power", hull: "light", roles: Object.freeze(["sapper"]) }),
+  boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
+});
+
+export const FIRE = Object.freeze({
+  range: 30,
+  leadCap: 1.2,
+  lockBonus: 0.15,
+  manualMemory: 1.5,
+  holdCone: 4,
+  assistCone: 6,
+  glint: 0.3,
+  sightDelay: Object.freeze([0.35, 0.6]),
+  weights: Object.freeze({ distance: 1, bow: 0.75, travel: 0.5 }),
+  priority: Object.freeze({ windup: 0.5, weak: 0.25, weakShare: 0.5 }),
+});
+
+export const PERCEPTION = Object.freeze({
+  memory: 3,
+});
+
+export const STEERING = Object.freeze({
+  separation: 3.2,
+  separationWeight: 1.4,
+  feelerLength: 2.4,
+  feelerAngle: 35,
+  feelerProbe: 0.55,
+  feelerWeight: 1.6,
+  deflectMax: 1.2,
+  waypointReach: 0.6,
+  replan: 1.5,
+  goalShift: 2,
+  faceCone: 4,
+  faceThrottle: 0.25,
+  brakeCone: 40,
+  brakeGap: 0.8,
+  brakeFloor: 0.1,
+  yieldReach: 0.8,
+  yieldCos: 0,
+  yieldStep: 2.6,
+  yieldAhead: 0.5,
+  yieldTime: 2,
+});
+
+export const STALL = Object.freeze({
+  window: 1.5,
+  escalate: 0.75,
+  progress: 0.5,
+  reverse: 0.6,
+  reverseTurn: 45,
+  avoidRadius: 1.5,
+  avoidTime: 4,
+  penalty: 8,
+  settle: 3,
+});
+
+export const ROLES = Object.freeze({
+  assault: Object.freeze({ arrive: 3 }),
+  hunter: Object.freeze({ near: 7, far: 14, behindBulwark: 3, escort: 12, escortOffsets: Object.freeze([0, 2.6, -2.6, 5.2, -5.2]) }),
+  flanker: Object.freeze({ paths: 2, distances: Object.freeze([7, 5.5, 4]), turns: Object.freeze([0, 20, 35]), clear: 3, ban: 2.5, banTime: 4 }),
+  sniper: Object.freeze({ shots: 3, ring: 18, minMove: 6, candidates: 24 }),
+  artillery: Object.freeze({ flee: 6, fleeTo: 10, minRange: 6, maxRange: 26, hide: 5, candidates: 16, interval: 4 }),
+  bulwark: Object.freeze({ hold: 10 }),
+  sapper: Object.freeze({ range: 16 }),
+});
+
+export const TOKENS = Object.freeze({
+  cap: 2,
+  lateCap: 3,
+  lateLevel: 7,
+  hold: 4,
+  cooldown: 1.5,
+  windup: 1.2,
 });
 
 export const SPLASH = Object.freeze({
@@ -138,12 +240,49 @@ export const ARENA = Object.freeze({
 });
 
 export const PROPS = Object.freeze({
-  barrel: Object.freeze({ radius: 0.45, height: "low", blast: 3.5 }),
-  ammoDump: Object.freeze({ size: Object.freeze([2, 1.4]), height: "low", blast: 5 }),
-  topple: Object.freeze({ radius: 0.8, height: "full" }),
-  barrier: Object.freeze({ radius: 0.3, height: "full" }),
-  bridge: Object.freeze({ railRadius: 0.15, height: "low" }),
-  emplacement: Object.freeze({ radius: 1.1, height: "full" }),
+  barrel: Object.freeze({ radius: 0.45, height: "low", blast: 3.5, damage: 6, chain: 0.12 }),
+  ammoDump: Object.freeze({
+    size: Object.freeze([2, 1.4]),
+    height: "low",
+    blast: 5,
+    damage: 8,
+    hits: 2,
+    cookOff: Object.freeze({ shells: 6, speed: 14, damage: 2, bounces: 2, spread: 0.25 }),
+  }),
+  topple: Object.freeze({
+    radius: 0.8,
+    height: "full",
+    creak: 1,
+    length: Object.freeze({ tower: 8, chimney: 6, crane: 9, tree: 6 }),
+    lowRadius: 0.7,
+    wallRadius: 0.5,
+    deckWidth: 4.2,
+  }),
+  barrier: Object.freeze({ radius: 0.3, height: "full", switchRadius: 0.35, plate: 1.2, period: 8 }),
+  bridge: Object.freeze({ railRadius: 0.15, height: "low", sp: 16, travel: 1.5, leafRadius: 0.3 }),
+  emplacement: Object.freeze({
+    radius: 1.1,
+    height: "full",
+    sp: 12,
+    gun: "power",
+    range: 24,
+    turnRate: 60,
+    capture: 3,
+    pad: 1.2,
+    padOffset: 2.4,
+    muzzle: 0.35,
+  }),
+});
+
+export const MASONRY = Object.freeze({
+  hits: Object.freeze({ whole: 1, cracked: 1, rubble: 1 }),
+});
+
+export const BURN = Object.freeze({
+  radius: 1.6,
+  time: 4,
+  damage: 1,
+  interval: 0.5,
 });
 
 export const NAV_COST = Object.freeze({

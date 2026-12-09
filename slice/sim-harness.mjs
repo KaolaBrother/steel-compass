@@ -1,6 +1,18 @@
 import { BOSS_DUELS, DIRECTIONS, createSlice, stepSlice } from "./game-slice.mjs";
 import { ENCOUNTERS } from "./encounters.mjs";
 import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
+import { canSee } from "./ai/perception.mjs";
+import { createBrain, createSquad, fireSquad, inRearArc, roleOf, rolesOf, thinkSquad } from "./ai/roles.mjs";
+import { createNavigator, navigate } from "./ai/steering.mjs";
+import { compileArena, navCellIndex } from "./arena/compile.mjs";
+import { PROVING_GROUND } from "./arenas/proving-ground.mjs";
+import { armTank, createBallistics, createShellState, fireShell, stepShells } from "./ballistics.mjs";
+import { createSeededRng } from "./bomber-pass.mjs";
+import { createFireControl, stepFireControl } from "./fire-control.mjs";
+import { pointInPolygon } from "./geom.mjs";
+import { createTank, stepTanks } from "./kinematics.mjs";
+import { createPlanner } from "./nav.mjs";
+import { FIRE, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 
 export const SIM = Object.freeze({
   seconds: 300,
@@ -701,6 +713,329 @@ export function formatBalanceTable(table) {
   lines.push("|---|---|---|---|---|");
   for (const [encounter, duel] of Object.entries(table.duels)) {
     lines.push(`| ${encounter} | ${duel.won}/${duel.runs} | ${fmt(duel.median, 1)} | ${fmt(duel.min, 1)} | ${fmt(duel.max, 1)} |`);
+  }
+  return lines.join("\n");
+}
+
+export const ARENA_SIM = Object.freeze({
+  seconds: 60,
+  seeds: 200,
+  enemies: 6,
+  seedBase: 1,
+  stallLimit: 4,
+  flankWindow: 20,
+  flankShare: 0.7,
+  bulwarkCone: 25,
+  bulwarkShare: 0.8,
+  overlapSlack: 0.1,
+  spawnSpread: 4,
+  spawnGap: 2.4,
+  guardRadius: 1.5,
+  huntRadius: 8,
+});
+
+export const ARENA_BOTS = Object.freeze(["idle", "defender", "hunter"]);
+
+const ARENA_ROSTER = Object.freeze(["basic", "power", "mortar", "rail", "armor", "sapper", "fast", "bulwark"]);
+const GLINT_STEPS = Math.round(FIRE.glint / STEP.dt);
+const BULWARK_COS = Math.cos((ARENA_SIM.bulwarkCone * Math.PI) / 180);
+const compiledArenas = new WeakMap();
+
+function compiledArena(spec) {
+  let arena = compiledArenas.get(spec);
+  if (!arena) {
+    arena = compileArena(spec);
+    compiledArenas.set(spec, arena);
+  }
+  return arena;
+}
+
+function arenaUnits(rng, count) {
+  const units = ["fast", "bulwark"];
+  while (units.length < count) units.push(ARENA_ROSTER[Math.floor(rng() * ARENA_ROSTER.length)]);
+  return units.slice(0, count);
+}
+
+function spawnPoint(planner, rng, gate, placed) {
+  const nav = planner.nav;
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    const x = gate[0] + (rng() * 2 - 1) * ARENA_SIM.spawnSpread;
+    const y = gate[1] + (rng() * 2 - 1) * ARENA_SIM.spawnSpread;
+    const i = navCellIndex(nav, x, y);
+    if (i < 0 || nav.blocked[i] !== 0) continue;
+    if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < ARENA_SIM.spawnGap)) continue;
+    return [x, y];
+  }
+  throw new Error(`no spawn point near ${gate}`);
+}
+
+function arenaBot(mode, planner, arena) {
+  const navigator = createNavigator();
+  const fc = createFireControl();
+  if (mode === "idle") return { fc, act: () => ({ move: { x: 0, y: 0 }, aim: null, assist: false, fire: false }) };
+  if (mode === "defender") {
+    const b = arena.markers.beacon ?? arena.markers.start;
+    const s = arena.markers.start;
+    const guard = [b[0] + (s[0] - b[0]) * 0.5, b[1] + (s[1] - b[1]) * 0.5];
+    const goal = { at: guard, radius: ARENA_SIM.guardRadius };
+    return {
+      fc,
+      act: (sim) => {
+        const move = navigate(planner, sim.world, navigator, sim.player, sim.tanks, goal, sim.time, sim.step, null);
+        return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: fc.target !== null };
+      },
+    };
+  }
+  if (mode === "hunter") {
+    return {
+      fc,
+      act: (sim) => {
+        let near = null;
+        let best = Infinity;
+        for (const t of sim.tanks) {
+          if (t.faction === sim.player.faction || !(t.sp > 0)) continue;
+          const d = Math.hypot(t.x - sim.player.x, t.y - sim.player.y);
+          if (d < best) {
+            best = d;
+            near = t;
+          }
+        }
+        const goal = near ? { at: [near.x, near.y], radius: ARENA_SIM.huntRadius } : null;
+        const move = navigate(planner, sim.world, navigator, sim.player, sim.tanks, goal, sim.time, sim.step, null);
+        return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: fc.target !== null };
+      },
+    };
+  }
+  throw new Error(`unknown arena bot ${mode}`);
+}
+
+export function runArenaRound(options = {}) {
+  const spec = options.arena ?? PROVING_GROUND;
+  const arena = compiledArena(spec);
+  const seed = options.seed ?? ARENA_SIM.seedBase;
+  const count = options.enemies ?? ARENA_SIM.enemies;
+  const seconds = options.seconds ?? ARENA_SIM.seconds;
+  const rng = createSeededRng(seed);
+  const planner = createPlanner(arena);
+  const world = planner.world;
+  const ctx = createBallistics(arena, world);
+  const shells = createShellState();
+
+  const heading = rng() * 2 * Math.PI;
+  const [sx, sy] = arena.markers.start;
+  const player = armTank(createTank(world, { id: 0, faction: "player", hull: UNITS.player.hull, x: sx, y: sy, fx: Math.cos(heading), fy: Math.sin(heading) }), "player");
+  const tanks = [player];
+  const brains = [];
+  const gates = arena.markers.gates.map((g) => g.at);
+  arenaUnits(rng, count).forEach((unit, k) => {
+    const [x, y] = spawnPoint(planner, rng, gates[k % gates.length], tanks);
+    const [px, py] = [player.x - x, player.y - y];
+    const tank = armTank(createTank(world, { id: k + 1, faction: "enemy", hull: UNITS[unit].hull, x, y, fx: px, fy: py }), unit);
+    tanks.push(tank);
+    brains.push(createBrain(tank, roleOf(unit, Math.floor(rng() * rolesOf(unit).length)), rng));
+  });
+  if (options.lethal !== true) for (const t of tanks) t.invincible = Infinity;
+
+  const squad = createSquad(arena, planner, { level: options.level ?? spec.level ?? 1, intel: player });
+  const bot = arenaBot(options.bot ?? "idle", planner, arena);
+  const visible = (a, b) => canSee(planner, a, b);
+  const sim = { world, player, tanks, time: 0, step: 0 };
+  const outline = arena.outline;
+  const r2 = 2 * TANK.radius;
+
+  const stall = brains.map((b) => ({ id: b.id, ax: 0, ay: 0, at: 0, max: 0 }));
+  const glintAt = new Map();
+  const m = {
+    seed,
+    bot: options.bot ?? "idle",
+    units: tanks.slice(1).map((t, k) => `${t.unit}:${brains[k].role}`),
+    maxStall: 0,
+    stallId: null,
+    outside: 0,
+    maxOverlap: 0,
+    overlapSteps: 0,
+    tokenMax: 0,
+    tokenOver: 0,
+    specialOver: 0,
+    specials: 0,
+    glintOver: 0,
+    flankAt: null,
+    bulwarkEngaged: 0,
+    bulwarkFacing: 0,
+    enemyShots: 0,
+    playerShots: 0,
+    enemyHits: 0,
+    playerHits: 0,
+    stalls: 0,
+    cap: squad.cap,
+  };
+  const steps = Math.round(seconds / STEP.dt);
+  let specialUntil = -Infinity;
+  for (let step = 0; step < steps; step += 1) {
+    const time = step * STEP.dt;
+    sim.time = time;
+    sim.step = step;
+    const events = [];
+    const playerAction = bot.act(sim);
+    const enemyActions = thinkSquad(squad, brains, tanks, player, time, step, events);
+    const actions = tanks.map((t) => (t === player ? playerAction : enemyActions.get(t.id) ?? null));
+    stepTanks(world, tanks, actions);
+
+    if (stepFireControl(bot.fc, player, playerAction, { tanks, visible })) {
+      fireShell(shells, player, events, { at: time });
+      m.playerShots += 1;
+    }
+    const glintsBefore = events.length;
+    for (const shooter of fireSquad(squad, brains, tanks, player, time, events)) {
+      fireShell(shells, shooter, events, { at: time });
+      m.enemyShots += 1;
+      if (glintAt.get(shooter.id) !== step - GLINT_STEPS) m.glintOver += 1;
+    }
+    for (let e = glintsBefore; e < events.length; e += 1) {
+      const ev = events[e];
+      if (ev.type !== "barrel-glint") continue;
+      glintAt.set(ev.owner, step);
+      if (ev.target === player.id) {
+        const p = brains.find((b) => b.id === ev.owner).perception;
+        if (!(time - p.sightAt >= p.delay - 1e-9)) m.glintOver += 1;
+      }
+    }
+    stepShells(ctx, shells, tanks, events, { at: time });
+
+    for (const ev of events) {
+      if (ev.type === "enemy-stalled") m.stalls += 1;
+      else if (ev.type === "armour-hit") {
+        if (ev.source === "enemy") m.enemyHits += 1;
+        else m.playerHits += 1;
+      }
+    }
+    for (const b of brains) {
+      if (!b.special) continue;
+      m.specials += 1;
+      if (time < specialUntil - 1e-9) m.specialOver += 1;
+      specialUntil = time + TOKENS.windup;
+    }
+    m.tokenMax = Math.max(m.tokenMax, squad.tokens.size);
+    if (squad.tokens.size > squad.cap) m.tokenOver += 1;
+
+    let stepOverlap = 0;
+    for (let i = 0; i < tanks.length; i += 1) {
+      const a = tanks[i];
+      if (!pointInPolygon(outline, a.x, a.y)) m.outside += 1;
+      for (let j = i + 1; j < tanks.length; j += 1) {
+        const b = tanks[j];
+        const o = r2 - Math.hypot(b.x - a.x, b.y - a.y);
+        if (o > stepOverlap) stepOverlap = o;
+      }
+    }
+    if (stepOverlap > m.maxOverlap) m.maxOverlap = stepOverlap;
+    if (stepOverlap > ARENA_SIM.overlapSlack) m.overlapSteps += 1;
+
+    brains.forEach((b, k) => {
+      const tank = tanks[k + 1];
+      const s = stall[k];
+      const moved = Math.hypot(tank.x - s.ax, tank.y - s.ay) >= STALL.progress;
+      if (!b.navigator.wants || moved || step === 0) {
+        s.ax = tank.x;
+        s.ay = tank.y;
+        s.at = time;
+      } else if (time - s.at > s.max) {
+        s.max = time - s.at;
+        if (s.max > m.maxStall) {
+          m.maxStall = s.max;
+          m.stallId = b.id;
+        }
+      }
+      if (b.role === "flanker" && m.flankAt === null && inRearArc(player, tank.x, tank.y) && visible(tank, player)) m.flankAt = time;
+      if (b.role === "bulwark" && b.perception.sees) {
+        m.bulwarkEngaged += 1;
+        const dx = player.x - tank.x;
+        const dy = player.y - tank.y;
+        const l = Math.hypot(dx, dy);
+        if (l > 0 && (tank.fx * dx + tank.fy * dy) / l >= BULWARK_COS) m.bulwarkFacing += 1;
+      }
+    });
+  }
+  m.bulwarkEngaged *= STEP.dt;
+  m.bulwarkFacing *= STEP.dt;
+  return m;
+}
+
+export function runArenaSweep(options = {}) {
+  const seeds = options.seeds ?? ARENA_SIM.seeds;
+  const base = options.seedBase ?? ARENA_SIM.seedBase;
+  const bots = options.bots ?? ARENA_BOTS;
+  const rows = [];
+  for (const bot of bots) {
+    const runs = [];
+    for (let k = 0; k < seeds; k += 1) runs.push(runArenaRound({ ...options, bot, seed: base + k }));
+    rows.push(summarizeArena(bot, runs));
+  }
+  return { seeds, enemies: options.enemies ?? ARENA_SIM.enemies, seconds: options.seconds ?? ARENA_SIM.seconds, rows };
+}
+
+export function summarizeArena(bot, runs) {
+  const sum = (f) => runs.reduce((a, r) => a + f(r), 0);
+  const worst = runs.reduce((w, r) => (r.maxStall > w.maxStall ? r : w), runs[0]);
+  const flank = runs.filter((r) => r.flankAt !== null && r.flankAt <= ARENA_SIM.flankWindow).length;
+  const engaged = sum((r) => r.bulwarkEngaged);
+  return {
+    bot,
+    seeds: runs.length,
+    maxStall: worst.maxStall,
+    worstSeed: worst.seed,
+    stalledSeeds: runs.filter((r) => r.maxStall > ARENA_SIM.stallLimit).map((r) => r.seed),
+    outside: sum((r) => r.outside),
+    maxOverlap: Math.max(...runs.map((r) => r.maxOverlap)),
+    overlapSeeds: runs.filter((r) => r.overlapSteps > 0).map((r) => r.seed),
+    tokenMax: Math.max(...runs.map((r) => r.tokenMax)),
+    cap: runs[0].cap,
+    tokenOver: sum((r) => r.tokenOver),
+    specials: sum((r) => r.specials),
+    specialOver: sum((r) => r.specialOver),
+    glintOver: sum((r) => r.glintOver),
+    flankShare: flank / runs.length,
+    flankMissed: runs.filter((r) => r.flankAt === null || r.flankAt > ARENA_SIM.flankWindow).map((r) => r.seed),
+    bulwarkShare: engaged > 0 ? sum((r) => r.bulwarkFacing) / engaged : null,
+    bulwarkEngaged: engaged,
+    stalls: sum((r) => r.stalls),
+    enemyShots: sum((r) => r.enemyShots),
+    enemyHits: sum((r) => r.enemyHits),
+    playerShots: sum((r) => r.playerShots),
+    playerHits: sum((r) => r.playerHits),
+  };
+}
+
+function seedList(list) {
+  if (list.length === 0) return "none";
+  const head = list.slice(0, 12).join(" ");
+  return list.length > 12 ? `${head} …(+${list.length - 12})` : head;
+}
+
+export function formatArenaSweep(table) {
+  const lines = [`arena sweep: proving ground, ${table.seeds} seeds × ${table.enemies} enemies × ${table.seconds} s per bot`];
+  lines.push("bot       | max stall s (seed) | >4 s | exits | max overlap m | tokens max/cap over | specials over | glint over | flank ≤20 s | bulwark facing | stall events | enemy shots/hits | player shots/hits");
+  for (const r of table.rows) {
+    lines.push(
+      [
+        r.bot.padEnd(9),
+        `${r.maxStall.toFixed(2)} (${r.worstSeed})`.padEnd(18),
+        String(r.stalledSeeds.length).padStart(4),
+        String(r.outside).padStart(5),
+        r.maxOverlap.toFixed(3).padStart(13),
+        `${r.tokenMax}/${r.cap} ${r.tokenOver}`.padStart(19),
+        `${r.specials} ${r.specialOver}`.padStart(13),
+        String(r.glintOver).padStart(10),
+        `${(r.flankShare * 100).toFixed(1)} %`.padStart(11),
+        (r.bulwarkShare === null ? "-" : `${(r.bulwarkShare * 100).toFixed(1)} %`).padStart(14),
+        String(r.stalls).padStart(12),
+        `${r.enemyShots}/${r.enemyHits}`.padStart(16),
+        `${r.playerShots}/${r.playerHits}`.padStart(17),
+      ].join(" | "),
+    );
+  }
+  for (const r of table.rows) {
+    lines.push(`${r.bot}: seeds stalled > ${ARENA_SIM.stallLimit} s: ${seedList(r.stalledSeeds)}; overlap > ${ARENA_SIM.overlapSlack} m: ${seedList(r.overlapSeeds)}; flank missed: ${seedList(r.flankMissed)}`);
   }
   return lines.join("\n");
 }

@@ -681,6 +681,67 @@ fields and paths.
 
 Nothing here draws a random number, so the same calls give the same events.
 
+## Free-angle enemy AI and fire control
+
+The enemy brain is in `ai/` and the aim is in `fire-control.mjs` (blueprint §2.7, §2.8).
+They read tanks, the planner of `nav.mjs` and a seeded `rng`. They return `move` and
+`aim` intents that A1's `stepTanks` drives. Every number is in `FIRE`, `PERCEPTION`,
+`STEERING`, `STALL`, `ROLES` and `TOKENS` of `tuning.mjs`. Each `UNITS` row also names
+its `hull` (drive rates in `HULLS`) and its `roles`. The `sapper` is the eighth enemy unit.
+
+- **Fire control** (`fire-control.mjs`)
+  - `intercept` solves the lead with one square root and caps it at `FIRE.leadCap` s.
+  - `selectTarget` scores each candidate by distance, angle off the bow and turret travel.
+    Inside `FIRE.manualMemory` s of manual aim, the angle is measured off the manual aim
+    instead. The current target keeps a `FIRE.lockBonus` lead.
+  - Under smart aim, `stepFireControl` slews to the intercept. Held fire waits until the
+    barrel is within `FIRE.holdCone`°. Manual aim snaps to the intercept only when assist
+    is set and the target lies within `FIRE.assistCone`°. A shot always leaves along the
+    barrel.
+  - `stepEnemyGun` fires only when the gun is ready, reloaded and aligned. Even then it
+    first emits a `barrel-glint` event and fires `FIRE.glint` s later. The glint cancels if
+    the order drops `fire`. `web/audio.mjs` lists `barrel-glint` as a silent event.
+- **Perception** (`ai/perception.mjs`)
+  - Sight is range plus line of sight across tiers.
+  - Each new sighting draws a sight delay from `FIRE.sightDelay`. `sightReady` stays false
+    until that delay has run.
+  - The last known position is kept for `PERCEPTION.memory` s.
+- **Steering** (`ai/steering.mjs`)
+  - `navigate` follows a shared nav field, or a private path replanned every
+    `STEERING.replan` s.
+  - It adds separation from other tanks and three feelers against solids. That deflection
+    stays sideways to the route and is capped, so it never turns the route around.
+  - It brakes when another tank is ahead.
+  - The stall ladder (`trackStall`), measured from the progress anchor:
+    1. After `STALL.window` s without `STALL.progress` m of progress, it replans around the
+       blocked cells.
+    2. `STALL.escalate` s later, it reverses and turns for `STALL.reverse` s.
+  - Each rung emits `enemy-stalled { id, x, y, level }`, which only the harness reads.
+- **Roles** (`ai/roles.mjs`)
+  - The seven roles are `assault`, `hunter`, `flanker`, `sniper`, `artillery`, `bulwark`
+    and `sapper`. `thinkSquad` turns each role into `{ move, fire, special }`, and
+    `fireSquad` runs the guns.
+  - Attack tokens: at most `TOKENS.cap` enemies shoot at the player at once, or
+    `TOKENS.lateCap` from stage `TOKENS.lateLevel`. A token is held for `TOKENS.hold` s,
+    then cools down for `TOKENS.cooldown` s.
+  - One special wind-up runs at a time.
+  - At most `ROLES.flanker.paths` flankers take a flank path at once.
+  - A Sapper shoots a barrel whose blast holds the player. Failing that, it shoots the
+    masonry chunk between itself and the player.
+
+`sim-harness.mjs` adds the free-angle bots and the sweep:
+
+- `runArenaRound` plays one seed on the proving ground with `idle`, `defender` or `hunter`.
+- `runArenaSweep` and `formatArenaSweep` print one table per run:
+
+```sh
+node slice/arena-sweep.mjs [--seeds 200] [--enemies 6] [--seconds 60] [--bots idle,defender,hunter]
+```
+
+An overlap counts only past `ARENA_SIM.overlapSlack` (0.1 m). That is one step of travel at
+the scout's top speed. Within it, contacts are left over from A1's soft separation of enemy
+pairs.
+
 ## Free-angle specials and support weapons
 
 `special-attacks.mjs` carries v9's mortar and rail patterns into arena space.
