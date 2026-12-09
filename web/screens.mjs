@@ -419,6 +419,7 @@ export function createScreens(root, options = {}) {
       return null;
     }
     available[next].focus({ preventScroll: true });
+    options.onNavigate?.(direction);
     return available[next];
   }
 

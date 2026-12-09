@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   CUE_BUS_GAIN,
   ENGINE_IDLE_HZ,
   ENGINE_MOVE_GAIN,
   ENGINE_TOP_HZ,
   EVENT_CUES,
+  SILENT_EVENT_TYPES,
   TOTAL_VOICE_CAP,
   createAudio,
   cueForEvent,
+  ducksBgm,
 } from "./audio.mjs";
 import { createOfflineAudioContext, peakDbfs, spectralCentroid } from "./audio-offline.mjs";
 import { BGM_VOLUME } from "./bgm.mjs";
@@ -173,6 +177,48 @@ function liveContext() {
   return FakeAudioContext.instances.at(-1);
 }
 
+class StuckAudioContext extends FakeAudioContext {
+  constructor() {
+    super();
+    this.resumeCalls = 0;
+    this.onstatechange = null;
+  }
+
+  resume() {
+    this.resumeCalls += 1;
+    return Promise.resolve();
+  }
+
+  release() {
+    this.state = "running";
+    this.onstatechange?.();
+  }
+}
+
+const NON_EVENT_TYPE_LITERALS = new Set([
+  "mulberry32",
+  "enemy-explosion",
+  "missile-explosion",
+  "freeze-enemies",
+  "rapid-fire",
+  "extra-life",
+  "eagle-shield",
+]);
+
+const WEB_SYNTHETIC_EVENT_TYPES = new Set(["stage-started", "ui-click", "ui-confirm"]);
+
+function emittedGameplayEventTypes() {
+  const sliceDir = fileURLToPath(new URL("../slice/", import.meta.url));
+  const emitted = new Set();
+  for (const file of readdirSync(sliceDir)) {
+    if (!file.endsWith(".mjs") || file.endsWith(".test.mjs")) continue;
+    for (const match of readFileSync(new URL(`../slice/${file}`, import.meta.url), "utf8").matchAll(/type:\s*"([a-z][a-z0-9-]*)"/g)) {
+      if (!NON_EVENT_TYPE_LITERALS.has(match[1])) emitted.add(match[1]);
+    }
+  }
+  return emitted;
+}
+
 const VISUAL_EVENT_SAMPLES = Object.freeze({
   "shot-fired": { type: "shot-fired", source: "player" },
   "enemy-shot-fired": { type: "enemy-shot-fired", special: null },
@@ -296,13 +342,90 @@ test("pickups use one jingle per category and one for an extra life", () => {
   assert.equal(cueForEvent({ type: "bonus-collected", bonusType: "heavy-shell" }), "pickup-offensive");
 });
 
-test("unmapped event types produce no cue and no voices", () => {
+test("housekeeping and non-event types produce no cue and no voices", () => {
   const audio = makeAudio();
   audio.unlock();
-  audio.playEvents([{ type: "game-over" }, { type: "level-complete" }, { type: "direction" }, { type: "commit-error" }]);
+  audio.playEvents([
+    { type: "missile-cleanup" },
+    { type: "enemy-cleanup" },
+    { type: "explosion-cleaned" },
+    { type: "direction" },
+    { type: "commit-error" },
+  ]);
   assert.equal(audio.snapshot().voices, 0);
-  assert.equal(cueForEvent({ type: "game-over" }), null);
+  assert.equal(cueForEvent({ type: "missile-cleanup" }), null);
+  assert.equal(cueForEvent({ type: "enemy-cleanup" }), null);
+  assert.equal(cueForEvent({ type: "explosion-cleaned" }), null);
   assert.equal(cueForEvent(null), null);
+});
+
+test("every gameplay event type emitted by the slice resolves to a cue and a voice", () => {
+  for (const type of emittedGameplayEventTypes()) {
+    if (SILENT_EVENT_TYPES.includes(type)) {
+      assert.equal(cueForEvent({ type }), null, `${type} stays silent`);
+      continue;
+    }
+    const cue = cueForEvent({ type });
+    assert.equal(typeof cue, "string", `${type} resolves a cue`);
+    const audio = makeAudio();
+    audio.unlock();
+    assert.deepEqual(audio.playEvents([{ type }]), [cue], `${type} builds voice ${cue}`);
+  }
+});
+
+test("every mapped event type is emitted by the slice or the web shell", () => {
+  const emitted = emittedGameplayEventTypes();
+  for (const type of Object.keys(EVENT_CUES)) {
+    assert.ok(emitted.has(type) || WEB_SYNTHETIC_EVENT_TYPES.has(type), `${type} is emitted`);
+  }
+  for (const type of SILENT_EVENT_TYPES) assert.equal(EVENT_CUES[type], undefined);
+});
+
+test("newly mapped gameplay events resolve to their cues", () => {
+  assert.equal(cueForEvent({ type: "level-complete" }), "stage-clear");
+  assert.equal(cueForEvent({ type: "game-over" }), "game-over");
+  assert.equal(cueForEvent({ type: "stage-started" }), "stage-start");
+  assert.equal(cueForEvent({ type: "ui-click" }), "ui-click");
+  assert.equal(cueForEvent({ type: "ui-confirm" }), "ui-confirm");
+  assert.equal(cueForEvent({ type: "ability-request-denied" }), "ui-denied");
+  assert.equal(cueForEvent({ type: "player-respawned" }), "player-respawn");
+  assert.equal(cueForEvent({ type: "enemy-spawned" }), "spawn");
+  assert.equal(cueForEvent({ type: "enemy-spawn-blocked" }), "spawn-block");
+  assert.equal(cueForEvent({ type: "eagle-ward-absorbed" }), "ward-absorb");
+  assert.equal(cueForEvent({ type: "eagle-threatened" }), "threat");
+  assert.equal(cueForEvent({ type: "bonus-spawned" }), "bonus-spawn");
+  assert.equal(cueForEvent({ type: "bonus-expired" }), "bonus-fade");
+  assert.equal(cueForEvent({ type: "bonus-effect-applied" }), "bonus-apply");
+  assert.equal(cueForEvent({ type: "bonus-effect-expired" }), "bonus-fade");
+  assert.equal(cueForEvent({ type: "chain-changed", cause: "kill" }), "chain-up");
+  assert.equal(cueForEvent({ type: "chain-changed", cause: "timeout" }), "chain-drop");
+  assert.equal(cueForEvent({ type: "chain-changed", cause: "hit" }), "chain-drop");
+  assert.equal(cueForEvent({ type: "wall-kind-changed", kind: "steel" }), "fortify");
+  assert.equal(cueForEvent({ type: "wall-kind-changed", kind: "brick" }), "fortify-off");
+  assert.equal(cueForEvent({ type: "missile-strike-started" }), "launch");
+  assert.equal(cueForEvent({ type: "missile-strike-complete" }), "ability-complete");
+  assert.equal(cueForEvent({ type: "air-support-called" }), "launch");
+  assert.equal(cueForEvent({ type: "air-support-complete" }), "ability-complete");
+  assert.equal(cueForEvent({ type: "missile-warning-cancelled" }), "windup-cancel");
+  assert.equal(cueForEvent({ type: "special-windup-cancelled" }), "windup-cancel");
+  assert.equal(cueForEvent({ type: "missile-expired" }), "shell-pop");
+  assert.equal(cueForEvent({ type: "missile-homing" }), "target-lock");
+  assert.equal(cueForEvent({ type: "missile-target-lost" }), "target-lock");
+  assert.equal(cueForEvent({ type: "bomb-dropped" }), "bomb-drop");
+  assert.equal(cueForEvent({ type: "bomber-entered-map" }), "flyby");
+  assert.equal(cueForEvent({ type: "bomber-exited-map" }), "flyby");
+  assert.equal(cueForEvent({ type: "bomber-despawned" }), "flyby");
+  assert.equal(cueForEvent({ type: "target-damage-ignored" }), "steel-ping");
+  assert.equal(cueForEvent({ type: "target-damaged", destroyed: false }), "tank-clank");
+  assert.equal(cueForEvent({ type: "target-damaged", destroyed: true }), "destroy");
+  assert.equal(cueForEvent({ type: "duel-commitment-started" }), "duel-commit");
+  assert.equal(cueForEvent({ type: "duel-weak-window-opened" }), "duel-open");
+  assert.equal(cueForEvent({ type: "duel-weak-window-closed" }), "duel-close");
+  assert.equal(cueForEvent({ type: "duel-phase-broken" }), "duel-break");
+  assert.equal(cueForEvent({ type: "duel-finale-started" }), "duel-finale");
+  assert.equal(cueForEvent({ type: "duel-escort-removed" }), "tank-destroy");
+  assert.equal(cueForEvent({ type: "duel-entrance-completed" }), "duel-land");
+  assert.equal(cueForEvent({ type: "boss-phase-changed" }), "duel-phase");
 });
 
 test("repeats inside one batch dedupe to one voice per cue", () => {
@@ -441,7 +564,7 @@ test("muting drops events without building voices", () => {
   audio.setMuted(false);
   audio.playEvents([{ type: "shot-fired" }]);
   assert.equal(audio.snapshot().voices, 1);
-  assert.equal(CUE_BUS_GAIN, BGM_VOLUME);
+  assert.ok(CUE_BUS_GAIN > BGM_VOLUME, `cue bus ${CUE_BUS_GAIN} sits above BGM ${BGM_VOLUME}`);
 });
 
 test("backgrounding suspends the context and drops events until visible again", () => {
@@ -489,4 +612,65 @@ test("voices detach when their sources end", () => {
     source.onended?.();
   }
   assert.equal(audio.snapshot().voices, 0);
+});
+
+test("events queued while suspended replay after resume resolves", () => {
+  FakeAudioContext.instances = [];
+  const audio = createAudio({ AudioContext: StuckAudioContext });
+  audio.unlock();
+  const context = FakeAudioContext.instances.at(-1);
+  assert.equal(context.state, "suspended");
+  audio.playEvents([{ type: "shot-fired" }, { type: "boss-destroyed" }]);
+  assert.equal(audio.snapshot().voices, 0);
+  assert.equal(audio.snapshot().pending, 2);
+  context.release();
+  assert.equal(audio.snapshot().voices, 2);
+  assert.equal(audio.snapshot().pending, 0);
+});
+
+test("an interrupted context resumes on the next unlock and replays queued cues", () => {
+  const audio = makeAudio();
+  audio.unlock();
+  const context = liveContext();
+  context.state = "interrupted";
+  audio.playEvents([{ type: "shot-fired" }]);
+  assert.equal(audio.snapshot().voices, 0);
+  assert.equal(audio.snapshot().pending, 1);
+  audio.unlock();
+  assert.equal(context.state, "running");
+  assert.equal(audio.snapshot().voices, 1);
+  assert.equal(audio.snapshot().pending, 0);
+});
+
+test("events before the first gesture drop without queueing", () => {
+  FakeAudioContext.instances = [];
+  const audio = createAudio({ AudioContext: StuckAudioContext });
+  audio.playEvents([{ type: "shot-fired" }]);
+  assert.equal(audio.snapshot().pending, 0);
+  assert.equal(audio.snapshot().voices, 0);
+});
+
+test("playEvents returns the played cues and ducksBgm flags only the loud ones", () => {
+  const audio = makeAudio();
+  audio.unlock();
+  assert.deepEqual(
+    audio.playEvents([{ type: "shot-fired" }, { type: "brick-removed" }, { type: "shot-fired" }]),
+    ["player-shot", "brick-break"],
+  );
+  assert.equal(ducksBgm(["player-shot", "brick-break"]), false);
+  const loud = audio.playEvents([{ type: "tank-destroyed", target: { variant: "basic" } }]);
+  assert.equal(ducksBgm(loud), true);
+  assert.equal(ducksBgm([]), false);
+  assert.equal(ducksBgm("player-shot"), false);
+});
+
+test("stage-start, stage-clear, and game-over render audible phrases", async () => {
+  const start = await renderEvents([{ type: "stage-started" }], { seconds: 0.8 });
+  assert.ok(rmsBetween(start.buffer.getChannelData(0), 0.1, 0.6) > 0.002, "stage-start renders");
+  const clear = await renderEvents([{ type: "level-complete" }], { seconds: 1.4 });
+  assert.ok(rmsBetween(clear.buffer.getChannelData(0), 0.3, 0.9) > 0.002, "stage-clear renders");
+  const over = await renderEvents([{ type: "game-over" }], { seconds: 1.6 });
+  assert.ok(rmsBetween(over.buffer.getChannelData(0), 0.2, 1.2) > 0.002, "game-over renders");
+  const respawn = await renderEvents([{ type: "player-respawned" }], { seconds: 0.5 });
+  assert.ok(rmsBetween(respawn.buffer.getChannelData(0), 0.05, 0.3) > 0.002, "player-respawn renders");
 });
