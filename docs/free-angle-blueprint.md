@@ -495,7 +495,7 @@ changes the navigation grid's revision, so the enemy reacts to what the player d
 
 | Toy | Behaviour | What the player does with it |
 |---|---|---|
-| Masonry wall | chunks: whole → cracked → rubble; rubble is low cover | opens a flank where there was none; enemies do the same to the player's cover |
+| Masonry wall | chunks: whole → cracked → rubble → cleared, one hit each; rubble is low cover until a further hit clears it | opens a flank where there was none; enemies do the same to the player's cover |
 | Fuel barrel | one hit; blast 3.5 m; neighbours go 0.12 s later; leaves fire for 4 s | chain a row; cut a street with fire |
 | Ammo dump | two hits; blast 5 m; six cook-off shells in seeded directions that ricochet | punishes whatever shelters beside it |
 | Topple (bell tower, chimney, crane, marked tree) | shot at the base, it creaks for 1 s and falls along the authored direction nearest the shot; crushes; becomes cover, a wall or a bridge | drop it on a Heavy; bridge a canal; close an alley |
@@ -1114,7 +1114,9 @@ document first.
    `clearance` is the two-pass chamfer transform of `distance`; `cost` is the step cost with its
    surface, ford, hazard (barrel and dump blast radii), near-wall and breach terms, `Infinity`
    where no breach opens the cell. `rasterizeNav(createWorld(arena), nav, { rect, active })`
-   refreshes a rectangle of it after the world changes. The spatial hash is the one A1's
+   refreshes a rectangle of it after the world changes; with
+   `active`, a prop's `deck` opens the water under it only while its `deckSolid` (else its first
+   collider) is active, and a barrel's or dump's hazard term counts only while its collider is. The spatial hash is the one A1's
    `createWorld` builds from `solids`, and `heightAt` and `tierAt` are A1's over that world.
    `budget` is `{ wallRuns, chunks, props, concealment, lamps, navCells }`. `view` is
    `{ solids: [{ material, height, solids }], runs: [{ run, material, height, chunks }],
@@ -1124,6 +1126,21 @@ document first.
 3. **Sim state read by the view** — tanks as in §2.2; shells `{ id, x, y, h, dx, dy, faction }`;
    chunks `{ id, state }`; props `{ id, kind, state, t }`; objective
    `{ kind, status, progress, markers }`; `worldRevision`.
+   B2 (`slice/world-props.mjs`) fixes the world part. `createWorldProps(arena)` returns the
+   rebuildable context: a live copy of the arena whose `solids` add every collider a toy can
+   gain (a topple's fallen shapes, a bridge's banks under its deck, a drawbridge's leaf, a switch
+   post) behind the compiled ones, the planner, its world and the ballistics context over them;
+   `isActive(id)` is the one liveness, mirrored into the world's `masks` for tanks.
+   `createWorldPropsState(ctx, { seed })` is plain data: `{ step, worldRevision, rng, nextFire,
+   chunks, props, fires }`, and `syncWorldProps(ctx, state)` rebuilds the colliders and nav from
+   it. Chunk `state` is `whole`, `cracked`, `rubble` (the solid turns `low`) or `cleared` (the
+   solid is inactive). Prop `state` by kind: barrel `idle`, `fused`, `spent`; ammo dump `intact`,
+   `damaged`, `spent`; topple `standing`, `creaking`, `fallen` (with `dir`); barrier `closed`,
+   `open`, `closing` (waits for its doorway to clear); bridge `intact`, `destroyed` (with `sp`),
+   a drawbridge `lowered`, `raising`, `raised`, `lowering`; emplacement `active`, `destroyed` (a
+   low wreck), with `faction`, `sp`, aim `ax, ay` and pad `hold`. `t` is the time in the current
+   state. `fires` is `[{ id, x, y, radius, until, tick }]`. `stepWorldProps(ctx, state, tanks,
+   shells, events)` runs after `stepShells` and reads its `wall-hit` events.
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
    `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
@@ -1142,3 +1159,13 @@ document first.
    before every shot, and it is silent in `web/audio.mjs`. B3 also fixes
    `enemy-stalled { id, x, y, level }`, with `level` the stall-ladder rung. Each `UNITS` row of
    `slice/tuning.mjs` gains `hull` (a `HULLS` key) and `roles`. `GUNS` gains `reload`.
+   B2 adds `damage` (the shell's) to `wall-hit` and fixes the world events:
+   `chunk-cracked`, `chunk-collapsed` and `chunk-cleared { at, chunk, run, x, y, state, revision }`;
+   `prop-triggered { at, prop, kind, state, … }` when a toy starts to act (a barrel or dump blast
+   carries `blast`, a captured emplacement `captured` and `faction`); `prop-settled { at, prop,
+   kind, state, revision }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
+   until }` and `fire-ended { at, fire, x, y }`. Every event that changed a collider carries the
+   new `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
+   with `cause` `splash`, `fire`, `crush` or `fall`. Cook-off shells are `shot-fired` with
+   `source` `neutral` and `owner` `prop:<id>`; an emplacement's shells carry its `faction`. The
+   numbers live in `PROPS`, `MASONRY` and `BURN` of `slice/tuning.mjs`.

@@ -51,13 +51,13 @@ function circlePoints(cx, cy, r) {
   return pts;
 }
 
-function ringOf(shape) {
+export function ringOf(shape) {
   if (shape.polygon) return ccw(shape.polygon);
   if (shape.circle) return circlePoints(...shape.circle);
   throw new Error(`a region must be a polygon or a circle, got ${JSON.stringify(shape)}`);
 }
 
-function edgesOf(ring) {
+export function edgesOf(ring) {
   return ring.map((a, i) => [a, ring[(i + 1) % ring.length]]);
 }
 
@@ -109,7 +109,7 @@ function onSegment(p, a, b) {
   return dx * dx + dy * dy <= EPS * EPS ? t : null;
 }
 
-function clipOutside(a, b, deck) {
+export function clipOutside(a, b, deck) {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   let enter = 0;
@@ -130,7 +130,7 @@ function clipOutside(a, b, deck) {
   return out;
 }
 
-function deckPolygon(from, to, width) {
+export function deckPolygon(from, to, width) {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   const l = Math.hypot(dx, dy);
@@ -225,13 +225,13 @@ function plateauCliffs(plateaus, ramps, terrain) {
   return [...cliffs, ...sides];
 }
 
-function maskOf(terrain, pts) {
+export function maskOf(terrain, pts) {
   let mask = 0;
   for (const [x, y] of pts) mask |= 1 << tierAt(terrain, x, y);
   return mask;
 }
 
-function shapePoints(shape) {
+export function shapePoints(shape) {
   if (shape.circle) return [[shape.circle[0], shape.circle[1]]];
   if (shape.capsule) {
     const [x0, y0, x1, y1] = shape.capsule;
@@ -242,7 +242,7 @@ function shapePoints(shape) {
   return [...pts, c];
 }
 
-function capsule([a, b], r) {
+export function capsule([a, b], r) {
   return { capsule: [a[0], a[1], b[0], b[1], r] };
 }
 
@@ -290,7 +290,7 @@ export function createNav(arena) {
   };
 }
 
-function inDeepWater(arena, x, y) {
+function inDeepWater(arena, x, y, active) {
   let wet = false;
   for (const w of arena.water) {
     if (w.depth === "deep" && pointInShape(w.shape, x, y)) {
@@ -300,12 +300,14 @@ function inDeepWater(arena, x, y) {
   }
   if (!wet) return false;
   for (const p of arena.props) {
-    if (p.kind === "bridge" && pointInPolygon(p.deck, x, y)) return false;
+    if (!p.deck) continue;
+    if (active && !active(p.deckSolid ?? p.solids[0])) continue;
+    if (pointInPolygon(p.deck, x, y)) return false;
   }
   return true;
 }
 
-function cellCost(world, nav, i, x, y) {
+function cellCost(world, nav, i, x, y, active) {
   const arena = world.arena;
   let cost = NAV_COST.step + NAV_COST.surface[surfaceAt(world, x, y)];
   for (const w of arena.water) {
@@ -316,6 +318,7 @@ function cellCost(world, nav, i, x, y) {
   }
   for (const p of arena.props) {
     const blast = p.kind === "barrel" ? PROPS.barrel.blast : p.kind === "ammo-dump" ? PROPS.ammoDump.blast : 0;
+    if (blast > 0 && active && !active(p.solids[0])) continue;
     if (blast > 0 && (x - p.at[0]) ** 2 + (y - p.at[1]) ** 2 <= blast * blast) {
       cost += NAV_COST.hazard;
       break;
@@ -350,7 +353,7 @@ export function rasterizeNav(world, nav, { rect = null, active = null } = {}) {
       const onRamp = rampAt(world, x, y);
       nav.tier[i] = tier;
       nav.ramp[i] = onRamp ? world.ramps.indexOf(onRamp) + 1 : 0;
-      if (inDeepWater(arena, x, y)) {
+      if (inDeepWater(arena, x, y, active)) {
         nav.blocked[i] = 1;
         nav.distance[i] = 0;
         continue;
@@ -388,7 +391,7 @@ export function rasterizeNav(world, nav, { rect = null, active = null } = {}) {
       continue;
     }
     const [x, y] = navCellCentre(nav, i);
-    nav.cost[i] = cellCost(world, nav, i, x, y) + (nav.blocked[i] ? NAV_COST.breach : 0);
+    nav.cost[i] = cellCost(world, nav, i, x, y, active) + (nav.blocked[i] ? NAV_COST.breach : 0);
   }
   return nav;
 }

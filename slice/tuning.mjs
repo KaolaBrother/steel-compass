@@ -223,12 +223,49 @@ export const ARENA = Object.freeze({
 });
 
 export const PROPS = Object.freeze({
-  barrel: Object.freeze({ radius: 0.45, height: "low", blast: 3.5 }),
-  ammoDump: Object.freeze({ size: Object.freeze([2, 1.4]), height: "low", blast: 5 }),
-  topple: Object.freeze({ radius: 0.8, height: "full" }),
-  barrier: Object.freeze({ radius: 0.3, height: "full" }),
-  bridge: Object.freeze({ railRadius: 0.15, height: "low" }),
-  emplacement: Object.freeze({ radius: 1.1, height: "full" }),
+  barrel: Object.freeze({ radius: 0.45, height: "low", blast: 3.5, damage: 6, chain: 0.12 }),
+  ammoDump: Object.freeze({
+    size: Object.freeze([2, 1.4]),
+    height: "low",
+    blast: 5,
+    damage: 8,
+    hits: 2,
+    cookOff: Object.freeze({ shells: 6, speed: 14, damage: 2, bounces: 2, spread: 0.25 }),
+  }),
+  topple: Object.freeze({
+    radius: 0.8,
+    height: "full",
+    creak: 1,
+    length: Object.freeze({ tower: 8, chimney: 6, crane: 9, tree: 6 }),
+    lowRadius: 0.7,
+    wallRadius: 0.5,
+    deckWidth: 4.2,
+  }),
+  barrier: Object.freeze({ radius: 0.3, height: "full", switchRadius: 0.35, plate: 1.2, period: 8 }),
+  bridge: Object.freeze({ railRadius: 0.15, height: "low", sp: 16, travel: 1.5, leafRadius: 0.3 }),
+  emplacement: Object.freeze({
+    radius: 1.1,
+    height: "full",
+    sp: 12,
+    gun: "power",
+    range: 24,
+    turnRate: 60,
+    capture: 3,
+    pad: 1.2,
+    padOffset: 2.4,
+    muzzle: 0.35,
+  }),
+});
+
+export const MASONRY = Object.freeze({
+  hits: Object.freeze({ whole: 1, cracked: 1, rubble: 1 }),
+});
+
+export const BURN = Object.freeze({
+  radius: 1.6,
+  time: 4,
+  damage: 1,
+  interval: 0.5,
 });
 
 export const NAV_COST = Object.freeze({

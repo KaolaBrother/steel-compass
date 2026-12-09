@@ -1,0 +1,640 @@
+import { capsule, clipOutside, deckPolygon, edgesOf, maskOf, ringOf, shapePoints } from "./arena/compile.mjs";
+import { applyDamage, createBallistics, fireShell, refreshSolid, splash, splashBlocked } from "./ballistics.mjs";
+import { circleContact, pointInPolygon, prepareShape, stepRotation, turnToward } from "./geom.mjs";
+import { createWorld, heightAt, tierAt } from "./kinematics.mjs";
+import { createPlanner, lineCost, refreshNav } from "./nav.mjs";
+import { ARENA, BURN, FIRE, GUNS, MASONRY, PROPS, SIM, TANK } from "./tuning.mjs";
+
+const DEG = Math.PI / 180;
+const EPS = 1e-9;
+const CHUNK_NEXT = Object.freeze({ whole: "cracked", cracked: "rubble", rubble: "cleared" });
+const EMPLACEMENT_TURN = stepRotation(PROPS.emplacement.turnRate * DEG * SIM.dt);
+const HOLD_COS = Math.cos(FIRE.holdCone * DEG);
+const NAV_PAD = Math.max(ARENA.clearanceProbe, TANK.radius) + ARENA.navCell;
+const turned = { x: 0, y: 0 };
+const touch = { nx: 0, ny: 0 };
+
+function unit(x, y) {
+  const l = Math.sqrt(x * x + y * y);
+  return [x / l, y / l];
+}
+
+function clipInside(a, b, deck) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  let enter = 0;
+  let exit = 1;
+  for (let i = 0; i < deck.n; i += 1) {
+    const num = (deck.xs[i] - a[0]) * deck.nx[i] + (deck.ys[i] - a[1]) * deck.ny[i];
+    const den = dx * deck.nx[i] + dy * deck.ny[i];
+    if (den === 0) {
+      if (num < 0) return null;
+    } else if (den > 0) exit = Math.min(exit, num / den);
+    else enter = Math.max(enter, num / den);
+  }
+  if (enter >= exit - EPS) return null;
+  return [[a[0] + dx * enter, a[1] + dy * enter], [a[0] + dx * exit, a[1] + dy * exit]];
+}
+
+function crosses(bank, deck) {
+  const [x0, y0, x1, y1] = bank.capsule;
+  return clipInside([x0, y0], [x1, y1], deck) !== null;
+}
+
+function fallenShapes(p, dir) {
+  const [dx, dy] = unit(p.falls[dir][0], p.falls[dir][1]);
+  const length = PROPS.topple.length[p.form];
+  const end = [p.at[0] + dx * length, p.at[1] + dy * length];
+  if (p.becomes === "low-cover") return { shapes: [capsule([p.at, end], PROPS.topple.lowRadius)], height: "low", deck: null };
+  if (p.becomes === "wall") return { shapes: [capsule([p.at, end], PROPS.topple.wallRadius)], height: "full", deck: null };
+  const deck = deckPolygon(p.at, end, PROPS.topple.deckWidth);
+  const r = PROPS.bridge.railRadius;
+  return { shapes: [capsule([deck[0], deck[3]], r), capsule([deck[1], deck[2]], r)], height: PROPS.bridge.height, deck };
+}
+
+export function createWorldProps(compiled) {
+  const solids = compiled.solids.map((s) => ({ ...s }));
+  const props = compiled.props.map((p) => ({ ...p, solids: [...p.solids] }));
+  const parts = solids.map(() => null);
+  const baseHeight = solids.map((s) => s.height);
+  const cuts = new Map();
+  const terrain = createWorld({ solids: [], tiers: compiled.tiers, ramps: compiled.ramps, surfaces: compiled.surfaces });
+  const add = (shape, material, height, tierMask, part) => {
+    const id = solids.length;
+    solids.push({ id, shape, material, height, tierMask, chunkOf: null });
+    parts.push(part);
+    baseHeight.push(height);
+    return id;
+  };
+  const extra = (prop, shape, height, part) => {
+    const id = add(shape, "prop", height, maskOf(terrain, shapePoints(shape)), part);
+    props[prop].solids.push(id);
+    return id;
+  };
+
+  const banks = compiled.solids.filter((s) => s.material === "water");
+  const topples = [];
+  const emplacements = [];
+  for (const p of compiled.props) {
+    for (const id of p.solids) parts[id] = { prop: p.id, part: p.kind === "bridge" ? "rail" : "body", dir: -1 };
+    if (p.kind === "topple") {
+      const fallen = p.falls.map((_, dir) => {
+        const { shapes, height, deck } = fallenShapes(p, dir);
+        const ids = shapes.map((shape) => extra(p.id, shape, height, { prop: p.id, part: "fallen", dir }));
+        const entry = { solids: ids, deck, cut: [], pieces: [] };
+        if (deck) {
+          const prepared = prepareShape({ polygon: deck });
+          for (const bank of banks) {
+            if (!crosses(bank.shape, prepared)) continue;
+            entry.cut.push(bank.id);
+            if (!cuts.has(bank.id)) cuts.set(bank.id, []);
+            cuts.get(bank.id).push({ prop: p.id, dir });
+            const [x0, y0, x1, y1] = bank.shape.capsule;
+            for (const piece of clipOutside([x0, y0], [x1, y1], prepared)) {
+              entry.pieces.push(add(capsule(piece, ARENA.bankRadius), "water", "none", bank.tierMask, { prop: p.id, part: "bank", dir }));
+            }
+          }
+        }
+        return entry;
+      });
+      topples[p.id] = { fallen };
+    } else if (p.kind === "barrier" && p.trigger === "switch" && p.at) {
+      extra(p.id, { circle: [p.at[0], p.at[1], PROPS.barrier.switchRadius] }, "full", { prop: p.id, part: "switch", dir: -1 });
+    } else if (p.kind === "bridge") {
+      const prepared = prepareShape({ polygon: p.deck });
+      for (const w of compiled.water) {
+        if (w.depth !== "deep") continue;
+        const mask = maskOf(terrain, shapePoints(w.shape).slice(-1));
+        for (const [a, b] of edgesOf(ringOf(w.shape))) {
+          const piece = clipInside(a, b, prepared);
+          if (piece) add(capsule(piece, ARENA.bankRadius), "water", "none", mask, { prop: p.id, part: "under", dir: -1 });
+        }
+      }
+      if (p.drawbridge) extra(p.id, capsule([p.deck[0], p.deck[1]], PROPS.bridge.leafRadius), "full", { prop: p.id, part: "leaf", dir: -1 });
+    } else if (p.kind === "emplacement") {
+      const [fx, fy] = unit(p.facing[0], p.facing[1]);
+      const pad = PROPS.emplacement.radius + PROPS.emplacement.padOffset;
+      emplacements[p.id] = { fx, fy, cos: Math.cos((p.arc / 2) * DEG), pad: [p.at[0] - fx * pad, p.at[1] - fy * pad], own: new Set(p.solids), clear: null };
+    }
+  }
+
+  const arena = { ...compiled, solids, props };
+  const planner = createPlanner(arena);
+  const world = planner.world;
+  for (const em of emplacements) if (em) em.clear = (k) => planner.isActive(k) && !em.own.has(k);
+  return {
+    compiled,
+    arena,
+    planner,
+    world,
+    ballistics: createBallistics(arena, world),
+    parts,
+    baseHeight,
+    cuts,
+    topples,
+    emplacements,
+    isActive: planner.isActive,
+  };
+}
+
+function initialProp(p) {
+  const base = { id: p.id, kind: p.kind, t: 0 };
+  if (p.kind === "barrel") return { ...base, state: "idle", fuse: null };
+  if (p.kind === "ammo-dump") return { ...base, state: "intact", hits: 0 };
+  if (p.kind === "topple") return { ...base, state: "standing", dir: -1 };
+  if (p.kind === "barrier") return { ...base, state: p.open ? "open" : "closed" };
+  if (p.kind === "bridge") return { ...base, state: p.drawbridge ? "lowered" : "intact", sp: PROPS.bridge.sp };
+  if (p.kind === "emplacement") {
+    const [fx, fy] = unit(p.facing[0], p.facing[1]);
+    return { ...base, state: "active", faction: "enemy", sp: PROPS.emplacement.sp, ax: fx, ay: fy, reload: 0, hold: 0, holder: null };
+  }
+  throw new Error(`unknown prop ${p.id}: ${p.kind}`);
+}
+
+export function createWorldPropsState(ctx, { seed = 1 } = {}) {
+  const state = {
+    step: 0,
+    worldRevision: 0,
+    rng: seed >>> 0,
+    nextFire: 1,
+    chunks: ctx.compiled.chunks.map((c) => ({ id: c.id, state: "whole", hits: 0 })),
+    props: ctx.compiled.props.map(initialProp),
+    fires: [],
+  };
+  syncWorldProps(ctx, state);
+  return state;
+}
+
+function deckOpen(p) {
+  return p.state === "intact" || p.state === "lowered" || p.state === "raising";
+}
+
+function wanted(ctx, state, id) {
+  const solid = ctx.arena.solids[id];
+  if (solid.chunkOf !== null) {
+    const c = state.chunks[solid.chunkOf].state;
+    return c === "cleared" ? null : c === "rubble" ? "low" : ctx.baseHeight[id];
+  }
+  const cut = ctx.cuts.get(id);
+  if (cut) {
+    for (const c of cut) {
+      const p = state.props[c.prop];
+      if (p.state === "fallen" && p.dir === c.dir) return null;
+    }
+  }
+  const part = ctx.parts[id];
+  if (!part) return ctx.baseHeight[id];
+  const p = state.props[part.prop];
+  const base = ctx.baseHeight[id];
+  switch (part.part) {
+    case "body":
+      if (p.kind === "barrel" || p.kind === "ammo-dump") return p.state === "spent" ? null : base;
+      if (p.kind === "topple") return p.state === "fallen" ? null : base;
+      if (p.kind === "barrier") return p.state === "closed" ? base : null;
+      if (p.kind === "emplacement") return p.state === "destroyed" ? "low" : base;
+      return base;
+    case "fallen":
+    case "bank":
+      return p.state === "fallen" && p.dir === part.dir ? base : null;
+    case "rail":
+      return deckOpen(p) ? base : null;
+    case "under":
+      return deckOpen(p) ? null : base;
+    case "leaf":
+      return p.state === "raised" || p.state === "lowering" ? base : null;
+    default:
+      return base;
+  }
+}
+
+function syncDecks(ctx, state) {
+  for (const p of ctx.arena.props) {
+    if (p.kind !== "topple") continue;
+    const s = state.props[p.id];
+    const fallen = s.state === "fallen" ? ctx.topples[p.id].fallen[s.dir] : null;
+    if (fallen?.deck) {
+      p.deck = fallen.deck;
+      p.deckSolid = fallen.solids[0];
+    } else {
+      delete p.deck;
+      delete p.deckSolid;
+    }
+  }
+}
+
+function apply(ctx, state, ids, pad) {
+  const { planner, world } = ctx;
+  const solids = ctx.arena.solids;
+  let rect = null;
+  for (const id of ids) {
+    const height = wanted(ctx, state, id);
+    const on = height === null ? 0 : 1;
+    let changed = false;
+    if (planner.active[id] !== on) {
+      planner.active[id] = on;
+      world.masks[id] = on ? solids[id].tierMask : 0;
+      changed = true;
+    }
+    if (height !== null && solids[id].height !== height) {
+      solids[id].height = height;
+      refreshSolid(ctx.ballistics, id);
+      changed = true;
+    }
+    if (!changed) continue;
+    const b = world.shapes[id];
+    const r = Math.max(NAV_PAD, pad);
+    if (!rect) rect = [b.minX - r, b.minY - r, b.maxX + r, b.maxY + r];
+    else {
+      rect[0] = Math.min(rect[0], b.minX - r);
+      rect[1] = Math.min(rect[1], b.minY - r);
+      rect[2] = Math.max(rect[2], b.maxX + r);
+      rect[3] = Math.max(rect[3], b.maxY + r);
+    }
+  }
+  return rect;
+}
+
+export function syncWorldProps(ctx, state) {
+  syncDecks(ctx, state);
+  const all = ctx.arena.solids.map((_, id) => id);
+  const rect = apply(ctx, state, all, PROPS.ammoDump.blast + ARENA.navCell);
+  if (rect) refreshNav(ctx.planner, rect);
+}
+
+function commit(ctx, state, ids, pad = 0) {
+  syncDecks(ctx, state);
+  const rect = apply(ctx, state, ids, pad);
+  if (!rect) return null;
+  refreshNav(ctx.planner, rect);
+  state.worldRevision += 1;
+  return state.worldRevision;
+}
+
+function propSolids(ctx, id) {
+  const out = [];
+  ctx.parts.forEach((part, solid) => {
+    if (part && part.prop === id) out.push(solid);
+  });
+  const topple = ctx.topples[id];
+  if (topple) for (const f of topple.fallen) out.push(...f.cut);
+  return out;
+}
+
+function random(state) {
+  let t = (state.rng + 0x6d2b79f5) >>> 0;
+  state.rng = t;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function dist2(tank, x, y) {
+  const dx = tank.x - x;
+  const dy = tank.y - y;
+  return dx * dx + dy * dy;
+}
+
+function live(tank) {
+  return tank.sp > 0;
+}
+
+function kill(tank, cause, events, info) {
+  if (!live(tank)) return false;
+  return applyDamage(tank, tank.sp, events, { zone: null, shell: null, ...info, cause });
+}
+
+function settled(events, at, p, revision, extra = {}) {
+  events.push({ type: "prop-settled", at, prop: p.id, kind: p.kind, state: p.state, revision, ...extra });
+}
+
+function triggered(events, at, p, extra = {}) {
+  events.push({ type: "prop-triggered", at, prop: p.id, kind: p.kind, state: p.state, ...extra });
+}
+
+function setState(p, next) {
+  p.state = next;
+  p.t = 0;
+}
+
+function hitChunk(ctx, state, id, events, at) {
+  const c = state.chunks[id];
+  if (c.state === "cleared") return;
+  c.hits += 1;
+  if (c.hits < MASONRY.hits[c.state]) return;
+  c.hits = 0;
+  c.state = CHUNK_NEXT[c.state];
+  const chunk = ctx.compiled.chunks[id];
+  const x = (chunk.a[0] + chunk.b[0]) / 2;
+  const y = (chunk.a[1] + chunk.b[1]) / 2;
+  const info = { at, chunk: id, run: chunk.run, x, y, state: c.state };
+  if (c.state === "cracked") events.push({ type: "chunk-cracked", ...info, revision: null });
+  else if (c.state === "rubble") events.push({ type: "chunk-collapsed", ...info, revision: commit(ctx, state, [chunk.solid]) });
+  else events.push({ type: "chunk-cleared", ...info, revision: commit(ctx, state, [chunk.solid]) });
+}
+
+function blastProps(ctx, state, tanks, shells, from, x, y, blast, when, events, at) {
+  for (const q of ctx.arena.props) {
+    if (q.id === from) continue;
+    const s = state.props[q.id];
+    if (q.kind !== "barrel" && q.kind !== "ammo-dump") continue;
+    if (s.state === "spent") continue;
+    const [qx, qy] = q.at;
+    const d2 = (qx - x) * (qx - x) + (qy - y) * (qy - y);
+    if (d2 > blast * blast) continue;
+    if (splashBlocked(ctx.ballistics, x, y, qx, qy, ctx.isActive)) continue;
+    if (q.kind === "barrel") {
+      const due = when + PROPS.barrel.chain;
+      if (s.state === "idle") setState(s, "fused");
+      if (s.fuse === null || s.fuse > due) s.fuse = due;
+    } else hitDump(ctx, state, tanks, shells, q, s, events, at);
+  }
+}
+
+function explode(ctx, state, tanks, shells, q, s, events, at, when) {
+  const table = q.kind === "barrel" ? PROPS.barrel : PROPS.ammoDump;
+  const [x, y] = q.at;
+  setState(s, "spent");
+  s.fuse = null;
+  triggered(events, at, s, { x, y, blast: table.blast });
+  const revision = commit(ctx, state, propSolids(ctx, q.id), table.blast + ARENA.navCell);
+  settled(events, at, s, revision, { x, y });
+  splash(ctx.ballistics, tanks, x, y, table.blast, table.damage, events, { at, source: "prop", owner: `prop:${q.id}`, active: ctx.isActive });
+  if (q.kind === "barrel") {
+    const fire = { id: state.nextFire, x, y, radius: BURN.radius, until: when + BURN.time, tick: when };
+    state.nextFire += 1;
+    state.fires.push(fire);
+    events.push({ type: "fire-started", at, fire: fire.id, prop: q.id, x, y, radius: fire.radius, until: fire.until });
+  } else cookOff(ctx, state, shells, q, events, at);
+  blastProps(ctx, state, tanks, shells, q.id, x, y, table.blast, when, events, at);
+}
+
+function cookOff(ctx, state, shells, q, events, at) {
+  const table = PROPS.ammoDump.cookOff;
+  const [x, y] = q.at;
+  const shooter = { id: `prop:${q.id}`, faction: "neutral", gun: "light", x, y, tx: 1, ty: 0, h: heightAt(ctx.world, x, y), tier: tierAt(ctx.world, x, y) };
+  for (let k = 0; k < table.shells; k += 1) {
+    let dx = 0;
+    let dy = 0;
+    let d2 = 0;
+    while (d2 <= table.spread * table.spread || d2 > 1) {
+      dx = 2 * random(state) - 1;
+      dy = 2 * random(state) - 1;
+      d2 = dx * dx + dy * dy;
+    }
+    const shell = fireShell(shells, shooter, events, { at, dx, dy, speed: table.speed, damage: table.damage });
+    shell.bounces = table.bounces;
+  }
+}
+
+function hitDump(ctx, state, tanks, shells, q, s, events, at) {
+  if (s.state === "spent") return;
+  s.hits += 1;
+  if (s.hits >= PROPS.ammoDump.hits) explode(ctx, state, tanks, shells, q, s, events, at, at);
+  else {
+    setState(s, "damaged");
+    triggered(events, at, s, { x: q.at[0], y: q.at[1] });
+  }
+}
+
+function nearestFall(p, hx, hy) {
+  let best = 0;
+  let bestDot = -Infinity;
+  p.falls.forEach(([fx, fy], k) => {
+    const l = Math.sqrt(fx * fx + fy * fy);
+    const d = (hx * fx + hy * fy) / l;
+    if (d > bestDot) {
+      bestDot = d;
+      best = k;
+    }
+  });
+  return best;
+}
+
+function hitProp(ctx, state, tanks, shells, e, events, at) {
+  const part = ctx.parts[e.solid];
+  if (!part) return;
+  const q = ctx.arena.props[part.prop];
+  const s = state.props[part.prop];
+  if (q.kind === "barrel" && part.part === "body") {
+    if (s.state !== "spent") explode(ctx, state, tanks, shells, q, s, events, at, at);
+  } else if (q.kind === "ammo-dump" && part.part === "body") {
+    hitDump(ctx, state, tanks, shells, q, s, events, at);
+  } else if (q.kind === "topple" && part.part === "body" && s.state === "standing") {
+    s.dir = nearestFall(q, e.heading.x, e.heading.y);
+    setState(s, "creaking");
+    triggered(events, at, s, { x: q.at[0], y: q.at[1], dir: s.dir });
+  } else if (q.kind === "barrier" && part.part === "switch") {
+    if (s.state === "open") closeBarrier(q, s, events, at);
+    else openBarrier(ctx, state, q, s, events, at);
+  } else if (q.kind === "bridge" && part.part === "rail") {
+    if (q.drawbridge) {
+      if (s.state === "lowered") {
+        setState(s, "raising");
+        triggered(events, at, s);
+      }
+    } else if (s.state === "intact") {
+      s.sp = Math.max(0, s.sp - (e.damage ?? 0));
+      if (s.sp === 0) collapseBridge(ctx, state, tanks, q, s, events, at, "destroyed");
+    }
+  } else if (q.kind === "bridge" && part.part === "leaf" && s.state === "raised") {
+    setState(s, "lowering");
+    triggered(events, at, s);
+  } else if (q.kind === "emplacement" && part.part === "body" && s.state === "active") {
+    const em = ctx.emplacements[q.id];
+    if (-(e.heading.x * em.fx + e.heading.y * em.fy) >= em.cos) return;
+    s.sp = Math.max(0, s.sp - (e.damage ?? 0));
+    if (s.sp > 0) return;
+    setState(s, "destroyed");
+    triggered(events, at, s, { x: q.at[0], y: q.at[1] });
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { x: q.at[0], y: q.at[1] });
+  }
+}
+
+function openBarrier(ctx, state, q, s, events, at) {
+  if (s.state === "open") return;
+  const was = s.state;
+  setState(s, "open");
+  triggered(events, at, s, { trigger: q.trigger });
+  if (was === "closed") settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+}
+
+function closeBarrier(q, s, events, at) {
+  if (s.state !== "open") return;
+  setState(s, "closing");
+  triggered(events, at, s, { trigger: q.trigger });
+}
+
+function onDeck(deck, tank) {
+  return pointInPolygon(deck, tank.x, tank.y);
+}
+
+function collapseBridge(ctx, state, tanks, q, s, events, at, next) {
+  setState(s, next);
+  if (next === "destroyed") triggered(events, at, s);
+  for (const tank of tanks) {
+    if (live(tank) && onDeck(q.deck, tank)) kill(tank, "fall", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
+  }
+  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+}
+
+function overlaps(ctx, ids, tank) {
+  for (const id of ids) {
+    if (circleContact(touch, ctx.world.shapes[id], tank.x, tank.y, TANK.radius) > 0) return true;
+  }
+  return false;
+}
+
+function fall(ctx, state, tanks, q, s, events, at) {
+  const fallen = ctx.topples[q.id].fallen[s.dir];
+  for (const tank of tanks) {
+    if (!live(tank)) continue;
+    if (overlaps(ctx, fallen.solids, tank) || (fallen.deck && onDeck(fallen.deck, tank))) {
+      kill(tank, "crush", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
+    }
+  }
+  setState(s, "fallen");
+  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { dir: s.dir });
+}
+
+function stepBarrier(ctx, state, tanks, q, s, events, at) {
+  if (q.trigger === "timer") {
+    const period = q.period ?? PROPS.barrier.period;
+    if (s.state === "open" && s.t >= period - EPS) closeBarrier(q, s, events, at);
+    else if (s.state === "closed" && s.t >= period - EPS) openBarrier(ctx, state, q, s, events, at);
+  } else if (q.trigger === "plate" && q.at) {
+    const r = PROPS.barrier.plate;
+    let held = false;
+    for (const tank of tanks) {
+      if (live(tank) && dist2(tank, q.at[0], q.at[1]) <= r * r) held = true;
+    }
+    if (held) openBarrier(ctx, state, q, s, events, at);
+    else closeBarrier(q, s, events, at);
+  }
+  if (s.state === "closing" && !tanks.some((t) => live(t) && overlaps(ctx, q.solids, t))) {
+    setState(s, "closed");
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+  }
+}
+
+function stepDrawbridge(ctx, state, tanks, q, s, events, at) {
+  if (s.state === "raising" && s.t >= PROPS.bridge.travel - EPS) collapseBridge(ctx, state, tanks, q, s, events, at, "raised");
+  else if (s.state === "lowering" && s.t >= PROPS.bridge.travel - EPS) {
+    setState(s, "lowered");
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+  }
+}
+
+function stepEmplacement(ctx, state, tanks, shells, q, s, events, at) {
+  if (s.state !== "active") return;
+  const em = ctx.emplacements[q.id];
+  const table = PROPS.emplacement;
+  if (q.capture) {
+    const r = table.pad;
+    let faction = null;
+    let mixed = false;
+    for (const tank of tanks) {
+      if (!live(tank) || dist2(tank, em.pad[0], em.pad[1]) > r * r) continue;
+      if (faction !== null && faction !== tank.faction) mixed = true;
+      faction = tank.faction;
+    }
+    if (faction !== null && !mixed && faction !== s.faction) {
+      if (s.holder !== faction) s.hold = 0;
+      s.holder = faction;
+      s.hold += SIM.dt;
+      if (s.hold >= table.capture - EPS) {
+        s.faction = faction;
+        s.hold = 0;
+        s.holder = null;
+        triggered(events, at, s, { x: q.at[0], y: q.at[1], faction, captured: true });
+      }
+    } else {
+      s.hold = 0;
+      s.holder = null;
+    }
+  }
+  if (s.reload > 0) s.reload = Math.max(0, s.reload - SIM.dt);
+  const [x, y] = q.at;
+  const tier = tierAt(ctx.world, x, y);
+  let target = null;
+  let best = table.range * table.range;
+  for (const tank of tanks) {
+    if (!live(tank) || tank.faction === s.faction) continue;
+    const dx = tank.x - x;
+    const dy = tank.y - y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > best || d2 === 0) continue;
+    const d = Math.sqrt(d2);
+    if ((dx * em.fx + dy * em.fy) / d < em.cos) continue;
+    if (lineCost(ctx.planner.sight, ctx.arena.cover, x, y, tier, tank.x, tank.y, tank.tier, false, false, em.clear) !== 0) continue;
+    best = d2;
+    target = tank;
+  }
+  if (!target) return;
+  const d = Math.sqrt(best);
+  const ux = (target.x - x) / d;
+  const uy = (target.y - y) / d;
+  turnToward(turned, s.ax, s.ay, ux, uy, EMPLACEMENT_TURN.cos, EMPLACEMENT_TURN.sin);
+  s.ax = turned.x;
+  s.ay = turned.y;
+  if (s.reload > 0 || s.ax * ux + s.ay * uy < HOLD_COS) return;
+  const reach = table.radius + table.muzzle;
+  const shooter = { id: `prop:${q.id}`, faction: s.faction, gun: table.gun, tx: s.ax, ty: s.ay, h: heightAt(ctx.world, x, y), tier };
+  fireShell(shells, shooter, events, { at, x: x + s.ax * reach, y: y + s.ay * reach });
+  s.reload = GUNS[table.gun].reload;
+}
+
+function stepFires(state, tanks, events, at, time) {
+  let kept = 0;
+  for (const fire of state.fires) {
+    if (time >= fire.until - EPS) {
+      events.push({ type: "fire-ended", at, fire: fire.id, x: fire.x, y: fire.y });
+      continue;
+    }
+    if (time >= fire.tick - EPS) {
+      fire.tick += BURN.interval;
+      const reach = fire.radius + TANK.radius;
+      for (const tank of tanks) {
+        if (!live(tank)) continue;
+        if (dist2(tank, fire.x, fire.y) > reach * reach) continue;
+        applyDamage(tank, BURN.damage, events, { at, x: fire.x, y: fire.y, cause: "fire", zone: null, shell: null, source: "prop", owner: `fire:${fire.id}` });
+      }
+    }
+    state.fires[kept] = fire;
+    kept += 1;
+  }
+  state.fires.length = kept;
+}
+
+export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } = {}) {
+  const time = state.step * SIM.dt;
+  const at = time;
+  const end = events.length;
+  for (let k = from; k < end; k += 1) {
+    const e = events[k];
+    if (e.type !== "wall-hit") continue;
+    if (e.chunk !== null && e.chunk !== undefined) hitChunk(ctx, state, e.chunk, events, at);
+    else if (e.prop !== null && e.prop !== undefined) hitProp(ctx, state, tanks, shells, e, events, at);
+  }
+  for (;;) {
+    let next = null;
+    for (const q of ctx.arena.props) {
+      const s = state.props[q.id];
+      if (q.kind !== "barrel" || s.state !== "fused" || s.fuse > time + EPS) continue;
+      if (!next || s.fuse < state.props[next.id].fuse) next = q;
+    }
+    if (!next) break;
+    const s = state.props[next.id];
+    explode(ctx, state, tanks, shells, next, s, events, at, s.fuse);
+  }
+  for (const q of ctx.arena.props) {
+    const s = state.props[q.id];
+    if (q.kind === "topple" && s.state === "creaking" && s.t >= PROPS.topple.creak - EPS) fall(ctx, state, tanks, q, s, events, at);
+    else if (q.kind === "barrier") stepBarrier(ctx, state, tanks, q, s, events, at);
+    else if (q.kind === "bridge" && q.drawbridge) stepDrawbridge(ctx, state, tanks, q, s, events, at);
+    else if (q.kind === "emplacement") stepEmplacement(ctx, state, tanks, shells, q, s, events, at);
+  }
+  stepFires(state, tanks, events, at, time);
+  for (const s of state.props) s.t += SIM.dt;
+  state.step += 1;
+  return state.worldRevision;
+}
