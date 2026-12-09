@@ -1,6 +1,7 @@
 # 蓝图：全向立体坦克战（issue #138）
 
-> 状态：设计稿，等待 Owner 决策。本文没有改动任何游戏代码，也没有向任务板登记子任务。
+> 状态：已采纳。Owner 于 2026-12-09 采纳本蓝图和全部 8 项推荐默认值（决策 `i138-owner-accept-r3`）。
+> 第 0–2 波的 16 个子任务已登记，清单在 #138；第 3–5 波由切片关口任务（C2）登记。本文是新版的计划，不描述已上线的行为。
 > 基线：`main` @ `f353ec5`（v9）。第 0 节是给 Owner 的一页中文摘要，第 1–8 节是给实现者的技术设计（英文）。
 
 ## 0. 给 Owner 的一页
@@ -36,6 +37,8 @@
 ### 需要您决定的 8 件事
 
 每一项都给了推荐默认值；全部采纳推荐即可直接开工。
+
+**结果：** Owner 已全部采纳推荐值（1C、2B、3B、4B、5C、6A、7B、8B）。第 7 项的具体名字在切片关口（C2）由 Owner 选定；在那之前存档键名和仓库名都不变。
 
 | # | 决策 | 选项 | 推荐 | 理由 |
 |---|---|---|---|---|
@@ -779,9 +782,10 @@ The two rules of `docs/save-format.md` already cover this change; nothing new is
 
 Forty-one child issues in six waves. The arena build grows beside v9 on its own entry page
 (`web/arena.html`); `web/index.html` keeps shipping v9 until the cutover issue (Owner
-decision 8). Nothing below is filed or admitted until the Owner adopts this blueprint.
+decision 8). The Owner adopted this blueprint on 2026-12-09; the issue list of #138 is the
+current state of every node below.
 
-**Proposed filing rule:** on adoption, file waves 0–2 (16 issues). Waves 3–5 are filed by the
+**Filing rule:** waves 0–2 (16 issues) were filed on adoption. Waves 3–5 are filed by the
 gate issue C2, adjusted to what the vertical slice proved. Twenty-five issues written before the
 first playable would be rewritten after it.
 

@@ -14,7 +14,7 @@ Design and redesign records:
 
 - [design.md](design.md) — the one-page design record of the shipped ten-stage game: vision and pillars, the day arc and five biomes, tile signatures, the theme table, the light budget and quality presets, stage design rules, scoring and the save rules, each linked to the code that enforces it
 - [redesign-captures/README.md](redesign-captures/README.md) — the before (`03eaec3`) and after capture book of the ten-stage redesign: ten stages at 1280×720, four at 440×956, menu, map, results and a boss duel
-- [free-angle-blueprint.md](free-angle-blueprint.md) — the proposed free-angle redesign (#138), awaiting the Owner's decision: the Owner page with eight decisions, the audit of v9, the simulation, arena, progression and renderer designs, save migration and the 41-issue delivery DAG; it describes no shipped behaviour
+- [free-angle-blueprint.md](free-angle-blueprint.md) — the free-angle redesign (#138), adopted by the Owner on 2026-12-09 with every recommended default and now the plan of the arena build: the Owner page with eight decisions, the audit of v9, the simulation, arena, progression and renderer designs, save migration and the 41-issue delivery DAG; it describes no shipped behaviour
 
 Project rules:
 
