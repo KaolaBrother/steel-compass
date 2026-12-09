@@ -374,7 +374,7 @@ export function createShellFx(scene, options = {}) {
       x: event.x,
       y: shotAltitude + 0.2,
       z: event.y,
-      color: enemy ? 0xff4a18 : 0xffe59a,
+      color: enemy ? [1, 74 / 255, 24 / 255] : [1, 229 / 255, 154 / 255],
       intensity: enemy ? 1.1 : 1.25,
       range: 4,
       duration: 0.08,
