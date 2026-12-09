@@ -10,6 +10,7 @@ export const SILENT_EVENT_TYPES = Object.freeze([
   "enemy-cleanup",
   "explosion-cleaned",
   "barrel-glint",
+  "fire-ended",
 ]);
 
 const CUE_JITTER_CENTS = 18;
@@ -126,6 +127,12 @@ export const EVENT_CUES = Object.freeze({
   "tank-hit": (event) => (event.weak === true ? "weak-hit" : "tank-clank"),
   "armour-hit": "tank-clank",
   "shell-ricochet": "steel-ping",
+  "chunk-cracked": "brick-hit",
+  "chunk-collapsed": "brick-break",
+  "chunk-cleared": "brick-break",
+  "prop-triggered": (event) => (event.blast ? "big-destroy" : "steel-ping"),
+  "prop-settled": (event) => (event.kind === "topple" || event.state === "destroyed" ? "destroy" : "shell-pop"),
+  "fire-started": "mortar-blast",
   "tank-destroyed": (event) => (event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "enemy-destroyed": (event) => (event.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "player-destroyed": "tank-destroy",
