@@ -643,6 +643,44 @@ stand in, or with `breach: true` also cells that masonry alone blocks
 Ties are broken by cell index, so the same arena and calls give the same
 fields and paths.
 
+## Free-angle ballistics
+
+`ballistics.mjs` carries shells over a compiled arena (blueprint §2.5, §2.6).
+`createBallistics(arena, world)` classifies every solid once; a shell state is
+`createShellState()` = `{ shells, nextShellId }`, plain data.
+
+- `armTank(tank, unit)` sets `unit`, `armor`, `gun`, `sp` and `spMax` from the
+  `UNITS` row of `tuning.mjs`. `fireShell(state, tank, events, options)` fires
+  the tank's `GUNS` entry along its turret from its centre, at its height, with
+  `originTier` its tier; options override position, heading, speed or damage.
+- `stepShells(ctx, state, tanks, events, { at, active })` runs one fixed step.
+  Opposing shells whose swept circles meet before either touches anything else
+  cancel (`shots-collided`). Every other shell is swept as a segment with
+  `SHELL.radius` against oriented `TANK.hitbox` boxes (never its owner or its
+  own faction), the hashed solids and the outline, in up to `SHELL.legs` legs.
+  `active(id)` switches a solid off (a fallen chunk).
+- A tank contact reads the zone from the incoming heading in the hull frame:
+  front within `ARMOUR.frontArc` of the bow (a unit's `frontArc` overrides
+  it), rear within `ARMOUR.rearArc` of the stern, else side
+  (`armourZone`). Damage is the shell's damage times the class multiplier;
+  a zero multiplier bounces the shell off the face while it has `bounces`
+  left, keeping `SHELL.keep` of its speed (`shell-ricochet`).
+- Steel and rock bounce a shell arriving more than `SHELL.ricochetAngle` off
+  the normal; masonry stops it and reports its `chunk`; the first timber is
+  pierced; water never stops a shell; props report their `prop`.
+- A shell keeps a flight height `h`: it rises with the ground under it (a
+  ramp) and never sinks, so it carries on over lower ground. A cliff stops it
+  when the ground past the face is more than half a tier above `h`; low cover
+  stops it unless its `originTier` is above the cover's tier; it hits a tank
+  standing less than half a tier above it.
+- `splash(ctx, tanks, x, y, blast, damage, events, options)` gives the full
+  damage within `SPLASH.innerShare` of the blast radius and `SPLASH.outer` of
+  it beyond, times the target's side multiplier, unless one ray from the
+  centre to the tank's centre meets a full-height solid (`splashBlocked`);
+  `splashShare` is the same rule for any other target.
+
+Nothing here draws a random number, so the same calls give the same events.
+
 ## Fixtures
 
 `fixtures/*.json` name a starting `slice` and a `script` of timed input
