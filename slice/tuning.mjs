@@ -331,3 +331,24 @@ export const ARENA_VIEW = Object.freeze({
   heights: Object.freeze({ full: 2, low: 0.9 }),
   budget: Object.freeze({ staticMeshes: 16, sceneMeshes: 220, tankMeshes: 4, tanks: 7, runMeshes: 3 }),
 });
+
+export const UPGRADES = Object.freeze({
+  offer: 3,
+  supplyTake: 1.4,
+  apCore: Object.freeze({ frontShift: 1 }),
+  heShells: Object.freeze({ splash: 2 }),
+  doubleTap: Object.freeze({ burst: 2, reload: 1.25, gap: 0.12 }),
+  bankShot: Object.freeze({ bounces: 1, damage: 1.5 }),
+  tunedEngine: Object.freeze({ speed: 1.15, reverse: 1 }),
+  fastTraverse: Object.freeze({ turret: 1.5, reload: 0.85 }),
+  repairDrone: Object.freeze({ wait: 4, rate: 6, sp: 1 }),
+  reactivePlate: Object.freeze({ charge: 10 }),
+  mines: Object.freeze({ charges: 3, arm: 0.5, trigger: 1.3, blast: 2.5, damage: 5 }),
+  demolition: Object.freeze({ reach: 0.4 }),
+});
+
+export const MOMENTUM = Object.freeze({
+  styleStep: 1,
+  chargePerStep: 1,
+  overdrive: Object.freeze({ seconds: 6, reload: 0.6 }),
+});
