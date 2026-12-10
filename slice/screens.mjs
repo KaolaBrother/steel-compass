@@ -870,8 +870,9 @@ export function arenaHudModel(input, seams) {
   };
 }
 
-export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫" });
-export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头" });
+export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅" });
+export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头", racks: "弹架打开 · 打尾部" });
+export const ARENA_DUEL_CALLS = Object.freeze({ volley: "导弹齐射", rackLost: "击落弹架" });
 
 export function arenaCalloutFor(event) {
   if (event === null || typeof event !== "object" || typeof event.type !== "string") return null;
@@ -897,6 +898,12 @@ export function arenaCalloutFor(event) {
   if (event.type === "duel-weak-window-opened") {
     const text = ARENA_WEAK_WINDOWS[event.cause];
     return text === undefined ? null : { icon: "star", tone: "player", text };
+  }
+  if (event.type === "duel-commitment-started" && event.kind === "volley") {
+    return { icon: "warning", tone: "info", text: ARENA_DUEL_CALLS.volley };
+  }
+  if (event.type === "marshal-rack-lost") {
+    return { icon: "star", tone: "player", text: ARENA_DUEL_CALLS.rackLost };
   }
   return null;
 }

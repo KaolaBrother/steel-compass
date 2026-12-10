@@ -30,7 +30,7 @@ function stepUntil(session, done, seconds = 30) {
 }
 
 test("the Warden is a four-mesh enemy view with a bow gun, a blade and a stern grille", () => {
-  assert.deepEqual(BOSS_VIEW_KINDS, ["warden"]);
+  assert.ok(BOSS_VIEW_KINDS.includes("warden"));
   assert.equal(tankKindFaction("warden"), "enemy");
   const view = createTankView({ kind: "warden", id: 9 });
   assert.equal(view.meshes.length, ARENA_VIEW.budget.tankMeshes);
