@@ -823,6 +823,8 @@ async function main() {
     pick,
     card,
     records,
+    teaching,
+    hints,
     begin,
     restart: (seed) => start(seed ?? seedFromParams()),
     pin: (point) => follow.pin(point),
