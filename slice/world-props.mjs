@@ -761,6 +761,24 @@ function stepFortify(ctx, state, tanks, events, at, time) {
   raiseFortified(ctx, state, tanks, events, at);
 }
 
+export function flattenChunks(ctx, state, ids, events, at, by = null) {
+  const cleared = [];
+  for (const id of ids) {
+    const c = state.chunks[id];
+    if (!c || c.state === "cleared" || fortified(state, id)) continue;
+    c.state = "cleared";
+    c.hits = 0;
+    cleared.push(id);
+  }
+  if (cleared.length === 0) return [];
+  const revision = commit(ctx, state, cleared.map((id) => ctx.compiled.chunks[id].solid));
+  for (const id of cleared) {
+    const chunk = ctx.compiled.chunks[id];
+    events.push({ type: "chunk-cleared", at, chunk: id, run: chunk.run, x: (chunk.a[0] + chunk.b[0]) / 2, y: (chunk.a[1] + chunk.b[1]) / 2, state: "cleared", by, revision });
+  }
+  return cleared;
+}
+
 export function deploySmoke(ctx, state, x, y, radius, until, events, at) {
   if (!state.smoke) state.smoke = [];
   state.nextSmoke = (state.nextSmoke ?? 0) + 1;

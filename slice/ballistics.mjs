@@ -414,10 +414,12 @@ export function applyDamage(tank, damage, events, info) {
     events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage: 0, sp: tank.sp, blocked: true, absorbed: true });
     return false;
   }
-  const sp = tank.sp - damage;
+  const floored = tank.spFloor !== undefined;
+  const dealt = floored && tank.sp - tank.spFloor < damage ? Math.max(0, tank.sp - tank.spFloor) : damage;
+  const sp = tank.sp - dealt;
   tank.sp = sp > 0 ? sp : 0;
-  events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage, sp: tank.sp, blocked: false });
-  if (tank.sp > 0) return false;
+  events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage: dealt, sp: tank.sp, blocked: false });
+  if (tank.sp > 0 || floored) return false;
   events.push({ type: "tank-destroyed", at: info.at, x: tank.x, y: tank.y, target: tank.id, faction: tank.faction, source: info.source, owner: info.owner, by: info.by });
   return true;
 }
@@ -435,6 +437,11 @@ function ricochet(shell, nx, ny) {
     shell.bounced = true;
     if (shell.bounceDamage > 1) shell.damage *= shell.bounceDamage;
   }
+}
+
+export function zoneMultiplier(tank, armor, zone) {
+  const weak = tank.weak?.[zone];
+  return weak === undefined ? ARMOUR.classes[armor][zone] : weak;
 }
 
 export function armourClassOf(tank, zone) {
@@ -457,7 +464,8 @@ function hitTank(shell, tank, nx, ny, events, at) {
   const zone = armourZone(tank, shell.dx, shell.dy);
   const effZone = zone === "side" && tank.mods?.sideAsFront ? "front" : zone;
   const damageZone = shell.pierceFront === true && effZone === "front" ? "side" : effZone;
-  const multiplier = ARMOUR.classes[armourKey(tank, damageZone, shell)][damageZone];
+  const grille = damageZone === "rear" && tank.grille !== undefined && shell.dx * tank.fx + shell.dy * tank.fy >= tank.grille.cos;
+  const multiplier = grille ? tank.grille.multiplier : zoneMultiplier(tank, armourKey(tank, damageZone, shell), damageZone);
   const damage = shell.damage * multiplier;
   const bounce = multiplier === 0 && shell.bounces > 0;
   events.push({
@@ -474,6 +482,7 @@ function hitTank(shell, tank, nx, ny, events, at) {
     heading: { x: shell.dx, y: shell.dy },
     source: shell.faction,
     owner: shell.owner,
+    ...(tank.grille !== undefined ? { grille } : {}),
   });
   if (bounce) {
     ricochet(shell, nx, ny);

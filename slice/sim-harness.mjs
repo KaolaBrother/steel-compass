@@ -12,7 +12,7 @@ import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks } from "./kinematics.mjs";
 import { createPlanner } from "./nav.mjs";
-import { ARMOUR, DRIVE, FIRE, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { ARMOUR, DRIVE, DUEL, FIRE, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS, WARDEN } from "./tuning.mjs";
 import { CARDS } from "./upgrades.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
@@ -1065,6 +1065,26 @@ export const ARENA_STAGE_SIM = Object.freeze({
 });
 
 export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold"]);
+export const DUEL_BOTS = Object.freeze(["front"]);
+export const DUEL_SIM = Object.freeze({ seeds: 50, seedBase: 1, seconds: 300, frontRange: 9, frontSlack: 1.5, bots: Object.freeze(["idle", "hunter", "front"]) });
+export const DUEL_EVENTS = Object.freeze(["boss-incoming", "duel-entrance-completed", "duel-phase-broken", "boss-phase-changed", "duel-finale-started", "boss-destroyed", "level-complete"]);
+
+function duelTarget(state) {
+  const duel = state.duel;
+  if (!duel || duel.boss === null) return null;
+  return state.enemies.find((t) => t.id === duel.boss && t.sp > 0) ?? null;
+}
+
+function frontAction(sim, navigator) {
+  const { state, ctx } = sim;
+  const p = state.player;
+  const boss = duelTarget(state);
+  if (!boss) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
+  const goal = { at: [boss.x + boss.fx * DUEL_SIM.frontRange, boss.y + boss.fy * DUEL_SIM.frontRange], radius: DUEL_SIM.frontSlack };
+  const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], goal, state.time, state.step, null) ?? faceMove(p, boss.x - p.x, boss.y - p.y) ?? { x: 0, y: 0 };
+  const { aim, aligned } = stageAim(p, boss);
+  return { move, aim, assist: true, fire: aligned };
+}
 
 function stageGoal(mode, sim) {
   const { state, ctx } = sim;
@@ -1374,12 +1394,13 @@ function faceThreat(sim) {
 }
 
 export function createStageBot(mode) {
-  if (!ARENA_BOTS.includes(mode) && !OBJECTIVE_BOTS.includes(mode)) throw new Error(`unknown arena bot ${mode}`);
+  if (!ARENA_BOTS.includes(mode) && !OBJECTIVE_BOTS.includes(mode) && !DUEL_BOTS.includes(mode)) throw new Error(`unknown arena bot ${mode}`);
   const navigator = createNavigator();
   return (sim) => {
     const { state, ctx } = sim;
     if (state.upgrades.drop?.phase === "offer") return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, pick: pickFor(mode, state) };
     if (mode === "idle" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
+    if (mode === "front") return frontAction(sim, navigator);
     if ((mode === "defender" || mode === "hunter" || OBJECTIVE_BOTS.includes(mode)) && state.objective.kind === "hunt" && state.intermission === null && (state.upgrades.drop?.phase ?? "none") !== "ground") return huntAction(sim, navigator);
     if (OBJECTIVE_BOTS.includes(mode) && state.objective.kind === mode) {
       if (mode === "escort") return escortAction(sim, navigator);
@@ -1398,7 +1419,7 @@ export function runArenaStage(options = {}) {
   const seed = options.seed ?? ARENA_STAGE_SIM.seedBase;
   const mode = options.bot ?? "idle";
   const limit = Math.round((options.seconds ?? ARENA_STAGE_SIM.seconds) / STEP.dt);
-  const sim = createArenaSlice(stage, { seed });
+  const sim = createArenaSlice(stage, { seed, phase: options.phase ?? 0 });
   if (options.invinciblePlayer === true) {
     sim.state.player.invincible = Infinity;
     sim.state.player.invincibleSource = null;
@@ -1427,6 +1448,7 @@ export function runArenaStage(options = {}) {
     beaconHits: 0,
     unwarnedHits: 0,
     picks: [],
+    duel: [],
     steps: 0,
   };
   const warnings = [];
@@ -1446,6 +1468,7 @@ export function runArenaStage(options = {}) {
         m.beaconHits += 1;
         if (!hitWarned(e, warnings)) m.unwarnedHits += 1;
       } else if (e.type === "upgrade-picked") m.picks.push(e.card);
+      else if (state.duel && DUEL_EVENTS.includes(e.type)) m.duel.push({ type: e.type, at: e.at });
     }
     const active = state.enemies.length;
     if (active > m.maxActive) m.maxActive = active;
@@ -1531,6 +1554,23 @@ function createStageSweep(sim) {
           w.stallId = b.id;
         }
       }
+      const boss = state.duel && state.duel.boss !== null ? state.enemies.find((t) => t.id === state.duel.boss) : null;
+      if (boss) {
+        ids.add(boss.id);
+        let t = stall.get(boss.id);
+        if (!t) {
+          t = { ax: boss.x, ay: boss.y, at: time };
+          stall.set(boss.id, t);
+        }
+        if (!state.duel.navigator.wants || Math.hypot(boss.x - t.ax, boss.y - t.ay) >= STALL.progress) {
+          t.ax = boss.x;
+          t.ay = boss.y;
+          t.at = time;
+        } else if (time - t.at > w.maxStall) {
+          w.maxStall = time - t.at;
+          w.stallId = boss.id;
+        }
+      }
       for (const id of stall.keys()) if (!ids.has(id)) stall.delete(id);
     },
     done: () => w,
@@ -1595,6 +1635,71 @@ export function formatArenaStageSweep(table) {
     );
   }
   for (const r of table.rows) lines.push(`${r.bot}: seeds stalled > ${ARENA_SIM.stallLimit} s: ${seedList(r.stalledSeeds)}; overlap > ${ARENA_SIM.overlapSlack} m: ${seedList(r.overlapSeeds)}`);
+  return lines.join("\n");
+}
+
+export function bossPhaseOf(stage) {
+  return stage.phases.findIndex((p) => p.objective.kind === "hunt" && typeof p.objective.boss === "string");
+}
+
+export function duelOrder(stage, phase = bossPhaseOf(stage)) {
+  const breaks = Math.max(0, WARDEN.phases.length - 1);
+  const order = ["boss-incoming", "duel-entrance-completed"];
+  for (let k = 0; k < breaks; k += 1) order.push("duel-phase-broken", "boss-phase-changed");
+  order.push("duel-finale-started", "boss-destroyed");
+  if (phase === stage.phases.length - 1) order.push("level-complete");
+  return order;
+}
+
+function duelOrderKept(log, order) {
+  const types = log.map((e) => e.type);
+  if (types.length > order.length) return false;
+  for (let k = 0; k < types.length; k += 1) if (types[k] !== order[k]) return false;
+  const finale = log.find((e) => e.type === "duel-finale-started");
+  const down = log.find((e) => e.type === "boss-destroyed");
+  if (finale && down && Math.abs(down.at - finale.at - DUEL.finale) > 2 * STEP.dt) return false;
+  return true;
+}
+
+export function runDuelTable(options = {}) {
+  const stage = options.stage;
+  const phase = bossPhaseOf(stage);
+  if (phase < 0) throw new Error(`${stage.id} has no boss duel`);
+  const seeds = options.seeds ?? DUEL_SIM.seeds;
+  const base = options.seedBase ?? DUEL_SIM.seedBase;
+  const seconds = options.seconds ?? DUEL_SIM.seconds;
+  const order = duelOrder(stage, phase);
+  const rows = [];
+  for (const bot of options.bots ?? DUEL_SIM.bots) {
+    const runs = [];
+    for (let k = 0; k < seeds; k += 1) runs.push(runArenaStage({ stage, bot, seed: base + k, seconds, phase }));
+    const wins = runs.filter((r) => r.outcome === "level-complete");
+    const losses = {};
+    for (const r of runs) if (r.outcome !== "level-complete") losses[r.cause ?? r.outcome] = (losses[r.cause ?? r.outcome] ?? 0) + 1;
+    rows.push({
+      bot,
+      seeds: runs.length,
+      wins: wins.length,
+      losses,
+      medianClear: wins.length ? median(wins.map((r) => r.time)) : null,
+      medianLivesLost: median(runs.map((r) => r.livesLost)),
+      broken: runs.filter((r) => r.duel.some((e) => e.type === "duel-phase-broken")).length,
+      orderBroken: runs.filter((r) => !duelOrderKept(r.duel, order)).map((r) => r.seed),
+      hashes: runs.map((r) => r.hash),
+    });
+  }
+  return { stage: stage.id, phase, seeds, seconds, order, rows };
+}
+
+export function formatDuelTable(table) {
+  const lines = [`duel table: ${table.stage} from phase ${table.phase + 1}, ${table.seeds} seeds per bot, ${table.seconds} s limit`];
+  lines.push("bot       | won   | losses                      | median clear s | lives lost | phase broken | event order broken");
+  for (const r of table.rows) {
+    const losses = Object.keys(r.losses).sort().map((k) => `${k} ${r.losses[k]}`).join(", ") || "none";
+    lines.push([r.bot.padEnd(9), `${r.wins}/${r.seeds}`.padEnd(5), losses.padEnd(27), fmt(r.medianClear, 1).padStart(14), fmt(r.medianLivesLost).padStart(10), String(r.broken).padStart(12), seedList(r.orderBroken).padStart(18)].join(" | "));
+  }
+  lines.push(`event order: ${table.order.join(" → ")}`);
+  lines.push(`run digest: ${arenaTableDigest(table)}`);
   return lines.join("\n");
 }
 
