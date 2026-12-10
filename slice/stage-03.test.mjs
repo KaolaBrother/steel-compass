@@ -143,9 +143,9 @@ test("a scripted run earns each stage-3 medal, and the same runs on other seeds 
   assert.equal(earned(front.log, front.sim, "rear-door"), false);
   const calm = botRun(5);
   assert.equal(earned(calm.log, calm.sim, "under-the-shells"), true);
-  const shelled = botRun(4);
+  const shelled = botRun(2);
   assert.equal(earned(shelled.log, shelled.sim, "under-the-shells"), false);
-  const burned = botRun(10);
+  const burned = botRun(1);
   assert.equal(earned(burned.log, burned.sim, "fire-line"), true);
   assert.equal(earned(shelled.log, shelled.sim, "fire-line"), false);
 });

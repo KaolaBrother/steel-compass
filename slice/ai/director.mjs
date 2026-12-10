@@ -80,7 +80,7 @@ function fire(director, phase, b, events, at) {
   const beat = phase.beats[b];
   director.fired[b] = true;
   beat.units.forEach((u, k) => {
-    director.queue.push({ beat: b, slot: k, unit: u.unit, role: u.role ?? null, gates: beat.gates, mark: u.mark === true, carrier: u.carrier ?? null });
+    director.queue.push({ beat: b, slot: k, unit: u.unit, role: u.role ?? null, gates: beat.gates, mark: u.mark === true, carrier: u.carrier ?? null, sp: u.sp ?? null });
   });
   events.push({ type: "beat-started", at, phase: director.phase, beat: beat.id, units: beat.units.length });
 }

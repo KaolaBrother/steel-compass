@@ -5,6 +5,7 @@ import {
   Mesh,
   MeshStandardMaterial,
 } from "@vrpai/sdk";
+import { GHOST } from "../slice/tuning.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 import { SCENERY, colorHex, mulberry32 } from "./stage-plan.mjs";
 
@@ -12,6 +13,7 @@ const SPAWN_PAD_TOP = SCENERY.spawnMarker.lift + SCENERY.spawnMarker.height / 2;
 
 export const SCAR_LAYERS = Object.freeze([
   Object.freeze({ name: "ground", y: 0 }),
+  Object.freeze({ name: "tracks", y: 0.003 }),
   Object.freeze({ name: "scorch", y: 0.006 }),
   Object.freeze({ name: "rubbleDust", y: 0.018 }),
   Object.freeze({ name: "wreckStain", y: 0.022 }),
@@ -32,8 +34,10 @@ export const BATTLE_SCARS = Object.freeze({
   rubbleMaxHeight: 0.25,
   wreckMaxHeight: 0.2,
   bossWreckScale: 1.6,
-  size: Object.freeze({ tank: 2.2, blast: 3, boss: 4.5, chunk: 2.4 }),
+  size: Object.freeze({ tank: 2.2, blast: 3, boss: 4.5, chunk: 2.4, track: 1.9 }),
   blastRadius: 3.5,
+  trackCap: 24,
+  trackOpacity: 0.85,
 });
 
 const SCORCH_VARIANTS = 3;
@@ -163,6 +167,24 @@ function wreckTexture() {
     g.fillStyle = rgba({ r: 0.3, g: 0.28, b: 0.26 }, 1);
     for (const [px, py, pw, ph] of [[0.36, 0.38, 0.2, 0.12], [0.52, 0.5, 0.14, 0.16], [0.42, 0.58, 0.12, 0.08]]) {
       g.fillRect(half + half * px, height * py, half * pw, height * ph);
+    }
+  }, 0.5);
+}
+
+function trackTexture() {
+  return canvasTexture("scar:track", 64, 128, (g, width, height) => {
+    g.clearRect(0, 0, width, height);
+    const tread = height * 0.09;
+    for (const edge of [0.16, 0.62]) {
+      for (let step = 0; step < 8; step += 1) {
+        g.fillStyle = rgba(SOOT, 0.55 + (step % 2) * 0.2);
+        g.fillRect(width * edge, height * 0.06 + step * (height * 0.11), width * 0.22, tread);
+      }
+    }
+    for (let index = 0; index < 30; index += 1) {
+      const random = mulberry32(733 + index * 17);
+      g.fillStyle = rgba(SOOT, 0.15 + random() * 0.2);
+      g.fillRect(width * (0.1 + random() * 0.8), random() * height, 2, 2);
     }
   }, 0.5);
 }
@@ -335,12 +357,45 @@ export function createBattleScars(scene, options = {}) {
   const groundTop = options.groundTop ?? -0.55;
   const scorches = [];
   const wrecks = [];
+  const tracks = [];
   const rubble = new Map();
   const chunkScars = new Map();
   let stageScene = null;
   let palette = null;
   let sequence = 0;
   let wreckSequence = 0;
+
+  function placeTrack(x, z, fx, fy) {
+    let card = tracks.find((entry) => !entry.active);
+    if (!card && tracks.length < BATTLE_SCARS.trackCap) {
+      const slot = tracks.length;
+      const material = new MeshStandardMaterial({
+        color: 0xffffff,
+        map: trackTexture(),
+        transparent: true,
+        opacity: BATTLE_SCARS.trackOpacity,
+        depthWrite: false,
+        roughness: 1,
+      });
+      const mesh = new Mesh(flatCardGeometry(1, 1.6), material);
+      mesh.name = `scar:track:${slot}`;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.renderOrder = -1;
+      mesh.visible = false;
+      scene.add(mesh);
+      card = { slot, mesh, material, active: false, age: 0 };
+      tracks.push(card);
+    }
+    if (!card) card = tracks.reduce((oldest, entry) => (entry.age > oldest.age ? entry : oldest));
+    card.active = true;
+    card.age = 0;
+    card.material.opacity = BATTLE_SCARS.trackOpacity;
+    card.mesh.position.set(x, groundTop + LAYER.tracks + card.slot * BATTLE_SCARS.scorchStep, z);
+    card.mesh.scale.set(BATTLE_SCARS.size.track, 1, BATTLE_SCARS.size.track);
+    card.mesh.rotation.y = Math.atan2(-fx, -fy);
+    card.mesh.visible = true;
+  }
 
   function placeScorch(x, z, size) {
     sequence += 1;
@@ -446,6 +501,10 @@ export function createBattleScars(scene, options = {}) {
     if ((event.type === "chunk-collapsed" || event.type === "chunk-cleared") && Number.isInteger(event.chunk) && Number.isFinite(event.x)) {
       return chunkScar(event);
     }
+    if (event.type === "ghost-track" && Number.isFinite(event.x) && Number.isFinite(event.y)) {
+      placeTrack(event.x, event.y, Number.isFinite(event.fx) ? event.fx : 0, Number.isFinite(event.fy) ? event.fy : -1);
+      return true;
+    }
     return false;
   }
 
@@ -507,6 +566,13 @@ export function createBattleScars(scene, options = {}) {
       wreck.mesh.visible = false;
       changed = true;
     }
+    for (const card of tracks) {
+      if (!card.active && !card.mesh.visible) continue;
+      card.active = false;
+      card.age = 0;
+      card.mesh.visible = false;
+      changed = true;
+    }
     return changed;
   }
 
@@ -541,6 +607,19 @@ export function createBattleScars(scene, options = {}) {
         }
         changed = true;
       }
+      for (const card of tracks) {
+        if (!card.active) continue;
+        card.age += dt;
+        const left = 1 - card.age / GHOST.trackFade;
+        if (left <= BATTLE_SCARS.fadeFloor) {
+          card.material.opacity = BATTLE_SCARS.fadeFloor;
+          card.active = false;
+          card.mesh.visible = false;
+        } else {
+          card.material.opacity = BATTLE_SCARS.trackOpacity * left;
+        }
+        changed = true;
+      }
       if (reconcileRubble(slice?.stage?.walls)) changed = true;
       return changed;
     },
@@ -562,6 +641,8 @@ export function createBattleScars(scene, options = {}) {
         rubble: [...rubble.values()].map((entry) => ({ column: entry.column, row: entry.row, variant: rubbleVariant(entry.column, entry.row) })),
         scorches: scorches.filter((card) => card.active).map((card) => ({ x: card.mesh.position.x, z: card.mesh.position.z, size: card.mesh.scale.x, opacity: card.opacity })),
         wrecks: wrecks.filter((wreck) => wreck.active).map((wreck) => ({ x: wreck.mesh.position.x, z: wreck.mesh.position.z, scale: wreck.mesh.scale.x })),
+        tracks: tracks.filter((card) => card.active).map((card) => ({ x: card.mesh.position.x, z: card.mesh.position.z, opacity: card.material.opacity })),
+        trackPool: tracks.length,
       };
     },
   };

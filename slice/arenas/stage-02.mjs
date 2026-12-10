@@ -127,8 +127,8 @@ export const STAGE_02 = arena({
     block({ material: "masonry", height: "full", shape: circle(-12.5, 13.5, 0.9) }),
   ],
   props: [
-    barrel(14.8, -5.6),
-    barrel(15.7, -5),
+    barrel(12.6, -4.9),
+    barrel(13.0, -3.9),
     barrel(-12.5, -12.2),
   ],
   cover: [

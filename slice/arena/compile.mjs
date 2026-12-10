@@ -423,12 +423,13 @@ export function createNav(arena) {
   const columns = Math.ceil((maxX - origin[0]) / cell);
   const rows = Math.ceil((maxY - origin[1]) / cell);
   const n = columns * rows;
-  return {
+  const nav = {
     origin,
     cell,
     columns,
     rows,
     blocked: new Uint8Array(n),
+    lane: new Uint8Array(n),
     chunk: new Int32Array(n),
     tier: new Int8Array(n),
     ramp: new Int16Array(n),
@@ -436,6 +437,7 @@ export function createNav(arena) {
     clearance: new Float64Array(n),
     cost: new Float64Array(n),
   };
+  return nav;
 }
 
 function inFlames(arena, x, y) {

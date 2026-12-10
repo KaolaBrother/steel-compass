@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { arenaHudModel } from "../slice/screens.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
+import { STAGE_06_ENCOUNTER } from "../slice/arenas/stage-06.mjs";
 import { PROVING_GROUND } from "../slice/arenas/proving-ground.mjs";
 import { PROVING_STAGE } from "../slice/arenas/proving-stage.mjs";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
@@ -104,6 +105,47 @@ test("the aim line stops at the first solid in front of the barrel", () => {
   p.ty = 0;
   const west = aimStop(session.sim);
   assert.ok(west.distance < 30, `the west outline stops the line at ${west.distance}`);
+});
+
+test("a hidden ghost is dropped from poses, the HUD entities and the aim line", () => {
+  const huntOnly = { ...STAGE_06_ENCOUNTER, phases: [STAGE_06_ENCOUNTER.phases[1]] };
+  const session = createArenaSession(huntOnly, { seed: 1 });
+  const { state } = session.sim;
+  state.player.invincible = Infinity;
+  runUntil(session, createStageBot("hunter"), (sim) => sim.state.enemies.some((t) => t.ghost === true), 5 / SIM.dt);
+  const ghost = state.enemies.find((t) => t.ghost === true);
+  assert.ok(ghost, "the ghost spawns in the hunt phase");
+  ghost.x = -15.5;
+  ghost.y = 0.5;
+  ghost.revealUntil = -Infinity;
+  session.step({});
+  assert.equal(ghost.hidden, true, "under canopy with no reveal pending the ghost is hidden");
+  assert.ok(!session.poses().some((p) => p.id === ghost.id), "hidden ghost has no pose");
+  const model = hudInput(session.sim, { stageLabel: "第六关", level: 6 });
+  assert.ok(!model.entities.some((e) => e.x === ghost.x && e.y === ghost.y), "hidden ghost has no HUD entity");
+  state.player.x = -15.5;
+  state.player.y = -1.9;
+  state.player.tx = 0;
+  state.player.ty = 1;
+  const through = aimStop(session.sim).distance;
+  ghost.hidden = false;
+  const at = aimStop(session.sim).distance;
+  assert.ok(at < 3, `aim stops on the revealed ghost's hitbox at ${at}`);
+  assert.ok(through > at + 1, `aim passes through the hidden ghost (${through} vs ${at})`);
+});
+
+test("poses while the player is down leave the enemy roster untouched", () => {
+  const session = createArenaSession(STAGE_06_ENCOUNTER, { seed: 1 });
+  const { state } = session.sim;
+  session.step({});
+  assert.ok(state.convoy, "the escort phase spawned its convoy");
+  state.alive = false;
+  const before = state.enemies.length;
+  const poses = session.poses();
+  assert.equal(state.enemies.length, before);
+  assert.ok(poses.some((p) => p.id === state.convoy.id), "the convoy still poses");
+  session.poses();
+  assert.equal(state.enemies.length, before);
 });
 
 test("stage 1 has an intro card with both objectives and a roster", () => {
