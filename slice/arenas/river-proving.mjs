@@ -56,7 +56,7 @@ export const RIVER_PROVING = arena({
     tree({ at: [-9, 16.4], falls: [[-0.6, -1]], becomes: "wall" }),
     tree({ at: [-3, 18], falls: [[1, 0.3], [-1, 0]], becomes: "low-cover" }),
   ],
-  cover: [canopy(circle(-4, 11, 3.2)), canopy(circle(5, 17, 2.8)), canopy(circle(22, 16, 3)), fogBank(polygon([[14, -17], [25, -15], [24, -7], [13, -8]]))],
+  cover: [canopy(circle(-6.5, 8.5, 3)), canopy(circle(5, 17, 2.8)), canopy(circle(19.5, 10, 2.4)), fogBank(polygon([[14, -17], [25, -15], [24, -7], [13, -8]]))],
   lamps: [[-20, -8], [-8, -16], [6, -18], [20, -4], [-20, 7], [-2, 6], [8, 20], [24, 8]],
   markers: {
     start: [-20, -15],
