@@ -45,6 +45,16 @@ export function evaluateCheck(check, events, state) {
   return clauses.every((clause) => clausePassed(clause, events, state));
 }
 
+export function medalEventMatches(event, medals = []) {
+  for (const medal of medals) {
+    const checks = Array.isArray(medal.check) ? medal.check : [medal.check];
+    for (const clause of checks) {
+      if ((clause.event && matchEvent(event, clause.event)) || (clause.absent && matchEvent(event, clause.absent))) return true;
+    }
+  }
+  return false;
+}
+
 export function evaluateMedals(events, state, medals = []) {
   return medals.map((medal) => ({ id: medal.id, name: medal.name, desc: medal.desc ?? null, earned: evaluateCheck(medal.check, events, state) }));
 }

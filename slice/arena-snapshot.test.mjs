@@ -172,6 +172,9 @@ test("malformed version-2 envelopes are rejected with a code", () => {
     ["bad reference", { ...snap, state: { table: [], root: { $r: 4 } } }, "invalid-shape"],
     ["unknown external", { ...snap, state: { table: [], root: { $x: "renderer" } } }, "invalid-shape"],
     ["no random source", { ...snap, state: { table: [], root: { step: 0 } } }, "invalid-shape"],
+    ["summary score disagrees with state", { ...snap, score: snap.score + 1 }, "invalid-checkpoint"],
+    ["summary lives are malformed", { ...snap, lives: 0 }, "invalid-number"],
+    ["summary loadout is malformed", { ...snap, loadout: null }, "invalid-shape"],
   ];
   for (const [label, bad, code] of cases) {
     assert.throws(() => hydrateArenaSnapshot(bad), (e) => e instanceof SnapshotError && e.code === code, label);

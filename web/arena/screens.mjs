@@ -26,6 +26,7 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   unknownStageMessage: (asked) => `没有「${asked}」这一关。`,
   pickStage: "可以进入的关卡：",
   pause: "暂停",
+  continueHint: "按 C 继续存档",
   time: "用时",
   skip: "点击或按任意键开始",
   causes: Object.freeze({

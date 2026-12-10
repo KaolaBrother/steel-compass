@@ -9,6 +9,7 @@ import { PROVING_GROUND } from "../slice/arenas/proving-ground.mjs";
 import { PROVING_STAGE } from "../slice/arenas/proving-stage.mjs";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { createStageBot } from "../slice/sim-harness.mjs";
+import { applyMutators } from "../slice/mutators.mjs";
 import { SIM } from "../slice/tuning.mjs";
 import { CARDS } from "../slice/upgrades.mjs";
 import { compileArena } from "../slice/arena/compile.mjs";
@@ -58,6 +59,37 @@ test("the flow runs intro → play → pick → play → complete and pauses onl
   assert.equal(flow.skip(), true);
   flow.update(ARENA_FLOW.endSeconds + 0.1, { outcome: "game-over" });
   assert.equal(flow.screen, "over");
+});
+
+test("the flow restores a checkpoint screen without carrying an old ending", () => {
+  const flow = createArenaFlow();
+  assert.equal(flow.restore("complete"), false);
+  assert.equal(flow.screen, "intro");
+  assert.equal(flow.restore("pick"), true);
+  assert.equal(flow.screen, "pick");
+  assert.equal(flow.running(), true);
+  assert.equal(flow.togglePause(), true);
+  assert.equal(flow.screen, "paused");
+  assert.equal(flow.restore("paused", { resumeTo: "pick" }), true);
+  assert.equal(flow.screen, "paused");
+  assert.equal(flow.togglePause(), true);
+  assert.equal(flow.screen, "pick");
+  flow.update(ARENA_FLOW.endSeconds / 2, { outcome: "game-over" });
+  assert.ok(flow.snapshot().ending);
+  assert.equal(flow.restore("play"), true);
+  assert.equal(flow.snapshot().ending, null);
+  assert.equal(flow.screen, "play");
+});
+
+
+test("a restored session accepts an equal mutator stage built independently", () => {
+  const ids = ["elite", "ironRain"];
+  const savedStage = applyMutators(STAGE_01_ENCOUNTER, ids);
+  const pageStage = applyMutators(STAGE_01_ENCOUNTER, ids);
+  const restored = createArenaSession(savedStage, { seed: 4 }).sim;
+  assert.doesNotThrow(() => createArenaSession(pageStage, { sim: restored }));
+  assert.throws(() => createArenaSession(STAGE_01_ENCOUNTER, { sim: restored }), /another stage/);
+  assert.throws(() => createArenaSession(applyMutators(STAGE_01_ENCOUNTER, ["elite"]), { sim: restored }), /another stage/);
 });
 
 test("the projection maps the ground to the screen and back", () => {
@@ -391,19 +423,32 @@ test("arena records persist seen flags in the v2 record", () => {
   assert.equal(second.seen("unit-fast"), false);
 });
 
-test("the arena page reaches browser storage only through its records module, which writes only the v2 key, and v9 keeps its page", () => {
+test("a Gauntlet stage neither writes nor offers the single-stage checkpoint", () => {
+  const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
+  assert.match(game, /enabled: chosen\.number !== null && gauntlet === null && autosaveEnabled\(\)/);
+  const docs = readFileSync(new URL("../docs/save-format.md", import.meta.url), "utf8");
+  assert.match(docs, /version-2 checkpoint is neither written nor offered there/);
+});
+
+test("the arena page reaches browser storage only through its records and checkpoint modules, which write only v2 keys, and v9 keeps its page", () => {
   const files = readdirSync(new URL("./arena/", import.meta.url)).filter((f) => f.endsWith(".mjs"));
   assert.ok(files.includes("records.mjs"));
+  assert.ok(files.includes("checkpoint.mjs"));
+  const storageModules = new Set(["records.mjs", "checkpoint.mjs"]);
   for (const file of files) {
     const text = readFileSync(new URL(`./arena/${file}`, import.meta.url), "utf8");
-    assert.ok(!/\.\.\/(records|checkpoint|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
-    if (file === "records.mjs") continue;
+    assert.ok(!/\.\.\/(records|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
+    if (file !== "checkpoint.mjs") assert.ok(!/\.\.\/checkpoint\.mjs/.test(text), `${file} imports the v9 checkpoint writer`);
+    if (file !== "checkpoint.mjs") assert.ok(!/3dbattlecity:checkpoint:v1/.test(text), `${file} names the v9 checkpoint key`);
+    if (storageModules.has(file)) continue;
     assert.ok(!/localStorage|sessionStorage|indexedDB/.test(text), `${file} touches browser storage`);
     assert.ok(!/3dbattlecity:/.test(text), `${file} names a storage key`);
   }
   const records = readFileSync(new URL("./arena/records.mjs", import.meta.url), "utf8");
   assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:gauntlet:run", "3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
   assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]).sort(), ["ARENA_RECORDS.key", "ARENA_RECORDS.runKey"]);
+  const checkpoint = readFileSync(new URL("./arena/checkpoint.mjs", import.meta.url), "utf8");
+  assert.deepEqual([...checkpoint.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:checkpoint:v1", "3dbattlecity:checkpoint:v2"]);
   const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");
   assert.match(page, /\/arena\/game\.mjs/);
   const v9 = readFileSync(new URL("./index.html", import.meta.url), "utf8");

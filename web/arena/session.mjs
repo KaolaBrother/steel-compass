@@ -1,4 +1,4 @@
-import { arenaMarkers, arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
+import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/arena-slice.mjs";
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
@@ -75,6 +75,14 @@ export function capturePoses(sim) {
   return out;
 }
 
+function sameSessionStage(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.id !== b.id) return false;
+  const am = a.mutators?.ids ?? [];
+  const bm = b.mutators?.ids ?? [];
+  return am.length === bm.length && am.every((id) => bm.includes(id)) && stageRevision(a) === stageRevision(b);
+}
+
 export function sessionFromSim(sim) {
   const opening = sim.events.splice(0, sim.events.length);
   return {
@@ -91,8 +99,9 @@ export function sessionFromSim(sim) {
   };
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0 } = {}) {
-  return sessionFromSim(createArenaSlice(stage, { seed, loadout, phase }));
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, sim: restored = null } = {}) {
+  if (restored !== null && !sameSessionStage(restored.stage, stage)) throw new Error("restored arena session belongs to another stage");
+  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase }));
 }
 
 const hit = { s: 0, nx: 0, ny: 0 };
