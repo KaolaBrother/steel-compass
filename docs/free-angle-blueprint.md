@@ -1665,3 +1665,45 @@ document first.
    `boss-incoming` and each weak window; `ENEMY_LOOKS` gains `warden`; F1 plays
    `warden-charge` as `overdrive`, a stunning `warden-charge-ended` as `steel-break` (else
    `tank-clank`) and `warden-track-hit` as `weak-hit`.
+12. **The Marshal (D12, #168)** — additions only; v9 and the shapes above keep their meaning.
+   `DUEL_ENCOUNTERS` gains `marshal`. `DUEL_SPECS` of `slice/duel.mjs` maps each encounter to its
+   tuning (`WARDEN`, `MARSHAL`), and `state.duel.phases` and the harness's event order come from
+   `spec.phases.length`. `BOSS_KINDS` of `slice/bosses.mjs` is the one table the slice reads
+   per boss; `bossKind(encounter)` returns `{ spec, create, action, beforeDrive, afterDrive,
+   fire, impact, hits, interrupt, phase, broken, down, cause, summary }`, and `arena-slice.mjs`
+   names no boss. `UNITS.marshal` (armour `fortress`, SP 120, gun `power`, front arc 75°) rides
+   the new hull `HULLS.launcher`. The Marshal keeps `marshal { attack, cycle, pause, racks,
+   sunk, lastHit }`, where `racks` is `[{ side: "left" | "right", lost }]`. It carries
+   `spFloor` (`MARSHAL.racks.sp` × (live racks − 1)). A damaging hit that reaches the
+   floor loses the rack on the hit's lateral side (the remaining rack otherwise) and emits
+   `marshal-rack-lost { enemy, rack, racks, x, y, cause }`. The first lost rack breaks the
+   phase and the second starts the finale. `weak` is `MARSHAL.weak` (side 0.5, rear 1). `attack`
+   is `{ kind, stage, t, … }` with `kind` one of `shot` (`aim`/`recover`, as for the Warden),
+   `reposition` (`stage: "move"`, `to`, with `marshal-reposition { to }`: a free nav cell
+   sidestepped 30–110° off the bow, 3–4.5 m out) and `volley` (`warn`, `launch`, `open`;
+   `count`, `launched`, `racks`). A volley starts with `duel-commitment-started { kind:
+   "volley", duration, count, racks }`. It launches `MARSHAL.volley.perRack` homing missiles
+   per live rack (so a lost rack halves the volley) through `launchHomingMissile`, each with
+   `missile-launched { source: "enemy", owner, rack }`. It then opens the stern: `weak.rear`
+   becomes `MARSHAL.racks.multiplier` for `MARSHAL.racks.open` s, between
+   `duel-weak-window-opened { cause: "racks", duration, racks }` and
+   `duel-weak-window-closed { cause: "racks" }`. A missile may carry `bodies` (tanks it can strike
+   besides its target). `arenaMissileContact` skips the source body until `missile.clear` is
+   set (the first step whose segment misses it), so a missile led back into the Marshal
+   strikes it. `hitTarget` receives the contact as a fifth argument, and `missile-impact` gains
+   `struck`. A phase break and the finale clear enemy missiles
+   (`missile-expired { cause: "cleared" }`), and `duel-phase-broken` and `duel-finale-started`
+   gain `missilesCleared`. `player-destroyed` gains `phase`, so a medal clause can name one
+   phase. `arenaView(sim).duel` spreads `kind.summary(boss)`; the Marshal's is `{ attack
+   { kind, stage, t, aim, locked, to, count, launched }, racks [{ side, sp, max, lost }], open,
+   sunk }`. Stage 7 gains the phase `{ objective: { kind: "hunt", boss: "marshal" }, beats: [] }`
+   (par 195), and its unbroken medal counts losses in phase 0 only. In `web/`,
+   `BOSS_VIEW_KINDS` is `["warden", "marshal"]`: four meshes, namely a wide low hull with a
+   radar mast, the tracks, a small turret and its barrel. `web/arena/marshal-racks.mjs` draws
+   the two racks by transform and material only. They lift and glow red through the volley
+   warning, and their stern hatches swing open in gold for the weak window. A lost rack leaves
+   the scene children-first. `snapshot()` reports `{ shown, racks, mode, tone, warns, opens,
+   lost }`, and the arena snapshot carries it as `marshalRacks`. `duel-lines.mjs` draws the
+   Marshal's aim line over `MARSHAL.range`. The HUD names `导弹元帅` and calls `导弹齐射`,
+   `弹架打开 · 打尾部` and `击落弹架`. F1 plays the volley commitment as `warning`,
+   `marshal-reposition` as `tank-clank` and `marshal-rack-lost` as `steel-break`.
