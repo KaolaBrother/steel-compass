@@ -77,9 +77,9 @@ export const STAGE_09 = arena({
 });
 
 export const STAGE_09_MEDALS = Object.freeze([
-  Object.freeze({ id: "clean-convoy", name: "无损护航", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "escort", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "escort", sp: Object.freeze({ gte: 0 }) }) })]) }),
-  Object.freeze({ id: "bridge-drop", name: "吊桥", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "fall", faction: "enemy" }) }) }),
-  Object.freeze({ id: "quick-sink", name: "三炮沉船", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "hunt", status: "won" }) }), Object.freeze({ state: Object.freeze({ "gunboat.salvo": Object.freeze({ lte: 3 }) }) })]) }),
+  Object.freeze({ id: "clean-convoy", name: "无损护航", desc: "车队不受任何损伤完成护送", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "escort", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "escort", sp: Object.freeze({ gte: 0 }) }) })]) }),
+  Object.freeze({ id: "bridge-drop", name: "吊桥", desc: "让敌人从吊桥上坠落", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "fall", faction: "enemy" }) }) }),
+  Object.freeze({ id: "quick-sink", name: "三炮沉船", desc: "三炮之内击沉炮艇", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "hunt", status: "won" }) }), Object.freeze({ state: Object.freeze({ "gunboat.salvo": Object.freeze({ lte: 3 }) }) })]) }),
 ]);
 
 export const STAGE_09_ENCOUNTER = Object.freeze({

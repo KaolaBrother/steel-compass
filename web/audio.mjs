@@ -183,6 +183,8 @@ export const EVENT_CUES = Object.freeze({
   "mortar-impact": "mortar-blast",
   "gunboat-marked": "warning",
   "gunboat-shelled": "mortar-blast",
+  "iron-rain-mark": "warning",
+  "iron-rain-shell": "mortar-blast",
   "brick-hit": "brick-break",
   "brick-removed": "brick-break",
   "wall-hit": wallCue,

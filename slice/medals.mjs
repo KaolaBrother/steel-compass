@@ -46,5 +46,5 @@ export function evaluateCheck(check, events, state) {
 }
 
 export function evaluateMedals(events, state, medals = []) {
-  return medals.map((medal) => ({ id: medal.id, name: medal.name, earned: evaluateCheck(medal.check, events, state) }));
+  return medals.map((medal) => ({ id: medal.id, name: medal.name, desc: medal.desc ?? null, earned: evaluateCheck(medal.check, events, state) }));
 }

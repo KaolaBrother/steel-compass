@@ -90,6 +90,12 @@ export function starTotal(stages) {
   return Object.values(stages).reduce((sum, entry) => sum + entry.stars, 0);
 }
 
+export function medalTotal(stages) {
+  const ids = new Set();
+  for (const entry of Object.values(stages)) for (const id of entry.medals ?? []) ids.add(id);
+  return ids.size;
+}
+
 export function createArenaRecords({ storage = defaultStorage(), search = "" } = {}) {
   const unlockAll = new URLSearchParams(search).get("unlock") === "all";
 
@@ -120,6 +126,10 @@ export function createArenaRecords({ storage = defaultStorage(), search = "" } =
     return unlockAll ? Infinity : starTotal(data.stages);
   }
 
+  function medals() {
+    return unlockAll ? Infinity : medalTotal(data.stages);
+  }
+
   function loadout() {
     return normalizeLoadout(data.loadout, { stars: stars() });
   }
@@ -136,18 +146,22 @@ export function createArenaRecords({ storage = defaultStorage(), search = "" } =
     return entry ? { ...entry, medals: [...entry.medals] } : null;
   }
 
-  function recordClear(level, { stars: earned, score, time }) {
+  function recordClear(level, { stars: earned, score, time, medals: earnedMedals = [] }) {
     if (!isStage(level) || ![1, 2, 3].includes(earned)) return null;
     const previous = data.stages[level] ?? null;
     const best = {
       newBestScore: previous !== null && previous.bestScore !== null && score > previous.bestScore,
       newBestTime: previous !== null && previous.bestTime !== null && time < previous.bestTime,
     };
+    const merged = [...(previous?.medals ?? [])];
+    for (const id of earnedMedals) {
+      if (typeof id === "string" && id.length > 0 && id.length <= 64 && !merged.includes(id)) merged.push(id);
+    }
     data.stages[level] = stageEntry(
       Math.max(earned, previous?.stars ?? 0),
       Math.max(score, previous?.bestScore ?? 0),
       Math.min(time, previous?.bestTime ?? time),
-      previous?.medals ?? [],
+      merged,
     );
     data.unlockedThrough = Math.max(data.unlockedThrough, Math.min(ARENA_RECORDS.stages, level + 1));
     write();
@@ -156,6 +170,7 @@ export function createArenaRecords({ storage = defaultStorage(), search = "" } =
 
   return {
     stars,
+    medals,
     loadout,
     setLoadout,
     stage,

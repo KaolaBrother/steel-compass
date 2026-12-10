@@ -2,6 +2,8 @@ import { App, Mesh, MeshStandardMaterial, PerspectiveCamera } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
+import { evaluateMedals } from "../../slice/medals.mjs";
+import { applyMutators, mutatorChoice, normalizeMutators } from "../../slice/mutators.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
 import { CITADEL_PROVING_STAGE } from "../../slice/arenas/citadel-proving.mjs";
@@ -25,6 +27,7 @@ import { clampFocus, createFollowCamera, fitFollowView, poseFor, viewClass, view
 import { createArenaFlow } from "./flow.mjs";
 import { createArenaHud } from "./hud.mjs";
 import { createArenaInput } from "./input.mjs";
+import { MAP_LABELS, createArenaCampaignMap } from "./campaign-map.mjs";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
 import { airShots, createLoadoutFx, missileShots } from "./loadout-fx.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
@@ -35,7 +38,7 @@ import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround
 import { createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
-import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
+import { mapHref, routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
@@ -81,6 +84,7 @@ function chosenStage() {
   if (!kit) {
     const proving = PROVING_STAGES[params.get("stage")] ?? null;
     if (proving) return { stage: proving, number: null, level: proving.level, title: proving.name, hour: "sun", next: null, last: false };
+    if (!params.has("stage")) return { map: true };
     const route = routeStage(window.location.search);
     if (route.entry === null) return { refused: route };
     const { entry } = route;
@@ -167,8 +171,20 @@ async function main() {
     Object.assign(report, { state: "refused", asked: chosen.refused.asked });
     return;
   }
+  if (chosen.map) {
+    document.title = stagePageTitle(MAP_LABELS.title);
+    const records = createArenaRecords({ search: window.location.search });
+    const map = createArenaCampaignMap(document.getElementById("screens"), {
+      records,
+      onStart: (level) => window.location.assign(stageHref(window.location.search, level)),
+    });
+    map.update();
+    document.body.dataset.screen = "map";
+    Object.assign(report, { state: "map", map: map.state() });
+    window.__arenaMap = map;
+    return;
+  }
   document.title = stagePageTitle(chosen.title);
-  const stage = chosen.stage;
   const canvas = document.getElementById("scene");
   const hudRoot = document.getElementById("arena-hud");
   const screensRoot = document.getElementById("screens");
@@ -205,6 +221,8 @@ async function main() {
   const stormView = createStormView(engine, theme.fog);
 
   const records = createArenaRecords({ search: window.location.search });
+  const mutators = normalizeMutators(params.get("mut") ?? "", { medals: records.medals() });
+  const stage = mutators.length === 0 ? chosen.stage : applyMutators(chosen.stage, mutators);
   let session = createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage) });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
@@ -275,6 +293,7 @@ async function main() {
 
   const coarse = window.matchMedia?.("(pointer: coarse)").matches === true;
   const pending = [];
+  const runEvents = [];
   const telegraphs = createTelegraphs();
   let loop = null;
   let lampAnchor = null;
@@ -288,7 +307,10 @@ async function main() {
       dt: SIM.dt,
       step: () => {
         const events = session.step(input.action());
-        for (const event of events) pending.push(event);
+        for (const event of events) {
+          pending.push(event);
+          runEvents.push(event);
+        }
       },
       capture: () => session.poses(),
     });
@@ -302,11 +324,15 @@ async function main() {
   function settleSession() {
     shots.skip();
     pending.length = 0;
+    runEvents.length = 0;
     telegraphs.clear();
     shelling.clear();
     duelLines.clear();
     marshalRacks.clear();
-    for (const event of session.opening) pending.push(event);
+    for (const event of session.opening) {
+      pending.push(event);
+      runEvents.push(event);
+    }
     loop = makeLoop();
     const kind = session.sim.state.loadout.hull;
     if (kind !== playerKind) {
@@ -321,7 +347,7 @@ async function main() {
 
   function showIntro() {
     const touch = document.body.dataset.touch === "true" || coarse;
-    const model = loadoutCardModel({ loadout: session.sim.state.loadout, stars: records.stars() });
+    const model = loadoutCardModel({ loadout: session.sim.state.loadout, stars: records.stars(), medals: records.medals(), mutators });
     screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }), { card: card.render(model), hint: touch ? LOADOUT_LABELS.hintTouch : LOADOUT_LABELS.hintKeys });
   }
 
@@ -372,7 +398,17 @@ async function main() {
   }
 
   const card = createLoadoutCard({
-    onChange: (next) => note("loadout-change", { ...next }),
+    onChange: (next) => {
+      note("loadout-change", { ...next });
+      const nextMutators = next.mutators ?? [];
+      if (nextMutators.length !== mutators.length || nextMutators.some((id, i) => mutators[i] !== id)) {
+        records.setLoadout(next);
+        const p = new URLSearchParams(window.location.search);
+        if (nextMutators.length > 0) p.set("mut", nextMutators.join(","));
+        else p.delete("mut");
+        window.location.assign(`?${p}`);
+      }
+    },
     onStart: (next) => begin(next),
   });
 
@@ -380,6 +416,7 @@ async function main() {
     onResume: () => flow.togglePause(),
     onPause: () => flow.togglePause(),
     onRestart: () => start(seedFromParams() + Math.floor(Math.random() * 1000)),
+    onMap: () => window.location.assign(mapHref(window.location.search)),
     onNext: () => {
       if (chosen.next === null) return;
       note("next-stage", { from: chosen.number, to: chosen.next.number });
@@ -473,6 +510,7 @@ async function main() {
   }
 
   function refreshLamps(x, y) {
+    if (session.sim.state.mutators?.blackout === true) return;
     if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_GAME.lampRefreshMeters) return;
     lampAnchor = { x, y };
     lightPool.crossfadeLamps(nearestLamps(arena.view.lamps, x, y, lampStyle), ARENA_GAME.lampFadeSeconds);
@@ -556,9 +594,15 @@ async function main() {
     screens.sync(screen);
     if (screen === "complete" && outcomeShown === null) {
       outcomeShown = "complete";
-      const best = chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds });
-      note("records", { stage: chosen.number, best });
-      screens.showResults(arenaResultsModel(state, best ?? {}), { next: chosen.next, last: chosen.last });
+      const medalResults = evaluateMedals(runEvents, state, stage.medals ?? []);
+      const earned = medalResults.filter((m) => m.earned).map((m) => m.id);
+      const best = chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned });
+      note("records", { stage: chosen.number, best, medals: earned });
+      const active = mutators.map((id) => {
+        const choice = mutatorChoice(id);
+        return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
+      });
+      screens.showResults(arenaResultsModel(state, { ...(best ?? {}), medals: medalResults, mutators: active }), { next: chosen.next, last: chosen.last });
     }
     if (screen === "over" && outcomeShown === null) {
       outcomeShown = "over";
@@ -610,7 +654,7 @@ async function main() {
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
       crate.sync(state.upgrades.drop, height, state.time);
-      shelling.sync(state.gunboat?.sp > 0 ? state.gunboat.mark : null, state.time);
+      shelling.sync(state.gunboat?.sp > 0 ? state.gunboat.mark : state.rain?.mark ?? null, state.time);
       const duelBoss = state.duel?.boss != null ? state.enemies.find((t) => t.id === state.duel.boss) ?? null : null;
       duelLines.sync(duelBoss, state.time);
       marshalRacks.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, state.time);

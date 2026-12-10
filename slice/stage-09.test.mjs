@@ -198,6 +198,17 @@ test("raising the drawbridge under an enemy on the deck earns the bridge drop", 
   assert.equal(evaluateMedals(log, sim.state, STAGE_09_ENCOUNTER.medals).find((m) => m.id === "bridge-drop").earned, true);
 });
 
+test("an idle run earns no stage-9 medal: the convoy is hit before the hunt begins", () => {
+  const sim = createArenaSlice(STAGE_09_ENCOUNTER, { seed: 3 });
+  const idle = createStageBot("idle");
+  const log = [...sim.events];
+  for (let k = 0; k < Math.round(75 / SIM.dt) && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, idle(sim)));
+  assert.equal(sim.state.outcome, "game-over");
+  assert.equal(log.some((e) => e.type === "objective-progress" && e.kind === "escort"), true);
+  assert.equal(log.some((e) => e.cause === "fall"), false);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_09_ENCOUNTER.medals).map((m) => m.earned), [false, false, false]);
+});
+
 test("an enemy cut off on the mole by the raised bridge and the high tide holds instead of stalling", () => {
   const ambush = Object.freeze({ ...STAGE_09_ENCOUNTER, phases: [{ ...ESCORT, beats: [{ id: "mole", gates: ["mole"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }] }] }] });
   const sim = createArenaSlice(ambush, { seed: 1 });
