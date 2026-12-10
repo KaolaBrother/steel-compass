@@ -75,13 +75,12 @@ export function capturePoses(sim) {
   return out;
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0 } = {}) {
-  const sim = createArenaSlice(stage, { seed, loadout, phase });
+export function sessionFromSim(sim) {
   const opening = sim.events.splice(0, sim.events.length);
   return {
-    stage,
+    stage: sim.stage,
     sim,
-    seed,
+    seed: sim.state.seed,
     opening,
     step(action) {
       return stepArenaSlice(sim, action);
@@ -90,6 +89,10 @@ export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0 
     markers: () => arenaMarkers(sim),
     poses: () => capturePoses(sim),
   };
+}
+
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0 } = {}) {
+  return sessionFromSim(createArenaSlice(stage, { seed, loadout, phase }));
 }
 
 const hit = { s: 0, nx: 0, ny: 0 };
