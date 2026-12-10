@@ -2,6 +2,7 @@ import {
   applyTankDamage,
   armourClassOf,
   armourZone,
+  zoneMultiplier,
   createBallistics,
   rayShape,
   rayTankHitbox,
@@ -246,7 +247,7 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
     const hx = attacker.x + ux * hit.s;
     const hy = attacker.y + uy * hit.s;
     const zone = armourZone(tank, ux, uy);
-    const multiplier = ARMOUR.classes[armourClassOf(tank, zone)]?.[zone] ?? 1;
+    const multiplier = ARMOUR.classes[armourClassOf(tank, zone)] ? zoneMultiplier(tank, armourClassOf(tank, zone), zone) : 1;
     const dealt = damage * multiplier;
     events.push({
       type: "armour-hit",

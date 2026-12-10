@@ -36,7 +36,7 @@ export function validateStage(stage, arena) {
   const gates = new Set(arena.markers.gates.map((g) => g.name));
   let marked = 0;
   stage.phases.forEach((phase, p) => {
-    if (phase.beats.length === 0) problems.push(`phase ${p} has no beat`);
+    if (phase.beats.length === 0 && !phase.objective.boss) problems.push(`phase ${p} has no beat`);
     let phaseMarked = 0;
     for (const beat of phase.beats) {
       triggerOf(beat);
@@ -49,8 +49,10 @@ export function validateStage(stage, arena) {
       }
     }
     const twins = phase.beats.flatMap((beat) => beat.units).filter((u) => u.mark && u.role === "twin").length;
-    const wanted = phase.objective.gunboat ? 0 : twins === 2 ? 2 : 1;
-    if (phase.objective.kind === "hunt" && phaseMarked !== wanted) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs ${phase.objective.gunboat ? "none beside its gunboat" : "one, or a pair of twins"}`);
+    const alone = phase.objective.gunboat || phase.objective.boss;
+    const wanted = alone ? 0 : twins === 2 ? 2 : 1;
+    if (phase.objective.kind === "hunt" && phaseMarked !== wanted) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs ${phase.objective.gunboat ? "none beside its gunboat" : phase.objective.boss ? "none beside its boss" : "one, or a pair of twins"}`);
+    if (phase.objective.boss && (phase.objective.kind !== "hunt" || !stage.arena?.boss)) problems.push(`phase ${p} names boss ${phase.objective.boss} without a hunt and the arena's boss gate`);
     if (phase.objective.kind !== "hunt" && phaseMarked > 0) problems.push(`phase ${p} marks a unit but is not a hunt`);
     marked += phaseMarked;
   });

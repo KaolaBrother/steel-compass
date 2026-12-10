@@ -20,7 +20,7 @@ function derive(hull) {
   if (!d) {
     d = {
       turn: stepRotation(hull.turnRate * DEG * SIM.dt),
-      turnSlow: stepRotation(hull.turnRate * (1 + DRIVE.slowTurnBoost) * DEG * SIM.dt),
+      turnSlow: stepRotation(hull.turnRate * (1 + (hull.slowTurnBoost ?? DRIVE.slowTurnBoost)) * DEG * SIM.dt),
       turret: stepRotation(hull.turretRate * DEG * SIM.dt),
       factored: new Map(),
     };

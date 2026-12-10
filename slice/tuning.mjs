@@ -75,6 +75,17 @@ export const HULLS = Object.freeze({
     reverseShare: 0.65,
     mass: 1,
   }),
+  casemate: Object.freeze({
+    turnRate: 45,
+    slowTurnBoost: 0,
+    turretRate: 40,
+    topSpeed: 2.6,
+    accel: 8,
+    brake: 20,
+    backStepGrace: 0.45,
+    reverseShare: 0.5,
+    mass: 8,
+  }),
   medium: Object.freeze({
     turnRate: 110,
     turretRate: 120,
@@ -161,6 +172,7 @@ export const UNITS = Object.freeze({
   bulwark: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy", frontArc: 75, hull: "heavy", roles: Object.freeze(["bulwark"]) }),
   sapper: Object.freeze({ armor: "light", sp: 6, gun: "power", hull: "light", roles: Object.freeze(["sapper"]) }),
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
+  warden: Object.freeze({ armor: "fortress", sp: 160, gun: "power", frontArc: 75, hull: "casemate", roles: Object.freeze([]) }),
 });
 
 export const FIRE = Object.freeze({
@@ -508,6 +520,34 @@ export const OBJECTIVES = Object.freeze({
   strongpoint: Object.freeze({ sp: 10, armor: "heavy", hull: "heavy" }),
   hold: Object.freeze({ radius: 3, seconds: 6 }),
   gunboat: Object.freeze({ salvos: 3, armor: "structure", hull: "heavy", length: 5.2, width: 2, speed: 1.8, hold: 6, mark: 0.5, warn: 2.5, blast: 3, damage: 4 }),
+});
+
+export const DUEL = Object.freeze({
+  wait: 12,
+  incoming: 3,
+  phaseCue: 1,
+  finale: 1.5,
+  entrance: 6,
+  entranceReach: 0.5,
+});
+
+export const WARDEN = Object.freeze({
+  length: 2.8,
+  width: 2,
+  traverse: 10,
+  weak: Object.freeze({ side: 0.5, rear: 0 }),
+  grille: Object.freeze({ arc: 25, multiplier: 2 }),
+  thresholds: Object.freeze([80]),
+  phases: Object.freeze([Object.freeze(["shot"]), Object.freeze(["double", "charge"])]),
+  escorts: Object.freeze([Object.freeze([]), Object.freeze([])]),
+  range: 14,
+  sight: 24,
+  shell: Object.freeze({ damage: 4, speed: 18 }),
+  shot: Object.freeze({ aim: 1.2, shots: Object.freeze([0]), recover: 1.8 }),
+  double: Object.freeze({ aim: 1.2, shots: Object.freeze([0, 0.35]), recover: 2 }),
+  pause: Object.freeze([0.3, 1.5]),
+  track: Object.freeze({ hits: 3, stop: 4 }),
+  charge: Object.freeze({ aim: 1.4, lock: 0.5, speed: 9, length: 14, overshoot: 2, reach: 0.4, stall: 0.3, stallSteps: 3, ram: 4, stun: 3, recover: 1.2, width: 1.9 }),
 });
 
 export const DIRECTOR = Object.freeze({

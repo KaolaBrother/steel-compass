@@ -17,6 +17,7 @@ export const STAKES = Object.freeze({
     guard: 2000,
     marshal: 3000,
     crown: 5000,
+    warden: 2000,
   }),
   chainWindow: 4,
   chainMax: 5,

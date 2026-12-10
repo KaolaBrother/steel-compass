@@ -84,11 +84,13 @@ test("a tank idling in the ford drifts downstream with the current", () => {
   assert.ok(Math.abs(along / speed - speed) < 0.05, `drift ${along / speed} m in 1 s`);
 });
 
-test("the encounter is one hold phase over the bridgehead and the ford bank, its par above stage 3's", () => {
+test("the encounter holds the bridgehead and the ford bank and then duels the Warden, its par above stage 3's", () => {
   const { roster, problems } = validateStage(STAGE_04_ENCOUNTER, compiled);
   assert.deepEqual(problems, []);
   assert.ok(roster >= DIRECTOR.roster[0] && roster <= DIRECTOR.roster[1]);
-  assert.deepEqual(STAGE_04_ENCOUNTER.phases.map((p) => p.objective.kind), ["hold"]);
+  assert.deepEqual(STAGE_04_ENCOUNTER.phases.map((p) => p.objective.kind), ["hold", "hunt"]);
+  assert.equal(STAGE_04_ENCOUNTER.phases[1].objective.boss, "warden");
+  assert.deepEqual(STAGE_04_ENCOUNTER.phases[1].beats, []);
   assert.deepEqual(STAGE_04_ENCOUNTER.phases[0].objective.zones.map((z) => z.name), HOLD_ZONES.map((z) => z.name));
   assert.ok(STAGE_04_ENCOUNTER.par > STAGE_03_ENCOUNTER.par);
 });
@@ -135,8 +137,8 @@ test("a crane shot from the near bank falls inland and blocks the dock road", ()
   assert.ok(after > before + 8, `the dock road goes round the fallen crane: ${before} → ${after}`);
 });
 
-test("on a few seeds the idle bot loses and the hold bot clears", () => {
-  const seeds = [2, 3, 4];
+test("on a few seeds the idle bot loses and the hold bot clears both phases", () => {
+  const seeds = [12, 25, 27];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "hold", seed }).outcome, "level-complete", `hold seed ${seed}`);
 });
@@ -183,14 +185,14 @@ function craneBot() {
 
 test("a scripted run earns each stage-4 medal, and the same runs on other seeds do not", () => {
   assert.equal(STAGE_04_ENCOUNTER.medals.length, 3);
-  const kept = play(holdBot(), 2);
+  const kept = play(holdBot(), 25);
   assert.equal(earned(kept, "span-held"), true);
   assert.equal(earned(kept, "span-drop"), false);
   const plain = play(holdBot(), 1);
   assert.equal(earned(plain, "span-held"), false);
-  const dropped = play(craneBot(), 10);
+  const dropped = play(craneBot(), 26);
   assert.equal(earned(dropped, "span-drop"), true);
   assert.equal(earned(dropped, "span-held"), false);
-  assert.equal(earned(play(craneBot(), 12), "crane-drop"), true);
-  assert.equal(earned(play(craneBot(), 1), "crane-drop"), false);
+  assert.equal(earned(play(craneBot(), 1), "crane-drop"), true);
+  assert.equal(earned(play(craneBot(), 2), "crane-drop"), false);
 });
