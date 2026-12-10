@@ -111,9 +111,9 @@ export const STAGE_05 = arena({
 });
 
 export const STAGE_05_MEDALS = Object.freeze([
-  Object.freeze({ id: "open-sluice", name: "扳闸", check: Object.freeze({ event: Object.freeze({ type: "prop-triggered", kind: "sluice", state: "draining" }) }) }),
-  Object.freeze({ id: "refilled", name: "回水", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "drown", faction: "enemy" }) }) }),
-  Object.freeze({ id: "rear-post", name: "袭背", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "rear" }) }) }),
+  Object.freeze({ id: "open-sluice", name: "扳闸", desc: "扳动水闸放干河水", check: Object.freeze({ event: Object.freeze({ type: "prop-triggered", kind: "sluice", state: "draining" }) }) }),
+  Object.freeze({ id: "refilled", name: "回水", desc: "让回灌的河水淹毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "drown", faction: "enemy" }) }) }),
+  Object.freeze({ id: "rear-post", name: "袭背", desc: "从背后击毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "rear" }) }) }),
 ]);
 
 export const STAGE_05_ENCOUNTER = Object.freeze({

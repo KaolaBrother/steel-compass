@@ -120,9 +120,9 @@ export const STAGE_08 = arena({
 });
 
 export const STAGE_08_MEDALS = Object.freeze([
-  Object.freeze({ id: "turned-apart", name: "转盘分兵", check: Object.freeze({ event: Object.freeze({ type: "twins-split", cause: "turntable" }) }) }),
-  Object.freeze({ id: "pour-apart", name: "铁水分兵", check: Object.freeze({ event: Object.freeze({ type: "twins-split", cause: "pour" }) }) }),
-  Object.freeze({ id: "barrel-chain", name: "铁桶", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
+  Object.freeze({ id: "turned-apart", name: "转盘分兵", desc: "用转盘把双子坦克分开", check: Object.freeze({ event: Object.freeze({ type: "twins-split", cause: "turntable" }) }) }),
+  Object.freeze({ id: "pour-apart", name: "铁水分兵", desc: "用浇注的铁水把双子坦克分开", check: Object.freeze({ event: Object.freeze({ type: "twins-split", cause: "pour" }) }) }),
+  Object.freeze({ id: "barrel-chain", name: "铁桶", desc: "用铁桶连锁炸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
 ]);
 
 export const STAGE_08_ENCOUNTER = Object.freeze({

@@ -114,9 +114,9 @@ export const STAGE_03 = arena({
 });
 
 export const STAGE_03_MEDALS = Object.freeze([
-  Object.freeze({ id: "rear-door", name: "破门", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "shell", zone: "rear", bounced: true, sp: Object.freeze({ lte: 0 }) }) }) }),
-  Object.freeze({ id: "under-the-shells", name: "避炮", check: Object.freeze([Object.freeze({ state: Object.freeze({ outcome: "level-complete" }) }), Object.freeze({ absent: Object.freeze({ type: "tank-hit", target: 0, cause: "splash", source: "enemy" }) })]) }),
-  Object.freeze({ id: "fire-line", name: "火线", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "fire", faction: "enemy", sp: Object.freeze({ lte: 0 }) }) }) }),
+  Object.freeze({ id: "rear-door", name: "破门", desc: "让跳弹从背面击毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "shell", zone: "rear", bounced: true, sp: Object.freeze({ lte: 0 }) }) }) }),
+  Object.freeze({ id: "under-the-shells", name: "避炮", desc: "通关且不被敌方炮击溅射到", check: Object.freeze([Object.freeze({ state: Object.freeze({ outcome: "level-complete" }) }), Object.freeze({ absent: Object.freeze({ type: "tank-hit", target: 0, cause: "splash", source: "enemy" }) })]) }),
+  Object.freeze({ id: "fire-line", name: "火线", desc: "用弹药库的大火烧毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "fire", faction: "enemy", sp: Object.freeze({ lte: 0 }) }) }) }),
 ]);
 
 export const STAGE_03_ENCOUNTER = Object.freeze({

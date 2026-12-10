@@ -189,6 +189,21 @@ body {
   padding: var(--ui-space-4) var(--ui-space-4);
 }
 
+.arena-intro-actions {
+  display: grid;
+  gap: var(--ui-space-2);
+  width: min(100%, 620px);
+}
+
+#screens .arena-continue {
+  min-height: 48px;
+  padding: 6px 12px;
+  font-size: var(--ui-text-md);
+  line-height: 1.25;
+  white-space: normal;
+  pointer-events: auto;
+}
+
 .aload {
   box-sizing: border-box;
   display: grid;
@@ -257,6 +272,11 @@ body {
   background: rgba(255, 200, 61, 0.16);
 }
 
+.aload-choice.is-cursor {
+  outline: 1px dashed rgba(255, 200, 61, 0.8);
+  outline-offset: 1px;
+}
+
 .aload-choice[data-locked="true"] {
   opacity: 0.55;
 }
@@ -266,7 +286,20 @@ body {
 }
 
 .aload-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: var(--ui-player);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.aload-price svg {
+  display: inline-block;
+}
+
+.aload-mult {
+  color: #9fb0c2;
   font-size: var(--ui-text-xs);
   font-variant-numeric: tabular-nums;
 }

@@ -1,0 +1,751 @@
+{
+  "version": 2,
+  "kind": "campaign",
+  "screen": "play",
+  "level": 3,
+  "score": 200,
+  "lives": 3,
+  "medalEvents": [],
+  "arena": {
+    "version": 2,
+    "kind": "arena",
+    "stage": "stage-03",
+    "level": 3,
+    "mutators": [],
+    "arena": {
+      "name": "碉堡弧线 · Bunker Arc",
+      "revision": "76dbd39e98a27ab4"
+    },
+    "revision": "efb5151210b035bc",
+    "score": 200,
+    "lives": 3,
+    "seed": 103,
+    "loadout": {
+      "hull": "vanguard",
+      "gun": "cannon",
+      "support": "missiles"
+    },
+    "state": {
+      "table": [
+        {
+          "id": 0,
+          "faction": "player",
+          "hull": "vanguard",
+          "x": 2.6969843763665837,
+          "y": -12.217742957273236,
+          "tier": 0,
+          "h": 0,
+          "fx": 0.09844009882152281,
+          "fy": -0.9951429781413367,
+          "tx": 0.8872290843376183,
+          "ty": 0.4613291145217602,
+          "vx": 0.07650655228264522,
+          "vy": -0.7734140781787939,
+          "drive": 0.7771889016624791,
+          "reverseTimer": 0.06666666666666667,
+          "unit": "player",
+          "armor": "medium",
+          "gun": "cannon",
+          "sp": 5,
+          "spMax": 8,
+          "invincible": 0,
+          "invincibleSource": null,
+          "mods": {
+            "speed": 1,
+            "reverse": null,
+            "grip": false,
+            "slope": false,
+            "turret": 1,
+            "reload": 1,
+            "reloadCard": 1,
+            "burst": 1,
+            "frontShift": 0,
+            "splash": 0,
+            "he": false,
+            "bounces": 0,
+            "bounceDamage": 1,
+            "sideAsFront": false,
+            "demolition": 0
+          }
+        },
+        [
+          -6,
+          -7
+        ],
+        [
+          1.5,
+          -9
+        ],
+        [
+          7.5,
+          -7.8
+        ]
+      ],
+      "root": {
+        "rng": 2903413665,
+        "seed": 103,
+        "step": 480,
+        "time": 8,
+        "outcome": null,
+        "cause": null,
+        "score": 200,
+        "livesLost": 0,
+        "tally": {
+          "kills": {
+            "basic": 1
+          },
+          "chainBonus": 100,
+          "bestChain": 2
+        },
+        "player": {
+          "$r": 0
+        },
+        "alive": true,
+        "respawnAt": null,
+        "spawnHeading": [
+          -0.07669649888473704,
+          -0.9970544855015815
+        ],
+        "playerFc": {
+          "target": null,
+          "sx": 0,
+          "sy": 0,
+          "solved": false,
+          "exact": false,
+          "reload": 0.09999999999999981,
+          "manualX": 0.8896534691155894,
+          "manualY": 0.45663629388233795,
+          "manualAge": 0,
+          "glint": 0
+        },
+        "supportWas": false,
+        "loadout": {
+          "hull": "vanguard",
+          "gun": "cannon",
+          "support": "missiles"
+        },
+        "strike": null,
+        "air": null,
+        "lobs": [],
+        "charge": null,
+        "enemies": [
+          {
+            "id": 5,
+            "faction": "enemy",
+            "hull": "light",
+            "x": 10.439108572605559,
+            "y": -8.192100242195954,
+            "tier": 0,
+            "h": 0,
+            "fx": -0.9067002472307752,
+            "fy": -0.42177560582808854,
+            "tx": -0.8622755227145471,
+            "ty": -0.5064394563295346,
+            "vx": {
+              "$n": "-0"
+            },
+            "vy": 0,
+            "drive": 0,
+            "reverseTimer": 0,
+            "unit": "basic",
+            "armor": "light",
+            "gun": "light",
+            "sp": 4,
+            "spMax": 4,
+            "invincible": 0
+          }
+        ],
+        "brains": [
+          {
+            "id": 5,
+            "role": "hunter",
+            "rng": {
+              "$x": "random"
+            },
+            "perception": {
+              "sees": true,
+              "sightAt": 6.15,
+              "delay": 0.511713640729431,
+              "lastX": 2.695709267161873,
+              "lastY": -12.204852722636923,
+              "lastAt": 7.983333333333333,
+              "known": true
+            },
+            "navigator": {
+              "path": null,
+              "index": 0,
+              "goalX": 0,
+              "goalY": 0,
+              "plannedAt": {
+                "$n": "-Infinity"
+              },
+              "avoid": [],
+              "avoidUntil": {
+                "$n": "-Infinity"
+              },
+              "stall": {
+                "ax": 10.439108572605559,
+                "ay": -8.192100242195954,
+                "at": 7.983333333333333,
+                "level": 0,
+                "rungAt": {
+                  "$n": "-Infinity"
+                },
+                "reverseUntil": {
+                  "$n": "-Infinity"
+                },
+                "reversing": false,
+                "count": 0
+              },
+              "replans": 0,
+              "wants": false
+            },
+            "fc": {
+              "target": null,
+              "sx": -0.8622755227145471,
+              "sy": -0.5064394563295346,
+              "solved": true,
+              "exact": true,
+              "reload": 1.1833333333333362,
+              "manualX": 0,
+              "manualY": 0,
+              "manualAge": {
+                "$n": "Infinity"
+              },
+              "glint": 0
+            },
+            "order": {
+              "target": {
+                "$r": 0
+              },
+              "point": null,
+              "face": null,
+              "fire": true,
+              "ready": true
+            },
+            "special": null,
+            "shots": 1,
+            "spot": null,
+            "yieldAt": null,
+            "yieldUntil": {
+              "$n": "-Infinity"
+            },
+            "settleUntil": {
+              "$n": "-Infinity"
+            },
+            "flankAt": null,
+            "flankBan": null,
+            "flankBanUntil": {
+              "$n": "-Infinity"
+            },
+            "engaged": false,
+            "goal": null,
+            "face": [
+              -7.743399305443686,
+              -4.0127524804409695
+            ]
+          }
+        ],
+        "nextId": 6,
+        "beacon": {
+          "id": -1,
+          "faction": "player",
+          "unit": "beacon",
+          "armor": "structure",
+          "beacon": true,
+          "x": 1,
+          "y": 6,
+          "tier": 0,
+          "h": 0,
+          "fx": 1,
+          "fy": 0,
+          "tx": 1,
+          "ty": 0,
+          "vx": 0,
+          "vy": 0,
+          "sp": 12,
+          "spMax": 12,
+          "invincible": 0
+        },
+        "convoy": null,
+        "strongpoints": [
+          {
+            "id": 1,
+            "faction": "enemy",
+            "hull": "heavy",
+            "x": -6,
+            "y": -7,
+            "tier": 0,
+            "h": 0,
+            "fx": -0.14834045293024462,
+            "fy": 0.9889363528682975,
+            "tx": -0.14834045293024462,
+            "ty": 0.9889363528682975,
+            "vx": 0,
+            "vy": 0,
+            "drive": 0,
+            "reverseTimer": 0,
+            "unit": "strongpoint",
+            "armor": "heavy",
+            "gun": null,
+            "strongpoint": true,
+            "name": "西碉堡",
+            "form": null,
+            "hx": -6,
+            "hy": -7,
+            "sp": 18,
+            "spMax": 18
+          },
+          {
+            "id": 2,
+            "faction": "enemy",
+            "hull": "heavy",
+            "x": 1.5,
+            "y": -9,
+            "tier": 0,
+            "h": 0,
+            "fx": 0,
+            "fy": 1,
+            "tx": 0,
+            "ty": 1,
+            "vx": 0,
+            "vy": 0,
+            "drive": 0,
+            "reverseTimer": 0,
+            "unit": "strongpoint",
+            "armor": "heavy",
+            "gun": null,
+            "strongpoint": true,
+            "name": "中碉堡",
+            "form": null,
+            "hx": 1.5,
+            "hy": -9,
+            "sp": 12,
+            "spMax": 18
+          },
+          {
+            "id": 3,
+            "faction": "enemy",
+            "hull": "heavy",
+            "x": 7.5,
+            "y": -7.8,
+            "tier": 0,
+            "h": 0,
+            "fx": -0.09950371902099893,
+            "fy": 0.9950371902099893,
+            "tx": -0.09950371902099893,
+            "ty": 0.9950371902099893,
+            "vx": 0,
+            "vy": 0,
+            "drive": 0,
+            "reverseTimer": 0,
+            "unit": "strongpoint",
+            "armor": "heavy",
+            "gun": null,
+            "strongpoint": true,
+            "name": "东碉堡",
+            "form": null,
+            "hx": 7.5,
+            "hy": -7.8,
+            "sp": 18,
+            "spMax": 18
+          }
+        ],
+        "gunboat": null,
+        "duel": null,
+        "twins": null,
+        "squad": {
+          "target": null,
+          "arena": {
+            "$x": "arena"
+          },
+          "planner": {
+            "$x": "planner"
+          },
+          "world": {
+            "$x": "world"
+          },
+          "level": 3,
+          "cap": 2,
+          "tokens": {
+            "$m": [
+              [
+                5,
+                10.866666666666667
+              ]
+            ]
+          },
+          "cooldown": {
+            "$m": [
+              [
+                5,
+                6.866666666666666
+              ],
+              [
+                4,
+                7.2
+              ]
+            ]
+          },
+          "special": null,
+          "flankers": {
+            "$s": []
+          },
+          "objective": [
+            -6,
+            -7
+          ],
+          "known": {
+            "x": 2.695709267161873,
+            "y": -12.204852722636923,
+            "fx": 0.09844009882152281,
+            "fy": -0.9951429781413367,
+            "at": 7.983333333333333
+          }
+        },
+        "shells": {
+          "shells": [],
+          "nextShellId": 13
+        },
+        "world": {
+          "step": 480,
+          "worldRevision": 0,
+          "sightRevision": 0,
+          "rng": 3704507820,
+          "nextFire": 1,
+          "chunks": [
+            {
+              "id": 0,
+              "state": "whole",
+              "hits": 0
+            },
+            {
+              "id": 1,
+              "state": "whole",
+              "hits": 0
+            },
+            {
+              "id": 2,
+              "state": "whole",
+              "hits": 0
+            },
+            {
+              "id": 3,
+              "state": "whole",
+              "hits": 0
+            },
+            {
+              "id": 4,
+              "state": "whole",
+              "hits": 0
+            },
+            {
+              "id": 5,
+              "state": "whole",
+              "hits": 0
+            },
+            {
+              "id": 6,
+              "state": "whole",
+              "hits": 0
+            }
+          ],
+          "props": [
+            {
+              "id": 0,
+              "kind": "pipeline",
+              "t": 7.999999999999977,
+              "state": "intact",
+              "tick": null,
+              "sections": [
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                }
+              ]
+            },
+            {
+              "id": 1,
+              "kind": "barrel",
+              "t": 7.999999999999977,
+              "state": "idle",
+              "fuse": null
+            },
+            {
+              "id": 2,
+              "kind": "barrel",
+              "t": 7.999999999999977,
+              "state": "idle",
+              "fuse": null
+            },
+            {
+              "id": 3,
+              "kind": "barrel",
+              "t": 7.999999999999977,
+              "state": "idle",
+              "fuse": null
+            }
+          ],
+          "cover": [],
+          "fires": [],
+          "storm": {
+            "front": 0,
+            "s": -16.56066400588771,
+            "lo": -23.56066400588771,
+            "hi": -9.560664005887709,
+            "ux": 0.9438583563660174,
+            "uy": 0.33035042472810605
+          }
+        },
+        "missiles": {
+          "missiles": [],
+          "effects": [],
+          "outcome": null,
+          "counters": {
+            "missilesLaunched": 0,
+            "missileHits": 0,
+            "missilesCleaned": 0
+          }
+        },
+        "pickups": {
+          "pickups": [],
+          "activeBonuses": [],
+          "heavyShell": 0,
+          "supportCharges": 0,
+          "beaconWard": false,
+          "lives": 3,
+          "nextPickupId": 1,
+          "counters": {
+            "bonusesSpawned": 0,
+            "bonusesCollected": 0,
+            "bonusesExpired": 0
+          }
+        },
+        "upgrades": {
+          "step": 480,
+          "rng": 557415025,
+          "deck": [
+            1,
+            10,
+            11,
+            3,
+            4,
+            9,
+            0,
+            8,
+            7,
+            6,
+            2,
+            5
+          ],
+          "dropsLeft": 1,
+          "nextDrop": 1,
+          "nextMine": 1,
+          "drop": null,
+          "picked": [],
+          "mines": [],
+          "mineCharges": 0,
+          "drone": {
+            "on": false,
+            "lastHit": 5.483333333333333,
+            "next": 15.483333333333334
+          },
+          "plate": {
+            "on": false,
+            "lastHit": 5.483333333333333
+          },
+          "burstLeft": 0,
+          "burstPending": 0,
+          "burstNext": 0,
+          "abilityWas": false,
+          "momentum": {
+            "chain": {
+              "multiplier": 2,
+              "lastKillAt": 5.7
+            },
+            "overdrive": {
+              "active": false,
+              "until": 0
+            },
+            "support": 2
+          }
+        },
+        "phase": 0,
+        "objective": {
+          "kind": "breach",
+          "status": "active",
+          "progress": 0,
+          "markers": [
+            {
+              "$r": 1
+            },
+            {
+              "$r": 2
+            },
+            {
+              "$r": 3
+            }
+          ],
+          "cause": null,
+          "points": [
+            {
+              "name": "西碉堡",
+              "at": {
+                "$r": 1
+              },
+              "facing": [
+                -0.14834045293024462,
+                0.9889363528682975
+              ],
+              "armor": "heavy",
+              "sp": 18,
+              "form": null
+            },
+            {
+              "name": "中碉堡",
+              "at": {
+                "$r": 2
+              },
+              "facing": [
+                0,
+                1
+              ],
+              "armor": "heavy",
+              "sp": 18,
+              "form": null
+            },
+            {
+              "name": "东碉堡",
+              "at": {
+                "$r": 3
+              },
+              "facing": [
+                -0.09950371902099893,
+                0.9950371902099893
+              ],
+              "armor": "heavy",
+              "sp": 18,
+              "form": null
+            }
+          ],
+          "total": 3,
+          "destroyed": 0,
+          "sp": 48,
+          "spMax": 54
+        },
+        "intermission": null,
+        "director": {
+          "phase": 0,
+          "phaseAt": 0,
+          "cap": 3,
+          "fired": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "queue": [],
+          "timer": -1.9833333333333256,
+          "spawned": 2,
+          "blocked": 0,
+          "emptySince": null
+        },
+        "result": null,
+        "mutators": null,
+        "rain": null
+      }
+    },
+    "nav": {
+      "revision": 0,
+      "lastBuild": 407,
+      "builds": 24,
+      "fields": [
+        {
+          "key": "objective",
+          "revision": 0,
+          "goal": 819,
+          "at": [
+            -6,
+            -7
+          ],
+          "radius": 3,
+          "breach": true,
+          "step": 0
+        },
+        {
+          "key": "player",
+          "revision": 0,
+          "goal": 622,
+          "at": [
+            -2.9286337676108865,
+            -10.3780872344652
+          ],
+          "radius": 7,
+          "breach": false,
+          "step": 407
+        }
+      ]
+    }
+  }
+}

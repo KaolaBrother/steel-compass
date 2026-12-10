@@ -1,4 +1,4 @@
-import { arenaMarkers, arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
+import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/arena-slice.mjs";
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
@@ -75,13 +75,20 @@ export function capturePoses(sim) {
   return out;
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0 } = {}) {
-  const sim = createArenaSlice(stage, { seed, loadout, phase });
+function sameSessionStage(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.id !== b.id) return false;
+  const am = a.mutators?.ids ?? [];
+  const bm = b.mutators?.ids ?? [];
+  return am.length === bm.length && am.every((id) => bm.includes(id)) && stageRevision(a) === stageRevision(b);
+}
+
+export function sessionFromSim(sim) {
   const opening = sim.events.splice(0, sim.events.length);
   return {
-    stage,
+    stage: sim.stage,
     sim,
-    seed,
+    seed: sim.state.seed,
     opening,
     step(action) {
       return stepArenaSlice(sim, action);
@@ -90,6 +97,11 @@ export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0 
     markers: () => arenaMarkers(sim),
     poses: () => capturePoses(sim),
   };
+}
+
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, sim: restored = null } = {}) {
+  if (restored !== null && !sameSessionStage(restored.stage, stage)) throw new Error("restored arena session belongs to another stage");
+  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase }));
 }
 
 const hit = { s: 0, nx: 0, ny: 0 };
@@ -161,6 +173,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     markers.push({ x: boat.x, y: boat.y, kind: "objective", label: ARENA_SESSION.gunboatLabel });
     if (boat.mark) markers.push({ x: boat.mark.x, y: boat.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   }
+  if (state.rain?.mark) markers.push({ x: state.rain.mark.x, y: state.rain.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   for (const s of state.strongpoints) {
     if (!(s.sp > 0)) continue;
     entities.push({ x: s.x, y: s.y, kind: "objective" });

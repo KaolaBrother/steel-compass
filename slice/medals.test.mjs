@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
 import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
 import { createStageBot } from "./sim-harness.mjs";
-import { evaluateCheck, evaluateMedals, matchEvent } from "./medals.mjs";
+import { evaluateCheck, evaluateMedals, matchEvent, medalEventMatches } from "./medals.mjs";
 import { SIM } from "./tuning.mjs";
 
 test("matchEvent compares fields and the comparator object", () => {
@@ -27,6 +27,19 @@ test("evaluateCheck honours event, absent and state clauses", () => {
   assert.equal(evaluateCheck({ state: { "beacon.sp": { lt: 3 } } }, events, state), false);
   assert.equal(evaluateCheck([{ event: { type: "prop-triggered" } }, { state: { "player.x": 1 } }], events, state), true);
   assert.throws(() => evaluateCheck({ bogus: {} }, events, state), TypeError);
+});
+
+
+test("medalEventMatches keeps only events a medal clause can use", () => {
+  const medals = [
+    { id: "positive", check: { event: { type: "style-kill", kind: "crush" } } },
+    { id: "negative", check: [{ event: { type: "objective-progress", status: "won" } }, { absent: { type: "player-destroyed", phase: 0 } }] },
+  ];
+  assert.equal(medalEventMatches({ type: "style-kill", kind: "crush" }, medals), true);
+  assert.equal(medalEventMatches({ type: "player-destroyed", phase: 0 }, medals), true);
+  assert.equal(medalEventMatches({ type: "objective-progress", status: "won" }, medals), true);
+  assert.equal(medalEventMatches({ type: "style-kill", kind: "chain" }, medals), false);
+  assert.equal(medalEventMatches({ type: "shot-fired" }, medals), false);
 });
 
 const STAGE = STAGE_01_ENCOUNTER;

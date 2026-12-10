@@ -180,6 +180,21 @@ export const UNLOCKS = Object.freeze({
     fortify: Object.freeze({ stars: 0 }),
     smoke: Object.freeze({ stars: 0 }),
   }),
+  mutator: Object.freeze({
+    mirror: Object.freeze({ medals: 2 }),
+    elite: Object.freeze({ medals: 14 }),
+    ironRain: Object.freeze({ medals: 9 }),
+    blackout: Object.freeze({ medals: 18 }),
+    rush: Object.freeze({ medals: 5 }),
+  }),
+});
+
+export const MUTATORS = Object.freeze({
+  mirror: Object.freeze({ multiplier: 1.1 }),
+  elite: Object.freeze({ multiplier: 1.3 }),
+  ironRain: Object.freeze({ multiplier: 1.25, first: 22, interval: 15, warn: 2.6, reach: 12, blast: 2.6, damage: 3 }),
+  blackout: Object.freeze({ multiplier: 1.15 }),
+  rush: Object.freeze({ multiplier: 1.15, pace: 0.7 }),
 });
 
 export const UNITS = Object.freeze({

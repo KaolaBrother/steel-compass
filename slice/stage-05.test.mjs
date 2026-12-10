@@ -9,7 +9,7 @@ import { evaluateMedals } from "./medals.mjs";
 import { STAGE_05, STAGE_05_ENCOUNTER, STAGE_05_MEDALS } from "./arenas/stage-05.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
 import { staticPenetration } from "./kinematics.mjs";
-import { ARENA_BUDGET, COLLISION, DIRECTOR, PROPS } from "./tuning.mjs";
+import { ARENA_BUDGET, COLLISION, DIRECTOR, PROPS, SIM } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_05);
 
@@ -175,4 +175,14 @@ test("a tree that falls into a wall on a tank it cannot crush sets the tank besi
     const moved = Math.hypot(p.x - start[0], p.y - start[1]);
     assert.ok(moved > 0 && moved <= COLLISION.clearReach, `moved ${moved}`);
   }
+});
+
+test("an idle run earns no stage-5 medal", () => {
+  const sim = createArenaSlice(STAGE_05_ENCOUNTER, { seed: 3 });
+  const idle = createStageBot("idle");
+  const log = [...sim.events];
+  for (let k = 0; k < Math.round(60 / SIM.dt) && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, idle(sim)));
+  assert.equal(sim.state.outcome, "game-over");
+  assert.equal(log.some((e) => e.type === "prop-triggered" && e.kind === "sluice"), false);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_05_MEDALS).map((m) => m.earned), [false, false, false]);
 });

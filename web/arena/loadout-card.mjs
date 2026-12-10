@@ -1,40 +1,64 @@
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, loadoutUnlocks } from "../../slice/loadout.mjs";
+import { MUTATOR_CHOICES, mutatorUnlocks, normalizeMutators } from "../../slice/mutators.mjs";
 import { UNLOCKS } from "../../slice/tuning.mjs";
 import { iconSvg } from "../icons.mjs";
 
 export const LOADOUT_LABELS = Object.freeze({
   title: "出战配置",
-  slots: Object.freeze({ hull: "车体", gun: "火炮", support: "支援" }),
+  slots: Object.freeze({ hull: "车体", gun: "火炮", support: "支援", mutators: "变异" }),
   start: "出击",
   stars: (n) => `★ ${n}`,
   price: (n) => `★${n}`,
+  multiplier: (m) => `得分 ×${m}`,
   locked: (name, n) => `${name}（需要 ${n} 颗星）`,
+  lockedMedal: (name, n) => `${name}（需要 ${n} 枚勋章）`,
   hintKeys: "←→ 换装 · ↑↓ 换栏 · 回车出击",
   hintTouch: "点选配置，再点「出击」",
 });
 
 const PAD_DEADZONE = 0.5;
-const PAD_START = Object.freeze([0, 9]);
 const PAD_BUTTONS = Object.freeze({ 12: "up", 13: "down", 14: "left", 15: "right" });
 
-export function loadoutCardModel({ loadout, stars, table = UNLOCKS }) {
+export function loadoutCardModel({ loadout, stars, medals = null, mutators = [], table = UNLOCKS }) {
   const unlocks = loadoutUnlocks(stars, table);
-  return {
-    stars: Number.isFinite(stars) ? stars : null,
-    rows: LOADOUT_SLOTS.map((slot) => ({
-      slot,
-      label: LOADOUT_LABELS.slots[slot],
-      choices: LOADOUT_CHOICES[slot].map((choice) => ({
+  const rows = LOADOUT_SLOTS.map((slot) => ({
+    slot,
+    label: LOADOUT_LABELS.slots[slot],
+    choices: LOADOUT_CHOICES[slot].map((choice) => ({
+      id: choice.id,
+      icon: choice.icon,
+      name: choice.name,
+      en: choice.en,
+      desc: choice.desc,
+      price: unlocks[slot][choice.id].price,
+      locked: !unlocks[slot][choice.id].unlocked,
+      selected: loadout[slot] === choice.id,
+    })),
+  }));
+  if (medals !== null && medals !== undefined) {
+    const unlocksMut = mutatorUnlocks(medals, table);
+    const picked = normalizeMutators(mutators, { medals, table });
+    rows.push({
+      slot: "mutators",
+      label: LOADOUT_LABELS.slots.mutators,
+      multiple: true,
+      choices: MUTATOR_CHOICES.map((choice) => ({
         id: choice.id,
         icon: choice.icon,
         name: choice.name,
         en: choice.en,
         desc: choice.desc,
-        price: unlocks[slot][choice.id].price,
-        locked: !unlocks[slot][choice.id].unlocked,
-        selected: loadout[slot] === choice.id,
+        multiplier: choice.multiplier,
+        price: unlocksMut[choice.id].price,
+        locked: !unlocksMut[choice.id].unlocked,
+        selected: picked.includes(choice.id),
       })),
-    })),
+    });
+  }
+  return {
+    stars: Number.isFinite(stars) ? stars : null,
+    medals: Number.isFinite(medals) ? medals : null,
+    rows,
   };
 }
 
@@ -90,11 +114,13 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
   let rows = [];
   let focus = 0;
   let open = false;
-  const held = { up: false, down: false, left: false, right: false, start: false };
+  const held = { up: false, down: false, left: false, right: false, start: false, a: false };
 
   function loadout() {
     const out = {};
-    for (const row of model?.rows ?? []) out[row.slot] = row.choices.find((c) => c.selected)?.id ?? null;
+    for (const row of model?.rows ?? []) {
+      out[row.slot] = row.multiple === true ? row.choices.filter((c) => c.selected).map((c) => c.id) : row.choices.find((c) => c.selected)?.id ?? null;
+    }
     return out;
   }
 
@@ -105,9 +131,11 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
       data.choices.forEach((choice, j) => {
         const button = row.buttons[j];
         button.classList.toggle("is-selected", choice.selected);
+        button.classList.toggle("is-cursor", k === focus && data.multiple === true && j === (data.cursor ?? 0));
         button.setAttribute("aria-pressed", choice.selected ? "true" : "false");
       });
-      row.desc.textContent = data.choices.find((c) => c.selected)?.desc ?? "";
+      const shown = data.multiple === true ? data.choices[data.cursor ?? 0] : data.choices.find((c) => c.selected);
+      row.desc.textContent = shown ? (shown.multiplier !== undefined ? `${shown.desc} · ${LOADOUT_LABELS.multiplier(shown.multiplier)}` : shown.desc) : "";
     });
     startButton.classList.toggle("is-focus", focus === rows.length);
   }
@@ -131,10 +159,19 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
         glyph.innerHTML = iconSvg(choice.icon, 22);
         button.append(glyph);
         button.append(el("span", "aload-choice-name", choice.name));
+        if (choice.multiplier !== undefined) button.append(el("span", "aload-mult", `×${choice.multiplier}`));
         if (choice.locked) {
-          button.append(el("span", "aload-price", LOADOUT_LABELS.price(choice.price)));
+          const priceEl = el("span", "aload-price");
+          if (data.multiple === true) {
+            const coin = el("span", "aload-price-icon");
+            coin.setAttribute("aria-hidden", "true");
+            coin.innerHTML = iconSvg("medal", 14);
+            priceEl.append(coin);
+            priceEl.append(el("span", "aload-price-num", String(choice.price)));
+          } else priceEl.textContent = LOADOUT_LABELS.price(choice.price);
+          button.append(priceEl);
           button.setAttribute("aria-disabled", "true");
-          button.setAttribute("aria-label", LOADOUT_LABELS.locked(choice.name, choice.price));
+          button.setAttribute("aria-label", data.multiple === true ? LOADOUT_LABELS.lockedMedal(choice.name, choice.price) : LOADOUT_LABELS.locked(choice.name, choice.price));
         }
         button.addEventListener("click", (event) => {
           event?.stopPropagation?.();
@@ -160,6 +197,12 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
     const choice = row?.choices.find((c) => c.id === id);
     if (!choice || choice.locked) return false;
     focus = model.rows.indexOf(row);
+    if (row.multiple === true) {
+      choice.selected = !choice.selected;
+      paint();
+      onChange(loadout());
+      return true;
+    }
     if (choice.selected) {
       paint();
       return true;
@@ -173,6 +216,13 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
   function cycle(step) {
     if (!model || focus >= rows.length) return false;
     const row = model.rows[focus];
+    if (row.multiple === true) {
+      const count = row.choices.length;
+      if (count === 0) return false;
+      row.cursor = ((row.cursor ?? 0) + step + count) % count;
+      paint();
+      return true;
+    }
     const free = row.choices.filter((c) => !c.locked);
     if (free.length < 2) return false;
     const at = free.findIndex((c) => c.selected);
@@ -211,7 +261,11 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
       navigate(direction);
       return true;
     }
-    if (name === "Enter" || name === " " || code === "Enter" || code === "Space" || code === "NumpadEnter") return start();
+    if (name === "Enter" || name === " " || code === "Enter" || code === "Space" || code === "NumpadEnter") {
+      const row = model?.rows?.[focus];
+      if (row?.multiple === true && row.choices.length > 0) return select(row.slot, row.choices[row.cursor ?? 0].id);
+      return start();
+    }
     return false;
   }
 
@@ -225,7 +279,14 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
       if (directions[direction] && !held[direction]) navigate(direction);
       held[direction] = directions[direction];
     }
-    const startHeld = PAD_START.some((i) => pad?.buttons?.[i]?.pressed === true);
+    const row = model?.rows?.[focus];
+    const aHeld = pad?.buttons?.[0]?.pressed === true;
+    if (aHeld && !held.a) {
+      if (row?.multiple === true && row.choices.length > 0) select(row.slot, row.choices[row.cursor ?? 0].id);
+      else start();
+    }
+    held.a = aHeld;
+    const startHeld = pad?.buttons?.[9]?.pressed === true;
     if (startHeld && !held.start) start();
     held.start = startHeld;
   }

@@ -1,9 +1,11 @@
 import { normalizeLoadout } from "../../slice/loadout.mjs";
+import { parseGauntlet, serializeGauntlet } from "../../slice/gauntlet.mjs";
 import { LOADOUT } from "../../slice/tuning.mjs";
 
 export const ARENA_RECORDS = Object.freeze({
   key: "3dbattlecity:records:v2",
   v1Key: "3dbattlecity:records:v1",
+  runKey: "3dbattlecity:gauntlet:run",
   version: 2,
   stages: 10,
 });
@@ -11,6 +13,14 @@ export const ARENA_RECORDS = Object.freeze({
 function defaultStorage() {
   try {
     return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function defaultSession() {
+  try {
+    return globalThis.sessionStorage ?? null;
   } catch {
     return null;
   }
@@ -34,6 +44,32 @@ function emptyRecords() {
 
 function stageEntry(stars, bestScore = null, bestTime = null, medals = []) {
   return { stars, bestScore, bestTime, medals };
+}
+
+function gauntletEntry({ day, cleared, score, time, mutators }) {
+  return { day, cleared, score, time, mutators: [...mutators] };
+}
+
+function isGauntletRun(value) {
+  return (
+    isPlainObject(value) &&
+    typeof value.day === "string" &&
+    value.day.length > 0 &&
+    value.day.length <= 24 &&
+    Number.isInteger(value.cleared) &&
+    value.cleared >= 0 &&
+    value.cleared <= ARENA_RECORDS.stages &&
+    isAmount(value.score) &&
+    isAmount(value.time) &&
+    Array.isArray(value.mutators) &&
+    value.mutators.every((id) => typeof id === "string" && id.length <= 32)
+  );
+}
+
+function betterGauntlet(next, previous) {
+  if (next.cleared !== previous.cleared) return next.cleared > previous.cleared;
+  if (next.score !== previous.score) return next.score > previous.score;
+  return next.time < previous.time;
 }
 
 export function seedFromV1(raw) {
@@ -81,7 +117,7 @@ export function parseArenaRecords(raw) {
     stages,
     seen,
     loadout: normalizeLoadout(value.loadout),
-    gauntlet: isPlainObject(value.gauntlet) ? value.gauntlet : null,
+    gauntlet: isGauntletRun(value.gauntlet) ? gauntletEntry(value.gauntlet) : null,
     seeded: value.seeded === "v1" ? "v1" : null,
   };
 }
@@ -90,7 +126,13 @@ export function starTotal(stages) {
   return Object.values(stages).reduce((sum, entry) => sum + entry.stars, 0);
 }
 
-export function createArenaRecords({ storage = defaultStorage(), search = "" } = {}) {
+export function medalTotal(stages) {
+  const ids = new Set();
+  for (const entry of Object.values(stages)) for (const id of entry.medals ?? []) ids.add(id);
+  return ids.size;
+}
+
+export function createArenaRecords({ storage = defaultStorage(), session = defaultSession(), search = "" } = {}) {
   const unlockAll = new URLSearchParams(search).get("unlock") === "all";
 
   function read(key) {
@@ -120,6 +162,10 @@ export function createArenaRecords({ storage = defaultStorage(), search = "" } =
     return unlockAll ? Infinity : starTotal(data.stages);
   }
 
+  function medals() {
+    return unlockAll ? Infinity : medalTotal(data.stages);
+  }
+
   function loadout() {
     return normalizeLoadout(data.loadout, { stars: stars() });
   }
@@ -136,30 +182,97 @@ export function createArenaRecords({ storage = defaultStorage(), search = "" } =
     return entry ? { ...entry, medals: [...entry.medals] } : null;
   }
 
-  function recordClear(level, { stars: earned, score, time }) {
+  function seen(id) {
+    return typeof id === "string" && data.seen[id] === true;
+  }
+
+  function markSeen(id) {
+    if (typeof id !== "string" || id.length === 0 || id.length > 64) return false;
+    if (data.seen[id] === true) return false;
+    data.seen[id] = true;
+    write();
+    return true;
+  }
+
+  function recordClear(level, { stars: earned, score, time, medals: earnedMedals = [] }) {
     if (!isStage(level) || ![1, 2, 3].includes(earned)) return null;
     const previous = data.stages[level] ?? null;
     const best = {
       newBestScore: previous !== null && previous.bestScore !== null && score > previous.bestScore,
       newBestTime: previous !== null && previous.bestTime !== null && time < previous.bestTime,
     };
+    const merged = [...(previous?.medals ?? [])];
+    for (const id of earnedMedals) {
+      if (typeof id === "string" && id.length > 0 && id.length <= 64 && !merged.includes(id)) merged.push(id);
+    }
     data.stages[level] = stageEntry(
       Math.max(earned, previous?.stars ?? 0),
       Math.max(score, previous?.bestScore ?? 0),
       Math.min(time, previous?.bestTime ?? time),
-      previous?.medals ?? [],
+      merged,
     );
     data.unlockedThrough = Math.max(data.unlockedThrough, Math.min(ARENA_RECORDS.stages, level + 1));
     write();
     return best;
   }
 
+  function gauntlet() {
+    return { unlocked: unlockAll || (data.stages[ARENA_RECORDS.stages]?.stars ?? 0) > 0, best: data.gauntlet ? { ...data.gauntlet, mutators: [...data.gauntlet.mutators] } : null };
+  }
+
+  function recordGauntlet(run) {
+    if (!isGauntletRun(run)) return null;
+    const previous = data.gauntlet;
+    if (previous !== null && !betterGauntlet(run, previous)) return { newBest: false };
+    data.gauntlet = gauntletEntry(run);
+    write();
+    return { newBest: true };
+  }
+
+  function loadRun() {
+    let parsed = null;
+    try {
+      const raw = session?.getItem(ARENA_RECORDS.runKey) ?? null;
+      parsed = raw === null ? null : parseGauntlet(JSON.parse(raw));
+    } catch {
+      parsed = null;
+    }
+    return parsed !== null && parsed.outcome === null ? parsed : null;
+  }
+
+  function saveRun(run) {
+    try {
+      if (!session) return false;
+      session.setItem(ARENA_RECORDS.runKey, JSON.stringify(serializeGauntlet(run)));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function clearRun() {
+    try {
+      session?.removeItem(ARENA_RECORDS.runKey);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   return {
     stars,
+    medals,
     loadout,
     setLoadout,
     stage,
+    seen,
+    markSeen,
     recordClear,
+    gauntlet,
+    recordGauntlet,
+    loadRun,
+    saveRun,
+    clearRun,
     get unlockedThrough() {
       return unlockAll ? ARENA_RECORDS.stages : data.unlockedThrough;
     },
@@ -170,6 +283,7 @@ export function createArenaRecords({ storage = defaultStorage(), search = "" } =
       stars: starTotal(data.stages),
       loadout: { ...data.loadout },
       stages: Object.fromEntries(Object.keys(data.stages).map((level) => [level, stage(level)])),
+      gauntlet: data.gauntlet ? { ...data.gauntlet, mutators: [...data.gauntlet.mutators] } : null,
     }),
   };
 }

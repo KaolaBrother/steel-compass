@@ -7,6 +7,8 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   runScore: "总分",
   newBest: "新纪录",
   stars: "星级",
+  medals: "勋章",
+  mutatorActive: "生效中",
   newType: "新",
   complete: "关卡完成！",
   over: "游戏结束",
@@ -16,11 +18,15 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   retry: "重试本关",
   replay: "重玩",
   next: "下一关",
+  map: "地图",
   lastStage: "已通过最后一关",
+  gauntlet: "远征",
+  gauntletDone: "远征完成",
   unknownStage: "找不到这一关",
   unknownStageMessage: (asked) => `没有「${asked}」这一关。`,
   pickStage: "可以进入的关卡：",
   pause: "暂停",
+  continueHint: "按 C 继续存档",
   time: "用时",
   skip: "点击或按任意键开始",
   causes: Object.freeze({
@@ -40,7 +46,7 @@ export const OBJECTIVE_FACES = Object.freeze({
 
 const FALLBACK_LOOK = Object.freeze({ name: "敌军", icon: "tank", does: "shell" });
 
-export function arenaIntroModel(stage, { title, hour = "sunrise" }) {
+export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [] }) {
   const counts = new Map();
   for (const phase of stage.phases) {
     for (const beat of phase.beats) {
@@ -50,6 +56,7 @@ export function arenaIntroModel(stage, { title, hour = "sunrise" }) {
   return {
     title,
     hour,
+    mutators,
     roster: [...counts].map(([kind, count]) => {
       const look = ENEMY_LOOKS[kind] ?? FALLBACK_LOOK;
       return { kind, count, name: look.name, icon: look.icon };
@@ -58,15 +65,19 @@ export function arenaIntroModel(stage, { title, hour = "sunrise" }) {
   };
 }
 
-export function arenaResultsModel(state, { newBestScore = false, newBestTime = false } = {}) {
+export function arenaResultsModel(state, { medals = [], mutators = [], newBestScore = false, newBestTime = false, stageScore = null } = {}) {
   const result = state.result;
-  return resultsModel({
-    stats: { bonuses: result.bonuses, stageScore: state.score, stars: result.stars, timeSeconds: result.timeSeconds },
-    tally: state.tally,
-    score: state.score,
-    newBestScore,
-    newBestTime,
-  });
+  return {
+    ...resultsModel({
+      stats: { bonuses: result.bonuses, stageScore: stageScore ?? state.score, stars: result.stars, timeSeconds: result.timeSeconds },
+      tally: state.tally,
+      score: state.score,
+      newBestScore,
+      newBestTime,
+    }),
+    medals,
+    mutators,
+  };
 }
 
 function node(parent, className, tag = "div", text) {
@@ -119,7 +130,7 @@ export function showStageRefusal(root, model) {
   return panel;
 }
 
-export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {} }) {
+export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {}, onMap = () => {} }) {
   const L = ARENA_SCREEN_LABELS;
   root.classList.add("screens");
 
@@ -144,6 +155,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   node(pauseCard, "modal-title", "h2", L.paused);
   button(pauseCard, L.resume, "button-primary", onResume);
   button(pauseCard, L.restart, "", onRestart);
+  button(pauseCard, L.map, "", onMap);
 
   const over = node(root, "panel panel-game-over arena-over", "section");
   over.hidden = true;
@@ -152,6 +164,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   const overCause = node(overCard, "modal-message arena-cause", "p");
   const overScore = node(overCard, "modal-message arena-over-score", "p");
   button(overCard, L.retry, "button-primary", onRestart);
+  button(overCard, L.map, "", onMap);
 
   const complete = node(root, "panel panel-level-complete arena-complete", "section");
   complete.hidden = true;
@@ -160,12 +173,15 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   const tallyHost = node(card, "arena-tally");
   const tallyView = createTallyView(tallyHost, { labels: L });
   const timeRow = node(card, "tally-time", "p");
+  const medalHost = node(card, "arena-medals");
+  const mutatorHost = node(card, "arena-mutators");
   const lastLine = node(card, "modal-message arena-last", "p", L.lastStage);
   lastLine.hidden = true;
   const actions = node(card, "complete-actions");
   const nextButton = button(actions, L.next, "button-primary", onNext);
   nextButton.hidden = true;
   const replayButton = button(actions, L.replay, "button-primary", onRestart);
+  button(actions, L.map, "", onMap);
 
   let tally = null;
 
@@ -188,18 +204,48 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
       icon(row, goal.icon, 28);
       node(row, "intro-goal-text", "span", goal.text);
     }
+    if (model.mutators?.length > 0) {
+      const fixed = node(band, "arena-mutators intro-mutators");
+      for (const mutator of model.mutators) {
+        const badge = node(fixed, "arena-mutator", "span");
+        icon(badge, mutator.icon ?? "warning", 16, "stage-icon arena-mutator-icon");
+        node(badge, "arena-mutator-name", "span", `${mutator.name} ×${mutator.multiplier}`);
+      }
+    }
     if (card) band.append(card);
     node(band, "arena-skip", "p", hint);
     intro.hidden = false;
   }
 
-  function showResults(model, { next = null, last = false } = {}) {
+  function showResults(model, { next = null, last = false, lastText = null } = {}) {
     nextButton.hidden = next === null;
     replayButton.classList.toggle("button-primary", next === null);
+    lastLine.textContent = lastText ?? L.lastStage;
     lastLine.hidden = !last;
     tally = { model, elapsed: 0 };
     tallyView.show(model);
     timeRow.textContent = `${L.time} ${model.time}`;
+    medalHost.textContent = "";
+    medalHost.hidden = model.medals.length === 0;
+    if (model.medals.length > 0) {
+      const list = node(medalHost, "arena-medal-list", "ul");
+      list.setAttribute("aria-label", L.medals);
+      for (const medal of model.medals) {
+        const row = node(list, "arena-medal", "li");
+        row.dataset.earned = String(medal.earned === true);
+        icon(row, medal.earned === true ? "medal" : "medal-empty", 26, "stage-icon arena-medal-icon");
+        const text = node(row, "arena-medal-text");
+        node(text, "arena-medal-name", "span", medal.name);
+        node(text, "arena-medal-desc", "span", medal.desc ?? "");
+      }
+    }
+    mutatorHost.textContent = "";
+    mutatorHost.hidden = model.mutators.length === 0;
+    for (const mutator of model.mutators) {
+      const badge = node(mutatorHost, "arena-mutator", "span");
+      icon(badge, mutator.icon ?? "warning", 16, "stage-icon arena-mutator-icon");
+      node(badge, "arena-mutator-name", "span", `${mutator.name} ×${mutator.multiplier}`);
+    }
     tallyView.paint(tallyFrame(model, 0));
     complete.hidden = false;
   }

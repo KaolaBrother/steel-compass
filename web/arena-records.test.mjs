@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ARENA_RECORDS, createArenaRecords, parseArenaRecords } from "./arena/records.mjs";
+import { createGauntlet, gauntletDay } from "../slice/gauntlet.mjs";
+import { STAKES } from "../slice/stakes.mjs";
 import { LOADOUT, UNLOCKS } from "../slice/tuning.mjs";
 
 function memoryStorage(initial = {}) {
@@ -14,6 +16,9 @@ function memoryStorage(initial = {}) {
     setItem: (key, value) => {
       writes.push(key);
       map.set(key, String(value));
+    },
+    removeItem: (key) => {
+      map.delete(key);
     },
   };
 }
@@ -105,4 +110,58 @@ test("records survive a storage that throws", () => {
   assert.deepEqual(records.recordClear(1, { stars: 2, score: 10, time: 30 }), { newBestScore: false, newBestTime: false });
   assert.equal(records.stars(), 2);
   assert.deepEqual(createArenaRecords({ storage: null }).loadout(), LOADOUT.start);
+});
+
+test("the gauntlet entry unlocks once stage ten is cleared and the best run is kept", () => {
+  const storage = memoryStorage();
+  const records = createArenaRecords({ storage });
+  assert.deepEqual(records.gauntlet(), { unlocked: false, best: null });
+  records.recordClear(10, { stars: 1, score: 100, time: 10 });
+  assert.equal(records.gauntlet().unlocked, true);
+  const run = { day: "2026-01-05", cleared: 7, score: 9000, time: 500, mutators: ["rush", "blackout"] };
+  assert.deepEqual(records.recordGauntlet(run), { newBest: true });
+  assert.deepEqual(records.gauntlet().best, run);
+  assert.deepEqual(records.recordGauntlet({ day: "2026-01-06", cleared: 4, score: 99999, time: 10, mutators: ["mirror"] }), { newBest: false });
+  assert.deepEqual(records.recordGauntlet({ day: "2026-01-06", cleared: 7, score: 9500, time: 600, mutators: ["mirror"] }), { newBest: true });
+  assert.deepEqual(records.recordGauntlet({ day: "2026-01-07", cleared: 7, score: 9500, time: 550, mutators: [] }), { newBest: true });
+  assert.deepEqual(records.recordGauntlet({ day: "2026-01-08", cleared: 7, score: 9500, time: 999, mutators: [] }), { newBest: false });
+  assert.deepEqual(records.recordGauntlet({ day: "2026-01-09", cleared: 10, score: 1, time: 9999, mutators: [] }), { newBest: true });
+  const again = createArenaRecords({ storage });
+  assert.equal(again.gauntlet().best.day, "2026-01-09");
+  assert.equal(again.gauntlet().best.cleared, 10);
+  assert.equal(again.recordGauntlet({ day: "", cleared: 1, score: 1, time: 1, mutators: [] }), null);
+  assert.equal(again.recordGauntlet({ day: "2026-01-10", cleared: 11, score: 1, time: 1, mutators: [] }), null);
+  assert.equal(again.recordGauntlet(null), null);
+  const unlocked = createArenaRecords({ storage: memoryStorage(), search: "?unlock=all" });
+  assert.equal(unlocked.gauntlet().unlocked, true);
+  assert.equal(parseArenaRecords(storage.map.get(ARENA_RECORDS.key)).gauntlet.day, "2026-01-09");
+});
+
+test("a gauntlet in flight lives in session storage and a finished or damaged run is dropped", () => {
+  const storage = memoryStorage();
+  const session = memoryStorage();
+  const records = createArenaRecords({ storage, session });
+  assert.equal(records.loadRun(), null);
+  const run = createGauntlet({ day: gauntletDay("2026-01-05") });
+  assert.equal(records.saveRun(run), true);
+  const stored = records.loadRun();
+  assert.equal(stored.day.key, "2026-01-05");
+  assert.equal(stored.index, 0);
+  assert.equal(stored.lives, STAKES.startLives);
+  const finished = JSON.parse(session.map.get(ARENA_RECORDS.runKey));
+  finished.outcome = "cleared";
+  session.map.set(ARENA_RECORDS.runKey, JSON.stringify(finished));
+  assert.equal(records.loadRun(), null);
+  session.map.set(ARENA_RECORDS.runKey, "{broken");
+  assert.equal(records.loadRun(), null);
+  session.map.set(ARENA_RECORDS.runKey, JSON.stringify({ v: 1, day: { key: "2026-01-05", seed: 9, mutators: ["rush", "blackout"] }, index: 2, cleared: 2, score: 400, lives: 1, time: 100, outcome: null, carry: null }));
+  const mid = records.loadRun();
+  assert.equal(mid.index, 2);
+  assert.equal(records.clearRun(), true);
+  assert.equal(records.loadRun(), null);
+  const silent = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); }, removeItem() { throw new Error("denied"); } };
+  const denied = createArenaRecords({ storage: memoryStorage(), session: silent });
+  assert.equal(denied.loadRun(), null);
+  assert.equal(denied.saveRun(run), false);
+  assert.equal(denied.clearRun(), false);
 });

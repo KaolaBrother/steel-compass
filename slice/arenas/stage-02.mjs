@@ -149,11 +149,12 @@ export const STAGE_02 = arena({
 });
 
 export const STAGE_02_MEDALS = Object.freeze([
-  Object.freeze({ id: "roof-shot", name: "居高", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "high" }) }) }),
-  Object.freeze({ id: "rear-lane", name: "断后", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "rear" }) }) }),
+  Object.freeze({ id: "roof-shot", name: "居高", desc: "从高台上击毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "high" }) }) }),
+  Object.freeze({ id: "rear-lane", name: "断后", desc: "从背后击毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "rear" }) }) }),
   Object.freeze({
     id: "untouched-convoy",
     name: "护车",
+    desc: "护送的坦克一次都没有被击中",
     check: Object.freeze([
       Object.freeze({ state: Object.freeze({ outcome: "level-complete" }) }),
       Object.freeze({ absent: Object.freeze({ type: "tank-hit", target: 1, damage: Object.freeze({ gt: 0 }) }) }),
