@@ -130,7 +130,7 @@ export const STAGE_05_ENCOUNTER = Object.freeze({
       beats: [
         { id: "watch", gates: ["west", "south"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },
         { id: "sally", gates: ["west", "east"], trigger: { left: 1 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "assault", carrier: "support-charge" }, { unit: "fast" }] },
-        { id: "battery-guard", gates: ["east", "south"], trigger: { left: 2 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "mortar", role: "artillery" }] },
+        { id: "battery-guard", gates: ["east", "south"], trigger: { left: 2 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "hunter" }, { unit: "mortar", role: "artillery" }] },
         { id: "relief", gates: ["west", "east"], trigger: { left: 2 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }] },
       ],
     },

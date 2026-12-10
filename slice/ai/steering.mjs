@@ -30,7 +30,6 @@ export function createNavigator() {
     goalY: 0,
     plannedAt: -Infinity,
     avoid: [],
-    held: [],
     avoidUntil: -Infinity,
     stall: createStall(),
     replans: 0,
@@ -42,30 +41,17 @@ export function createStall() {
   return { ax: 0, ay: 0, at: null, level: 0, rungAt: -Infinity, reverseUntil: -Infinity, reversing: false, count: 0 };
 }
 
-export function findPathAvoiding(planner, from, to, avoid, { breach = false, held = [] } = {}) {
+export function findPathAvoiding(planner, from, to, avoid, { breach = false } = {}) {
   const cost = planner.nav.cost;
-  const cells = [...avoid, ...held];
-  const saved = cells.map((i) => cost[i]);
+  const saved = avoid.map((i) => cost[i]);
   for (const i of avoid) if (cost[i] < Infinity) cost[i] += STALL.penalty;
-  for (const i of held) cost[i] = Infinity;
   try {
     return findPath(planner, from, to, { breach });
   } finally {
-    for (let k = cells.length - 1; k >= 0; k -= 1) cost[cells[k]] = saved[k];
+    avoid.forEach((i, k) => {
+      cost[i] = saved[k];
+    });
   }
-}
-
-export function heldCellsNear(planner, tank, tanks = []) {
-  const reach = 2 * TANK.radius + STEERING.brakeGap + STALL.avoidRadius;
-  const out = [];
-  for (const other of tanks) {
-    if (other === tank || other.strongpoint !== true) continue;
-    const dx = other.x - tank.x;
-    const dy = other.y - tank.y;
-    if (dx * dx + dy * dy > reach * reach) continue;
-    for (const k of cellsAround(planner.nav, other.x, other.y, 2 * TANK.radius)) out.push(k);
-  }
-  return out;
 }
 
 function cellsAround(nav, x, y, r) {
@@ -143,11 +129,9 @@ export function routeDirection(planner, navigator, tank, goal, time, step, out) 
     shift > STEERING.goalShift * STEERING.goalShift;
   if (stale) {
     const avoid = avoiding ? navigator.avoid : [];
-    const held = avoiding ? navigator.held : [];
     const extra = goal.avoid ?? [];
     navigator.path = findPathAvoiding(planner, [tank.x, tank.y], goal.at, extra.length > 0 ? [...avoid, ...extra] : avoid, {
       breach: goal.breach ?? false,
-      held,
     });
     navigator.index = 1;
     navigator.goalX = gx;
@@ -352,7 +336,6 @@ export function navigate(planner, world, navigator, tank, tanks, goal, time, ste
   if (state === 2) return reverseMove(navigator.stall, tank);
   if (state === 1) {
     navigator.avoid = avoidCellsNear(planner, tank, tanks);
-    navigator.held = heldCellsNear(planner, tank, tanks);
     navigator.avoidUntil = time + STALL.avoidTime;
     navigator.path = null;
     if (blockedAhead(tank, tanks)) {

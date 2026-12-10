@@ -104,7 +104,7 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
   name: "最后的围城 · 守烽火，破攻城炮，战城堡王冠",
   arena: STAGE_10,
   level: 10,
-  par: 190,
+  par: 175,
   medals: STAGE_10_MEDALS,
   phases: [
     {

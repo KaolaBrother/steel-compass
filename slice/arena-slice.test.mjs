@@ -356,8 +356,8 @@ test("the campaign table rows carry the stage bot, the idle bot, the band, the p
   assert.equal(formatCampaignTable(runCampaignTable({ registry: [ARENA_REGISTRY[0], ARENA_REGISTRY[3]], seeds: 1 })), text);
 });
 
-test("the enemy jams the campaign sweep found stay under the stall limit: a breach route into masonry, a yield onto a battery, a wrecked bunker, a dithering mortar", () => {
-  const cases = [[6, "defender", 64], [6, "defender", 36], [5, "defender", 127], [5, "idle", 84], [3, "hunter", 85], [3, "hunter", 163], [3, "hunter", 27], [3, "hunter", 125]];
+test("the enemy jams the campaign sweep found stay under the stall limit: a breach route into masonry, a yield onto a battery or a tank, a dithering mortar", () => {
+  const cases = [[6, "defender", 64], [6, "defender", 36], [5, "defender", 127], [5, "idle", 84], [5, "idle", 132], [5, "defender", 11], [5, "defender", 143], [3, "hunter", 85], [3, "hunter", 163], [3, "hunter", 27], [3, "hunter", 125]];
   for (const [number, bot, seed] of cases) {
     const r = runArenaStage({ stage: ARENA_REGISTRY[number - 1].stage, bot, seed, seconds: ARENA_SIM.seconds, sweep: true, invinciblePlayer: true });
     assert.ok(r.sweep.maxStall <= ARENA_SIM.stallLimit, `stage ${number} ${bot} seed ${seed}: ${r.sweep.maxStall.toFixed(2)} s`);

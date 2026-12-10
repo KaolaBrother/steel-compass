@@ -553,9 +553,9 @@ function settle(squad, brain, tank, player, time) {
   brain.face = towardPlayer(tank, player);
 }
 
-function occupied(tanks, tank, x, y, any) {
+function occupied(tanks, tank, x, y) {
   for (const t of tanks) {
-    if (t === tank || (!any && t.strongpoint !== true)) continue;
+    if (t === tank) continue;
     const dx = t.x - x;
     const dy = t.y - y;
     if (dx * dx + dy * dy < 4 * TANK.radius * TANK.radius) return true;
@@ -572,9 +572,8 @@ function yieldTo(squad, brain, tank, ot, time, tanks) {
     tank.y + ot.fx * s * STEERING.yieldStep + ot.fy * STEERING.yieldAhead,
   ]);
   options.push([tank.x - tank.fx * STEERING.yieldStep, tank.y - tank.fy * STEERING.yieldStep]);
-  for (let i = 0; i < options.length; i += 1) {
-    const [x, y] = options[i];
-    if (!standable(squad.planner, x, y) || occupied(tanks, tank, x, y, i === 2)) continue;
+  for (const [x, y] of options) {
+    if (!standable(squad.planner, x, y) || occupied(tanks, tank, x, y)) continue;
     brain.yieldAt = [x, y];
     brain.yieldUntil = time + STEERING.yieldTime;
     brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };

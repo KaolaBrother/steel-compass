@@ -572,7 +572,8 @@ arc fortress-class.
 - *Phase 2:* the collar drops. The Crown sweeps its rail beam through a full circle — outrun it,
   or stand behind a wall section, which the beam then destroys — and shells the player's
   position.
-- *Phase 3:* the core opens on the stern only; escorts arrive and missiles join.
+- *Phase 3:* the core opens on the stern only; an escort arrives and missiles join (F3 cut the
+  escort from two units to one, §10.2).
 
 Three smaller set-piece encounters close stages 6, 8 and 9:
 
@@ -1080,8 +1081,8 @@ together peak at about five seats: one Elite, three Implementer and one Worker.
 **Limits stated plainly.**
 
 - Tiers are 2.5D. Two walkable surfaces never overlap; a bridge crosses water, not a road.
-  Drive-under decks are not planned and ledge drops wait for evidence from played terraces
-  (Owner decision 3, option C; §9.3).
+  Drive-under decks are not planned, and ledge drops are not worth an issue: no played terrace
+  traps a tank (Owner decision 3, option C; §9.3, §10.6).
 - Bit-exact replay holds per JS engine, as today.
 - The numbers in §2 and §4 are starting values. They are written down so that the first
   implementation and its tests agree; F3 sets the shipped values from the bot tables and a play
@@ -1185,7 +1186,8 @@ Not worth an issue now.
   mesher. The 58° camera also hides whatever drives under it.
 - **Ledge drops: not yet.** A drop is smaller: a cliff edge that stops tanks from one side only
   and a one-way navigation link. But no terrace has been played. D6 plays the first one, and F3
-  reopens ledge drops only if its tables show terraces trapping tanks.
+  reopens ledge drops only if its tables show terraces trapping tanks. F3 found none (§10.6):
+  ledge drops are not worth an issue.
 
 ### 9.4 What changes in waves 3–5
 
@@ -1764,3 +1766,18 @@ document first.
    `crown-sweep-ended` as `duel-close`, `crown-beam-blocked` as `masonry-crack`,
    `crown-beam-hit` as `rail-crack`, `crown-shelling-marked` as `warning` and `crown-shelled`
    as `mortar-blast`.
+14. **Balance and pacing (F3, #178)** — additions only; v9 and the shapes above keep their
+   meaning, and only values change in the stages. `slice/sim-harness.mjs`:
+   `createStageBot("stage")` (`STAGE_BOT`) plays each phase with the bot of its objective
+   (`escort`, `breach`, `hold`; `hunter` otherwise) and steps out of a mortar mark;
+   `runArenaStage` takes `medals: true` and then returns the earned medal ids as `medals`;
+   `CAMPAIGN_SIM` holds the bands, the duel targets and the par rule; `campaignBand(number)`,
+   `suggestedPar(p75, previous)`, `runCampaignTable({ registry, seeds, seedBase, seconds })`
+   and `formatCampaignTable(table)` build the campaign table, which `slice/arena-table.mjs`
+   prints with `--campaign`. `slice/kinematics.mjs` adds `placeClear(world, tank)`: a tank
+   overlapping a solid is moved to the nearest free point on its tier, searched in rings of
+   `COLLISION.clearStep` out to `COLLISION.clearReach` (eight directions a ring, the one most
+   along the contact normal first); a topple or falling wall section calls it for every tank
+   that survives the fall. Stage units carry `carrier: "support-charge"` (one per stage). A
+   Railgun trigger while the gun charges is ignored. `UNITS.crown` has SP 84, `CROWN.sp` is
+   `[24, 32, 28]`, phase 3 brings one escort and the sweep deals 3; the pars are in §10.2.
