@@ -201,6 +201,7 @@ export const STEERING = Object.freeze({
   yieldStep: 2.6,
   yieldAhead: 0.5,
   yieldTime: 2,
+  escapeCells: 400,
 });
 
 export const STALL = Object.freeze({
@@ -331,6 +332,27 @@ export const PROPS = Object.freeze({
     muzzle: 0.35,
   }),
   pipeline: Object.freeze({ radius: 0.3, height: "low", spread: 0.2, burn: 8, fire: 1.6 }),
+  turntable: Object.freeze({
+    radius: 4.5,
+    lane: 2,
+    step: 90,
+    travel: 2.5,
+    postRadius: 0.35,
+    postHeight: "full",
+    parapetRadius: 0.3,
+    parapetHeight: "low",
+    rimGap: 0.2,
+  }),
+  crucible: Object.freeze({
+    radius: 1.2,
+    height: "full",
+    width: 3,
+    period: 30,
+    first: 15,
+    warn: 3,
+    pour: 6,
+    cool: 4,
+  }),
 });
 
 export const STORM = Object.freeze({
@@ -358,6 +380,7 @@ export const NAV_COST = Object.freeze({
   ford: 0.5,
   breach: 2,
   hazard: 2,
+  molten: 60,
   near: 0.5,
   nearDistance: 2,
 });
@@ -435,6 +458,7 @@ export const ARENA_VIEW = Object.freeze({
     creakRate: 9,
     fires: 16,
     firePulse: Object.freeze({ intensity: 14, range: 5, priority: 2 }),
+    pourPulse: Object.freeze({ intensity: 30, range: 10, priority: 3, lift: 1.2, color: Object.freeze([1, 0.56, 0.2]) }),
     fireFlicker: 11,
   }),
 });

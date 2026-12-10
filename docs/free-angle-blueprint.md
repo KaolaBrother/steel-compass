@@ -515,7 +515,7 @@ Each biome adds its signature mechanics, introduced in its first stage and teste
 | Courtyard | the bell tower (the first topple); market awnings (concealment that burns away) |
 | Desert | sandstorm fronts that cross the arena every 35 s and cut sight to 8 m for both sides; oil pipelines that burn along their length when shot |
 | River (the fort, then the forest) | a sluice wheel that drains a channel for 20 s, opening one crossing and closing another, and a current that carries tanks downstream in a ford; canopy and fog that conceal, and marked trees that fall to block a trail or bridge a ravine |
-| Citadel | a turntable that turns every hull standing on it; a crucible channel poured on a visible timer, lethal for 6 s |
+| Citadel (the gate forecourt, then the foundry) | a turntable that turns every hull standing on it: a shot at its drive post (or its own timer) turns the disc a quarter turn in 2.5 s and carries every hull on it while each turret keeps its aim; its low parapets lift as it starts and lie across the other axis as it stops, so the open lane, the routes and the lines of sight swap, one nav revision each way; a crucible channel poured on a visible timer, lethal for 6 s: it warns 3 s ahead, when its cells take the molten route cost so enemies go round, kills every hull in the channel while it pours, then cools; it never cuts sight |
 | Siege | a tide that opens sandbars and floods the low quay on a 40 s clock; ring-wall sections that collapse on a timer |
 
 ### 3.4 The ten stages
@@ -1433,3 +1433,38 @@ document first.
    tuning: as the player's tank nears a bank, `web/arena/weather.mjs` eases the scene fog
    (`set_fog_density`, `set_fog_color`, engine-global, no mesh) to the density that hazes the
    view's focus by `haze` at the camera's distance.
+6. **Citadel kit (D4, #159)** — additions only; v9 and the shapes above keep their meaning.
+   The arena spec may carry `look` `"forecourt"` or `"foundry"`. `turntable({ at, post, radius,
+   axis, spin, period })` is a disc (`PROPS.turntable.radius`) with a drive post outside it;
+   `axis` (normalized on compile) is the lane of its first orientation, `spin` is `1` or `-1`,
+   and `period` (seconds, or `null`) turns it on its own. It compiles to a prop with the post
+   circle and the two low parapet capsules of orientation 0; `createWorldProps` adds the
+   parapets of orientations 1–3 behind them (part `parapet`, `dir` = orientation), and only the
+   parapets of the current orientation are active while the disc is idle. `slice/arena/compile.mjs`
+   exports `turntableParapets(prop, k)` (the two segments of orientation `k`) and
+   `turntableTurns()` (4). Turntable `state` is `idle` or `turning` with `index` (0–3) and
+   `left` (steps); a shot at the post (or the period) starts a turn with `prop-triggered
+   { index, spin, revision }`, and the end of `PROPS.turntable.travel` lays the parapets of the
+   next orientation with `prop-settled { index, revision }`; shots while it turns are ignored.
+   `crucible({ at, path, width, period, first })` is a vessel circle at `at` and a channel
+   polyline `path`; `slice/arena/compile.mjs` exports `crucibleSegments(prop)` and
+   `inChannel(prop, x, y, reach)`. Crucible `state` is `cool`, `warning`, `pouring`, `cooling`
+   with `next` (time of the next pour); `warning` (`PROPS.crucible.warn` s before the pour)
+   and the end of `pouring` each commit the nav with one `worldRevision` bump; `pouring`
+   starts with `prop-triggered { until }` and no revision, and every live tank `inChannel`
+   takes `tank-hit` with `cause: "pour"` and owner `prop:<id>`. While a crucible is `warning`
+   or `pouring` (`crucibleMolten(state)`) the nav cells within half its width plus a tank's
+   radius add `NAV_COST.molten`, and the path pull never shortcuts through such a cell; sight
+   and fire are unchanged. `slice/world-props.mjs` exports `turntableAngle(prop, state)`
+   (radians, the disc's current angle) and `crucibleClock(prop, state, time)`
+   (`{ pouring, seconds, total }`). The world keeps `spins` (`[{ prop, x, y, r2, cos, sin,
+   rate }]`, the discs turning this step); `slice/kinematics.mjs` exports `spinAt(world, x, y)`
+   and `carryTank(world, tank)`, which `driveTank` applies every step: it turns the position,
+   heading and velocity about the hub and leaves the turret's world aim alone.
+   `slice/ai/steering.mjs` exports `againstSpin(world, tank, dir, throttle)`, which `navigate`
+   applies so a steering enemy cancels the carry, and `hazardEscape(planner, tank)`, the
+   nearest open cell below the molten cost, which a squad brain takes as its goal while it
+   stands in a molten cell (`STEERING.escapeCells` bounds the search). In `web/`, the HUD world
+   clock gains kind `pour` (`浇注将至` before, `浇注` during), a crucible's pour takes one
+   light-pool pulse slot (`ARENA_VIEW.world.pourPulse`), and the turntable's disc toy is posed
+   at `rotation.y = −turntableAngle`.
