@@ -420,6 +420,18 @@ function triggered(events, at, p, extra = {}) {
   events.push({ type: "prop-triggered", at, prop: p.id, kind: p.kind, state: p.state, ...extra });
 }
 
+function propAt(q) {
+  if (Array.isArray(q.path) && q.path.length > 0) return q.path[Math.floor((q.path.length - 1) / 2)];
+  if (Array.isArray(q.at)) return q.at;
+  if (Array.isArray(q.from) && Array.isArray(q.to)) return [(q.from[0] + q.to[0]) / 2, (q.from[1] + q.to[1]) / 2];
+  return null;
+}
+
+function propPos(q, extra = {}) {
+  const at = propAt(q);
+  return at === null ? extra : { x: at[0], y: at[1], ...extra };
+}
+
 function setState(p, next) {
   p.state = next;
   p.t = 0;
@@ -563,7 +575,7 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
     if (q.drawbridge) {
       if (s.state === "lowered") {
         setState(s, "raising");
-        triggered(events, at, s);
+        triggered(events, at, s, propPos(q));
       }
     } else if (s.state === "intact") {
       s.sp = Math.max(0, s.sp - (e.damage ?? 0));
@@ -571,7 +583,7 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
     }
   } else if (q.kind === "bridge" && part.part === "leaf" && s.state === "raised") {
     setState(s, "lowering");
-    triggered(events, at, s);
+    triggered(events, at, s, propPos(q));
   } else if (q.kind === "pipeline" && part.part === "pipe") {
     ignite(ctx, state, q, s, part.section, at, events, at);
   } else if (q.kind === "emplacement" && part.part === "body" && s.state === "active") {
@@ -589,14 +601,14 @@ function openBarrier(ctx, state, q, s, events, at) {
   if (s.state === "open") return;
   const was = s.state;
   setState(s, "open");
-  triggered(events, at, s, { trigger: q.trigger });
-  if (was === "closed") settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+  triggered(events, at, s, propPos(q, { trigger: q.trigger }));
+  if (was === "closed") settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
 }
 
 function closeBarrier(q, s, events, at) {
   if (s.state !== "open") return;
   setState(s, "closing");
-  triggered(events, at, s, { trigger: q.trigger });
+  triggered(events, at, s, propPos(q, { trigger: q.trigger }));
 }
 
 function onDeck(deck, tank) {
@@ -605,11 +617,11 @@ function onDeck(deck, tank) {
 
 function collapseBridge(ctx, state, tanks, q, s, events, at, next) {
   setState(s, next);
-  if (next === "destroyed") triggered(events, at, s);
+  if (next === "destroyed") triggered(events, at, s, propPos(q));
   for (const tank of tanks) {
     if (live(tank) && onDeck(q.deck, tank)) kill(tank, "fall", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
   }
-  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
 }
 
 function overlaps(ctx, ids, tank) {
@@ -628,7 +640,7 @@ function fall(ctx, state, tanks, q, s, events, at) {
     }
   }
   setState(s, "fallen");
-  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { dir: s.dir });
+  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q, { dir: s.dir }));
 }
 
 function stepBarrier(ctx, state, tanks, q, s, events, at) {
@@ -647,7 +659,7 @@ function stepBarrier(ctx, state, tanks, q, s, events, at) {
   }
   if (s.state === "closing" && !tanks.some((t) => live(t) && overlaps(ctx, q.solids, t))) {
     setState(s, "closed");
-    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
   }
 }
 
@@ -655,7 +667,7 @@ function stepDrawbridge(ctx, state, tanks, q, s, events, at) {
   if (s.state === "raising" && s.t >= PROPS.bridge.travel - EPS) collapseBridge(ctx, state, tanks, q, s, events, at, "raised");
   else if (s.state === "lowering" && s.t >= PROPS.bridge.travel - EPS) {
     setState(s, "lowered");
-    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
   }
 }
 
@@ -776,7 +788,9 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
   for (const s of state.props) s.t += SIM.dt;
   state.step += 1;
   if (state.storm !== undefined) {
-    state.storm = stormBand(ctx.compiled.weather.storm, state.step * SIM.dt);
+    const band = stormBand(ctx.compiled.weather.storm, state.step * SIM.dt);
+    if (band !== null && state.storm === null) events.push({ type: "storm-front", at, front: band.front });
+    state.storm = band;
     ctx.planner.storm = state.storm;
   }
   return state.worldRevision;

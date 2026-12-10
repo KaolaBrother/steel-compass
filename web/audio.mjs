@@ -4,12 +4,14 @@ export const ENGINE_IDLE_HZ = 55;
 export const ENGINE_TOP_HZ = 104;
 export const ENGINE_IDLE_GAIN = 0.008;
 export const ENGINE_MOVE_GAIN = 0.03;
+export const ENGINE_TURN_GAIN = 0.22;
+export const PLACEMENT_ROLLOFF = 0.5;
 export const BGM_DUCK_PRIORITY = 60;
 export const SILENT_EVENT_TYPES = Object.freeze([
   "missile-cleanup",
   "enemy-cleanup",
   "explosion-cleaned",
-  "barrel-glint",
+  "enemy-stalled",
   "fire-ended",
 ]);
 
@@ -63,6 +65,27 @@ const CUE_LIMITS = Object.freeze({
   "duel-finale": 1,
   "duel-land": 1,
   "duel-phase": 1,
+  "turret-servo": 4,
+  "reload-click": 1,
+  "ricochet-ping": 4,
+  "style-sting": 2,
+  "masonry-crack": 3,
+  "masonry-collapse": 2,
+  "barrel-blast": 3,
+  "dump-blast": 2,
+  "topple-creak": 2,
+  "topple-crash": 2,
+  gate: 2,
+  "bridge-break": 2,
+  "tide-bell": 1,
+  "pour-hiss": 2,
+  "fire-ignite": 3,
+  sandstorm: 1,
+  "supply-drop": 2,
+  "upgrade-picked": 1,
+  overdrive: 1,
+  "overdrive-end": 1,
+  "mine-drop": 3,
 });
 
 const WALL_CUES = Object.freeze({
@@ -103,6 +126,34 @@ function chainCue(event) {
   return event.cause === "kill" ? "chain-up" : "chain-drop";
 }
 
+function propTriggerCue(event) {
+  if (event.kind === "barrel" || event.kind === "ammo-dump") {
+    if (event.blast === undefined) return "tank-clank";
+    return event.kind === "ammo-dump" ? "dump-blast" : "barrel-blast";
+  }
+  if (event.kind === "topple") return "topple-creak";
+  if (event.kind === "barrier" || event.kind === "bridge") return event.state === "destroyed" ? "bridge-break" : "gate";
+  if (event.kind === "pipeline") return "pour-hiss";
+  return event.blast ? "big-destroy" : "steel-ping";
+}
+
+function propSettleCue(event) {
+  if (event.kind === "topple") return "topple-crash";
+  if (event.kind === "barrel") return "barrel-blast";
+  if (event.kind === "ammo-dump") return "dump-blast";
+  if (event.kind === "bridge") {
+    if (event.state === "destroyed") return "bridge-break";
+    return event.state === "raised" ? "tide-bell" : "gate";
+  }
+  if (event.kind === "barrier") return "gate";
+  if (event.kind === "pipeline") return "pour-hiss";
+  return event.state === "destroyed" ? "destroy" : "shell-pop";
+}
+
+function fireCue(event) {
+  return event.section !== undefined && event.section !== null ? "pour-hiss" : "fire-ignite";
+}
+
 function fortifyCue(event) {
   return event.kind === "steel" ? "fortify" : "fortify-off";
 }
@@ -112,8 +163,12 @@ function targetDamageCue(event) {
 }
 
 export const EVENT_CUES = Object.freeze({
-  "shot-fired": (event) => (event.heavy === true ? "heavy-shot" : "player-shot"),
+  "shot-fired": (event) => (event.source === "enemy" || event.source === "neutral" ? "enemy-shot" : event.heavy === true ? "heavy-shot" : "player-shot"),
   "enemy-shot-fired": (event) => (event.special === "rail" ? "rail-crack" : "enemy-shot"),
+  "barrel-glint": "turret-servo",
+  "reload-ready": "reload-click",
+  "storm-front": "sandstorm",
+  "beat-started": "warning",
   "special-windup-started": specialCue,
   "special-windup-cancelled": "windup-cancel",
   "mortar-impact": "mortar-blast",
@@ -126,13 +181,13 @@ export const EVENT_CUES = Object.freeze({
   "eagle-threatened": "threat",
   "tank-hit": (event) => (event.weak === true ? "weak-hit" : "tank-clank"),
   "armour-hit": "tank-clank",
-  "shell-ricochet": "steel-ping",
-  "chunk-cracked": "brick-hit",
-  "chunk-collapsed": "brick-break",
-  "chunk-cleared": "brick-break",
-  "prop-triggered": (event) => (event.blast ? "big-destroy" : "steel-ping"),
-  "prop-settled": (event) => (event.kind === "topple" || event.state === "destroyed" ? "destroy" : "shell-pop"),
-  "fire-started": "mortar-blast",
+  "shell-ricochet": "ricochet-ping",
+  "chunk-cracked": "masonry-crack",
+  "chunk-collapsed": "masonry-collapse",
+  "chunk-cleared": "masonry-collapse",
+  "prop-triggered": propTriggerCue,
+  "prop-settled": propSettleCue,
+  "fire-started": fireCue,
   "tank-destroyed": (event) => (event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "enemy-destroyed": (event) => (event.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "player-destroyed": "tank-destroy",
@@ -170,14 +225,14 @@ export const EVENT_CUES = Object.freeze({
   "bomber-despawned": "flyby",
   "target-damage-ignored": "steel-ping",
   "target-damaged": targetDamageCue,
-  "supply-landed": "bonus-spawn",
+  "supply-landed": "supply-drop",
   "upgrade-offered": "ui-confirm",
-  "upgrade-picked": "bonus-apply",
-  "mine-dropped": "bomb-drop",
+  "upgrade-picked": "upgrade-picked",
+  "mine-dropped": "mine-drop",
   "mine-detonated": "destroy",
-  "style-kill": "chain-up",
-  "overdrive-started": "fortify",
-  "overdrive-ended": "fortify-off",
+  "style-kill": "style-sting",
+  "overdrive-started": "overdrive",
+  "overdrive-ended": "overdrive-end",
   "duel-commitment-started": "duel-commit",
   "duel-weak-window-opened": "duel-open",
   "duel-weak-window-closed": "duel-close",
@@ -267,6 +322,27 @@ export const CUE_PRIORITY = Object.freeze({
   "ui-confirm": 12,
   "spawn-block": 12,
   "ui-click": 10,
+  "dump-blast": 88,
+  "barrel-blast": 74,
+  "bridge-break": 68,
+  "topple-crash": 60,
+  "style-sting": 57,
+  "masonry-collapse": 56,
+  overdrive: 54,
+  "upgrade-picked": 53,
+  "tide-bell": 46,
+  "supply-drop": 44,
+  "topple-creak": 42,
+  "masonry-crack": 41,
+  "ricochet-ping": 38,
+  gate: 36,
+  "fire-ignite": 35,
+  "pour-hiss": 34,
+  "turret-servo": 33,
+  "overdrive-end": 32,
+  sandstorm: 30,
+  "mine-drop": 30,
+  "reload-click": 14,
 });
 
 export function resolveAudioContextCtor() {
@@ -288,6 +364,8 @@ export function createAudio(options = {}) {
   let muted = false;
   let gestureSeen = false;
   let hidden = false;
+  let turnLevel = 0;
+  let voiceSink = null;
   let playedCount = 0;
   let lastError = null;
   let peakVoices = 0;
@@ -331,7 +409,7 @@ export function createAudio(options = {}) {
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * variation.gain), at + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
     osc.connect(gain);
-    gain.connect(master);
+    gain.connect(voiceSink ?? master);
     osc.start(at);
     osc.stop(at + dur + 0.05);
     return { nodes: [osc, gain], sources: [osc] };
@@ -351,7 +429,7 @@ export function createAudio(options = {}) {
     gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
     source.connect(biquad);
     biquad.connect(gain);
-    gain.connect(master);
+    gain.connect(voiceSink ?? master);
     source.start(at, variation.offset);
     source.stop(at + dur + 0.05);
     return { nodes: [source, biquad, gain], sources: [source] };
@@ -748,6 +826,192 @@ export function createAudio(options = {}) {
         tone({ type: "sine", from: 600, to: 3000, at: at + 0.1, dur: 0.3, peak: 0.06, attack: 0.05 }),
       ];
     },
+    "turret-servo"(at, event) {
+      const dur = held(event?.duration ?? 0.35);
+      return [
+        tone({ type: "sawtooth", from: 340, to: 640, at, dur, peak: 0.07, attack: dur * 0.35 }),
+        tone({ type: "sine", from: 680, to: 1280, at, dur, peak: 0.055, attack: dur * 0.4 }),
+        noiseBurst({ at, dur: dur * 0.7, peak: 0.026, filter: "bandpass", freq: 2400, q: 1.2 }),
+      ];
+    },
+    "reload-click"(at) {
+      return [
+        tone({ type: "square", from: 1700, to: 1150, at, dur: 0.028, peak: 0.09 }),
+        noiseBurst({ at, dur: 0.018, peak: 0.07, filter: "highpass", freq: 3600, q: 0.6 }),
+        tone({ type: "sine", from: 210, to: 150, at: at + 0.02, dur: 0.06, peak: 0.07 }),
+      ];
+    },
+    "ricochet-ping"(at, event) {
+      const speed = Number(event?.speed);
+      const t = Math.min(26, Math.max(6, Number.isFinite(speed) ? speed : 16));
+      const base = 900 * 2 ** (((t - 6) / 20) * 1.3);
+      return [
+        tone({ type: "sine", from: base, to: base * 0.82, at, dur: 0.3, peak: 0.2, attack: 0.002 }),
+        tone({ type: "sine", from: base * 2.5, at, dur: 0.16, peak: 0.09, attack: 0.002 }),
+        noiseBurst({ at, dur: 0.02, peak: 0.11, filter: "highpass", freq: 4500, q: 0.5 }),
+      ];
+    },
+    "style-sting"(at, event) {
+      const kind = event?.kind;
+      if (kind === "crush") {
+        return [
+          tone({ type: "sine", from: 220, to: 60, at, dur: 0.3, peak: 0.28 }),
+          noiseBurst({ at, dur: 0.08, peak: 0.22, filter: "lowpass", freq: 700, q: 0.8 }),
+          tone({ type: "square", from: 880, to: 990, at: at + 0.12, dur: 0.16, peak: 0.09 }),
+        ];
+      }
+      if (kind === "chain") {
+        return [
+          tone({ type: "square", from: 660, at, dur: 0.07, peak: 0.09 }),
+          tone({ type: "square", from: 880, at: at + 0.07, dur: 0.07, peak: 0.09 }),
+          tone({ type: "square", from: 1320, at: at + 0.14, dur: 0.14, peak: 0.1 }),
+          noiseBurst({ at: at + 0.14, dur: 0.05, peak: 0.06, filter: "highpass", freq: 3600, q: 0.6 }),
+        ];
+      }
+      if (kind === "ricochet") {
+        return [
+          tone({ type: "sine", from: 1560, to: 2080, at, dur: 0.12, peak: 0.1 }),
+          tone({ type: "sine", from: 2080, to: 1560, at: at + 0.1, dur: 0.14, peak: 0.1 }),
+          noiseBurst({ at, dur: 0.03, peak: 0.08, filter: "highpass", freq: 4200, q: 0.6 }),
+        ];
+      }
+      return [
+        tone({ type: "triangle", from: 587, at, dur: 0.1, peak: 0.12 }),
+        tone({ type: "triangle", from: 784, at: at + 0.08, dur: 0.1, peak: 0.12 }),
+        tone({ type: "triangle", from: 1175, at: at + 0.16, dur: 0.18, peak: 0.12 }),
+      ];
+    },
+    "masonry-crack"(at) {
+      return [
+        noiseBurst({ at, dur: 0.16, peak: 0.28, filter: "lowpass", freq: 900, q: 0.9 }),
+        noiseBurst({ at, dur: 0.03, peak: 0.15, filter: "bandpass", freq: 2600, q: 1.4 }),
+        tone({ type: "sine", from: 160, to: 90, at, dur: 0.1, peak: 0.13 }),
+      ];
+    },
+    "masonry-collapse"(at) {
+      return [
+        noiseBurst({ at, dur: 0.9, peak: 0.4, filter: "lowpass", freq: 720, q: 0.7 }),
+        tone({ type: "sine", from: 78, to: 26, at, dur: 0.85, peak: 0.28 }),
+        noiseBurst({ at: at + 0.1, dur: 0.06, peak: 0.13, filter: "bandpass", freq: 1900, q: 1.3 }),
+        noiseBurst({ at: at + 0.3, dur: 0.07, peak: 0.11, filter: "bandpass", freq: 2300, q: 1.3 }),
+        noiseBurst({ at: at + 0.55, dur: 0.08, peak: 0.08, filter: "bandpass", freq: 1500, q: 1.3 }),
+      ];
+    },
+    "barrel-blast"(at) {
+      return [
+        noiseBurst({ at, dur: 0.06, peak: 0.38, filter: "highpass", freq: 3000, q: 0.5 }),
+        noiseBurst({ at: at + 0.01, dur: 0.7, peak: 0.44, filter: "lowpass", freq: 620, q: 0.7 }),
+        tone({ type: "sine", from: 96, to: 26, at: at + 0.01, dur: 0.8, peak: 0.32 }),
+        noiseBurst({ at: at + 0.05, dur: 0.4, peak: 0.13, filter: "bandpass", freq: 1600, q: 0.9 }),
+      ];
+    },
+    "dump-blast"(at) {
+      return [
+        noiseBurst({ at, dur: 0.08, peak: 0.42, filter: "highpass", freq: 2800, q: 0.5 }),
+        noiseBurst({ at: at + 0.02, dur: 1.1, peak: 0.46, filter: "lowpass", freq: 480, q: 0.7 }),
+        tone({ type: "sine", from: 70, to: 22, at: at + 0.02, dur: 1.2, peak: 0.34 }),
+        tone({ type: "sine", from: 38, to: 18, at: at + 0.15, dur: 1.3, peak: 0.28 }),
+        noiseBurst({ at: at + 0.3, dur: 0.05, peak: 0.13, filter: "bandpass", freq: 2100, q: 1.2 }),
+        noiseBurst({ at: at + 0.55, dur: 0.05, peak: 0.11, filter: "bandpass", freq: 2600, q: 1.2 }),
+        noiseBurst({ at: at + 0.85, dur: 0.06, peak: 0.09, filter: "bandpass", freq: 1900, q: 1.2 }),
+      ];
+    },
+    "topple-creak"(at) {
+      return [
+        tone({ type: "sawtooth", from: 110, to: 68, at, dur: 0.6, peak: 0.07, attack: 0.1 }),
+        tone({ type: "sawtooth", from: 165, to: 102, at: at + 0.06, dur: 0.5, peak: 0.045, attack: 0.12 }),
+        noiseBurst({ at, dur: 0.5, peak: 0.05, filter: "bandpass", freq: 800, q: 1.6 }),
+      ];
+    },
+    "topple-crash"(at) {
+      return [
+        noiseBurst({ at, dur: 0.06, peak: 0.32, filter: "highpass", freq: 2400, q: 0.5 }),
+        noiseBurst({ at: at + 0.02, dur: 0.6, peak: 0.4, filter: "lowpass", freq: 540, q: 0.7 }),
+        tone({ type: "sine", from: 84, to: 30, at: at + 0.02, dur: 0.6, peak: 0.3 }),
+        noiseBurst({ at: at + 0.18, dur: 0.05, peak: 0.12, filter: "bandpass", freq: 1700, q: 1.2 }),
+      ];
+    },
+    gate(at) {
+      return [
+        tone({ type: "square", from: 280, to: 190, at, dur: 0.12, peak: 0.14 }),
+        noiseBurst({ at, dur: 0.3, peak: 0.16, filter: "lowpass", freq: 480, q: 0.8 }),
+        tone({ type: "sine", from: 980, to: 620, at: at + 0.05, dur: 0.22, peak: 0.07, attack: 0.01 }),
+      ];
+    },
+    "bridge-break"(at) {
+      return [
+        noiseBurst({ at, dur: 0.12, peak: 0.28, filter: "bandpass", freq: 1900, q: 1.1 }),
+        noiseBurst({ at: at + 0.06, dur: 0.7, peak: 0.38, filter: "lowpass", freq: 560, q: 0.7 }),
+        tone({ type: "sine", from: 90, to: 28, at: at + 0.05, dur: 0.7, peak: 0.28 }),
+        noiseBurst({ at: at + 0.4, dur: 0.25, peak: 0.14, filter: "bandpass", freq: 900, q: 0.9 }),
+      ];
+    },
+    "tide-bell"(at) {
+      return [
+        tone({ type: "sine", from: 620, at, dur: 1.5, peak: 0.14, attack: 0.004 }),
+        tone({ type: "sine", from: 1488, at, dur: 1.0, peak: 0.06, attack: 0.004 }),
+        tone({ type: "sine", from: 2604, at, dur: 0.5, peak: 0.035, attack: 0.004 }),
+      ];
+    },
+    "pour-hiss"(at) {
+      return [
+        noiseBurst({ at, dur: 1.1, peak: 0.18, filter: "highpass", freq: 2400, q: 0.5, attack: 0.08 }),
+        noiseBurst({ at, dur: 0.9, peak: 0.11, filter: "bandpass", freq: 5200, q: 0.8, attack: 0.12 }),
+        tone({ type: "sine", from: 300, to: 180, at, dur: 0.6, peak: 0.045, attack: 0.1 }),
+      ];
+    },
+    "fire-ignite"(at) {
+      return [
+        noiseBurst({ at, dur: 0.3, peak: 0.24, filter: "bandpass", freq: 1300, q: 0.7 }),
+        noiseBurst({ at: at + 0.04, dur: 0.5, peak: 0.15, filter: "highpass", freq: 2200, q: 0.5 }),
+        tone({ type: "sine", from: 140, to: 70, at, dur: 0.3, peak: 0.13 }),
+      ];
+    },
+    sandstorm(at) {
+      return [
+        noiseBurst({ at, dur: 2.4, peak: 0.18, filter: "bandpass", freq: 1100, q: 0.5, attack: 0.9 }),
+        noiseBurst({ at, dur: 2.0, peak: 0.09, filter: "lowpass", freq: 320, q: 0.6, attack: 0.7 }),
+        tone({ type: "sawtooth", from: 60, to: 44, at, dur: 2.2, peak: 0.045, attack: 0.8 }),
+      ];
+    },
+    "supply-drop"(at) {
+      return [
+        tone({ type: "sine", from: 110, to: 46, at, dur: 0.3, peak: 0.28, attack: 0.004 }),
+        noiseBurst({ at, dur: 0.14, peak: 0.18, filter: "lowpass", freq: 900, q: 0.8 }),
+        tone({ type: "triangle", from: 660, at: at + 0.16, dur: 0.12, peak: 0.09 }),
+        tone({ type: "triangle", from: 880, at: at + 0.24, dur: 0.16, peak: 0.09 }),
+      ];
+    },
+    "upgrade-picked"(at) {
+      return [
+        tone({ type: "square", from: 440, at, dur: 0.08, peak: 0.11 }),
+        tone({ type: "square", from: 554, at: at + 0.07, dur: 0.08, peak: 0.11 }),
+        tone({ type: "square", from: 659, at: at + 0.14, dur: 0.1, peak: 0.11 }),
+        tone({ type: "sine", from: 880, to: 1760, at: at + 0.2, dur: 0.3, peak: 0.09, attack: 0.02 }),
+        noiseBurst({ at: at + 0.2, dur: 0.08, peak: 0.05, filter: "highpass", freq: 4000, q: 0.6 }),
+      ];
+    },
+    overdrive(at) {
+      return [
+        tone({ type: "sawtooth", from: 220, to: 880, at, dur: 0.6, peak: 0.14, attack: 0.06 }),
+        tone({ type: "square", from: 440, to: 1760, at, dur: 0.55, peak: 0.07, attack: 0.08 }),
+        noiseBurst({ at: at + 0.4, dur: 0.2, peak: 0.11, filter: "highpass", freq: 2800, q: 0.6 }),
+        tone({ type: "sine", from: 110, to: 55, at: at + 0.5, dur: 0.4, peak: 0.16 }),
+      ];
+    },
+    "overdrive-end"(at) {
+      return [
+        tone({ type: "sawtooth", from: 660, to: 160, at, dur: 0.4, peak: 0.09 }),
+        tone({ type: "sine", from: 220, to: 90, at: at + 0.1, dur: 0.4, peak: 0.09 }),
+      ];
+    },
+    "mine-drop"(at) {
+      return [
+        tone({ type: "square", from: 420, to: 260, at, dur: 0.07, peak: 0.13 }),
+        noiseBurst({ at, dur: 0.03, peak: 0.11, filter: "bandpass", freq: 2600, q: 1.0 }),
+        tone({ type: "sine", from: 1320, at: at + 0.08, dur: 0.12, peak: 0.045, attack: 0.004 }),
+      ];
+    },
   });
 
   function detach(voice) {
@@ -813,7 +1077,7 @@ export function createAudio(options = {}) {
     return true;
   }
 
-  function playCue(cue, at, event) {
+  function playCue(cue, at, event, placement) {
     const builder = CUE_BUILDERS[cue];
     if (typeof builder !== "function") return false;
     if (!makeRoom(cue)) return false;
@@ -824,8 +1088,27 @@ export function createAudio(options = {}) {
     variation.pitch = 2 ** (cents / 1200);
     variation.gain = 0.9 + random() * 0.2;
     variation.offset = random() * 0.4;
+    let sink = null;
+    const sinkNodes = [];
+    if (placement !== null && placement !== undefined) {
+      const level = Math.min(1, Math.max(0, Number(placement.level) || 0));
+      const trim = ctx.createGain();
+      trim.gain.setValueAtTime(level, at);
+      trim.connect(master);
+      sink = trim;
+      sinkNodes.push(trim);
+      if (typeof ctx.createStereoPanner === "function") {
+        const panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.min(1, Math.max(-1, Number(placement.pan) || 0)), at);
+        panner.connect(trim);
+        sink = panner;
+        sinkNodes.push(panner);
+      }
+    }
+    voiceSink = sink;
     const parts = builder(at, event);
-    const nodes = [];
+    voiceSink = null;
+    const nodes = [...sinkNodes];
     const sources = [];
     for (const part of parts) {
       nodes.push(...part.nodes);
@@ -842,6 +1125,7 @@ export function createAudio(options = {}) {
     const gainValue = ENGINE_IDLE_GAIN + (ENGINE_MOVE_GAIN - ENGINE_IDLE_GAIN) * engineLevel;
     engine.osc.frequency.setTargetAtTime(frequencyValue, t, 0.06);
     engine.gain.gain.setTargetAtTime(gainValue, t, 0.08);
+    engine.scrub.gain.setTargetAtTime(ENGINE_TURN_GAIN * turnLevel, t, 0.07);
   }
 
   function startEngine() {
@@ -859,7 +1143,21 @@ export function createAudio(options = {}) {
     filter.connect(gain);
     gain.connect(master);
     osc.start(ctx.currentTime);
-    engine = { osc, filter, gain };
+    const source = ctx.createBufferSource();
+    source.buffer = getNoise();
+    source.loop = true;
+    source.playbackRate.setValueAtTime(0.7, ctx.currentTime);
+    const scrubFilter = ctx.createBiquadFilter();
+    scrubFilter.type = "bandpass";
+    scrubFilter.frequency.setValueAtTime(700, ctx.currentTime);
+    scrubFilter.Q.setValueAtTime(0.7, ctx.currentTime);
+    const scrub = ctx.createGain();
+    scrub.gain.setValueAtTime(0.0001, ctx.currentTime);
+    source.connect(scrubFilter);
+    scrubFilter.connect(scrub);
+    scrub.connect(master);
+    source.start(ctx.currentTime);
+    engine = { osc, filter, gain, scrub, scrubSource: source };
     applyEngine();
   }
 
@@ -928,7 +1226,7 @@ export function createAudio(options = {}) {
     return true;
   }
 
-  function playEvents(events) {
+  function playEvents(events, locate) {
     if (muted || !Array.isArray(events)) return [];
     if (!ready()) {
       if (ctx !== null && gestureSeen && !hidden) queueEvents(events);
@@ -941,14 +1239,25 @@ export function createAudio(options = {}) {
       const cue = cueForEvent(event);
       if (cue === null || played.has(cue)) continue;
       played.add(cue);
-      if (playCue(cue, at, event)) cues.push(cue);
+      if (playCue(cue, at, event, placementOf(event, locate))) cues.push(cue);
     }
     return cues;
   }
 
-  function setEngine(level) {
+  function placementOf(event, locate) {
+    if (typeof locate !== "function") return null;
+    if (typeof event.x !== "number" || typeof event.y !== "number") return null;
+    if (!Number.isFinite(event.x) || !Number.isFinite(event.y)) return null;
+    const placement = locate(event.x, event.y);
+    if (placement === null || typeof placement !== "object") return null;
+    return placement;
+  }
+
+  function setEngine(level, turn) {
     const value = Number(level);
     engineLevel = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+    const turnValue = Number(turn);
+    turnLevel = Number.isFinite(turnValue) ? Math.min(1, Math.max(0, turnValue)) : 0;
     if (ctx !== null) applyEngine();
   }
 
@@ -993,6 +1302,7 @@ export function createAudio(options = {}) {
       lastError,
       engine: {
         level: engineLevel,
+        turn: turnLevel,
         frequency: ENGINE_IDLE_HZ + (ENGINE_TOP_HZ - ENGINE_IDLE_HZ) * engineLevel,
         gain: ENGINE_IDLE_GAIN + (ENGINE_MOVE_GAIN - ENGINE_IDLE_GAIN) * engineLevel,
         active: engine !== null,

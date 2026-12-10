@@ -6,8 +6,8 @@ import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
-import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
-import { createAudio, ducksBgm } from "../audio.mjs";
+import { ARENA_VIEW, HULLS, SIM } from "../../slice/tuning.mjs";
+import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
 import { enter, leave } from "../fx-park.mjs";
@@ -203,6 +203,8 @@ async function main() {
   let pose = follow.snap(session.sim.state.player);
   let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
   let lastPlayer = { x: session.sim.state.player.x, y: session.sim.state.player.y, h: session.sim.state.player.h };
+  let lastHeading = null;
+  let lastReload = 0;
 
   const firstModel = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
     project: (x, y) => worldToScreen(basis, x, y, height(x, y), viewport),
@@ -267,6 +269,8 @@ async function main() {
     for (const event of session.opening) pending.push(event);
     loop = makeLoop();
     outcomeShown = null;
+    lastHeading = null;
+    lastReload = 0;
     flow.restart();
     screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }));
     follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
@@ -529,9 +533,26 @@ async function main() {
       if (screen !== "pick" && pick.state().open) pick.hide();
       pick.poll();
 
-      if (ducksBgm(audio.playEvents(events))) bgm.duck();
       const p = state.player;
-      audio.setEngine(state.alive && flow.running() ? Math.min(1, Math.hypot(p.vx, p.vy) / 6.5) : 0);
+      const audioEvents = state.alive && flow.running() && lastReload > 0 && state.playerFc?.reload === 0
+        ? [...events, { type: "reload-ready", at: state.time }]
+        : events;
+      lastReload = state.playerFc?.reload ?? 0;
+      const hear = (x, y) => {
+        const s = project(x, y);
+        const nx = (s.x / Math.max(1, viewport.w)) * 2 - 1;
+        const ny = 1 - (s.y / Math.max(1, viewport.h)) * 2;
+        return { pan: Math.max(-1, Math.min(1, nx)), level: 1 / (1 + PLACEMENT_ROLLOFF * (nx * nx + ny * ny)) };
+      };
+      if (ducksBgm(audio.playEvents(audioEvents, hear))) bgm.duck();
+      const hullRate = (HULLS[p.hull]?.turnRate ?? HULLS.vanguard.turnRate) * (Math.PI / 180);
+      let turn = 0;
+      if (lastHeading !== null && seconds > 0 && Number.isFinite(subject.h)) {
+        const d = Math.abs(Math.atan2(Math.sin(subject.h - lastHeading), Math.cos(subject.h - lastHeading)));
+        turn = Math.min(1, d / (seconds * hullRate));
+      }
+      if (Number.isFinite(subject.h)) lastHeading = subject.h;
+      audio.setEngine(state.alive && flow.running() ? Math.min(1, Math.hypot(p.vx, p.vy) / 6.5) : 0, state.alive && flow.running() ? turn : 0);
 
       screens.update(seconds);
       syncInputVisuals();
