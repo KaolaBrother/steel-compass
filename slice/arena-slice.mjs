@@ -1,9 +1,9 @@
 import { arenaRevision, compileArena, navCellIndex } from "./arena/compile.mjs";
 import { canSee } from "./ai/perception.mjs";
-import { createDirector, phaseSpent, startPhase, stepDirector } from "./ai/director.mjs";
-import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad } from "./ai/roles.mjs";
+import { createDirector, phaseMarks, phaseSpent, startPhase, stepDirector } from "./ai/director.mjs";
+import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad, twinsApart, twinsTogether } from "./ai/roles.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
-import { createTank, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
+import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
 import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayerGun, stepSupports } from "./loadout.mjs";
 import { createArenaMissileContext, createMissileState, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
 import { createBeacon, createConvoy, createObjective, createStrongpoint, huntEscaping, markTarget, stepObjective } from "./objectives.mjs";
@@ -11,7 +11,7 @@ import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepP
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, PICKUP, SIM, STAGE, UNITS } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, NAV_COST, PICKUP, ROLES, SIM, STAGE, UNITS } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
@@ -105,6 +105,7 @@ export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, s
     beacon,
     convoy: null,
     strongpoints: [],
+    twins: null,
     squad: null,
     shells: createShellState(),
     world: createWorldPropsState(ctx.props, { seed: mix(seed, 0x51ed270b) }),
@@ -127,7 +128,7 @@ function beginPhase(sim, index, events) {
   const { stage, ctx, state } = sim;
   const spec = stage.phases[index];
   state.phase = index;
-  state.objective = createObjective(ctx.compiled, spec.objective);
+  state.objective = createObjective(ctx.compiled, spec.objective.kind === "hunt" ? { ...spec.objective, marks: Math.max(1, phaseMarks(spec)) } : spec.objective);
   state.intermission = null;
   state.convoy = null;
   state.strongpoints = [];
@@ -259,6 +260,42 @@ function reap(sim, from, events) {
     p.invincible = Math.max(0, p.invincible - SIM.dt);
     if (p.invincible === 0) p.invincibleSource = null;
   }
+}
+
+function syncTwins(sim, events) {
+  const { ctx, state } = sim;
+  const at = state.time;
+  const nav = ctx.planner.nav;
+  const twins = [];
+  for (const b of state.brains) {
+    if (b.role !== "twin") continue;
+    const t = state.enemies.find((e) => e.id === b.id);
+    if (!t || !(t.sp > 0)) continue;
+    if (spinAt(ctx.world, t.x, t.y)) t.spunAt = at;
+    const i = navCellIndex(nav, t.x, t.y);
+    if (i >= 0 && nav.cost[i] >= NAV_COST.molten && nav.cost[i] < Infinity) t.moltenAt = at;
+    twins.push(t);
+  }
+  if (twins.length !== 2) return;
+  const [leader, follower] = twins[0].id < twins[1].id ? twins : [twins[1], twins[0]];
+  const pair = state.twins ?? (state.twins = { together: false, split: null });
+  const x = (leader.x + follower.x) / 2;
+  const y = (leader.y + follower.y) / 2;
+  const enemies = [leader.id, follower.id];
+  if (!pair.together) {
+    if (!twinsTogether(leader, follower)) return;
+    pair.together = true;
+    if (pair.split) events.push({ type: "twins-joined", at, enemies, cause: pair.split, x, y });
+    pair.split = null;
+    return;
+  }
+  if (!twinsApart(leader, follower)) return;
+  pair.together = false;
+  const recent = (key) => twins.some((t) => at - (t[key] ?? -Infinity) <= ROLES.twin.cause);
+  const cause = recent("spunAt") ? "turntable" : recent("moltenAt") ? "pour" : null;
+  if (cause === null) return;
+  pair.split = cause;
+  events.push({ type: "twins-split", at, enemies, cause, x, y });
 }
 
 function respawn(sim, events) {
@@ -409,6 +446,7 @@ export function stepArenaSlice(sim, input = null) {
   const driveAction = steering && threatAhead(p, all, ctx.visible) ? { ...playerAction, hold: true } : playerAction;
   const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
   stepTanks(ctx.world, all, actions);
+  syncTwins(sim, events);
 
   if (state.alive) {
     if (stepFireControl(state.playerFc, p, playerAction, { tanks: all, visible: ctx.visible })) {
@@ -493,8 +531,24 @@ function gateMarkers(sim) {
   return ctx.compiled.markers.gates.map((gate) => ({ name: gate.name, state: soon.has(gate.name) ? "warning" : "idle" }));
 }
 
+function zoneMarkers(sim) {
+  const { state, stage } = sim;
+  const out = [];
+  stage.phases.forEach((phase, p) => {
+    if (phase.objective.kind !== "hold") return;
+    const live = p === state.phase && state.objective.kind === "hold" ? state.objective : null;
+    phase.objective.zones.forEach((zone, i) => {
+      const held = p < state.phase || (live !== null && (i < live.index || live.status === "won"));
+      const current = live !== null && i === live.index && live.status === "active";
+      const fill = held ? 1 : current ? live.zones[i].fill / live.zones[i].seconds : 0;
+      out.push({ name: zone.name, state: held ? "held" : current ? (live.contested ? "contested" : "active") : "idle", fill });
+    });
+  });
+  return out;
+}
+
 export function arenaMarkers(sim) {
-  return { beacon: sim.state.beacon, gates: gateMarkers(sim) };
+  return { beacon: sim.state.beacon, gates: gateMarkers(sim), zones: zoneMarkers(sim) };
 }
 
 export function arenaView(sim) {

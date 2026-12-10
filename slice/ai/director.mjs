@@ -4,6 +4,12 @@ import { ROLE_NAMES } from "./roles.mjs";
 const EPS = 1e-9;
 const TRIGGERS = Object.freeze(["at", "left", "progress"]);
 
+export function phaseMarks(phase) {
+  let n = 0;
+  for (const beat of phase.beats) for (const u of beat.units) if (u.mark) n += 1;
+  return n;
+}
+
 export function phaseCap(phase, index) {
   return phase.cap ?? DIRECTOR.caps[Math.min(index, DIRECTOR.caps.length - 1)];
 }
@@ -42,7 +48,9 @@ export function validateStage(stage, arena) {
         if (u.mark) phaseMarked += 1;
       }
     }
-    if (phase.objective.kind === "hunt" && phaseMarked !== 1) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs one`);
+    const twins = phase.beats.flatMap((beat) => beat.units).filter((u) => u.mark && u.role === "twin").length;
+    const wanted = twins === 2 ? 2 : 1;
+    if (phase.objective.kind === "hunt" && phaseMarked !== wanted) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs one, or a pair of twins`);
     if (phase.objective.kind !== "hunt" && phaseMarked > 0) problems.push(`phase ${p} marks a unit but is not a hunt`);
     marked += phaseMarked;
   });

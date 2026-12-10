@@ -134,6 +134,33 @@ test("hunt: destroying the marked target wins, and only the first mark counts", 
   assert.deepEqual(done.map((e) => [e.status, e.cause]), [["won", "destroyed"]]);
 });
 
+test("hunt: a pair of marks wins only when both are destroyed, and the marker follows the one left", () => {
+  const w = yard();
+  const objective = createObjective(w.compiled, { kind: "hunt", marks: 2 });
+  const a = enemy(w, 5, 0, 0, "armor");
+  const b = enemy(w, 6, 3, 0, "armor");
+  const other = enemy(w, 7, 6, 0);
+  assert.equal(markTarget(objective, a, 0), true);
+  assert.equal(markTarget(objective, b, 0), true);
+  assert.equal(markTarget(objective, other, 0), false);
+  assert.deepEqual(objective.targets, [5, 6]);
+  assert.equal(objective.target, 5);
+  assert.equal(objective.spMax, a.spMax + b.spMax);
+  stepObjective(objective, { at: 0, time: 0, events: [], tanks: [a, b, other], shells: [] }, []);
+  assert.deepEqual(objective.markers, [[a.x, a.y], [b.x, b.y]]);
+  a.sp = 0;
+  const first = [];
+  stepObjective(objective, { at: 1, time: 1, events: [{ type: "tank-destroyed", target: 5 }], tanks: [b, other], shells: [] }, first);
+  assert.equal(objective.status, "active", "one twin down is not the hunt");
+  assert.equal(objective.target, 6);
+  assert.deepEqual(objective.markers, [[b.x, b.y]]);
+  assert.equal(objective.progress, 0.5);
+  const done = [];
+  stepObjective(objective, { at: 2, time: 2, events: [{ type: "tank-destroyed", target: 6 }], tanks: [other], shells: [] }, done);
+  assert.equal(objective.status, "won");
+  assert.equal(objective.progress, 1);
+});
+
 test("hunt: the target escapes only after its time and only at its gate", () => {
   const w = yard();
   const objective = createObjective(w.compiled, { kind: "hunt", escape: { gate: "north", after: 10 } });

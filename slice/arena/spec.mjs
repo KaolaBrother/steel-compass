@@ -247,7 +247,7 @@ export function gate(name, at) {
 export function objective(name, at, extra = {}) {
   const entry = { name, at: point(at, `objective ${name}`) };
   if (extra.facing) entry.facing = point(extra.facing, `objective ${name} facing`);
-  for (const key of ["armor", "sp", "radius", "seconds"]) {
+  for (const key of ["armor", "sp", "radius", "seconds", "form"]) {
     if (extra[key] !== undefined) entry[key] = extra[key];
   }
   return entry;

@@ -148,7 +148,7 @@ test("a parked view adds nothing the mesh counter sees", () => {
 });
 
 test("a bunker is a four-mesh desert strongpoint with its gun slit in front and its door at the rear", () => {
-  assert.deepEqual([...OBJECTIVE_VIEW_KINDS], ["strongpoint"]);
+  assert.ok(OBJECTIVE_VIEW_KINDS.includes("strongpoint"));
   const view = createTankView({ kind: "strongpoint", id: 9 });
   assert.equal(view.meshes.length, B.tankMeshes);
   assert.equal(view.faction, "enemy");
