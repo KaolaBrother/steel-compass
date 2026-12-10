@@ -5,11 +5,13 @@
   "level": 7,
   "score": 200,
   "lives": 3,
+  "medalEvents": [],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-07",
     "level": 7,
+    "mutators": [],
     "arena": {
       "name": "钢铁城门 · Citadel Gate",
       "revision": "927743f7847c8947"
@@ -642,7 +644,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

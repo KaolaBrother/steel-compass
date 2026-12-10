@@ -9,6 +9,7 @@ import { PROVING_GROUND } from "../slice/arenas/proving-ground.mjs";
 import { PROVING_STAGE } from "../slice/arenas/proving-stage.mjs";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { createStageBot } from "../slice/sim-harness.mjs";
+import { applyMutators } from "../slice/mutators.mjs";
 import { SIM } from "../slice/tuning.mjs";
 import { CARDS } from "../slice/upgrades.mjs";
 import { compileArena } from "../slice/arena/compile.mjs";
@@ -77,6 +78,17 @@ test("the flow restores a checkpoint screen without carrying an old ending", () 
   assert.equal(flow.restore("play"), true);
   assert.equal(flow.snapshot().ending, null);
   assert.equal(flow.screen, "play");
+});
+
+
+test("a restored session accepts an equal mutator stage built independently", () => {
+  const ids = ["elite", "ironRain"];
+  const savedStage = applyMutators(STAGE_01_ENCOUNTER, ids);
+  const pageStage = applyMutators(STAGE_01_ENCOUNTER, ids);
+  const restored = createArenaSession(savedStage, { seed: 4 }).sim;
+  assert.doesNotThrow(() => createArenaSession(pageStage, { sim: restored }));
+  assert.throws(() => createArenaSession(STAGE_01_ENCOUNTER, { sim: restored }), /another stage/);
+  assert.throws(() => createArenaSession(applyMutators(STAGE_01_ENCOUNTER, ["elite"]), { sim: restored }), /another stage/);
 });
 
 test("the projection maps the ground to the screen and back", () => {

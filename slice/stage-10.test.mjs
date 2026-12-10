@@ -115,3 +115,14 @@ test("a breach without losing a tank earns the unbroken medal", () => {
   assert.equal(medal(r, "unbroken"), true);
   assert.equal(STAGE_10_ENCOUNTER.medals.length, 3);
 });
+
+test("an idle run earns no stage-10 medal: the defence falls before any breach", () => {
+  const sim = createArenaSlice(STAGE_10_ENCOUNTER, { seed: 3 });
+  const idle = createStageBot("idle");
+  const log = [...sim.events];
+  for (let k = 0; k < Math.round(75 / SIM.dt) && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, idle(sim)));
+  assert.equal(sim.state.outcome, "game-over");
+  assert.equal(log.some((e) => e.cause === "crush" && e.faction === "enemy"), false);
+  assert.equal(log.some((e) => e.type === "objective-progress" && e.status === "won"), false);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_10_ENCOUNTER.medals).map((m) => m.earned), [false, false, false]);
+});

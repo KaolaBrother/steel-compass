@@ -5,11 +5,222 @@
   "level": 6,
   "score": 100,
   "lives": 3,
+  "medalEvents": [
+    {
+      "type": "objective-progress",
+      "at": 3.4499999999999997,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.07303009402913332,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 6.016666666666667,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11257067596625567,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 6.383333333333333,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11286478387400027,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 7.616666666666666,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11315889396669825,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 8.25,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11345300618746015,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 8.716666666666667,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11374712048135417,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 9.083333333333334,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11404123679532258,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 9.383333333333333,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11433535507810254,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 9.65,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11462947528015084,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 9.883333333333333,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11492359735357244,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 10.083333333333334,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11521772125205243,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 10.25,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.1155118469307915,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 10.383333333333333,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11580597434644445,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 10.55,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11610010345706155,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 10.65,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11639423422203302,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 10.783333333333333,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11668836660203587,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 10.883333333333333,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11698250055898333,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 10.95,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11727663605597671,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 11.05,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11757077305725935,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 11.116666666666667,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11786491152817291,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 11.183333333333334,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11815905143511542,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 11.216666666666667,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11845319274550137,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 11.283333333333333,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11874733542772362,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 11.316666666666666,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11904147945111693,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 11.35,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11933562478592306,
+      "cause": "blocked"
+    },
+    {
+      "type": "objective-progress",
+      "at": 11.383333333333333,
+      "kind": "escort",
+      "status": "active",
+      "progress": 0.11962977140325763,
+      "cause": "blocked"
+    }
+  ],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-06",
     "level": 6,
+    "mutators": [],
     "arena": {
       "name": "暮色林地 · Twilight Forest",
       "revision": "79c4c01ea59a15f4"
@@ -827,7 +1038,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

@@ -65,10 +65,17 @@ function boundaryEvent(event, sim) {
   return event.type === "tank-hit" && event.target === sim.state.player.id && event.damage > 0;
 }
 
+export function sameArenaCheckpointMutators(snapshot, ids) {
+  const saved = snapshot?.version === ARENA_CHECKPOINT.version && Array.isArray(snapshot.arena?.mutators) ? snapshot.arena.mutators : [];
+  const wanted = Array.isArray(ids) ? ids : [];
+  return saved.length === wanted.length && saved.every((id) => wanted.includes(id));
+}
+
 export function createArenaCheckpoint(options = {}) {
   const current = options.current ?? (() => null);
   const restore = options.restore ?? (() => false);
   const levelOf = options.level ?? (() => current()?.sim?.stage?.level ?? null);
+  const accepts = options.accepts ?? (() => true);
   const enabled = options.enabled !== false;
   let flow = null;
   const legacy = createCheckpointSaver({
@@ -122,7 +129,7 @@ export function createArenaCheckpoint(options = {}) {
   function captureState() {
     if (!saveable()) throw new Error("arena is not at a saveable checkpoint");
     const c = current();
-    lastCapture = captureArenaCampaignSnapshot(c.sim, { screen: c.screen });
+    lastCapture = captureArenaCampaignSnapshot(c.sim, { screen: c.screen, medalEvents: c.medalEvents });
     return lastCapture;
   }
 
@@ -158,7 +165,7 @@ export function createArenaCheckpoint(options = {}) {
     }
     const loaded = saver.load() ?? legacy.load();
     const level = currentLevel();
-    if (loaded === null || loaded.state.level !== level) {
+    if (loaded === null || loaded.state.level !== level || !accepts(loaded.state)) {
       offered = null;
       return null;
     }

@@ -5,11 +5,13 @@
   "level": 4,
   "score": 300,
   "lives": 3,
+  "medalEvents": [],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-04",
     "level": 4,
+    "mutators": [],
     "arena": {
       "name": "运河大桥 · Canal Bridge",
       "revision": "1c31867a7699ad0c"
@@ -563,7 +565,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

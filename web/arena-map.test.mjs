@@ -1,0 +1,230 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { arenaMapNodes, arenaStageCard, openThrough } from "../slice/arena-map.mjs";
+import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
+import { compileArena } from "../slice/arena/compile.mjs";
+import { MAP_LABELS, arenaMapGroups, createArenaCampaignMap, paintArenaThumb } from "./arena/campaign-map.mjs";
+import { STAGE_01_ENCOUNTER, STAGE_01_MEDALS } from "../slice/arenas/stage-01.mjs";
+import { stageTheme } from "./stage-themes.mjs";
+
+function fakeContext() {
+  const calls = [];
+  const ctx = {
+    calls,
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    lineCap: "butt",
+    imageSmoothingEnabled: true,
+    fillRect: (...a) => calls.push(["fillRect", ...a]),
+    beginPath: () => calls.push(["beginPath"]),
+    moveTo: (...a) => calls.push(["moveTo", ...a]),
+    lineTo: (...a) => calls.push(["lineTo", ...a]),
+    closePath: () => calls.push(["closePath"]),
+    arc: (...a) => calls.push(["arc", ...a]),
+    fill: () => calls.push(["fill"]),
+    stroke: () => calls.push(["stroke"]),
+    save: () => calls.push(["save"]),
+    restore: () => calls.push(["restore"]),
+  };
+  return ctx;
+}
+
+function fakeElement(tag = "div") {
+  const listeners = new Map();
+  const classes = new Set();
+  const ctx = tag === "canvas" ? fakeContext() : null;
+  const node = {
+    tagName: tag.toUpperCase(),
+    children: [],
+    dataset: {},
+    attributes: {},
+    innerHTML: "",
+    _text: "",
+    get textContent() {
+      return node._text + node.children.map((c) => c.textContent).join("");
+    },
+    set textContent(value) {
+      node._text = value;
+      node.children = [];
+    },
+    set className(value) {
+      for (const name of String(value).split(/\s+/).filter(Boolean)) classes.add(name);
+    },
+    append(...nodes) {
+      node.children.push(...nodes);
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    click() {
+      for (const fn of listeners.get("click") ?? []) fn({ stopPropagation() {} });
+    },
+    focus() {},
+    getContext() {
+      return ctx;
+    },
+    ctx,
+    setAttribute(name, value) {
+      node.attributes[name] = String(value);
+    },
+    removeAttribute(name) {
+      delete node.attributes[name];
+    },
+    classList: {
+      add(name) {
+        classes.add(name);
+      },
+      toggle(name, on) {
+        if (on) classes.add(name);
+        else classes.delete(name);
+      },
+      contains: (name) => classes.has(name),
+    },
+  };
+  return node;
+}
+
+const doc = { createElement: (tag) => fakeElement(tag) };
+
+function fakeRecords(entries = {}, unlockedThrough = 1) {
+  return {
+    unlockedThrough,
+    stage: (level) => entries[level] ?? null,
+  };
+}
+
+function map(host, records, options = {}) {
+  const starts = [];
+  const m = createArenaCampaignMap(host, {
+    document: doc,
+    records,
+    onStart: (level) => starts.push(level),
+    ...options,
+  });
+  m.update();
+  return { m, starts };
+}
+
+function nodeOf(host, level) {
+  return host.children[0].querySelectorAll?.("button")
+    ?? host.children[0].children.flatMap((g) => g.children[1].children).find((b) => b.dataset.level === String(level));
+}
+
+function nodesOf(host) {
+  return host.children[0].children.flatMap((g) => g.children[1].children);
+}
+
+test("openThrough clamps the unlock frontier to the registry", () => {
+  assert.equal(openThrough(1), 1);
+  assert.equal(openThrough(0), 1);
+  assert.equal(openThrough(99), 10);
+  assert.equal(openThrough(undefined), 1);
+});
+
+test("arenaMapNodes locks past the frontier, carries stars and earned medals, highlights the next stage", () => {
+  const nodes = arenaMapNodes({
+    unlockedThrough: 3,
+    entries: {
+      1: { stars: 3, medals: ["bell-toll", "banked-shell"] },
+      2: { stars: 1, medals: [] },
+    },
+  });
+  assert.equal(nodes.length, 10);
+  assert.equal(nodes[0].locked, false);
+  assert.equal(nodes[0].stars, 3);
+  assert.equal(nodes[2].locked, false);
+  assert.equal(nodes[3].locked, true);
+  assert.deepEqual(nodes[0].medals.map((m) => [m.id, m.earned]), STAGE_01_MEDALS.map((m) => [m.id, m.id !== "drum-bloom"]));
+  assert.equal(nodes[2].highlighted, true);
+  assert.equal(nodes[1].highlighted, false);
+});
+
+test("arenaStageCard returns records-backed model or null for a stranger", () => {
+  assert.equal(arenaStageCard(42, null), null);
+  const card = arenaStageCard(1, { stars: 2, bestScore: 5100, bestTime: 71.4, medals: ["bell-toll"] });
+  assert.equal(card.title, "第一关 · 集市广场");
+  assert.equal(card.stars, 2);
+  assert.equal(card.bestScore, 5100);
+  assert.equal(card.medals[0].earned, true);
+  assert.equal(card.medals[1].earned, false);
+  assert.equal(card.medals[1].name, "桶爆");
+});
+
+test("the map paints a node per stage with hour groups, thumbnails, stars and medal pips", () => {
+  const host = fakeElement();
+  const { m } = map(host, fakeRecords({ 1: { stars: 2, medals: ["bell-toll"] } }, 3));
+  const groups = host.children[0].children;
+  assert.deepEqual(arenaMapGroups().map((g) => [g.hour, g.entries.length]), groups.map((g) => [g.dataset.hour, g.children[1].children.length]));
+  const node = nodeOf(host, 1);
+  assert.equal(node.dataset.locked, "false");
+  assert.equal(node.classList.contains("is-current"), false);
+  const stars = node.children[2].children;
+  assert.deepEqual(stars.map((s) => s.dataset.earned), ["true", "true", "false"]);
+  const medals = node.children[3].children;
+  assert.deepEqual(medals.map((s) => s.dataset.earned), ["true", "false", "false"]);
+  const second = nodeOf(host, 2);
+  assert.equal(second.classList.contains("is-current"), true);
+  assert.equal(nodeOf(host, 3).classList.contains("is-current"), false);
+  assert.equal(nodeOf(host, 4).dataset.locked, "true");
+  assert.equal(m.state().card, null);
+});
+
+test("a locked node shakes and cannot be opened; an open node shows its card and starts it", () => {
+  const host = fakeElement();
+  const { m, starts } = map(host, fakeRecords({}, 2));
+  assert.equal(m.choose(4), false);
+  assert.equal(m.state().shaking, 4);
+  assert.equal(m.state().card, null);
+  assert.equal(m.choose(2), true);
+  assert.equal(m.state().card, 2);
+  const card = host.children[1];
+  assert.equal(card.hidden, false);
+  assert.match(card.textContent, /第二关 · 老城弯街/);
+  assert.match(card.textContent, /最佳得分/);
+  m.start();
+  assert.deepEqual(starts, [2]);
+  assert.equal(m.state().card, null);
+});
+
+test("the card lists each medal's ask with its earned state", () => {
+  const host = fakeElement();
+  const { m } = map(host, fakeRecords({ 1: { stars: 1, medals: ["drum-bloom"] } }, 2));
+  m.open(1);
+  const medalList = host.children[1].children[0].children[3];
+  const items = medalList.children;
+  assert.equal(items.length, 3);
+  assert.equal(items[1].dataset.earned, "true");
+  assert.match(items[1].textContent, /桶爆/);
+  assert.match(items[1].textContent, /油桶连锁炸毁一辆坦克/);
+  assert.equal(items[0].dataset.earned, "false");
+});
+
+test("records changes re-render the nodes on the next update", () => {
+  const entries = {};
+  const records = fakeRecords(entries, 1);
+  const host = fakeElement();
+  const { m } = map(host, records);
+  assert.equal(nodeOf(host, 2).dataset.locked, "true");
+  entries[1] = { stars: 3, medals: ["bell-toll"] };
+  records.unlockedThrough = 2;
+  assert.equal(m.update(0.016), true);
+  assert.equal(nodeOf(host, 2).dataset.locked, "false");
+  assert.equal(nodeOf(host, 2).classList.contains("is-current"), true);
+});
+
+test("paintArenaThumb draws every view descriptor layer", () => {
+  const compiled = compileArena(STAGE_01_ENCOUNTER.arena);
+  const ctx = fakeContext();
+  paintArenaThumb(ctx, compiled, stageTheme(1).palette);
+  const fills = ctx.calls.filter(([k]) => k === "fill").length;
+  const strokes = ctx.calls.filter(([k]) => k === "stroke").length;
+  const arcs = ctx.calls.filter(([k]) => k === "arc").length;
+  const solids = compiled.view.solids.reduce((n, g) => n + g.solids.length, 0);
+  const chunks = compiled.view.runs.reduce((n, r) => n + r.chunks.length, 0);
+  assert.ok(fills + strokes >= solids + chunks, `draws ${fills + strokes} vs solids+chunks ${solids + chunks}`);
+  assert.ok(strokes >= chunks, `strokes ${strokes} vs run chunks ${chunks}`);
+  assert.ok(arcs >= compiled.markers.gates.length + 2, `marker arcs ${arcs}`);
+});

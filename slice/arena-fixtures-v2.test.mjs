@@ -8,16 +8,16 @@ import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { createStageBot } from "./sim-harness.mjs";
 
 const SPECS = new Map([
-  [1, { hash: "c1e9b1d661ee7209", bot: "defender", cut: 480 }],
-  [2, { hash: "299d873b6b8bd52d", bot: "escort", cut: 480 }],
-  [3, { hash: "ad0800be03175b88", bot: "breach", cut: 480 }],
-  [4, { hash: "b2f7a8f847fa638b", bot: "hold", cut: 480 }],
-  [5, { hash: "0e7a333911a71210", bot: "breach", cut: 778 }],
-  [6, { hash: "78d680bc0587574b", bot: "escort", cut: 720 }],
-  [7, { hash: "2203ba7fa16d555b", bot: "breach", cut: 480 }],
-  [8, { hash: "3f7d3b735d0f94be", bot: "hold", cut: 480 }],
-  [9, { hash: "4a8c109763cd64ac", bot: "escort", cut: 480 }],
-  [10, { hash: "6f29f699e5c4d179", bot: "defender", cut: 485 }],
+  [1, { hash: "5ef032893d56f664", bot: "defender", cut: 480 }],
+  [2, { hash: "ff67efa2a1a8290b", bot: "escort", cut: 480 }],
+  [3, { hash: "957db6490fa55d27", bot: "breach", cut: 480 }],
+  [4, { hash: "fd718b3d9838d58b", bot: "hold", cut: 480 }],
+  [5, { hash: "69e47f04304138e6", bot: "breach", cut: 778 }],
+  [6, { hash: "e60065b3ed6a81b0", bot: "escort", cut: 720 }],
+  [7, { hash: "f7a88834b3c02acc", bot: "breach", cut: 480 }],
+  [8, { hash: "3d2fd990d48a0697", bot: "hold", cut: 480 }],
+  [9, { hash: "999ed020921232f0", bot: "escort", cut: 480 }],
+  [10, { hash: "7acbb9da9f24b83b", bot: "defender", cut: 485 }],
 ]);
 
 function fixture(name) {
@@ -36,6 +36,8 @@ test("one committed mid-fight version-2 fixture per arena stage hydrates and res
     assert.equal(wire.screen, "play", name);
     assert.equal(wire.level, entry.number, name);
     assert.equal(wire.arena.stage, entry.stage.id, name);
+    assert.deepEqual(wire.arena.mutators, [], name);
+    assert.ok(Array.isArray(wire.medalEvents), name);
     assert.equal(wire.arena.revision, stageRevision(entry.stage), `${name}: regenerate the fixture for the current stage content`);
 
     const hydrated = hydrateArenaCampaignSnapshot(wire);
@@ -43,6 +45,7 @@ test("one committed mid-fight version-2 fixture per arena stage hydrates and res
     assert.ok(hydrated.arena.state.enemies.length > 0, `${name}: fixture is not mid-fight`);
     assert.ok(hydrated.arena.state.score > 0, `${name}: fixture has no earned score`);
     assert.equal(hydrated.arena.state.outcome, null, name);
+    assert.deepEqual(hydrated.medalEvents, wire.medalEvents, name);
 
     const uninterrupted = createArenaSlice(entry.stage, { seed: 100 + entry.number });
     const openingBot = createStageBot(spec.bot);

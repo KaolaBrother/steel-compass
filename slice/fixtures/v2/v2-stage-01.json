@@ -5,11 +5,13 @@
   "level": 1,
   "score": 300,
   "lives": 3,
+  "medalEvents": [],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-01",
     "level": 1,
+    "mutators": [],
     "arena": {
       "name": "集市广场 · Market Plaza",
       "revision": "3d7de75ae3d17140"
@@ -580,7 +582,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

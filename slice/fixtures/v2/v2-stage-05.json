@@ -5,11 +5,13 @@
   "level": 5,
   "score": 100,
   "lives": 3,
+  "medalEvents": [],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-05",
     "level": 5,
+    "mutators": [],
     "arena": {
       "name": "河畔星堡 · Star Fort",
       "revision": "bfcab5da9750a436"
@@ -965,7 +967,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

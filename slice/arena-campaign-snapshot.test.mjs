@@ -19,6 +19,7 @@ import { SnapshotError } from "./campaign-snapshot.mjs";
 import { ACTIONS } from "./screens.mjs";
 import { STAKES } from "./stakes.mjs";
 import { createStageBot } from "./sim-harness.mjs";
+import { MUTATOR_ORDER, applyMutators } from "./mutators.mjs";
 
 function fixture(name) {
   return JSON.parse(readFileSync(new URL(`./fixtures/v1/${name}`, import.meta.url), "utf8"));
@@ -105,6 +106,53 @@ test("a version-2 save inside each boss duel hydrates and continues exactly", ()
   }
 });
 
+
+test("a mutator-run snapshot hydrates the same stage variant exactly", () => {
+  for (const picked of [["mirror"], ["elite", "ironRain", "blackout", "rush"]]) {
+    const ids = MUTATOR_ORDER.filter((id) => picked.includes(id));
+    const stage = applyMutators(STAGE_01_ENCOUNTER, ids);
+    const sim = createArenaSlice(stage, { seed: 9 });
+    const bot = createStageBot("defender");
+    for (let k = 0; k < 180; k += 1) stepArenaSlice(sim, bot(sim));
+    const wire = captureArenaCampaignSnapshot(sim, { screen: "play" });
+    assert.deepEqual(wire.arena.mutators, ids);
+    const hydrated = hydrateArenaCampaignSnapshot(JSON.parse(JSON.stringify(wire)));
+    assert.equal(hydrated.stageStart, false);
+    assert.deepEqual(hydrated.arena.stage.mutators?.ids ?? [], ids);
+    assert.equal(arenaHash(hydrated.arena), arenaHash(sim));
+    const ahead = createStageBot("defender");
+    const behind = createStageBot("defender");
+    for (let k = 0; k < 120; k += 1) {
+      stepArenaSlice(sim, ahead(sim));
+      stepArenaSlice(hydrated.arena, behind(hydrated.arena));
+    }
+    assert.equal(arenaHash(hydrated.arena), arenaHash(sim));
+  }
+});
+
+
+test("a campaign snapshot carries medal events and a stage restart discards them", () => {
+  const sim = createArenaSlice(STAGE_01_ENCOUNTER, { seed: 5 });
+  const medalEvents = [
+    { type: "style-kill", kind: "crush", target: 12, at: 4.5 },
+    { type: "player-destroyed", phase: 0, at: 8 },
+  ];
+  const wire = captureArenaCampaignSnapshot(sim, { screen: "play", medalEvents });
+  assert.deepEqual(wire.medalEvents, medalEvents);
+  assert.notEqual(wire.medalEvents, medalEvents);
+  const hydrated = hydrateArenaCampaignSnapshot(JSON.parse(JSON.stringify(wire)));
+  assert.deepEqual(hydrated.medalEvents, medalEvents);
+  const stale = JSON.parse(JSON.stringify(wire));
+  stale.arena.revision = "stale-revision";
+  const restarted = hydrateArenaCampaignSnapshot(stale);
+  assert.equal(restarted.stageStart, true);
+  assert.deepEqual(restarted.medalEvents, []);
+  assert.throws(
+    () => hydrateArenaCampaignSnapshot({ ...wire, medalEvents: null }),
+    (error) => error instanceof SnapshotError && error.code === "invalid-shape",
+  );
+});
+
 test("malformed campaign envelopes and mismatched summaries are rejected by code", () => {
   const sim = createArenaSlice(STAGE_01_ENCOUNTER, { seed: 3 });
   const wire = captureArenaCampaignSnapshot(sim, { screen: "play" });
@@ -115,6 +163,8 @@ test("malformed campaign envelopes and mismatched summaries are rejected by code
     ["score", { ...wire, score: -1 }, "invalid-number"],
     ["lives", { ...wire, lives: 0 }, "invalid-number"],
     ["summary", { ...wire, score: wire.score + 1 }, "invalid-checkpoint"],
+    ["unknown mutator", { ...wire, arena: { ...wire.arena, mutators: ["bogus"] } }, "invalid-shape"],
+    ["mutator mismatch", { ...wire, arena: { ...wire.arena, mutators: ["elite"] } }, "invalid-checkpoint"],
     ["version", { ...wire, version: 3 }, "unsupported-version"],
   ]) {
     assert.throws(

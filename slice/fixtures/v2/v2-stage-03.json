@@ -5,11 +5,13 @@
   "level": 3,
   "score": 200,
   "lives": 3,
+  "medalEvents": [],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-03",
     "level": 3,
+    "mutators": [],
     "arena": {
       "name": "碉堡弧线 · Bunker Arc",
       "revision": "76dbd39e98a27ab4"
@@ -709,7 +711,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

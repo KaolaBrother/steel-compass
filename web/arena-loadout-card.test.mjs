@@ -137,6 +137,82 @@ test("gamepad: the d-pad changes the loadout and A starts", () => {
   assert.deepEqual(starts, [{ hull: "vanguard", gun: "autocannon", support: "missiles" }]);
 });
 
+function cardWithMutators(stars, medals, mutators = [], loadout = LOADOUT.start) {
+  const changes = [];
+  const starts = [];
+  const c = createLoadoutCard({ doc, onChange: (l) => changes.push(l), onStart: (l) => starts.push(l) });
+  c.render(loadoutCardModel({ loadout, stars, medals, mutators }));
+  return { c, changes, starts };
+}
+
+test("the mutator row appears only when medals are tracked; prices gate each choice", () => {
+  const plain = loadoutCardModel({ loadout: LOADOUT.start, stars: 5 });
+  assert.deepEqual(plain.rows.map((r) => r.slot), ["hull", "gun", "support"]);
+  const model = loadoutCardModel({ loadout: LOADOUT.start, stars: 5, medals: 5, mutators: ["mirror"] });
+  const row = model.rows.at(-1);
+  assert.equal(row.slot, "mutators");
+  assert.equal(row.label, "变异");
+  assert.equal(row.multiple, true);
+  assert.deepEqual(row.choices.map((c) => [c.id, c.locked, c.price, c.selected]), [
+    ["mirror", false, 2, true],
+    ["elite", true, 14, false],
+    ["ironRain", true, 9, false],
+    ["blackout", true, 18, false],
+    ["rush", false, 5, false],
+  ]);
+  const { c } = cardWithMutators(5, 5, ["mirror"]);
+  const elite = buttonOf(c, "mutators", "elite");
+  assert.equal(elite.dataset.locked, "true");
+  assert.match(elite.attributes["aria-label"], /14 枚勋章/);
+  assert.equal(buttonOf(c, "mutators", "mirror").classList.contains("is-selected"), true);
+});
+
+test("tapping toggles unlocked mutators into the mutators list; locked ones stay put", () => {
+  const { c, changes, starts } = cardWithMutators(5, 5);
+  buttonOf(c, "mutators", "blackout").click();
+  assert.deepEqual(changes, []);
+  buttonOf(c, "mutators", "rush").click();
+  assert.deepEqual(changes.at(-1).mutators, ["rush"]);
+  buttonOf(c, "mutators", "mirror").click();
+  assert.deepEqual(changes.at(-1).mutators, ["mirror", "rush"]);
+  buttonOf(c, "mutators", "rush").click();
+  assert.deepEqual(changes.at(-1).mutators, ["mirror"]);
+  assert.equal(buttonOf(c, "mutators", "rush").classList.contains("is-selected"), false);
+  c.startButton.click();
+  assert.deepEqual(starts.at(-1), { hull: "vanguard", gun: "cannon", support: "missiles", mutators: ["mirror"] });
+});
+
+test("keyboard: ←→ move the dashed cursor on the mutator row, Enter toggles the focused mutator", () => {
+  const { c } = cardWithMutators(5, 18);
+  c.key({ key: "ArrowDown", code: "ArrowDown" });
+  c.key({ key: "ArrowDown", code: "ArrowDown" });
+  c.key({ key: "ArrowDown", code: "ArrowDown" });
+  assert.equal(c.state().focus, 3);
+  c.key({ key: "ArrowRight", code: "ArrowRight" });
+  assert.deepEqual(c.loadout().mutators, []);
+  c.key({ key: "Enter", code: "Enter" });
+  assert.deepEqual(c.loadout().mutators, ["elite"], "cursor sat on elite after one right step");
+  c.key({ key: "ArrowLeft", code: "ArrowLeft" });
+  c.key({ key: "Enter", code: "Enter" });
+  assert.deepEqual(c.loadout().mutators, ["mirror", "elite"]);
+  c.key({ key: "ArrowRight", code: "ArrowRight" });
+  c.key({ key: "Enter", code: "Enter" });
+  assert.deepEqual(c.loadout().mutators, ["mirror"], "elite toggled back off");
+  const cursor = rowsOf(c).find((r) => r.dataset.slot === "mutators").children[1].children.findIndex((b) => b.classList.contains("is-cursor"));
+  assert.equal(cursor, 1);
+});
+
+test("the mutator multiplier label rides on each choice's description", () => {
+  const { c } = cardWithMutators(5, 18);
+  c.key({ key: "ArrowDown", code: "ArrowDown" });
+  c.key({ key: "ArrowDown", code: "ArrowDown" });
+  c.key({ key: "ArrowDown", code: "ArrowDown" });
+  c.key({ key: "ArrowRight", code: "ArrowRight" });
+  const desc = rowsOf(c).find((r) => r.dataset.slot === "mutators").children[2].textContent;
+  assert.match(desc, /得分 ×1\.3/);
+  assert.match(buttonOf(c, "mutators", "elite").textContent, /×1\.3/);
+});
+
 test("the session starts with the chosen loadout: the player's view follows the hull and the support button the support", () => {
   const session = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4, loadout: { hull: "bastion", gun: "railgun", support: "smoke" } });
   const p = session.sim.state.player;

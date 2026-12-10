@@ -99,9 +99,9 @@ export const STAGE_06 = arena({
 });
 
 export const STAGE_06_MEDALS = Object.freeze([
-  Object.freeze({ id: "on-trail", name: "循迹", check: Object.freeze({ event: Object.freeze({ type: "ghost-track" }) }) }),
-  Object.freeze({ id: "unblocked", name: "一路平川", check: Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "escort", cause: "blocked" }) }) }),
-  Object.freeze({ id: "felled", name: "伐倒", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "crush" }) }) }),
+  Object.freeze({ id: "on-trail", name: "循迹", desc: "追踪到幽轨留下的足迹", check: Object.freeze({ event: Object.freeze({ type: "ghost-track" }) }) }),
+  Object.freeze({ id: "unblocked", name: "一路平川", desc: "车队全程没有被阻挡", check: Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "escort", cause: "blocked" }) }) }),
+  Object.freeze({ id: "felled", name: "伐倒", desc: "伐倒树木砸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "crush" }) }) }),
 ]);
 
 export const STAGE_06_ENCOUNTER = Object.freeze({

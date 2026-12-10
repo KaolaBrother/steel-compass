@@ -5,11 +5,13 @@
   "level": 8,
   "score": 200,
   "lives": 3,
+  "medalEvents": [],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-08",
     "level": 8,
+    "mutators": [],
     "arena": {
       "name": "铸造厂 · Foundry Crossfire",
       "revision": "c37c785c3feef204"
@@ -626,7 +628,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

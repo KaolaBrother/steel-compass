@@ -347,6 +347,85 @@
   animation: map-node-shake 0.45s ease-in-out;
 }
 
+#screens.amap {
+  display: flex;
+  padding: clamp(10px, 2.5vw, 26px);
+  background: radial-gradient(120% 90% at 50% 0%, #16202e 0%, #0b1119 55%, #060a10 100%);
+  pointer-events: auto;
+  touch-action: pan-y;
+  overflow-y: auto;
+}
+
+.amap-medals {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  color: var(--ui-player);
+}
+
+.amap-medal {
+  display: inline-flex;
+  opacity: 0.22;
+}
+
+.amap-medal[data-earned="true"] {
+  opacity: 1;
+}
+
+.amap-card-medals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.amap-card-medal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid #2b3d52;
+  border-radius: 10px;
+  background: rgba(13, 19, 27, 0.9);
+  color: #8696a7;
+}
+
+.amap-card-medal[data-earned="true"] {
+  color: #e8eef5;
+  border-color: #4a6789;
+}
+
+.amap-card-medal-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--ui-player);
+}
+
+.amap-card-medal[data-earned="false"] .amap-card-medal-icon {
+  color: #55677d;
+}
+
+.amap-card-medal-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.amap-card-medal-name {
+  font-size: var(--ui-text-sm);
+  font-weight: 700;
+}
+
+.amap-card-medal-desc {
+  color: #9fb0c2;
+  font-size: var(--ui-text-xs);
+  line-height: 1.4;
+}
+
 @keyframes map-node-shake {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-4px); }
@@ -1020,6 +1099,66 @@
   color: var(--ui-ink);
   font-size: var(--ui-text-xs);
   font-weight: 800;
+}
+
+.arena-medal-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arena-medal {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: 5px var(--ui-space-3);
+  border-radius: var(--ui-radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ui-steel);
+  text-align: left;
+}
+
+.arena-medal[data-earned="true"] {
+  color: var(--ui-player);
+  background: rgba(255, 200, 61, 0.12);
+}
+
+.arena-medal-text {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
+.arena-medal-name {
+  font-weight: 800;
+}
+
+.arena-medal-desc {
+  color: var(--ui-steel);
+  font-size: var(--ui-text-xs);
+}
+
+.arena-mutators {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.arena-mutator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px var(--ui-space-2);
+  border: 1px solid rgba(255, 200, 61, 0.45);
+  border-radius: 999px;
+  color: var(--ui-player);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
 }
 
 .complete-actions {

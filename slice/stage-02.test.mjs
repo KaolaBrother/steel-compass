@@ -199,3 +199,14 @@ test("scripted bot runs earn each stage-2 medal", () => {
   assert.equal(untouched.log.filter((e) => e.type === "tank-hit" && e.target === 1 && e.damage > 0).length, 0);
   assert.equal(earned(untouched, "untouched-convoy"), true);
 });
+
+test("an idle run earns no stage-2 medal: the convoy is hit and nothing is styled", () => {
+  const sim = createArenaSlice(STAGE_02_ENCOUNTER, { seed: 3 });
+  const idle = createStageBot("idle");
+  const log = [...sim.events];
+  for (let k = 0; k < Math.round(60 / SIM.dt) && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, idle(sim)));
+  assert.equal(sim.state.outcome, "game-over");
+  assert.deepEqual(log.filter((e) => e.type === "style-kill"), []);
+  assert.equal(log.some((e) => e.type === "tank-hit" && e.target === 1 && e.damage > 0), true);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_02_ENCOUNTER.medals).map((m) => m.earned), [false, false, false]);
+});

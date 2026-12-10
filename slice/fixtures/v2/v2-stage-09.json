@@ -5,11 +5,13 @@
   "level": 9,
   "score": 1300,
   "lives": 3,
+  "medalEvents": [],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-09",
     "level": 9,
+    "mutators": [],
     "arena": {
       "name": "月下港湾 · Moonlit Harbour",
       "revision": "e4a7832f0fcf740d"
@@ -668,7 +670,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

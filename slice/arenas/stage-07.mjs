@@ -112,9 +112,9 @@ export const STAGE_07 = arena({
 });
 
 export const STAGE_07_MEDALS = Object.freeze([
-  Object.freeze({ id: "unbroken", name: "无损", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "breach", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed", phase: 0 }) })]) }),
-  Object.freeze({ id: "gallery-gun", name: "高台", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "high" }) }) }),
-  Object.freeze({ id: "hoist-blast", name: "吊仓", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
+  Object.freeze({ id: "unbroken", name: "无损", desc: "破袭阶段不损失一辆坦克", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "breach", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed", phase: 0 }) })]) }),
+  Object.freeze({ id: "gallery-gun", name: "高台", desc: "从高台击毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "high" }) }) }),
+  Object.freeze({ id: "hoist-blast", name: "吊仓", desc: "用连锁爆炸摧毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
 ]);
 
 export const STAGE_07_ENCOUNTER = Object.freeze({

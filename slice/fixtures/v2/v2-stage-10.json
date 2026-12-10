@@ -5,11 +5,13 @@
   "level": 10,
   "score": 100,
   "lives": 3,
+  "medalEvents": [],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-10",
     "level": 10,
+    "mutators": [],
     "arena": {
       "name": "最后的围城 · The Last Siege",
       "revision": "4bc57e17d98b02eb"
@@ -1074,7 +1076,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {

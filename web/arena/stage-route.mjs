@@ -19,6 +19,17 @@ export function stageHref(search, number) {
   return `?${params}`;
 }
 
+export function mapHref(search) {
+  const params = new URLSearchParams(search);
+  params.delete(STAGE_PARAM);
+  params.delete("kit");
+  params.delete("theme");
+  params.delete("mut");
+  params.delete("phase");
+  const query = params.toString();
+  return query.length > 0 ? `?${query}` : "?";
+}
+
 export function stagePageTitle(title) {
   return `竞技场 · ${title}`;
 }

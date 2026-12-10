@@ -4,7 +4,8 @@ import test from "node:test";
 
 import { createArenaSlice, stepArenaSlice } from "../slice/arena-slice.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
-import { ARENA_CHECKPOINT, arenaCheckpointSummary, createArenaCheckpoint } from "./arena/checkpoint.mjs";
+import { applyMutators } from "../slice/mutators.mjs";
+import { ARENA_CHECKPOINT, arenaCheckpointSummary, createArenaCheckpoint, sameArenaCheckpointMutators } from "./arena/checkpoint.mjs";
 
 function memoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -103,6 +104,35 @@ test("a stored version-2 checkpoint is offered, validated and passed to the rest
   assert.equal(result.restored, true);
   assert.equal(second.restored().kind, "campaign");
   assert.equal(second.restored().arena.stage, STAGE_01_ENCOUNTER.id);
+});
+
+
+test("a mutator checkpoint is offered only to the same stage variant", () => {
+  const storage = memoryStorage();
+  const stage = applyMutators(STAGE_01_ENCOUNTER, ["elite"]);
+  const sim = createArenaSlice(stage, { seed: 6 });
+  for (let k = 0; k < 60; k += 1) stepArenaSlice(sim, null);
+  const make = (ids) => createArenaCheckpoint({
+    storage,
+    events: null,
+    document: null,
+    level: () => 1,
+    accepts: (snapshot) => sameArenaCheckpointMutators(snapshot, ids),
+    current: () => ({ sim, screen: "play", medalEvents: [{ type: "style-kill", kind: "crush", target: 8 }] }),
+    restore: () => true,
+  });
+  assert.equal(make([]).writeCheckpoint(), true);
+  const wire = JSON.parse(storage.map.get(ARENA_CHECKPOINT.key)).state;
+  assert.deepEqual(wire.arena.mutators, ["elite"]);
+  assert.deepEqual(wire.medalEvents, [{ type: "style-kill", kind: "crush", target: 8 }]);
+  assert.equal(sameArenaCheckpointMutators(wire, ["elite"]), true);
+  assert.equal(sameArenaCheckpointMutators(wire, []), false);
+  assert.equal(sameArenaCheckpointMutators(fixture("v1-stage1-brick-courtyard.json"), []), true);
+  assert.equal(sameArenaCheckpointMutators(fixture("v1-stage1-brick-courtyard.json"), ["elite"]), false);
+  assert.equal(make(["elite"]).summary().level, 1);
+  assert.equal(make([]).summary(), null);
+  assert.equal(make([]).continueSaved().restored, false);
+  assert.equal(make(["elite"]).continueSaved().restored, true);
 });
 
 test("a v1 campaign state under the version-2 key reads as a stage restart and Continue says so", () => {

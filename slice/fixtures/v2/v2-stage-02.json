@@ -5,11 +5,32 @@
   "level": 2,
   "score": 100,
   "lives": 3,
+  "medalEvents": [
+    {
+      "type": "tank-hit",
+      "at": 6.133333333333333,
+      "x": 2.6653486974882794,
+      "y": -16.955708195160696,
+      "cause": "shell",
+      "zone": "front",
+      "shell": 1,
+      "bounced": false,
+      "originTier": 0,
+      "source": "enemy",
+      "owner": 2,
+      "target": 1,
+      "faction": "player",
+      "damage": 1,
+      "sp": 9,
+      "blocked": false
+    }
+  ],
   "arena": {
     "version": 2,
     "kind": "arena",
     "stage": "stage-02",
     "level": 2,
+    "mutators": [],
     "arena": {
       "name": "老城弯街 · Crescent Street",
       "revision": "a8709e0dca8cca65"
@@ -943,7 +964,9 @@
           "blocked": 0,
           "emptySince": null
         },
-        "result": null
+        "result": null,
+        "mutators": null,
+        "rain": null
       }
     },
     "nav": {
