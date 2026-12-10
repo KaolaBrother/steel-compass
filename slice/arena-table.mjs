@@ -1,8 +1,9 @@
 import { ARENA_BOTS, formatArenaStageSweep, formatArenaStageTable, runArenaSeedSet, runArenaStageSweep } from "./sim-harness.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
+import { RIVER_PROVING_STAGE } from "./arenas/river-proving.mjs";
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
 
-const STAGES = Object.freeze({ [PROVING_STAGE.id]: PROVING_STAGE, [STAGE_01_ENCOUNTER.id]: STAGE_01_ENCOUNTER });
+const STAGES = Object.freeze({ [PROVING_STAGE.id]: PROVING_STAGE, [STAGE_01_ENCOUNTER.id]: STAGE_01_ENCOUNTER, [RIVER_PROVING_STAGE.id]: RIVER_PROVING_STAGE });
 
 function arg(name) {
   const i = process.argv.indexOf(name);

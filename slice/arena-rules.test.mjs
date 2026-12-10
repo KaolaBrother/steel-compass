@@ -4,6 +4,7 @@ import test from "node:test";
 import { ARENA_ALLOW, ARENA_RULE_NAMES, breachBand, evaluateArena } from "./arena/rules.mjs";
 import { arena, canopy, polygon, polyline, wall } from "./arena/spec.mjs";
 import { PROVING_GROUND } from "./arenas/proving-ground.mjs";
+import { RIVER_PROVING } from "./arenas/river-proving.mjs";
 import { BOSS_FIXTURES, RULE_FIXTURES } from "./fixtures/arena-rules.mjs";
 import { ARENA_RULES } from "./tuning.mjs";
 
@@ -35,6 +36,15 @@ test("the proving ground passes every rule with an empty allow-list", () => {
   assert.ok(result.measures.mirror.leftRight <= ARENA_RULES.mirrorLimit);
   assert.ok(result.measures.mirror.topBottom <= ARENA_RULES.mirrorLimit);
   assert.ok(result.measures.narrowestRoute >= ARENA_RULES.minPassage);
+});
+
+test("the river proving ground passes every rule with an empty allow-list", () => {
+  const result = evaluateArena(RIVER_PROVING);
+  assert.deepEqual(result.failures, []);
+  const band = breachBand(RIVER_PROVING.level);
+  assert.ok(result.measures.breach >= band.min && result.measures.breach <= band.max);
+  assert.ok(result.measures.mirror.leftRight <= ARENA_RULES.mirrorLimit);
+  assert.ok(result.measures.mirror.topBottom <= ARENA_RULES.mirrorLimit);
 });
 
 test("each of the eleven rules has a failing fixture that names the arena, the rule and the place", () => {
