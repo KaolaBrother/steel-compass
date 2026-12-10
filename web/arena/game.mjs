@@ -214,7 +214,7 @@ async function main() {
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
-  const pool = createTankPool({ scene: app.scene, height });
+  const pool = createTankPool({ scene: app.scene, height, look });
   const playerViews = new Map();
   const playerViewFor = (kind) => {
     if (!playerViews.has(kind)) playerViews.set(kind, createTankView({ kind, id: 0, height }));

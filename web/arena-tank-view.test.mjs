@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Group } from "@vrpai/sdk";
 import { ARENA_VIEW, FIRE } from "../slice/tuning.mjs";
+import { STAGE_02_ENCOUNTER } from "../slice/arenas/stage-02.mjs";
 import { STAGE_03_ENCOUNTER } from "../slice/arenas/stage-03.mjs";
+import { COURTYARD_LOOK } from "./arena/courtyard.mjs";
 import { DESERT_LOOK } from "./arena/desert.mjs";
 import { blendPose } from "./arena/loop.mjs";
 import { countMeshes } from "./arena/readout.mjs";
@@ -175,6 +177,44 @@ test("a bunker is a four-mesh desert strongpoint with its gun slit in front and 
   }
   assert.ok(slit > 0, "the firing slit faces forward");
   assert.ok(door > 0, "the rear door sits on the back face");
+});
+
+test("the convoy is a four-mesh courtyard supply wagon with a canvas load, wood trim, lamps and wheels", () => {
+  assert.ok(OBJECTIVE_VIEW_KINDS.includes("convoy"));
+  const view = createTankView({ kind: "convoy", id: 8, look: "courtyard" });
+  assert.equal(view.meshes.length, B.tankMeshes);
+  assert.equal(view.faction, "player");
+  assert.ok(!TANK_VIEW_KINDS.includes("convoy"));
+  for (const mesh of view.meshes) assertLayout(mesh.geometry, mesh.name);
+  const hasColor = (mesh, rgb) => {
+    const color = mesh.geometry.getAttribute("color");
+    for (let i = 0; i < color.count; i += 1) {
+      if (rgb.every((c, k) => Math.abs(color.array[i * 3 + k] - c) < 1e-6)) return true;
+    }
+    return false;
+  };
+  assert.ok(hasColor(view.meshes[3], COURTYARD_LOOK.plaster[2]), "canvas cargo cover");
+  assert.ok(hasColor(view.meshes[3], COURTYARD_LOOK.roof[0]), "courtyard red cargo roof");
+  assert.ok(hasColor(view.meshes[0], [1, 0.72, 0.32]), "convoy lamps");
+  assert.ok(hasColor(view.meshes[1], [0.07, 0.07, 0.08]), "dark wheels");
+  assert.notEqual(createTankView({ kind: "convoy", id: 10 }).meshes[0].geometry, view.meshes[0].geometry, "the harbour and courtyard convoy geometries are distinct");
+  const scene = new Group();
+  const pool = createTankPool({ scene, look: "courtyard" });
+  pool.acquire({ kind: "basic", id: 11 });
+  pool.release(11);
+  const pooled = pool.acquire({ kind: "convoy", id: 12 });
+  assert.ok(hasColor(pooled.meshes[3], COURTYARD_LOOK.plaster[2]), "the pool passes the stage look through a reskin");
+});
+
+test("stage 2 poses its convoy as an objective view, distinct from the player's hull", () => {
+  const session = createArenaSession(STAGE_02_ENCOUNTER, { seed: 1 });
+  const poses = capturePoses(session.sim);
+  const convoy = poses.filter((p) => p.kind === "convoy");
+  assert.equal(convoy.length, 1);
+  assert.equal(convoy[0].faction, "player");
+  assert.notEqual(convoy[0].id, 0);
+  assert.ok(PLAYER_VIEW_KINDS.includes(poses.find((p) => p.id === 0).kind));
+  assert.doesNotThrow(() => createTankView({ kind: convoy[0].kind, id: convoy[0].id }));
 });
 
 test("stage 3 poses its three bunkers, and a destroyed bunker leaves the poses", () => {

@@ -4,6 +4,7 @@ import { uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
 import { enter, leave } from "../fx-park.mjs";
 import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
 import { FORECOURT_LOOK } from "./citadel.mjs";
+import { COURTYARD_LOOK } from "./courtyard.mjs";
 import { DESERT_LOOK } from "./desert.mjs";
 import { HARBOUR_LOOK, SIEGE_LOOK } from "./siege.mjs";
 
@@ -419,6 +420,38 @@ const BUILDS = {
       turretY: HULL_TOP,
     };
   },
+  courtyardConvoy() {
+    const wood = [0.42, 0.27, 0.14];
+    const canvas = COURTYARD_LOOK.plaster[2];
+    const lamp = [1, 0.72, 0.32];
+    const wheel = (z) => drum(0.28, 0.28, 0.18, 12, { y: 0.28, z, rz: Math.PI / 2, color: DARK });
+    return {
+      hull: [
+        box(1.58, 0.34, 2.18, { y: 0.62, color: GOLD }),
+        box(1.76, 0.16, 2.34, { y: 0.84, color: wood }),
+        box(1.5, 0.28, 0.22, { y: 0.74, z: -1.1, rx: -0.16, color: TEAL }),
+        box(0.28, 0.22, 0.1, { x: -0.54, y: 0.8, z: -1.18, color: lamp }),
+        box(0.28, 0.22, 0.1, { x: 0.54, y: 0.8, z: -1.18, color: lamp }),
+        box(0.2, 0.42, 0.72, { x: -0.68, y: 1.08, z: 0.78, color: wood }),
+        box(0.2, 0.42, 0.72, { x: 0.68, y: 1.08, z: 0.78, color: wood }),
+      ],
+      turret: [
+        box(1.34, 0.56, 1.42, { y: 0.28, z: 0.16, color: canvas }),
+        box(1.46, 0.12, 1.54, { y: 0.62, z: 0.16, color: COURTYARD_LOOK.roof[0] }),
+        box(0.14, 0.42, 1.46, { x: -0.66, y: 0.32, z: 0.16, color: wood }),
+        box(0.14, 0.42, 1.46, { x: 0.66, y: 0.32, z: 0.16, color: wood }),
+      ],
+      sides: [
+        box(0.18, 0.14, 2.05, { y: 0.28, color: wood }),
+        wheel(-0.72),
+        wheel(0),
+        wheel(0.72),
+      ],
+      track: { x: 0.94, h: 0.56, len: 2.1 },
+      muzzle: { x: 0, y: 0.3, z: -1.2 },
+      turretY: 0.88,
+    };
+  },
   strongpoint(c) {
     const bottom = [[-1.25, 1.1], [1.25, 1.1], [1.25, -1.1], [-1.25, -1.1]];
     const top = bottom.map(([x, z]) => [x * 0.82, z * 0.8]);
@@ -467,7 +500,8 @@ const BUILDS = {
       turretY: 1.46,
     };
   },
-  convoy(c) {
+  convoy(c, look) {
+    if (look === "courtyard") return BUILDS.courtyardConvoy();
     const H = HARBOUR_LOOK;
     const bottom = [[-0.85, 1.3], [0.85, 1.3], [0.85, -1.3], [-0.85, -1.3]];
     const top = [[-0.72, 1.2], [0.72, 1.2], [0.72, -0.3], [-0.72, -0.3]];
@@ -712,17 +746,19 @@ function trackGeometry(t) {
   return parts;
 }
 
-function kindParts(kind) {
+function kindParts(kind, look = null) {
   const info = KIND_INFO[kind];
   if (!info) throw new Error(`unknown tank view kind: ${kind}`);
   const c = { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent, blade: info.blade ?? info.accent };
-  const built = BUILDS[kind](c);
+  const variant = kind === "convoy" ? (look === "courtyard" ? "courtyard" : "harbour") : null;
+  const built = BUILDS[kind](c, variant);
+  const cache = variant ? `${kind}:${variant}` : kind;
   const scale = info.scale;
   const track = built.track ?? {};
   return {
-    hull: kindGeometry(kind, "hull", () => mergeColored(scaleParts(built.hull, scale))),
-    turret: kindGeometry(kind, "turret", () => mergeColored(scaleParts(built.turret, scale))),
-    track: kindGeometry(kind, "track", () => mergeColored(scaleParts(built.sides ?? trackGeometry(track), scale))),
+    hull: kindGeometry(cache, "hull", () => mergeColored(scaleParts(built.hull, scale))),
+    turret: kindGeometry(cache, "turret", () => mergeColored(scaleParts(built.turret, scale))),
+    track: kindGeometry(cache, "track", () => mergeColored(scaleParts(built.sides ?? trackGeometry(track), scale))),
     trackX: (track.x ?? 1.02) * scale,
     trackY: ((track.h ?? 0.56) / 2) * scale,
     turretY: (built.turretY ?? HULL_TOP) * scale,
@@ -741,9 +777,9 @@ export function facingYaw(fx, fy) {
   return Math.atan2(-fx, -fy);
 }
 
-export function createTankView({ kind, id, height = () => 0 }) {
+export function createTankView({ kind, id, height = () => 0, look = null }) {
   if (!KIND_INFO[kind]) throw new Error(`unknown tank view kind: ${kind}`);
-  let parts = kindParts(kind);
+  let parts = kindParts(kind, look);
   const root = new Group();
   const slope = new Group();
   root.add(slope);
@@ -889,7 +925,7 @@ export function createTankView({ kind, id, height = () => 0 }) {
       if (!KIND_INFO[nextKind]) throw new Error(`unknown tank view kind: ${nextKind}`);
       kind = nextKind;
       id = nextId;
-      parts = kindParts(kind);
+      parts = kindParts(kind, look);
       view.faction = KIND_INFO[kind].faction;
       recoilClock = 0;
       kickClock = 0;
@@ -908,7 +944,7 @@ export function createTankView({ kind, id, height = () => 0 }) {
   return view;
 }
 
-export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height }) {
+export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height, look = null }) {
   const active = new Map();
   const idle = [];
   let created = 0;
@@ -931,7 +967,7 @@ export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height }
         view = idle.shift();
         view.reskin(spec.kind, spec.id);
       } else if (created < size) {
-        view = createTankView({ kind: spec.kind, id: spec.id, height });
+        view = createTankView({ kind: spec.kind, id: spec.id, height, look });
         created += 1;
       } else {
         return null;
