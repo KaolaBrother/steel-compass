@@ -57,9 +57,9 @@
 
 ### 代价与节奏
 
-- 共 41 个子任务，分 6 波（第 7 节）。第 0–1 波打地基和战斗核心，第 2 波做出**垂直切片**：第 1 关在新系统里完整可玩。
+- 共 43 个子任务，分 6 波（第 7 节）；采纳时是 41 个，切片关口按实测结果增加了 2 个（第 9.4 节）。第 0–1 波打地基和战斗核心，第 2 波做出**垂直切片**：第 1 关在新系统里完整可玩。
 - 切片完成后有一道 **Owner 关口**：您亲手试玩第 1 关，决定继续、调整还是停止。此前 v9 一直是线上版本，没有任何玩家可见的变化。
-- 建议采纳后先登记前 16 个任务（第 0–2 波）；其余 25 个在关口之后按实测结果登记，避免把注定要改的任务提前写死。
+- 建议采纳后先登记前 16 个任务（第 0–2 波）；其余 27 个在关口之后按实测结果登记，避免把注定要改的任务提前写死。
 
 ### 最大的三个风险
 
@@ -213,7 +213,7 @@ There is no strafing: a tank that wants to keep its front toward a threat backs 
 |---|---|---|
 | Turn | rotate the hull toward the stick direction at a capped rate; 25 % faster below 20 % speed | 230°/s |
 | Throttle | target speed = top speed × stick length × `max(0, cos e)^1.5`, where `e` is the heading error | 6.5 m/s, accelerate 20 m/s², brake 30 m/s² |
-| Back-step | stick more than 120° off the heading: drive in reverse without turning for the grace time, then commit to the turn | 0.45 s grace, reverse at 65 % speed |
+| Back-step | stick more than 120° off the heading: drive in reverse without turning. While the nearest enemy in sight and in gun range is inside the hull's front arc, the reverse lasts as long as the stick is held; otherwise it lasts the grace time and the hull then commits to the turn (settled at C2, §9.2) | 0.45 s grace, reverse at 65 % speed; enemy hulls always use the grace |
 | Grip | lateral velocity is removed by the surface's grip each step | road 1.0, sand 0.8, mud 0.6, ice or oil 0.15 |
 | Slope | ramps slow the climb and speed the descent | −25 % up, +10 % down |
 | Turret | slews toward the aim direction independently of the hull | 400°/s |
@@ -668,7 +668,7 @@ battlefield two to three screens across.
 | Type | the same `PerspectiveCamera`, fov 36° | the browser route of the pinned SDK passes position, target, up, fov and clip planes only; orthographic and `zoom` are not wired |
 | Yaw | fixed, north up | the stick stays screen-relative for the whole game; nobody loses their bearings on a phone |
 | Elevation | 58° (v9: 68°) | shows wall faces, slopes and tank sides; a 2 m wall hides 1.25 m of ground behind it |
-| Visible ground | target 30 m wide in 16:9 landscape, 17 m wide and about 30 m deep in phone portrait | a tank is drawn about 1.7× as large as in v9, which must fit 31 m into the screen's short side; a target that A3 confirms on the proxies |
+| Visible ground | 30 m wide in landscape, 17 m wide in portrait (kept at C2, §9.2). The ground in view measures 21.8 m × 46.4 m on a 440×956 phone and 38.4 m × 23.5 m on a 1280×800 tablet | a tank is drawn about 1.7× as large as in v9 on a phone (55 CSS px, 9.0 mm); on a tablet the same widths draw it at 89 px, and F2 adds a wider class for large screens |
 | Follow | the target is the player plus 3 m along the aim and 0.35 s of velocity, on a critically damped spring | the view opens toward what the player is aiming at |
 | Zoom | the distance scales 1.0 → 1.15 when four or more threats are near or a boss is active, over 0.8 s | zoom is a dolly, never a lens change |
 | Limits | the view rectangle stays inside the arena outline plus a 3 m margin | no view of the void |
@@ -749,7 +749,7 @@ The quality presets of `web/quality.mjs` stay as they are.
 
 | Device | Move | Aim | Fire | Ability · support |
 |---|---|---|---|---|
-| Touch | the floating left stick of #133, now passing its full 360° vector (dead zone 0.16, full speed at the ring) | the right half of the screen: a tap fires at the smart-aim target; a drag sets a manual aim direction from where the thumb landed | a tap, or automatically while a drag is held and the gun is loaded | two buttons in an arc above the right thumb |
+| Touch | the floating left stick of #133, now passing its full 360° vector (dead zone 0.16, full speed at the ring) | the right half of the screen: a tap fires at the smart-aim target; a drag sets a manual aim direction from where the thumb landed | a tap, or at the reload rate for as long as the thumb stays down, dragging or not (kept at C2, §9.2) | two buttons in an arc above the right thumb |
 | Mouse and keyboard | WASD or arrows, eight directions, eased | the pointer, projected onto the ground | left button; Space fires with smart aim, so the keyboard alone still plays | right button or Shift · Q |
 | Gamepad | left stick | right stick; released, smart aim takes over | right trigger | left trigger · a face button |
 
@@ -804,14 +804,16 @@ The two rules of `docs/save-format.md` already cover this change; nothing new is
 
 ## 7. Delivery DAG
 
-Forty-one child issues in six waves. The arena build grows beside v9 on its own entry page
+Forty-three child issues in six waves: forty-one at adoption and two added at the gate (D14 and
+F7, §9.4). The arena build grows beside v9 on its own entry page
 (`web/arena.html`); `web/index.html` keeps shipping v9 until the cutover issue (Owner
 decision 8). The Owner adopted this blueprint on 2026-12-09; the issue list of #138 is the
 current state of every node below.
 
 **Filing rule:** waves 0–2 (16 issues) were filed on adoption. Waves 3–5 are filed by the
 gate issue C2, adjusted to what the vertical slice proved. Twenty-five issues written before the
-first playable would be rewritten after it.
+first playable would be rewritten after it. The tables of waves 3–5 below carry the
+adjustments of §9.4; C2 files them when the Owner answers go.
 
 ```mermaid
 flowchart LR
@@ -829,6 +831,7 @@ flowchart LR
   end
   subgraph W3[Wave 3 · content]
     D0[D0 objectives 2] ; DK[D1–D5 biome kits] --> DS[D6–D10 stages] --> DB[D11–D13 bosses]
+    DR[D14 stage registry] --> DS
   end
   subgraph W4[Wave 4 · progression]
     E1[E1 loadouts] --> E2[E2 medals + mutators] --> E5[E5 Gauntlet] ; E3[E3 saves] ; E4[E4 teaching]
@@ -1007,19 +1010,20 @@ until F5.
 | ID | Title | Class | Depends on | Done when |
 |---|---|---|---|---|
 | D0 | Objectives: Escort, Breach, Hold | Implementer | C0 | each state machine tested to both outcomes; the convoy follows its path and waits for a blocked road; HUD markers |
-| D1 | Courtyard kit: terrain skin, props, awnings | Implementer | B6, C0 | the two signature mechanics tested in `slice/` and captured in `web/`; theme lamps chosen four-nearest of up to eight; biome contact sheet differs from its neighbour by the 12-luma or 20°-hue rule of `docs/design.md` |
+| D1 | Courtyard kit: terrain skin, props, awnings; the beacon, start pad and gate markers | Implementer | B6, C0 | the two signature mechanics tested in `slice/` and captured in `web/`; theme lamps chosen four-nearest of up to eight; biome contact sheet differs from its neighbour by the 12-luma or 20°-hue rule of `docs/design.md`; the beacon, the start pad and the gate markers have their final procedural models, shared by every biome (stage 1 draws discs and a plain post) |
 | D2 | Desert kit: sandstorm fronts, pipelines | Implementer | B6, C0 | as D1 |
 | D3 | River kit: sluice and current; canopy, fog, felled trees | Elite | B6, C0 | as D1; a drained channel changes routes and water level together |
 | D4 | Citadel kit: turntable, crucible pour | Elite | B6, C0 | as D1; a hull on the turntable turns in the sim and on screen alike |
 | D5 | Siege kit: tide, collapsing ring walls | Elite | B6, C0 | as D1; the tide changes passability, routes and the water plane on one clock |
-| D6 | Stage 2: Crescent Street | Implementer | D0, D1 | arena rules pass; 50-seed table and 200-seed stall sweep; three medal conditions evaluated in `slice/`; captures |
-| D7 | Stages 3–4: Bunker Arc, Canal Bridge | Implementer | D0, D2 | as D6 |
-| D8 | Stages 5–6: Star Fort, Twilight Forest (with the Ghost) | Implementer | D0, D3 | as D6 |
-| D9 | Stages 7–8: Citadel Gate, Foundry Crossfire (with the Twin Furnaces) | Implementer | D0, D4 | as D6 |
-| D10 | Stages 9–10: Moonlit Harbour (with the Gunboat), The Last Siege | Implementer | D0, D5 | as D6 |
+| D6 | Stage 2: Crescent Street | Implementer | D0, D1, D14 | arena rules pass; the arena has a terrace with two ramps, the first played stage with tiers, and a capture shows a shot over low cover from the upper tier; 50-seed table and 200-seed stall sweep; the defender bot's median clear time is at least half the stage's par (§9.4); three medal conditions evaluated in `slice/`; the real-input driver clears it by touch and by keyboard; captures |
+| D7 | Stages 3–4: Bunker Arc, Canal Bridge | Implementer | D0, D2, D14 | as D6, without the terrace clause |
+| D8 | Stages 5–6: Star Fort, Twilight Forest (with the Ghost) | Implementer | D0, D3, D14 | as D7 |
+| D9 | Stages 7–8: Citadel Gate, Foundry Crossfire (with the Twin Furnaces) | Implementer | D0, D4, D14 | as D7 |
+| D10 | Stages 9–10: Moonlit Harbour (with the Gunboat), The Last Siege | Implementer | D0, D5, D14 | as D7 |
 | D11 | Boss: the Warden | Elite | D7 | 50-seed duel table: the hunter bot wins at least 60 %, the idle bot loses, and a bot that never leaves the boss's front arc cannot win; phase events in order; captures |
 | D12 | Boss: the Marshal | Elite | D9 | as D11 |
 | D13 | Boss: the Crown | Elite | D10 | as D11 |
+| D14 | Stage registry and stage-to-stage flow | Implementer | C1 | `web/arena.html` loads stage N from one registry in `slice/arenas/` in place of the stage-1 import of `web/arena/game.mjs`; the results screen offers the next stage and game over offers a retry; an unknown stage is refused with a message; the real-input driver takes the stage |
 
 ### Wave 4 — progression (after the gate, beside wave 3)
 
@@ -1036,16 +1040,21 @@ until F5.
 | ID | Title | Class | Depends on | Done when |
 |---|---|---|---|---|
 | F1 | Audio pass (§5.5) | Implementer | C1 | every new event has a sound; the #130 audibility check passes; BGM mapping and gapless loop unchanged |
-| F2 | Camera direction: intro flyover, boss entrance, last-kill push | Implementer | C1 | each shot is skippable, ends on the play framing and never moves the camera during input |
-| F3 | Balance and pacing of the ten stages | Elite | D6–D13, E1 | the 50-seed table per stage and per boss sits in the target bands; par and medal thresholds set from it; a human or real-input pass per stage |
+| F2 | Camera direction: intro flyover, boss entrance, last-kill push; the large-screen view | Implementer | C1 | each shot is skippable, ends on the play framing and never moves the camera during input; a viewport whose short side is at least 600 CSS px gets a wider ground view, starting from the 38 m landscape and 25 m portrait measured at C2 (§9.2), with the shadow frustum sized to the ground in view; both proxies hold |
+| F3 | Balance and pacing of the ten stages | Elite | D6–D13, E1 | the 50-seed table per stage and per boss sits in the target bands; par and medal thresholds set from it, with pars rising from stage 1 to stage 10 and the defender bot's median clear time at least half the par on every stage (§9.4); the first-stage difficulty set from a human pass; what a fallen tower does to a tank it cannot crush is decided (§9.1); a human or real-input pass per stage |
 | F4 | Integrated verification and capture book v2 | Elite | F3 | both proxies within budget on all ten stages; WKWebView harness clean; no `commit-error`; the capture book |
 | F5 | Cutover | Implementer | F4 | `web/index.html` is the arena build; the grid modules, their tests and v1-only fixtures of §1.4 are deleted; `AGENTS.md` layout, `web/README.md` and `docs/design.md` describe the shipped game; `web/docs-paths.test.mjs` passes |
 | F6 | Full-game UAT and release sign-off | Expert | F5 | accepted by the Owner |
+| F7 | Enemy shot telegraph on screen | Implementer | C1 | every `barrel-glint` event shows on the firing tank for `FIRE.glint` seconds and pulses that enemy's off-screen arrow; it is drawn from the existing effect pools and adds no mesh to the idle scene; captures at 440×956; both proxies hold |
 
 ### Critical path and width
 
-A2 → A4 → B3 → C0 → C1 → **C2** → kits → stages → bosses → F3 → F4 → F5 → **F6**. Wave 0 runs
-three seats wide, wave 1 up to five, waves 3 and 4 together up to eight.
+A2 → A4 → B3 → C0 → C1 → **C2** → kits → stages → bosses → F3 → F4 → F5 → **F6**.
+
+Width follows the seats the Owner has granted, not this plan. On 2026-12-10 the project holds
+one Elite seat, three Implementer seats, two Expert seats and four Worker seats. The six Elite
+issues of wave 3 (D3, D4, D5, D11, D12, D13) therefore run one after another, and waves 3 and 4
+together peak at about five seats: one Elite, three Implementer and one Worker.
 
 ## 8. Risks, limits and open points
 
@@ -1061,7 +1070,8 @@ three seats wide, wave 1 up to five, waves 3 and 4 together up to eight.
 **Limits stated plainly.**
 
 - Tiers are 2.5D. Two walkable surfaces never overlap; a bridge crosses water, not a road.
-  Drive-under decks and ledge drops are a later decision (Owner decision 3, option C).
+  Drive-under decks are not planned and ledge drops wait for evidence from played terraces
+  (Owner decision 3, option C; §9.3).
 - Bit-exact replay holds per JS engine, as today.
 - The numbers in §2 and §4 are starting values. They are written down so that the first
   implementation and its tests agree; F3 sets the shipped values from the bot tables and a play
@@ -1069,9 +1079,113 @@ three seats wide, wave 1 up to five, waves 3 and 4 together up to eight.
 - Formal verification was considered and not used: the design changes no shared state machine,
   writer or protocol; it is deterministic local calculation covered by seeded tests.
 
-**Open points this design leaves to the gate (C2):** the final drive values (turn rate,
+**Open points this design left to the gate (C2):** the final drive values (turn rate,
 back-step grace); whether the aim pad fires on release or while held; the visible-ground width
-per device class. Instancing or run-rebuild for masonry was answered by A3 (§5.2).
+per device class. Instancing or run-rebuild for masonry was answered by A3 (§5.2). C2 settled
+all of them; the values tried and kept are in §9.2, and the verdict on option C of Owner
+decision 3 is in §9.3.
+
+## 9. What the vertical slice proved (C2, #154)
+
+The gate ran on `main` @ `f46365c` (C1, #153) and on its own candidate, which adds one drive
+rule (§9.2). The verification report on #154 carries every number below with the command that
+reproduces it; the evidence files are under `.kaola/qa/issue-154/`.
+
+### 9.1 Verification
+
+| Check | Result on the candidate |
+|---|---|
+| Tests | `node --test slice/*.test.mjs web/*.test.mjs`: 1194 of 1194 pass |
+| Stage 1, 50 seeds per bot | idle 0/50; defender 45/50 with a median clear of 49.5 s and two of three lives lost at the median; hunter 7/50 |
+| Stall sweeps, 200 seeds | no enemy stalled past 4 s (worst 1.92 s under the director, 3.13 s with six enemies) and none left the outline |
+| Frame time, three interleaved passes | phone proxy p95 7.0–9.1 ms against 16.7, worst 5 s window 10.5 ms; tablet proxy p95 12.4–14.5 ms against 33.3, worst window 22.2 ms |
+| Scene | at most 124 meshes against 220 and 6 lights against 8; no `commit-error` and no tick error in any run |
+| Real input | touch clears 7 of 8 seeds (median 52.3 s) and keyboard 8 of 8 (median 43.1 s), through real `Input.dispatchTouchEvent` and key events |
+| WKWebView | stage 1 cleared by touch at 440×956 and at 1280×800 on WebGPU: no `commit-error`, no tick error, at most 96 meshes, frames at the display's 60 Hz |
+| Capture set | intro, defend, supply pick, a ricochet off the Heavy, the fallen tower, hunt and results, at 1280×720 and at 440×956 |
+
+What the slice proved:
+
+- **The budget holds with room.** A full fight on stage 1 uses about half the mesh budget and
+  about half the frame budget on both proxies. The 220-mesh rule and the eight-light rule stay
+  as they are for waves 3–5.
+- **Free-angle play works by touch.** The defender bot's decisions, sent through real touch
+  events with the stick and the fire thumb down together, clear 7 of 8 seeds; through key
+  events they clear 8 of 8.
+- **The enemy model holds.** No stall, no exit and no jam in 200 seeds, on the arena that the
+  first stage ships.
+
+What the gate found and fixed:
+
+- **The back-step did not keep the front toward the enemy** (§9.2).
+- **The touch driver released the wrong finger.** The driver of #153 ended a touch by listing
+  the points that stay down. Chromium's `Input.dispatchTouchEvent` releases the points it
+  lists, so whenever the fire thumb came up the stick was lifted in its place. On the proxies
+  that driver cleared 1 of 6 touch runs of C1's build, in 82–270 s. The gate's driver releases
+  each finger by itself and sends a two-finger move twice: the applied stick then stays within
+  5° of the wanted one on average, and 5 of 6 touch runs on the proxies clear in 47–70 s. The
+  game's input was never at fault. F4 and the stage issues use the gate's driver
+  (`.kaola/qa/issue-154/harness/play2.mjs`).
+
+What the slice showed missing, each owned by an issue of §9.4:
+
+- **The barrel glint is not drawn.** `barrel-glint` fires 0.3 s before every enemy shot, but
+  no view shows it and it is silent, so the warning of §2.8 never reaches the player. On a
+  phone 40 % of the hits on the player come from a shooter that was off screen when it fired.
+- **The arena build knows one stage.** `web/arena/game.mjs` imports stage 1; there is no stage
+  registry and no next-stage flow.
+- **Tiers are unproven in play.** Stage 1 was built flat. Terraces, ramps and the shot over low
+  cover are tested in `slice/` and drawn on the bench page, and first played in stage 2.
+- **A stage is short.** With a roster of 16 enemies, about v9's count, the defender bot clears
+  stage 1 in a median of 49.5 s and real-input runs take 39–68 s, against the three to five
+  minutes of the Owner page. The stage's own par is 120 s.
+- **The first stage is hard for a first stage.** The winning defender bot loses two of its
+  three lives at the median and loses the stage in 5 of 50 seeds.
+- **The beacon, the start pad and the gate markers are placeholders**: discs and a plain post.
+- **Large screens waste their size.** At the phone's widths a tablet draws the tank at 89 CSS
+  px against the phone's 55 and shows no more of the field (§9.2).
+- **A tank that cannot be crushed is thrown.** The fallen tower pushes a shielded tank out of
+  its footprint by up to 1 m in one step. One seed in 800 shows it as a 0.16 m overlap for one
+  step (the sweep's player is invincible); nothing jams.
+
+### 9.2 Values tried and kept
+
+| Open point | Tried | Measured | Kept |
+|---|---|---|---|
+| Turn rate, Vanguard | 180, 230, 280, 340°/s | a 180° reversal from rest reaches 3 m in 1.32, 1.18, 1.12, 1.05 s; a 90° turn in 0.72, 0.67, 0.65, 0.63 s | 230°/s. A faster hull gains at most 0.13 s and makes showing a flank cheap, which is what the armour rule charges for |
+| Back-step grace | 0.25, 0.45, 0.7, 1.0, 1.5 s | reversed before the turn: 0.90, 1.74, 2.80, 4.07, 6.18 m; rear hits in 100 seeded 3 s retreats from an enemy inside 12 m: 24, 24, 13, 32, 8 | 0.45 s. No value keeps the front toward the enemy: a short grace turns the stern to it, a long one reverses for metres when no enemy is near |
+| Back-step hold, a new rule | none; the nearest enemy in sight ahead within 10, 14, 18, 26, 30 m | the same 100 retreats: rear hits 24, 24, 2, 1, 0, 0; SP lost 122, 122, 79, 76, 58, 58; deaths 13, 13, 0, 0, 0, 0 | the reverse is held while the nearest enemy in sight and in gun range (`FIRE.range`) is inside the hull's front arc (`ARMOUR.frontArc`). The 50-seed table moves from 44/50 to 45/50 for the defender bot |
+| Aim pad | fires while held; fires on release | taps that fire a shell: 197 of 212 and 211 of 226, 93 % in both; a held thumb fires 1.17 shells a second with no tapping, on release every shell costs a tap | fires while held. `fireMode: "release"` stays an option of `web/arena/input.mjs` |
+| Ground width, phone | portrait 15, 17, 19, 21 m; landscape 26, 30, 34 m | the tank is drawn at 62, 55, 50, 46 and 75, 66, 58 CSS px; hits from a shooter off screen when it fired: 44, 40, 35, 33 % and 50, 46, 44 % | 17 m and 30 m: 55 px is the 1.7× of Owner decision 2, and a wider view buys little |
+| Ground width, tablet and desktop | landscape 30, 34, 38 m; portrait 17, 21, 25 m | the tank at 89, 79, 71 and 99, 81, 68 CSS px; off-screen hits 34, 30, 13 % and 40, 29, 15 % | 30 m and 17 m at the gate. 38 m and 25 m are the starting values of a large-screen class in F2: the 34 m shadow frustum covers neither, so the class comes with a frustum sized to the view |
+| Masonry | instancing or run-rebuild | A3 (§5.2) | three instanced meshes per arena, as B6 built them |
+
+### 9.3 Option C of Owner decision 3
+
+Not worth an issue now.
+
+- **Decks to drive under: no.** A deck puts two walkable surfaces over one point. `tierAt` and
+  `heightAt` return one value per point and the navigation grid stores one tier per cell, so a
+  deck adds a layer to kinematics, navigation, line of sight, shells, the arena rules and the
+  mesher. The 58° camera also hides whatever drives under it.
+- **Ledge drops: not yet.** A drop is smaller: a cliff edge that stops tanks from one side only
+  and a one-way navigation link. But no terrace has been played. D6 plays the first one, and F3
+  reopens ledge drops only if its tables show terraces trapping tanks.
+
+### 9.4 What changes in waves 3–5
+
+The tables of §7 carry these changes.
+
+| Change | Where | Why |
+|---|---|---|
+| New issue: the stage registry and stage-to-stage flow | D14; D6–D10 depend on it | the arena build knows one stage |
+| New issue: the enemy shot telegraph on screen | F7 | the barrel glint is not drawn |
+| The beacon, the start pad and the gate markers get their models | D1 | they are placeholders, and every biome reuses them |
+| Stage 2 proves tiers in play | D6 | stage 1 is flat |
+| A stage states its length | D6–D10, F3 | a stage is short: the defender bot's median clear time is at least half the stage's par, and pars rise from stage 1 to stage 10 |
+| Every stage is cleared by the real-input driver | D6–D10 | free-angle play works by touch only where it is checked |
+| A large-screen ground width with its shadow frustum | F2 | large screens waste their size |
+| The first-stage difficulty and the fallen tower's push | F3 | the first stage is hard; a tank that cannot be crushed is thrown |
 
 ## Appendix: interfaces the wave-0 issues share
 
