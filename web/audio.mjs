@@ -191,6 +191,8 @@ export const EVENT_CUES = Object.freeze({
   "chunk-cleared": "masonry-collapse",
   "prop-triggered": propTriggerCue,
   "prop-settled": propSettleCue,
+  "cover-triggered": "fire-ignite",
+  "cover-settled": "masonry-crack",
   "fire-started": fireCue,
   "tank-destroyed": (event) => (event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "enemy-destroyed": (event) => (event.variant === "boss" ? "boss-destroy" : "tank-destroy"),
