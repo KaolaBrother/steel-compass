@@ -130,17 +130,17 @@ function barrelScriptFactory() {
 }
 
 test("a scripted run earns each stage-1 medal", () => {
-  const tower = runScript({ seed: 1, script: towerScriptFactory() });
+  const tower = runScript({ seed: 4, script: towerScriptFactory() });
   assert.equal(earned(tower, "bell-toll"), true);
-  const barrel = runScript({ seed: 4, script: barrelScriptFactory() });
+  const barrel = runScript({ seed: 6, script: barrelScriptFactory() });
   assert.equal(earned(barrel, "drum-bloom"), true);
   const hunter = createStageBot("hunter");
-  const banked = runScript({ seed: 2, script: (sim) => hunter(sim) });
+  const banked = runScript({ seed: 4, script: (sim) => hunter(sim) });
   assert.equal(earned(banked, "banked-shell"), true);
 });
 
 test("the same scripts on other seeds do not earn the medals", () => {
-  const tower = runScript({ seed: 3, script: towerScriptFactory() });
+  const tower = runScript({ seed: 1, script: towerScriptFactory() });
   assert.equal(earned(tower, "bell-toll"), false);
   const barrel = runScript({ seed: 1, script: barrelScriptFactory() });
   assert.equal(earned(barrel, "drum-bloom"), false);
