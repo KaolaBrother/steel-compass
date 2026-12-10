@@ -89,9 +89,9 @@ class DestinationNode extends Node {
     this.maxChannelCount = 2;
   }
 
-  render(sample, time) {
+  render(sample, time, channel = 0) {
     let sum = 0;
-    for (const input of this.inputs) sum += input.render(sample, time);
+    for (const input of this.inputs) sum += input.render(sample, time, channel);
     return sum;
   }
 }
@@ -102,10 +102,24 @@ class GainNode extends Node {
     this.gain = new Param(1);
   }
 
-  render(sample, time) {
+  render(sample, time, channel = 0) {
     let sum = 0;
-    for (const input of this.inputs) sum += input.render(sample, time);
+    for (const input of this.inputs) sum += input.render(sample, time, channel);
     return sum * this.gain.valueAt(time);
+  }
+}
+
+class StereoPannerNode extends Node {
+  constructor(context) {
+    super(context);
+    this.pan = new Param(0);
+  }
+
+  render(sample, time, channel = 0) {
+    let input = 0;
+    for (const node of this.inputs) input += node.render(sample, time, 0);
+    const angle = ((Math.max(-1, Math.min(1, this.pan.valueAt(time))) + 1) * Math.PI) / 4;
+    return input * (channel === 0 ? Math.cos(angle) : Math.sin(angle));
   }
 }
 
@@ -115,10 +129,10 @@ class BiquadFilterNode extends Node {
     this.type = "lowpass";
     this.frequency = new Param(350);
     this.Q = new Param(1);
-    this.x1 = 0;
-    this.x2 = 0;
-    this.y1 = 0;
-    this.y2 = 0;
+    this.x1 = [0, 0];
+    this.x2 = [0, 0];
+    this.y1 = [0, 0];
+    this.y2 = [0, 0];
     this.a0 = 1;
     this.a1 = 0;
     this.a2 = 0;
@@ -163,15 +177,15 @@ class BiquadFilterNode extends Node {
     this.tunedType = this.type;
   }
 
-  render(sample, time) {
+  render(sample, time, channel = 0) {
     this.#update(time);
     let input = 0;
-    for (const node of this.inputs) input += node.render(sample, time);
-    const output = this.b0 * input + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
-    this.x2 = this.x1;
-    this.x1 = input;
-    this.y2 = this.y1;
-    this.y1 = output;
+    for (const node of this.inputs) input += node.render(sample, time, channel);
+    const output = this.b0 * input + this.b1 * this.x1[channel] + this.b2 * this.x2[channel] - this.a1 * this.y1[channel] - this.a2 * this.y2[channel];
+    this.x2[channel] = this.x1[channel];
+    this.x1[channel] = input;
+    this.y2[channel] = this.y1[channel];
+    this.y1[channel] = output;
     return output;
   }
 }
@@ -186,6 +200,8 @@ class OscillatorNode extends Node {
     this.onended = null;
     this.phase = 0;
     this.ended = false;
+    this.renderedAt = -1;
+    this.rendered = 0;
   }
 
   start(at = 0) {
@@ -197,21 +213,28 @@ class OscillatorNode extends Node {
   }
 
   render(sample, time) {
-    if (this.startedAt === null || time < this.startedAt) return 0;
+    if (this.renderedAt === sample) return this.rendered;
+    this.renderedAt = sample;
+    if (this.startedAt === null || time < this.startedAt) {
+      this.rendered = 0;
+      return 0;
+    }
     if (time >= this.stoppedAt) {
       if (!this.ended) {
         this.ended = true;
         queueMicrotask(() => this.onended?.());
       }
+      this.rendered = 0;
       return 0;
     }
     const frequency = Math.max(0, this.frequency.valueAt(time));
     this.phase = (this.phase + (TWO_PI * frequency) / this.context.sampleRate) % TWO_PI;
     const position = this.phase / TWO_PI;
-    if (this.type === "square") return position < 0.5 ? 1 : -1;
-    if (this.type === "sawtooth") return 2 * position - 1;
-    if (this.type === "triangle") return 4 * Math.abs(position - 0.5) - 1;
-    return Math.sin(this.phase);
+    if (this.type === "square") this.rendered = position < 0.5 ? 1 : -1;
+    else if (this.type === "sawtooth") this.rendered = 2 * position - 1;
+    else if (this.type === "triangle") this.rendered = 4 * Math.abs(position - 0.5) - 1;
+    else this.rendered = Math.sin(this.phase);
+    return this.rendered;
   }
 }
 
@@ -230,6 +253,8 @@ class BufferSourceNode extends Node {
     this.position = 0;
     this.started = false;
     this.ended = false;
+    this.renderedAt = -1;
+    this.rendered = 0;
   }
 
   start(at = 0, offset = 0, duration = undefined) {
@@ -243,6 +268,14 @@ class BufferSourceNode extends Node {
   }
 
   render(sample, time) {
+    if (this.renderedAt === sample) return this.rendered;
+    this.renderedAt = sample;
+    const value = this.#render(sample, time);
+    this.rendered = value;
+    return value;
+  }
+
+  #render(sample, time) {
     if (this.buffer === null || this.startedAt === null || time < this.startedAt) return 0;
     if (time >= this.stoppedAt) {
       if (!this.ended) {
@@ -289,19 +322,30 @@ class MediaElementSourceNode extends Node {
     super(context);
     this.element = element;
     this.position = 0;
+    this.renderedAt = -1;
+    this.rendered = 0;
   }
 
   render(sample, time) {
+    if (this.renderedAt === sample) return this.rendered;
+    this.renderedAt = sample;
     const element = this.element;
-    if (!element || element.paused !== false) return 0;
+    if (!element || element.paused !== false) {
+      this.rendered = 0;
+      return 0;
+    }
     const data = element.__samples;
-    if (!data || data.length === 0) return 0;
+    if (!data || data.length === 0) {
+      this.rendered = 0;
+      return 0;
+    }
     const rate = element.__sampleRate ?? this.context.sampleRate;
     const index = Math.floor(this.position) % data.length;
     const next = (index + 1) % data.length;
     const fraction = this.position - Math.floor(this.position);
     const value = data[index] * (1 - fraction) + data[next] * fraction;
     this.position += rate / this.context.sampleRate;
+    this.rendered = value;
     return value;
   }
 }
@@ -314,32 +358,32 @@ class DynamicsCompressorNode extends Node {
     this.ratio = new Param(12);
     this.attack = new Param(0.003);
     this.release = new Param(0.25);
-    this.envelope = 0;
-    this.gain = 1;
+    this.envelope = [0, 0];
+    this.gain = [1, 1];
   }
 
-  render(sample, time) {
+  render(sample, time, channel = 0) {
     let input = 0;
-    for (const node of this.inputs) input += node.render(sample, time);
+    for (const node of this.inputs) input += node.render(sample, time, channel);
     if (sample === 0) {
-      this.envelope = 0;
-      this.gain = 1;
+      this.envelope[channel] = 0;
+      this.gain[channel] = 1;
     }
     const level = Math.abs(input);
     const attack = Math.max(0.0001, this.attack.valueAt(time));
     const release = Math.max(0.0001, this.release.valueAt(time));
     const attackCoef = 1 - Math.exp(-1 / (attack * this.context.sampleRate));
     const releaseCoef = 1 - Math.exp(-1 / (release * this.context.sampleRate));
-    this.envelope += (level - this.envelope) * (level > this.envelope ? attackCoef : releaseCoef);
+    this.envelope[channel] += (level - this.envelope[channel]) * (level > this.envelope[channel] ? attackCoef : releaseCoef);
     const threshold = 10 ** (this.threshold.valueAt(time) / 20);
     const ratio = Math.max(1, this.ratio.valueAt(time));
     let target = 1;
-    if (this.envelope > threshold) {
-      target = (threshold + (this.envelope - threshold) / ratio) / this.envelope;
+    if (this.envelope[channel] > threshold) {
+      target = (threshold + (this.envelope[channel] - threshold) / ratio) / this.envelope[channel];
     }
-    const smoothing = target < this.gain ? attackCoef : releaseCoef;
-    this.gain += (target - this.gain) * smoothing;
-    return input * this.gain;
+    const smoothing = target < this.gain[channel] ? attackCoef : releaseCoef;
+    this.gain[channel] += (target - this.gain[channel]) * smoothing;
+    return input * this.gain[channel];
   }
 }
 
@@ -380,6 +424,7 @@ export function createOfflineAudioContext(options = {}) {
 
   context.createGain = () => register(new GainNode(context));
   context.createBiquadFilter = () => register(new BiquadFilterNode(context));
+  context.createStereoPanner = () => register(new StereoPannerNode(context));
   context.createDynamicsCompressor = () => register(new DynamicsCompressorNode(context));
   context.createOscillator = () => {
     const node = register(new OscillatorNode(context));
@@ -410,13 +455,15 @@ export function createOfflineAudioContext(options = {}) {
   };
 
   context.startRendering = () => {
-    const buffer = new AudioBuffer(1, length, sampleRate);
-    const channel = buffer.getChannelData(0);
+    const buffer = new AudioBuffer(2, length, sampleRate);
+    const left = buffer.getChannelData(0);
+    const right = buffer.getChannelData(1);
     context.state = "running";
     for (let sample = 0; sample < length; sample += 1) {
       const time = sample / sampleRate;
       context.currentTime = time;
-      channel[sample] = destination.render(sample, time);
+      left[sample] = destination.render(sample, time, 0);
+      right[sample] = destination.render(sample, time, 1);
     }
     return Promise.resolve(buffer);
   };

@@ -1321,25 +1321,27 @@ document first.
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
    `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
    `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`, `overdrive-started`,
-   `overdrive-ended`, `enemy-stalled` (harness only).
+   `overdrive-ended`, `storm-front { front }`, `enemy-stalled` (harness only).
    B1 (`slice/ballistics.mjs`) fixes the shell events: every shell–tank contact is
    `armour-hit { shell, target, zone, multiplier, damage, ricochet, heading }` with `zone` one of
    `front`, `side`, `rear`; a bounce off armour, steel or rock is
-   `shell-ricochet { shell, x, y, heading, surface, target, solid }` with the new heading; SP taken
+   `shell-ricochet { shell, x, y, heading, speed, surface, target, solid }` with the new heading
+   and the shell's speed after the bounce; SP taken
    is v9's `tank-hit` with `sp` in place of `health` and `cause` `shell` or `splash`; a shell that
    stops on a solid is v9's `wall-hit` with `solid`, `material`, `chunk` (the masonry chunk, for
    B2) and `prop`, and `pierced: true` when it went through timber. `shot-fired`, `shots-collided`,
    `shot-expired` and `tank-destroyed` keep their v9 meaning; headings are vectors.
    B3 (`slice/fire-control.mjs`, `slice/ai/`) adds
    `barrel-glint { at, owner, x, y, heading, target }`. An enemy gun emits it `FIRE.glint` s
-   before every shot, and it is silent in `web/audio.mjs`. B3 also fixes
+   before every shot; F1 gives it the quiet placed `turret-servo` cue (the listening pass under
+   #175 re-checked it against staying silent). B3 also fixes
    `enemy-stalled { id, x, y, level }`, with `level` the stall-ladder rung. Each `UNITS` row of
    `slice/tuning.mjs` gains `hull` (a `HULLS` key) and `roles`. `GUNS` gains `reload`.
    B2 adds `damage` (the shell's) to `wall-hit` and fixes the world events:
    `chunk-cracked`, `chunk-collapsed` and `chunk-cleared { at, chunk, run, x, y, state, revision }`;
-   `prop-triggered { at, prop, kind, state, … }` when a toy starts to act (a barrel or dump blast
+   `prop-triggered { at, prop, kind, state, x, y, … }` when a toy starts to act (a barrel or dump blast
    carries `blast`, a captured emplacement `captured` and `faction`); `prop-settled { at, prop,
-   kind, state, revision }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
+   kind, state, revision, x, y }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
    until }` and `fire-ended { at, fire, x, y }`; a pipeline section's pair adds `section` and
    `revision` (and `prop` on `fire-ended`), and its first `prop-triggered` carries `section`. Every event that changed a collider carries the
    new `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
