@@ -1,0 +1,208 @@
+import { iconSvg } from "../icons.mjs";
+import { ENEMY_LOOKS, resultsModel, tallyDuration, tallyFrame } from "../stage-flow.mjs";
+import { createTallyView } from "../stage-panels.mjs";
+
+export const ARENA_SCREEN_LABELS = Object.freeze({
+  stageScore: "本关得分",
+  runScore: "总分",
+  newBest: "新纪录",
+  stars: "星级",
+  newType: "新",
+  complete: "关卡完成！",
+  over: "游戏结束",
+  paused: "游戏暂停",
+  resume: "继续游戏",
+  restart: "重新开始",
+  retry: "重试本关",
+  replay: "重玩",
+  pause: "暂停",
+  time: "用时",
+  skip: "点击或按任意键开始",
+  causes: Object.freeze({
+    beacon: "信标被摧毁",
+    lives: "坦克全部被摧毁",
+    escaped: "目标逃脱",
+  }),
+});
+
+export const OBJECTIVE_FACES = Object.freeze({
+  defend: Object.freeze({ icon: "shield", text: "保卫信标" }),
+  hunt: Object.freeze({ icon: "enemy-armor", text: "猎杀重坦" }),
+  escort: Object.freeze({ icon: "arrow", text: "护送" }),
+  breach: Object.freeze({ icon: "shell", text: "破袭" }),
+  hold: Object.freeze({ icon: "star", text: "坚守" }),
+});
+
+const FALLBACK_LOOK = Object.freeze({ name: "敌军", icon: "tank", does: "shell" });
+
+export function arenaIntroModel(stage, { title, hour = "sunrise" }) {
+  const counts = new Map();
+  for (const phase of stage.phases) {
+    for (const beat of phase.beats) {
+      for (const entry of beat.units) counts.set(entry.unit, (counts.get(entry.unit) ?? 0) + 1);
+    }
+  }
+  return {
+    title,
+    hour,
+    roster: [...counts].map(([kind, count]) => {
+      const look = ENEMY_LOOKS[kind] ?? FALLBACK_LOOK;
+      return { kind, count, name: look.name, icon: look.icon };
+    }),
+    goals: stage.phases.map((phase, index) => ({ index: index + 1, kind: phase.objective.kind, ...(OBJECTIVE_FACES[phase.objective.kind] ?? OBJECTIVE_FACES.defend) })),
+  };
+}
+
+export function arenaResultsModel(state) {
+  const result = state.result;
+  return resultsModel({
+    stats: { bonuses: result.bonuses, stageScore: state.score, stars: result.stars, timeSeconds: result.timeSeconds },
+    tally: state.tally,
+    score: state.score,
+  });
+}
+
+function node(parent, className, tag = "div", text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+function icon(parent, name, size, className = "stage-icon") {
+  const element = node(parent, className, "span");
+  element.innerHTML = iconSvg(name, size);
+  element.setAttribute("aria-hidden", "true");
+  return element;
+}
+
+function button(parent, label, className, onClick) {
+  const element = node(parent, `button ${className}`, "button", label);
+  element.type = "button";
+  element.addEventListener("click", (event) => {
+    event.stopPropagation();
+    onClick();
+  });
+  return element;
+}
+
+export function createArenaScreens(root, { onResume, onRestart, onPause }) {
+  const L = ARENA_SCREEN_LABELS;
+  root.classList.add("screens");
+
+  const intro = node(root, "intro-card arena-intro", "section");
+  intro.hidden = true;
+  intro.setAttribute("role", "status");
+  const band = node(intro, "intro-band");
+
+  const pauseButton = node(root, "button button-icon arena-pause", "button");
+  pauseButton.type = "button";
+  pauseButton.innerHTML = iconSvg("pause", 22);
+  pauseButton.setAttribute("aria-label", L.pause);
+  pauseButton.hidden = true;
+  pauseButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    onPause();
+  });
+
+  const pause = node(root, "panel panel-game-over arena-paused", "section");
+  pause.hidden = true;
+  const pauseCard = node(pause, "modal");
+  node(pauseCard, "modal-title", "h2", L.paused);
+  button(pauseCard, L.resume, "button-primary", onResume);
+  button(pauseCard, L.restart, "", onRestart);
+
+  const over = node(root, "panel panel-game-over arena-over", "section");
+  over.hidden = true;
+  const overCard = node(over, "modal");
+  node(overCard, "modal-title", "h2", L.over);
+  const overCause = node(overCard, "modal-message arena-cause", "p");
+  const overScore = node(overCard, "modal-message arena-over-score", "p");
+  button(overCard, L.retry, "button-primary", onRestart);
+
+  const complete = node(root, "panel panel-level-complete arena-complete", "section");
+  complete.hidden = true;
+  const card = node(complete, "complete");
+  node(card, "complete-title", "h2", L.complete);
+  const tallyHost = node(card, "arena-tally");
+  const tallyView = createTallyView(tallyHost, { labels: L });
+  const timeRow = node(card, "tally-time", "p");
+  const actions = node(card, "complete-actions");
+  button(actions, L.replay, "button-primary", onRestart);
+
+  let tally = null;
+
+  function showIntro(model) {
+    band.textContent = "";
+    const heading = node(band, "intro-heading");
+    icon(heading, model.hour, 32, "stage-icon intro-hour");
+    node(heading, "intro-title", "h2", model.title);
+    const roster = node(band, "intro-roster", "ul");
+    for (const unit of model.roster) {
+      const item = node(roster, "intro-unit", "li");
+      item.setAttribute("aria-label", `${unit.name} ×${unit.count}`);
+      icon(item, unit.icon, 36, "stage-icon intro-enemy");
+      node(item, "intro-count", "span", `×${unit.count}`);
+    }
+    for (const goal of model.goals) {
+      const row = node(band, "intro-goal arena-goal");
+      row.dataset.kind = goal.kind;
+      node(row, "intro-count", "span", `${goal.index}`);
+      icon(row, goal.icon, 28);
+      node(row, "intro-goal-text", "span", goal.text);
+    }
+    node(band, "arena-skip", "p", L.skip);
+    intro.hidden = false;
+  }
+
+  function showResults(model) {
+    tally = { model, elapsed: 0 };
+    tallyView.show(model);
+    timeRow.textContent = `${L.time} ${model.time}`;
+    tallyView.paint(tallyFrame(model, 0));
+    complete.hidden = false;
+  }
+
+  function showOver({ cause, score }) {
+    overCause.textContent = L.causes[cause] ?? "";
+    overScore.textContent = `${L.runScore} ${score}`;
+    over.hidden = false;
+  }
+
+  function sync(screen) {
+    intro.hidden = screen !== "intro";
+    pause.hidden = screen !== "paused";
+    pauseButton.hidden = !(screen === "play" || screen === "pick");
+    if (screen !== "over") over.hidden = true;
+    if (screen !== "complete") {
+      complete.hidden = true;
+      tally = null;
+    }
+  }
+
+  function update(dt) {
+    if (tally === null) return;
+    if (tally.elapsed > tallyDuration(tally.model)) return;
+    tally.elapsed += dt;
+    tallyView.paint(tallyFrame(tally.model, tally.elapsed));
+  }
+
+  return {
+    root,
+    showIntro,
+    showResults,
+    showOver,
+    sync,
+    update,
+    pauseButton,
+    snapshot: () => ({
+      intro: !intro.hidden,
+      paused: !pause.hidden,
+      over: !over.hidden,
+      complete: !complete.hidden,
+      tally: tally === null ? null : { elapsed: tally.elapsed, total: tally.model.total, stars: tally.model.stars },
+      cause: overCause.textContent,
+    }),
+  };
+}

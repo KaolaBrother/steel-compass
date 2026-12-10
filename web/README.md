@@ -363,9 +363,40 @@ launches a controlled pass over the 26×26 stage bounds (or `?extent=godot` for
 `-20..20`) with target markers and exposes `window.__bomberDemo` and
 `window.__bomberDemoReport` for trajectory, drop, damage and despawn checks.
 
+## Arena build: stage 1
+
+`arena.html` (`arena/game.mjs`) plays stage 1 of the arena build, 集市广场 ·
+Market Plaza (`slice/arenas/stage-01.mjs`), from its intro card to its
+results screen. It runs `slice/arena-slice.mjs` in the fixed-step loop and
+draws it with the world view (in the courtyard look of `arena/courtyard.mjs`,
+merged into the existing world layers), the tank pool, the arena HUD
+(`arena/hud.mjs`) and the supply pick (`arena/pick-screen.mjs`).
+`arena/session.mjs` adapts the sim to the HUD model and projects between the
+ground and the screen; `arena/flow.mjs` is the screen flow (intro → play →
+supply pick → results or game over, with pause); `arena/screens.mjs` draws
+the intro, pause, game-over and results panels with the classes of
+`screens.css`; `arena/teaching.mjs` shows each of four hints once per page
+(driving, aiming, the back-step and armour facing). Sound is track 1 of
+`bgm.mjs` and the existing cues of `audio.mjs`. The page keeps nothing in
+browser storage, so v9's keys are never written.
+
+| Query | Effect |
+|---|---|
+| `seed=N` | the run's seed (otherwise taken from the clock) |
+| `quality=…` | as in `index.html` |
+
+Keys: WASD or arrows drive, the mouse aims, the left button fires, Space
+fires with smart aim, Shift or the right button is the ability, Q the
+support strike, Esc or P pauses, M mutes. Touch: the left half is the
+floating stick, the right half aims (tap fires at the smart-aim target,
+drag aims by hand).
+
+`window.__arena` exposes `snapshot()`, `sim()`, `flow`, `input`, `pick`,
+`project(x, y)`, `unproject(sx, sy)` and `restart(seed)` for harnesses.
+
 ## Arena render spike
 
-`arena.html` (`arena/main.mjs`) is the free-angle render spike of #142,
+`arena-bench.html` (`arena/main.mjs`) is the free-angle render spike of #142,
 served beside `index.html` and sharing its lighting, light pool, quality
 presets and mesh parking. It draws a compiled arena (`slice/arena/`): the
 static world merged into one mesh per material (`arena/world-mesh.mjs`),

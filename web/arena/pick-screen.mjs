@@ -88,7 +88,8 @@ export function createPickScreen(parent, { doc = globalThis.document, target = n
       button.append(label);
       const family = PICK_LABELS.families[card.family];
       if (family) button.append(el("span", "apick-option-family", family));
-      if (card.text) button.append(el("span", "apick-option-text", card.text));
+      const desc = card.desc ?? card.text;
+      if (desc) button.append(el("span", "apick-option-text", desc));
       button.addEventListener("click", () => pick(index));
       list.append(button);
       return button;

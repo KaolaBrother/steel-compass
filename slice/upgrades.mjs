@@ -5,18 +5,18 @@ import { MOMENTUM, SIM, UPGRADES } from "./tuning.mjs";
 const EPS = 1e-9;
 
 export const CARDS = Object.freeze([
-  Object.freeze({ id: "ap-core", family: "firepower", name: "穿甲弹芯", en: "AP core", text: "every front multiplier improves one class: a Heavy's front takes ×0.5 instead of bouncing" }),
-  Object.freeze({ id: "he-shells", family: "firepower", name: "高爆弹", en: "HE shells", text: "2 m splash; a masonry chunk breaks in one hit" }),
-  Object.freeze({ id: "double-tap", family: "firepower", name: "双发装填", en: "Double tap", text: "two-round burst; reload +25 %" }),
-  Object.freeze({ id: "bank-shot", family: "firepower", name: "跳弹大师", en: "Bank shot", text: "one more bounce; a bounced shell deals ×1.5" }),
-  Object.freeze({ id: "tuned-engine", family: "mobility", name: "强化引擎", en: "Tuned engine", text: "+15 % speed; the back-step runs at full speed" }),
-  Object.freeze({ id: "wide-tracks", family: "mobility", name: "稳定履带", en: "Wide tracks", text: "ignores grip and slope penalties" }),
-  Object.freeze({ id: "fast-traverse", family: "mobility", name: "快速炮塔", en: "Fast traverse", text: "+50 % turret speed; reload −15 %" }),
-  Object.freeze({ id: "side-skirts", family: "protection", name: "侧裙装甲", en: "Side skirts", text: "side hits count as frontal" }),
-  Object.freeze({ id: "repair-drone", family: "protection", name: "维修无人机", en: "Repair drone", text: "1 SP back every 6 s after 4 s without a hit" }),
-  Object.freeze({ id: "reactive-plate", family: "protection", name: "应急护盾", en: "Reactive plate", text: "absorbs the first hit after 10 s unhit" }),
-  Object.freeze({ id: "mines", family: "battlefield", name: "地雷", en: "Mines", text: "the ability button also drops a mine; three charges" }),
-  Object.freeze({ id: "demolition", family: "battlefield", name: "爆破专家", en: "Demolition", text: "barrels and dumps the player sets off reach 40 % further and do not hurt the player" }),
+  Object.freeze({ id: "ap-core", family: "firepower", name: "穿甲弹芯", en: "AP core", text: "every front multiplier improves one class: a Heavy's front takes ×0.5 instead of bouncing", desc: "正面伤害各提升一级：重坦正面受 ×0.5，不再跳弹" }),
+  Object.freeze({ id: "he-shells", family: "firepower", name: "高爆弹", en: "HE shells", text: "2 m splash; a masonry chunk breaks in one hit", desc: "2 米溅射；一发击碎一块砖石" }),
+  Object.freeze({ id: "double-tap", family: "firepower", name: "双发装填", en: "Double tap", text: "two-round burst; reload +25 %", desc: "两发连射；装填 +25%" }),
+  Object.freeze({ id: "bank-shot", family: "firepower", name: "跳弹大师", en: "Bank shot", text: "one more bounce; a bounced shell deals ×1.5", desc: "多弹跳一次；跳弹伤害 ×1.5" }),
+  Object.freeze({ id: "tuned-engine", family: "mobility", name: "强化引擎", en: "Tuned engine", text: "+15 % speed; the back-step runs at full speed", desc: "速度 +15%；倒车也全速" }),
+  Object.freeze({ id: "wide-tracks", family: "mobility", name: "稳定履带", en: "Wide tracks", text: "ignores grip and slope penalties", desc: "无视抓地与坡度减速" }),
+  Object.freeze({ id: "fast-traverse", family: "mobility", name: "快速炮塔", en: "Fast traverse", text: "+50 % turret speed; reload −15 %", desc: "炮塔转速 +50%；装填 −15%" }),
+  Object.freeze({ id: "side-skirts", family: "protection", name: "侧裙装甲", en: "Side skirts", text: "side hits count as frontal", desc: "侧面受击按正面计算" }),
+  Object.freeze({ id: "repair-drone", family: "protection", name: "维修无人机", en: "Repair drone", text: "1 SP back every 6 s after 4 s without a hit", desc: "4 秒未受击后，每 6 秒回复 1 点耐久" }),
+  Object.freeze({ id: "reactive-plate", family: "protection", name: "应急护盾", en: "Reactive plate", text: "absorbs the first hit after 10 s unhit", desc: "10 秒未受击后，挡下下一次命中" }),
+  Object.freeze({ id: "mines", family: "battlefield", name: "地雷", en: "Mines", text: "the ability button also drops a mine; three charges", desc: "技能键同时布雷；共三枚" }),
+  Object.freeze({ id: "demolition", family: "battlefield", name: "爆破专家", en: "Demolition", text: "barrels and dumps the player sets off reach 40 % further and do not hurt the player", desc: "自己引爆的油桶与弹药堆范围 +40%，且不伤自己" }),
 ]);
 
 const CARD_INDEX = new Map(CARDS.map((card, i) => [card.id, i]));

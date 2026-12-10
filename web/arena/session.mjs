@@ -1,0 +1,186 @@
+import { arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
+import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
+import { queryCircle } from "../../slice/geom.mjs";
+import { FIRE, GUNS, PICKUP, SHELL, UPGRADES } from "../../slice/tuning.mjs";
+import { CARDS } from "../../slice/upgrades.mjs";
+
+export const ARENA_SESSION = Object.freeze({
+  playerKind: "vanguard",
+  aimReach: FIRE.range,
+  muzzle: 1.4,
+  label: "信标",
+  supplyLabel: "补给",
+  targetLabel: "目标",
+  supportName: "导弹齐射",
+  mineName: "地雷",
+});
+
+export function viewKindOf(tank) {
+  return tank.faction === "player" ? ARENA_SESSION.playerKind : tank.unit;
+}
+
+export function capturePoses(sim) {
+  const { state } = sim;
+  const out = [];
+  const tanks = state.alive ? [state.player, ...state.enemies] : state.enemies;
+  for (const t of tanks) {
+    out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
+  }
+  return out;
+}
+
+export function createArenaSession(stage, { seed = 1 } = {}) {
+  const sim = createArenaSlice(stage, { seed });
+  const opening = sim.events.splice(0, sim.events.length);
+  return {
+    stage,
+    sim,
+    seed,
+    opening,
+    step(action) {
+      return stepArenaSlice(sim, action);
+    },
+    view: () => arenaView(sim),
+    poses: () => capturePoses(sim),
+  };
+}
+
+const hit = { s: 0, nx: 0, ny: 0 };
+const near = [];
+
+export function aimStop(sim, reach = ARENA_SESSION.aimReach) {
+  const { ctx, state } = sim;
+  const p = state.player;
+  const ux = p.tx;
+  const uy = p.ty;
+  const ox = p.x + ux * ARENA_SESSION.muzzle;
+  const oy = p.y + uy * ARENA_SESSION.muzzle;
+  let best = reach;
+  const world = ctx.world;
+  queryCircle(world.hash, ox + (ux * reach) / 2, oy + (uy * reach) / 2, reach / 2 + 0.05, near);
+  for (const i of near) {
+    const solid = ctx.arena.solids[i];
+    if (solid.material === "water" || solid.height === "none") continue;
+    if (solid.height === "low" && p.tier > ctx.ballistics.base[i]) continue;
+    if (solid.material === "cliff") continue;
+    if (!ctx.isActive(i)) continue;
+    if (rayShape(hit, world.shapes[i], ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
+  }
+  for (const t of state.enemies) {
+    if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
+  }
+  return { from: { x: ox, y: oy }, to: { x: ox + ux * best, y: oy + uy * best }, distance: best };
+}
+
+function enemiesLeft(state) {
+  return state.enemies.length + state.director.queue.length;
+}
+
+export function hudInput(sim, { stageLabel, level }) {
+  const { state } = sim;
+  const p = state.player;
+  const gun = GUNS[p.gun];
+  const total = gun.reload * (p.mods?.reload ?? 1);
+  const entities = [];
+  const markers = [];
+  for (const t of state.enemies) {
+    entities.push(state.objective.target === t.id ? { x: t.x, y: t.y, kind: "objective" } : { x: t.x, y: t.y, kind: "threat" });
+    if (state.objective.target === t.id) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });
+  }
+  if (state.objective.kind === "defend" && state.beacon) {
+    entities.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective" });
+    markers.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective", label: ARENA_SESSION.label });
+  }
+  for (const pickup of state.pickups.pickups) entities.push({ x: pickup.x, y: pickup.y, kind: "pickup" });
+  const drop = state.upgrades.drop;
+  if (drop && drop.phase === "ground") {
+    entities.push({ x: drop.x, y: drop.y, kind: "pickup", priority: 25 });
+    markers.push({ x: drop.x, y: drop.y, kind: "pickup", label: ARENA_SESSION.supplyLabel });
+  }
+  const objective = {
+    kind: state.objective.kind,
+    phase: { index: state.phase + 1, count: sim.stage.phases.length },
+    progress: Math.min(1, Math.max(0, state.objective.progress)),
+  };
+  if (state.objective.kind === "defend" && state.beacon) {
+    objective.sp = Math.max(0, state.beacon.sp);
+    objective.spMax = state.beacon.spMax;
+  }
+  const charges = state.pickups.supportCharges;
+  const buttons = [
+    { key: "support", name: ARENA_SESSION.supportName, icon: "missile", charges, maxCharges: Math.max(PICKUP.supportChargeMax, charges, 1), usable: charges > 0 && state.strike === null },
+  ];
+  const mines = state.upgrades.mineCharges;
+  if (mines > 0 || state.upgrades.picked.includes("mines")) {
+    buttons.push({ key: "ability", name: ARENA_SESSION.mineName, icon: "shell", charges: mines, maxCharges: Math.max(UPGRADES.mines.charges, mines, 1), usable: mines > 0 });
+  }
+  const momentum = state.upgrades.momentum;
+  return {
+    stage: level,
+    stageLabel,
+    lives: state.pickups.lives,
+    enemies: enemiesLeft(state),
+    score: state.score,
+    chain: momentum.chain.multiplier,
+    overdrive: momentum.overdrive.active ? { seconds: 1 } : null,
+    structure: { sp: Math.max(0, state.alive ? p.sp : 0), spMax: p.spMax },
+    reload: { remaining: Math.max(0, state.playerFc.reload), total },
+    aim: state.alive ? aimStop(sim) : null,
+    entities,
+    markers,
+    objective,
+    buttons,
+    clock: null,
+  };
+}
+
+export function offeredCards(drop) {
+  return (drop?.cards ?? []).map((i) => CARDS[i].id);
+}
+
+function sub(a, b) {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+
+function dot3(a, b) {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function unit3(v) {
+  const l = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / l, y: v.y / l, z: v.z / l };
+}
+
+function cross3(a, b) {
+  return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x };
+}
+
+export function cameraBasis({ position, target, fov, aspect }) {
+  const forward = unit3(sub(target, position));
+  const right = unit3(cross3(forward, { x: 0, y: 1, z: 0 }));
+  const up = cross3(right, forward);
+  const tanY = Math.tan((fov * Math.PI) / 360);
+  return { position, forward, right, up, tanY, tanX: tanY * aspect };
+}
+
+export function worldToScreen(basis, x, y, h, viewport) {
+  const rel = sub({ x, y: h, z: y }, basis.position);
+  const depth = dot3(rel, basis.forward);
+  const d = depth > 0.1 ? depth : 0.1;
+  const ndcX = dot3(rel, basis.right) / (d * basis.tanX);
+  const ndcY = dot3(rel, basis.up) / (d * basis.tanY);
+  return { x: ((ndcX + 1) * viewport.w) / 2, y: ((1 - ndcY) * viewport.h) / 2 };
+}
+
+export function screenToGround(basis, sx, sy, viewport, ground = 0) {
+  const ndcX = (sx / viewport.w) * 2 - 1;
+  const ndcY = 1 - (sy / viewport.h) * 2;
+  const dir = {
+    x: basis.forward.x + basis.right.x * ndcX * basis.tanX + basis.up.x * ndcY * basis.tanY,
+    y: basis.forward.y + basis.right.y * ndcX * basis.tanX + basis.up.y * ndcY * basis.tanY,
+    z: basis.forward.z + basis.right.z * ndcX * basis.tanX + basis.up.z * ndcY * basis.tanY,
+  };
+  if (!(dir.y < -1e-6)) return null;
+  const t = (ground - basis.position.y) / dir.y;
+  return { x: basis.position.x + dir.x * t, y: basis.position.z + dir.z * t };
+}

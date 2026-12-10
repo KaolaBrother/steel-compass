@@ -1,0 +1,587 @@
+import { App, Mesh, MeshStandardMaterial, PerspectiveCamera } from "@vrpai/sdk";
+import { WebGPURenderer } from "@vrpai/sdk/webgpu";
+import * as engine from "@vrpai/web-engine";
+import { arenaHudModel } from "../../slice/screens.mjs";
+import { STAGE_01_ENCOUNTER } from "../../slice/arenas/stage-01.mjs";
+import { heightAt } from "../../slice/kinematics.mjs";
+import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
+import { createAudio, ducksBgm } from "../audio.mjs";
+import { createBgm } from "../bgm.mjs";
+import { createCameraFeedback } from "../camera-feedback.mjs";
+import { enter, leave } from "../fx-park.mjs";
+import { uv2BoxGeometry } from "../fx-cards.mjs";
+import { createLightPool } from "../light-pool.mjs";
+import { applyStageTheme, requestShadowMapSize } from "../lighting.mjs";
+import { createPickupFx } from "../pickup-fx.mjs";
+import { createQuality } from "../quality.mjs";
+import { stageTheme } from "../stage-themes.mjs";
+import { createFollowCamera, fitFollowView } from "./camera.mjs";
+import { createArenaFlow } from "./flow.mjs";
+import { createArenaHud } from "./hud.mjs";
+import { createArenaInput } from "./input.mjs";
+import { blendPose, createFixedLoop } from "./loop.mjs";
+import { createPickScreen } from "./pick-screen.mjs";
+import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
+import { arenaIntroModel, arenaResultsModel, createArenaScreens } from "./screens.mjs";
+import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./session.mjs";
+import { createShadowFollow } from "./shadow-follow.mjs";
+import { createTankPool, createTankView } from "./tank-view.mjs";
+import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
+import { createWorldView } from "./world-view.mjs";
+
+export const ARENA_GAME = Object.freeze({
+  level: 1,
+  title: "第一关 · 集市广场",
+  hour: "sunrise",
+  maxPixelRatio: 2,
+  maxRenderPixels: 2073600,
+  maxFrameSeconds: 0.25,
+  lamp: Object.freeze({ height: 2.2, color: Object.freeze([1, 0.72, 0.4]), intensity: 34, range: 9 }),
+  lampRefreshMeters: 4,
+  threatRadius: 14,
+  threatCount: 4,
+  supply: Object.freeze({ size: 1.1, color: 0x2f8f6a, lift: 0.55, spin: 1.4 }),
+  pauseKeys: Object.freeze(["Escape", "KeyP"]),
+});
+
+const params = new URLSearchParams(window.location.search);
+const passCounter = installPassCounter(window);
+const log = [];
+const report = { state: "boot", log };
+window.__arena = report;
+
+function note(type, detail = {}) {
+  log.push({ type, t: Math.round(performance.now()), ...detail });
+  if (log.length > 400) log.shift();
+}
+
+function seedFromParams() {
+  const value = Number(params.get("seed"));
+  return Number.isInteger(value) && value > 0 ? value : ((Date.now() % 100000) + 1);
+}
+
+function hudEvent(event) {
+  if (event.type === "phase-changed") return { ...event, phase: event.phase + 1 };
+  return event;
+}
+
+function lampsNear(lamps, x, y) {
+  return lamps
+    .map(([lx, ly]) => ({ lx, ly, d: (lx - x) * (lx - x) + (ly - y) * (ly - y) }))
+    .sort((a, b) => a.d - b.d)
+    .map(({ lx, ly }) => ({ x: lx, y: ARENA_GAME.lamp.height, z: ly, color: [...ARENA_GAME.lamp.color], intensity: ARENA_GAME.lamp.intensity, range: ARENA_GAME.lamp.range }));
+}
+
+function protectedRect(hud, viewport) {
+  const band = hud.band.getBoundingClientRect();
+  const top = Math.round(band.bottom) + 8;
+  const bottom = viewport.h - 24;
+  return { x: 24, y: top, w: Math.max(80, viewport.w - 48), h: Math.max(80, bottom - top) };
+}
+
+function createSupplyCrate(scene) {
+  const material = new MeshStandardMaterial({ color: ARENA_GAME.supply.color, roughness: 0.6, metalness: 0.2, emissive: 0x0d3a2a });
+  const mesh = new Mesh(uv2BoxGeometry(ARENA_GAME.supply.size, ARENA_GAME.supply.size, ARENA_GAME.supply.size), material);
+  mesh.name = "arena:supply";
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  let shown = false;
+  return {
+    sync(drop, height, time) {
+      const want = drop !== null && drop !== undefined && drop.phase === "ground";
+      if (want !== shown) {
+        shown = want;
+        if (want) enter(scene, mesh);
+        else leave(mesh);
+      }
+      if (!want) return;
+      mesh.position.set(drop.x, height(drop.x, drop.y) + ARENA_GAME.supply.lift, drop.y);
+      mesh.rotation.y = time * ARENA_GAME.supply.spin;
+    },
+    get shown() {
+      return shown;
+    },
+  };
+}
+
+function pickupView(state) {
+  const p = state.player;
+  return {
+    time: state.time,
+    bonuses: state.pickups.pickups.map((q) => ({ id: q.id, x: q.x, y: q.y, type: q.type, bonusType: q.type, age: q.age, lifetime: q.lifetime })),
+    player: state.alive ? { x: p.x, y: p.y, invincible: p.invincible > 0 ? p.invincible : 0, invincibleSource: p.invincibleSource ?? null } : null,
+    enemies: state.enemies.map((t) => ({ id: t.id, x: t.x, y: t.y, carrier: t.carrier ?? null, frozen: t.frozen === true })),
+  };
+}
+
+async function main() {
+  const stage = STAGE_01_ENCOUNTER;
+  const canvas = document.getElementById("scene");
+  const hudRoot = document.getElementById("arena-hud");
+  const screensRoot = document.getElementById("screens");
+  const teachingRoot = document.getElementById("teaching");
+  const pickRoot = document.getElementById("pick");
+  const stickZone = document.getElementById("stick-zone");
+  const aimZone = document.getElementById("aim-zone");
+  const stickEl = document.getElementById("stick");
+  const stickBase = stickEl.querySelector(".stick-base");
+  const stickNub = stickEl.querySelector(".stick-nub");
+
+  await engine.default();
+  const shadowMap = requestShadowMapSize(engine, ARENA_VIEW.shadow.mapSize);
+  const renderer = new WebGPURenderer({ canvas, engine });
+  await renderer.init();
+  engine.set_keyboard_input_enabled(false);
+  const app = new App({ renderer });
+  const camera = new PerspectiveCamera(ARENA_VIEW.camera.fov, 1, ARENA_VIEW.camera.near, ARENA_VIEW.camera.far);
+  app.setCamera(camera);
+
+  const quality = createQuality({ search: window.location.search });
+  const lightPool = createLightPool(engine, quality.preset);
+  const theme = { ...stageTheme(ARENA_GAME.level), lamps: [] };
+  const shadow = createShadowFollow(engine, { sun: theme.sun });
+  let lighting = applyStageTheme(engine, theme, quality.preset);
+  shadow.frame();
+
+  let session = createArenaSession(stage, { seed: seedFromParams() });
+  const arena = session.sim.ctx.compiled;
+  const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
+  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look: stage.arena.biome });
+  const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
+  const pool = createTankPool({ scene: app.scene, height });
+  const playerView = createTankView({ kind: "vanguard", id: 0, height });
+  const crate = createSupplyCrate(app.scene);
+  const feedback = createCameraFeedback();
+
+  const hud = createArenaHud(hudRoot);
+  const flow = createArenaFlow();
+  const teaching = createArenaTeaching();
+  const hints = createHintLayer(teachingRoot);
+  const audio = createAudio();
+  const bgm = createBgm();
+  bgm.setStage(ARENA_GAME.level);
+  bgm.setScene("stage");
+
+  let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
+  let fit = fitFollowView({ aspect: viewport.w / viewport.h });
+  let follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
+  let pose = follow.snap(session.sim.state.player);
+  let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
+  let lastPlayer = { x: session.sim.state.player.x, y: session.sim.state.player.y, h: session.sim.state.player.h };
+
+  const firstModel = arenaHudModel(hudInput(session.sim, { stageLabel: ARENA_GAME.title, level: ARENA_GAME.level }), {
+    project: (x, y) => worldToScreen(basis, x, y, height(x, y), viewport),
+    protectedRect: { x: 0, y: 0, w: viewport.w, h: viewport.h },
+    viewport,
+  });
+  hud.render({ ...firstModel, buttons: [...firstModel.buttons, { key: "ability", name: "地雷", icon: "shell", charges: 0, maxCharges: 3, usable: false }] });
+  hud.render(firstModel);
+
+  const input = createArenaInput({
+    target: window,
+    root: document.body,
+    controls: { move: stickZone, aim: aimZone, support: hud.buttons.get("support")?.element ?? null, ability: hud.buttons.get("ability")?.element ?? null },
+    project: (cx, cy) => screenToGround(basis, cx, cy, viewport, lastPlayer.h),
+    playerPosition: () => lastPlayer,
+  });
+
+  const pick = createPickScreen(pickRoot, {
+    target: window,
+    onPick: (index) => {
+      input.reset();
+      input.setPick(index);
+      note("pick", { index });
+    },
+  });
+
+  const coarse = window.matchMedia?.("(pointer: coarse)").matches === true;
+  const pending = [];
+  let loop = null;
+  let lampAnchor = null;
+  let outcomeShown = null;
+  let muted = false;
+
+  function makeLoop() {
+    return createFixedLoop({
+      dt: SIM.dt,
+      step: () => {
+        const events = session.step(input.action());
+        for (const event of events) pending.push(event);
+      },
+      capture: () => session.poses(),
+    });
+  }
+
+  function releaseAll() {
+    for (const view of [...pool.active.values()]) pool.release(view);
+    playerView.park();
+  }
+
+  function start(seed) {
+    if (loop !== null) {
+      session = createArenaSession(stage, { seed });
+      worldView.reset();
+      pickupFx.clear();
+      releaseAll();
+      hints.clear();
+      teaching.reset();
+      pick.hide();
+      input.reset();
+    }
+    pending.length = 0;
+    for (const event of session.opening) pending.push(event);
+    loop = makeLoop();
+    outcomeShown = null;
+    flow.restart();
+    screens.showIntro(arenaIntroModel(stage, { title: ARENA_GAME.title, hour: ARENA_GAME.hour }));
+    follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
+    pose = follow.snap(session.sim.state.player);
+    playerView.enterScene(app.scene);
+    note("start", { seed: session.seed });
+  }
+
+  const screens = createArenaScreens(screensRoot, {
+    onResume: () => flow.togglePause(),
+    onPause: () => flow.togglePause(),
+    onRestart: () => start(seedFromParams() + Math.floor(Math.random() * 1000)),
+  });
+
+  function unlockAudio() {
+    audio.unlock();
+    bgm.unlock();
+  }
+
+  window.addEventListener("pointerdown", (event) => {
+    unlockAudio();
+    if (flow.screen === "intro") {
+      flow.skip();
+      event.preventDefault();
+    }
+  }, true);
+  window.addEventListener("keydown", (event) => {
+    unlockAudio();
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (flow.screen === "intro" && !event.repeat) {
+      flow.skip();
+      return;
+    }
+    if (ARENA_GAME.pauseKeys.includes(event.code) && !event.repeat) {
+      if (flow.togglePause()) event.preventDefault();
+      return;
+    }
+    if (event.code === "KeyM" && !event.repeat) {
+      muted = !muted;
+      audio.setMuted(muted);
+      bgm.setMuted(muted);
+    }
+  }, true);
+  document.addEventListener("visibilitychange", () => {
+    const hidden = document.visibilityState === "hidden";
+    audio.setBackgrounded(hidden);
+    bgm.setBackgrounded(hidden);
+    if (hidden && flow.running()) flow.togglePause();
+  });
+
+  function applyCamera() {
+    feedback.applyToCamera(camera, { fov: fit.fov, aspect: fit.aspect, near: fit.near, far: fit.far, position: pose.position, target: pose.target });
+    app.setCamera(camera);
+    basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
+    const f = pose.footprint;
+    shadow.update((f.minX + f.maxX) / 2, 0, (f.minZ + f.maxZ) / 2);
+  }
+
+  let committing = false;
+  let wantCommit = false;
+  let commits = 0;
+  function flush() {
+    if (committing) {
+      wantCommit = true;
+      return;
+    }
+    committing = true;
+    commits += 1;
+    app.commit()
+      .catch((err) => note("commit-error", { error: String(err?.message ?? err) }))
+      .finally(() => {
+        committing = false;
+        if (wantCommit) {
+          wantCommit = false;
+          flush();
+        }
+      });
+  }
+
+  function applyViewport() {
+    const cssWidth = Math.max(1, canvas.clientWidth);
+    const cssHeight = Math.max(1, canvas.clientHeight);
+    let ratio = Math.min(window.devicePixelRatio || 1, ARENA_GAME.maxPixelRatio);
+    const area = cssWidth * cssHeight * ratio * ratio;
+    if (area > ARENA_GAME.maxRenderPixels) ratio *= Math.sqrt(ARENA_GAME.maxRenderPixels / area);
+    renderer.setSize(Math.max(1, Math.round(cssWidth * ratio)), Math.max(1, Math.round(cssHeight * ratio)));
+    viewport = { w: cssWidth, h: cssHeight };
+    fit = fitFollowView({ aspect: cssWidth / cssHeight });
+    pose = follow.refit(fit);
+    applyCamera();
+    flush();
+  }
+  let viewportScheduled = false;
+  function scheduleViewport() {
+    if (viewportScheduled) return;
+    viewportScheduled = true;
+    requestAnimationFrame(() => {
+      viewportScheduled = false;
+      applyViewport();
+    });
+  }
+
+  function refreshLamps(x, y) {
+    if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_GAME.lampRefreshMeters) return;
+    lampAnchor = { x, y };
+    lightPool.setLamps(lampsNear(arena.view.lamps, x, y));
+  }
+
+  start(session.seed);
+  applyViewport();
+  window.addEventListener("resize", scheduleViewport);
+  window.addEventListener("orientationchange", scheduleViewport);
+  refreshLamps(pose.focus.x, pose.focus.y);
+
+  await app.commit();
+  const clearedAt = engine.get_frame_counter();
+  await new Promise((resolve) => {
+    const wait = () => (engine.get_frame_counter() > clearedAt ? resolve() : requestAnimationFrame(wait));
+    requestAnimationFrame(wait);
+  });
+  lighting = applyStageTheme(engine, theme, quality.preset);
+  shadow.frame();
+  applyCamera();
+
+  const frames = createFrameStats();
+  let lastTick = performance.now();
+  let previousScreen = flow.screen;
+
+  function blended(result) {
+    const before = new Map(result.previous.map((p) => [p.id, p]));
+    return result.current.map((p) => {
+      const a = before.get(p.id);
+      return a ? { ...blendPose(a, p, result.alpha), kind: p.kind, faction: p.faction } : p;
+    });
+  }
+
+  function syncTanks(poses, events, seconds) {
+    const live = new Set();
+    for (const p of poses) {
+      live.add(p.id);
+      if (p.faction === "player") {
+        if (!playerView.inScene) playerView.enterScene(app.scene);
+        playerView.pose(p);
+        continue;
+      }
+      let view = pool.active.get(p.id);
+      if (!view) view = pool.acquire({ id: p.id, kind: p.kind });
+      if (view) view.pose(p);
+    }
+    if (!live.has(playerView.id) && playerView.inScene) playerView.park();
+    for (const [id, view] of [...pool.active]) if (!live.has(id)) pool.release(view);
+    for (const e of events) {
+      if (e.type !== "shot-fired") continue;
+      const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
+      view?.recoil();
+    }
+    playerView.update(seconds);
+    for (const view of pool.active.values()) view.update(seconds);
+  }
+
+  function syncInputVisuals() {
+    const st = input.state();
+    if (st.stick) {
+      const r = stickEl.getBoundingClientRect();
+      const cx = (r.left + r.right) / 2;
+      const cy = (r.top + r.bottom) / 2;
+      stickBase.style.transform = `translate(${st.stick.ox - cx}px, ${st.stick.oy - cy}px)`;
+      stickNub.style.transform = `translate(${st.stick.dx}px, ${st.stick.dy}px)`;
+    } else {
+      stickBase.style.transform = "translate(0px, 0px)";
+      stickNub.style.transform = "translate(0px, 0px)";
+    }
+  }
+
+  function onScreenChange(screen) {
+    const { state } = session.sim;
+    screens.sync(screen);
+    if (screen === "complete" && outcomeShown === null) {
+      outcomeShown = "complete";
+      screens.showResults(arenaResultsModel(state));
+    }
+    if (screen === "over" && outcomeShown === null) {
+      outcomeShown = "over";
+      screens.showOver({ cause: state.cause, score: state.score });
+    }
+    bgm.setPaused(screen === "paused");
+    document.body.dataset.screen = screen;
+    if (screen !== "play" && screen !== "pick") input.reset();
+  }
+
+  function tick(now) {
+    try {
+      const frameMs = now - lastTick;
+      lastTick = now;
+      frames.sample(now);
+      passCounter?.endFrame();
+      const seconds = Math.min(frameMs / 1000, ARENA_GAME.maxFrameSeconds);
+      const { state } = session.sim;
+      const result = loop.frame(flow.running() ? seconds : 0);
+      const offer = state.upgrades.drop?.phase === "offer";
+      const screen = flow.update(seconds, { outcome: state.outcome, offer });
+      if (screen !== previousScreen) {
+        note("screen", { from: previousScreen, to: screen, time: state.time });
+        previousScreen = screen;
+        onScreenChange(screen);
+      }
+      const events = pending.splice(0, pending.length);
+      const poses = blended(result);
+      syncTanks(poses, events, seconds);
+      const player = poses.find((p) => p.faction === "player");
+      if (player) lastPlayer = { x: player.x, y: player.y, h: player.h, tx: player.tx, ty: player.ty, vx: player.vx, vy: player.vy };
+      const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
+
+      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: state.shells.shells, events });
+      pickupFx.sync(pickupView(state), seconds);
+      pickupFx.triggerEvents(events);
+      crate.sync(state.upgrades.drop, height, state.time);
+
+      let threats = 0;
+      for (const t of state.enemies) if (Math.hypot(t.x - subject.x, t.y - subject.y) < ARENA_GAME.threatRadius) threats += 1;
+      feedback.triggerEvents(events);
+      feedback.step(seconds);
+      pose = follow.step(seconds, subject, { zoom: threats >= ARENA_GAME.threatCount });
+      applyCamera();
+      refreshLamps(pose.focus.x, pose.focus.y);
+
+      const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
+      const model = arenaHudModel(hudInput(session.sim, { stageLabel: ARENA_GAME.title, level: ARENA_GAME.level }), {
+        project,
+        protectedRect: protectedRect(hud, viewport),
+        viewport,
+      });
+      hud.render(model);
+      hud.update(seconds, events.map(hudEvent));
+
+      if (flow.running()) {
+        const out = teaching.update(seconds, { state, events });
+        const device = document.body.dataset.touch === "true" || coarse ? "touch" : "fine";
+        for (const shown of out.show) {
+          hints.show(shown.id, shown.anchor, device);
+          note("hint", { id: shown.id, time: state.time });
+        }
+        for (const id of out.hide) hints.hide(id);
+      } else if (screen !== "paused") {
+        hints.clear();
+      }
+      hints.place((anchor) => {
+        const tank = anchor.id === state.player.id ? (state.alive ? state.player : null) : state.enemies.find((t) => t.id === anchor.id);
+        return tank ? worldToScreen(basis, tank.x, tank.y, tank.h, viewport) : null;
+      }, protectedRect(hud, viewport));
+
+      if (screen === "pick" && !pick.state().open && state.upgrades.drop?.phase === "offer") pick.offer(offeredCards(state.upgrades.drop));
+      if (screen !== "pick" && pick.state().open) pick.hide();
+      pick.poll();
+
+      if (ducksBgm(audio.playEvents(events))) bgm.duck();
+      const p = state.player;
+      audio.setEngine(state.alive && flow.running() ? Math.min(1, Math.hypot(p.vx, p.vy) / 6.5) : 0);
+
+      screens.update(seconds);
+      syncInputVisuals();
+
+      if (quality.update(frameMs)) {
+        lighting = applyStageTheme(engine, theme, quality.preset);
+        lightPool.setQuality(quality.preset);
+        shadow.frame();
+        lampAnchor = null;
+        note("quality-drop", quality.snapshot());
+      }
+      lightPool.update(seconds);
+      flush();
+    } catch (err) {
+      note("tick-error", { error: String(err?.stack ?? err) });
+    } finally {
+      requestAnimationFrame(tick);
+    }
+  }
+  requestAnimationFrame(tick);
+
+  function snapshot() {
+    const { state } = session.sim;
+    return {
+      seed: session.seed,
+      screen: flow.screen,
+      flow: flow.snapshot(),
+      sim: {
+        time: state.time,
+        step: state.step,
+        phase: state.phase,
+        outcome: state.outcome,
+        cause: state.cause,
+        score: state.score,
+        lives: state.pickups.lives,
+        alive: state.alive,
+        enemies: state.enemies.map((t) => ({ id: t.id, unit: t.unit, x: t.x, y: t.y, sp: t.sp, marked: t.marked === true })),
+        player: { x: state.player.x, y: state.player.y, fx: state.player.fx, fy: state.player.fy, sp: state.player.sp },
+        beacon: state.beacon ? { sp: state.beacon.sp, spMax: state.beacon.spMax } : null,
+        objective: { kind: state.objective.kind, status: state.objective.status, progress: state.objective.progress },
+        drop: state.upgrades.drop ? { phase: state.upgrades.drop.phase, x: state.upgrades.drop.x, y: state.upgrades.drop.y } : null,
+        picked: [...state.upgrades.picked],
+        props: state.world.props.map((q) => ({ id: q.id, kind: q.kind, state: q.state })),
+      },
+      meshes: countMeshes(app.scene),
+      meshGroups: meshGroups(app.scene),
+      passes: passCounter?.last() ?? null,
+      frames: frames.snapshot(),
+      steps: loop ? { steps: loop.steps, dropped: loop.dropped } : null,
+      pool: { size: pool.size, cap: pool.cap, active: pool.active.size, idle: pool.idle.length },
+      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint } : null,
+      viewport,
+      quality: quality.snapshot(),
+      lighting: lighting?.readback ?? null,
+      shadowMap,
+      lights: lightPool.snapshot(),
+      commits,
+      commitErrors: log.filter((entry) => entry.type === "commit-error").length,
+      tickErrors: log.filter((entry) => entry.type === "tick-error").length,
+      world: worldView.snapshot(),
+      crate: crate.shown,
+      pick: pick.state(),
+      hints: { seen: teaching.seen(), visible: hints.visible() },
+      screens: screens.snapshot(),
+      audio: audio.snapshot(),
+      bgm: (({ track, path, scene, paused, playing, unlocked, muted }) => ({ track, path, scene, paused, playing, unlocked, muted }))(bgm.snapshot()),
+      frameCounter: engine.get_frame_counter(),
+    };
+  }
+
+  Object.assign(report, {
+    state: "ready",
+    snapshot,
+    frames,
+    engine,
+    sim: () => session.sim,
+    session: () => session,
+    project: (x, y) => worldToScreen(basis, x, y, height(x, y), viewport),
+    unproject: (sx, sy) => screenToGround(basis, sx, sy, viewport, lastPlayer.h),
+    flow,
+    input,
+    pick,
+    restart: (seed) => start(seed ?? seedFromParams()),
+    pin: (point) => follow.pin(point),
+  });
+}
+
+main().catch((err) => {
+  Object.assign(report, { state: "error", error: String(err?.stack ?? err) });
+  const el = document.getElementById("boot-error");
+  if (el) {
+    el.hidden = false;
+    el.textContent = String(err?.stack ?? err);
+  }
+});

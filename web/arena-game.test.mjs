@@ -1,0 +1,210 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+
+import { arenaHudModel } from "../slice/screens.mjs";
+import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
+import { PROVING_STAGE } from "../slice/arenas/proving-stage.mjs";
+import { createStageBot } from "../slice/sim-harness.mjs";
+import { SIM } from "../slice/tuning.mjs";
+import { CARDS } from "../slice/upgrades.mjs";
+import { compileArena } from "../slice/arena/compile.mjs";
+import { COURTYARD_LOOK } from "./arena/courtyard.mjs";
+import { ARENA_FLOW, createArenaFlow } from "./arena/flow.mjs";
+import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
+import { arenaIntroModel, arenaResultsModel } from "./arena/screens.mjs";
+import { aimStop, cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./arena/session.mjs";
+import { ARENA_HINT_IDS, ARENA_HINTS, createArenaTeaching, hintText } from "./arena/teaching.mjs";
+
+const VIEWPORT = { w: 1280, h: 720 };
+const RECT = { x: 24, y: 64, w: 1232, h: 632 };
+
+function runUntil(session, bot, done, limit = 300 / SIM.dt) {
+  const log = [];
+  for (let k = 0; k < limit && !done(session.sim, log); k += 1) log.push(...session.step(bot(session.sim)));
+  return log;
+}
+
+test("the flow runs intro → play → pick → play → complete and pauses only while running", () => {
+  const flow = createArenaFlow();
+  assert.equal(flow.screen, "intro");
+  assert.equal(flow.running(), false);
+  assert.equal(flow.togglePause(), false);
+  flow.update(ARENA_FLOW.introSeconds + 0.01);
+  assert.equal(flow.screen, "play");
+  assert.equal(flow.running(), true);
+  flow.update(0.1, { offer: true });
+  assert.equal(flow.screen, "pick");
+  assert.equal(flow.togglePause(), true);
+  assert.equal(flow.screen, "paused");
+  assert.equal(flow.running(), false);
+  flow.update(5, { offer: true, outcome: "level-complete" });
+  assert.equal(flow.screen, "paused");
+  assert.equal(flow.togglePause(), true);
+  assert.equal(flow.screen, "pick");
+  flow.update(0.1, { offer: false });
+  assert.equal(flow.screen, "play");
+  flow.update(ARENA_FLOW.endSeconds / 2, { outcome: "level-complete" });
+  assert.equal(flow.screen, "play");
+  flow.update(ARENA_FLOW.endSeconds, { outcome: "level-complete" });
+  assert.equal(flow.screen, "complete");
+  assert.equal(flow.running(), false);
+  flow.restart();
+  assert.equal(flow.screen, "intro");
+  assert.equal(flow.skip(), true);
+  flow.update(ARENA_FLOW.endSeconds + 0.1, { outcome: "game-over" });
+  assert.equal(flow.screen, "over");
+});
+
+test("the projection maps the ground to the screen and back", () => {
+  const basis = cameraBasis({ position: { x: 2, y: 24, z: 18 }, target: { x: 2, y: 0, z: 3 }, fov: 36, aspect: VIEWPORT.w / VIEWPORT.h });
+  const centre = worldToScreen(basis, 2, 3, 0, VIEWPORT);
+  assert.ok(Math.abs(centre.x - VIEWPORT.w / 2) < 1e-6);
+  assert.ok(Math.abs(centre.y - VIEWPORT.h / 2) < 1e-6);
+  for (const [x, y] of [[0, 0], [8, -4], [-6, 9]]) {
+    const s = worldToScreen(basis, x, y, 0, VIEWPORT);
+    const back = screenToGround(basis, s.x, s.y, VIEWPORT, 0);
+    assert.ok(Math.abs(back.x - x) < 1e-6 && Math.abs(back.y - y) < 1e-6, `${x},${y} → ${back.x},${back.y}`);
+  }
+  const left = worldToScreen(basis, -4, 3, 0, VIEWPORT);
+  assert.ok(left.x < centre.x, "west is left on a north-up camera");
+  const north = worldToScreen(basis, 2, -4, 0, VIEWPORT);
+  assert.ok(north.y < centre.y, "north is up on screen");
+});
+
+test("the session feeds the arena HUD model in every phase of a played stage", () => {
+  const session = createArenaSession(PROVING_STAGE, { seed: 3 });
+  assert.ok(session.opening.some((e) => e.type === "phase-changed"));
+  const basis = cameraBasis({ position: { x: 0, y: 30, z: 18 }, target: { x: 0, y: 0, z: 0 }, fov: 36, aspect: VIEWPORT.w / VIEWPORT.h });
+  const project = (x, y) => worldToScreen(basis, x, y, 0, VIEWPORT);
+  const bot = createStageBot("hunter");
+  const seen = new Set();
+  let offered = null;
+  runUntil(session, bot, (sim, log) => {
+    const model = arenaHudModel(hudInput(sim, { stageLabel: "第二关", level: 2 }), { project, protectedRect: RECT, viewport: VIEWPORT });
+    seen.add(`${model.objective.kind}:${model.objective.phaseLabel}`);
+    assert.ok(model.band.structure.pips.length > 0);
+    if (sim.state.upgrades.drop?.phase === "offer") offered = offeredCards(sim.state.upgrades.drop);
+    return sim.state.outcome !== null;
+  });
+  assert.ok(seen.has("defend:阶段 1/2"), [...seen].join(", "));
+  assert.ok(seen.has("hunt:阶段 2/2"), [...seen].join(", "));
+  assert.equal(offered?.length, 3);
+});
+
+test("the aim line stops at the first solid in front of the barrel", () => {
+  const session = createArenaSession(PROVING_STAGE, { seed: 1 });
+  const p = session.sim.state.player;
+  const stop = aimStop(session.sim);
+  assert.ok(stop.distance > 0);
+  assert.ok(Math.abs(stop.to.x - (stop.from.x + p.tx * stop.distance)) < 1e-9);
+  p.tx = -1;
+  p.ty = 0;
+  const west = aimStop(session.sim);
+  assert.ok(west.distance < 30, `the west outline stops the line at ${west.distance}`);
+});
+
+test("stage 1 has an intro card with both objectives and a roster", () => {
+  const model = arenaIntroModel(STAGE_01_ENCOUNTER, { title: "第一关 · 集市广场" });
+  assert.deepEqual(model.goals.map((g) => g.kind), ["defend", "hunt"]);
+  assert.ok(model.roster.some((u) => u.kind === "armor"));
+  for (const unit of model.roster) assert.equal(typeof unit.icon, "string");
+});
+
+test("a cleared stage 1 gives a results model with stars and the tally", () => {
+  const session = createArenaSession(STAGE_01_ENCOUNTER, { seed: 2 });
+  session.sim.state.player.invincible = Infinity;
+  session.sim.state.player.invincibleSource = null;
+  runUntil(session, createStageBot("hunter"), (sim) => sim.state.outcome !== null);
+  const { state } = session.sim;
+  if (state.outcome !== "level-complete") return;
+  const model = arenaResultsModel(state);
+  assert.ok(model.stars >= 1);
+  assert.equal(model.total, state.score);
+  assert.ok(model.rows.length >= 1);
+});
+
+test("each teaching beat shows once: driving, aiming, the back-step and armour facing", () => {
+  const teaching = createArenaTeaching();
+  const state = {
+    alive: true,
+    player: { id: 0, x: 0, y: 0, fx: 0, fy: -1 },
+    playerFc: { target: null },
+    enemies: [],
+  };
+  const shown = [];
+  const run = (dt, events = []) => {
+    const out = teaching.update(dt, { state, events });
+    shown.push(...out.show.map((s) => s.id));
+    return out;
+  };
+  run(0.1);
+  assert.deepEqual(shown, []);
+  run(1);
+  assert.deepEqual(shown, ["drive"]);
+  state.player.y = -5;
+  const moved = run(0.1);
+  assert.deepEqual(moved.hide, ["drive"]);
+  state.enemies = [{ id: 4, x: 0, y: -12 }];
+  state.playerFc.target = 4;
+  run(0.1);
+  assert.ok(shown.includes("aim"));
+  const fired = run(0.1, [{ type: "shot-fired", owner: 0 }]);
+  assert.ok(fired.hide.includes("aim"));
+  run(0.1, [{ type: "tank-hit", target: 0 }]);
+  assert.ok(shown.includes("backstep"));
+  run(0.1, [{ type: "armour-hit", target: 4, owner: 0, multiplier: 0, ricochet: true }]);
+  assert.ok(shown.includes("armour"));
+  for (let k = 0; k < 40; k += 1) run(0.5, [{ type: "tank-hit", target: 0 }, { type: "armour-hit", target: 4, owner: 0, multiplier: 0, ricochet: true }]);
+  assert.deepEqual([...shown].sort(), [...ARENA_HINT_IDS].sort());
+  teaching.reset();
+  run(2);
+  assert.equal(shown.length, ARENA_HINT_IDS.length);
+  for (const id of ARENA_HINT_IDS) {
+    assert.ok(hintText(id, "touch").length > 0 && hintText(id, "fine").length > 0);
+    assert.ok(ARENA_HINTS[id].art);
+  }
+});
+
+test("the armour beat also opens for a Heavy that is never hit on its front", () => {
+  const teaching = createArenaTeaching();
+  const state = { alive: true, player: { id: 0, x: 0, y: 0, fx: 0, fy: -1 }, playerFc: { target: null }, enemies: [{ id: 9, x: 20, y: 0 }] };
+  const ids = [];
+  ids.push(...teaching.update(0.1, { state, events: [{ type: "enemy-spawned", enemy: 9, marked: true }] }).show.map((s) => s.id));
+  for (let k = 0; k < 30; k += 1) ids.push(...teaching.update(0.5, { state, events: [] }).show.map((s) => s.id));
+  assert.ok(ids.includes("armour"));
+});
+
+test("the arena page writes nothing to the storage keys v9 uses and v9 keeps its page", () => {
+  const files = readdirSync(new URL("./arena/", import.meta.url)).filter((f) => f.endsWith(".mjs"));
+  for (const file of files) {
+    const text = readFileSync(new URL(`./arena/${file}`, import.meta.url), "utf8");
+    assert.ok(!/localStorage|sessionStorage|indexedDB/.test(text), `${file} touches browser storage`);
+    assert.ok(!/3dbattlecity:/.test(text), `${file} names a v9 storage key`);
+    assert.ok(!/(records|checkpoint|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
+  }
+  const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");
+  assert.match(page, /\/arena\/game\.mjs/);
+  const v9 = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(v9, /main\.js/);
+  assert.doesNotMatch(v9, /arena/);
+});
+
+test("the courtyard look dresses stage 1 inside the existing world layers", () => {
+  const arena = compileArena(STAGE_01_ENCOUNTER.arena);
+  const plain = buildWorldLayers(arena);
+  const dressed = buildWorldLayers(arena, { look: "courtyard" });
+  assert.deepEqual([...dressed.keys()].sort(), [...new Set([...plain.keys(), "backdrop", "decor", "ground"])].sort());
+  for (const key of ["ground", "decor", "backdrop"]) assert.ok(dressed.get(key).vertexCount > plain.get(key).vertexCount, key);
+  assert.equal(createWorldMeshes(arena, { look: "courtyard" }).length, createWorldMeshes(arena).length);
+  const g = dressed.get("ground").arrays().colors;
+  assert.ok(Math.abs(g[0] - COURTYARD_LOOK.ground[0]) < 1e-6);
+});
+
+test("the page owns its keys and hint chips, and every card reads in Chinese", () => {
+  const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
+  assert.match(game, /engine\.set_keyboard_input_enabled\(false\)/);
+  const css = readFileSync(new URL("./arena/game.css", import.meta.url), "utf8");
+  assert.match(css, /#teaching \.teaching-hint\[hidden\]\s*\{\s*display: none;/);
+  for (const card of CARDS) assert.match(card.desc, /[\u4e00-\u9fff]/, `${card.id} has a Chinese description`);
+});

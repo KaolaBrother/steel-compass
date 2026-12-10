@@ -1,6 +1,7 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, TERRAIN } from "../../slice/tuning.mjs";
+import { LOOKS, dressCourtyard } from "./courtyard.mjs";
 import { createBuilder, shapeCentre, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 export const WORLD_PALETTE = Object.freeze({
@@ -87,9 +88,9 @@ function solidHeight(height) {
   return ARENA_VIEW.heights[height] ?? ARENA_VIEW.heights.full;
 }
 
-function groundLayer(arena, world, b) {
+function groundLayer(arena, world, b, ground = WORLD_PALETTE.ground) {
   const g = createBuilder();
-  g.fill(arena.outline, () => 0, WORLD_PALETTE.ground);
+  g.fill(arena.outline, () => 0, ground);
   for (const tier of arena.tiers) {
     const h = tier.tier * TERRAIN.tierHeight;
     g.fill(tier.shape.polygon, () => h, WORLD_PALETTE.tier);
@@ -189,11 +190,12 @@ function decorLayer(arena, world) {
   return g;
 }
 
-export function buildWorldLayers(arena) {
+export function buildWorldLayers(arena, { look = null } = {}) {
   const world = createWorld(arena);
   const b = bounds(arena.outline);
+  const dress = LOOKS[look] ?? null;
   const layers = new Map([
-    ["ground", groundLayer(arena, world, b)],
+    ["ground", groundLayer(arena, world, b, dress?.ground)],
     ["backdrop", backdropLayer(arena, b)],
     ["cliffs", cliffLayer(arena, world)],
     ["water", waterLayer(arena, world)],
@@ -204,6 +206,7 @@ export function buildWorldLayers(arena) {
     ["decor", decorLayer(arena, world)],
   ]);
   solidLayers(arena, world, layers);
+  if (look === "courtyard") dressCourtyard(arena, world, layers);
   for (const [key, builder] of layers) if (builder.vertexCount === 0) layers.delete(key);
   return layers;
 }
@@ -217,9 +220,9 @@ function worldMaterial(key) {
   return materials.get(key);
 }
 
-export function createWorldMeshes(arena) {
+export function createWorldMeshes(arena, options = {}) {
   const meshes = [];
-  for (const [key, builder] of buildWorldLayers(arena)) {
+  for (const [key, builder] of buildWorldLayers(arena, options)) {
     const mesh = new Mesh(toGeometry(builder), worldMaterial(key));
     mesh.name = `arena:${key}`;
     mesh.castShadow = SHADOW[key][0];

@@ -876,10 +876,10 @@ until F5.
   hand count.
 
 **A3 · Render spike: follow camera, terrain, one free-angle tank** — Elite · depends on: A2
-- In: `web/arena.html` and `web/arena/`: merged static meshes per material from the view
-  descriptors; the follow camera (§5.1); a shadow frustum that follows it; one tank at any
-  heading with an independent turret; the fixed-step loop with interpolation; a mesh and
-  draw-call readout.
+- In: `web/arena.html` (since C1 `web/arena-bench.html`) and `web/arena/`: merged static
+  meshes per material from the view descriptors; the follow camera (§5.1); a shadow frustum
+  that follows it; one tank at any heading with an independent turret; the fixed-step loop
+  with interpolation; a mesh and draw-call readout.
 - Out: destruction, toys, HUD, enemies.
 - Done when, on the two proxy profiles of #126 with the budget scene of §5.2: p95 frame time is
   at most 16.7 ms (phone) and 33 ms (tablet) over three interleaved passes; the report gives
@@ -1151,6 +1151,13 @@ document first.
    static target `{ id: -1, unit: "beacon", armor: "structure", x, y, fx, fy, sp, spMax }`;
    the `structure` armour class takes ×1 from every side. A tank may carry `carrier` (the
    pickup it drops) and `marked` (the hunt target).
+   C1 (`web/arena.html`, `web/arena/game.mjs`) reads `phase` 0-based, as `arenaView` and
+   `phase-changed` carry it, and adds one for the arena HUD model's `objective.phase`. Each
+   upgrade card in `CARDS` of `slice/upgrades.mjs` also carries `desc`, the Chinese rules line
+   the pick screen shows; `text` stays the English design note and is the fallback.
+   `createWorldView` and `createWorldMeshes` take an optional `look`; `"courtyard"` dresses the
+   existing ground, decor and backdrop layers (paving, fountain rim, houses) without adding a
+   mesh.
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
    `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
