@@ -546,7 +546,7 @@ function yieldTo(squad, brain, tank, ot, time, tanks = []) {
     tank.y + ot.fx * s * STEERING.yieldStep + ot.fy * STEERING.yieldAhead,
   ]);
   options.push([tank.x - tank.fx * STEERING.yieldStep, tank.y - tank.fy * STEERING.yieldStep]);
-  const clearance = 2 * TANK.radius;
+  const clearance = 2 * TANK.radius + STEERING.brakeGap;
   for (const [x, y] of options) {
     if (!standable(squad.planner, x, y)) continue;
     if (tanks.some((other) => other !== tank && other.sp > 0 && dist(other.x, other.y, x, y) < clearance)) continue;

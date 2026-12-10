@@ -163,9 +163,11 @@ test("on a few seeds the idle bot loses and the escort bot clears", () => {
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_02_ENCOUNTER, bot: "escort", seed }).outcome, "level-complete", `escort seed ${seed}`);
 });
 
-test("the southeast escort bend clears its proven traffic jam without a long enemy stall", () => {
-  const run = runArenaStage({ stage: STAGE_02_ENCOUNTER, bot: "defender", seed: 66, seconds: 60, sweep: true, invinciblePlayer: true });
-  assert.ok(run.sweep.maxStall <= ARENA_SIM.stallLimit, `seed 66 stall ${run.sweep.maxStall}`);
+test("the southeast escort bend clears its proven traffic jams without a long enemy stall", () => {
+  for (const [bot, seed] of [["defender", 66], ["hunter", 71]]) {
+    const run = runArenaStage({ stage: STAGE_02_ENCOUNTER, bot, seed, seconds: 60, sweep: true, invinciblePlayer: true });
+    assert.ok(run.sweep.maxStall <= ARENA_SIM.stallLimit, `${bot} seed ${seed} stall ${run.sweep.maxStall}`);
+  }
 });
 
 test("scripted bot runs earn each stage-2 medal", () => {
