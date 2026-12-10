@@ -552,6 +552,36 @@ const BUILDS = {
       turretZ: -1.15,
     };
   },
+  warden(c) {
+    const lowB = [[-0.66, 1.4], [0.66, 1.4], [0.66, -1.24], [-0.66, -1.24]];
+    const lowT = [[-0.7, 1.36], [0.7, 1.36], [0.7, -1.12], [-0.7, -1.12]];
+    const caseB = [[-0.96, 1.06], [0.96, 1.06], [0.96, -1.02], [-0.96, -1.02]];
+    const caseT = [[-0.76, 0.9], [0.76, 0.9], [0.76, -0.36], [-0.76, -0.36]];
+    const slats = [0, 1, 2, 3].map((k) => box(1.2, 0.05, 0.08, { y: 0.74 + k * 0.09, z: 1.42, color: c.accent }));
+    return {
+      hull: [
+        { geometry: frustumGeometry(0.24, 0.64, lowB, lowT), color: c.hull },
+        { geometry: frustumGeometry(0.62, 1.22, caseB, caseT), color: c.turret },
+        box(1.3, 0.44, 0.08, { y: 0.86, z: 1.37, color: DARK }),
+        ...slats,
+        box(2.3, 0.6, 0.16, { y: 0.44, z: -1.66, rx: 0.2, color: c.blade }),
+        box(2.32, 0.09, 0.18, { y: 0.72, z: -1.72, rx: 0.2, color: c.accent }),
+        box(0.12, 0.12, 0.62, { x: -0.62, y: 0.42, z: -1.3, color: DARK }),
+        box(0.12, 0.12, 0.62, { x: 0.62, y: 0.42, z: -1.3, color: DARK }),
+        drum(0.22, 0.24, 0.14, 10, { x: 0.38, y: 1.28, z: 0.36, color: c.hull }),
+        box(1.6, 0.07, 0.5, { y: 1.24, z: 0.6, color: c.accent }),
+      ],
+      turret: [
+        box(0.66, 0.5, 0.42, { color: c.turret }),
+        barrel(0.13, 1.9, 0, 0, -1.1, { color: c.turret }),
+        drum(0.19, 0.19, 0.26, 10, { z: -2.06, rx: -Math.PI / 2, color: DARK }),
+      ],
+      track: { x: 0.84, w: 0.4, h: 0.62, len: 2.8 },
+      muzzle: { x: 0, y: 0, z: -2.2 },
+      turretY: 0.92,
+      turretZ: -0.86,
+    };
+  },
   bastion(c) {
     return {
       hull: [
@@ -572,6 +602,7 @@ export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor"
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
 export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
+export const BOSS_VIEW_KINDS = Object.freeze(["warden"]);
 
 const KIND_INFO = Object.freeze({
   basic: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f8a74), scale: 1 }),
@@ -586,6 +617,7 @@ const KIND_INFO = Object.freeze({
   winch: Object.freeze({ faction: "enemy", hull: FORECOURT_LOOK.gallery, accent: hex(0x3a3f4c), scale: 1 }),
   battery: Object.freeze({ faction: "enemy", hull: SIEGE_LOOK.ruin, accent: hex(0xa8321a), scale: 1 }),
   gunboat: Object.freeze({ faction: "enemy", hull: hex(0x2b3442), accent: HARBOUR_LOOK.band, scale: 1 }),
+  warden: Object.freeze({ faction: "enemy", hull: hex(0x3d4036), accent: hex(0xd07a18), blade: DESERT_LOOK.palette.steel, scale: 1 }),
   convoy: Object.freeze({ faction: "player", hull: hex(0xc9b98f), accent: TEAL, scale: 1 }),
   vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
   scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),
@@ -647,7 +679,7 @@ function trackGeometry(t) {
 function kindParts(kind) {
   const info = KIND_INFO[kind];
   if (!info) throw new Error(`unknown tank view kind: ${kind}`);
-  const c = { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent };
+  const c = { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent, blade: info.blade ?? info.accent };
   const built = BUILDS[kind](c);
   const scale = info.scale;
   const track = built.track ?? {};

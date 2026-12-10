@@ -870,6 +870,9 @@ export function arenaHudModel(input, seams) {
   };
 }
 
+export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫" });
+export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头" });
+
 export function arenaCalloutFor(event) {
   if (event === null || typeof event !== "object" || typeof event.type !== "string") return null;
   if (event.type === "style-kill") {
@@ -886,6 +889,14 @@ export function arenaCalloutFor(event) {
   if (event.type === "phase-changed") {
     if (!Number.isInteger(event.phase) || !Number.isInteger(event.phases)) return null;
     return { icon: "arrow", tone: "info", text: `阶段 ${event.phase}/${event.phases}` };
+  }
+  if (event.type === "boss-incoming") {
+    const name = ARENA_BOSS_NAMES[event.encounter];
+    return name === undefined ? null : { icon: "enemy-boss", tone: "info", text: `${name}来袭` };
+  }
+  if (event.type === "duel-weak-window-opened") {
+    const text = ARENA_WEAK_WINDOWS[event.cause];
+    return text === undefined ? null : { icon: "star", tone: "player", text };
   }
   return null;
 }

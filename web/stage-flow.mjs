@@ -26,6 +26,7 @@ export const ENEMY_LOOKS = Object.freeze({
   guard: Object.freeze({ name: "桥头守卫", icon: "enemy-boss", does: "rapid-fire" }),
   marshal: Object.freeze({ name: "导弹元帅", icon: "enemy-boss", does: "missile" }),
   crown: Object.freeze({ name: "城堡王冠", icon: "enemy-boss", does: "flame" }),
+  warden: Object.freeze({ name: "桥头守卫", icon: "enemy-boss", does: "heavy-shell" }),
 });
 
 export const HOUR_GLYPHS = Object.freeze({
