@@ -508,8 +508,10 @@ export function arenaView(sim) {
     shells: state.shells.shells.map((s) => ({ id: s.id, x: s.x, y: s.y, h: s.h, dx: s.dx, dy: s.dy, faction: s.faction })),
     chunks: state.world.chunks.map((c) => ({ id: c.id, state: c.state })),
     props: state.world.props.map((q) => ({ id: q.id, kind: q.kind, state: q.state, t: q.t })),
+    cover: state.world.cover.map((c) => ({ id: c.id, kind: c.kind, state: c.state, t: c.t })),
     objective: { kind: state.objective.kind, status: state.objective.status, progress: state.objective.progress, markers: state.objective.markers },
     worldRevision: state.world.worldRevision,
+    sightRevision: state.world.sightRevision,
     supply: state.upgrades.drop,
   };
 }

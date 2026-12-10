@@ -1259,27 +1259,31 @@ document first.
    above grouped for meshing, so that every solid, chunk, terrain region and water body appears
    exactly once; `lamps` holds the authored lamp positions.
 3. **Sim state read by the view** — tanks as in §2.2; shells `{ id, x, y, h, dx, dy, faction }`;
-   chunks `{ id, state }`; props `{ id, kind, state, t }`; objective
-   `{ kind, status, progress, markers }`; `worldRevision`.
+   chunks `{ id, state }`; props `{ id, kind, state, t }`; cover
+   `{ id, kind, state, t }`; objective `{ kind, status, progress, markers }`;
+   `worldRevision` and `sightRevision`.
    B2 (`slice/world-props.mjs`) fixes the world part. `createWorldProps(arena)` returns the
    rebuildable context: a live copy of the arena whose `solids` add every collider a toy can
    gain (a topple's fallen shapes, a bridge's banks under its deck, a drawbridge's leaf, a switch
    post) behind the compiled ones, the planner, its world and the ballistics context over them;
    `isActive(id)` is the one liveness, mirrored into the world's `masks` for tanks.
-   `createWorldPropsState(ctx, { seed })` is plain data: `{ step, worldRevision, rng, nextFire,
-   chunks, props, fires }`, and `syncWorldProps(ctx, state)` rebuilds the colliders and nav from
-   it. Chunk `state` is `whole`, `cracked`, `rubble` (the solid turns `low`) or `cleared` (the
-   solid is inactive). Prop `state` by kind: barrel `idle`, `fused`, `spent`; ammo dump `intact`,
-   `damaged`, `spent`; topple `standing`, `creaking`, `fallen` (with `dir`); barrier `closed`,
+   `createWorldPropsState(ctx, { seed })` is plain data: `{ step, worldRevision, sightRevision,
+   rng, nextFire, chunks, props, cover, fires }`, and `syncWorldProps(ctx, state)` rebuilds the
+   colliders, cover activity and nav from it. Chunk `state` is `whole`, `cracked`, `rubble`
+   (the solid turns `low`) or `cleared` (the solid is inactive). Prop `state` by kind: barrel
+   `idle`, `fused`, `spent`; ammo dump `intact`, `damaged`, `spent`; topple `standing`, `creaking`,
+   `fallen` (with `dir`); barrier `closed`,
    `open`, `closing` (waits for its doorway to clear); bridge `intact`, `destroyed` (with `sp`),
    a drawbridge `lowered`, `raising`, `raised`, `lowering`; emplacement `active`, `destroyed` (a
-   low wreck), with `faction`, `sp`, aim `ax, ay` and pad `hold`. `t` is the time in the current
-   state. `fires` is `[{ id, x, y, radius, until, tick }]`. `stepWorldProps(ctx, state, tanks,
-   shells, events)` runs after `stepShells` and reads its `wall-hit` events.
+   low wreck), with `faction`, `sp`, aim `ax, ay` and pad `hold`. Cover `state` is `intact`,
+   `burning` or `burned`; only an awning burns, a burning awning still conceals, and a burned one
+   is inactive for sight. `t` is the time in the current state. `fires` is
+   `[{ id, x, y, radius, until, tick }]`. `stepWorldProps(ctx, state, tanks, shells, events)` runs
+   after `stepShells` and reads its `wall-hit` events.
    C0 fixes the rest: `arenaView(sim)` returns `{ time, phase, phases, outcome, score, lives,
-   tanks, beacon, shells, chunks, props, objective, worldRevision, supply }`. `objective` is
-   `{ kind: "defend" | "hunt", status: "active" | "won" | "lost", progress, markers }`, with
-   `progress` running 0 to 1 (beacon SP lost, or the hunt target's SP lost). The beacon is a
+   tanks, beacon, shells, chunks, props, cover, objective, worldRevision, sightRevision, supply }`.
+   `objective` is `{ kind: "defend" | "hunt", status: "active" | "won" | "lost", progress,
+   markers }`, with `progress` running 0 to 1 (beacon SP lost, or the hunt target's SP lost). The beacon is a
    static target `{ id: -1, unit: "beacon", armor: "structure", x, y, fx, fy, sp, spMax }`;
    the `structure` armour class takes ×1 from every side. A tank may carry `carrier` (the
    pickup it drops) and `marked` (the hunt target).
@@ -1292,9 +1296,9 @@ document first.
    mesh.
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
-   `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
-   `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`, `overdrive-started`,
-   `overdrive-ended`, `enemy-stalled` (harness only).
+   `cover-triggered`, `cover-settled`, `fire-started`, `fire-ended`, `objective-progress`,
+   `phase-changed`, `supply-landed`, `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`,
+   `overdrive-started`, `overdrive-ended`, `enemy-stalled` (harness only).
    B1 (`slice/ballistics.mjs`) fixes the shell events: every shell–tank contact is
    `armour-hit { shell, target, zone, multiplier, damage, ricochet, heading }` with `zone` one of
    `front`, `side`, `rear`; a bounce off armour, steel or rock is
@@ -1313,10 +1317,12 @@ document first.
    `prop-triggered { at, prop, kind, state, … }` when a toy starts to act (a barrel or dump blast
    carries `blast`, a captured emplacement `captured` and `faction`); `prop-settled { at, prop,
    kind, state, revision }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
-   until }` and `fire-ended { at, fire, x, y }`. Every event that changed a collider carries the
-   new `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
-   with `cause` `splash`, `fire`, `crush` or `fall`. Cook-off shells are `shot-fired` with
-   `source` `neutral` and `owner` `prop:<id>`; an emplacement's shells carry its `faction`. The
+   until }` and `fire-ended { at, fire, x, y }`. An awning records `cover-triggered { at, cover,
+   kind, state, x, y }` when fire reaches it and `cover-settled { at, cover, kind, state, revision,
+   sightRevision, x, y }` when it has burned away. Every event that changed a collider or active
+   cover carries the new `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a
+   toy is `tank-hit` with `cause` `splash`, `fire`, `crush` or `fall`. Cook-off shells are
+   `shot-fired` with `source` `neutral` and `owner` `prop:<id>`; an emplacement's shells carry its `faction`. The
    numbers live in `PROPS`, `MASONRY` and `BURN` of `slice/tuning.mjs`.
    B4 fixes the special, missile, air-support and pickup seams. `slice/special-attacks.mjs` keeps
    v9's serializable attack shape `{ kind, stage, remaining, duration, aim, direction }`; mortar

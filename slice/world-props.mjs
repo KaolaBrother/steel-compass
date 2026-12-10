@@ -118,7 +118,8 @@ export function createWorldProps(compiled) {
     }
   }
 
-  const arena = { ...compiled, solids, props };
+  const cover = compiled.cover.map((c) => ({ ...c, active: 1 }));
+  const arena = { ...compiled, solids, props, cover };
   const planner = createPlanner(arena);
   const world = planner.world;
   for (const em of emplacements) if (em) em.clear = (k) => planner.isActive(k) && !em.own.has(k);
@@ -155,10 +156,12 @@ export function createWorldPropsState(ctx, { seed = 1 } = {}) {
   const state = {
     step: 0,
     worldRevision: 0,
+    sightRevision: 0,
     rng: seed >>> 0,
     nextFire: 1,
     chunks: ctx.compiled.chunks.map((c) => ({ id: c.id, state: "whole", hits: 0 })),
     props: ctx.compiled.props.map(initialProp),
+    cover: ctx.compiled.cover.map((c) => ({ id: c.id, kind: c.kind, state: "intact", t: 0 })),
     fires: [],
   };
   syncWorldProps(ctx, state);
@@ -256,6 +259,7 @@ function apply(ctx, state, ids, pad) {
 
 export function syncWorldProps(ctx, state) {
   syncDecks(ctx, state);
+  for (const c of state.cover) ctx.arena.cover[c.id].active = c.state === "burned" ? 0 : 1;
   const all = ctx.arena.solids.map((_, id) => id);
   const rect = apply(ctx, state, all, PROPS.ammoDump.blast + ARENA.navCell);
   if (rect) refreshNav(ctx.planner, rect);
@@ -267,6 +271,17 @@ function commit(ctx, state, ids, pad = 0) {
   if (!rect) return null;
   refreshNav(ctx.planner, rect);
   state.worldRevision += 1;
+  state.sightRevision += 1;
+  return state.worldRevision;
+}
+
+function commitCover(ctx, state, id) {
+  const cover = ctx.arena.cover[id];
+  if (!cover || cover.active === 0) return null;
+  cover.active = 0;
+  ctx.planner.revision += 1;
+  state.worldRevision += 1;
+  state.sightRevision += 1;
   return state.worldRevision;
 }
 
@@ -292,6 +307,38 @@ function dist2(tank, x, y) {
   const dx = tank.x - x;
   const dy = tank.y - y;
   return dx * dx + dy * dy;
+}
+
+function pointSegmentDistance2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const l2 = dx * dx + dy * dy;
+  let t = l2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const x = ax + dx * t - px;
+  const y = ay + dy * t - py;
+  return x * x + y * y;
+}
+
+function distanceToShape(shape, x, y) {
+  if (shape.circle) {
+    const [cx, cy, r] = shape.circle;
+    return Math.max(0, Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r);
+  }
+  if (shape.capsule) {
+    const [x0, y0, x1, y1, r] = shape.capsule;
+    return Math.max(0, Math.sqrt(pointSegmentDistance2(x, y, x0, y0, x1, y1)) - r);
+  }
+  const ring = shape.polygon;
+  if (pointInPolygon(ring, x, y)) return 0;
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i += 1) {
+    const [ax, ay] = ring[i];
+    const [bx, by] = ring[(i + 1) % ring.length];
+    const d2 = pointSegmentDistance2(x, y, ax, ay, bx, by);
+    if (d2 < best) best = d2;
+  }
+  return Math.sqrt(best);
 }
 
 function live(tank) {
@@ -607,6 +654,26 @@ function stepEmplacement(ctx, state, tanks, shells, q, s, events, at) {
   s.reload = GUNS[table.gun].reload;
 }
 
+function stepCover(ctx, state, events, at) {
+  for (const s of state.cover) {
+    if (s.kind !== "awning" || s.state === "burned") continue;
+    const cover = ctx.arena.cover[s.id];
+    if (s.state === "intact") {
+      const catchFire = state.fires.some((fire) => distanceToShape(cover.shape, fire.x, fire.y) <= fire.radius + BURN.awning.beside + EPS);
+      if (!catchFire) continue;
+      setState(s, "burning");
+      const [x, y] = shapePoints(cover.shape).at(-1);
+      events.push({ type: "cover-triggered", at, cover: s.id, kind: s.kind, state: s.state, x, y });
+    }
+    if (s.state === "burning" && s.t >= BURN.awning.time - EPS) {
+      setState(s, "burned");
+      const [x, y] = shapePoints(cover.shape).at(-1);
+      const revision = commitCover(ctx, state, s.id);
+      events.push({ type: "cover-settled", at, cover: s.id, kind: s.kind, state: s.state, revision, sightRevision: state.sightRevision, x, y });
+    }
+  }
+}
+
 function stepFires(state, tanks, events, at, time) {
   let kept = 0;
   for (const fire of state.fires) {
@@ -658,8 +725,10 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
     else if (q.kind === "bridge" && q.drawbridge) stepDrawbridge(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "emplacement") stepEmplacement(ctx, state, tanks, shells, q, s, events, at);
   }
+  stepCover(ctx, state, events, at);
   stepFires(state, tanks, events, at, time);
   for (const s of state.props) s.t += SIM.dt;
+  for (const s of state.cover) s.t += SIM.dt;
   state.step += 1;
   return state.worldRevision;
 }

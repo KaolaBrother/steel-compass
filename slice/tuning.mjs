@@ -286,6 +286,7 @@ export const BURN = Object.freeze({
   time: 4,
   damage: 1,
   interval: 0.5,
+  awning: Object.freeze({ beside: 0.5, time: 0.8 }),
 });
 
 export const NAV_COST = Object.freeze({

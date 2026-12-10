@@ -1,4 +1,4 @@
-import { arc, arena, barrel, block, box, circle, gate, polygon, polyline, tower, wall, water } from "../arena/spec.mjs";
+import { arc, arena, awning, barrel, block, box, circle, gate, polygon, polyline, tower, wall, water } from "../arena/spec.mjs";
 
 const DEG = Math.PI / 180;
 const PLAZA = 16;
@@ -84,7 +84,11 @@ export const STAGE_01 = arena({
     barrel(-3.4, -12),
     tower({ at: [14, -5.2], falls: [[-1, 0.15], [-0.45, 1]], becomes: "low-cover" }),
   ],
-  cover: [],
+  cover: [
+    awning(box(-5.1, -10.1, 3.4, 2.1, 24)),
+    awning(box(10.8, 2.2, 3.2, 2, -18)),
+    awning(box(-10.8, 1.8, 3.2, 2, 32)),
+  ],
   lamps: [[5, -5], [-5, 4], [10, 9], [-9, -9]],
   markers: {
     start: [-1.5, 6.5],
