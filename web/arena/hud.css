@@ -409,6 +409,10 @@
   color: var(--ui-paper);
 }
 
+.ahud-arrow[data-pulse="true"] {
+  animation: ahud-arrow-pulse 0.28s ease-in-out infinite alternate;
+}
+
 .ahud-marker {
   position: absolute;
   top: 0;
@@ -629,6 +633,17 @@
   }
 }
 
+@keyframes ahud-arrow-pulse {
+  from {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    scale: 1.45;
+    opacity: 0.7;
+  }
+}
+
 @media (orientation: portrait) {
   .ahud {
     --ahud-content: 56px;
@@ -719,5 +734,9 @@
   .ahud-momentum[data-overdrive="true"],
   .ahud-marker {
     animation: none;
+  }
+  .ahud-arrow[data-pulse="true"] {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--ui-alert), 0 0 14px var(--ui-alert);
   }
 }
