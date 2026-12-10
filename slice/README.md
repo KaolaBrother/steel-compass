@@ -596,7 +596,8 @@ buckets shapes in a uniform hash (`createSpatialHash`, `queryCircle`).
 `createWorld(arena)` prepares the solids, their hash and the ramps;
 `createTank(world, spec)` places a tank; `stepTanks(world, tanks, actions)`
 advances every tank by one fixed step: drive (`driveTank`: turn, back-step,
-throttle, slope, grip, turret), then twice a tank-pair pass
+throttle, slope, grip, turret, and the drift of a ford's `flow` in m/s
+on a tank whose centre stands in it, `currentAt`), then twice a tank-pair pass
 (`separateTanks`) and a static pass for every tank (`resolveStatic`), then
 tier and height (`updateTier`). Tanks are processed by `id`, solids by
 index. A tank that is still inside a solid after the last static pass

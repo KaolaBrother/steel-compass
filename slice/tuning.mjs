@@ -263,6 +263,7 @@ export const PROPS = Object.freeze({
   }),
   barrier: Object.freeze({ radius: 0.3, height: "full", switchRadius: 0.35, plate: 1.2, period: 8 }),
   bridge: Object.freeze({ railRadius: 0.15, height: "low", sp: 16, travel: 1.5, leafRadius: 0.3 }),
+  sluice: Object.freeze({ radius: 0.6, height: "full", gateRadius: 0.3, travel: 2, hold: 20, drop: 0.3, rise: 0.25 }),
   emplacement: Object.freeze({
     radius: 1.1,
     height: "full",
