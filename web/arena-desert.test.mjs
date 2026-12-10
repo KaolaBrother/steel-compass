@@ -14,7 +14,7 @@ import { createWorldProps, createWorldPropsState, stepWorldProps } from "../slic
 import { DESERT_LOOK } from "./arena/desert.mjs";
 import { createArenaSession, hudInput } from "./arena/session.mjs";
 import { createToyViews } from "./arena/toys.mjs";
-import { createStormView, stormFog } from "./arena/weather-view.mjs";
+import { createStormView, stormDensity, stormFog } from "./arena/weather-view.mjs";
 import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
 import { createWorldView } from "./arena/world-view.mjs";
 
@@ -120,31 +120,41 @@ test("the storm fog thickens toward a front and writes the engine only when it c
   const base = { density: 0, color: [0.1, 0.1, 0.1] };
   const storm = compileArena(DESERT_PROVING).weather.storm;
   const band = stormBand(storm, STORM.first + 4);
-  const far = stormFog(band, band.hi * storm.heading[0] + 40, band.hi * storm.heading[1] + 40, base);
+  const far = stormFog(band, band.hi * storm.heading[0] + 40, band.hi * storm.heading[1] + 40, base, 26);
   assert.equal(far.k, 0);
   assert.equal(far.density, base.density);
   const s = (band.lo + band.hi) / 2;
-  const inside = stormFog(band, s * band.ux, s * band.uy, base);
+  const inside = stormFog(band, s * band.ux, s * band.uy, base, 26);
   assert.equal(inside.k, 1);
-  assert.equal(inside.density, ARENA_VIEW.storm.density);
+  assert.ok(Math.abs(1 - Math.exp(-((inside.density * 26) ** 2)) - ARENA_VIEW.storm.veil) < 1e-9, "the veil at the focus distance is the tuned one");
+  assert.ok(stormDensity(58) < stormDensity(26), "a farther camera gets a thinner fog");
   assert.deepEqual(inside.color, [...ARENA_VIEW.storm.color]);
   const edge = band.hi + ARENA_VIEW.storm.edge / 2;
-  const half = stormFog(band, edge * band.ux, edge * band.uy, base);
+  const half = stormFog(band, edge * band.ux, edge * band.uy, base, 26);
   assert.ok(half.k > 0.4 && half.k < 0.6);
-  assert.equal(stormFog(null, 0, 0, base).k, 0);
+  assert.equal(stormFog(null, 0, 0, base, 26).k, 0);
 
   const calls = [];
   const engine = { set_fog_density: (d) => calls.push(["density", d]), set_fog_color: (...c) => calls.push(["color", c]) };
   const view = createStormView(engine, base);
-  view.frame(null, 0, 0);
-  view.frame(null, 0, 0);
+  view.frame(null, 0, 0, 26);
+  view.frame(null, 0, 0, 26);
   assert.equal(view.snapshot().writes, 1);
-  view.frame(band, s * band.ux, s * band.uy);
+  view.frame(band, s * band.ux, s * band.uy, 26);
   assert.equal(view.snapshot().writes, 2);
-  assert.deepEqual(calls.at(-2), ["density", ARENA_VIEW.storm.density]);
+  assert.deepEqual(calls.at(-2), ["density", stormDensity(26)]);
   view.invalidate();
-  view.frame(band, s * band.ux, s * band.uy);
+  view.frame(band, s * band.ux, s * band.uy, 26);
   assert.equal(view.snapshot().writes, 3);
+  const near = band.hi + ARENA_VIEW.storm.edge * 0.99;
+  view.frame(band, near * band.ux, near * band.uy, 26);
+  const writes = view.snapshot().writes;
+  const nudge = band.hi + ARENA_VIEW.storm.edge * 0.995;
+  view.frame(band, nudge * band.ux, nudge * band.uy, 26);
+  assert.equal(view.snapshot().writes, writes, "a change under the step is skipped");
+  view.frame(band, (band.hi + 40) * band.ux, (band.hi + 40) * band.uy, 26);
+  assert.equal(view.snapshot().writes, writes + 1, "leaving the front restores the base exactly");
+  assert.deepEqual(calls.at(-2), ["density", base.density]);
 });
 
 test("the HUD shows the time to the next front, and off-screen arrows obey the storm", () => {

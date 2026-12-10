@@ -464,7 +464,7 @@ async function main() {
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
       worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: state.shells.shells, events });
-      if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y);
+      if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
       crate.sync(state.upgrades.drop, height, state.time);
