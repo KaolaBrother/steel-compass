@@ -1,7 +1,8 @@
-import { navCellIndex } from "../arena/compile.mjs";
+import { navCellCentre, navCellIndex } from "../arena/compile.mjs";
 import { circleContact, queryCircle } from "../geom.mjs";
+import { spinAt } from "../kinematics.mjs";
 import { fieldDirection, fieldFor, findPath } from "../nav.mjs";
-import { DRIVE, STALL, STEERING, TANK } from "../tuning.mjs";
+import { DRIVE, HULLS, NAV_COST, STALL, STEERING, TANK } from "../tuning.mjs";
 
 const DEG = Math.PI / 180;
 const FEELER_COS = Math.cos(STEERING.feelerAngle * DEG);
@@ -234,6 +235,48 @@ export function brake(tank, tanks, ux, uy) {
   return tank.fx * ux + tank.fy * uy < FACE_COS ? STEERING.brakeFloor : 0;
 }
 
+export function hazardEscape(planner, tank) {
+  const nav = planner.nav;
+  const start = navCellIndex(nav, tank.x, tank.y);
+  if (start < 0 || nav.blocked[start] !== 0 || !(nav.cost[start] >= NAV_COST.molten && nav.cost[start] < Infinity)) return null;
+  const seen = new Set([start]);
+  const queue = [start];
+  for (let head = 0; head < queue.length && head < STEERING.escapeCells; head += 1) {
+    const i = queue[head];
+    if (nav.blocked[i] === 0 && nav.cost[i] < NAV_COST.molten) {
+      const [x, y] = navCellCentre(nav, i);
+      return { at: [x, y], radius: nav.cell / 2 };
+    }
+    const c = i % nav.columns;
+    const r = (i - c) / nav.columns;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const cc = c + dc;
+      const rr = r + dr;
+      if (cc < 0 || rr < 0 || cc >= nav.columns || rr >= nav.rows) continue;
+      const j = rr * nav.columns + cc;
+      if (seen.has(j) || nav.blocked[j] !== 0) continue;
+      seen.add(j);
+      queue.push(j);
+    }
+  }
+  return null;
+}
+
+export function againstSpin(world, tank, dir, throttle = 1) {
+  const s = spinAt(world, tank.x, tank.y);
+  if (!s) return false;
+  const speed = (HULLS[tank.hull]?.topSpeed ?? 0) * (tank.mods?.speed ?? 1) * (throttle > 0 ? throttle : 1);
+  const cx = -s.rate * (tank.y - s.y);
+  const cy = s.rate * (tank.x - s.x);
+  const vx = dir.x * speed - cx;
+  const vy = dir.y * speed - cy;
+  const l = Math.sqrt(vx * vx + vy * vy);
+  if (l < EPS) return false;
+  dir.x = vx / l;
+  dir.y = vy / l;
+  return true;
+}
+
 export function toMove(x, y, throttle = 1) {
   const t = throttle > 1 ? 1 : throttle < 0 ? 0 : throttle;
   return { x: Math.round(x * DRIVE.axisMax * t), y: Math.round(y * DRIVE.axisMax * t) };
@@ -309,7 +352,9 @@ export function navigate(planner, world, navigator, tank, tanks, goal, time, ste
   if (result !== ROUTE_OK) return null;
   const out = { x: 0, y: 0 };
   const room = steer(world, tank, tanks, route, out);
-  return toMove(out.x, out.y, Math.min(room, goal.throttle ?? 1));
+  const throttle = Math.min(room, goal.throttle ?? 1);
+  againstSpin(world, tank, out, throttle);
+  return toMove(out.x, out.y, throttle);
 }
 
 export function faceMove(tank, dx, dy) {

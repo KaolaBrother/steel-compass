@@ -180,6 +180,23 @@ export function pipeline({ path, buried = [] }) {
   return { prop: "pipeline", path, buried: spans };
 }
 
+export function turntable({ at, post, radius = null, axis = [1, 0], spin = 1, period = null }) {
+  const [ax, ay] = point(axis, "turntable axis");
+  if (ax === 0 && ay === 0) throw new Error("turntable axis must not be zero");
+  if (radius !== null && !(radius > 0)) throw new Error(`turntable needs a positive radius, got ${radius}`);
+  if (spin !== 1 && spin !== -1) throw new Error(`turntable spin is 1 or -1, got ${spin}`);
+  if (period !== null && !(period > 0)) throw new Error(`turntable period must be positive, got ${period}`);
+  return { prop: "turntable", at: point(at, "turntable"), post: point(post, "turntable post"), radius, axis: [ax, ay], spin, period };
+}
+
+export function crucible({ at, path, width = null, period = null, first = null }) {
+  if (!path?.polyline) throw new Error("crucible channel must be a polyline");
+  if (width !== null && !(width > 0)) throw new Error(`crucible channel needs a positive width, got ${width}`);
+  if (period !== null && !(period > 0)) throw new Error(`crucible period must be positive, got ${period}`);
+  if (first !== null && !(first >= 0)) throw new Error(`crucible first pour must not be negative, got ${first}`);
+  return { prop: "crucible", at: point(at, "crucible"), path, width, period, first };
+}
+
 export function sandstorm({ heading }) {
   const [x, y] = point(heading, "sandstorm heading");
   if (x === 0 && y === 0) throw new Error("sandstorm heading must not be zero");

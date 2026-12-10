@@ -1,11 +1,12 @@
 import { ARENA_BOTS, formatArenaStageSweep, formatArenaStageTable, runArenaSeedSet, runArenaStageSweep } from "./sim-harness.mjs";
+import { CITADEL_PROVING_STAGE } from "./arenas/citadel-proving.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "./arenas/proving-objectives.mjs";
 import { ARENA_REGISTRY, registeredStage } from "./arenas/registry.mjs";
 
 const TABLE_REGISTRY = Object.freeze([
   ...ARENA_REGISTRY,
-  ...[ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING].map((stage) => Object.freeze({ number: stage.id, stage })),
+  ...[ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING, CITADEL_PROVING_STAGE].map((stage) => Object.freeze({ number: stage.id, stage })),
 ]);
 
 function arg(name) {

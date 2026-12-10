@@ -140,6 +140,48 @@ function pipelineSections(p) {
   });
 }
 
+export function turntableParapets(p, k) {
+  const T = PROPS.turntable;
+  const a = (k * T.step * DEG);
+  const c = Math.cos(a);
+  const sn = Math.sin(a);
+  const ux = p.axis[0] * c - p.axis[1] * sn;
+  const uy = p.axis[0] * sn + p.axis[1] * c;
+  const half = Math.sqrt(p.radius * p.radius - T.lane * T.lane) - T.rimGap;
+  const [cx, cy] = p.at;
+  return [1, -1].map((side) => {
+    const ox = -uy * T.lane * side;
+    const oy = ux * T.lane * side;
+    return [[cx + ox - ux * half, cy + oy - uy * half], [cx + ox + ux * half, cy + oy + uy * half]];
+  });
+}
+
+export function turntableTurns() {
+  return Math.round(360 / PROPS.turntable.step);
+}
+
+export function crucibleSegments(p) {
+  const out = [];
+  const pts = p.path.polyline;
+  for (let i = 0; i + 1 < pts.length; i += 1) out.push([pts[i], pts[i + 1]]);
+  return out;
+}
+
+export function inChannel(p, x, y, reach = p.width / 2) {
+  const r2 = reach * reach;
+  for (const [a, b] of crucibleSegments(p)) {
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const l2 = ex * ex + ey * ey;
+    let t = l2 === 0 ? 0 : ((x - a[0]) * ex + (y - a[1]) * ey) / l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = a[0] + ex * t - x;
+    const dy = a[1] + ey * t - y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
+
 function compileWeather(weather, outline) {
   if (!weather) return { storm: null };
   const l = Math.hypot(weather.heading[0], weather.heading[1]);
@@ -349,9 +391,17 @@ function inDeepWater(arena, x, y, active) {
   return true;
 }
 
+function inMolten(arena, x, y) {
+  for (const p of arena.props) {
+    if (p.molten === true && inChannel(p, x, y, p.width / 2 + TANK.radius)) return true;
+  }
+  return false;
+}
+
 function cellCost(world, nav, i, x, y, active) {
   const arena = world.arena;
   let cost = NAV_COST.step + NAV_COST.surface[surfaceAt(world, x, y)];
+  if (inMolten(arena, x, y)) cost += NAV_COST.molten;
   for (const w of arena.water) {
     if (w.depth === "ford" && pointInShape(w.shape, x, y)) {
       cost += NAV_COST.ford;
@@ -534,6 +584,22 @@ export function compileArena(spec) {
       }
       if (p.drains.some((name) => p.floods.includes(name))) throw new Error(`sluice ${id}: a water body cannot both drain and flood`);
     }
+    if (prop === "turntable") {
+      const T = PROPS.turntable;
+      const l = Math.hypot(p.axis[0], p.axis[1]);
+      out.axis = [p.axis[0] / l, p.axis[1] / l];
+      out.radius = p.radius ?? T.radius;
+      if (!(out.radius > T.lane + T.parapetRadius + T.rimGap)) throw new Error(`turntable ${id}: radius ${out.radius} leaves no room for its lane`);
+      if (Math.hypot(p.post[0] - p.at[0], p.post[1] - p.at[1]) < out.radius + T.postRadius) throw new Error(`turntable ${id}: its post stands on the disc`);
+    }
+    if (prop === "crucible") {
+      const C = PROPS.crucible;
+      out.width = p.width ?? C.width;
+      out.period = p.period ?? C.period;
+      out.first = p.first ?? C.first;
+      if (out.period < C.warn + C.pour + C.cool) throw new Error(`crucible ${id}: a period of ${out.period} s is shorter than one pour`);
+      if (out.first < C.warn) throw new Error(`crucible ${id}: the first pour comes before its warning`);
+    }
     return out;
   });
   const decks = props.filter((p) => p.kind === "bridge").map((p) => prepareShape({ polygon: p.deck }));
@@ -593,6 +659,17 @@ export function compileArena(spec) {
     } else if (p.kind === "sluice") {
       shapes.push({ circle: [p.at[0], p.at[1], PROPS.sluice.radius] });
       height = PROPS.sluice.height;
+    } else if (p.kind === "turntable") {
+      const T = PROPS.turntable;
+      p.solids.push(add({ circle: [p.post[0], p.post[1], T.postRadius] }, "prop", T.postHeight, maskOf(terrain, [p.post])));
+      for (const seg of turntableParapets(p, 0)) {
+        const shape = capsule(seg, T.parapetRadius);
+        p.solids.push(add(shape, "prop", T.parapetHeight, maskOf(terrain, shapePoints(shape))));
+      }
+      continue;
+    } else if (p.kind === "crucible") {
+      shapes.push({ circle: [p.at[0], p.at[1], PROPS.crucible.radius] });
+      height = PROPS.crucible.height;
     } else if (p.kind === "pipeline") {
       p.sections = pipelineSections(p);
       for (const section of p.sections) if (!section.buried) shapes.push(capsule([section.a, section.b], PROPS.pipeline.radius));
