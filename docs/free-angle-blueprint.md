@@ -1043,7 +1043,7 @@ until F5.
 | F2 | Camera direction: intro flyover, boss entrance, last-kill push; the large-screen view | Implementer | C1 | each shot is skippable, ends on the play framing and never moves the camera during input; a viewport whose short side is at least 600 CSS px gets a wider ground view, starting from the 38 m landscape and 25 m portrait measured at C2 (§9.2), with the shadow frustum sized to the ground in view; both proxies hold |
 | F3 | Balance and pacing of the ten stages | Elite | D6–D13, E1 | the 50-seed table per stage and per boss sits in the target bands; par and medal thresholds set from it, with pars rising from stage 1 to stage 10 and the defender bot's median clear time at least half the par on every stage (§9.4); the first-stage difficulty set from a human pass; what a fallen tower does to a tank it cannot crush is decided (§9.1); a human or real-input pass per stage |
 | F4 | Integrated verification and capture book v2 | Elite | F3 | both proxies within budget on all ten stages; WKWebView harness clean; no `commit-error`; the capture book |
-| F5 | Cutover | Implementer | F4 | `web/index.html` is the arena build; the grid modules, their tests and v1-only fixtures of §1.4 are deleted; `AGENTS.md` layout, `web/README.md` and `docs/design.md` describe the shipped game; `web/docs-paths.test.mjs` passes |
+| F5 | Cutover | Implementer | F4 | `web/index.html` is the arena build and loads by relative URL as `web/arena.html` does (§9.1); the name the Owner chose at C2 is on the page title, the menu and the READMEs; the grid modules, their tests and v1-only fixtures of §1.4 are deleted; `AGENTS.md` layout, `web/README.md` and `docs/design.md` describe the shipped game; `web/docs-paths.test.mjs` passes |
 | F6 | Full-game UAT and release sign-off | Expert | F5 | accepted by the Owner |
 | F7 | Enemy shot telegraph on screen | Implementer | C1 | every `barrel-glint` event shows on the firing tank for `FIRE.glint` seconds and pulses that enemy's off-screen arrow; it is drawn from the existing effect pools and adds no mesh to the idle scene; captures at 440×956; both proxies hold |
 
@@ -1095,13 +1095,14 @@ reproduces it; the evidence files are under `.kaola/qa/issue-154/`.
 
 | Check | Result on the candidate |
 |---|---|
-| Tests | `node --test slice/*.test.mjs web/*.test.mjs`: 1194 of 1194 pass |
+| Tests | `node --test slice/*.test.mjs web/*.test.mjs`: 1195 of 1195 pass |
 | Stage 1, 50 seeds per bot | idle 0/50; defender 45/50 with a median clear of 49.5 s and two of three lives lost at the median; hunter 7/50 |
 | Stall sweeps, 200 seeds | no enemy stalled past 4 s (worst 1.92 s under the director, 3.13 s with six enemies) and none left the outline |
-| Frame time, three interleaved passes | phone proxy p95 7.0–9.1 ms against 16.7, worst 5 s window 10.5 ms; tablet proxy p95 12.4–14.5 ms against 33.3, worst window 22.2 ms |
-| Scene | at most 124 meshes against 220 and 6 lights against 8; no `commit-error` and no tick error in any run |
+| Frame time, three interleaved passes | phone proxy p95 7.0–9.1 ms against 16.7, worst 5 s window 12.4 ms; tablet proxy p95 12.4–14.5 ms against 33.3, worst window 22.2 ms |
+| Scene | at most 124 meshes against 220 and 7 lights against 8; no `commit-error` and no tick error in any run |
 | Real input | touch clears 7 of 8 seeds (median 52.3 s) and keyboard 8 of 8 (median 43.1 s), through real `Input.dispatchTouchEvent` and key events |
-| WKWebView | stage 1 cleared by touch at 440×956 and at 1280×800 on WebGPU: no `commit-error`, no tick error, at most 96 meshes, frames at the display's 60 Hz |
+| WKWebView | stage 1 cleared by touch at 440×956 and at 1280×800 on WebGPU: no `commit-error`, no tick error, at most 97 meshes, frames at the display's 60 Hz |
+| Static hosting | the page plays by touch and by keyboard from a nested path (`…/web/arena.html` beside `…/slice/`), with no request to the server root |
 | Capture set | intro, defend, supply pick, a ricochet off the Heavy, the fallen tower, hunt and results, at 1280×720 and at 440×956 |
 
 What the slice proved:
@@ -1126,6 +1127,10 @@ What the gate found and fixed:
   5° of the wanted one on average, and 5 of 6 touch runs on the proxies clear in 47–70 s. The
   game's input was never at fault. F4 and the stage issues use the gate's driver
   (`.kaola/qa/issue-154/harness/play2.mjs`).
+- **The page loaded only from the server root.** `web/arena.html` named its import map and its
+  entry script from the root, while its stylesheets and the 76 modules it loads were already
+  relative. The four URLs are relative now and a test pins the whole graph, so the page loads
+  from any path that keeps `web/` and `slice/` side by side, which a static host needs.
 
 What the slice showed missing, each owned by an issue of §9.4:
 
@@ -1186,6 +1191,7 @@ The tables of §7 carry these changes.
 | Every stage is cleared by the real-input driver | D6–D10 | free-angle play works by touch only where it is checked |
 | A large-screen ground width with its shadow frustum | F2 | large screens waste their size |
 | The first-stage difficulty and the fallen tower's push | F3 | the first stage is hard; a tank that cannot be crushed is thrown |
+| The shipped page stays relative and carries the chosen name | F5 | a static host needs relative URLs; Owner decision 7 |
 
 ## Appendix: interfaces the wave-0 issues share
 
