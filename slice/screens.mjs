@@ -486,6 +486,7 @@ export function screenView(state) {
 
 export const ARENA_HUD = Object.freeze({
   spPerPip: 2,
+  maxPips: 10,
   maxArrows: 8,
   arrowSize: 34,
   arrowGap: 6,
@@ -515,6 +516,7 @@ export const ARENA_CLOCK_KINDS = Object.freeze({
   tide: Object.freeze({ label: "潮汐", icon: "clock" }),
   pour: Object.freeze({ label: "浇注", icon: "flame" }),
   storm: Object.freeze({ label: "沙暴", icon: "cloud" }),
+  collapse: Object.freeze({ label: "危墙", icon: "warning" }),
 });
 
 export const ARENA_STYLE_KILLS = Object.freeze({
@@ -549,11 +551,11 @@ function clampUnitInterval(value, name) {
 }
 
 function structurePips(sp, spMax) {
-  const total = Math.ceil(spMax / ARENA_HUD.spPerPip);
+  const per = Math.max(ARENA_HUD.spPerPip, spMax / ARENA_HUD.maxPips);
+  const total = Math.ceil(spMax / per - 1e-9);
   const pips = [];
   for (let index = 0; index < total; index += 1) {
-    const fill = Math.min(ARENA_HUD.spPerPip, Math.max(0, sp - index * ARENA_HUD.spPerPip))
-      / ARENA_HUD.spPerPip;
+    const fill = Math.min(per, Math.max(0, sp - index * per)) / per;
     pips.push(fill === 1 ? 1 : fill === 0 ? 0 : 0.5);
   }
   return pips;
@@ -695,11 +697,12 @@ function arrowLayout(entities, project, rect, viewport) {
       angle: Math.round((Math.atan2(dy, dx) * 180) / Math.PI * 10) / 10,
       kind: entity.kind,
       priority: entity.priority,
+      pulse: entity.pulse === true,
       distance: Math.hypot(dx, dy),
       order,
     });
   }
-  candidates.sort((a, b) => b.priority - a.priority || a.distance - b.distance || a.order - b.order);
+  candidates.sort((a, b) => (b.pulse === true ? 1 : 0) - (a.pulse === true ? 1 : 0) || b.priority - a.priority || a.distance - b.distance || a.order - b.order);
   return candidates.slice(0, ARENA_HUD.maxArrows).map(({ order, distance, ...arrow }) => arrow);
 }
 
@@ -781,6 +784,7 @@ export function arenaHudModel(input, seams) {
       || !Number.isFinite(entity.x)
       || !Number.isFinite(entity.y)
       || (entity.priority !== undefined && !Number.isFinite(entity.priority))
+      || (entity.pulse !== undefined && typeof entity.pulse !== "boolean")
     ) {
       throw new TypeError("invalid entity");
     }
@@ -789,6 +793,7 @@ export function arenaHudModel(input, seams) {
       y: entity.y,
       kind: entity.kind,
       priority: entity.priority ?? ARROW_PRIORITY[entity.kind],
+      pulse: entity.pulse === true,
     };
   });
   if (!Array.isArray(input.markers)) {

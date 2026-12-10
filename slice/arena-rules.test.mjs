@@ -4,7 +4,9 @@ import test from "node:test";
 import { ARENA_ALLOW, ARENA_RULE_NAMES, breachBand, evaluateArena } from "./arena/rules.mjs";
 import { arena, canopy, polygon, polyline, wall } from "./arena/spec.mjs";
 import { PROVING_GROUND } from "./arenas/proving-ground.mjs";
+import { CITADEL_PROVING } from "./arenas/citadel-proving.mjs";
 import { RIVER_PROVING } from "./arenas/river-proving.mjs";
+import { SIEGE_PROVING } from "./arenas/siege-proving.mjs";
 import { BOSS_FIXTURES, RULE_FIXTURES } from "./fixtures/arena-rules.mjs";
 import { ARENA_RULES } from "./tuning.mjs";
 
@@ -42,6 +44,24 @@ test("the river proving ground passes every rule with an empty allow-list", () =
   const result = evaluateArena(RIVER_PROVING);
   assert.deepEqual(result.failures, []);
   const band = breachBand(RIVER_PROVING.level);
+  assert.ok(result.measures.breach >= band.min && result.measures.breach <= band.max);
+  assert.ok(result.measures.mirror.leftRight <= ARENA_RULES.mirrorLimit);
+  assert.ok(result.measures.mirror.topBottom <= ARENA_RULES.mirrorLimit);
+});
+
+test("the citadel proving ground passes every rule with an empty allow-list", () => {
+  const result = evaluateArena(CITADEL_PROVING);
+  assert.deepEqual(result.failures, []);
+  const band = breachBand(CITADEL_PROVING.level);
+  assert.ok(result.measures.breach >= band.min && result.measures.breach <= band.max);
+  assert.ok(result.measures.mirror.leftRight <= ARENA_RULES.mirrorLimit);
+  assert.ok(result.measures.mirror.topBottom <= ARENA_RULES.mirrorLimit);
+});
+
+test("the siege proving ground passes every rule with an empty allow-list", () => {
+  const result = evaluateArena(SIEGE_PROVING);
+  assert.deepEqual(result.failures, []);
+  const band = breachBand(SIEGE_PROVING.level);
   assert.ok(result.measures.breach >= band.min && result.measures.breach <= band.max);
   assert.ok(result.measures.mirror.leftRight <= ARENA_RULES.mirrorLimit);
   assert.ok(result.measures.mirror.topBottom <= ARENA_RULES.mirrorLimit);

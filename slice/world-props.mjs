@@ -1,4 +1,4 @@
-import { capsule, clipOutside, deckPolygon, edgesOf, maskOf, ringOf, shapePoints } from "./arena/compile.mjs";
+import { capsule, clipOutside, collapseSlab, crucibleSegments, deckPolygon, edgesOf, inChannel, inFall, maskOf, ringOf, shapePoints, turntableParapets, turntableTurns } from "./arena/compile.mjs";
 import { applyDamage, createBallistics, fireShell, refreshSolid, splash, splashBlocked } from "./ballistics.mjs";
 import { circleContact, pointInPolygon, pointInShape, prepareShape, stepRotation, turnToward } from "./geom.mjs";
 import { createWorld, heightAt, tierAt } from "./kinematics.mjs";
@@ -12,6 +12,7 @@ const CHUNK_NEXT = Object.freeze({ whole: "cracked", cracked: "rubble", rubble: 
 const EMPLACEMENT_TURN = stepRotation(PROPS.emplacement.turnRate * DEG * SIM.dt);
 const HOLD_COS = Math.cos(FIRE.holdCone * DEG);
 const NAV_PAD = Math.max(ARENA.clearanceProbe, TANK.radius) + ARENA.navCell;
+const TIDE_OPEN = Object.freeze(["low", "flooding"]);
 const turned = { x: 0, y: 0 };
 const touch = { nx: 0, ny: 0 };
 
@@ -55,6 +56,19 @@ function crosses(bank, deck) {
   return clipInside([x0, y0], [x1, y1], deck) !== null;
 }
 
+function markBanks(parts, banks, bodies, kept, prop, part) {
+  for (const w of bodies) {
+    if (w.depth !== "deep") continue;
+    const ring = ringOf(w.shape);
+    for (const bank of banks) {
+      const [x0, y0, x1, y1] = bank.shape.capsule;
+      const mx = (x0 + x1) / 2;
+      const my = (y0 + y1) / 2;
+      if (onRing(ring, mx, my) && !kept.some((other) => onRing(other, mx, my))) parts[bank.id] = { prop, part, dir: -1 };
+    }
+  }
+}
+
 function fallenShapes(p, dir) {
   const [dx, dy] = unit(p.falls[dir][0], p.falls[dir][1]);
   const length = PROPS.topple.length[p.form];
@@ -91,6 +105,8 @@ export function createWorldProps(compiled) {
   const topples = [];
   const emplacements = [];
   const sluices = [];
+  const tides = [];
+  const turntables = [];
   for (const p of compiled.props) {
     for (const id of p.solids) parts[id] = { prop: p.id, part: p.kind === "bridge" ? "rail" : "body", dir: -1 };
     if (p.kind === "pipeline") p.sections.forEach((section, k) => {
@@ -135,16 +151,7 @@ export function createWorldProps(compiled) {
       const drains = p.drains.map(byName);
       const floods = p.floods.map(byName);
       const kept = compiled.water.filter((w) => w.depth === "deep" && !p.drains.includes(w.name)).map((w) => ringOf(w.shape));
-      for (const w of drains) {
-        if (w.depth !== "deep") continue;
-        const ring = ringOf(w.shape);
-        for (const bank of banks) {
-          const [x0, y0, x1, y1] = bank.shape.capsule;
-          const mx = (x0 + x1) / 2;
-          const my = (y0 + y1) / 2;
-          if (onRing(ring, mx, my) && !kept.some((other) => onRing(other, mx, my))) parts[bank.id] = { prop: p.id, part: "drain-bank", dir: -1 };
-        }
-      }
+      markBanks(parts, banks, drains, kept, p.id, "drain-bank");
       const decks = compiled.props.filter((q) => q.kind === "bridge").map((q) => prepareShape({ polygon: q.deck }));
       for (const w of floods) {
         if (w.depth === "deep") continue;
@@ -158,6 +165,25 @@ export function createWorldProps(compiled) {
         gate.push(extra(p.id, capsule(seg, PROPS.sluice.gateRadius), "full", { prop: p.id, part: "gate", dir: -1 }));
       }
       sluices[p.id] = { drains: drains.map((w) => w.id), floods: floods.map((w) => w.id), gate };
+    } else if (p.kind === "tide") {
+      const byName = (name) => compiled.water.find((w) => w.name === name);
+      const tidal = [...p.bars, ...p.quays];
+      const kept = compiled.water.filter((w) => w.depth === "deep" && !tidal.includes(w.name)).map((w) => ringOf(w.shape));
+      markBanks(parts, banks, tidal.map(byName), kept, p.id, "tide-bank");
+      tides[p.id] = { bars: p.bars.map((n) => byName(n).id), quays: p.quays.map((n) => byName(n).id), drains: tidal.map((n) => byName(n).id), floods: [] };
+    } else if (p.kind === "collapse") {
+      for (const seg of collapseSlab(p)) extra(p.id, capsule(seg, PROPS.collapse.rubble), "low", { prop: p.id, part: "slab", dir: -1 });
+    } else if (p.kind === "turntable") {
+      const T = PROPS.turntable;
+      const turns = turntableTurns();
+      parts[p.solids[0]] = { prop: p.id, part: "post", dir: -1 };
+      for (const id of p.solids.slice(1)) parts[id] = { prop: p.id, part: "parapet", dir: 0 };
+      for (let k = 1; k < turns; k += 1) {
+        for (const seg of turntableParapets(p, k)) extra(p.id, capsule(seg, T.parapetRadius), T.parapetHeight, { prop: p.id, part: "parapet", dir: k });
+      }
+      const steps = Math.round(T.travel / SIM.dt);
+      const angle = (p.spin * T.step * DEG) / steps;
+      turntables[p.id] = { turns, steps, cos: Math.cos(angle), sin: Math.sin(angle), rate: angle / SIM.dt, r2: p.radius * p.radius };
     } else if (p.kind === "emplacement") {
       const [fx, fy] = unit(p.facing[0], p.facing[1]);
       const pad = PROPS.emplacement.radius + PROPS.emplacement.padOffset;
@@ -165,7 +191,8 @@ export function createWorldProps(compiled) {
     }
   }
 
-  const arena = { ...compiled, solids, props, water };
+  const cover = compiled.cover.map((c) => ({ ...c, active: 1 }));
+  const arena = { ...compiled, solids, props, water, cover };
   const planner = createPlanner(arena);
   const world = planner.world;
   for (let id = compiled.solids.length; id < solids.length; id += 1) {
@@ -185,6 +212,8 @@ export function createWorldProps(compiled) {
     topples,
     emplacements,
     sluices,
+    tides,
+    turntables,
     isActive: planner.isActive,
   };
 }
@@ -198,10 +227,15 @@ function initialProp(p) {
   if (p.kind === "bridge") return { ...base, state: p.drawbridge ? "lowered" : "intact", sp: PROPS.bridge.sp };
   if (p.kind === "emplacement") {
     const [fx, fy] = unit(p.facing[0], p.facing[1]);
-    return { ...base, state: "active", faction: "enemy", sp: PROPS.emplacement.sp, ax: fx, ay: fy, reload: 0, hold: 0, holder: null };
+    const gun = { ...base, state: "active", faction: "enemy", sp: PROPS.emplacement.sp, ax: fx, ay: fy, reload: 0, hold: 0, holder: null };
+    return p.crew ? { ...gun, manned: false } : gun;
   }
   if (p.kind === "sluice") return { ...base, state: "idle" };
   if (p.kind === "pipeline") return { ...base, state: "intact", tick: null, sections: p.sections.map(() => ({ state: "intact", due: null, fire: null })) };
+  if (p.kind === "turntable") return { ...base, state: "idle", index: 0, left: 0 };
+  if (p.kind === "crucible") return { ...base, state: "cool", next: p.first };
+  if (p.kind === "tide") return { ...base, state: "high", next: p.first };
+  if (p.kind === "collapse") return { ...base, state: "standing" };
   throw new Error(`unknown prop ${p.id}: ${p.kind}`);
 }
 
@@ -209,10 +243,12 @@ export function createWorldPropsState(ctx, { seed = 1 } = {}) {
   const state = {
     step: 0,
     worldRevision: 0,
+    sightRevision: 0,
     rng: seed >>> 0,
     nextFire: 1,
     chunks: ctx.compiled.chunks.map((c) => ({ id: c.id, state: "whole", hits: 0 })),
     props: ctx.compiled.props.map(initialProp),
+    cover: ctx.compiled.cover.map((c) => ({ id: c.id, kind: c.kind, state: "intact", t: 0 })),
     fires: [],
   };
   if (ctx.compiled.weather?.storm) state.storm = stormBand(ctx.compiled.weather.storm, 0);
@@ -266,6 +302,12 @@ function wanted(ctx, state, id) {
       return deckOpen(p) ? null : base;
     case "leaf":
       return p.state === "raised" || p.state === "lowering" ? base : null;
+    case "parapet":
+      return p.state === "idle" && p.index === part.dir ? base : null;
+    case "tide-bank":
+      return tideOpen(p) ? null : base;
+    case "slab":
+      return p.state === "fallen" ? base : null;
     default:
       return base;
   }
@@ -297,6 +339,36 @@ function syncDecks(ctx, state) {
   }
 }
 
+export function crucibleMolten(s) {
+  return s.state === "warning" || s.state === "pouring";
+}
+
+function syncMolten(ctx, state) {
+  let any = false;
+  for (const p of ctx.arena.props) {
+    if (p.kind !== "crucible") continue;
+    p.molten = crucibleMolten(state.props[p.id]);
+    if (p.molten) any = true;
+  }
+  return any;
+}
+
+function syncSpins(ctx, state) {
+  const spins = [];
+  ctx.turntables.forEach((tt, id) => {
+    if (!tt) return;
+    const s = state.props[id];
+    if (s.state !== "turning" || s.left <= 0) return;
+    const [x, y] = ctx.arena.props[id].at;
+    spins.push({ prop: id, x, y, r2: tt.r2, cos: tt.cos, sin: tt.sin, rate: tt.rate });
+  });
+  ctx.world.spins = spins;
+}
+
+export function tideOpen(s) {
+  return TIDE_OPEN.includes(s.state);
+}
+
 function syncWater(ctx, state) {
   ctx.sluices.forEach((sl, id) => {
     if (!sl) return;
@@ -304,6 +376,41 @@ function syncWater(ctx, state) {
     for (const w of sl.drains) ctx.arena.water[w].depth = drained ? "dry" : ctx.compiled.water[w].depth;
     for (const w of sl.floods) ctx.arena.water[w].depth = drained ? "deep" : ctx.compiled.water[w].depth;
   });
+  ctx.tides.forEach((td, id) => {
+    if (!td) return;
+    const s = state.props[id];
+    const open = tideOpen(s);
+    for (const w of td.bars) ctx.arena.water[w].depth = open ? "dry" : ctx.compiled.water[w].depth;
+    for (const w of td.quays) ctx.arena.water[w].depth = open ? "ford" : ctx.compiled.water[w].depth;
+    for (const w of td.drains) ctx.arena.water[w].rising = s.state === "flooding";
+  });
+}
+
+function syncDanger(ctx, state) {
+  let any = false;
+  for (const p of ctx.arena.props) {
+    if (p.kind === "collapse") {
+      p.warning = state.props[p.id].state === "warning";
+      if (p.warning) any = true;
+    } else if (p.kind === "tide" && state.props[p.id].state === "flooding") any = true;
+  }
+  return any;
+}
+
+function grow(rect, box) {
+  if (!rect) return box;
+  return [Math.min(rect[0], box[0]), Math.min(rect[1], box[1]), Math.max(rect[2], box[2]), Math.max(rect[3], box[3])];
+}
+
+function shapeBox(shape, pad) {
+  const pts = shapePoints(shape);
+  let box = null;
+  for (const [x, y] of pts) box = grow(box, [x - pad, y - pad, x + pad, y + pad]);
+  if (shape.circle) {
+    const [x, y, r] = shape.circle;
+    box = grow(box, [x - r - pad, y - r - pad, x + r + pad, y + r + pad]);
+  }
+  return box;
 }
 
 function apply(ctx, state, ids, pad) {
@@ -342,14 +449,53 @@ export function syncWorldProps(ctx, state) {
   syncDecks(ctx, state);
   syncWater(ctx, state);
   hardenChunks(ctx, state);
+  for (const c of state.cover) ctx.arena.cover[c.id].active = c.state === "burned" ? 0 : 1;
   ctx.planner.storm = state.storm ?? null;
   ctx.planner.smoke = state.smoke ?? null;
   const all = ctx.arena.solids.map((_, id) => id);
   const rect = apply(ctx, state, all, PROPS.ammoDump.blast + ARENA.navCell);
   const flamed = ctx.arena.props.some((p) => p.kind === "pipeline" && state.props[p.id].state !== "intact");
   syncFlames(ctx, state);
-  if (flamed) refreshNav(ctx.planner, null);
+  const molten = syncMolten(ctx, state);
+  const danger = syncDanger(ctx, state);
+  syncSpins(ctx, state);
+  if (flamed || molten || danger) refreshNav(ctx.planner, null);
   else if (rect) refreshNav(ctx.planner, rect);
+}
+
+function commitMolten(ctx, state, q) {
+  syncMolten(ctx, state);
+  const r = q.width / 2 + TANK.radius + NAV_PAD;
+  let rect = null;
+  for (const [a, b] of crucibleSegments(q)) {
+    const box = [Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r];
+    rect = rect ? [Math.min(rect[0], box[0]), Math.min(rect[1], box[1]), Math.max(rect[2], box[2]), Math.max(rect[3], box[3])] : box;
+  }
+  refreshNav(ctx.planner, rect);
+  state.worldRevision += 1;
+  return state.worldRevision;
+}
+
+function commitArea(ctx, state, ids, area) {
+  syncDecks(ctx, state);
+  syncWater(ctx, state);
+  syncDanger(ctx, state);
+  refreshNav(ctx.planner, grow(apply(ctx, state, ids, 0), area));
+  state.worldRevision += 1;
+  return state.worldRevision;
+}
+
+function tideArea(ctx, q) {
+  let rect = null;
+  for (const w of ctx.tides[q.id].drains) rect = grow(rect, shapeBox(ctx.arena.water[w].shape, NAV_PAD));
+  return rect;
+}
+
+function fallArea(q) {
+  const r = ARENA.wallRadius.masonry + PROPS.collapse.reach + TANK.radius + NAV_PAD;
+  let rect = null;
+  for (const [a, b] of q.sections) rect = grow(rect, [Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r]);
+  return rect;
 }
 
 function commitFlames(ctx, state, q, k) {
@@ -447,6 +593,17 @@ function commit(ctx, state, ids, pad = 0) {
   if (!rect) return null;
   refreshNav(ctx.planner, rect);
   state.worldRevision += 1;
+  state.sightRevision += 1;
+  return state.worldRevision;
+}
+
+function commitCover(ctx, state, id) {
+  const cover = ctx.arena.cover[id];
+  if (!cover || cover.active === 0) return null;
+  cover.active = 0;
+  ctx.planner.revision += 1;
+  state.worldRevision += 1;
+  state.sightRevision += 1;
   return state.worldRevision;
 }
 
@@ -472,6 +629,38 @@ function dist2(tank, x, y) {
   const dx = tank.x - x;
   const dy = tank.y - y;
   return dx * dx + dy * dy;
+}
+
+function pointSegmentDistance2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const l2 = dx * dx + dy * dy;
+  let t = l2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const x = ax + dx * t - px;
+  const y = ay + dy * t - py;
+  return x * x + y * y;
+}
+
+function distanceToShape(shape, x, y) {
+  if (shape.circle) {
+    const [cx, cy, r] = shape.circle;
+    return Math.max(0, Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r);
+  }
+  if (shape.capsule) {
+    const [x0, y0, x1, y1, r] = shape.capsule;
+    return Math.max(0, Math.sqrt(pointSegmentDistance2(x, y, x0, y0, x1, y1)) - r);
+  }
+  const ring = shape.polygon;
+  if (pointInPolygon(ring, x, y)) return 0;
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i += 1) {
+    const [ax, ay] = ring[i];
+    const [bx, by] = ring[(i + 1) % ring.length];
+    const d2 = pointSegmentDistance2(x, y, ax, ay, bx, by);
+    if (d2 < best) best = d2;
+  }
+  return Math.sqrt(best);
 }
 
 function live(tank) {
@@ -729,6 +918,8 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
   } else if (q.kind === "bridge" && part.part === "leaf" && s.state === "raised") {
     setState(s, "lowering");
     triggered(events, at, s, propPos(q));
+  } else if (q.kind === "turntable" && part.part === "post" && s.state === "idle") {
+    startTurn(ctx, state, q, s, events, at, by);
   } else if (q.kind === "pipeline" && part.part === "pipe") {
     ignite(ctx, state, q, s, part.section, at, events, at);
   } else if (q.kind === "emplacement" && part.part === "body" && s.state === "active") {
@@ -740,6 +931,75 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
     triggered(events, at, s, { x: q.at[0], y: q.at[1] });
     settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { x: q.at[0], y: q.at[1] });
   }
+}
+
+function startTurn(ctx, state, q, s, events, at, by = null) {
+  setState(s, "turning");
+  s.left = ctx.turntables[q.id].steps;
+  s.by = by?.id ?? null;
+  triggered(events, at, s, { x: q.at[0], y: q.at[1], index: s.index, spin: q.spin, revision: commit(ctx, state, propSolids(ctx, q.id)) });
+}
+
+function stepTurntableCarry(ctx, state, events, at) {
+  ctx.turntables.forEach((tt, id) => {
+    if (!tt) return;
+    const s = state.props[id];
+    if (s.state !== "turning") return;
+    if (s.left > 0) s.left -= 1;
+    if (s.left > 0) return;
+    const q = ctx.arena.props[id];
+    s.index = (s.index + q.spin + tt.turns) % tt.turns;
+    setState(s, "idle");
+    s.by = null;
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { x: q.at[0], y: q.at[1], index: s.index });
+  });
+}
+
+function stepTurntable(ctx, state, q, s, events, at) {
+  if (q.period !== null && s.state === "idle" && s.t >= q.period - EPS) startTurn(ctx, state, q, s, events, at);
+}
+
+export function turntableAngle(q, s) {
+  const T = PROPS.turntable;
+  const steps = Math.round(T.travel / SIM.dt);
+  const base = s.index * T.step;
+  if (s.state !== "turning") return base * DEG;
+  return (base + (q.spin * T.step * (steps - s.left)) / steps) * DEG;
+}
+
+function pour(ctx, q, s, tanks, events, at) {
+  for (const tank of tanks) {
+    if (!live(tank) || !inChannel(q, tank.x, tank.y)) continue;
+    kill(tank, "pour", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
+  }
+}
+
+function stepCrucible(ctx, state, tanks, q, s, events, at, time) {
+  const C = PROPS.crucible;
+  const pos = { x: q.at[0], y: q.at[1] };
+  if (s.state === "cool" && time >= s.next - C.warn - EPS) {
+    setState(s, "warning");
+    triggered(events, at, s, { ...pos, until: s.next, revision: commitMolten(ctx, state, q) });
+  }
+  if (s.state === "warning" && time >= s.next - EPS) {
+    setState(s, "pouring");
+    triggered(events, at, s, { ...pos, until: s.next + C.pour });
+  }
+  if (s.state === "pouring") {
+    if (time >= s.next + C.pour - EPS) {
+      setState(s, "cooling");
+      s.next += q.period;
+      settled(events, at, s, commitMolten(ctx, state, q), pos);
+    } else pour(ctx, q, s, tanks, events, at);
+  }
+  if (s.state === "cooling" && s.t >= C.cool - EPS) setState(s, "cool");
+}
+
+export function crucibleClock(q, s, time) {
+  const C = PROPS.crucible;
+  if (s.state === "pouring") return { pouring: true, seconds: Math.max(0, s.next + C.pour - time), total: C.pour };
+  const total = s.next - q.period < 0 ? q.first : q.period;
+  return { pouring: false, seconds: Math.max(0, s.next - time), total };
 }
 
 function openBarrier(ctx, state, q, s, events, at) {
@@ -843,8 +1103,10 @@ function stepEmplacement(ctx, state, tanks, shells, q, s, events, at) {
       s.hold = 0;
       s.holder = null;
     }
+    if (q.crew) s.manned = faction !== null && !mixed && faction === s.faction;
   }
   if (s.reload > 0) s.reload = Math.max(0, s.reload - SIM.dt);
+  if (q.crew && s.faction === "player" && !s.manned) return;
   const [x, y] = q.at;
   const tier = tierAt(ctx.world, x, y);
   let target = null;
@@ -873,7 +1135,27 @@ function stepEmplacement(ctx, state, tanks, shells, q, s, events, at) {
   const reach = table.radius + table.muzzle;
   const shooter = { id: `prop:${q.id}`, faction: s.faction, gun: table.gun, tx: s.ax, ty: s.ay, h: heightAt(ctx.world, x, y), tier };
   fireShell(shells, shooter, events, { at, x: x + s.ax * reach, y: y + s.ay * reach });
-  s.reload = GUNS[table.gun].reload;
+  s.reload = q.crew ? table.crewReload : GUNS[table.gun].reload;
+}
+
+function stepCover(ctx, state, events, at) {
+  for (const s of state.cover) {
+    if (s.kind !== "awning" || s.state === "burned") continue;
+    const cover = ctx.arena.cover[s.id];
+    if (s.state === "intact") {
+      const catchFire = state.fires.some((fire) => distanceToShape(cover.shape, fire.x, fire.y) <= fire.radius + BURN.awning.beside + EPS);
+      if (!catchFire) continue;
+      setState(s, "burning");
+      const [x, y] = shapePoints(cover.shape).at(-1);
+      events.push({ type: "cover-triggered", at, cover: s.id, kind: s.kind, state: s.state, x, y });
+    }
+    if (s.state === "burning" && s.t >= BURN.awning.time - EPS) {
+      setState(s, "burned");
+      const [x, y] = shapePoints(cover.shape).at(-1);
+      const revision = commitCover(ctx, state, s.id);
+      events.push({ type: "cover-settled", at, cover: s.id, kind: s.kind, state: s.state, revision, sightRevision: state.sightRevision, x, y });
+    }
+  }
 }
 
 function onActiveDeck(ctx, x, y) {
@@ -912,6 +1194,88 @@ function stepSluice(ctx, state, tanks, q, s, events, at) {
   drown(ctx, ctx.sluices[q.id], q, s, tanks, events, at);
 }
 
+function stepTide(ctx, state, tanks, q, s, events, at, time) {
+  const T = PROPS.tide;
+  const pos = { x: q.at[0], y: q.at[1] };
+  if (s.state === "high" && time >= s.next - EPS) {
+    setState(s, "ebbing");
+    triggered(events, at, s, { ...pos, until: s.next + T.travel });
+  } else if (s.state === "ebbing" && s.t >= T.travel - EPS) {
+    setState(s, "low");
+    settled(events, at, s, commitArea(ctx, state, propSolids(ctx, q.id), tideArea(ctx, q)), pos);
+  } else if (s.state === "low" && s.t >= T.low - EPS) {
+    setState(s, "flooding");
+    triggered(events, at, s, { ...pos, until: at + T.travel, revision: commitArea(ctx, state, [], tideArea(ctx, q)) });
+  } else if (s.state === "flooding" && s.t >= T.travel - EPS) {
+    setState(s, "high");
+    s.next += q.period;
+    settled(events, at, s, commitArea(ctx, state, propSolids(ctx, q.id), tideArea(ctx, q)), pos);
+  }
+  drown(ctx, ctx.tides[q.id], q, s, tanks, events, at);
+}
+
+export function tideLevel(s) {
+  const T = PROPS.tide;
+  if (s.state === "ebbing") return Math.min(1, s.t / T.travel);
+  if (s.state === "low") return 1;
+  if (s.state === "flooding") return Math.max(0, 1 - s.t / T.travel);
+  return 0;
+}
+
+export function tideClock(q, s, time) {
+  const T = PROPS.tide;
+  if (tideOpen(s)) return { open: true, state: s.state, seconds: Math.max(0, s.next + 2 * T.travel + T.low - time), total: T.low + T.travel };
+  const total = s.next - q.period < 0 ? q.first + T.travel : q.period - T.low - T.travel;
+  return { open: false, state: s.state, seconds: Math.max(0, s.next + T.travel - time), total };
+}
+
+export function tideWaters(arena) {
+  const out = [];
+  for (const p of arena.props) {
+    if (p.kind !== "tide") continue;
+    const id = (name) => arena.water.findIndex((w) => w.name === name);
+    out.push({ prop: p.id, bars: p.bars.map(id), quays: p.quays.map(id) });
+  }
+  return out;
+}
+
+function stepCollapse(ctx, state, tanks, q, s, events, at, time) {
+  if (s.state === "standing" && time >= q.time - q.warn - EPS) {
+    setState(s, "warning");
+    triggered(events, at, s, { x: q.at[0], y: q.at[1], until: q.time, revision: commitArea(ctx, state, [], fallArea(q)) });
+  }
+  if (s.state !== "warning" || time < q.time - EPS) return;
+  for (const tank of tanks) {
+    if (live(tank) && inFall(q, tank.x, tank.y, TANK.radius)) kill(tank, "crush", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
+  }
+  setState(s, "fallen");
+  const cleared = [];
+  for (const id of q.chunks) {
+    const c = state.chunks[id];
+    if (c.state === "cleared") continue;
+    c.state = "cleared";
+    c.hits = 0;
+    cleared.push(id);
+  }
+  const ids = [...cleared.map((id) => ctx.compiled.chunks[id].solid), ...propSolids(ctx, q.id)];
+  const revision = commitArea(ctx, state, ids, fallArea(q));
+  for (const id of cleared) {
+    const chunk = ctx.compiled.chunks[id];
+    events.push({ type: "chunk-cleared", at, chunk: id, run: chunk.run, x: (chunk.a[0] + chunk.b[0]) / 2, y: (chunk.a[1] + chunk.b[1]) / 2, state: "cleared", prop: q.id, revision: null });
+  }
+  settled(events, at, s, revision, { x: q.at[0], y: q.at[1], chunks: cleared });
+}
+
+export function collapseClock(arena, state, time) {
+  let best = null;
+  for (const q of arena.props) {
+    if (q.kind !== "collapse" || state.props[q.id].state === "fallen") continue;
+    if (best === null || q.time < best.time) best = q;
+  }
+  if (best === null) return null;
+  return { prop: best.id, warning: state.props[best.id].state === "warning", seconds: Math.max(0, best.time - time), total: best.time };
+}
+
 export function sluiceWaters(arena) {
   const out = [];
   for (const p of arena.props) {
@@ -937,6 +1301,11 @@ export function waterLevels(arena, state) {
     if (k === 0) continue;
     for (const w of sl.drains) levels[w] = -PROPS.sluice.drop * k;
     for (const w of sl.floods) levels[w] = PROPS.sluice.rise * k;
+  }
+  for (const td of tideWaters(arena)) {
+    const k = tideLevel(state.props[td.prop]);
+    if (k === 0) continue;
+    for (const w of [...td.bars, ...td.quays]) levels[w] = -PROPS.tide.drop * k;
   }
   return levels;
 }
@@ -968,6 +1337,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
   const time = state.step * SIM.dt;
   const at = time;
   const end = events.length;
+  stepTurntableCarry(ctx, state, events, at);
   for (let k = from; k < end; k += 1) {
     const e = events[k];
     if (e.type !== "wall-hit") continue;
@@ -993,13 +1363,20 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
     else if (q.kind === "bridge" && q.drawbridge) stepDrawbridge(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "emplacement") stepEmplacement(ctx, state, tanks, shells, q, s, events, at);
     else if (q.kind === "sluice") stepSluice(ctx, state, tanks, q, s, events, at);
+    else if (q.kind === "turntable") stepTurntable(ctx, state, q, s, events, at);
+    else if (q.kind === "crucible") stepCrucible(ctx, state, tanks, q, s, events, at, time);
+    else if (q.kind === "tide") stepTide(ctx, state, tanks, q, s, events, at, time);
+    else if (q.kind === "collapse") stepCollapse(ctx, state, tanks, q, s, events, at, time);
   }
+  stepCover(ctx, state, events, at);
   stepPipelines(ctx, state, tanks, events, at, time);
   stepFires(ctx, state, tanks, events, at, time);
   stepFortify(ctx, state, tanks, events, at, time);
   stepSmoke(ctx, state, time);
   for (const s of state.props) s.t += SIM.dt;
+  for (const s of state.cover) s.t += SIM.dt;
   state.step += 1;
+  syncSpins(ctx, state);
   if (state.storm !== undefined) {
     const band = stormBand(ctx.compiled.weather.storm, state.step * SIM.dt);
     if (band !== null && state.storm === null) events.push({ type: "storm-front", at, front: band.front });

@@ -131,14 +131,18 @@ function propTriggerCue(event) {
     if (event.blast === undefined) return "tank-clank";
     return event.kind === "ammo-dump" ? "dump-blast" : "barrel-blast";
   }
-  if (event.kind === "topple") return "topple-creak";
+  if (event.kind === "topple" || event.kind === "collapse") return "topple-creak";
+  if (event.kind === "tide") return "tide-bell";
   if (event.kind === "barrier" || event.kind === "bridge") return event.state === "destroyed" ? "bridge-break" : "gate";
   if (event.kind === "pipeline") return "pour-hiss";
+  if (event.kind === "crucible") return event.state === "pouring" ? "pour-hiss" : "tide-bell";
+  if (event.kind === "turntable") return "gate";
   return event.blast ? "big-destroy" : "steel-ping";
 }
 
 function propSettleCue(event) {
-  if (event.kind === "topple") return "topple-crash";
+  if (event.kind === "topple" || event.kind === "collapse") return "topple-crash";
+  if (event.kind === "tide") return "gate";
   if (event.kind === "barrel") return "barrel-blast";
   if (event.kind === "ammo-dump") return "dump-blast";
   if (event.kind === "bridge") {
@@ -147,6 +151,7 @@ function propSettleCue(event) {
   }
   if (event.kind === "barrier") return "gate";
   if (event.kind === "pipeline") return "pour-hiss";
+  if (event.kind === "crucible" || event.kind === "turntable") return "gate";
   return event.state === "destroyed" ? "destroy" : "shell-pop";
 }
 
@@ -176,6 +181,8 @@ export const EVENT_CUES = Object.freeze({
   "special-windup-started": specialCue,
   "special-windup-cancelled": "windup-cancel",
   "mortar-impact": "mortar-blast",
+  "gunboat-marked": "warning",
+  "gunboat-shelled": "mortar-blast",
   "brick-hit": "brick-break",
   "brick-removed": "brick-break",
   "wall-hit": wallCue,
@@ -191,6 +198,8 @@ export const EVENT_CUES = Object.freeze({
   "chunk-cleared": "masonry-collapse",
   "prop-triggered": propTriggerCue,
   "prop-settled": propSettleCue,
+  "cover-triggered": "fire-ignite",
+  "cover-settled": "masonry-crack",
   "fire-started": fireCue,
   "tank-destroyed": (event) => (event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "enemy-destroyed": (event) => (event.variant === "boss" ? "boss-destroy" : "tank-destroy"),
@@ -248,6 +257,8 @@ export const EVENT_CUES = Object.freeze({
   "duel-escort-removed": "tank-destroy",
   "duel-entrance-completed": "duel-land",
   "boss-phase-changed": "duel-phase",
+  "twins-split": "duel-break",
+  "twins-joined": "duel-close",
   "level-complete": "stage-clear",
   "game-over": "game-over",
   "phase-changed": "stage-start",

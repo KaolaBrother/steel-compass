@@ -57,6 +57,12 @@ test("structure pips fold two SP into one pip with a half state", () => {
   assert.deepEqual(model({ structure: { sp: 12, spMax: 12 } }).band.structure.pips.length, 6);
 });
 
+test("a large structure folds its SP into at most ARENA_HUD.maxPips pips", () => {
+  assert.deepEqual(model({ structure: { sp: 800, spMax: 800 } }).band.structure.pips.length, ARENA_HUD.maxPips);
+  assert.deepEqual(model({ structure: { sp: 420, spMax: 800 } }).band.structure.pips, [1, 1, 1, 1, 1, 0.5, 0, 0, 0, 0]);
+  assert.deepEqual(model({ structure: { sp: 20, spMax: 20 } }).band.structure.pips.length, 10);
+});
+
 test("the reload ratio fills toward ready", () => {
   const half = model({ reload: { remaining: 0.2, total: 0.8 } }).reload;
   assert.equal(half.ratio, 0.75);
@@ -137,6 +143,22 @@ test("an explicit priority outranks the kind default", () => {
   const { arrows } = model({ entities });
   assert.equal(arrows[0].kind, "pickup");
   assert.equal(arrows[0].priority, 99);
+});
+
+test("a pulsing entity keeps its arrow ahead of the cap and the flag reaches the arrow", () => {
+  const entities = [
+    ...[0, 45, 90, 135, 180, 225, 270, 315].map((bearing) => ({ ...targetAt(bearing), kind: "threat" })),
+    { ...targetAt(30), kind: "pickup", pulse: true },
+  ];
+  const { arrows } = model({ entities });
+  assert.equal(arrows.length, ARENA_HUD.maxArrows);
+  assert.equal(arrows.filter((arrow) => arrow.pulse === true).length, 1);
+  assert.equal(arrows[0].pulse, true);
+  assert.equal(arrows[0].kind, "pickup");
+  const plain = model({ entities: [{ ...targetAt(0), kind: "threat" }] });
+  assert.equal(plain.arrows[0].pulse, false);
+  const inside = model({ entities: [{ x: CENTRE.x, y: CENTRE.y, kind: "threat", pulse: true }] });
+  assert.equal(inside.arrows.length, 0);
 });
 
 test("the aim line keeps the model end points through projection and the reticle sits on the stop", () => {

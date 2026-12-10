@@ -68,6 +68,7 @@ export function createWorld(arena) {
     tiers: arena.tiers ?? [],
     surfaces: arena.surfaces ?? [],
     currents: (arena.water ?? []).filter((w) => w.flow && (w.flow[0] !== 0 || w.flow[1] !== 0)),
+    spins: [],
     candidates: [],
   };
 }
@@ -126,6 +127,36 @@ export function currentAt(world, x, y) {
     if (w.depth === "ford" && pointInShape(w.shape, x, y)) return w.flow;
   }
   return null;
+}
+
+export function spinAt(world, x, y) {
+  const spins = world.spins;
+  if (!spins) return null;
+  for (let i = 0; i < spins.length; i += 1) {
+    const s = spins[i];
+    const dx = x - s.x;
+    const dy = y - s.y;
+    if (dx * dx + dy * dy <= s.r2) return s;
+  }
+  return null;
+}
+
+export function carryTank(world, tank) {
+  const s = spinAt(world, tank.x, tank.y);
+  if (!s) return false;
+  const dx = tank.x - s.x;
+  const dy = tank.y - s.y;
+  tank.x = s.x + dx * s.cos - dy * s.sin;
+  tank.y = s.y + dx * s.sin + dy * s.cos;
+  const fx = tank.fx * s.cos - tank.fy * s.sin;
+  const fy = tank.fx * s.sin + tank.fy * s.cos;
+  const l = Math.sqrt(fx * fx + fy * fy);
+  tank.fx = fx / l;
+  tank.fy = fy / l;
+  const vx = tank.vx * s.cos - tank.vy * s.sin;
+  tank.vy = tank.vx * s.sin + tank.vy * s.cos;
+  tank.vx = vx;
+  return true;
 }
 
 export function createTank(world, spec) {
@@ -234,6 +265,7 @@ export function driveTank(world, tank, action) {
     tank.x += flow[0] * dt;
     tank.y += flow[1] * dt;
   }
+  carryTank(world, tank);
 
   const aim = action?.aim;
   if (aim) slewTurret(tank, aim.x, aim.y);

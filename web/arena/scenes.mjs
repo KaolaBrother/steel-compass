@@ -1,6 +1,7 @@
 import {
   ammoDump,
   arena,
+  awning,
   barrel,
   barrier,
   block,
@@ -99,7 +100,11 @@ export const BUDGET_ARENA = arena({
     block({ material: "sandbag", height: "low", shape: box(-28.2, STREETS[4], 0.9, 1.6) }),
   ],
   props: budgetProps(),
-  cover: [canopy(circle(-6, STREETS[2], 1.6))],
+  cover: [
+    canopy(circle(-6, STREETS[2], 1.6)),
+    awning(box(-8, STREETS[5], 5, 2.6, 0)),
+    awning(box(8, STREETS[5], 5, 2.6, 0)),
+  ],
   lamps: [[-20, STREETS[0]], [0, STREETS[0]], [20, STREETS[1]], [-20, STREETS[2]], [20, STREETS[2]], [-20, STREETS[4]], [0, STREETS[3]], [20, STREETS[5]]],
   markers: {
     start: [-20, STREETS[0]],

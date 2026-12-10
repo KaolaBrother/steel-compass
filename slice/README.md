@@ -596,7 +596,9 @@ buckets shapes in a uniform hash (`createSpatialHash`, `queryCircle`).
 `createWorld(arena)` prepares the solids, their hash and the ramps;
 `createTank(world, spec)` places a tank; `stepTanks(world, tanks, actions)`
 advances every tank by one fixed step: drive (`driveTank`: turn, back-step,
-throttle, slope, grip, turret), then twice a tank-pair pass
+throttle, slope, grip, turret, and the carry of a turning turntable,
+`carryTank`, which turns the position and the hull heading about the hub and
+leaves the turret's aim), then twice a tank-pair pass
 (`separateTanks`) and a static pass for every tank (`resolveStatic`), then
 tier and height (`updateTier`). Tanks are processed by `id`, solids by
 index. A tank that is still inside a solid after the last static pass
@@ -878,7 +880,7 @@ keeps writing version 1 for v9.
 `runArenaStageSweep`:
 
 ```sh
-node slice/arena-table.mjs [--stage N] [--seeds 50] [--seconds 300] [--bots idle,defender,hunter]
+node slice/arena-table.mjs [--stage N|citadel-proving|siege-proving] [--seeds 50] [--seconds 300] [--bots idle,defender,hunter]
 node slice/arena-table.mjs --stage N --sweep [--seeds 200] [--seconds 60]
 ```
 

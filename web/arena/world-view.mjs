@@ -1,21 +1,26 @@
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
-import { PROPS } from "../../slice/tuning.mjs";
-import { sluiceDrained, sluiceWaters, waterLevels } from "../../slice/world-props.mjs";
+import { crucibleSegments } from "../../slice/arena/compile.mjs";
+import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
+import { sluiceDrained, sluiceWaters, tideWaters, waterLevels } from "../../slice/world-props.mjs";
 import { createBattleScars } from "../battle-scars.mjs";
 import { createCombatFx } from "../combat-fx.mjs";
 import { createDestructionFx } from "../destruction-fx.mjs";
 import { enter } from "../fx-park.mjs";
 import { createShellFx } from "../shell-fx.mjs";
+import { createCoverViews } from "./covers.mjs";
 import { createFirePool } from "./fires.mjs";
 import { createInstancedMasonry } from "./masonry.mjs";
+import { createMarkerViews } from "./markers.mjs";
 import { createToyViews } from "./toys.mjs";
-import { createWorldMeshes, sluiceLayerKey, worldMaterial } from "./world-mesh.mjs";
+import { createWorldMeshes, sluiceLayerKey, tideLayerKey, worldMaterial } from "./world-mesh.mjs";
 
 export const WORLD_EVENTS = Object.freeze([
   "chunk-cracked",
   "chunk-collapsed",
   "prop-triggered",
   "prop-settled",
+  "cover-triggered",
+  "cover-settled",
   "fire-started",
   "fire-ended",
   "shell-ricochet",
@@ -63,9 +68,17 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       level: { drain: 0, flood: 0 },
     };
   });
+  const tides = tideWaters(arena).map((td) => ({
+    prop: td.prop,
+    mesh: statics.find((mesh) => mesh.name === `arena:${tideLayerKey(td.prop)}`) ?? null,
+    body: td.bars[0] ?? td.quays[0],
+    level: 0,
+  }));
   const masonry = createInstancedMasonry(arena, []);
   const toys = createToyViews(arena);
-  const meshes = [...statics, ...masonry.meshes, ...toys.meshes];
+  const markers = createMarkerViews(arena);
+  const covers = createCoverViews(scene, arena);
+  const meshes = [...statics, ...masonry.meshes, ...toys.meshes, ...covers.meshes, ...markers.meshes];
   for (const mesh of meshes) enter(scene, mesh);
   const fires = createFirePool(scene, { lightPool, height });
   const shellFx = createShellFx(scene, { groundTop: 0, lightPool, quality });
@@ -73,7 +86,23 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const destructionFx = createDestructionFx(scene, { groundTop: 0, lightPool, ...(isReducedMotion ? { isReducedMotion } : {}) });
   const scars = createBattleScars(scene, { groundTop: 0 });
   const drawn = Object.fromEntries(WORLD_EVENTS.map((type) => [type, 0]));
+  const glows = new Map(arena.props.filter((p) => p.kind === "crucible").map((p) => {
+    const segments = crucibleSegments(p);
+    const [a, b] = segments[Math.floor(segments.length / 2)];
+    const x = (a[0] + b[0]) / 2;
+    const y = (a[1] + b[1]) / 2;
+    return [p.id, { x, y, z: height(x, y) }];
+  }));
+  let pours = 0;
   let waterLevel = 0;
+
+  function glowPour(event) {
+    const at = glows.get(event.prop);
+    if (!lightPool || !at) return;
+    const P = ARENA_VIEW.world.pourPulse;
+    const id = lightPool.pulse({ x: at.x, y: at.z + P.lift, z: at.y, color: P.color, intensity: P.intensity, range: P.range, duration: PROPS.crucible.pour, priority: P.priority });
+    if (id !== null && id !== undefined) pours += 1;
+  }
   let frames = 0;
 
   function syncSluices(worldState) {
@@ -94,23 +123,37 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         if (sl.flood.material !== want) sl.flood.material = want;
       }
     }
+    for (const td of tides) {
+      const y = levels[td.body];
+      if (!td.mesh || td.level === y) continue;
+      td.level = y;
+      td.mesh.position.y = waterLevel + y;
+    }
   }
 
   return {
     meshes,
     masonry,
     toys,
+    markers,
+    covers,
     fires,
     water,
     sluices,
-    frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [] }) {
+    tides,
+    frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [], markers: markerCues = null }) {
       const enriched = enrichWorldEvents(arena, events);
-      for (const event of enriched) if (event.type in drawn) drawn[event.type] += 1;
+      for (const event of enriched) {
+        if (event.type in drawn) drawn[event.type] += 1;
+        if (event.type === "prop-triggered" && event.kind === "crucible" && event.state === "pouring") glowPour(event);
+      }
       if (worldState) {
         masonry.sync(worldState.chunks);
         toys.sync(worldState.props, time);
         syncSluices(worldState);
         fires.sync(worldState.fires, time);
+        covers.sync(worldState.cover, time);
+        markers.sync(markerCues, time);
       }
       shellFx.update({ shots: shells }, enriched, dt);
       combatFx.handleEvents(enriched);
@@ -129,11 +172,14 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         if (sl.drain) sl.drain.position.y = level + sl.level.drain;
         if (sl.flood) sl.flood.position.y = level + sl.level.flood;
       }
+      for (const td of tides) if (td.mesh) td.mesh.position.y = level + td.level;
       return true;
     },
     reset() {
       for (let id = 0; id < masonry.count; id += 1) masonry.set(id, "whole");
       toys.reset();
+      markers.reset();
+      covers.reset();
       for (const sl of sluices) {
         sl.level.drain = 0;
         sl.level.flood = 0;
@@ -142,6 +188,10 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
           sl.flood.position.y = waterLevel;
           sl.flood.material = sl.wet;
         }
+      }
+      for (const td of tides) {
+        td.level = 0;
+        if (td.mesh) td.mesh.position.y = waterLevel;
       }
       fires.clear();
       scars.clear();
@@ -152,8 +202,12 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         drawn: { ...drawn },
         masonry: { ...masonry.shown(), moves: masonry.moves },
         toys: toys.snapshot(),
+        markers: markers.snapshot(),
+        covers: covers.snapshot(),
         fires: fires.snapshot(),
         waterLevel,
+        pours,
+        tides: tides.map((td) => ({ prop: td.prop, level: td.level, y: td.mesh ? td.mesh.position.y : null })),
         sluices: sluices.map((sl) => ({ prop: sl.prop, drain: sl.level.drain, flood: sl.level.flood, flooded: sl.flood ? sl.flood.material === sl.deep : false })),
         shellFx: shellFx.snapshot(),
         combatFx: combatFx.snapshot(),

@@ -229,6 +229,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
       show(slot.element, arrow !== null);
       if (arrow === null) continue;
       attr(slot.element, "data-kind", arrow.kind);
+      attr(slot.element, "data-pulse", arrow.pulse === true);
       transform(slot.element, `translate(${arrow.x - ARENA_HUD.arrowSize / 2}px, ${arrow.y - ARENA_HUD.arrowSize / 2}px)`);
       transform(slot.icon, `rotate(${arrow.angle}deg)`);
     }

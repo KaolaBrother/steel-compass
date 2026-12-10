@@ -40,6 +40,20 @@ test("the results lead to the next registered stage, and the last stage says it 
   assert.equal(routeStage("?stage=1").last, ARENA_REGISTRY.length === 1);
 });
 
+test("the registered stages follow stage 1 in order, and the last one says it is last", () => {
+  assert.equal(routeStage("?stage=1").next.number, 3);
+  assert.equal(routeStage("?stage=3").next.number, 4);
+  assert.equal(routeStage("?stage=4").next.number, 5);
+  assert.equal(routeStage("?stage=5").next.number, 6);
+  assert.equal(routeStage("?stage=6").next.number, 7);
+  assert.equal(routeStage("?stage=7").next.number, 8);
+  assert.equal(routeStage("?stage=8").next.number, 9);
+  assert.equal(routeStage("?stage=9").next.number, 10);
+  const last = routeStage("?stage=10");
+  assert.equal(last.next, null);
+  assert.equal(last.last, true);
+});
+
 test("the next stage's address keeps the page options and drops the proving kit", () => {
   assert.equal(stageHref("?stage=1&seed=7&quality=full", 2), "?stage=2&seed=7&quality=full");
   assert.equal(stageHref("", 2), "?stage=2");

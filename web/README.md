@@ -388,7 +388,7 @@ browser storage, so v9's keys are never written.
 | Query | Effect |
 |---|---|
 | `stage=N` | the registered stage to play (1 by default; an unknown stage is refused) |
-| `kit=desert`, `kit=river` with `theme=N` | a biome kit's proving arena under stage N's theme instead of a registered stage (desert 3–4; river 5 in the fort look, 6 in the forest look) |
+| `kit=desert`, `kit=river`, `kit=citadel`, `kit=siege` with `theme=N` | a biome kit's proving arena under stage N's theme instead of a registered stage (desert 3–4; river 5 in the fort look, 6 in the forest look; citadel 7 in the forecourt look, 8 in the foundry look; siege 9 in the harbour look, 10 in the siege look) |
 | `seed=N` | the run's seed (otherwise taken from the clock) |
 | `quality=…` | as in `index.html` |
 
@@ -402,14 +402,36 @@ The world view takes the arena's `look` (else its `biome`). `courtyard`
 dresses the plaza; `fort` (star fort at dusk: furrowed turf, stone-kerbed
 water, ramparts and bastion points beyond the outline, braziers) and
 `forest` (blue hour: clearings and trails, rocks along a ravine's rim, pines
-beyond the outline, lanterns) are the river looks of `arena/river.mjs`. Each
-adds vertices to the existing layers, never a mesh. Up to eight authored
+beyond the outline, lanterns) are the river looks of `arena/river.mjs`;
+`forecourt` (gate forecourt on an overcast evening: flagstones and gate paths,
+a colonnade of steel pillars with raised galleries, sodium lamps) and
+`foundry` (foundry at night: conveyor lanes along the turntable's axes, soot,
+catwalks and stacks, furnace lamps) are the citadel looks of
+`arena/citadel.mjs`; `harbour` (harbour by moonlight: paving seams, piers and
+bollards along the deep water, a banded lighthouse on the rock, a breakwater
+and wave lines on the dark sea) and `siege` (siege by fire: ash and embers,
+rubble along the ring walls, a beacon tower with a brazier, burnt ruins beyond
+the outline, fire lamps) are the siege looks of `arena/siege.mjs`. Each adds vertices to the existing layers, never a mesh. Up to eight authored
 lamps (`lamps` of the arena) stand in the look; the four nearest the view
 are live (`arena/lamps.mjs`). A fog bank (`fogBank` cover) conceals in the
 sim and in the view thickens the theme's fog by `set_fog_density` and
 `set_fog_color` as the player's tank nears it, to the density that hazes the
 view's focus by `haze` at the camera's distance, so the fog reads the same on
 every viewport (`arena/weather.mjs`, `ARENA_VIEW.weather`); it has no mesh.
+A turntable's disc is one toy posed by `rotation.y = −turntableAngle`, so the
+hulls the sim carries on it turn with the disc; a crucible's channel metal is
+one toy posed by material (`crust`, `hot`, `molten`) and lift, its pour lights
+one light-pool pulse slot (`ARENA_VIEW.world.pourPulse`), and the HUD world
+clock shows the time to the next pour (`pour`) when the arena has no storm.
+The tide's sandbars and quays are one water layer (`water-tide-<prop>`) moved
+by `position.y` to `waterLevels`, and its gauge float reads the level and
+turns `hot` while the water closes; the clock counts to the next ebb or flood
+(`tide`). A collapsing wall section is one toy: buried while it stands, `hot`
+and wobbling at full height under its warning, then tipped outward, slid over
+its slab and squashed to the low cover height as charred rubble; a warning
+wall takes the clock (`collapse`). While a section warns, and for `linger`
+seconds after it falls, `createAlarm` pulses `set_tint` and `set_temperature`
+toward `ARENA_VIEW.weather.alarm` and then writes the hour's grade back.
 
 `window.__arena` exposes `state` (`ready`, `refused` or `error`), `stage`, `snapshot()`, `sim()`, `flow`, `input`, `pick`,
 `project(x, y)`, `unproject(sx, sy)` and `restart(seed)` for harnesses.

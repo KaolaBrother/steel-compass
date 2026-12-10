@@ -2,10 +2,14 @@ import { STORM } from "./tuning.mjs";
 
 const EPS = 1e-9;
 
+function firstFront(storm) {
+  return storm.first ?? STORM.first;
+}
+
 export function stormBand(storm, time) {
-  if (!storm || time < STORM.first - EPS) return null;
-  const front = Math.floor((time - STORM.first + EPS) / STORM.period);
-  const s = storm.from - STORM.width / 2 + STORM.speed * (time - STORM.first - front * STORM.period);
+  if (!storm || time < firstFront(storm) - EPS) return null;
+  const front = Math.floor((time - firstFront(storm) + EPS) / STORM.period);
+  const s = storm.from - STORM.width / 2 + STORM.speed * (time - firstFront(storm) - front * STORM.period);
   if (s - STORM.width / 2 > storm.to) return null;
   return { front, s, lo: s - STORM.width / 2, hi: s + STORM.width / 2, ux: storm.heading[0], uy: storm.heading[1] };
 }
@@ -16,15 +20,15 @@ export function stormCrossing(storm) {
 
 export function nextFront(storm, time) {
   if (!storm) return null;
-  if (time < STORM.first) return STORM.first - time;
-  const front = Math.floor((time - STORM.first + EPS) / STORM.period);
-  return STORM.first + (front + 1) * STORM.period - time;
+  if (time < firstFront(storm)) return firstFront(storm) - time;
+  const front = Math.floor((time - firstFront(storm) + EPS) / STORM.period);
+  return firstFront(storm) + (front + 1) * STORM.period - time;
 }
 
 export function stormClock(storm, band, time) {
   if (!storm) return null;
   if (band) return { passing: true, seconds: Math.max(0, (storm.to - band.lo) / STORM.speed), total: stormCrossing(storm) };
-  return { passing: false, seconds: nextFront(storm, time), total: time < STORM.first ? STORM.first : STORM.period };
+  return { passing: false, seconds: nextFront(storm, time), total: time < firstFront(storm) ? firstFront(storm) : STORM.period };
 }
 
 export function inStorm(band, x, y) {

@@ -4,6 +4,8 @@ import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
+import { CITADEL_PROVING_STAGE } from "../../slice/arenas/citadel-proving.mjs";
+import { SIEGE_PROVING_STAGE } from "../../slice/arenas/siege-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
@@ -37,9 +39,13 @@ import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
+import { createShellingMark } from "./shelling.mjs";
+import { createTelegraphs } from "./telegraph.mjs";
 import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
 import { RIVER_LOOKS } from "./river.mjs";
+import { CITADEL_LOOKS } from "./citadel.mjs";
+import { SIEGE_LOOKS, createAlarm } from "./siege.mjs";
 import { createFogWeather } from "./weather.mjs";
 
 export const ARENA_GAME = Object.freeze({
@@ -48,6 +54,7 @@ export const ARENA_GAME = Object.freeze({
   maxFrameSeconds: 0.25,
   lamp: Object.freeze({ height: 2.2, color: Object.freeze([1, 0.72, 0.4]), intensity: 34, range: 9 }),
   lampRefreshMeters: 4,
+  lampFadeSeconds: 0.55,
   threatRadius: 14,
   threatCount: 4,
   supply: Object.freeze({ size: 1.1, color: 0x2f8f6a, lift: 0.55, spin: 1.4 }),
@@ -57,6 +64,8 @@ export const ARENA_GAME = Object.freeze({
 const ARENA_KITS = Object.freeze({
   desert: Object.freeze({ stage: DESERT_PROVING_STAGE, title: "沙丘试车场", hours: Object.freeze({ 3: "sun", 4: "sunset" }) }),
   river: Object.freeze({ stage: RIVER_PROVING_STAGE, title: "河湾试车场", hours: Object.freeze({ 5: "sunset", 6: "moon" }), looks: Object.freeze({ 5: "fort", 6: "forest" }) }),
+  citadel: Object.freeze({ stage: CITADEL_PROVING_STAGE, title: "铸城试车场", hours: Object.freeze({ 7: "cloud", 8: "moon" }), looks: Object.freeze({ 7: "forecourt", 8: "foundry" }) }),
+  siege: Object.freeze({ stage: SIEGE_PROVING_STAGE, title: "围港试车场", hours: Object.freeze({ 9: "moon", 10: "flame" }), looks: Object.freeze({ 9: "harbour", 10: "siege" }) }),
 });
 
 const params = new URLSearchParams(window.location.search);
@@ -193,9 +202,10 @@ async function main() {
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
-  const lampStyle = RIVER_LOOKS[look]?.lamp ?? ARENA_GAME.lamp;
+  const lampStyle = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look] ?? SIEGE_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
   const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look });
   const weather = createFogWeather(engine, { arena, base: theme.fog });
+  const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
   const pool = createTankPool({ scene: app.scene, height });
   const playerViews = new Map();
@@ -207,6 +217,7 @@ async function main() {
   let playerView = playerViewFor(playerKind);
   const loadoutFx = createLoadoutFx(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
+  const shelling = createShellingMark(app.scene, { height });
   const feedback = createCameraFeedback();
   const shots = createShots();
 
@@ -255,6 +266,7 @@ async function main() {
 
   const coarse = window.matchMedia?.("(pointer: coarse)").matches === true;
   const pending = [];
+  const telegraphs = createTelegraphs();
   let loop = null;
   let lampAnchor = null;
   let outcomeShown = null;
@@ -281,6 +293,8 @@ async function main() {
   function settleSession() {
     shots.skip();
     pending.length = 0;
+    telegraphs.clear();
+    shelling.clear();
     for (const event of session.opening) pending.push(event);
     loop = makeLoop();
     const kind = session.sim.state.loadout.hull;
@@ -450,7 +464,7 @@ async function main() {
   function refreshLamps(x, y) {
     if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_GAME.lampRefreshMeters) return;
     lampAnchor = { x, y };
-    lightPool.setLamps(nearestLamps(arena.view.lamps, x, y, lampStyle));
+    lightPool.crossfadeLamps(nearestLamps(arena.view.lamps, x, y, lampStyle), ARENA_GAME.lampFadeSeconds);
   }
 
   start(session.seed);
@@ -467,6 +481,7 @@ async function main() {
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
   weather.reset(theme.fog);
+  alarm.reset(theme.grade);
   shadow.frame();
   stormView.invalidate();
   applyCamera();
@@ -487,7 +502,7 @@ async function main() {
     const live = new Set();
     for (const p of poses) {
       live.add(p.id);
-      if (p.faction === "player") {
+      if (p.id === playerView.id) {
         if (!playerView.inScene) playerView.enterScene(app.scene);
         playerView.pose(p);
         continue;
@@ -499,9 +514,13 @@ async function main() {
     if (!live.has(playerView.id) && playerView.inScene) playerView.park();
     for (const [id, view] of [...pool.active]) if (!live.has(id)) pool.release(view);
     for (const e of events) {
-      if (e.type !== "shot-fired") continue;
-      const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
-      view?.recoil();
+      if (e.type === "shot-fired") {
+        const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
+        view?.recoil();
+      } else if (e.type === "barrel-glint") {
+        const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
+        view?.glint();
+      }
     }
     playerView.update(seconds);
     for (const view of pool.active.values()) view.update(seconds);
@@ -557,6 +576,7 @@ async function main() {
         onScreenChange(screen);
       }
       const events = pending.splice(0, pending.length);
+      telegraphs.note(events);
       for (const e of events) {
         if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
       }
@@ -569,16 +589,17 @@ async function main() {
       }
       const poses = blended(result);
       syncTanks(poses, events, seconds);
-      const player = poses.find((p) => p.faction === "player");
+      const player = poses.find((p) => p.id === playerView.id);
       if (player) lastPlayer = { x: player.x, y: player.y, h: player.h, tx: player.tx, ty: player.ty, vx: player.vx, vy: player.vy };
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
-      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...airShots(state.air), ...missileShots(state.missiles.missiles)], events });
+      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...airShots(state.air), ...missileShots(state.missiles.missiles)], events, markers: session.markers() });
       loadoutFx.frame({ time: state.time, world: state.world, air: state.air, events });
       if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
       crate.sync(state.upgrades.drop, height, state.time);
+      shelling.sync(state.gunboat?.sp > 0 ? state.gunboat.mark : null, state.time);
 
       let threats = 0;
       for (const t of state.enemies) if (Math.hypot(t.x - subject.x, t.y - subject.y) < ARENA_GAME.threatRadius) threats += 1;
@@ -604,15 +625,17 @@ async function main() {
       }
       refreshLamps(pose.focus.x, pose.focus.y);
       weather.update(subject.x, subject.y, seconds, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
+      alarm.update(state.world, state.time);
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
-      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
+      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level, glints: telegraphs.ids() }), {
         project,
         protectedRect: protectedRect(hud, viewport),
         viewport,
       });
       hud.render(model);
       hud.update(seconds, events.map(hudEvent));
+      telegraphs.tick(seconds);
 
       if (flow.running()) {
         const out = teaching.update(seconds, { state, events });
@@ -662,6 +685,7 @@ async function main() {
       if (quality.update(frameMs)) {
         lighting = applyStageTheme(engine, theme, quality.preset);
         weather.reset(theme.fog);
+        alarm.reset(theme.grade);
         stormView.invalidate();
         lightPool.setQuality(quality.preset);
         shadow.frame();
@@ -709,6 +733,8 @@ async function main() {
         drop: state.upgrades.drop ? { phase: state.upgrades.drop.phase, x: state.upgrades.drop.x, y: state.upgrades.drop.y } : null,
         picked: [...state.upgrades.picked],
         props: state.world.props.map((q) => ({ id: q.id, kind: q.kind, state: q.state })),
+        cover: state.world.cover.map((c) => ({ id: c.id, kind: c.kind, state: c.state })),
+        gates: session.markers().gates,
       },
       meshes: countMeshes(app.scene),
       meshGroups: meshGroups(app.scene),
@@ -730,12 +756,14 @@ async function main() {
       tickErrors: log.filter((entry) => entry.type === "tick-error").length,
       world: worldView.snapshot(),
       weather: weather.snapshot(),
+      alarm: alarm.snapshot(),
       storm: state.world.storm === undefined ? null : { band: state.world.storm, view: stormView.snapshot() },
       crate: crate.shown,
       pick: pick.state(),
       card: card.state(),
       records: records.snapshot(),
       loadoutFx: loadoutFx.snapshot(),
+      shelling: shelling.snapshot(),
       hints: { seen: teaching.seen(), visible: hints.visible() },
       screens: screens.snapshot(),
       audio: audio.snapshot(),

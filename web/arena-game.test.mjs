@@ -5,7 +5,9 @@ import test from "node:test";
 import { arenaHudModel } from "../slice/screens.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
 import { STAGE_06_ENCOUNTER } from "../slice/arenas/stage-06.mjs";
+import { PROVING_GROUND } from "../slice/arenas/proving-ground.mjs";
 import { PROVING_STAGE } from "../slice/arenas/proving-stage.mjs";
+import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { createStageBot } from "../slice/sim-harness.mjs";
 import { SIM } from "../slice/tuning.mjs";
 import { CARDS } from "../slice/upgrades.mjs";
@@ -268,10 +270,27 @@ test("the courtyard look dresses stage 1 inside the existing world layers", () =
   assert.ok(Math.abs(g[0] - COURTYARD_LOOK.ground[0]) < 1e-6);
 });
 
+test("the courtyard look skins the proving terrace without adding a mesh", () => {
+  const arena = compileArena(PROVING_GROUND);
+  const plain = buildWorldLayers(arena);
+  const dressed = buildWorldLayers(arena, { look: "courtyard" });
+  for (const key of ["ground", "cliffs", "decor"]) assert.ok(dressed.get(key).vertexCount > plain.get(key).vertexCount, key);
+  assert.equal(createWorldMeshes(arena, { look: "courtyard" }).length, createWorldMeshes(arena).length);
+  assert.deepEqual([...dressed.keys()].sort(), [...plain.keys()].sort());
+});
+
 test("the page owns its keys and hint chips, and every card reads in Chinese", () => {
   const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
   assert.match(game, /engine\.set_keyboard_input_enabled\(false\)/);
   const css = readFileSync(new URL("./arena/game.css", import.meta.url), "utf8");
   assert.match(css, /#teaching \.teaching-hint\[hidden\]\s*\{\s*display: none;/);
   for (const card of CARDS) assert.match(card.desc, /[\u4e00-\u9fff]/, `${card.id} has a Chinese description`);
+});
+
+test("each registered stage plays the music track of its number", () => {
+  const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
+  assert.match(game, /level: entry\.number/);
+  assert.match(game, /bgm\.setStage\(chosen\.level\)/);
+  const tracks = readdirSync(new URL("./audio/bgm/", import.meta.url));
+  for (const entry of ARENA_REGISTRY) assert.ok(tracks.includes(`stage-${String(entry.number).padStart(2, "0")}.mp3`), `stage ${entry.number} has its track`);
 });

@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { compileArena, navCellIndex } from "./arena/compile.mjs";
-import { ammoDump, arena, barrel, barrier, bridge, emplacement, plateau, polygon, polyline, tower, topple, wall, water } from "./arena/spec.mjs";
+import { ammoDump, arena, awning, barrel, barrier, bridge, canopy, circle, emplacement, plateau, polygon, polyline, tower, topple, wall, water } from "./arena/spec.mjs";
 import { PROVING_GROUND } from "./arenas/proving-ground.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createTank, stepTanks } from "./kinematics.mjs";
-import { findPath } from "./nav.mjs";
+import { findPath, lineOfFire, lineOfSight } from "./nav.mjs";
 import { BURN, GUNS, MASONRY, PROPS, SIM, TANK, UNITS } from "./tuning.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps, syncWorldProps } from "./world-props.mjs";
 
 const DT = SIM.dt;
 
-function yard({ terrain = [], solids = [], props = [] } = {}) {
+function yard({ terrain = [], solids = [], props = [], cover = [] } = {}) {
   return arena({
     level: 1,
     name: "toy yard",
@@ -24,6 +24,7 @@ function yard({ terrain = [], solids = [], props = [] } = {}) {
     terrain,
     solids,
     props,
+    cover,
     markers: { start: [-28, -20] },
   });
 }
@@ -57,7 +58,7 @@ function step(w, actions = null) {
   stepShells(w.ctx.ballistics, w.shells, w.tanks, events, { at, active: w.ctx.isActive });
   stepWorldProps(w.ctx, w.state, w.tanks, w.shells, events);
   const bumps = events.filter((e) => e.revision !== undefined && e.revision !== null);
-  assert.equal(w.state.worldRevision - before, bumps.length, "one worldRevision bump per collider transition");
+  assert.equal(w.state.worldRevision - before, bumps.length, "one worldRevision bump per world-mutation event");
   assert.equal(w.ctx.planner.revision - navBefore, bumps.length, "one nav refresh per collider transition");
   bumps.forEach((e, k) => assert.equal(e.revision, before + k + 1, `${e.type} carries the next revision`));
   w.log.push(...events);
@@ -202,6 +203,78 @@ test("a barrel goes idle → fused → spent, its blast hurts tanks and its fire
   const burns = w.log.filter((e) => e.type === "tank-hit" && e.cause === "fire" && e.target === boss.id && e.owner === "fire:1");
   assert.equal(burns.length, BURN.time / BURN.interval);
   assert.equal(boss.sp, UNITS.boss.sp - burns.length * BURN.damage - w.log.filter((e) => e.type === "tank-hit" && e.target === boss.id && e.owner === "fire:2").length * BURN.damage);
+});
+
+function addFire(w, x, y) {
+  const at = w.state.step * DT;
+  const fire = { id: w.state.nextFire, x, y, radius: BURN.radius, until: at + BURN.time, tick: at };
+  w.state.nextFire += 1;
+  w.state.fires.push(fire);
+  return fire;
+}
+
+test("fire on an awning burns it away, opens sight both ways and bumps the navigation and sight revisions", () => {
+  const cloth = polygon([[-1.2, -1], [1.2, -1], [1.2, 1], [-1.2, 1]]);
+  const w = setup(yard({ cover: [awning(cloth)] }));
+  const navCells = [...w.ctx.planner.nav.blocked];
+  assert.equal(lineOfSight(w.ctx.planner, -4, 0, 0, 4, 0, 0), false);
+  assert.equal(lineOfSight(w.ctx.planner, 4, 0, 0, -4, 0, 0), false);
+  assert.equal(lineOfFire(w.ctx.planner, -4, 0, 0, 4, 0, 0), true, "concealment is not hard cover");
+
+  addFire(w, 0, 0);
+  const first = step(w);
+  assert.ok(first.some((e) => e.type === "cover-triggered" && e.cover === 0 && e.state === "burning"));
+  assert.equal(w.state.cover[0].state, "burning");
+  assert.equal(lineOfSight(w.ctx.planner, -4, 0, 0, 4, 0, 0), false, "the burning cloth still conceals");
+  const nav0 = w.ctx.planner.revision;
+  const world0 = w.state.worldRevision;
+  const sight0 = w.state.sightRevision;
+
+  const events = run(w, BURN.awning.time + 0.2);
+  const settled = events.find((e) => e.type === "cover-settled" && e.cover === 0);
+  assert.ok(settled, "the awning reaches its end state");
+  assert.equal(settled.state, "burned");
+  assert.equal(settled.revision, world0 + 1);
+  assert.equal(settled.sightRevision, sight0 + 1);
+  assert.equal(w.ctx.planner.revision, nav0 + 1, "the navigation revision changes");
+  assert.equal(w.state.sightRevision, sight0 + 1, "the sight revision changes");
+  assert.deepEqual([...w.ctx.planner.nav.blocked], navCells, "concealment never becomes a navigation collider");
+  assert.equal(w.ctx.arena.cover[0].active, 0);
+  assert.equal(w.compiled.cover[0].active, undefined, "the compiled arena is never written");
+  assert.equal(lineOfSight(w.ctx.planner, -4, 0, 0, 4, 0, 0), true);
+  assert.equal(lineOfSight(w.ctx.planner, 4, 0, 0, -4, 0, 0), true);
+  assert.equal(lineOfFire(w.ctx.planner, -4, 0, 0, 4, 0, 0), true);
+
+  const copy = JSON.parse(JSON.stringify(w.state));
+  const fresh = createWorldProps(w.compiled);
+  syncWorldProps(fresh, copy);
+  assert.equal(fresh.arena.cover[0].active, 0);
+  assert.equal(lineOfSight(fresh.planner, -4, 0, 0, 4, 0, 0), true, "a synced world keeps the awning burned away");
+});
+
+test("a barrel blast leaves the fire that ignites a market awning", () => {
+  const cloth = polygon([[-1.2, -1], [1.2, -1], [1.2, 1], [-1.2, 1]]);
+  const w = setup(yard({ props: [barrel(0, 0)], cover: [awning(cloth)] }));
+  const gun = shooter(w, 1, -8, 0);
+  shoot(w, gun, 0, 0);
+  const events = run(w, BURN.time + BURN.awning.time + 1);
+  assert.ok(events.some((e) => e.type === "prop-settled" && e.kind === "barrel" && e.state === "spent"));
+  assert.ok(events.some((e) => e.type === "fire-started" && e.prop === 0));
+  assert.ok(events.some((e) => e.type === "cover-triggered" && e.cover === 0));
+  assert.ok(events.some((e) => e.type === "cover-settled" && e.cover === 0 && e.state === "burned"));
+  assert.equal(lineOfSight(w.ctx.planner, -4, 0, 0, 4, 0, 0), true);
+});
+
+test("fire beside an awning catches inside the authored reach and a canopy does not burn", () => {
+  const cloth = polygon([[-1.2, -1], [1.2, -1], [1.2, 1], [-1.2, 1]]);
+  const probe = (offset) => {
+    const w = setup(yard({ cover: [awning(cloth), canopy(circle(0, 1 + BURN.radius + offset, 0.4))] }));
+    addFire(w, 0, 1 + BURN.radius + offset);
+    const events = run(w, BURN.time + 0.2);
+    return { caught: events.some((e) => e.type === "cover-triggered" && e.cover === 0), canopy: w.state.cover[1].state };
+  };
+  assert.deepEqual(probe(BURN.awning.beside / 2), { caught: true, canopy: "intact" });
+  assert.deepEqual(probe(BURN.awning.beside + 0.2), { caught: false, canopy: "intact" });
 });
 
 test("an ammo dump goes intact → damaged → spent and cooks off six seeded shells that ricochet; the same seed repeats them", () => {

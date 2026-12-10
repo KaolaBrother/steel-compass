@@ -65,6 +65,15 @@ test("stage validation names a bad roster, gate, role, mark and trigger", () => 
   assert.throws(() => validateStage(stage([{ objective: { kind: "defend" }, beats: [{ id: "c", gates: ["north"], trigger: { soon: 1 }, units: unitList(15) }] }]), arena), /one trigger/);
 });
 
+test("a hunt phase marks one unit, or a pair of twins", () => {
+  const arena = compiledArena(PROVING_STAGE.arena);
+  const hunt = (units) => stage([{ objective: { kind: "hunt" }, beats: [{ id: "h", gates: ["north"], units: [...units, ...unitList(15 - units.length)] }] }]);
+  const twin = { unit: "armor", role: "twin", mark: true };
+  assert.deepEqual(validateStage(hunt([twin, twin]), arena).problems, []);
+  assert.ok(validateStage(hunt([twin, { unit: "armor", mark: true }]), arena).problems.some((p) => p.includes("a pair of twins")));
+  assert.ok(validateStage(hunt([twin, twin, twin]), arena).problems.some((p) => p.includes("marks 3")));
+});
+
 test("the phase cap starts at three and rises with the phase", () => {
   assert.deepEqual([0, 1, 2, 5].map((i) => phaseCap({}, i)), [3, 5, 6, 6]);
   assert.equal(phaseCap({ cap: 4 }, 0), 4);

@@ -195,17 +195,13 @@ export const STEERING = Object.freeze({
   faceThrottle: 0.25,
   brakeCone: 40,
   brakeGap: 0.8,
-  brakeFloor: 0.3,
-  yieldReach: 2.4,
+  brakeFloor: 0.1,
+  yieldReach: 0.8,
   yieldCos: 0,
-  yieldStep: 3.4,
-  yieldAhead: 1.0,
-  yieldTime: 3.5,
-  queueCos: 0.5,
-  queueHold: 0.75,
-  queuePatience: 5,
-  queueBan: 3,
-  queueStuck: 1.0,
+  yieldStep: 2.6,
+  yieldAhead: 0.5,
+  yieldTime: 2,
+  escapeCells: 400,
 });
 
 export const STALL = Object.freeze({
@@ -230,6 +226,7 @@ export const ROLES = Object.freeze({
   sapper: Object.freeze({ range: 16 }),
   runner: Object.freeze({ reach: 2 }),
   ghost: Object.freeze({ sense: 11, flee: 7.5, interval: 2.6, nestShots: 2, shift: 3, arrive: 1.5, travel: 8, linger: 0.8 }),
+  twin: Object.freeze({ gap: 2.4, rejoin: 4, dock: 0.35, align: 25, lead: 0.5, wait: 3, together: 1.2, back: 30, apart: 3, turned: 75, cause: 2.5 }),
 });
 
 export const GHOST = Object.freeze({
@@ -341,8 +338,32 @@ export const PROPS = Object.freeze({
     pad: 1.2,
     padOffset: 2.4,
     muzzle: 0.35,
+    crewReload: 4,
   }),
   pipeline: Object.freeze({ radius: 0.3, height: "low", spread: 0.2, burn: 8, fire: 1.6 }),
+  turntable: Object.freeze({
+    radius: 4.5,
+    lane: 2,
+    step: 90,
+    travel: 2.5,
+    postRadius: 0.35,
+    postHeight: "full",
+    parapetRadius: 0.3,
+    parapetHeight: "low",
+    rimGap: 0.2,
+  }),
+  crucible: Object.freeze({
+    radius: 1.2,
+    height: "full",
+    width: 3,
+    period: 30,
+    first: 15,
+    warn: 3,
+    pour: 6,
+    cool: 4,
+  }),
+  tide: Object.freeze({ period: 40, first: 10, travel: 3, low: 17, drop: 0.3 }),
+  collapse: Object.freeze({ warn: 3, reach: 2.6, inset: 3.6, rubble: 0.7, match: 0.5 }),
 });
 
 export const STORM = Object.freeze({
@@ -362,15 +383,17 @@ export const BURN = Object.freeze({
   time: 4,
   damage: 1,
   interval: 0.5,
+  awning: Object.freeze({ beside: 0.5, time: 0.8 }),
 });
 
 export const NAV_COST = Object.freeze({
   step: 1,
   surface: Object.freeze({ road: 0, sand: 0.25, mud: 0.6, ice: 0.5, oil: 0.5 }),
   ford: 0.5,
-  lane: 2,
   breach: 2,
   hazard: 2,
+  molten: 60,
+  danger: 60,
   near: 0.5,
   nearDistance: 2,
 });
@@ -436,7 +459,10 @@ export const ARENA_VIEW = Object.freeze({
     dof: Object.freeze({ enabled: true, focalLength: 16, aperture: 0.45 }),
   }),
   heights: Object.freeze({ full: 2, low: 0.9 }),
-  weather: Object.freeze({ fog: Object.freeze({ haze: 0.55, margin: 5, rate: 1.5, color: Object.freeze([0.62, 0.66, 0.7]), mix: 0.6 }) }),
+  weather: Object.freeze({
+    fog: Object.freeze({ haze: 0.55, margin: 5, rate: 1.5, color: Object.freeze([0.62, 0.66, 0.7]), mix: 0.6 }),
+    alarm: Object.freeze({ tint: 0.3, temperature: 0.45, rate: 1.4, mix: 0.8, linger: 1.2 }),
+  }),
   budget: Object.freeze({ staticMeshes: 16, sceneMeshes: 220, tankMeshes: 4, tanks: 7, runMeshes: 3, masonryMeshes: 3, toyMeshes: 24, fixtureMeshes: 1 }),
   world: Object.freeze({
     rubble: Object.freeze({ height: 0.6, spread: 1.7 }),
@@ -448,6 +474,7 @@ export const ARENA_VIEW = Object.freeze({
     creakRate: 9,
     fires: 16,
     firePulse: Object.freeze({ intensity: 14, range: 5, priority: 2 }),
+    pourPulse: Object.freeze({ intensity: 30, range: 10, priority: 3, lift: 1.2, color: Object.freeze([1, 0.56, 0.2]) }),
     fireFlicker: 11,
   }),
 });
@@ -480,6 +507,7 @@ export const OBJECTIVES = Object.freeze({
   escort: Object.freeze({ sp: 10, armor: "medium", hull: "medium", speed: 2.4, lookAhead: 2.8, blockGap: 0.45, waypointReach: 0.6 }),
   strongpoint: Object.freeze({ sp: 10, armor: "heavy", hull: "heavy" }),
   hold: Object.freeze({ radius: 3, seconds: 6 }),
+  gunboat: Object.freeze({ salvos: 3, armor: "structure", hull: "heavy", length: 5.2, width: 2, speed: 1.8, hold: 6, mark: 0.5, warn: 2.5, blast: 3, damage: 4 }),
 });
 
 export const DIRECTOR = Object.freeze({
@@ -491,6 +519,7 @@ export const DIRECTOR = Object.freeze({
   spawnSpread: 3,
   spawnGap: 2.4,
   spawnTries: 24,
+  gateWarning: 0.8,
 });
 
 export const STAGE = Object.freeze({

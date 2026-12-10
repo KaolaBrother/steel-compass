@@ -5,9 +5,9 @@ import { tierAt } from "../kinematics.mjs";
 import { concealedAt, fieldNext, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
 import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS } from "../tuning.mjs";
 import { createPerception, perceive, sightReady } from "./perception.mjs";
-import { createNavigator, faceMove, navigate } from "./steering.mjs";
+import { createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
 
-export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost"]);
+export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin"]);
 
 const DEG = Math.PI / 180;
 const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
@@ -432,7 +432,7 @@ function artillery(squad, brain, tank, player, time, ctx) {
     brain.goal = { at: passableNear(squad.planner, tank.x + (tank.x - k.x) * away, tank.y + (tank.y - k.y) * away, A.fleeTo) ?? squad.objective, radius: 1 };
     return;
   }
-  if (p.sees && (!brain.spot || dist(tank.x, tank.y, brain.spot[0], brain.spot[1]) <= 1 + EPS || brain.navigator.stall.level >= 2)) {
+  if (p.sees) {
     brain.spot = vantage(squad, brain, tank, [k.x, k.y], d < A.hide ? A.hide : Math.min(d, A.maxRange), 0, false, ctx.brains) ?? brain.spot;
   }
   brain.goal = brain.spot && dist(tank.x, tank.y, brain.spot[0], brain.spot[1]) > 1 ? { at: brain.spot, radius: 1 } : null;
@@ -543,23 +543,17 @@ function settle(squad, brain, tank, player, time) {
   brain.face = towardPlayer(tank, player);
 }
 
-function yieldTo(squad, brain, tank, ot, time, tanks) {
+function yieldTo(squad, brain, tank, ot, time) {
   const dx = tank.x - ot.x;
   const dy = tank.y - ot.y;
   const side = dx * -ot.fy + dy * ot.fx >= 0 ? 1 : -1;
-  const lane = onLane(squad.planner, tank);
-  const options = lane
-    ? []
-    : [side, -side].map((s) => [
-        tank.x - ot.fy * s * STEERING.yieldStep + ot.fx * STEERING.yieldAhead,
-        tank.y + ot.fx * s * STEERING.yieldStep + ot.fy * STEERING.yieldAhead,
-      ]);
+  const options = [side, -side].map((s) => [
+    tank.x - ot.fy * s * STEERING.yieldStep + ot.fx * STEERING.yieldAhead,
+    tank.y + ot.fx * s * STEERING.yieldStep + ot.fy * STEERING.yieldAhead,
+  ]);
   options.push([tank.x - tank.fx * STEERING.yieldStep, tank.y - tank.fy * STEERING.yieldStep]);
-  const clear = 2 * TANK.radius + STEERING.brakeGap * 0.25;
   for (const [x, y] of options) {
-    const i = navCellIndex(squad.planner.nav, x, y);
-    if (i < 0 || squad.planner.nav.blocked[i] !== 0 || (!lane && squad.planner.nav.lane[i] !== 0)) continue;
-    if (tanks.some((t) => t !== tank && t.sp > 0 && dist(t.x, t.y, x, y) < clear)) continue;
+    if (!standable(squad.planner, x, y)) continue;
     brain.yieldAt = [x, y];
     brain.yieldUntil = time + STEERING.yieldTime;
     brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };
@@ -569,7 +563,6 @@ function yieldTo(squad, brain, tank, ot, time, tanks) {
 }
 
 function makeWay(squad, brain, tank, ctx, time) {
-  if (time < brain.settleUntil - EPS) return;
   if (time < brain.yieldUntil - EPS) {
     brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };
     return;
@@ -586,33 +579,14 @@ function makeWay(squad, brain, tank, ctx, time) {
     blocker = t;
     nearest = d;
   }
-  const qb = blocker ? ctx.brains.find((b) => b.id === blocker.id) : undefined;
-  const sameWay = qb !== undefined && blocker.fx * tank.fx + blocker.fy * tank.fy > STEERING.queueCos;
-  const blockerMoving = qb !== undefined && (qb.navigator.wants || (qb.queuedUntil ?? -Infinity) > time - EPS);
-  if (sameWay && blockerMoving) {
-    const jammed = qb.navigator.stall.level >= 1 || (qb.navigator.stall.at !== null && time - qb.navigator.stall.at > STEERING.queueStuck) || (qb.queuedUntil ?? -Infinity) > time - EPS;
-    if (jammed && (brain.queueBan ?? -Infinity) < time - EPS) {
-      brain.queuedSince ??= time;
-      if (time - brain.queuedSince < STEERING.queuePatience - EPS) {
-        brain.queuedUntil = time + STEERING.queueHold;
-        brain.goal = null;
-        return;
-      }
-      brain.queueBan = time + STEERING.queueBan * (1 + (brain.id % 3));
-      brain.queuedSince = undefined;
-    }
-    if ((brain.queueBan ?? -Infinity) < time - EPS) return;
-  } else brain.queuedSince = undefined;
   const holding = brain.goal === null || !brain.navigator.wants;
   if (!holding && blocker && (blocker.convoy === true || blocker.strongpoint === true)) {
-    yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time, ctx.tanks);
+    yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time);
     return;
   }
   if (!holding && brain.navigator.stall.level < 1) return;
   for (const other of ctx.brains) {
-    if (other === brain || !other.navigator.wants) continue;
-    const stalled = other.navigator.stall.level >= 1 || (other.navigator.stall.at !== null && time - other.navigator.stall.at > STEERING.queueStuck);
-    if (!stalled) continue;
+    if (other === brain || other.navigator.stall.level < 1 || !other.navigator.wants) continue;
     if (!holding && other.id > brain.id) continue;
     const ot = ctx.tanks.find((t) => t.id === other.id);
     if (!ot || !(ot.sp > 0)) continue;
@@ -621,10 +595,10 @@ function makeWay(squad, brain, tank, ctx, time) {
     const d = Math.sqrt(dx * dx + dy * dy);
     if (d > reach || d < EPS || (dx * ot.fx + dy * ot.fy) / d < STEERING.yieldCos) continue;
     if (!holding && -(dx * tank.fx + dy * tank.fy) / d < STEERING.yieldCos) continue;
-    if (yieldTo(squad, brain, tank, ot, time, ctx.tanks)) return;
+    if (yieldTo(squad, brain, tank, ot, time)) return;
   }
   if (holding) return;
-  if (blocker) yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time, ctx.tanks);
+  if (blocker) yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time);
 }
 
 function offLanePoint(planner, x, y) {
@@ -650,7 +624,7 @@ function offLanePoint(planner, x, y) {
 }
 
 function clearLane(squad, brain, tank, time) {
-  if (time < brain.settleUntil - EPS || time < brain.yieldUntil - EPS || time < (brain.queuedUntil ?? -Infinity) - EPS) return;
+  if (time < brain.settleUntil - EPS || time < brain.yieldUntil - EPS) return;
   if (brain.navigator.wants || !onLane(squad.planner, tank)) return;
   const spot = offLanePoint(squad.planner, tank.x, tank.y);
   if (spot) brain.goal = { at: spot, radius: STEERING.waypointReach / 2 };
@@ -659,6 +633,75 @@ function clearLane(squad, brain, tank, time) {
 function runner(squad, brain, tank, player, time) {
   engage(squad, brain, tank, player, time);
   brain.goal = brain.exit ? { at: brain.exit, radius: ROLES.runner.reach } : null;
+}
+
+const TWIN_BACK_COS = Math.cos(ROLES.twin.back * DEG);
+const TWIN_ALIGN_COS = Math.cos(ROLES.twin.align * DEG);
+const TWIN_TURNED_COS = Math.cos(ROLES.twin.turned * DEG);
+
+export function twinMate(brains, tanks, brain) {
+  for (const b of brains) {
+    if (b === brain || b.role !== "twin") continue;
+    const t = tanks.find((x) => x.id === b.id);
+    if (t && t.sp > 0) return t;
+  }
+  return null;
+}
+
+export function twinStern(leader) {
+  const g = ROLES.twin.gap;
+  return [leader.x - leader.fx * g, leader.y - leader.fy * g];
+}
+
+export function twinsApart(leader, follower) {
+  const [sx, sy] = twinStern(leader);
+  if (dist(follower.x, follower.y, sx, sy) > ROLES.twin.apart) return true;
+  return -(follower.fx * leader.fx + follower.fy * leader.fy) < TWIN_TURNED_COS;
+}
+
+export function twinsTogether(leader, follower) {
+  const [sx, sy] = twinStern(leader);
+  if (dist(follower.x, follower.y, sx, sy) > ROLES.twin.together) return false;
+  return -(follower.fx * leader.fx + follower.fy * leader.fy) >= TWIN_BACK_COS;
+}
+
+function twin(squad, brain, tank, player, time, ctx) {
+  const T = ROLES.twin;
+  brain.dock = null;
+  const mate = twinMate(ctx.brains, ctx.tanks, brain);
+  bulwark(squad, brain, tank, player, time);
+  if (!mate) return;
+  if (tank.id < mate.id) {
+    const [sx, sy] = twinStern(tank);
+    const off = dist(mate.x, mate.y, sx, sy);
+    if (off > T.together && off <= T.wait) brain.goal = null;
+    else if (brain.goal) brain.goal = { ...brain.goal, throttle: T.lead };
+    return;
+  }
+  const [sx, sy] = twinStern(mate);
+  const spot = passableNear(squad.planner, sx, sy) ?? [sx, sy];
+  const ex = spot[0] - tank.x;
+  const ey = spot[1] - tank.y;
+  const across = Math.abs(-ex * mate.fy + ey * mate.fx);
+  if (dist(tank.x, tank.y, spot[0], spot[1]) > T.rejoin || across > T.dock * 1.2) {
+    brain.goal = { at: spot, radius: T.dock };
+    return;
+  }
+  brain.goal = null;
+  brain.face = null;
+  brain.dock = { at: spot, face: [-mate.fx, -mate.fy] };
+}
+
+function dockMove(tank, dock) {
+  const [hx, hy] = dock.face;
+  if (tank.fx * hx + tank.fy * hy < TWIN_ALIGN_COS) return { move: faceMove(tank, hx, hy) ?? { x: 0, y: 0 }, hold: false };
+  const ex = dock.at[0] - tank.x;
+  const ey = dock.at[1] - tank.y;
+  const along = ex * tank.fx + ey * tank.fy;
+  if (Math.abs(along) <= ROLES.twin.dock) return { move: faceMove(tank, hx, hy) ?? { x: 0, y: 0 }, hold: false };
+  const s = along > 0 ? 1 : -1;
+  const throttle = Math.min(1, Math.abs(along) / ROLES.twin.gap);
+  return { move: toMove(tank.fx * s, tank.fy * s, throttle), hold: s < 0 };
 }
 
 function coverCentre(cover) {
@@ -783,7 +826,7 @@ function ghost(squad, brain, tank, player, time) {
   order.ready = true;
 }
 
-const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost });
+const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin });
 
 export function thinkSquad(squad, brains, tanks, player, time, step, events) {
   const actions = new Map();
@@ -809,8 +852,18 @@ export function thinkSquad(squad, brains, tanks, player, time, step, events) {
     settle(squad, brain, tank, player, time);
     makeWay(squad, brain, tank, ctx, time);
     clearLane(squad, brain, tank, time);
+    const escape = hazardEscape(squad.planner, tank);
+    if (escape) {
+      brain.goal = escape;
+      brain.dock = null;
+    }
     let move = navigate(squad.planner, squad.world, brain.navigator, tank, tanks, brain.goal, time, step, events);
     if (!move && brain.face) move = faceMove(tank, brain.face[0], brain.face[1]);
+    if (brain.dock && !move) {
+      const docked = dockMove(tank, brain.dock);
+      actions.set(brain.id, { move: docked.move, hold: docked.hold, aim: null, fire: brain.order.fire, special: brain.special });
+      continue;
+    }
     actions.set(brain.id, { move: move ?? { x: 0, y: 0 }, aim: null, fire: brain.order.fire, special: brain.special });
   }
   return actions;

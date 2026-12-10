@@ -2,6 +2,7 @@ import {
   ammoDump,
   arc,
   arena,
+  awning,
   barrel,
   barrier,
   block,
@@ -62,7 +63,10 @@ export const PROVING_GROUND = arena({
     bridge({ from: [-11, 3], to: [-11, 16.5], width: 4.4 }),
     emplacement({ at: [21, 4], facing: [-1, 0], capture: true }),
   ],
-  cover: [canopy(circle(-17, 17, 3))],
+  cover: [
+    canopy(circle(-17, 17, 3)),
+    awning(box(-4.8, 8.9, 2.4, 1.5, -18)),
+  ],
   lamps: [[-4, -6], [14, 12], [-14, -18], [4, 18]],
   markers: {
     start: [-10, -17],

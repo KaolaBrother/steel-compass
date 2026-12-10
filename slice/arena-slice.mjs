@@ -1,18 +1,18 @@
 import { arenaRevision, compileArena, navCellCentre, navCellIndex } from "./arena/compile.mjs";
 import { canSee } from "./ai/perception.mjs";
-import { createDirector, phaseSpent, startPhase, stepDirector } from "./ai/director.mjs";
-import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad } from "./ai/roles.mjs";
+import { createDirector, phaseMarks, phaseSpent, startPhase, stepDirector } from "./ai/director.mjs";
+import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad, twinsApart, twinsTogether } from "./ai/roles.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { concealedAt } from "./nav.mjs";
-import { createTank, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
+import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
 import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayerGun, stepSupports } from "./loadout.mjs";
 import { createArenaMissileContext, createMissileState, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
-import { createBeacon, createConvoy, createObjective, createStrongpoint, huntEscaping, markTarget, stepObjective } from "./objectives.mjs";
+import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, GHOST, PICKUP, SIM, STAGE, TANK, UNITS } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
@@ -100,6 +100,7 @@ export function createArenaContext(stage) {
     missiles: createArenaMissileContext(props.arena, props.world),
     upgrades: createUpgrades({ compiled, ballistics: props.ballistics, isActive: props.isActive }),
     isActive: props.isActive,
+    pads: props.emplacements.flatMap((em, id) => (em && compiled.props[id].crew ? [em.pad] : [])),
     visible: (a, b) => canSee(props.planner, a, b) || ((a?.ghost === true || b?.ghost === true) && a?.hidden !== true && b?.hidden !== true),
     random,
     bind: (state) => {
@@ -147,6 +148,8 @@ export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, s
     beacon,
     convoy: null,
     strongpoints: [],
+    gunboat: null,
+    twins: null,
     squad: null,
     shells: createShellState(),
     world: createWorldPropsState(ctx.props, { seed: mix(seed, 0x51ed270b) }),
@@ -169,10 +172,11 @@ function beginPhase(sim, index, events) {
   const { stage, ctx, state } = sim;
   const spec = stage.phases[index];
   state.phase = index;
-  state.objective = createObjective(ctx.compiled, spec.objective);
+  state.objective = createObjective(ctx.compiled, spec.objective.kind === "hunt" ? { ...spec.objective, marks: Math.max(1, phaseMarks(spec)) } : spec.objective);
   state.intermission = null;
   state.convoy = null;
   state.strongpoints = [];
+  state.gunboat = null;
   startPhase(state.director, stage, index, state.time);
   if (spec.objective.kind === "defend" && state.beacon) {
     state.squad.objective = [state.beacon.x, state.beacon.y];
@@ -196,6 +200,12 @@ function beginPhase(sim, index, events) {
     state.squad.target = null;
   } else {
     state.squad.target = null;
+    if (spec.objective.gunboat) {
+      const gunners = ctx.compiled.props.filter((q) => q.kind === "emplacement" && q.crew).map((q) => `prop:${q.id}`);
+      state.gunboat = createGunboat(ctx.world, spec.objective.gunboat, { id: state.nextId, gunners });
+      state.nextId += 1;
+      markTarget(state.objective, state.gunboat, state.time);
+    }
   }
   events.push({ type: "phase-changed", at: state.time, phase: index, phases: stage.phases.length, objective: spec.objective.kind });
 }
@@ -204,6 +214,7 @@ function liveTanks(state) {
   const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
   if (state.convoy) tanks.push(state.convoy);
   for (const s of state.strongpoints) tanks.push(s);
+  if (state.gunboat) tanks.push(state.gunboat);
   return tanks;
 }
 
@@ -336,6 +347,42 @@ function syncGhosts(sim, events) {
       events.push({ type: "ghost-track", at, enemy: t.id, x: t.x, y: t.y, fx: t.fx, fy: t.fy });
     }
   }
+}
+
+function syncTwins(sim, events) {
+  const { ctx, state } = sim;
+  const at = state.time;
+  const nav = ctx.planner.nav;
+  const twins = [];
+  for (const b of state.brains) {
+    if (b.role !== "twin") continue;
+    const t = state.enemies.find((e) => e.id === b.id);
+    if (!t || !(t.sp > 0)) continue;
+    if (spinAt(ctx.world, t.x, t.y)) t.spunAt = at;
+    const i = navCellIndex(nav, t.x, t.y);
+    if (i >= 0 && nav.cost[i] >= NAV_COST.molten && nav.cost[i] < Infinity) t.moltenAt = at;
+    twins.push(t);
+  }
+  if (twins.length !== 2) return;
+  const [leader, follower] = twins[0].id < twins[1].id ? twins : [twins[1], twins[0]];
+  const pair = state.twins ?? (state.twins = { together: false, split: null });
+  const x = (leader.x + follower.x) / 2;
+  const y = (leader.y + follower.y) / 2;
+  const enemies = [leader.id, follower.id];
+  if (!pair.together) {
+    if (!twinsTogether(leader, follower)) return;
+    pair.together = true;
+    if (pair.split) events.push({ type: "twins-joined", at, enemies, cause: pair.split, x, y });
+    pair.split = null;
+    return;
+  }
+  if (!twinsApart(leader, follower)) return;
+  pair.together = false;
+  const recent = (key) => twins.some((t) => at - (t[key] ?? -Infinity) <= ROLES.twin.cause);
+  const cause = recent("spunAt") ? "turntable" : recent("moltenAt") ? "pour" : null;
+  if (cause === null) return;
+  pair.split = cause;
+  events.push({ type: "twins-split", at, enemies, cause, x, y });
 }
 
 function respawn(sim, events) {
@@ -486,6 +533,7 @@ export function stepArenaSlice(sim, input = null) {
   const driveAction = steering && threatAhead(p, all, ctx.visible) ? { ...playerAction, hold: true } : playerAction;
   const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
   stepTanks(ctx.world, all, actions);
+  syncTwins(sim, events);
 
   syncGhosts(sim, events);
 
@@ -522,6 +570,7 @@ export function stepArenaSlice(sim, input = null) {
   stepPlayerGun(sim, allTargets, events, at);
   stepArenaMissiles(ctx.missiles, state.missiles, SIM.dt, events, { at, active: ctx.isActive });
   stepMissileEffects(state.missiles, SIM.dt, events, { at });
+  if (state.gunboat) stepGunboat(state.gunboat, { at, dt: SIM.dt, player: state.alive ? p : null, pads: ctx.pads, targets: allTargets, ballistics: ctx.ballistics, active: ctx.isActive }, events);
   if (beacon && state.pickups.beaconWard === true && beacon.absorb !== true) {
     const hit = events.findLast((e) => e.type === "tank-hit" && e.target === beacon.id && e.absorbed === true);
     absorbBeaconHit(state.pickups, events, { at, x: beacon.x, y: beacon.y, source: hit?.source ?? null });
@@ -542,6 +591,7 @@ export function stepArenaSlice(sim, input = null) {
     convoy: state.convoy,
     strongpoints: state.strongpoints,
     world: ctx.world,
+    nav: ctx.planner.nav,
     active: ctx.isActive,
     spent: state.intermission === null && phaseSpent(state.director) && state.enemies.length === 0,
   }, events);
@@ -560,6 +610,38 @@ export function stepArenaSlice(sim, input = null) {
   return events;
 }
 
+function gateMarkers(sim) {
+  const { state, ctx } = sim;
+  const front = state.director.queue[0] ?? null;
+  const active = state.enemies.length;
+  const opening = front !== null
+    && state.intermission === null
+    && active < state.director.cap
+    && (active === 0 || state.director.timer <= DIRECTOR.gateWarning + EPS);
+  const soon = new Set(opening ? front.gates : []);
+  return ctx.compiled.markers.gates.map((gate) => ({ name: gate.name, state: soon.has(gate.name) ? "warning" : "idle" }));
+}
+
+function zoneMarkers(sim) {
+  const { state, stage } = sim;
+  const out = [];
+  stage.phases.forEach((phase, p) => {
+    if (phase.objective.kind !== "hold") return;
+    const live = p === state.phase && state.objective.kind === "hold" ? state.objective : null;
+    phase.objective.zones.forEach((zone, i) => {
+      const held = p < state.phase || (live !== null && (i < live.index || live.status === "won"));
+      const current = live !== null && i === live.index && live.status === "active";
+      const fill = held ? 1 : current ? live.zones[i].fill / live.zones[i].seconds : 0;
+      out.push({ name: zone.name, state: held ? "held" : current ? (live.contested ? "contested" : "active") : "idle", fill });
+    });
+  });
+  return out;
+}
+
+export function arenaMarkers(sim) {
+  return { beacon: sim.state.beacon, gates: gateMarkers(sim), zones: zoneMarkers(sim) };
+}
+
 export function arenaView(sim) {
   const { state } = sim;
   const tanks = liveTanks(state);
@@ -575,8 +657,11 @@ export function arenaView(sim) {
     shells: state.shells.shells.map((s) => ({ id: s.id, x: s.x, y: s.y, h: s.h, dx: s.dx, dy: s.dy, faction: s.faction })),
     chunks: state.world.chunks.map((c) => ({ id: c.id, state: c.state })),
     props: state.world.props.map((q) => ({ id: q.id, kind: q.kind, state: q.state, t: q.t })),
+    cover: state.world.cover.map((c) => ({ id: c.id, kind: c.kind, state: c.state, t: c.t })),
     objective: { kind: state.objective.kind, status: state.objective.status, progress: state.objective.progress, markers: state.objective.markers },
+    gates: gateMarkers(sim),
     worldRevision: state.world.worldRevision,
+    sightRevision: state.world.sightRevision,
     supply: state.upgrades.drop,
   };
 }

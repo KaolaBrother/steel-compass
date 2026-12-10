@@ -3,16 +3,16 @@ import { ENCOUNTERS } from "./encounters.mjs";
 import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
 import { canSee } from "./ai/perception.mjs";
 import { createBrain, createSquad, fireSquad, inRearArc, roleOf, rolesOf, thinkSquad } from "./ai/roles.mjs";
-import { createNavigator, faceMove, navigate } from "./ai/steering.mjs";
+import { createNavigator, faceMove, findPathAvoiding, navigate } from "./ai/steering.mjs";
 import { compileArena, navCellIndex } from "./arena/compile.mjs";
 import { PROVING_GROUND } from "./arenas/proving-ground.mjs";
 import { armTank, createBallistics, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createSeededRng } from "./bomber-pass.mjs";
 import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
-import { createTank, stepTanks } from "./kinematics.mjs";
-import { createPlanner } from "./nav.mjs";
-import { ARMOUR, DRIVE, FIRE, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
+import { createPlanner, lineOfSight } from "./nav.mjs";
+import { ARMOUR, DRIVE, FIRE, NAV_COST, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { CARDS } from "./upgrades.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
@@ -1059,6 +1059,9 @@ export const ARENA_STAGE_SIM = Object.freeze({
   convoyGuard: 3,
   holdSlack: 1,
   clearProbe: 3,
+  clearAhead: 9,
+  padSlack: 0.5,
+  markClear: 1,
 });
 
 export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold"]);
@@ -1097,6 +1100,10 @@ function stageGoal(mode, sim) {
         near = t;
       }
     }
+  }
+  if (near && !ctx.visible(p, near)) {
+    const spot = firingSpot(sim, p, near);
+    if (spot !== null) return { at: spot, radius: ARENA_SIM.guardRadius };
   }
   return near ? { at: [near.x, near.y], radius: ARENA_SIM.huntRadius } : null;
 }
@@ -1145,8 +1152,59 @@ function flankGoal(p, marked) {
   return [marked.x + (ux * c - uy * sn) * r, marked.y + (ux * sn + uy * c) * r];
 }
 
+function nearestShooter(sim, p) {
+  let near = null;
+  let best = FIRE.range;
+  for (const t of sim.state.enemies) {
+    if (!(t.sp > 0) || !sim.ctx.visible(p, t)) continue;
+    const d = Math.hypot(t.x - p.x, t.y - p.y);
+    if (d < best) {
+      best = d;
+      near = t;
+    }
+  }
+  return near;
+}
+
+function gunboatAction(sim, navigator, boat) {
+  const { state, ctx } = sim;
+  const p = state.player;
+  let gun = null;
+  let best = Infinity;
+  ctx.compiled.props.forEach((q) => {
+    if (q.kind !== "emplacement" || !q.crew || state.world.props[q.id].state !== "active") return;
+    const d = Math.hypot(boat.x - q.at[0], boat.y - q.at[1]);
+    if (d < best) {
+      best = d;
+      gun = q;
+    }
+  });
+  const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
+  if (!gun) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, support };
+  const pad = ctx.props.emplacements[gun.id].pad;
+  let goal = { at: pad, radius: ARENA_STAGE_SIM.padSlack };
+  const mark = boat.mark;
+  if (mark) {
+    const reach = OBJECTIVES.gunboat.blast + ARENA_STAGE_SIM.markClear;
+    const dx = p.x - mark.x;
+    const dy = p.y - mark.y;
+    const d = Math.hypot(dx, dy);
+    if (d < reach || Math.hypot(pad[0] - mark.x, pad[1] - mark.y) < reach) {
+      const ux = d > 1e-6 ? dx / d : 1;
+      const uy = d > 1e-6 ? dy / d : 0;
+      goal = { at: [mark.x + ux * (reach + 0.5), mark.y + uy * (reach + 0.5)], radius: ARENA_SIM.guardRadius };
+    }
+  }
+  const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], goal, state.time, state.step, null) ?? { x: 0, y: 0 };
+  const shooter = nearestShooter(sim, p);
+  if (!shooter) return { move, aim: null, assist: false, fire: false, support };
+  const { aim, aligned } = stageAim(p, shooter);
+  return { move, aim, assist: true, fire: aligned, support };
+}
+
 function huntAction(sim, navigator) {
   const { state, ctx } = sim;
+  if (state.gunboat && state.gunboat.sp > 0) return gunboatAction(sim, navigator, state.gunboat);
   const p = state.player;
   const objective = state.objective;
   const marked = objective.target !== null ? state.enemies.find((t) => t.id === objective.target) : null;
@@ -1178,18 +1236,20 @@ function huntAction(sim, navigator) {
   return { move, aim, assist: true, fire: aligned && !front(target), support };
 }
 
-function convoyGuardPoint(objective) {
+function pathPoint(objective, along) {
   const path = objective.path;
-  const d = Math.max(0, objective.distance - ARENA_STAGE_SIM.convoyGuard);
+  const d = Math.max(0, Math.min(objective.total, along));
   let leg = 0;
   while (leg + 1 < objective.cum.length && objective.cum[leg + 1] < d) leg += 1;
   const seg = objective.cum[leg + 1] - objective.cum[leg];
   const t = seg > 0 ? (d - objective.cum[leg]) / seg : 0;
-  const ux = seg > 0 ? (path[leg + 1][0] - path[leg][0]) / seg : 0;
-  const uy = seg > 0 ? (path[leg + 1][1] - path[leg][1]) / seg : 0;
   const x = path[leg][0] + (path[leg + 1][0] - path[leg][0]) * t;
   const y = path[leg][1] + (path[leg + 1][1] - path[leg][1]) * t;
-  return [x - uy * 2, y + ux * 2];
+  return [x, y];
+}
+
+function convoyGuardPoint(objective) {
+  return pathPoint(objective, objective.distance - ARENA_STAGE_SIM.convoyGuard);
 }
 
 function escortAction(sim, navigator) {
@@ -1199,36 +1259,100 @@ function escortAction(sim, navigator) {
   const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
   if (!convoy || !(convoy.sp > 0)) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };
   let threat = null;
-  let best = ARENA_STAGE_SIM.escortReach;
+  let best = Infinity;
+  const waiting = state.objective.waiting === true;
   for (const t of state.enemies) {
-    if (!(t.sp > 0) || !ctx.visible(p, t)) continue;
+    if (!(t.sp > 0)) continue;
     const d = Math.hypot(t.x - convoy.x, t.y - convoy.y);
+    const firing = canSee(ctx.planner, t, convoy);
+    if (!ctx.visible(p, t) && !firing && d >= TANK.radius * 4) continue;
+    if (d >= ARENA_STAGE_SIM.escortReach && !(waiting && firing)) continue;
     if (d < best) {
       best = d;
       threat = t;
     }
   }
   let goal = { at: threat ? flankGoal(p, threat) : convoyGuardPoint(state.objective), radius: ARENA_SIM.guardRadius };
+  if (threat !== null && !ctx.visible(p, threat) && findPathAvoiding(ctx.planner, [p.x, p.y], goal.at, [], {}) === null) {
+    const spot = firingSpot(sim, p, threat);
+    if (spot !== null) goal = { at: spot, radius: ARENA_SIM.guardRadius };
+  }
   const b = state.objective.blockedAt;
-  if (state.objective.waiting && b) {
+  const nav = ctx.planner.nav;
+  const bi = b !== null ? navCellIndex(nav, b[0], b[1]) : -1;
+  const bSafe = bi >= 0 && nav.blocked[bi] === 0 && nav.cost[bi] < Math.min(NAV_COST.molten, NAV_COST.danger);
+  const nearB = b !== null && Math.hypot(p.x - b[0], p.y - b[1]) < ARENA_STAGE_SIM.clearProbe;
+  const enemyB = b !== null && state.enemies.some((t) => t.sp > 0 && Math.hypot(t.x - b[0], t.y - b[1]) < 2 * TANK.radius + TANK.radius);
+  const engaged = state.objective.waiting && b !== null && bSafe && (nearB || enemyB || navigator.escortSide !== 0 || navigator.escortAhead === true);
+  if (engaged) {
     const px = -convoy.fy;
     const py = convoy.fx;
     const s = ARENA_STAGE_SIM.convoyGuard;
-    const spot = (side) => [b[0] + px * side * s, b[1] + py * side * s];
-    const open = (at) => {
-      const i = navCellIndex(ctx.planner.nav, at[0], at[1]);
-      return i >= 0 && ctx.planner.nav.blocked[i] === 0;
-    };
-    if (navigator.escortSide && !open(spot(navigator.escortSide))) navigator.escortSide = 0;
-    if (!navigator.escortSide) {
-      const o1 = open(spot(1));
-      const o2 = open(spot(-1));
-      navigator.escortSide = o1 !== o2 ? (o1 ? 1 : -1) : (p.x - b[0]) * px + (p.y - b[1]) * py >= 0 ? 1 : -1;
+    const ahead = (p.x - convoy.x) * convoy.fx + (p.y - convoy.y) * convoy.fy > 0 && Math.hypot(p.x - b[0], p.y - b[1]) >= 2 * TANK.radius;
+    const clearAt = pathPoint(state.objective, state.objective.distance + ARENA_STAGE_SIM.clearAhead);
+    const ci = navCellIndex(ctx.planner.nav, clearAt[0], clearAt[1]);
+    const clearSafe = ci >= 0 && ctx.planner.nav.blocked[ci] === 0 && ctx.planner.nav.cost[ci] < Math.min(NAV_COST.molten, NAV_COST.danger);
+    if (ahead && clearSafe) {
+      goal = { at: clearAt, radius: ARENA_SIM.guardRadius };
+      navigator.escortAhead = true;
+      navigator.escortSide = 0;
+    } else {
+      const spot = (side) => [convoy.x + px * side * s - convoy.fx * 1, convoy.y + py * side * s - convoy.fy * 1];
+      const open = (at) => {
+        const i = navCellIndex(ctx.planner.nav, at[0], at[1]);
+        return i >= 0 && ctx.planner.nav.blocked[i] === 0;
+      };
+      if (navigator.escortSide && !open(spot(navigator.escortSide))) navigator.escortSide = 0;
+      if (!navigator.escortSide) {
+        const o1 = open(spot(1));
+        const o2 = open(spot(-1));
+        navigator.escortSide = o1 !== o2 ? (o1 ? 1 : -1) : (p.x - b[0]) * px + (p.y - b[1]) * py >= 0 ? 1 : -1;
+      }
+      goal = { at: spot(navigator.escortSide), radius: ARENA_SIM.guardRadius * 0.5 };
+      navigator.escortAhead = false;
     }
-    goal = { at: spot(navigator.escortSide), radius: ARENA_SIM.guardRadius * 0.5 };
-  } else navigator.escortSide = 0;
+  } else {
+    navigator.escortSide = 0;
+    navigator.escortAhead = false;
+  }
   const move = navigate(ctx.planner, ctx.world, navigator, p, [p, convoy, ...state.enemies], goal, state.time, state.step, null);
   return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };
+}
+
+function firingSpot(sim, p, threat) {
+  const { ctx } = sim;
+  const planner = ctx.planner;
+  const nav = planner.nav;
+  const ft = tierAt(ctx.world, threat.x, threat.y);
+  const cand = [];
+  for (const r of [6, 9, 12, 16, 20]) {
+    for (let k = 0; k < 12; k += 1) {
+      const a = (Math.PI * 2 * k) / 12;
+      const x = threat.x + Math.cos(a) * r;
+      const y = threat.y + Math.sin(a) * r;
+      const i = navCellIndex(nav, x, y);
+      if (i < 0 || nav.blocked[i] !== 0) continue;
+      if (!lineOfSight(planner, x, y, tierAt(ctx.world, x, y), threat.x, threat.y, ft)) continue;
+      cand.push([Math.hypot(x - p.x, y - p.y), x, y]);
+    }
+  }
+  cand.sort((a, b) => a[0] - b[0]);
+  for (const [, x, y] of cand.slice(0, 8)) {
+    if (findPathAvoiding(planner, [p.x, p.y], [x, y], [], {}) !== null) return [x, y];
+  }
+  return null;
+}
+
+function screenedBy(p, t, cover) {
+  const dx = t.x - p.x;
+  const dy = t.y - p.y;
+  const l2 = dx * dx + dy * dy || 1;
+  for (const c of cover) {
+    if (!(c.sp > 0)) continue;
+    const k = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.y - p.y) * dy) / l2));
+    if (Math.hypot(p.x + dx * k - c.x, p.y + dy * k - c.y) < TANK.radius * 1.5) return c;
+  }
+  return null;
 }
 
 function breachAction(sim, navigator) {
@@ -1245,17 +1369,31 @@ function breachAction(sim, navigator) {
     }
   }
   if (!s) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  let threat = null;
+  let near = FIRE.range;
+  for (const t of state.enemies) {
+    if (!(t.sp > 0) || !ctx.visible(p, t)) continue;
+    const d = Math.hypot(t.x - p.x, t.y - p.y);
+    if (d < near) {
+      near = d;
+      threat = t;
+    }
+  }
+  const screen = threat ? screenedBy(p, threat, state.strongpoints) : null;
   const r = ARENA_STAGE_SIM.flankRange;
   const tanks = [p, ...state.enemies, ...state.strongpoints];
-  let goal = { at: [s.x - s.fx * r, s.y - s.fy * r], radius: ARENA_SIM.guardRadius };
+  const ahead = (p.x - s.x) * s.fx + (p.y - s.y) * s.fy > 0;
+  const rear = [s.x - s.fx * r, s.y - s.fy * r];
+  let goal = { at: screen ? flankGoal(p, screen) : ahead ? flankGoal(p, s) : rear, radius: ARENA_SIM.guardRadius };
   let move = navigate(ctx.planner, ctx.world, navigator, p, tanks, goal, state.time, state.step, null);
   if (!move) {
-    goal = { at: flankGoal(p, s), radius: ARENA_SIM.guardRadius };
+    goal = { at: ahead ? rear : flankGoal(p, s), radius: ARENA_SIM.guardRadius };
     move = navigate(ctx.planner, ctx.world, navigator, p, tanks, goal, state.time, state.step, null);
   }
-  const bounces = ARMOUR.classes[s.armor]?.front === 0 && !(p.mods?.frontShift > 0);
-  const front = bounces && armourZone(s, p.x, p.y) === "front";
-  const { aim, aligned } = stageAim(p, s);
+  const mark = threat ?? s;
+  const bounces = ARMOUR.classes[mark.armor]?.front === 0 && !(p.mods?.frontShift > 0);
+  const front = bounces && armourZone(mark, p.x, p.y) === "front";
+  const { aim, aligned } = stageAim(p, mark);
   return {
     move: move ?? { x: 0, y: 0 },
     aim,
@@ -1279,6 +1417,16 @@ function holdAction(sim, navigator) {
     if (d <= zone.radius + ARENA_STAGE_SIM.holdSlack && d < best && ctx.visible(p, t)) {
       best = d;
       mark = t;
+    }
+  }
+  if (!mark) {
+    for (const t of state.enemies) {
+      if (!(t.sp > 0) || !ctx.visible(p, t)) continue;
+      const d = Math.hypot(t.x - p.x, t.y - p.y);
+      if (d < best) {
+        best = d;
+        mark = t;
+      }
     }
   }
   if (!mark) return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
@@ -1309,7 +1457,7 @@ export function createStageBot(mode) {
     const { state, ctx } = sim;
     if (state.upgrades.drop?.phase === "offer") return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, pick: pickFor(mode, state) };
     if (mode === "idle" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
-    if (mode === "defender" && state.objective.kind === "hunt" && state.intermission === null && (state.upgrades.drop?.phase ?? "none") !== "ground") return huntAction(sim, navigator);
+    if ((mode === "defender" || mode === "hunter" || OBJECTIVE_BOTS.includes(mode)) && state.objective.kind === "hunt" && state.intermission === null && (state.upgrades.drop?.phase ?? "none") !== "ground") return huntAction(sim, navigator);
     if (OBJECTIVE_BOTS.includes(mode) && state.objective.kind === mode) {
       if (mode === "escort") return escortAction(sim, navigator);
       if (mode === "breach") return breachAction(sim, navigator);

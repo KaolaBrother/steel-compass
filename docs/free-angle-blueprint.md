@@ -367,7 +367,7 @@ between phases a supply drop lands and the player picks one of three field upgra
 | Escort | the convoy reaches the end of its authored path | the convoy is destroyed |
 | Breach | every strongpoint is destroyed | — (time pressure comes from par and reinforcements) |
 | Hold | the capture meter fills; it rises while the player is in the zone with no enemy in it | — |
-| Hunt | the marked target is destroyed | the target escapes, where the stage says it can |
+| Hunt | the marked target is destroyed (both, for a pair of twins) | the target escapes, where the stage says it can |
 
 The **director** replaces the wave timer but keeps v9's pacing rules from #136: rosters of 15–22,
 three active units early rising to five or six, and an immediate reinforcement when the field is
@@ -515,8 +515,8 @@ Each biome adds its signature mechanics, introduced in its first stage and teste
 | Courtyard | the bell tower (the first topple); market awnings (concealment that burns away) |
 | Desert | sandstorm fronts that cross the arena every 35 s and cut sight to 8 m for both sides; oil pipelines that burn along their length when shot |
 | River (the fort, then the forest) | a sluice wheel that drains a channel for 20 s, opening one crossing and closing another, and a current that carries tanks downstream in a ford; canopy and fog that conceal, and marked trees that fall to block a trail or bridge a ravine |
-| Citadel | a turntable that turns every hull standing on it; a crucible channel poured on a visible timer, lethal for 6 s |
-| Siege | a tide that opens sandbars and floods the low quay on a 40 s clock; ring-wall sections that collapse on a timer |
+| Citadel (the gate forecourt, then the foundry) | a turntable that turns every hull standing on it: a shot at its drive post (or its own timer) turns the disc a quarter turn in 2.5 s and carries every hull on it while each turret keeps its aim; its low parapets lift as it starts and lie across the other axis as it stops, so the open lane, the routes and the lines of sight swap, one nav revision each way; a crucible channel poured on a visible timer, lethal for 6 s: it warns 3 s ahead, when its cells take the molten route cost so enemies go round, kills every hull in the channel while it pours, then cools; it never cuts sight |
+| Siege (the harbour by moonlight, then the siege by fire and alarm) | a tide on a 40 s clock: it ebbs over 3 s, lays the sandbars dry and the low quay at ford depth for 17 s, then floods over 3 s; the passability, the nav revision and the water plane move together, the closing water takes the danger route cost so enemies leave the bars, and a tank still on a bar when it closes drowns; it changes routes, never sight; ring-wall sections that warn 3 s ahead (danger cost on the fall side, the alarm tint pulse), then fall outward on their timer, crush every hull within reach on the fall side, clear their chunks and leave a low rubble slab with a breach at each end, so routes and lines of sight both change |
 
 ### 3.4 The ten stages
 
@@ -1266,32 +1266,39 @@ document first.
    above grouped for meshing, so that every solid, chunk, terrain region and water body appears
    exactly once; `lamps` holds the authored lamp positions.
 3. **Sim state read by the view** — tanks as in §2.2; shells `{ id, x, y, h, dx, dy, faction }`;
-   chunks `{ id, state }`; props `{ id, kind, state, t }`; objective
-   `{ kind, status, progress, markers }`; `worldRevision`.
+   chunks `{ id, state }`; props `{ id, kind, state, t }`; cover
+   `{ id, kind, state, t }`; objective `{ kind, status, progress, markers }`; gates
+   `{ name, state }` (`idle` or `warning` when the director is about to use the gate);
+   `worldRevision` and `sightRevision`.
    B2 (`slice/world-props.mjs`) fixes the world part. `createWorldProps(arena)` returns the
    rebuildable context: a live copy of the arena whose `solids` add every collider a toy can
    gain (a topple's fallen shapes, a bridge's banks under its deck, a drawbridge's leaf, a switch
    post) behind the compiled ones, the planner, its world and the ballistics context over them;
    `isActive(id)` is the one liveness, mirrored into the world's `masks` for tanks.
-   `createWorldPropsState(ctx, { seed })` is plain data: `{ step, worldRevision, rng, nextFire,
-   chunks, props, fires }`, plus `storm` when the arena has one (D2: `null` between fronts, else
-   the band `{ front, s, lo, hi, ux, uy }` of `slice/weather.mjs` on the world clock, mirrored to
-   `planner.storm`; `canSee` fails beyond `STORM.sight` when the line touches the band), and `syncWorldProps(ctx, state)` rebuilds the colliders and nav from
-   it. Chunk `state` is `whole`, `cracked`, `rubble` (the solid turns `low`) or `cleared` (the
-   solid is inactive). Prop `state` by kind: barrel `idle`, `fused`, `spent`; ammo dump `intact`,
-   `damaged`, `spent`; topple `standing`, `creaking`, `fallen` (with `dir`); barrier `closed`,
-   `open`, `closing` (waits for its doorway to clear); bridge `intact`, `destroyed` (with `sp`),
-   a drawbridge `lowered`, `raising`, `raised`, `lowering`; emplacement `active`, `destroyed` (a
-   low wreck), with `faction`, `sp`, aim `ax, ay` and pad `hold`; pipeline `intact`, `burning`,
-   `spent`, with its damage `tick` and `sections: [{ state, due, fire }]` (`intact`, `burning`,
-   `burnt`), its burning sections blocking nav cells within `PROPS.pipeline.fire`. `t` is the time in the current
-   state. `fires` is `[{ id, x, y, radius, until, tick }]`, a pipeline section's fire adding
-   `pipe` and `section`. `stepWorldProps(ctx, state, tanks,
-   shells, events)` runs after `stepShells` and reads its `wall-hit` events.
+   `createWorldPropsState(ctx, { seed })` is plain data: `{ step, worldRevision, sightRevision,
+   rng, nextFire, chunks, props, cover, fires }`, plus `storm` when the arena has one (D2:
+   `null` between fronts, else the band `{ front, s, lo, hi, ux, uy }` of `slice/weather.mjs`
+   on the world clock, mirrored to `planner.storm`; `canSee` fails beyond `STORM.sight` when
+   the line touches the band), and `syncWorldProps(ctx, state)` rebuilds the colliders, cover
+   activity and nav from it. Chunk `state` is `whole`, `cracked`, `rubble` (the solid turns
+   `low`) or `cleared` (the solid is inactive). Prop `state` by kind: barrel `idle`, `fused`,
+   `spent`; ammo dump `intact`, `damaged`, `spent`; topple `standing`, `creaking`, `fallen`
+   (with `dir`); barrier `closed`, `open`, `closing` (waits for its doorway to clear); bridge
+   `intact`, `destroyed` (with `sp`), a drawbridge `lowered`, `raising`, `raised`, `lowering`;
+   emplacement `active`, `destroyed` (a low wreck), with `faction`, `sp`, aim `ax, ay` and pad
+   `hold`; pipeline `intact`, `burning`, `spent`, with its damage `tick` and
+   `sections: [{ state, due, fire }]` (`intact`, `burning`, `burnt`), its burning sections
+   blocking nav cells within `PROPS.pipeline.fire`. Cover `state` is `intact`, `burning` or
+   `burned`; only an awning burns, a burning awning still conceals, and a burned one is inactive
+   for sight. `t` is the time in the current state. `fires` is
+   `[{ id, x, y, radius, until, tick }]`, a pipeline section's fire adding `pipe` and `section`.
+   `stepWorldProps(ctx, state, tanks, shells, events)` runs after `stepShells` and reads its
+   `wall-hit` events.
    C0 fixes the rest: `arenaView(sim)` returns `{ time, phase, phases, outcome, score, lives,
-   tanks, beacon, shells, chunks, props, objective, worldRevision, supply }`. `objective` is
-   `{ kind: "defend" | "hunt", status: "active" | "won" | "lost", progress, markers }`, with
-   `progress` running 0 to 1 (beacon SP lost, or the hunt target's SP lost). The beacon is a
+   tanks, beacon, shells, chunks, props, cover, objective, gates, worldRevision, sightRevision,
+   supply }`.
+   `objective` is `{ kind: "defend" | "hunt", status: "active" | "won" | "lost", progress,
+   markers }`, with `progress` running 0 to 1 (beacon SP lost, or the hunt target's SP lost). The beacon is a
    static target `{ id: -1, unit: "beacon", armor: "structure", x, y, fx, fy, sp, spMax }`;
    the `structure` armour class takes ×1 from every side. A tank may carry `carrier` (the
    pickup it drops) and `marked` (the hunt target).
@@ -1300,10 +1307,18 @@ document first.
    upgrade card in `CARDS` of `slice/upgrades.mjs` also carries `desc`, the Chinese rules line
    the pick screen shows; `text` stays the English design note and is the fallback.
    `createWorldView` and `createWorldMeshes` take an optional `look`; `"courtyard"` dresses the
-   existing ground, decor and backdrop layers (paving, fountain rim, houses) without adding a
-   mesh; `"desert"` (D2) adds ripples, ruts, wadi plates, bunker slabs and backdrop dunes the
-   same way. The arena HUD clock gains the kind `storm` (`沙暴`, the time to the next front or
-   the time the front takes to pass).
+   existing ground, decor, cliff and backdrop layers (paving, the fountain rim, houses, terrace
+   capstones, ramp steps and parapet caps) without adding a mesh; `"desert"` (D2) adds ripples,
+   ruts, wadi plates, bunker slabs and backdrop dunes the same way. The arena HUD clock gains the
+   kind `storm` (`沙暴`, the time to the next front or the time the front takes to pass). The
+   beacon, start pad and gate markers are shared procedural meshes. The beacon material follows
+   its remaining SP thirds, a gate glows and pulses in its `warning` state, and marker changes
+   are material or transform writes after creation. An awning's posts are part of the static
+   decor; its striped cloth is one procedural mesh per authored awning, glows and shrinks
+   while `burning`, and leaves the scene in the `burned` end state. `arenaMarkers(sim)` is the
+   lightweight `{ beacon, gates }` subset of the view read by those meshes. The arena takes the
+   four nearest authored lamps and cross-fades them inside the light pool's fixed four lamp
+   slots; the pulse slots stay reserved for fire, explosions and pickups.
    E1 (`slice/loadout.mjs`) adds the loadout. `createArenaSlice(stage, { seed, lives, score,
    loadout })` takes `{ hull, gun, support }`, and the state keeps it as `loadout`; an unknown
    choice falls back to `LOADOUT.start` (Vanguard, Cannon, Missile strike). The player tank's
@@ -1319,9 +1334,9 @@ document first.
    derived from stars through `UNLOCKS` of `slice/tuning.mjs` and never stored.
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
-   `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
-   `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`, `overdrive-started`,
-   `overdrive-ended`, `storm-front { front }`, `enemy-stalled` (harness only).
+   `cover-triggered`, `cover-settled`, `fire-started`, `fire-ended`, `objective-progress`,
+   `phase-changed`, `supply-landed`, `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`,
+   `overdrive-started`, `overdrive-ended`, `storm-front { front }`, `enemy-stalled` (harness only).
    B1 (`slice/ballistics.mjs`) fixes the shell events: every shell–tank contact is
    `armour-hit { shell, target, zone, multiplier, damage, ricochet, heading }` with `zone` one of
    `front`, `side`, `rear`; a bounce off armour, steel or rock is
@@ -1343,8 +1358,11 @@ document first.
    carries `blast`, a captured emplacement `captured` and `faction`); `prop-settled { at, prop,
    kind, state, revision, x, y }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
    until }` and `fire-ended { at, fire, x, y }`; a pipeline section's pair adds `section` and
-   `revision` (and `prop` on `fire-ended`), and its first `prop-triggered` carries `section`. Every event that changed a collider carries the
-   new `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
+   `revision` (and `prop` on `fire-ended`), and its first `prop-triggered` carries `section`.
+   An awning records `cover-triggered { at, cover, kind, state, x, y }` when fire reaches it
+   and `cover-settled { at, cover, kind, state, revision, sightRevision, x, y }` when it has
+   burned away. Every event that changed a collider or active cover carries the new
+   `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
    with `cause` `splash`, `fire`, `crush` or `fall`. Cook-off shells are `shot-fired` with
    `source` `neutral` and `owner` `prop:<id>`; an emplacement's shells carry its `faction`. The
    numbers live in `PROPS`, `MASONRY` and `BURN` of `slice/tuning.mjs`.
@@ -1433,7 +1451,151 @@ document first.
    tuning: as the player's tank nears a bank, `web/arena/weather.mjs` eases the scene fog
    (`set_fog_density`, `set_fog_color`, engine-global, no mesh) to the density that hazes the
    view's focus by `haze` at the camera's distance.
-6. **The Ghost (D8, #164)** — additions only; the shapes above keep their meaning. A hunt beat
+6. **Citadel kit (D4, #159)** — additions only; v9 and the shapes above keep their meaning.
+   The arena spec may carry `look` `"forecourt"` or `"foundry"`. `turntable({ at, post, radius,
+   axis, spin, period })` is a disc (`PROPS.turntable.radius`) with a drive post outside it;
+   `axis` (normalized on compile) is the lane of its first orientation, `spin` is `1` or `-1`,
+   and `period` (seconds, or `null`) turns it on its own. It compiles to a prop with the post
+   circle and the two low parapet capsules of orientation 0; `createWorldProps` adds the
+   parapets of orientations 1–3 behind them (part `parapet`, `dir` = orientation), and only the
+   parapets of the current orientation are active while the disc is idle. `slice/arena/compile.mjs`
+   exports `turntableParapets(prop, k)` (the two segments of orientation `k`) and
+   `turntableTurns()` (4). Turntable `state` is `idle` or `turning` with `index` (0–3) and
+   `left` (steps); a shot at the post (or the period) starts a turn with `prop-triggered
+   { index, spin, revision }`, and the end of `PROPS.turntable.travel` lays the parapets of the
+   next orientation with `prop-settled { index, revision }`; shots while it turns are ignored.
+   `crucible({ at, path, width, period, first })` is a vessel circle at `at` and a channel
+   polyline `path`; `slice/arena/compile.mjs` exports `crucibleSegments(prop)` and
+   `inChannel(prop, x, y, reach)`. Crucible `state` is `cool`, `warning`, `pouring`, `cooling`
+   with `next` (time of the next pour); `warning` (`PROPS.crucible.warn` s before the pour)
+   and the end of `pouring` each commit the nav with one `worldRevision` bump; `pouring`
+   starts with `prop-triggered { until }` and no revision, and every live tank `inChannel`
+   takes `tank-hit` with `cause: "pour"` and owner `prop:<id>`. While a crucible is `warning`
+   or `pouring` (`crucibleMolten(state)`) the nav cells within half its width plus a tank's
+   radius add `NAV_COST.molten`, and the path pull never shortcuts through such a cell; sight
+   and fire are unchanged. `slice/world-props.mjs` exports `turntableAngle(prop, state)`
+   (radians, the disc's current angle) and `crucibleClock(prop, state, time)`
+   (`{ pouring, seconds, total }`). The world keeps `spins` (`[{ prop, x, y, r2, cos, sin,
+   rate }]`, the discs turning this step); `slice/kinematics.mjs` exports `spinAt(world, x, y)`
+   and `carryTank(world, tank)`, which `driveTank` applies every step: it turns the position,
+   heading and velocity about the hub and leaves the turret's world aim alone.
+   `slice/ai/steering.mjs` exports `againstSpin(world, tank, dir, throttle)`, which `navigate`
+   applies so a steering enemy cancels the carry, and `hazardEscape(planner, tank)`, the
+   nearest open cell below the molten cost, which a squad brain takes as its goal while it
+   stands in a molten cell (`STEERING.escapeCells` bounds the search). In `web/`, the HUD world
+   clock gains kind `pour` (`浇注将至` before, `浇注` during), a crucible's pour takes one
+   light-pool pulse slot (`ARENA_VIEW.world.pourPulse`), and the turntable's disc toy is posed
+   at `rotation.y = −turntableAngle`.
+7. **Siege kit (D5, #160)** — additions only; v9 and the shapes above keep their meaning.
+   The arena spec may carry `look` `"harbour"` or `"siege"`. `tide({ at, bars, quays, period,
+   first })` names the deep bodies it lays dry at low water (`bars`, at least one) and turns to
+   ford depth (`quays`), never a ravine and never a body in both lists; `period` and `first`
+   default to `PROPS.tide`, and `period ≥ 2·travel + low`. It compiles to a prop with no
+   collider; `createWorldProps` turns the bodies' compiled banks into its `tide-bank` parts,
+   inactive while the tide is open. `collapse({ path, side, time })` marks the masonry chunks
+   whose midpoints lie within `PROPS.collapse.match` of the polyline `path` (an error when none
+   does) and falls to `side` (`1` left of the path's direction, `-1` right) at `time` seconds
+   (`time ≥ warn`); it compiles to a prop with `chunks`, `sections` (the chunks' segments in path
+   order), `slab` (the sections offset by `wallRadius + reach/2` to the fall side, clipped by
+   `inset` at both ends), `length`, `warn` and `at` (the arc-length midpoint), and no collider;
+   `createWorldProps` adds the slab as low capsules (part `slab`, radius `PROPS.collapse.rubble`),
+   active once it has fallen. `slice/arena/compile.mjs` exports `collapseSlab(prop)` and
+   `inFall(prop, x, y, pad)` (on the fall side of a section, within `wallRadius + reach + pad`).
+   Tide `state` is `high`, `ebbing`, `low`, `flooding` with `next` (time of the next ebb);
+   `ebbing` starts with `prop-triggered { until }` and no revision; the end of `ebbing`, the
+   start of `flooding` and the end of `flooding` each commit with one `worldRevision` bump
+   (`prop-settled`, `prop-triggered`, `prop-settled`). While the tide is `low` or `flooding`
+   (`tideOpen(state)`) the live `water` of its bars is `"dry"` and its quays `"ford"`; while it
+   is `flooding` its bodies carry `rising: true`. Collapse `state` is `standing`, `warning`,
+   `fallen`; `warning` starts `warn` s ahead with `prop-triggered { until, revision }` and
+   sets the prop's live `warning`; the fall kills every live tank `inFall` with
+   `tank-hit { cause: "crush", owner: "prop:<id>" }`, clears its chunks (one `chunk-cleared
+   { prop, revision: null }` each) and commits chunks and slab with one bump on
+   `prop-settled { chunks, revision }`. A tank in a body whose live depth is deep drowns under a
+   tide as under a sluice (`cause: "drown"`). The nav cells in a rising body or in a warning
+   section's fall reach add `NAV_COST.danger`; `nav.mjs` and `hazardEscape` treat any cost at or
+   above `min(NAV_COST.molten, NAV_COST.danger)` as lethal. `slice/world-props.mjs` exports
+   `tideOpen(state)`, `tideLevel(state)` (0 high … 1 low), `tideClock(prop, state, time)`
+   (`{ open, state, seconds, total }`), `tideWaters(arena)` (`[{ prop, bars, quays }]` as water
+   ids) and `collapseClock(arena, state, time)` (`{ prop, warning, seconds, total }` of the next
+   section to fall, or `null`); `waterLevels` gives a tide's bodies `−PROPS.tide.drop·k`. In
+   `web/`, the tide's bodies form the water layer `water-tide-<prop>`, moved by `position.y`
+   to `waterLevels`; `WORLD_PALETTE.bed` and `water` may be overridden by a look's `palette`
+   (`bed.bar`, `bed.quay`); the HUD world clock gains kinds `tide` (`退潮将至`, `涨潮将至`)
+   and `collapse` (`危墙`, and `城墙将塌` while a section warns, when it wins over the tide);
+   `ARENA_VIEW.weather.alarm` (`tint`, `temperature`, `rate`, `mix`, `linger`) drives
+   `createAlarm` of `web/arena/siege.mjs`, which pulses `set_tint` and `set_temperature` while a
+   section warns and for `linger` s after it falls, then writes the hour's grade back.
+8. **Stages 7 and 8 (D9, #165)** — additions only; v9 and the shapes above keep their meaning.
+   `objective(name, at, { form })` may carry `form`, and the compiled marker keeps it only when
+   present. A breach point and a hold zone carry `form` (`null` when absent), and a strongpoint
+   tank carries its point's `form`; `viewKindOf` poses a strongpoint as its `form`, else
+   `strongpoint`, and `OBJECTIVE_VIEW_KINDS` gains `winch` (stage 7's winch house, in the
+   forecourt palette, its steel shutter on the front). `arenaMarkers(sim)` gains
+   `zones: [{ name, state, fill }]` over the stage's hold phases, `state` one of `idle`,
+   `active`, `contested`, `held`; `createMarkerViews` stands a foundry relay pylon on every
+   objective marker of form `relay` and gives it the material `marker`, `live`, `warning` or
+   `held`. A hunt objective takes `marks` (default 1) and keeps `targets`, `marks` and `down`:
+   `markTarget` takes up to `marks` units, the hunt is won when `down ≥ marks`, `target` is the
+   first live mark, `markers` lists every live mark and `sp`, `spMax` and `progress` sum them;
+   the HUD marks every unit in `targets`. The director accepts a hunt phase that marks one
+   unit, or two that both have role `twin`; `phaseMarks(phase)` counts a phase's marks.
+   `ROLE_NAMES` gains `twin` (numbers in `ROLES.twin`): the lower id leads as a bulwark at
+   `lead` throttle and waits while its mate is off its stern by more than `together` and at
+   most `wait` m; the other docks `gap` m behind it facing away, through `brain.dock`, turning
+   in place and then creeping along its axis. A docking follower's action carries `hold`,
+   as the player's already may, so it can back onto the stern. `slice/ai/roles.mjs` exports `twinMate`,
+   `twinStern`, `twinsApart` and `twinsTogether`. The state gains `twins` (`null`, or
+   `{ together, split }`) and a tank `spunAt` and `moltenAt`, the last time a turntable carried
+   it and it stood on a molten cell. A formed pair that comes apart emits
+   `twins-split { at, enemies, cause, x, y }` when a twin was turned (`turntable`) or stood in
+   the pour (`pour`) within the last `ROLES.twin.cause` s; drifting apart emits nothing. A split
+   pair that docks again emits `twins-joined { at, enemies, cause, x, y }`. F1 plays them as
+   `duel-break` and `duel-close`. In the harness the hunter bot runs the hunt action in a hunt
+   phase, as the defender and the objective bots do; the breach bot fires on the nearest
+   visible enemy before the strongpoint, circles by the flank point when it stands in front of
+   a strongpoint, and steps round a strongpoint that screens its threat.
+9. **Stages 9 and 10 (D10, #166)** — additions only; v9 and the shapes above keep their meaning.
+   A tank may carry `length` and `width` (m); `rayTank`, `rayTankHitbox` and the hull distance
+   of `splash` use them in place of `HALF_LENGTH`/`HALF_WIDTH` when present. A tank may carry
+   `gunners`, a list of shell owners: a hit from any other owner deals nothing and emits
+   `tank-hit { damage: 0, blocked: true, immune: true }`. `emplacement({ …, crew })` with
+   `crew: true` is a capture emplacement that keeps `crew: true` in its compiled prop; its live
+   state gains `manned` (a tank of the holding faction alone on the pad), a player-held crew gun
+   fires only while `manned`, and a crew gun reloads in `PROPS.emplacement.crewReload` s. The
+   context gains `pads` (the pads of the crew emplacements, in prop order). A hunt objective
+   may carry `gunboat: { stations }` (two or more points on the water); the director then wants
+   no marked unit in that phase. `beginPhase` creates `state.gunboat` (`null` otherwise) with
+   `createGunboat(world, spec, { id, gunners })` of `slice/objectives.mjs`: an enemy tank of
+   unit `gunboat`, armour `structure`, no gun, `OBJECTIVES.gunboat.length`×`width`, `gunners`
+   the crew guns' `prop:<id>` owners and `sp` = `salvos` × the emplacement gun's damage; it is
+   marked as the hunt's target and joins the live tanks. `stepGunboat(boat, view, events)` sails
+   at `speed` from station to station (no nav, no collision), moors `hold` s at each, and
+   `mark` s after mooring marks the player's position (else a crew pad) with
+   `gunboat-marked { at, enemy, x, y, radius, until, salvo }`; `warn` s later it emits
+   `gunboat-shelled { at, enemy, x, y, radius, salvo }` on the same ground and splashes `damage`
+   within `blast`, sparing enemies. The boat keeps `stations`, `station`, `moored`, `salvo` (marks
+   so far) and `mark` (`null` or `{ x, y, until, salvo }`). F1 plays the events as `warning` and
+   `mortar-blast`. The objective view gains `nav`, and an escort convoy also waits
+   (`cause: "blocked"`) while the point it looks ahead to is lethal and its own cell is not, so
+   it holds at a flooded tide bar and moves on at low water. Steering: a navigator whose route
+   is `ROUTE_NONE` no longer `wants` to move, so a tank cut off from its goal (a raised
+   drawbridge over high water) holds instead of climbing the stall ladder. In the harness the
+   escort bot steps ahead of the convoy to `clearAhead` m up its path when it blocks the road,
+   and in a gunboat hunt the hunter, defender and objective bots stand on the pad of the crew
+   gun nearest the boat (`padSlack`), leave marked ground by `blast + markClear` and fire on
+   the nearest visible enemy. Stage 10's breach points carry `form: "battery"`. In `web/`,
+   `OBJECTIVE_VIEW_KINDS` gains `convoy` (harbour palette, allied), `gunboat` (harbour palette)
+   and `battery` (siege palette); `capturePoses` poses a live gunboat; the game poses the player
+   view by `id`, not by faction, so the allied convoy gets its own view; `web/arena/shelling.mjs`
+   draws one ring of radius `blast` on the marked ground that brightens until the salvo lands;
+   the HUD labels the boat `炮艇` and marks the ground `炮击` (kind `threat`); `aimStop` stops on
+   the gunboat. `ARENA_HUD.maxPips` (10) caps a structure's pip row: a structure whose SP
+   exceeds `spPerPip × maxPips` folds `spMax / maxPips` SP into each pip, so the two batteries
+   of 400 SP and the stage 7 winch houses of 380 SP no longer overflow the HUD. Stage 10 has
+   two phases (defend, then breach); its boss gate and duel floor
+   stand ready for D13 (#169) to add the boss phase.
+10. **The Ghost (D8, #164)** — additions only; the shapes above keep their meaning. A hunt beat
    unit authored `role: "ghost"` (a `ROLES` key) spawns with `ghost: true`. A ghost tank is
    `hidden: true` whenever `concealedAt(arena, x, y)` (exported by `slice/nav.mjs`, the id of
    the covering canopy or fog entry, else `null`) is not `null` and its `revealUntil` has

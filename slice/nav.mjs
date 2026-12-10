@@ -3,6 +3,7 @@ import { pointInPolygon, pointInShape } from "./geom.mjs";
 import { createWorld } from "./kinematics.mjs";
 import { ARENA, NAV, NAV_COST, TANK } from "./tuning.mjs";
 
+const LETHAL = Math.min(NAV_COST.molten, NAV_COST.danger);
 const PROBES = Object.freeze([0.25, 0.5, 0.75, 1]);
 
 function distPointSegment2(px, py, ax, ay, bx, by) {
@@ -111,6 +112,7 @@ export function lineCost(solids, cover, ax, ay, atier, bx, by, btier, sight, cou
   }
   if (sight) {
     for (const c of cover) {
+      if (c.active === 0) continue;
       if (segmentHitsShape(c.shape, ax, ay, bx, by)) return Infinity;
     }
   }
@@ -460,7 +462,7 @@ function segmentClear(nav, ax, ay, bx, by, breach, mark) {
   const ok = (cc, rr, prev) => {
     if (cc < 0 || rr < 0 || cc >= nav.columns || rr >= nav.rows) return false;
     const k = rr * nav.columns + cc;
-    const open = nav.blocked[k] === 0 || (breach && mark[k] === 1 && navPassable(nav, k, true));
+    const open = (nav.blocked[k] === 0 && (nav.cost[k] < LETHAL || mark[k] === 1)) || (breach && mark[k] === 1 && navPassable(nav, k, true));
     return open && (prev < 0 || navLinked(nav, prev, k));
   };
   if (!ok(c, r, -1)) return false;

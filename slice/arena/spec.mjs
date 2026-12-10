@@ -165,8 +165,9 @@ export function tree(options) {
   return topple({ ...options, form: "tree" });
 }
 
-export function emplacement({ at, facing, arc: sweep = 120, capture = false }) {
-  return { prop: "emplacement", at: point(at, "emplacement"), facing: point(facing, "emplacement facing"), arc: sweep, capture: Boolean(capture) };
+export function emplacement({ at, facing, arc: sweep = 120, capture = false, crew = false }) {
+  const gun = { prop: "emplacement", at: point(at, "emplacement"), facing: point(facing, "emplacement facing"), arc: sweep, capture: Boolean(capture) || Boolean(crew) };
+  return crew ? { ...gun, crew: true } : gun;
 }
 
 export function pipeline({ path, buried = [] }) {
@@ -180,10 +181,44 @@ export function pipeline({ path, buried = [] }) {
   return { prop: "pipeline", path, buried: spans };
 }
 
-export function sandstorm({ heading }) {
+export function turntable({ at, post, radius = null, axis = [1, 0], spin = 1, period = null }) {
+  const [ax, ay] = point(axis, "turntable axis");
+  if (ax === 0 && ay === 0) throw new Error("turntable axis must not be zero");
+  if (radius !== null && !(radius > 0)) throw new Error(`turntable needs a positive radius, got ${radius}`);
+  if (spin !== 1 && spin !== -1) throw new Error(`turntable spin is 1 or -1, got ${spin}`);
+  if (period !== null && !(period > 0)) throw new Error(`turntable period must be positive, got ${period}`);
+  return { prop: "turntable", at: point(at, "turntable"), post: point(post, "turntable post"), radius, axis: [ax, ay], spin, period };
+}
+
+export function crucible({ at, path, width = null, period = null, first = null }) {
+  if (!path?.polyline) throw new Error("crucible channel must be a polyline");
+  if (width !== null && !(width > 0)) throw new Error(`crucible channel needs a positive width, got ${width}`);
+  if (period !== null && !(period > 0)) throw new Error(`crucible period must be positive, got ${period}`);
+  if (first !== null && !(first >= 0)) throw new Error(`crucible first pour must not be negative, got ${first}`);
+  return { prop: "crucible", at: point(at, "crucible"), path, width, period, first };
+}
+
+export function tide({ at, bars, quays = [], period = null, first = null }) {
+  const opened = names(bars, "tide bars");
+  if (opened.length === 0) throw new Error("a tide uncovers at least one sandbar");
+  if (period !== null && !(period > 0)) throw new Error(`tide period must be positive, got ${period}`);
+  if (first !== null && !(first >= 0)) throw new Error(`tide first ebb must not be negative, got ${first}`);
+  return { prop: "tide", at: point(at, "tide gauge"), bars: opened, quays: names(quays, "tide quays"), period, first };
+}
+
+export function collapse({ path, side = 1, time }) {
+  if (!path?.polyline && !path?.arc) throw new Error("a collapsing wall section follows a polyline or an arc");
+  if (side !== 1 && side !== -1) throw new Error(`a collapsing wall falls to side 1 or -1, got ${side}`);
+  if (!Number.isFinite(time) || time < 0) throw new Error(`a collapsing wall needs a time of zero or more seconds, got ${time}`);
+  return { prop: "collapse", path, side, time };
+}
+
+export function sandstorm({ heading, first }) {
   const [x, y] = point(heading, "sandstorm heading");
   if (x === 0 && y === 0) throw new Error("sandstorm heading must not be zero");
-  return { storm: "sand", heading: [x, y] };
+  if (first === undefined) return { storm: "sand", heading: [x, y] };
+  if (!Number.isFinite(first) || first < 0) throw new Error("sandstorm first front must be a time of zero or more seconds");
+  return { storm: "sand", heading: [x, y], first };
 }
 
 export function concealment(kind, shape) {
@@ -213,7 +248,7 @@ export function gate(name, at) {
 export function objective(name, at, extra = {}) {
   const entry = { name, at: point(at, `objective ${name}`) };
   if (extra.facing) entry.facing = point(extra.facing, `objective ${name} facing`);
-  for (const key of ["armor", "sp", "radius", "seconds"]) {
+  for (const key of ["armor", "sp", "radius", "seconds", "form"]) {
     if (extra[key] !== undefined) entry[key] = extra[key];
   }
   return entry;

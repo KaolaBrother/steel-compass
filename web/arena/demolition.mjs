@@ -2,7 +2,7 @@ import { navCellIndex } from "../../slice/arena/compile.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "../../slice/ballistics.mjs";
 import { circleContact, pointInPolygon, queryCircle } from "../../slice/geom.mjs";
 import { createTank, createWorld, heightAt, tierAt } from "../../slice/kinematics.mjs";
-import { SHELL, SIM, UNITS } from "../../slice/tuning.mjs";
+import { PROPS, SHELL, SIM, UNITS } from "../../slice/tuning.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "../../slice/world-props.mjs";
 
 export const DEMOLITION = Object.freeze({
@@ -99,7 +99,13 @@ export function demolitionTargets(compiled) {
     let preferred = null;
     let toggle = false;
     let allowed = () => true;
-    if (prop.kind === "barrier") {
+    let hub = null;
+    if (prop.kind === "crucible" || prop.kind === "tide" || prop.kind === "collapse") continue;
+    if (prop.kind === "turntable") {
+      at = prop.post;
+      toggle = true;
+      hub = PROPS.turntable.postRadius;
+    } else if (prop.kind === "barrier") {
       if (prop.trigger !== "switch" || !prop.at) continue;
       toggle = true;
     } else if (prop.kind === "bridge") {
@@ -119,7 +125,7 @@ export function demolitionTargets(compiled) {
       at = [(section.a[0] + section.b[0]) / 2, (section.a[1] + section.b[1]) / 2];
       preferred = unit(-(section.b[1] - section.a[1]), section.b[0] - section.a[0]);
     }
-    const reach = Math.max(...prop.solids.map((id) => world.shapes[id]).map((shape) => Math.hypot(shape.maxX - shape.minX, shape.maxY - shape.minY) / 2));
+    const reach = hub ?? Math.max(...prop.solids.map((id) => world.shapes[id]).map((shape) => Math.hypot(shape.maxX - shape.minX, shape.maxY - shape.minY) / 2));
     const from = firingPoint(compiled, world, at[0], at[1], { preferred, own: new Set(prop.solids), allowed, reach: Math.min(reach, DEMOLITION.reach) + DEMOLITION.margin });
     if (from) out.push({ kind: "prop", id: prop.id, x: at[0], y: at[1], from, toggle });
   }
@@ -144,6 +150,7 @@ function alive(state, target) {
   if (s.kind === "topple") return s.state === "standing";
   if (s.kind === "emplacement") return s.state === "active";
   if (s.kind === "sluice") return s.state === "idle";
+  if (s.kind === "turntable") return s.state === "idle";
   if (s.kind === "pipeline") return s.state === "intact";
   if (s.kind === "bridge") return target.toggle ? s.state === "lowered" || s.state === "raised" : s.state === "intact";
   return true;

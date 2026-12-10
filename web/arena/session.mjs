@@ -1,10 +1,11 @@
-import { arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
+import { arenaMarkers, arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
-import { FIRE, GUNS, PICKUP, SHELL, UPGRADES } from "../../slice/tuning.mjs";
+import { FIRE, GUNS, PICKUP, SHELL, SIM, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
 import { stormClock, stormCuts } from "../../slice/weather.mjs";
+import { collapseClock, crucibleClock, tideClock } from "../../slice/world-props.mjs";
 
 export const ARENA_SESSION = Object.freeze({
   playerKind: "vanguard",
@@ -14,6 +15,8 @@ export const ARENA_SESSION = Object.freeze({
   supplyLabel: "补给",
   targetLabel: "目标",
   convoyLabel: "车队",
+  gunboatLabel: "炮艇",
+  shellingLabel: "炮击",
   strongpointLabel: "据点",
   zoneLabel: "区域",
   blockedNote: "受阻",
@@ -22,10 +25,38 @@ export const ARENA_SESSION = Object.freeze({
   mineName: "地雷",
   stormLabel: "沙暴",
   stormComingLabel: "沙暴将至",
+  pourLabel: "浇注",
+  pourComingLabel: "浇注将至",
+  ebbLabel: "退潮将至",
+  floodLabel: "涨潮将至",
+  collapseLabel: "城墙将塌",
+  collapseComingLabel: "危墙",
 });
+
+function worldClock(sim, band, state) {
+  const storm = stormClock(sim.ctx.compiled.weather?.storm ?? null, band, state.time);
+  if (storm) return { kind: "storm", label: storm.passing ? ARENA_SESSION.stormLabel : ARENA_SESSION.stormComingLabel, seconds: storm.seconds, total: storm.total };
+  const props = sim.ctx.compiled.props;
+  const time = state.world.step * SIM.dt;
+  const crucible = props.find((q) => q.kind === "crucible");
+  if (crucible) {
+    const pour = crucibleClock(crucible, state.world.props[crucible.id], time);
+    return { kind: "pour", label: pour.pouring ? ARENA_SESSION.pourLabel : ARENA_SESSION.pourComingLabel, seconds: pour.seconds, total: pour.total };
+  }
+  const fall = collapseClock(sim.ctx.compiled, state.world, time);
+  const collapse = fall && { kind: "collapse", label: fall.warning ? ARENA_SESSION.collapseLabel : ARENA_SESSION.collapseComingLabel, seconds: fall.seconds, total: fall.total };
+  if (collapse && fall.warning) return collapse;
+  const tide = props.find((q) => q.kind === "tide");
+  if (tide) {
+    const t = tideClock(tide, state.world.props[tide.id], time);
+    return { kind: "tide", label: t.open ? ARENA_SESSION.floodLabel : ARENA_SESSION.ebbLabel, seconds: t.seconds, total: t.total };
+  }
+  return collapse ?? null;
+}
 
 export function viewKindOf(tank) {
   if (tank.convoy === true) return "convoy";
+  if (tank.strongpoint === true) return tank.form ?? tank.unit;
   return tank.faction === "player" ? tank.hull ?? ARENA_SESSION.playerKind : tank.unit;
 }
 
@@ -34,7 +65,8 @@ export function capturePoses(sim) {
   const out = [];
   const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
   if (state.convoy) tanks.push(state.convoy);
-  tanks.push(...state.strongpoints);
+  if (state.gunboat && state.gunboat.sp > 0) tanks.push(state.gunboat);
+  tanks.push(...state.strongpoints.filter((s) => s.sp > 0));
   for (const t of tanks) {
     if (t.hidden === true) continue;
     out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
@@ -54,6 +86,7 @@ export function createArenaSession(stage, { seed = 1, loadout = null } = {}) {
       return stepArenaSlice(sim, action);
     },
     view: () => arenaView(sim),
+    markers: () => arenaMarkers(sim),
     poses: () => capturePoses(sim),
   };
 }
@@ -83,7 +116,7 @@ export function aimStop(sim, reach = ARENA_SESSION.aimReach) {
     if (t.hidden === true) continue;
     if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
-  for (const t of state.strongpoints) {
+  for (const t of state.gunboat ? [...state.strongpoints, state.gunboat] : state.strongpoints) {
     if (!(t.sp > 0)) continue;
     if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
@@ -94,7 +127,7 @@ function enemiesLeft(state) {
   return state.enemies.length + state.director.queue.length;
 }
 
-export function hudInput(sim, { stageLabel, level }) {
+export function hudInput(sim, { stageLabel, level, glints = null }) {
   const { state } = sim;
   const p = state.player;
   const gun = GUNS[p.gun];
@@ -105,8 +138,11 @@ export function hudInput(sim, { stageLabel, level }) {
   for (const t of state.enemies) {
     if (t.hidden === true) continue;
     if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
-    entities.push(state.objective.target === t.id ? { x: t.x, y: t.y, kind: "objective" } : { x: t.x, y: t.y, kind: "threat" });
-    if (state.objective.target === t.id) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });
+    const marked = state.objective.kind === "hunt" && (state.objective.targets?.includes(t.id) ?? state.objective.target === t.id);
+    const entity = { id: t.id, x: t.x, y: t.y, kind: marked ? "objective" : "threat" };
+    if (glints?.has(t.id) === true) entity.pulse = true;
+    entities.push(entity);
+    if (marked) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });
   }
   if (state.objective.kind === "defend" && state.beacon) {
     entities.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective" });
@@ -117,6 +153,12 @@ export function hudInput(sim, { stageLabel, level }) {
     markers.push({ x: state.convoy.x, y: state.convoy.y, kind: "objective", label: ARENA_SESSION.convoyLabel });
     const end = state.objective.kind === "escort" ? state.objective.path[state.objective.path.length - 1] : null;
     if (end) markers.push({ x: end[0], y: end[1], kind: "objective", label: ARENA_SESSION.targetLabel });
+  }
+  const boat = state.gunboat;
+  if (boat && boat.sp > 0) {
+    entities.push({ id: boat.id, x: boat.x, y: boat.y, kind: "objective" });
+    markers.push({ x: boat.x, y: boat.y, kind: "objective", label: ARENA_SESSION.gunboatLabel });
+    if (boat.mark) markers.push({ x: boat.mark.x, y: boat.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   }
   for (const s of state.strongpoints) {
     if (!(s.sp > 0)) continue;
@@ -165,7 +207,6 @@ export function hudInput(sim, { stageLabel, level }) {
     buttons.push({ key: "ability", name: ARENA_SESSION.mineName, icon: "shell", charges: mines, maxCharges: Math.max(UPGRADES.mines.charges, mines, 1), usable: mines > 0 });
   }
   const momentum = state.upgrades.momentum;
-  const storm = stormClock(sim.ctx.compiled.weather?.storm ?? null, band, state.time);
   return {
     stage: level,
     stageLabel,
@@ -181,7 +222,7 @@ export function hudInput(sim, { stageLabel, level }) {
     markers,
     objective,
     buttons,
-    clock: storm ? { kind: "storm", label: storm.passing ? ARENA_SESSION.stormLabel : ARENA_SESSION.stormComingLabel, seconds: storm.seconds, total: storm.total } : null,
+    clock: worldClock(sim, band, state),
   };
 }
 
