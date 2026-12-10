@@ -59,6 +59,7 @@
 
 - 共 43 个子任务，分 6 波（第 7 节）；采纳时是 41 个，切片关口按实测结果增加了 2 个（第 9.4 节）。第 0–1 波打地基和战斗核心，第 2 波做出**垂直切片**：第 1 关在新系统里完整可玩。
 - 切片完成后有一道 **Owner 关口**：您亲手试玩第 1 关，决定继续、调整还是停止。此前 v9 一直是线上版本，没有任何玩家可见的变化。
+  **结果（2026-12-10）：** 第 1 关通过了关口的全部自动化验证（第 9.1 节）；Owner 指示不再试玩、按规划继续（#154），第 3–5 波的 27 个任务当天登记。
 - 建议采纳后先登记前 16 个任务（第 0–2 波）；其余 27 个在关口之后按实测结果登记，避免把注定要改的任务提前写死。
 
 ### 最大的三个风险
@@ -813,7 +814,8 @@ current state of every node below.
 **Filing rule:** waves 0–2 (16 issues) were filed on adoption. Waves 3–5 are filed by the
 gate issue C2, adjusted to what the vertical slice proved. Twenty-five issues written before the
 first playable would be rewritten after it. The tables of waves 3–5 below carry the
-adjustments of §9.4; C2 files them when the Owner answers go.
+adjustments of §9.4. C2 filed them on 2026-12-10, when the Owner waived the hands-on pass and
+directed the project to proceed (#154).
 
 ```mermaid
 flowchart LR
@@ -841,7 +843,7 @@ flowchart LR
   end
   A1 --> B1 ; A4 --> B2 ; A4 --> B3 ; A3 --> B5 ; A3 --> B6 ; A5 --> B7 ; B2 --> B6
   B3 --> C0 ; B4 --> C0 ; B8 --> C0 ; B5 --> C1 ; B6 --> C1 ; B7 --> C1
-  C2 --> W3 ; C2 --> W4 ; DS --> F3 ; E1 --> F3
+  C2 --> W3 ; C2 --> W4 ; DS --> F3 ; E1 --> F3 ; W4 --> F4
 ```
 
 Seat classes follow the filing rule of the Workflow reference: Elite for cross-component work
@@ -1004,12 +1006,14 @@ until F5.
   plays stage 1, answers go, adjust or stop, and chooses the game's name (Owner decision 7); on
   go, waves 3–5 are filed.
 - Done when: the Owner's answer is recorded on the issue.
+- Result (2026-12-10): stage 1 passed the gate's verification (§9.1). The Owner waived the
+  hands-on pass and directed the project to proceed (#154); waves 3–5 were filed the same day.
 
 ### Wave 3 — content (after the gate)
 
 | ID | Title | Class | Depends on | Done when |
 |---|---|---|---|---|
-| D0 | Objectives: Escort, Breach, Hold | Implementer | C0 | each state machine tested to both outcomes; the convoy follows its path and waits for a blocked road; HUD markers |
+| D0 | Objectives: Escort, Breach, Hold; the medal evaluator | Implementer | C0 | each state machine tested to both outcomes; the convoy follows its path and waits for a blocked road; HUD markers; a bot policy per objective; one evaluator decides a medal condition from the event log and the final state, with stage 1's three conditions as the model |
 | D1 | Courtyard kit: terrain skin, props, awnings; the beacon, start pad and gate markers | Implementer | B6, C0 | the two signature mechanics tested in `slice/` and captured in `web/`; theme lamps chosen four-nearest of up to eight; biome contact sheet differs from its neighbour by the 12-luma or 20°-hue rule of `docs/design.md`; the beacon, the start pad and the gate markers have their final procedural models, shared by every biome (stage 1 draws discs and a plain post) |
 | D2 | Desert kit: sandstorm fronts, pipelines | Implementer | B6, C0 | as D1 |
 | D3 | River kit: sluice and current; canopy, fog, felled trees | Elite | B6, C0 | as D1; a drained channel changes routes and water level together |
@@ -1041,8 +1045,8 @@ until F5.
 |---|---|---|---|---|
 | F1 | Audio pass (§5.5) | Implementer | C1 | every new event has a sound; the #130 audibility check passes; BGM mapping and gapless loop unchanged |
 | F2 | Camera direction: intro flyover, boss entrance, last-kill push; the large-screen view | Implementer | C1 | each shot is skippable, ends on the play framing and never moves the camera during input; a viewport whose short side is at least 600 CSS px gets a wider ground view, starting from the 38 m landscape and 25 m portrait measured at C2 (§9.2), with the shadow frustum sized to the ground in view; both proxies hold |
-| F3 | Balance and pacing of the ten stages | Elite | D6–D13, E1 | the 50-seed table per stage and per boss sits in the target bands; par and medal thresholds set from it, with pars rising from stage 1 to stage 10 and the defender bot's median clear time at least half the par on every stage (§9.4); the first-stage difficulty set from a human pass; what a fallen tower does to a tank it cannot crush is decided (§9.1); a human or real-input pass per stage |
-| F4 | Integrated verification and capture book v2 | Elite | F3 | both proxies within budget on all ten stages; WKWebView harness clean; no `commit-error`; the capture book |
+| F3 | Balance and pacing of the ten stages | Elite | D6–D13, E1, F7 | the 50-seed table per stage and per boss sits in the target bands; par and medal thresholds set from it, with pars rising from stage 1 to stage 10 and the defender bot's median clear time at least half the par on every stage (§9.4); the first-stage difficulty set from the bot table and a real-input pass; what a fallen tower does to a tank it cannot crush is decided (§9.1); a human or real-input pass per stage |
+| F4 | Integrated verification and capture book v2 | Elite | F3, E2–E5, F1, F2 | both proxies within budget on all ten stages; WKWebView harness clean; no `commit-error`; every stage cleared by the real-input driver; the page plays from a nested path; the capture book |
 | F5 | Cutover | Implementer | F4 | `web/index.html` is the arena build and loads by relative URL as `web/arena.html` does (§9.1); the name the Owner chose at C2 is on the page title, the menu and the READMEs; the grid modules, their tests and v1-only fixtures of §1.4 are deleted; `AGENTS.md` layout, `web/README.md` and `docs/design.md` describe the shipped game; `web/docs-paths.test.mjs` passes |
 | F6 | Full-game UAT and release sign-off | Expert | F5 | accepted by the Owner |
 | F7 | Enemy shot telegraph on screen | Implementer | C1 | every `barrel-glint` event shows on the firing tank for `FIRE.glint` seconds and pulses that enemy's off-screen arrow; it is drawn from the existing effect pools and adds no mesh to the idle scene; captures at 440×956; both proxies hold |
@@ -1192,6 +1196,9 @@ The tables of §7 carry these changes.
 | A large-screen ground width with its shadow frustum | F2 | large screens waste their size |
 | The first-stage difficulty and the fallen tower's push | F3 | the first stage is hard; a tank that cannot be crushed is thrown |
 | The shipped page stays relative and carries the chosen name | F5 | a static host needs relative URLs; Owner decision 7 |
+| The medal evaluator comes before the stages | D0 | every stage issue declares three conditions and none of them owned the evaluator |
+| The verification waits for all it verifies | F3 after F7; F4 after E2–E5, F1 and F2 | the DAG let the cutover pass wave 4, and the balance tables run before shots could be seen |
+| Stage 4's ford drifts once the river kit lands | D3, D7 | the current is the river kit's rule and stage 4 is a desert stage |
 
 ## Appendix: interfaces the wave-0 issues share
 
