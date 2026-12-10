@@ -19,7 +19,7 @@ import { applyStageTheme, requestShadowMapSize } from "../lighting.mjs";
 import { createPickupFx } from "../pickup-fx.mjs";
 import { createQuality } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
-import { createFollowCamera, fitFollowView } from "./camera.mjs";
+import { clampFocus, createFollowCamera, fitFollowView, poseFor, viewClass, viewFootprint } from "./camera.mjs";
 import { createArenaFlow } from "./flow.mjs";
 import { createArenaHud } from "./hud.mjs";
 import { createArenaInput } from "./input.mjs";
@@ -31,7 +31,8 @@ import { countMeshes, createFrameStats, installPassCounter, meshGroups } from ".
 import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, showStageRefusal } from "./screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./session.mjs";
 import { createArenaRecords } from "./records.mjs";
-import { createShadowFollow } from "./shadow-follow.mjs";
+import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
+import { createShots, inputBusy } from "./shots.mjs";
 import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
@@ -163,8 +164,15 @@ async function main() {
   const stickBase = stickEl.querySelector(".stick-base");
   const stickNub = stickEl.querySelector(".stick-nub");
 
+  const viewShortSide = () => Math.min(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
+  const shadowMapSize = () => {
+    const screenShort = Math.min(window.screen?.availWidth ?? 0, window.screen?.availHeight ?? 0);
+    return Math.max(screenShort, viewShortSide()) >= ARENA_VIEW.camera.largeScreen.minShortSide
+      ? ARENA_VIEW.shadow.large.mapSize
+      : ARENA_VIEW.shadow.mapSize;
+  };
   await engine.default();
-  const shadowMap = requestShadowMapSize(engine, ARENA_VIEW.shadow.mapSize);
+  const shadowMap = requestShadowMapSize(engine, shadowMapSize());
   const renderer = new WebGPURenderer({ canvas, engine });
   await renderer.init();
   engine.set_keyboard_input_enabled(false);
@@ -175,7 +183,7 @@ async function main() {
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
   const theme = { ...stageTheme(chosen.level), lamps: [] };
-  const shadow = createShadowFollow(engine, { sun: theme.sun });
+  const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize() });
   let lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
@@ -200,6 +208,7 @@ async function main() {
   const loadoutFx = createLoadoutFx(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
   const feedback = createCameraFeedback();
+  const shots = createShots();
 
   const hud = createArenaHud(hudRoot);
   const flow = createArenaFlow({ introSeconds: Infinity });
@@ -211,7 +220,7 @@ async function main() {
   bgm.setScene("stage");
 
   let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
-  let fit = fitFollowView({ aspect: viewport.w / viewport.h });
+  let fit = fitFollowView({ aspect: viewport.w / viewport.h, shortSide: Math.min(viewport.w, viewport.h) });
   let follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
   let pose = follow.snap(session.sim.state.player);
   let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
@@ -249,6 +258,8 @@ async function main() {
   let loop = null;
   let lampAnchor = null;
   let outcomeShown = null;
+  let outcomeShot = false;
+  let dofOn = false;
   let muted = false;
 
   function makeLoop() {
@@ -268,6 +279,7 @@ async function main() {
   }
 
   function settleSession() {
+    shots.skip();
     pending.length = 0;
     for (const event of session.opening) pending.push(event);
     loop = makeLoop();
@@ -302,11 +314,21 @@ async function main() {
     }
     settleSession();
     outcomeShown = null;
+    outcomeShot = false;
     lastHeading = null;
     lastReload = 0;
     flow.restart();
     showIntro();
     note("start", { seed: session.seed, loadout: { ...session.sim.state.loadout } });
+  }
+
+  function objectivePoint() {
+    const { state } = session.sim;
+    const marker = state.objective?.markers?.[0];
+    if (marker) return { x: marker[0], y: marker[1] };
+    if (state.beacon) return { x: state.beacon.x, y: state.beacon.y };
+    const beacon = arena.markers?.beacon;
+    return beacon ? { x: beacon[0], y: beacon[1] } : null;
   }
 
   function begin(next) {
@@ -319,6 +341,7 @@ async function main() {
     }
     card.close();
     flow.skip();
+    shots.flyover(objectivePoint(), pose);
     note("begin", { loadout: { ...kit } });
     return true;
   }
@@ -408,8 +431,9 @@ async function main() {
     if (area > ARENA_GAME.maxRenderPixels) ratio *= Math.sqrt(ARENA_GAME.maxRenderPixels / area);
     renderer.setSize(Math.max(1, Math.round(cssWidth * ratio)), Math.max(1, Math.round(cssHeight * ratio)));
     viewport = { w: cssWidth, h: cssHeight };
-    fit = fitFollowView({ aspect: cssWidth / cssHeight });
+    fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight) });
     pose = follow.refit(fit);
+    shadow.reframe(shadowSpec(fit.class).half);
     applyCamera();
     flush();
   }
@@ -512,6 +536,7 @@ async function main() {
     }
     bgm.setPaused(screen === "paused");
     document.body.dataset.screen = screen;
+    if (screen !== "play") shots.skip();
     if (screen !== "play" && screen !== "pick") input.reset();
   }
 
@@ -523,7 +548,7 @@ async function main() {
       passCounter?.endFrame();
       const seconds = Math.min(frameMs / 1000, ARENA_GAME.maxFrameSeconds);
       const { state } = session.sim;
-      const result = loop.frame(flow.running() ? seconds : 0);
+      const result = loop.frame(flow.running() && !shots.blocksSim() ? seconds : 0);
       const offer = state.upgrades.drop?.phase === "offer";
       const screen = flow.update(seconds, { outcome: state.outcome, offer });
       if (screen !== previousScreen) {
@@ -532,6 +557,16 @@ async function main() {
         onScreenChange(screen);
       }
       const events = pending.splice(0, pending.length);
+      for (const e of events) {
+        if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
+      }
+      if (!outcomeShot && flow.screen === "play" && (state.outcome === "level-complete" || state.outcome === "game-over")) {
+        const kill = events.findLast((e) => e.type === "tank-destroyed");
+        if (kill && Number.isFinite(kill.x) && Number.isFinite(kill.y)) {
+          outcomeShot = true;
+          shots.lastKill({ x: kill.x, y: kill.y }, pose);
+        }
+      }
       const poses = blended(result);
       syncTanks(poses, events, seconds);
       const player = poses.find((p) => p.faction === "player");
@@ -550,7 +585,23 @@ async function main() {
       feedback.triggerEvents(events);
       feedback.step(seconds);
       pose = follow.step(seconds, subject, { zoom: threats >= ARENA_GAME.threatCount });
+      const shotPose = shots.step(seconds, pose, inputBusy(input.state()));
+      if (shotPose) {
+        const fp = viewFootprint(fit, shotPose.dolly);
+        pose = poseFor(fit, clampFocus(shotPose.focus, fp, follow.limits), shotPose.dolly, fp);
+      }
       applyCamera();
+      const dofAt = shots.dof();
+      if (dofAt) {
+        engine.set_dof_enabled(true);
+        engine.set_dof_focus_distance(Math.hypot(pose.position.x - dofAt.x, pose.position.y - height(dofAt.x, dofAt.y), pose.position.z - dofAt.y));
+        engine.set_dof_focal_length(ARENA_VIEW.shots.dof.focalLength);
+        engine.set_dof_aperture(ARENA_VIEW.shots.dof.aperture);
+        dofOn = true;
+      } else if (dofOn) {
+        engine.set_dof_enabled(false);
+        dofOn = false;
+      }
       refreshLamps(pose.focus.x, pose.focus.y);
       weather.update(subject.x, subject.y, seconds, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
 
@@ -665,11 +716,14 @@ async function main() {
       frames: frames.snapshot(),
       steps: loop ? { steps: loop.steps, dropped: loop.dropped } : null,
       pool: { size: pool.size, cap: pool.cap, active: pool.active.size, idle: pool.idle.length },
-      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint } : null,
+      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint, class: fit.class, groundWidth: fit.width } : null,
+      shot: shots.snapshot(),
+      dof: dofOn,
       viewport,
       quality: quality.snapshot(),
       lighting: lighting?.readback ?? null,
       shadowMap,
+      shadow: shadow.snapshot(),
       lights: lightPool.snapshot(),
       commits,
       commitErrors: log.filter((entry) => entry.type === "commit-error").length,
@@ -708,6 +762,8 @@ async function main() {
     begin,
     restart: (seed) => start(seed ?? seedFromParams()),
     pin: (point) => follow.pin(point),
+    shots,
+    direct: (kind, point) => shots.start(kind, point, pose),
   });
 }
 

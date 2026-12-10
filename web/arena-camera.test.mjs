@@ -10,10 +10,13 @@ import {
   groundWidth,
   outlineLimits,
   springStep,
+  viewClass,
   viewFootprint,
 } from "./arena/camera.mjs";
 import { buildScene } from "./arena/scenes.mjs";
 import { createPoseScript } from "./arena/script.mjs";
+import { createShadowFollow, shadowHalfNeeded, shadowTexel, sunBasis } from "./arena/shadow-follow.mjs";
+import { STAGE_THEMES } from "./stage-themes.mjs";
 
 const C = ARENA_VIEW.camera;
 const ASPECTS = [16 / 9, 1280 / 800, 440 / 956, 1280 / 720, 956 / 440];
@@ -48,6 +51,52 @@ test("the follow view keeps fov and elevation from the table and sees the table'
   }
   assert.equal(groundWidth(16 / 9), C.groundWidth.landscape);
   assert.equal(groundWidth(440 / 956), C.groundWidth.portrait);
+});
+
+test("the large-screen class widens the ground view only from the table's short side up", () => {
+  const L = C.largeScreen;
+  assert.equal(viewClass(L.minShortSide - 1), "standard");
+  assert.equal(viewClass(L.minShortSide), "large");
+  assert.equal(viewClass(undefined), "standard");
+  assert.equal(viewClass(null), "standard");
+  assert.equal(groundWidth(1280 / 800, 800), L.groundWidth.landscape);
+  assert.equal(groundWidth(800 / 1280, 800), L.groundWidth.portrait);
+  assert.equal(groundWidth(956 / 440, 440), C.groundWidth.landscape);
+  assert.equal(groundWidth(440 / 956, 440), C.groundWidth.portrait);
+  const large = fitFollowView({ aspect: 1280 / 800, shortSide: 800 });
+  assert.equal(large.class, "large");
+  assert.equal(large.width, L.groundWidth.landscape);
+  assert.equal(fitFollowView({ aspect: 1280 / 800 }).class, "standard");
+  assert.equal(fitFollowView({ aspect: 1280 / 800, shortSide: 500 }).class, "standard");
+});
+
+test("the shadow frustum sized to the large view covers every caster in it, at the stated texel", () => {
+  const S = ARENA_VIEW.shadow;
+  for (const [half, mapSize] of [[S.half, S.mapSize], [S.large.half, S.large.mapSize]]) {
+    assert.ok(Math.abs(shadowTexel(half, mapSize) - S.texel) < 1e-9, `texel ${shadowTexel(half, mapSize)} != ${S.texel}`);
+  }
+  assert.ok(shadowTexel(S.half, S.large.mapSize) <= S.texel, "a larger map only refines the texel");
+  const suns = Object.values(STAGE_THEMES).map((t) => t.sun);
+  for (const [w, h] of [[1280, 800], [800, 1280]]) {
+    const fit = fitFollowView({ aspect: w / h, shortSide: Math.min(w, h) });
+    const foot = viewFootprint(fit);
+    for (const sun of suns) {
+      const need = shadowHalfNeeded(foot, sunBasis(sun.azimuthDeg, sun.elevationDeg));
+      assert.ok(need <= S.large.half, `${w}x${h} sun ${sun.azimuthDeg}/${sun.elevationDeg}: needs ${need.toFixed(2)} > ${S.large.half}`);
+    }
+  }
+});
+
+test("reframe resizes the live shadow frustum and keeps the allocated map's texel", () => {
+  const calls = [];
+  const engine = { set_shadow_frustum: (...a) => calls.push(a), set_shadow_target: () => true };
+  const shadow = createShadowFollow(engine, { sun: { azimuthDeg: 35, elevationDeg: 48 }, half: ARENA_VIEW.shadow.half, mapSize: ARENA_VIEW.shadow.large.mapSize });
+  shadow.frame();
+  assert.deepEqual(calls.at(-1), [-17, 17, 17, -17, ARENA_VIEW.shadow.near, ARENA_VIEW.shadow.far]);
+  shadow.reframe(ARENA_VIEW.shadow.large.half);
+  assert.deepEqual(calls.at(-1), [-34, 34, 34, -34, ARENA_VIEW.shadow.near, ARENA_VIEW.shadow.far]);
+  assert.equal(shadow.half, 34);
+  assert.ok(Math.abs(shadow.texel - 68 / 2048) < 1e-9);
 });
 
 test("the follow view reuses frameView's HUD solver: a top bar pushes the window out from under it", () => {
