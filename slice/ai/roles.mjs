@@ -236,6 +236,7 @@ function assault(squad, brain, tank, player, time) {
     order.point = aim.point;
     order.fire = true;
     order.ready = true;
+    if (breachChunk(squad, tank)) brain.goal = null;
     return;
   }
   const wall = breachChunk(squad, tank);
@@ -543,7 +544,17 @@ function settle(squad, brain, tank, player, time) {
   brain.face = towardPlayer(tank, player);
 }
 
-function yieldTo(squad, brain, tank, ot, time) {
+function occupied(tanks, tank, x, y) {
+  for (const t of tanks) {
+    if (t === tank || t.strongpoint !== true || !(t.sp > 0)) continue;
+    const dx = t.x - x;
+    const dy = t.y - y;
+    if (dx * dx + dy * dy < 4 * TANK.radius * TANK.radius) return true;
+  }
+  return false;
+}
+
+function yieldTo(squad, brain, tank, ot, time, tanks) {
   const dx = tank.x - ot.x;
   const dy = tank.y - ot.y;
   const side = dx * -ot.fy + dy * ot.fx >= 0 ? 1 : -1;
@@ -553,7 +564,7 @@ function yieldTo(squad, brain, tank, ot, time) {
   ]);
   options.push([tank.x - tank.fx * STEERING.yieldStep, tank.y - tank.fy * STEERING.yieldStep]);
   for (const [x, y] of options) {
-    if (!standable(squad.planner, x, y)) continue;
+    if (!standable(squad.planner, x, y) || occupied(tanks, tank, x, y)) continue;
     brain.yieldAt = [x, y];
     brain.yieldUntil = time + STEERING.yieldTime;
     brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };
@@ -581,7 +592,7 @@ function makeWay(squad, brain, tank, ctx, time) {
   }
   const holding = brain.goal === null || !brain.navigator.wants;
   if (!holding && blocker && (blocker.convoy === true || blocker.strongpoint === true)) {
-    yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time);
+    yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time, ctx.tanks);
     return;
   }
   if (!holding && brain.navigator.stall.level < 1) return;
@@ -595,10 +606,10 @@ function makeWay(squad, brain, tank, ctx, time) {
     const d = Math.sqrt(dx * dx + dy * dy);
     if (d > reach || d < EPS || (dx * ot.fx + dy * ot.fy) / d < STEERING.yieldCos) continue;
     if (!holding && -(dx * tank.fx + dy * tank.fy) / d < STEERING.yieldCos) continue;
-    if (yieldTo(squad, brain, tank, ot, time)) return;
+    if (yieldTo(squad, brain, tank, ot, time, ctx.tanks)) return;
   }
   if (holding) return;
-  if (blocker) yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time);
+  if (blocker) yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time, ctx.tanks);
 }
 
 function offLanePoint(planner, x, y) {

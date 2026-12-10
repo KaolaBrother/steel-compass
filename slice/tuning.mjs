@@ -195,7 +195,7 @@ export const UNITS = Object.freeze({
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
   warden: Object.freeze({ armor: "fortress", sp: 160, gun: "power", frontArc: 75, hull: "casemate", roles: Object.freeze([]) }),
   marshal: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "launcher", roles: Object.freeze([]) }),
-  crown: Object.freeze({ armor: "fortress", sp: 100, gun: "power", frontArc: 75, hull: "crawler", roles: Object.freeze([]) }),
+  crown: Object.freeze({ armor: "fortress", sp: 84, gun: "power", frontArc: 75, hull: "crawler", roles: Object.freeze([]) }),
 });
 
 export const FIRE = Object.freeze({
@@ -596,12 +596,12 @@ export const CROWN = Object.freeze({
   length: 5.2,
   width: 4.8,
   body: 2.3,
-  sp: Object.freeze([28, 40, 32]),
+  sp: Object.freeze([24, 32, 28]),
   weak: Object.freeze([Object.freeze({ front: 0, side: 0, rear: 0 }), Object.freeze({ side: 1, rear: 1 }), Object.freeze({ side: 0, rear: 2 })]),
   turrets: Object.freeze({ count: 4, inset: 0.8, height: 1.2 }),
   collar: Object.freeze({ span: 240, turn: 25, multiplier: 1 }),
   phases: Object.freeze([Object.freeze(["salvo", "barrage"]), Object.freeze(["sweep", "barrage"]), Object.freeze(["volley", "sweep", "barrage"])]),
-  escorts: Object.freeze([Object.freeze([]), Object.freeze([]), Object.freeze([Object.freeze({ unit: "basic", role: "assault" }), Object.freeze({ unit: "fast" })])]),
+  escorts: Object.freeze([Object.freeze([]), Object.freeze([]), Object.freeze([Object.freeze({ unit: "basic", role: "assault" })])]),
   sight: 30,
   roam: 3.5,
   reach: 1.5,

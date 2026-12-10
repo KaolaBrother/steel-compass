@@ -117,7 +117,7 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "pickets", gates: ["north", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
-        { id: "ford-raid", gates: ["west"], trigger: { at: 10 }, units: [{ unit: "fast", role: "hunter" }, { unit: "basic", role: "assault" }] },
+        { id: "ford-raid", gates: ["west"], trigger: { at: 10 }, units: [{ unit: "fast", role: "hunter" }, { unit: "basic", role: "assault", carrier: "support-charge" }] },
         { id: "column", gates: ["north", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
         { id: "dock-guns", gates: ["dock"], trigger: { at: 40 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "assault", carrier: "repair" }] },
         { id: "counter", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "assault" }, { unit: "fast" }] },

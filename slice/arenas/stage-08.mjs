@@ -138,7 +138,7 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "pickets", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
-        { id: "lane-rush", gates: ["east"], trigger: { at: 10 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }] },
+        { id: "lane-rush", gates: ["east"], trigger: { at: 10 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault", carrier: "support-charge" }] },
         { id: "catwalk", gates: ["north"], trigger: { at: 18 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "hunter" }] },
         { id: "second-relay", gates: ["west", "east"], trigger: { progress: 0.34 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }, { unit: "mortar", role: "artillery" }] },
         { id: "third-relay", gates: ["north", "east"], trigger: { progress: 0.67 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
@@ -150,7 +150,7 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "furnaces", gates: ["furnace"], trigger: { at: 0 }, units: [{ unit: "armor", role: "twin", mark: true }, { unit: "armor", role: "twin", mark: true }] },
-        { id: "stokers", gates: ["east", "west"], trigger: { at: 20 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }] },
+        { id: "stokers", gates: ["east", "west"], trigger: { at: 4 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }] },
         { id: "last", gates: ["north", "east"], trigger: { progress: 0.5 }, units: [{ unit: "power", role: "hunter", carrier: "shield" }] },
       ],
     },

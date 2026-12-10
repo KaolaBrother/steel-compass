@@ -242,7 +242,7 @@ export function firesShells(gun) {
 export function firePlayerGun(sim, action, events, at, fireShellFn) {
   const gun = sim.state.player.gun;
   if (gun === "howitzer") return launchLob(sim, action, events, at);
-  if (gun === "railgun") return startCharge(sim, events, at);
+  if (gun === "railgun") return sim.state.charge === null ? startCharge(sim, events, at) : null;
   return fireShellFn();
 }
 

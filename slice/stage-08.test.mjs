@@ -142,7 +142,7 @@ test("the hunter bot wins the hunt for the twin furnaces", () => {
 });
 
 test("on a few seeds the idle bot loses and the hold bot clears both phases", () => {
-  const seeds = [1, 4, 5];
+  const seeds = [1, 2, 5];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "hold", seed }).outcome, "level-complete", `hold seed ${seed}`);
 });

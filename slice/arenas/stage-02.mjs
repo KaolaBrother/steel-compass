@@ -174,7 +174,7 @@ export const STAGE_02_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "street-head", gates: ["southeast", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },
-        { id: "alley-tail", gates: ["west", "northwest"], trigger: { at: 15 }, units: [{ unit: "fast" }, { unit: "basic", role: "hunter" }] },
+        { id: "alley-tail", gates: ["west", "northwest"], trigger: { at: 15 }, units: [{ unit: "fast" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
         { id: "crescent-block", gates: ["southeast", "east"], trigger: { progress: 0.35 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "assault" }] },
         { id: "rear-scouts", gates: ["west", "northwest"], trigger: { progress: 0.65 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
       ],

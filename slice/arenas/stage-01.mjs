@@ -119,7 +119,7 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
       beats: [
         { id: "first-carts", gates: ["north", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
         { id: "side-streets", gates: ["west", "northeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "assault", carrier: "repair" }] },
-        { id: "market-rush", gates: ["southwest", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }, { unit: "basic", role: "assault" }] },
+        { id: "market-rush", gates: ["southwest", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter", carrier: "support-charge" }, { unit: "fast" }, { unit: "basic", role: "assault" }] },
         { id: "last-push", gates: ["east", "west", "northeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "fast" }] },
       ],
     },

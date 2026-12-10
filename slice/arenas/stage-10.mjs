@@ -112,7 +112,7 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "first-assault", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "fast" }] },
-        { id: "sappers", gates: ["south", "east"], trigger: { at: 18 }, units: [{ unit: "sapper" }, { unit: "basic", role: "hunter" }] },
+        { id: "sappers", gates: ["south", "east"], trigger: { at: 18 }, units: [{ unit: "sapper" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
         { id: "mortar-line", gates: ["west"], trigger: { at: 40 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "fast" }] },
         { id: "heavy-push", gates: ["east", "north"], trigger: { left: 1 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
         { id: "last-wave", gates: ["south", "west"], trigger: { at: 70 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },

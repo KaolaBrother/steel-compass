@@ -136,7 +136,7 @@ test("the Crown is a fortress crawler three tanks wide with four corner turrets 
   assert.equal(boss.crown.turrets.length, 4);
   assert.equal(CROWN.collar.span, 240);
   assert.ok(Math.abs(Math.acos(boss.gap.cos) * 2 - 120 * DEG) < EPS, "the gap is 120 degrees");
-  assert.deepEqual(CROWN.escorts.map((e) => e.length), [0, 0, 2]);
+  assert.deepEqual(CROWN.escorts.map((e) => e.length), [0, 0, 1]);
   assert.equal(only(d.log, "enemy-spawned")[0].unit, "crown");
 });
 
@@ -397,7 +397,7 @@ test("a barrage marks the player's ground and lands 1.4 s later: standing still 
   assert.equal(p.sp, sp);
 });
 
-test("phase 3 opens the core on the stern only, brings two escorts and adds a volley of four homing missiles", () => {
+test("phase 3 opens the core on the stern only, brings an escort and adds a volley of four homing missiles", () => {
   const d = fighting();
   const boss = toCore(d);
   anchor(d);

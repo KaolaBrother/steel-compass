@@ -132,7 +132,7 @@ export const STAGE_03_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "pickets", gates: ["north", "northeast"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
-        { id: "mortar-line", gates: ["northwest"], trigger: { at: 15 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "hunter" }] },
+        { id: "mortar-line", gates: ["northwest"], trigger: { at: 15 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
         { id: "counter", gates: ["north", "northeast"], trigger: { progress: 0.34 }, units: [{ unit: "fast" }, { unit: "power", role: "hunter" }] },
         { id: "relief", gates: ["northwest", "north"], trigger: { progress: 0.67 }, units: [{ unit: "basic", role: "assault" }, { unit: "mortar", role: "artillery" }] },
       ],

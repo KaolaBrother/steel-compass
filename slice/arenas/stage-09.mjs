@@ -95,7 +95,7 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "harbour-watch", gates: ["south", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },
-        { id: "quay-raid", gates: ["south"], trigger: { at: 10 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
+        { id: "quay-raid", gates: ["south"], trigger: { at: 10 }, units: [{ unit: "basic", role: "hunter", carrier: "support-charge" }, { unit: "basic", role: "assault" }] },
         { id: "mole-ambush", gates: ["mole"], trigger: { at: 18 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }] },
         { id: "breakwater", gates: ["mole", "west"], trigger: { progress: 0.3 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }] },
         { id: "relief", gates: ["west", "north"], trigger: { progress: 0.5 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
