@@ -275,6 +275,15 @@ export const PROPS = Object.freeze({
     padOffset: 2.4,
     muzzle: 0.35,
   }),
+  pipeline: Object.freeze({ radius: 0.3, height: "low", spread: 0.2, burn: 8, fire: 1.6 }),
+});
+
+export const STORM = Object.freeze({
+  period: 35,
+  first: 12,
+  sight: 8,
+  width: 14,
+  speed: 4.5,
 });
 
 export const MASONRY = Object.freeze({
@@ -358,7 +367,7 @@ export const ARENA_VIEW = Object.freeze({
     bridgeSag: 0.9,
     creakWobble: 0.05,
     creakRate: 9,
-    fires: 6,
+    fires: 16,
     firePulse: Object.freeze({ intensity: 14, range: 5, priority: 2 }),
     fireFlicker: 11,
   }),

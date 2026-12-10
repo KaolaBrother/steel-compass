@@ -21,7 +21,7 @@ import { circleContact, pointInPolygon, pointInShape, prepareShape } from "./geo
 import { createTank, createWorld, heightAt, stepTanks } from "./kinematics.mjs";
 import { ARENA, DRIVE, TANK, TERRAIN } from "./tuning.mjs";
 
-const APPENDIX_KEYS = ["revision", "size", "outline", "solids", "chunks", "tiers", "ramps", "water", "surfaces", "props", "cover", "markers", "nav", "budget", "view"];
+const APPENDIX_KEYS = ["revision", "size", "outline", "solids", "chunks", "tiers", "ramps", "water", "surfaces", "props", "cover", "markers", "weather", "nav", "budget", "view"];
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
