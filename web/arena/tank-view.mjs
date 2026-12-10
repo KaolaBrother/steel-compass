@@ -3,6 +3,7 @@ import { ARENA_VIEW } from "../../slice/tuning.mjs";
 import { uv2BoxGeometry } from "../fx-cards.mjs";
 import { enter, leave } from "../fx-park.mjs";
 import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
+import { DESERT_LOOK } from "./desert.mjs";
 
 const GOLD = [0.48, 0.33, 0.07];
 const TEAL = [0.08, 0.5, 0.44];
@@ -402,6 +403,26 @@ const BUILDS = {
       turretY: HULL_TOP,
     };
   },
+  strongpoint(c) {
+    const bottom = [[-1.25, 1.1], [1.25, 1.1], [1.25, -1.1], [-1.25, -1.1]];
+    const top = bottom.map(([x, z]) => [x * 0.82, z * 0.8]);
+    return {
+      hull: [
+        { geometry: frustumGeometry(0, 1.15, bottom, top), color: c.hull },
+        box(2.25, 0.14, 1.95, { y: 1.22, color: DESERT_LOOK.roof }),
+        box(1.3, 0.16, 0.14, { y: 0.82, z: -0.95, rx: -0.12, color: DESERT_LOOK.slit }),
+        box(1, 0.9, 0.08, { y: 0.47, z: 1.07, color: DESERT_LOOK.slit }),
+        box(0.78, 0.74, 0.1, { y: 0.42, z: 1.1, color: c.accent }),
+      ],
+      turret: [box(0.38, 0.22, 0.24, { z: -0.86, color: DESERT_LOOK.roof }), barrel(0.09, 0.8, 0, 0, -1.2, { color: DARK })],
+      sides: [
+        box(0.5, 0.42, 2.1, { color: DESERT_LOOK.berm }),
+        box(0.36, 0.2, 1.7, { y: 0.28, color: DESERT_LOOK.palette.sandbag }),
+      ],
+      track: { x: 1.45, h: 0.42, len: 2.1 },
+      turretY: 0.82,
+    };
+  },
   bastion(c) {
     return {
       hull: [
@@ -420,6 +441,7 @@ const BUILDS = {
 export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper"]);
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
+export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint"]);
 
 const KIND_INFO = Object.freeze({
   basic: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f8a74), scale: 1 }),
@@ -430,6 +452,7 @@ const KIND_INFO = Object.freeze({
   rail: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x123a80), scale: 1 }),
   bulwark: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x4a3012), scale: 1.12 }),
   sapper: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x6b7524), scale: 1 }),
+  strongpoint: Object.freeze({ faction: "enemy", hull: DESERT_LOOK.clay, accent: hex(0x7a3b1c), scale: 1 }),
   vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
   scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),
   bastion: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1.12 }),
@@ -479,7 +502,7 @@ function kindParts(kind) {
   return {
     hull: kindGeometry(kind, "hull", () => mergeColored(scaleParts(built.hull, scale))),
     turret: kindGeometry(kind, "turret", () => mergeColored(scaleParts(built.turret, scale))),
-    track: kindGeometry(kind, "track", () => mergeColored(scaleParts(trackGeometry(track), scale))),
+    track: kindGeometry(kind, "track", () => mergeColored(scaleParts(built.sides ?? trackGeometry(track), scale))),
     trackX: (track.x ?? 1.02) * scale,
     trackY: ((track.h ?? 0.56) / 2) * scale,
     turretY: (built.turretY ?? HULL_TOP) * scale,

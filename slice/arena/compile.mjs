@@ -151,7 +151,9 @@ function compileWeather(weather, outline) {
     if (s < lo) lo = s;
     if (s > hi) hi = s;
   }
-  return { storm: { kind: weather.storm, heading, from: lo, to: hi } };
+  const storm = { kind: weather.storm, heading, from: lo, to: hi };
+  if (weather.first !== undefined) storm.first = weather.first;
+  return { storm };
 }
 
 export function deckPolygon(from, to, width) {

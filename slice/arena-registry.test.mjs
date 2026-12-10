@@ -40,7 +40,7 @@ test("stage 1 is Market Plaza, and a stage is found by number or by id", () => {
 });
 
 test("the next stage follows registry order and the last stage has none", () => {
-  const two = [...ARENA_REGISTRY, { number: ARENA_REGISTRY.at(-1).number + 1, stage: PROVING_STAGE, title: "试车场", hour: "sun" }];
+  const two = [ARENA_REGISTRY[0], { number: ARENA_REGISTRY[0].number + 1, stage: PROVING_STAGE, title: "试车场", hour: "sun" }];
   assert.equal(nextRegisteredStage(1, two).stage, PROVING_STAGE);
   assert.equal(nextRegisteredStage(two.at(-1).number, two), null);
   assert.equal(nextRegisteredStage(ARENA_REGISTRY.at(-1).number), null);

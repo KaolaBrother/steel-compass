@@ -32,9 +32,9 @@ export function viewKindOf(tank) {
 export function capturePoses(sim) {
   const { state } = sim;
   const out = [];
-  const tanks = state.alive ? [state.player, ...state.enemies] : state.enemies;
+  const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
   if (state.convoy) tanks.push(state.convoy);
-  tanks.push(...state.strongpoints);
+  tanks.push(...state.strongpoints.filter((s) => s.sp > 0));
   for (const t of tanks) {
     out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
   }

@@ -325,3 +325,15 @@ test("arenas without weather or pipelines keep their revision and their world st
   const tank = { x: 0, y: 0, tier: 0, sp: 1 };
   assert.equal(canSee(ctx.planner, tank, { x: 20, y: 0, tier: 0, sp: 1 }), true);
 });
+
+test("an arena may bring its first sandstorm front forward; the period stays the shared one", () => {
+  assert.throws(() => sandstorm({ heading: [1, 0], first: -1 }), /first front/);
+  const early = compileArena(yard({ weather: sandstorm({ heading: [1, 0], first: 3 }) })).weather.storm;
+  assert.equal(early.first, 3);
+  assert.equal(compileArena(STORMY).weather.storm.first, undefined);
+  assert.equal(stormBand(early, 3 - DT), null);
+  assert.equal(stormBand(early, 3).front, 0);
+  assert.equal(stormBand(early, 3 + STORM.period).front, 1);
+  assert.equal(nextFront(early, 0), 3);
+  assert.ok(Math.abs(nextFront(early, 5) - (STORM.period - 2)) < 1e-9);
+});

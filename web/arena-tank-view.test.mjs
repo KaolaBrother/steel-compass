@@ -2,10 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Group } from "@vrpai/sdk";
 import { ARENA_VIEW } from "../slice/tuning.mjs";
+import { STAGE_03_ENCOUNTER } from "../slice/arenas/stage-03.mjs";
+import { DESERT_LOOK } from "./arena/desert.mjs";
 import { blendPose } from "./arena/loop.mjs";
 import { countMeshes } from "./arena/readout.mjs";
+import { capturePoses, createArenaSession } from "./arena/session.mjs";
 import {
   ENEMY_VIEW_KINDS,
+  OBJECTIVE_VIEW_KINDS,
   PLAYER_VIEW_KINDS,
   TANK_VIEW_KINDS,
   createTankPool,
@@ -141,4 +145,44 @@ test("a parked view adds nothing the mesh counter sees", () => {
   pool.reinstate(view);
   view.enterScene(scene);
   assert.equal(countMeshes(scene).meshes, withTank);
+});
+
+test("a bunker is a four-mesh desert strongpoint with its gun slit in front and its door at the rear", () => {
+  assert.deepEqual([...OBJECTIVE_VIEW_KINDS], ["strongpoint"]);
+  const view = createTankView({ kind: "strongpoint", id: 9 });
+  assert.equal(view.meshes.length, B.tankMeshes);
+  assert.equal(view.faction, "enemy");
+  for (const mesh of view.meshes) assertLayout(mesh.geometry, mesh.name);
+  const hull = view.meshes[0].geometry;
+  const pos = hull.getAttribute("position");
+  const color = hull.getAttribute("color");
+  const near = (i, rgb) => rgb.every((c, k) => Math.abs(color.array[i * 3 + k] - c) < 1e-6);
+  let slit = 0;
+  let door = 0;
+  for (let i = 0; i < pos.count; i += 1) {
+    const z = pos.array[i * 3 + 2];
+    if (near(i, DESERT_LOOK.slit) && z < -0.8) slit += 1;
+    if (near(i, [0x7a / 255, 0x3b / 255, 0x1c / 255]) && z > 1) door += 1;
+  }
+  assert.ok(slit > 0, "the firing slit faces forward");
+  assert.ok(door > 0, "the rear door sits on the back face");
+});
+
+test("stage 3 poses its three bunkers, and a destroyed bunker leaves the poses", () => {
+  const session = createArenaSession(STAGE_03_ENCOUNTER, { seed: 1 });
+  const bunkers = () => capturePoses(session.sim).filter((p) => p.kind === "strongpoint");
+  assert.equal(bunkers().length, 3);
+  for (const pose of bunkers()) assert.doesNotThrow(() => createTankView({ kind: pose.kind, id: pose.id }));
+  session.sim.state.strongpoints[0].sp = 0;
+  assert.equal(bunkers().length, 2);
+});
+
+test("posing a stage while the player is down leaves the enemy list as it was", () => {
+  const session = createArenaSession(STAGE_03_ENCOUNTER, { seed: 1 });
+  const { state } = session.sim;
+  state.alive = false;
+  const before = state.enemies.length;
+  for (let k = 0; k < 5; k += 1) capturePoses(session.sim);
+  assert.equal(state.enemies.length, before);
+  assert.equal(capturePoses(session.sim).filter((p) => p.kind === "strongpoint").length, 3);
 });
