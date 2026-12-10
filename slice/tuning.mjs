@@ -275,6 +275,15 @@ export const PROPS = Object.freeze({
     padOffset: 2.4,
     muzzle: 0.35,
   }),
+  pipeline: Object.freeze({ radius: 0.3, height: "low", spread: 0.2, burn: 8, fire: 1.6 }),
+});
+
+export const STORM = Object.freeze({
+  period: 35,
+  first: 12,
+  sight: 8,
+  width: 14,
+  speed: 4.5,
 });
 
 export const MASONRY = Object.freeze({
@@ -347,6 +356,7 @@ export const ARENA_VIEW = Object.freeze({
     far: 400,
   }),
   loop: Object.freeze({ maxSteps: 3 }),
+  storm: Object.freeze({ veil: 0.72, color: Object.freeze([0.78, 0.6, 0.38]), edge: 6, step: 0.001 }),
   shadow: Object.freeze({ half: 17, near: 1, far: 60, mapSize: 1024 }),
   heights: Object.freeze({ full: 2, low: 0.9 }),
   budget: Object.freeze({ staticMeshes: 16, sceneMeshes: 220, tankMeshes: 4, tanks: 7, runMeshes: 3, masonryMeshes: 3, toyMeshes: 24, fixtureMeshes: 1 }),
@@ -358,7 +368,7 @@ export const ARENA_VIEW = Object.freeze({
     bridgeSag: 0.9,
     creakWobble: 0.05,
     creakRate: 9,
-    fires: 6,
+    fires: 16,
     firePulse: Object.freeze({ intensity: 14, range: 5, priority: 2 }),
     fireFlicker: 11,
   }),

@@ -514,6 +514,7 @@ export const ARENA_OBJECTIVE_LABELS = Object.freeze({
 export const ARENA_CLOCK_KINDS = Object.freeze({
   tide: Object.freeze({ label: "潮汐", icon: "clock" }),
   pour: Object.freeze({ label: "浇注", icon: "flame" }),
+  storm: Object.freeze({ label: "沙暴", icon: "cloud" }),
 });
 
 export const ARENA_STYLE_KILLS = Object.freeze({

@@ -2,6 +2,7 @@ import { App, Mesh, MeshStandardMaterial, PerspectiveCamera } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
+import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { STAGE_01_ENCOUNTER } from "../../slice/arenas/stage-01.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
@@ -27,6 +28,7 @@ import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround
 import { createShadowFollow } from "./shadow-follow.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
+import { createStormView } from "./weather-view.mjs";
 import { createWorldView } from "./world-view.mjs";
 
 export const ARENA_GAME = Object.freeze({
@@ -44,7 +46,20 @@ export const ARENA_GAME = Object.freeze({
   pauseKeys: Object.freeze(["Escape", "KeyP"]),
 });
 
+const ARENA_KITS = Object.freeze({
+  desert: Object.freeze({ stage: DESERT_PROVING_STAGE, title: "沙丘试车场", hours: Object.freeze({ 3: "sun", 4: "sunset" }) }),
+});
+
 const params = new URLSearchParams(window.location.search);
+
+function chosenStage() {
+  const kit = ARENA_KITS[params.get("kit")] ?? null;
+  if (!kit) return { stage: STAGE_01_ENCOUNTER, level: ARENA_GAME.level, title: ARENA_GAME.title, hour: ARENA_GAME.hour };
+  const levels = Object.keys(kit.hours).map(Number);
+  const asked = Number(params.get("theme"));
+  const level = levels.includes(asked) ? asked : levels[0];
+  return { stage: kit.stage, level, title: kit.title, hour: kit.hours[level] };
+}
 const passCounter = installPassCounter(window);
 const log = [];
 const report = { state: "boot", log };
@@ -115,7 +130,8 @@ function pickupView(state) {
 }
 
 async function main() {
-  const stage = STAGE_01_ENCOUNTER;
+  const chosen = chosenStage();
+  const stage = chosen.stage;
   const canvas = document.getElementById("scene");
   const hudRoot = document.getElementById("arena-hud");
   const screensRoot = document.getElementById("screens");
@@ -138,10 +154,11 @@ async function main() {
 
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
-  const theme = { ...stageTheme(ARENA_GAME.level), lamps: [] };
+  const theme = { ...stageTheme(chosen.level), lamps: [] };
   const shadow = createShadowFollow(engine, { sun: theme.sun });
   let lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
+  const stormView = createStormView(engine, theme.fog);
 
   let session = createArenaSession(stage, { seed: seedFromParams() });
   const arena = session.sim.ctx.compiled;
@@ -159,7 +176,7 @@ async function main() {
   const hints = createHintLayer(teachingRoot);
   const audio = createAudio();
   const bgm = createBgm();
-  bgm.setStage(ARENA_GAME.level);
+  bgm.setStage(chosen.level);
   bgm.setScene("stage");
 
   let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
@@ -169,7 +186,7 @@ async function main() {
   let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
   let lastPlayer = { x: session.sim.state.player.x, y: session.sim.state.player.y, h: session.sim.state.player.h };
 
-  const firstModel = arenaHudModel(hudInput(session.sim, { stageLabel: ARENA_GAME.title, level: ARENA_GAME.level }), {
+  const firstModel = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
     project: (x, y) => worldToScreen(basis, x, y, height(x, y), viewport),
     protectedRect: { x: 0, y: 0, w: viewport.w, h: viewport.h },
     viewport,
@@ -233,7 +250,7 @@ async function main() {
     loop = makeLoop();
     outcomeShown = null;
     flow.restart();
-    screens.showIntro(arenaIntroModel(stage, { title: ARENA_GAME.title, hour: ARENA_GAME.hour }));
+    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }));
     follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
     pose = follow.snap(session.sim.state.player);
     playerView.enterScene(app.scene);
@@ -354,6 +371,7 @@ async function main() {
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
+  stormView.invalidate();
   applyCamera();
 
   const frames = createFrameStats();
@@ -446,6 +464,7 @@ async function main() {
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
       worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: state.shells.shells, events });
+      if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
       crate.sync(state.upgrades.drop, height, state.time);
@@ -459,7 +478,7 @@ async function main() {
       refreshLamps(pose.focus.x, pose.focus.y);
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
-      const model = arenaHudModel(hudInput(session.sim, { stageLabel: ARENA_GAME.title, level: ARENA_GAME.level }), {
+      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
         project,
         protectedRect: protectedRect(hud, viewport),
         viewport,
@@ -496,6 +515,7 @@ async function main() {
 
       if (quality.update(frameMs)) {
         lighting = applyStageTheme(engine, theme, quality.preset);
+        stormView.invalidate();
         lightPool.setQuality(quality.preset);
         shadow.frame();
         lampAnchor = null;
@@ -550,6 +570,7 @@ async function main() {
       commitErrors: log.filter((entry) => entry.type === "commit-error").length,
       tickErrors: log.filter((entry) => entry.type === "tick-error").length,
       world: worldView.snapshot(),
+      storm: state.world.storm === undefined ? null : { band: state.world.storm, view: stormView.snapshot() },
       crate: crate.shown,
       pick: pick.state(),
       hints: { seen: teaching.seen(), visible: hints.visible() },
