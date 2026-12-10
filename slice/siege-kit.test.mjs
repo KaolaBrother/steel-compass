@@ -156,7 +156,7 @@ test("the tide changes passability, the nav revision and the water plane on one 
   for (let k = 0; k < steps(T.first + T.period + 1); k += 1) {
     const events = step(w);
     const s = w.state.props[0];
-    trace.push({ k: w.state.step, state: s.state, bar: blocked(w, ...bar), quay: blocked(w, ...quay), danger: cost(w, -20, 9) >= NAV_COST.danger && cost(w, -20, 9) < Infinity, revision: w.state.worldRevision, level: level()[1], quayLevel: level()[3], west: level()[0], cross: crossingX(w, findPath(w.ctx.planner, south, north)), events });
+    trace.push({ k: w.state.step, state: s.state, bar: blocked(w, ...bar), quay: blocked(w, ...quay), danger: cost(w, -20, 9) >= NAV_COST.danger && cost(w, -20, 9) < Infinity, revision: w.state.worldRevision, level: level()[1], quayLevel: level()[3], west: level()[0], cross: crossingX(w, findPath(w.ctx.planner, south, north)), sight: lineOfSight(w.ctx.planner, -3, -8, 0, 3, 8, 0), events });
   }
   const at = (state) => trace.findIndex((r) => r.state === state);
   const ebb = at("ebbing");
@@ -170,6 +170,7 @@ test("the tide changes passability, the nav revision and the water plane on one 
   assert.equal(high - flood, steps(T.travel), `the flood takes ${T.travel} s`);
   assert.equal(next - ebb, steps(T.period), `the clock repeats every ${T.period} s`);
 
+  assert.ok(trace.every((r) => r.sight), "water never cuts sight: the tide leaves the lines of sight alone");
   const r0 = trace[0].revision;
   const closed = (r) => r.bar === 1 && r.quay === 1;
   const open = (r) => r.bar === 0 && r.quay === 0;
