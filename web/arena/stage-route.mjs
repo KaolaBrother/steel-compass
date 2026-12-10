@@ -1,6 +1,8 @@
 import { ARENA_REGISTRY, nextRegisteredStage, registeredStage } from "../../slice/arenas/registry.mjs";
 
 export const STAGE_PARAM = "stage";
+export const RUN_PARAM = "run";
+export const DAY_PARAM = "day";
 
 export function routeStage(search, registry = ARENA_REGISTRY) {
   const raw = new URLSearchParams(search).get(STAGE_PARAM);
@@ -19,9 +21,23 @@ export function stageHref(search, number) {
   return `?${params}`;
 }
 
+export function runHref(search, run = "gauntlet") {
+  const params = new URLSearchParams(search);
+  params.delete(STAGE_PARAM);
+  params.delete("kit");
+  params.delete("theme");
+  params.delete("mut");
+  params.delete("phase");
+  params.delete("seed");
+  params.set(RUN_PARAM, run);
+  return `?${params}`;
+}
+
 export function mapHref(search) {
   const params = new URLSearchParams(search);
   params.delete(STAGE_PARAM);
+  params.delete(RUN_PARAM);
+  params.delete(DAY_PARAM);
   params.delete("kit");
   params.delete("theme");
   params.delete("mut");

@@ -63,7 +63,7 @@ export function createUpgradeState(ctx, { seed = 1, drops = 1 } = {}) {
 }
 
 export function landSupply(ctx, state, events, at = null) {
-  if (state.dropsLeft <= 0 || state.drop !== null) return false;
+  if (state.dropsLeft <= 0 || state.drop !== null || state.deck.length === 0) return false;
   const points = ctx.compiled.markers?.supply ?? [];
   if (points.length === 0) return false;
   const i = Math.floor(random(state) * points.length) % points.length;
@@ -309,6 +309,28 @@ export function stepUpgrades(ctx, state, tanks, shells, events, { action = null,
   }
 
   state.step += 1;
+  return state;
+}
+
+export function upgradeCarry(state, player) {
+  const offered = state.drop?.phase === "offer" ? state.drop.cards : [];
+  return {
+    deck: [...state.deck, ...offered],
+    picked: [...state.picked],
+    mineCharges: state.mineCharges,
+    drone: state.drone.on === true,
+    plate: state.plate.on === true,
+    mods: player?.mods ? { ...player.mods } : null,
+  };
+}
+
+export function applyUpgradeCarry(state, player, carry) {
+  state.deck = [...carry.deck];
+  state.picked = [...carry.picked];
+  state.mineCharges = carry.mineCharges;
+  state.drone.on = carry.drone === true;
+  state.plate.on = carry.plate === true;
+  if (carry.mods) Object.assign(modsOf(player), carry.mods);
   return state;
 }
 

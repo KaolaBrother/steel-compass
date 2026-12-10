@@ -423,6 +423,13 @@ test("arena records persist seen flags in the v2 record", () => {
   assert.equal(second.seen("unit-fast"), false);
 });
 
+test("a Gauntlet stage neither writes nor offers the single-stage checkpoint", () => {
+  const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
+  assert.match(game, /enabled: chosen\.number !== null && gauntlet === null && autosaveEnabled\(\)/);
+  const docs = readFileSync(new URL("../docs/save-format.md", import.meta.url), "utf8");
+  assert.match(docs, /version-2 checkpoint is neither written nor offered there/);
+});
+
 test("the arena page reaches browser storage only through its records and checkpoint modules, which write only v2 keys, and v9 keeps its page", () => {
   const files = readdirSync(new URL("./arena/", import.meta.url)).filter((f) => f.endsWith(".mjs"));
   assert.ok(files.includes("records.mjs"));
@@ -432,15 +439,14 @@ test("the arena page reaches browser storage only through its records and checkp
     const text = readFileSync(new URL(`./arena/${file}`, import.meta.url), "utf8");
     assert.ok(!/\.\.\/(records|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
     if (file !== "checkpoint.mjs") assert.ok(!/\.\.\/checkpoint\.mjs/.test(text), `${file} imports the v9 checkpoint writer`);
-    assert.ok(!/sessionStorage|indexedDB/.test(text), `${file} touches session storage or IndexedDB`);
     if (file !== "checkpoint.mjs") assert.ok(!/3dbattlecity:checkpoint:v1/.test(text), `${file} names the v9 checkpoint key`);
     if (storageModules.has(file)) continue;
-    assert.ok(!/localStorage/.test(text), `${file} touches browser storage`);
+    assert.ok(!/localStorage|sessionStorage|indexedDB/.test(text), `${file} touches browser storage`);
     assert.ok(!/3dbattlecity:/.test(text), `${file} names a storage key`);
   }
   const records = readFileSync(new URL("./arena/records.mjs", import.meta.url), "utf8");
-  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
-  assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]), ["ARENA_RECORDS.key"]);
+  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:gauntlet:run", "3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
+  assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]).sort(), ["ARENA_RECORDS.key", "ARENA_RECORDS.runKey"]);
   const checkpoint = readFileSync(new URL("./arena/checkpoint.mjs", import.meta.url), "utf8");
   assert.deepEqual([...checkpoint.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:checkpoint:v1", "3dbattlecity:checkpoint:v2"]);
   const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");

@@ -20,6 +20,8 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   next: "下一关",
   map: "地图",
   lastStage: "已通过最后一关",
+  gauntlet: "远征",
+  gauntletDone: "远征完成",
   unknownStage: "找不到这一关",
   unknownStageMessage: (asked) => `没有「${asked}」这一关。`,
   pickStage: "可以进入的关卡：",
@@ -44,7 +46,7 @@ export const OBJECTIVE_FACES = Object.freeze({
 
 const FALLBACK_LOOK = Object.freeze({ name: "敌军", icon: "tank", does: "shell" });
 
-export function arenaIntroModel(stage, { title, hour = "sunrise" }) {
+export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [] }) {
   const counts = new Map();
   for (const phase of stage.phases) {
     for (const beat of phase.beats) {
@@ -54,6 +56,7 @@ export function arenaIntroModel(stage, { title, hour = "sunrise" }) {
   return {
     title,
     hour,
+    mutators,
     roster: [...counts].map(([kind, count]) => {
       const look = ENEMY_LOOKS[kind] ?? FALLBACK_LOOK;
       return { kind, count, name: look.name, icon: look.icon };
@@ -62,11 +65,11 @@ export function arenaIntroModel(stage, { title, hour = "sunrise" }) {
   };
 }
 
-export function arenaResultsModel(state, { medals = [], mutators = [], newBestScore = false, newBestTime = false } = {}) {
+export function arenaResultsModel(state, { medals = [], mutators = [], newBestScore = false, newBestTime = false, stageScore = null } = {}) {
   const result = state.result;
   return {
     ...resultsModel({
-      stats: { bonuses: result.bonuses, stageScore: state.score, stars: result.stars, timeSeconds: result.timeSeconds },
+      stats: { bonuses: result.bonuses, stageScore: stageScore ?? state.score, stars: result.stars, timeSeconds: result.timeSeconds },
       tally: state.tally,
       score: state.score,
       newBestScore,
@@ -201,14 +204,23 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
       icon(row, goal.icon, 28);
       node(row, "intro-goal-text", "span", goal.text);
     }
+    if (model.mutators?.length > 0) {
+      const fixed = node(band, "arena-mutators intro-mutators");
+      for (const mutator of model.mutators) {
+        const badge = node(fixed, "arena-mutator", "span");
+        icon(badge, mutator.icon ?? "warning", 16, "stage-icon arena-mutator-icon");
+        node(badge, "arena-mutator-name", "span", `${mutator.name} ×${mutator.multiplier}`);
+      }
+    }
     if (card) band.append(card);
     node(band, "arena-skip", "p", hint);
     intro.hidden = false;
   }
 
-  function showResults(model, { next = null, last = false } = {}) {
+  function showResults(model, { next = null, last = false, lastText = null } = {}) {
     nextButton.hidden = next === null;
     replayButton.classList.toggle("button-primary", next === null);
+    lastLine.textContent = lastText ?? L.lastStage;
     lastLine.hidden = !last;
     tally = { model, elapsed: 0 };
     tallyView.show(model);

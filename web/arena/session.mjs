@@ -83,14 +83,12 @@ function sameSessionStage(a, b) {
   return am.length === bm.length && am.every((id) => bm.includes(id)) && stageRevision(a) === stageRevision(b);
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, sim: restored = null } = {}) {
-  if (restored !== null && !sameSessionStage(restored.stage, stage)) throw new Error("restored arena session belongs to another stage");
-  const sim = restored ?? createArenaSlice(stage, { seed, loadout, phase });
+export function sessionFromSim(sim) {
   const opening = sim.events.splice(0, sim.events.length);
   return {
-    stage,
+    stage: sim.stage,
     sim,
-    seed: sim.state?.seed ?? seed,
+    seed: sim.state.seed,
     opening,
     step(action) {
       return stepArenaSlice(sim, action);
@@ -99,6 +97,11 @@ export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0,
     markers: () => arenaMarkers(sim),
     poses: () => capturePoses(sim),
   };
+}
+
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, sim: restored = null } = {}) {
+  if (restored !== null && !sameSessionStage(restored.stage, stage)) throw new Error("restored arena session belongs to another stage");
+  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase }));
 }
 
 const hit = { s: 0, nx: 0, ny: 0 };

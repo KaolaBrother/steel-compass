@@ -4,7 +4,8 @@ import test from "node:test";
 import { arenaMapNodes, arenaStageCard, openThrough } from "../slice/arena-map.mjs";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { compileArena } from "../slice/arena/compile.mjs";
-import { MAP_LABELS, arenaMapGroups, createArenaCampaignMap, paintArenaThumb } from "./arena/campaign-map.mjs";
+import { gauntletDay } from "../slice/gauntlet.mjs";
+import { GAUNTLET_MAP_LABELS, MAP_LABELS, arenaMapGroups, createArenaCampaignMap, paintArenaThumb } from "./arena/campaign-map.mjs";
 import { STAGE_01_ENCOUNTER, STAGE_01_MEDALS } from "../slice/arenas/stage-01.mjs";
 import { stageTheme } from "./stage-themes.mjs";
 
@@ -157,7 +158,8 @@ test("the map paints a node per stage with hour groups, thumbnails, stars and me
   const host = fakeElement();
   const { m } = map(host, fakeRecords({ 1: { stars: 2, medals: ["bell-toll"] } }, 3));
   const groups = host.children[0].children;
-  assert.deepEqual(arenaMapGroups().map((g) => [g.hour, g.entries.length]), groups.map((g) => [g.dataset.hour, g.children[1].children.length]));
+  assert.deepEqual(arenaMapGroups().map((g) => [g.hour, g.entries.length]), groups.slice(0, arenaMapGroups().length).map((g) => [g.dataset.hour, g.children[1].children.length]));
+  assert.equal(groups[arenaMapGroups().length].dataset.hour, "gauntlet");
   const node = nodeOf(host, 1);
   assert.equal(node.dataset.locked, "false");
   assert.equal(node.classList.contains("is-current"), false);
@@ -200,6 +202,58 @@ test("the card lists each medal's ask with its earned state", () => {
   assert.match(items[1].textContent, /桶爆/);
   assert.match(items[1].textContent, /油桶连锁炸毁一辆坦克/);
   assert.equal(items[0].dataset.earned, "false");
+});
+
+test("the gauntlet node sits after the ten stages and stays locked until stage ten clears", () => {
+  const host = fakeElement();
+  const { m } = map(host, fakeRecords({}, 4), { gauntlet: () => ({ unlocked: false, best: null, day: gauntletDay("2026-01-05") }) });
+  const gauntlet = host.children[0].children.at(-1);
+  const button = gauntlet.children[1].children[0];
+  assert.equal(button.dataset.control, "gauntlet");
+  assert.equal(button.dataset.locked, "true");
+  assert.match(button.getAttribute?.("aria-label") ?? button.attributes["aria-label"], /通关第十关后解锁/);
+  assert.equal(m.chooseGauntlet(), false);
+  assert.equal(m.state().gauntlet.unlocked, false);
+  assert.equal(m.state().gauntletCard, false);
+});
+
+test("the unlocked gauntlet card shows the day's mutators and best run, and start launches the run", () => {
+  const host = fakeElement();
+  const launched = [];
+  const day = gauntletDay("2026-01-05");
+  const info = { unlocked: true, best: { day: "2026-01-04", cleared: 7, score: 9000, time: 500, mutators: ["rush", "blackout"] }, day };
+  const { m } = map(host, fakeRecords({}, 10), { gauntlet: () => info, onGauntlet: () => launched.push("go") });
+  const button = host.children[0].children.at(-1).children[1].children[0];
+  assert.equal(button.dataset.locked, "false");
+  assert.match(button.textContent, /7\/10/);
+  button.click();
+  assert.equal(m.state().gauntletCard, true);
+  const card = host.children[1];
+  assert.match(card.textContent, /今日种子 2026-01-05/);
+  assert.match(card.textContent, /急行 ×1.15/);
+  assert.match(card.textContent, /夜战 ×1.15/);
+  assert.match(card.textContent, /7\/10/);
+  assert.match(card.textContent, /9000/);
+  assert.match(card.textContent, /十关连打/);
+  m.start();
+  assert.deepEqual(launched, ["go"]);
+  assert.equal(m.state().gauntletCard, false);
+});
+
+test("a gauntlet run with no record yet invites a first attempt", () => {
+  const host = fakeElement();
+  const info = { unlocked: true, best: null, day: gauntletDay("2026-02-14") };
+  const { m } = map(host, fakeRecords({}, 10), { gauntlet: () => info });
+  const button = host.children[0].children.at(-1).children[1].children[0];
+  assert.match(button.textContent, new RegExp(GAUNTLET_MAP_LABELS.mark));
+  m.openGauntlet();
+  assert.match(host.children[1].textContent, /暂无战绩/);
+  const card = host.children[1];
+  m.close();
+  m.open(1);
+  assert.equal(m.state().gauntletCard, false);
+  assert.match(card.textContent, /标准时间/);
+  assert.equal(card.children[0].children[5].hidden, true);
 });
 
 test("records changes re-render the nodes on the next update", () => {
