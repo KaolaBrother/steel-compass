@@ -166,7 +166,7 @@ export const STAGE_02_ENCOUNTER = Object.freeze({
   name: "老城弯街 · 护车队，守天台",
   arena: STAGE_02,
   level: 2,
-  par: 130,
+  par: 75,
   medals: STAGE_02_MEDALS,
   phases: [
     {

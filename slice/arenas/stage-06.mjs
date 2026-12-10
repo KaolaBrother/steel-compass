@@ -109,7 +109,7 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
   name: "暮色林地 · 护送车队，猎幽轨",
   arena: STAGE_06,
   level: 6,
-  par: 175,
+  par: 145,
   medals: STAGE_06_MEDALS,
   phases: [
     {

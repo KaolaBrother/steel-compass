@@ -87,7 +87,7 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
   name: "月下港湾 · 护送灯塔，猎杀炮艇",
   arena: STAGE_09,
   level: 9,
-  par: 215,
+  par: 160,
   medals: STAGE_09_MEDALS,
   phases: [
     {

@@ -124,7 +124,7 @@ export const STAGE_03_ENCOUNTER = Object.freeze({
   name: "碉堡弧线 · 破碉堡，守山口",
   arena: STAGE_03,
   level: 3,
-  par: 135,
+  par: 85,
   medals: STAGE_03_MEDALS,
   phases: [
     {

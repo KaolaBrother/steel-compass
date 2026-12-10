@@ -110,7 +110,7 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
   name: "集市广场 · 守信标，猎重坦",
   arena: STAGE_01,
   level: 1,
-  par: 120,
+  par: 55,
   medals: STAGE_01_MEDALS,
   phases: [
     {

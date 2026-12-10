@@ -109,7 +109,7 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
   name: "运河大桥 · 守桥头 · 桥头守卫",
   arena: STAGE_04,
   level: 4,
-  par: 180,
+  par: 135,
   medals: STAGE_04_MEDALS,
   phases: [
     {

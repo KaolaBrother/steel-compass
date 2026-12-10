@@ -121,7 +121,7 @@ export const STAGE_05_ENCOUNTER = Object.freeze({
   name: "河畔星堡 · 抽濠破垒",
   arena: STAGE_05,
   level: 5,
-  par: 165,
+  par: 140,
   medals: STAGE_05_MEDALS,
   phases: [
     {

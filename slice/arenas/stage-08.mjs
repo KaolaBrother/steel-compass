@@ -130,7 +130,7 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
   name: "铸造厂 · 守继电器，猎熔炉双子",
   arena: STAGE_08,
   level: 8,
-  par: 200,
+  par: 155,
   medals: STAGE_08_MEDALS,
   phases: [
     {

@@ -122,7 +122,7 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
   name: "钢铁城门 · 破绞盘 · 导弹元帅",
   arena: STAGE_07,
   level: 7,
-  par: 195,
+  par: 150,
   medals: STAGE_07_MEDALS,
   phases: [
     {
