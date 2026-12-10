@@ -69,6 +69,7 @@ export function capturePoses(sim) {
   if (state.gunboat && state.gunboat.sp > 0) tanks.push(state.gunboat);
   tanks.push(...state.strongpoints.filter((s) => s.sp > 0));
   for (const t of tanks) {
+    if (t.hidden === true) continue;
     out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
   }
   return out;
@@ -113,6 +114,7 @@ export function aimStop(sim, reach = ARENA_SESSION.aimReach) {
     if (rayShape(hit, world.shapes[i], ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
   for (const t of state.enemies) {
+    if (t.hidden === true) continue;
     if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
   for (const t of state.gunboat ? [...state.strongpoints, state.gunboat] : state.strongpoints) {
@@ -135,6 +137,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   const markers = [];
   const band = state.world.storm ?? null;
   for (const t of state.enemies) {
+    if (t.hidden === true) continue;
     if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
     const marked = state.objective.kind === "hunt" && (state.objective.targets?.includes(t.id) ?? state.objective.target === t.id);
     const entity = { id: t.id, x: t.x, y: t.y, kind: marked ? "objective" : "threat" };

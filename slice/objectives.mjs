@@ -77,6 +77,8 @@ function escortObjective(arena, spec) {
     total,
     leg: 0,
     distance: 0,
+    speed: spec.speed > 0 ? spec.speed : OBJECTIVES.escort.speed,
+    convoySp: spec.convoySp > 0 ? spec.convoySp : OBJECTIVES.escort.sp,
     waiting: false,
     blockedAt: null,
   };
@@ -342,7 +344,8 @@ export function stepObjective(objective, view, events) {
   if (live.length === 0) return objective.status;
   if (!live.some((t) => t.id === objective.target)) objective.target = live[0].id;
   const tank = live.find((t) => t.id === objective.target);
-  objective.markers = live.map((t) => [t.x, t.y]);
+  const marks = live.filter((t) => t.hidden !== true).map((t) => [t.x, t.y]);
+  if (marks.length > 0) objective.markers = marks;
   let sp = 0;
   for (const t of live) sp += t.sp;
   if (sp !== objective.sp) {
@@ -426,7 +429,7 @@ function stepEscort(objective, view, events, at) {
     blocked = roadBlocked(objective, view, convoy, px, py);
     if (blocked) objective.blockedAt = [px, py];
     else {
-      const move = Math.min(OBJECTIVES.escort.speed * view.dt, d);
+      const move = Math.min(objective.speed * view.dt, d);
       convoy.x += ux * move;
       convoy.y += uy * move;
       convoy.fx = ux;

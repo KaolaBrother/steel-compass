@@ -248,7 +248,14 @@ export const ROLES = Object.freeze({
   bulwark: Object.freeze({ hold: 10 }),
   sapper: Object.freeze({ range: 16 }),
   runner: Object.freeze({ reach: 2 }),
+  ghost: Object.freeze({ sense: 11, flee: 7.5, interval: 2.6, nestShots: 2, shift: 3, arrive: 1.5, travel: 8, linger: 0.8 }),
   twin: Object.freeze({ gap: 2.4, rejoin: 4, dock: 0.35, align: 25, lead: 0.5, wait: 3, together: 1.2, back: 30, apart: 3, turned: 75, cause: 2.5 }),
+});
+
+export const GHOST = Object.freeze({
+  reveal: 5,
+  trackStep: 1.4,
+  trackFade: 14,
 });
 
 export const TOKENS = Object.freeze({

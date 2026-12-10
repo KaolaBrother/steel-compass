@@ -1,0 +1,159 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { compileArena } from "./arena/compile.mjs";
+import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { validateStage } from "./ai/director.mjs";
+import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { evaluateMedals } from "./medals.mjs";
+import { STAGE_06, STAGE_06_ENCOUNTER, STAGE_06_MEDALS } from "./arenas/stage-06.mjs";
+import { createStageBot, runArenaStage } from "./sim-harness.mjs";
+import { ARENA_BUDGET, DIRECTOR } from "./tuning.mjs";
+
+const compiled = compileArena(STAGE_06);
+
+test("Twilight Forest passes every arena rule with an empty allow-list", () => {
+  assert.equal(ARENA_ALLOW.length, 0);
+  const result = evaluateArena(STAGE_06);
+  assert.deepEqual(result.failures, []);
+  assert.ok(result.measures.startExits >= 2);
+  assert.ok(result.measures.narrowestRoute >= 2.6);
+  assert.ok(result.measures.diagonalSightline);
+});
+
+test("Twilight Forest is stage 6 of the river: a gully split by a timber bridge, canopy nests, water and a winding convoy road", () => {
+  assert.equal(STAGE_06.level, 6);
+  assert.equal(STAGE_06.biome, "river");
+  assert.equal(STAGE_06.look, "forest");
+  assert.equal(compiled.markers.gates.length, 4);
+  assert.equal(compiled.markers.supply.length, 2);
+  assert.equal(compiled.markers.objectives.length, 0);
+  assert.ok(compiled.markers.convoy.length >= 8);
+  const ravines = compiled.water.filter((w) => w.ravine === true);
+  assert.equal(ravines.length, 3);
+  const bridges = compiled.props.filter((p) => p.kind === "bridge");
+  assert.equal(bridges.length, 1);
+  assert.ok(compiled.props.some((p) => p.kind === "topple" && p.becomes === "bridge"));
+});
+
+test("Twilight Forest stays inside the arena budget", () => {
+  for (const [key, limit] of Object.entries(ARENA_BUDGET)) assert.ok(compiled.budget[key] <= limit, `${key} ${compiled.budget[key]} > ${limit}`);
+  assert.ok(compiled.budget.lamps > 0);
+});
+
+test("the encounter escorts the convoy over the gully, then hunts a marked rail ghost", () => {
+  const { roster, problems } = validateStage(STAGE_06_ENCOUNTER, compiled);
+  assert.deepEqual(problems, []);
+  assert.ok(roster >= DIRECTOR.roster[0] && roster <= DIRECTOR.roster[1]);
+  assert.equal(STAGE_06_ENCOUNTER.arena, STAGE_06);
+  assert.equal(STAGE_06_ENCOUNTER.level, STAGE_06.level);
+  assert.equal(STAGE_06_MEDALS.length, 3);
+  assert.deepEqual(STAGE_06_ENCOUNTER.phases.map((p) => p.objective.kind), ["escort", "hunt"]);
+  const ghostBeat = STAGE_06_ENCOUNTER.phases[1].beats.find((b) => b.units.some((u) => u.role === "ghost"));
+  assert.equal(ghostBeat.units[0].unit, "rail");
+  assert.equal(ghostBeat.units[0].mark, true);
+  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 1 });
+  assert.equal(sim.state.upgrades.dropsLeft, STAGE_06_ENCOUNTER.phases.length - 1);
+  assert.ok(sim.state.convoy);
+});
+
+test("the escort bot walks the convoy across the timber bridge and into the hunt", () => {
+  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 2 });
+  const bot = createStageBot("escort");
+  const seen = [];
+  for (let k = 0; k < 24000 && sim.state.outcome === null; k += 1) {
+    for (const e of stepArenaSlice(sim, bot(sim))) seen.push(e);
+    if (sim.state.phase === 1) break;
+  }
+  const types = seen.map((e) => e.type);
+  assert.ok(types.includes("phase-changed"));
+  assert.equal(sim.state.phase, 1);
+  assert.ok(seen.some((e) => e.type === "objective-progress" && e.kind === "escort" && e.status === "won" && e.cause === "arrived"));
+});
+
+test("the ghost conceals, leaves tracks while shifting nests and fires its rail", () => {
+  const huntOnly = { ...STAGE_06_ENCOUNTER, phases: [STAGE_06_ENCOUNTER.phases[1]] };
+  const sim = createArenaSlice(huntOnly, { seed: 5 });
+  sim.state.player.invincible = Infinity;
+  sim.state.player.x = -9;
+  sim.state.player.y = -6;
+  const parked = () => ({ move: { x: 0, y: 0 }, aim: null, fire: false, assist: false });
+  const types = new Set();
+  for (let k = 0; k < 12000 && sim.state.outcome === null; k += 1) {
+    for (const e of stepArenaSlice(sim, parked)) types.add(e.type);
+  }
+  assert.ok(types.has("ghost-hidden"));
+  assert.ok(types.has("ghost-track"));
+  assert.ok(types.has("ghost-revealed"));
+  assert.ok(types.has("special-windup-started"));
+  assert.ok(types.has("enemy-shot-fired"));
+});
+
+test("a run lands its one supply drop when the convoy arrives", () => {
+  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 1 });
+  const bot = createStageBot("escort");
+  const seen = [];
+  for (let k = 0; k < 24000 && sim.state.outcome === null; k += 1) {
+    for (const e of stepArenaSlice(sim, bot(sim))) seen.push(e.type);
+    if (sim.state.phase === 1) break;
+  }
+  const count = (type) => seen.filter((t) => t === type).length;
+  assert.equal(count("supply-landed"), 1);
+  assert.ok(seen.includes("phase-changed"));
+  assert.equal(sim.state.phase, 1);
+});
+
+test("on a few seeds the idle bot loses the convoy and the escort bot clears", () => {
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_06_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
+  const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_06_ENCOUNTER, bot: "escort", seed }).outcome === "level-complete");
+  assert.ok(cleared.length >= 2, `escort bot cleared ${cleared.length} of ${seeds.length}`);
+});
+
+test("the three medals fire on their events", () => {
+  const events = [
+    { type: "ghost-track", enemy: 5 },
+    { type: "objective-progress", kind: "escort", cause: "arrived" },
+    { type: "style-kill", kind: "crush", target: 9 },
+  ];
+  const medals = evaluateMedals(events, {}, STAGE_06_MEDALS);
+  assert.deepEqual(medals.map((m) => m.earned), [true, true, true]);
+});
+
+test("scripted runs earn each medal with real events", () => {
+  const log = [];
+  const hunt = createArenaSlice({ ...STAGE_06_ENCOUNTER, phases: [STAGE_06_ENCOUNTER.phases[1]] }, { seed: 5 });
+  hunt.state.player.invincible = Infinity;
+  hunt.state.player.x = -9;
+  hunt.state.player.y = -6;
+  const parked = { move: { x: 0, y: 0 }, aim: null, fire: false, assist: false };
+  for (let k = 0; k < 12000 && hunt.state.outcome === null; k += 1) {
+    log.push(...stepArenaSlice(hunt, parked));
+    if (log.some((e) => e.type === "ghost-track")) break;
+  }
+  const fell = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 2 });
+  fell.state.player.invincible = Infinity;
+  const tree = [-9, 12];
+  for (let k = 0; k < 9000 && fell.state.outcome === null; k += 1) {
+    const p = fell.state.player;
+    const e = fell.state.enemies[0];
+    if (e && e.sp > 0) { e.x = -6; e.y = 12.5; e.vx = 0; e.vy = 0; }
+    p.x = -10; p.y = 7;
+    const dx = tree[0] - p.x, dy = tree[1] - p.y;
+    const d = Math.hypot(dx, dy);
+    log.push(...stepArenaSlice(fell, { move: { x: 0, y: 0 }, aim: { x: (dx / d) * 127, y: (dy / d) * 127 }, fire: true, assist: false }));
+    if (log.some((ev) => ev.type === "style-kill" && ev.kind === "crush")) break;
+  }
+  const clean = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 2 });
+  clean.state.player.invincible = Infinity;
+  const cleanLog = [];
+  for (let k = 0; k < 24000 && clean.state.outcome === null && clean.state.phase === 0; k += 1) {
+    for (const t of clean.state.enemies) t.sp = 0;
+    cleanLog.push(...stepArenaSlice(clean, parked));
+  }
+  assert.ok(cleanLog.some((e) => e.type === "objective-progress" && e.cause === "arrived"));
+  const earned = (events, id) => evaluateMedals(events, {}, STAGE_06_MEDALS).find((m) => m.id === id).earned;
+  assert.equal(earned(log, "on-trail"), true);
+  assert.equal(earned(cleanLog, "unblocked"), true);
+  assert.equal(earned(log, "felled"), true);
+});
