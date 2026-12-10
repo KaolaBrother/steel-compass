@@ -353,6 +353,8 @@ export const PROPS = Object.freeze({
     pour: 6,
     cool: 4,
   }),
+  tide: Object.freeze({ period: 40, first: 10, travel: 3, low: 17, drop: 0.3 }),
+  collapse: Object.freeze({ warn: 3, reach: 2.6, inset: 3.6, rubble: 0.7, match: 0.5 }),
 });
 
 export const STORM = Object.freeze({
@@ -382,6 +384,7 @@ export const NAV_COST = Object.freeze({
   breach: 2,
   hazard: 2,
   molten: 60,
+  danger: 60,
   near: 0.5,
   nearDistance: 2,
 });
@@ -447,7 +450,10 @@ export const ARENA_VIEW = Object.freeze({
     dof: Object.freeze({ enabled: true, focalLength: 16, aperture: 0.45 }),
   }),
   heights: Object.freeze({ full: 2, low: 0.9 }),
-  weather: Object.freeze({ fog: Object.freeze({ haze: 0.55, margin: 5, rate: 1.5, color: Object.freeze([0.62, 0.66, 0.7]), mix: 0.6 }) }),
+  weather: Object.freeze({
+    fog: Object.freeze({ haze: 0.55, margin: 5, rate: 1.5, color: Object.freeze([0.62, 0.66, 0.7]), mix: 0.6 }),
+    alarm: Object.freeze({ tint: 0.3, temperature: 0.45, rate: 1.4, mix: 0.8, linger: 1.2 }),
+  }),
   budget: Object.freeze({ staticMeshes: 16, sceneMeshes: 220, tankMeshes: 4, tanks: 7, runMeshes: 3, masonryMeshes: 3, toyMeshes: 24, fixtureMeshes: 1 }),
   world: Object.freeze({
     rubble: Object.freeze({ height: 0.6, spread: 1.7 }),

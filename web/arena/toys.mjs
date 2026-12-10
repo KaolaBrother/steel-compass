@@ -1,8 +1,8 @@
 import { Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
-import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
-import { crucibleSegments, turntableParapets } from "../../slice/arena/compile.mjs";
-import { sluiceClosure, turntableAngle } from "../../slice/world-props.mjs";
+import { ARENA, ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
+import { collapseSlab, crucibleSegments, turntableParapets } from "../../slice/arena/compile.mjs";
+import { sluiceClosure, tideLevel, turntableAngle } from "../../slice/world-props.mjs";
 import { createBuilder, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 const DEG = Math.PI / 180;
@@ -70,6 +70,28 @@ export const TOY_LOOK = Object.freeze({
     vesselHeight: 1.8,
     frameHeight: 2.6,
     level: Object.freeze({ cool: -0.05, warning: 0.0, pouring: 0.09, cooling: 0.03 }),
+  }),
+  tide: Object.freeze({
+    post: Object.freeze([0.86, 0.86, 0.82]),
+    mark: Object.freeze([0.7, 0.16, 0.14]),
+    float: Object.freeze([0.95, 0.62, 0.16]),
+    cap: Object.freeze([0.2, 0.2, 0.22]),
+    postHeight: 2.2,
+    postWidth: 0.22,
+    marks: 5,
+    floatSize: 0.42,
+    floatHeight: 0.2,
+    top: 1.7,
+    bottom: 0.35,
+    offset: 0.32,
+  }),
+  collapse: Object.freeze({
+    stone: Object.freeze([0.6, 0.55, 0.5]),
+    crack: Object.freeze([0.3, 0.2, 0.16]),
+    cap: Object.freeze([0.46, 0.42, 0.38]),
+    pad: 0.07,
+    cracks: 3,
+    tilt: 0.55,
   }),
   fixture: Object.freeze({ post: Object.freeze([0.3, 0.3, 0.34]), lamp: Object.freeze([0.95, 0.75, 0.2]), plate: Object.freeze([0.55, 0.55, 0.5]), pad: Object.freeze([0.3, 0.55, 0.5]) }),
 });
@@ -295,7 +317,66 @@ function crucibleBody(prop, world) {
   return { g, pivot: [ox, oy], base };
 }
 
+function tideBody() {
+  const look = TOY_LOOK.tide;
+  const g = createBuilder();
+  const h = look.floatSize / 2;
+  g.prism([[look.offset - h, -h], [look.offset + h, -h], [look.offset + h, h], [look.offset - h, h]], 0, look.floatHeight, look.float);
+  return { g };
+}
+
+function centreline(prop) {
+  const C = PROPS.collapse;
+  const out = [];
+  let s0 = 0;
+  for (const [a, b] of prop.sections) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const lo = Math.max(0, (C.inset - s0) / l);
+    const hi = Math.min(1, (prop.length - C.inset - s0) / l);
+    s0 += l;
+    if (!(hi > lo) || l === 0) continue;
+    const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    out.push([at(lo), at(hi)]);
+  }
+  return out;
+}
+
+function mean(segments) {
+  let x = 0;
+  let y = 0;
+  for (const [a, b] of segments) {
+    x += (a[0] + b[0]) / (2 * segments.length);
+    y += (a[1] + b[1]) / (2 * segments.length);
+  }
+  return [x, y];
+}
+
+function collapseBody(prop, world) {
+  const look = TOY_LOOK.collapse;
+  const line = centreline(prop);
+  const [ox, oy] = mean(line);
+  const [sx, sy] = mean(collapseSlab(prop));
+  const base = heightAt(world, ox, oy);
+  const top = ARENA_VIEW.heights.full;
+  const r = ARENA.wallRadius.masonry + look.pad;
+  const g = createBuilder();
+  line.forEach(([a, b], k) => {
+    const seg = [a[0] - ox, a[1] - oy, b[0] - ox, b[1] - oy];
+    g.prism(shapeRing({ capsule: [...seg, r] }, 6), -0.02, top - 0.18, look.stone);
+    g.prism(shapeRing({ capsule: [...seg, r + 0.01] }, 6), top - 0.18, top + 0.02, look.cap);
+    for (let c = 1; c <= look.cracks; c += 1) {
+      const t = (c + 0.5 * (k % 2)) / (look.cracks + 1);
+      const cx = seg[0] + (seg[2] - seg[0]) * t;
+      const cy = seg[1] + (seg[3] - seg[1]) * t;
+      g.box(cx, 0.1 + 0.3 * (c % 2), cy, 0.08, top - 0.6, 2 * r + 0.04, yawOf(seg[2] - seg[0], seg[3] - seg[1]), look.crack);
+    }
+  });
+  return { g, pivot: [ox, oy], base, slide: [sx - ox, sy - oy] };
+}
+
 function bodyOf(prop, world) {
+  if (prop.kind === "tide") return tideBody();
+  if (prop.kind === "collapse") return collapseBody(prop, world);
   if (prop.kind === "turntable") return turntableBody(prop, world);
   if (prop.kind === "crucible") return crucibleBody(prop, world);
   if (prop.kind === "pipeline") return pipelineBody(prop, world);
@@ -337,6 +418,17 @@ export function fixtureBuilder(arena, world) {
         g.prism(shapeRing({ capsule: [x, y, ex, ey, 0.05] }, 6), top + 0.06, top + 0.12, s.wheel);
       }
       g.prism(ring(x, y, 0.2, 10), top + 0.06, top + 0.2, s.hub);
+    } else if (prop.kind === "tide") {
+      const t = TOY_LOOK.tide;
+      const [x, y] = prop.at;
+      const base = heightAt(world, x, y);
+      const w = t.postWidth / 2;
+      g.prism([[x - w, y - w], [x + w, y - w], [x + w, y + w], [x - w, y + w]], base, base + t.postHeight, t.post);
+      for (let k = 0; k < t.marks; k += 1) {
+        const h = base + t.bottom + ((t.top - t.bottom) * k) / (t.marks - 1);
+        g.prism([[x - w - 0.02, y - w - 0.02], [x + w + 0.02, y - w - 0.02], [x + w + 0.02, y + w + 0.02], [x - w - 0.02, y + w + 0.02]], h - 0.05, h + 0.05, t.mark);
+      }
+      g.prism(ring(x, y, w * 1.6, 8), base + t.postHeight, base + t.postHeight + 0.12, t.cap);
     } else if (prop.kind === "turntable") {
       const t = TOY_LOOK.turntable;
       const [x, y] = prop.post;
@@ -395,6 +487,7 @@ function createToy(prop, world) {
   };
   mesh.position.set(rest.x, rest.base, rest.y);
   mesh.rotation.set(0, rest.yaw, 0);
+  if (body.slide) rest.slide = body.slide;
   return { prop, mesh, rest, material: "toy", seen: null, done: false, rising: false, writes: 0 };
 }
 
@@ -530,7 +623,43 @@ function posePipeline(toy, s) {
   setMaterial(toy, s.state === "burning" ? "hot" : s.state === "spent" ? "charred" : "toy");
 }
 
+function poseTide(toy, s) {
+  const look = TOY_LOOK.tide;
+  setMaterial(toy, s.state === "flooding" ? "hot" : "toy");
+  place(toy, 0, look.top - (look.top - look.bottom) * tideLevel(s), 0);
+}
+
+function poseCollapse(toy, s, time) {
+  const [vx, vy] = toy.rest.slide;
+  const [fx, fy] = unit(vx, vy);
+  if (s.state === "standing") {
+    setMaterial(toy, "toy");
+    toy.mesh.scale.set(1, 1, 1);
+    toy.mesh.quaternion.set(0, 0, 0, 1);
+    place(toy, 0, -ARENA_VIEW.heights.full - 0.1, 0);
+    return;
+  }
+  let angle;
+  let k = 1;
+  if (s.state === "warning") {
+    setMaterial(toy, "hot");
+    angle = W.creakWobble * (0.5 + 0.5 * Math.sin(time * W.creakRate * 2 * Math.PI));
+    k = 0;
+  } else {
+    k = ease(s.t / W.fall);
+    setMaterial(toy, k >= 1 ? "charred" : "scorched");
+    angle = TOY_LOOK.collapse.tilt * Math.sin(Math.PI * k);
+  }
+  const squash = 1 - (1 - ARENA_VIEW.heights.low / ARENA_VIEW.heights.full) * k;
+  dir.set(Math.sin(angle) * fx, Math.cos(angle), Math.sin(angle) * fy);
+  toy.mesh.quaternion.setFromUnitVectors(UP, dir);
+  toy.mesh.scale.set(1, squash, 1);
+  place(toy, vx * k, 0, vy * k);
+}
+
 const POSE = Object.freeze({
+  tide: poseTide,
+  collapse: poseCollapse,
   pipeline: posePipeline,
   barrel: poseBarrel,
   "ammo-dump": poseDump,
@@ -544,6 +673,8 @@ const POSE = Object.freeze({
 });
 
 const MOVING = Object.freeze({
+  tide: (s) => s.state === "ebbing" || s.state === "flooding",
+  collapse: (s) => s.state === "warning" || (s.state === "fallen" && s.t < W.fall),
   pipeline: () => false,
   barrel: (s) => s.state === "fused",
   "ammo-dump": () => false,
@@ -556,6 +687,8 @@ const MOVING = Object.freeze({
   crucible: () => false,
 });
 
+const INITIAL = Object.freeze({ tide: Object.freeze({ state: "high", t: 0 }), collapse: Object.freeze({ state: "standing", t: 0 }) });
+
 export function createToyViews(arena) {
   const world = createWorld(arena);
   const toys = arena.view.props.map((index) => createToy(arena.props[index], world));
@@ -567,6 +700,7 @@ export function createToyViews(arena) {
     fixtureMesh.castShadow = true;
     fixtureMesh.receiveShadow = true;
   }
+  for (const toy of toys) if (toy.prop.kind in INITIAL) POSE[toy.prop.kind](toy, INITIAL[toy.prop.kind], 0);
   const byProp = new Map(toys.map((toy) => [toy.prop.id, toy]));
   let poses = 0;
   return {
@@ -600,6 +734,7 @@ export function createToyViews(arena) {
         toy.mesh.quaternion.set(0, 0, 0, 1);
         toy.mesh.rotation.set(0, toy.rest.yaw, 0);
         place(toy);
+        if (toy.prop.kind in INITIAL) POSE[toy.prop.kind](toy, INITIAL[toy.prop.kind], 0);
       }
     },
     snapshot() {

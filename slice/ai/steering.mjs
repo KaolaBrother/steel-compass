@@ -12,6 +12,7 @@ const TURN_SIN = Math.sin(STALL.reverseTurn * DEG);
 const BRAKE_COS = Math.cos(STEERING.brakeCone * DEG);
 const FACE_COS = Math.cos(STEERING.faceCone * DEG);
 const EPS = 1e-9;
+const LETHAL = Math.min(NAV_COST.molten, NAV_COST.danger);
 
 const contact = { nx: 0, ny: 0 };
 const route = { x: 0, y: 0 };
@@ -238,12 +239,12 @@ export function brake(tank, tanks, ux, uy) {
 export function hazardEscape(planner, tank) {
   const nav = planner.nav;
   const start = navCellIndex(nav, tank.x, tank.y);
-  if (start < 0 || nav.blocked[start] !== 0 || !(nav.cost[start] >= NAV_COST.molten && nav.cost[start] < Infinity)) return null;
+  if (start < 0 || nav.blocked[start] !== 0 || !(nav.cost[start] >= LETHAL && nav.cost[start] < Infinity)) return null;
   const seen = new Set([start]);
   const queue = [start];
   for (let head = 0; head < queue.length && head < STEERING.escapeCells; head += 1) {
     const i = queue[head];
-    if (nav.blocked[i] === 0 && nav.cost[i] < NAV_COST.molten) {
+    if (nav.blocked[i] === 0 && nav.cost[i] < LETHAL) {
       const [x, y] = navCellCentre(nav, i);
       return { at: [x, y], radius: nav.cell / 2 };
     }
