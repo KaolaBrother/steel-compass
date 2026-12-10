@@ -195,7 +195,7 @@ export function stepHomingMissiles(slice, dt, events, at, adapter = {}) {
         continue;
       }
       const hit = adapter.hitTarget
-        ? adapter.hitTarget(slice, missile, events, at)
+        ? adapter.hitTarget(slice, missile, events, at, contact)
         : defaultTargetHit(missile);
       const appliedDamage = hit.appliedDamage ?? missile.damage;
       const blocked = hit.blocked ?? false;
@@ -205,7 +205,7 @@ export function stepHomingMissiles(slice, dt, events, at, adapter = {}) {
       events.push({
         type: "missile-impact",
         at: at(),
-        faction: missile.target.faction ?? null,
+        faction: (contact.body ?? missile.target).faction ?? null,
         id: missile.id,
         x: missile.x,
         y: missile.y,
@@ -213,6 +213,7 @@ export function stepHomingMissiles(slice, dt, events, at, adapter = {}) {
         damage: appliedDamage,
         blocked,
         targetHealth,
+        ...(contact.body ? { struck: contact.body.id ?? null } : {}),
       });
       if (hit.playerDestroyed === true) adapter.playerDestroyed?.(slice, events, at);
       continue;
@@ -423,6 +424,17 @@ function arenaMissileContact(ctx, missile, x0, y0, z0, x1, y1, z1, active) {
     const t = segmentArenaTargetContact(x0, y0, z0, x1, y1, z1, missile.target, missile.collisionRadius);
     if (t !== null) best = { t, kind: "target", wall: null, info: null };
   }
+  if (missile.bodies) {
+    for (const body of missile.bodies) {
+      if (body === missile.target || !arenaTargetPresent(body)) continue;
+      const t = segmentArenaTargetContact(x0, y0, z0, x1, y1, z1, body, missile.collisionRadius);
+      if (body === missile.source && missile.clear !== true) {
+        if (t === null) missile.clear = true;
+        continue;
+      }
+      if (t !== null && (best === null || t < best.t)) best = { t, kind: "target", wall: null, info: null, body };
+    }
+  }
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = Math.sqrt(dx * dx + dy * dy);
@@ -489,8 +501,8 @@ function resolveArenaMissileWallHit(slice, wall, x, y, z, missile, events, at) {
   });
 }
 
-function hitArenaMissileTarget(slice, missile, events, at) {
-  const target = missile.target;
+function hitArenaMissileTarget(slice, missile, events, at, contact = null) {
+  const target = contact?.body ?? missile.target;
   if (!Number.isFinite(target?.sp)) {
     return {
       appliedDamage: missile.damage,

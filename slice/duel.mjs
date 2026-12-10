@@ -3,9 +3,10 @@ import { applyDamage, armTank, fireShell, rayShape } from "./ballistics.mjs";
 import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank } from "./kinematics.mjs";
 import { flattenChunks } from "./world-props.mjs";
-import { ARENA, DUEL, FIRE, HULLS, SIM, TANK, WARDEN } from "./tuning.mjs";
+import { ARENA, DUEL, FIRE, HULLS, MARSHAL, SIM, TANK, WARDEN } from "./tuning.mjs";
 
-export const DUEL_ENCOUNTERS = Object.freeze(["warden"]);
+export const DUEL_SPECS = Object.freeze({ warden: WARDEN, marshal: MARSHAL });
+export const DUEL_ENCOUNTERS = Object.freeze(Object.keys(DUEL_SPECS));
 
 const EPS = 1e-9;
 const DEG = Math.PI / 180;
@@ -30,7 +31,7 @@ export function createDuel(arenaSpec, compiled, encounter) {
     t: 0,
     boss: null,
     phase: 0,
-    phases: WARDEN.phases.length,
+    phases: DUEL_SPECS[encounter].phases.length,
     gate: [gate.at[0], gate.at[1]],
     floor: [fx, fy, fr],
     escorts: [],
@@ -59,12 +60,12 @@ export function wardenShielded(duel) {
   return duel.stage === "incoming" || duel.stage === "entrance" || duel.stage === "break" || duel.stage === "finale";
 }
 
-function unit(dx, dy) {
+export function unit(dx, dy) {
   const l = Math.sqrt(dx * dx + dy * dy);
   return l < EPS ? null : [dx / l, dy / l, l];
 }
 
-function faceStick(t, dx, dy) {
+export function faceStick(t, dx, dy) {
   const u = unit(dx, dy);
   if (!u) return null;
   const c = t.fx * u[0] + t.fy * u[1];
@@ -382,4 +383,48 @@ export function wardenHits(ctx, state, duel, t, events, from, at) {
     w.stopped = WARDEN.track.stop;
     if (w.attack && w.attack.stage === "run") endCharge(ctx, state, t, "track", events, at);
   }
+}
+
+export function interruptWarden(boss, events, at, cause) {
+  const w = boss.warden;
+  if (w.attack?.stage === "run") events.push({ type: "warden-charge-ended", at, enemy: boss.id, x: boss.x, y: boss.y, cause, stunned: false, travelled: w.attack.run.travelled });
+  if (w.stunned > 0 || w.stopped > 0) events.push({ type: "duel-weak-window-closed", at, enemy: boss.id, x: boss.x, y: boss.y, cause });
+  w.attack = null;
+  w.stunned = 0;
+  w.stun = null;
+  w.stopped = 0;
+  w.tracks.left = 0;
+  w.tracks.right = 0;
+  boss.mods = undefined;
+  boss.drive = 0;
+}
+
+export function wardenPhase(boss, duel) {
+  boss.spFloor = WARDEN.thresholds[duel.phase] ?? 0;
+  boss.warden.cycle = 0;
+  boss.warden.pause = WARDEN.pause[1];
+}
+
+export function wardenBroken(boss) {
+  return boss.sp <= boss.spFloor + EPS || boss.warden.sunk;
+}
+
+export function wardenDown(boss) {
+  return boss.sp <= EPS || boss.warden.sunk;
+}
+
+export function wardenCause(boss) {
+  return boss.warden.sunk ? "fall" : boss.warden.lastHit?.cause ?? "shell";
+}
+
+export function wardenSummary(boss) {
+  const w = boss?.warden ?? null;
+  const a = w?.attack ?? null;
+  return {
+    attack: a ? { kind: a.kind, stage: a.stage, t: a.t, aim: a.aim, locked: a.lock !== null, line: a.line } : null,
+    stunned: w ? w.stunned : 0,
+    stopped: w ? w.stopped : 0,
+    tracks: w ? { ...w.tracks } : null,
+    sunk: w ? w.sunk : false,
+  };
 }

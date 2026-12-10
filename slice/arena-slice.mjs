@@ -5,14 +5,15 @@ import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thi
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
 import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayerGun, stepSupports } from "./loadout.mjs";
-import { createArenaMissileContext, createMissileState, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
-import { createDuel, createWarden, wardenAction, wardenAfterDrive, wardenBeforeDrive, wardenCharge, wardenFire, wardenHits } from "./duel.mjs";
+import { createArenaMissileContext, createMissileState, finishMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
+import { createDuel } from "./duel.mjs";
+import { bossKind } from "./bosses.mjs";
 import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, DUEL, NAV_COST, PICKUP, ROLES, SIM, STAGE, UNITS, WARDEN } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, DUEL, NAV_COST, PICKUP, ROLES, SIM, STAGE, UNITS } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
@@ -256,14 +257,14 @@ function stepDuelArrival(sim, events) {
   if (liveTanks(state).some((t) => (t.x - gx) * (t.x - gx) + (t.y - gy) * (t.y - gy) < DIRECTOR.spawnGap * DIRECTOR.spawnGap)) return;
   const id = state.nextId;
   state.nextId += 1;
-  const boss = createWarden(ctx.world, duel.gate, { id, heading: [duel.floor[0] - gx, duel.floor[1] - gy] });
+  const boss = bossKind(duel.encounter).create(ctx.world, duel.gate, { id, heading: [duel.floor[0] - gx, duel.floor[1] - gy] });
   state.enemies.push(boss);
   duel.boss = id;
   duel.stage = "entrance";
   duel.t = 0;
   setEscorts(duel, 0);
   markTarget(state.objective, boss, at);
-  events.push({ type: "enemy-spawned", at, enemy: id, unit: "warden", variant: "boss", role: null, x: boss.x, y: boss.y, heading: { x: boss.fx, y: boss.fy }, carrier: null, marked: true, escort: false, phase: state.phase });
+  events.push({ type: "enemy-spawned", at, enemy: id, unit: duel.encounter, variant: "boss", role: null, x: boss.x, y: boss.y, heading: { x: boss.fx, y: boss.fy }, carrier: null, marked: true, escort: false, phase: state.phase });
 }
 
 function clearEnemyShells(state) {
@@ -275,22 +276,17 @@ function clearEnemyShells(state) {
   return cleared;
 }
 
-function interruptWarden(boss, events, at, cause) {
-  const w = boss.warden;
-  if (w.attack?.stage === "run") events.push({ type: "warden-charge-ended", at, enemy: boss.id, x: boss.x, y: boss.y, cause, stunned: false, travelled: w.attack.run.travelled });
-  if (w.stunned > 0 || w.stopped > 0) events.push({ type: "duel-weak-window-closed", at, enemy: boss.id, x: boss.x, y: boss.y, cause });
-  w.attack = null;
-  w.stunned = 0;
-  w.stun = null;
-  w.stopped = 0;
-  w.tracks.left = 0;
-  w.tracks.right = 0;
-  boss.mods = undefined;
-  boss.drive = 0;
+function clearEnemyMissiles(state, events, at) {
+  const gone = state.missiles.missiles.filter((m) => m.source?.faction === "enemy");
+  for (const m of gone) {
+    finishMissile(state.missiles, m, "cleared");
+    events.push({ type: "missile-expired", at, id: m.id, x: m.x, y: m.y, altitude: m.altitude, cause: "cleared" });
+  }
+  return gone.length;
 }
 
 function setEscorts(duel, phase) {
-  duel.escorts = (WARDEN.escorts[phase] ?? []).map((u) => ({ unit: u.unit, role: u.role ?? null }));
+  duel.escorts = (bossKind(duel.encounter).spec.escorts[phase] ?? []).map((u) => ({ unit: u.unit, role: u.role ?? null }));
 }
 
 function stepEscorts(sim, events) {
@@ -326,7 +322,7 @@ function settleDuel(sim, events) {
   const boss = duelBoss(state);
   if (!boss) return;
   const at = state.time;
-  const w = boss.warden;
+  const kind = bossKind(duel.encounter);
   if (duel.stage === "entrance") {
     duel.t += SIM.dt;
     const reach = duel.floor[2] * DUEL.entranceReach;
@@ -342,12 +338,10 @@ function settleDuel(sim, events) {
     duel.t += SIM.dt;
     if (duel.t < DUEL.phaseCue - EPS) return;
     duel.phase += 1;
-    boss.spFloor = WARDEN.thresholds[duel.phase] ?? 0;
+    kind.phase(boss, duel);
     duel.stage = "fight";
     duel.t = 0;
     boss.invincible = 0;
-    w.cycle = 0;
-    w.pause = WARDEN.pause[1];
     events.push({ type: "boss-phase-changed", at, enemy: boss.id, phase: duel.phase });
     setEscorts(duel, duel.phase);
   } else if (duel.stage === "finale") {
@@ -356,28 +350,30 @@ function settleDuel(sim, events) {
     duel.stage = "done";
     boss.sp = 0;
     events.push({ type: "tank-destroyed", at, x: boss.x, y: boss.y, target: boss.id, faction: boss.faction, source: "player", owner: state.player.id, by: null });
-    events.push({ type: "boss-destroyed", at, enemy: boss.id, encounter: duel.encounter, x: boss.x, y: boss.y, cause: w.sunk ? "fall" : w.lastHit?.cause ?? "shell" });
+    events.push({ type: "boss-destroyed", at, enemy: boss.id, encounter: duel.encounter, x: boss.x, y: boss.y, cause: kind.cause(boss) });
     return;
   }
   if (duel.stage !== "fight") return;
   if (duel.escorts.length > 0) stepEscorts(sim, events);
   const last = duel.phase >= duel.phases - 1;
-  if (!last && (boss.sp <= boss.spFloor + EPS || w.sunk)) {
-    interruptWarden(boss, events, at, "phase-break");
+  if (!last && kind.broken(boss, duel)) {
+    kind.interrupt(boss, events, at, "phase-break");
     duel.stage = "break";
     duel.t = 0;
     boss.invincible = Infinity;
     const shellsCleared = clearEnemyShells(state);
-    events.push({ type: "duel-phase-broken", at, enemy: boss.id, encounter: duel.encounter, phase: duel.phase + 1, x: boss.x, y: boss.y, duration: DUEL.phaseCue, shellsCleared });
-  } else if (last && (boss.sp <= EPS || w.sunk)) {
-    interruptWarden(boss, events, at, "finale");
+    const missilesCleared = clearEnemyMissiles(state, events, at);
+    events.push({ type: "duel-phase-broken", at, enemy: boss.id, encounter: duel.encounter, phase: duel.phase + 1, x: boss.x, y: boss.y, duration: DUEL.phaseCue, shellsCleared, missilesCleared });
+  } else if (last && kind.down(boss, duel)) {
+    kind.interrupt(boss, events, at, "finale");
     duel.stage = "finale";
     duel.t = 0;
     boss.sp = 0;
     boss.invincible = Infinity;
     const shellsCleared = clearEnemyShells(state);
+    const missilesCleared = clearEnemyMissiles(state, events, at);
     removeEscorts(sim, events);
-    events.push({ type: "duel-finale-started", at, enemy: boss.id, encounter: duel.encounter, x: boss.x, y: boss.y, duration: DUEL.finale, shellsCleared });
+    events.push({ type: "duel-finale-started", at, enemy: boss.id, encounter: duel.encounter, x: boss.x, y: boss.y, duration: DUEL.finale, shellsCleared, missilesCleared });
   }
 }
 
@@ -399,7 +395,7 @@ function reap(sim, from, events) {
       state.pickups.lives -= 1;
       state.strike = null;
       state.charge = null;
-      events.push({ type: "player-destroyed", at, x: state.player.x, y: state.player.y, lives: state.pickups.lives, score: state.score });
+      events.push({ type: "player-destroyed", at, x: state.player.x, y: state.player.y, lives: state.pickups.lives, score: state.score, phase: state.phase });
       if (state.pickups.lives <= 0) finish(sim, "game-over", "lives", events);
       else state.respawnAt = at + STAGE.respawnDelay;
       continue;
@@ -612,15 +608,16 @@ export function stepArenaSlice(sim, input = null) {
   const enemyActions = thinkSquad(state.squad, awake, all, p, at, state.step, events);
   const boss = duelBoss(state);
   const duelView = boss ? { at, step: state.step, player: state.alive ? p : null, tanks: all, visible: ctx.visible } : null;
+  const bossHooks = boss ? bossKind(state.duel.encounter) : null;
   if (boss) {
-    enemyActions.set(boss.id, wardenAction(ctx, state.duel, boss, duelView, events));
-    wardenBeforeDrive(ctx, state, state.duel, boss, events, at);
+    enemyActions.set(boss.id, bossHooks.action(ctx, state.duel, boss, duelView, events));
+    bossHooks.beforeDrive(ctx, state, state.duel, boss, events, at);
   }
   const steering = playerAction !== null && (playerAction.move.x !== 0 || playerAction.move.y !== 0);
   const driveAction = steering && threatAhead(p, all, ctx.visible) ? { ...playerAction, hold: true } : playerAction;
   const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
   stepTanks(ctx.world, all, actions);
-  if (boss) wardenAfterDrive(boss);
+  if (boss) bossHooks.afterDrive(boss);
   syncTwins(sim, events);
 
   if (state.alive) {
@@ -647,10 +644,10 @@ export function stepArenaSlice(sim, input = null) {
     }
     fireShell(state.shells, shooter, events, { at });
   }
-  if (boss && state.duel.stage === "fight") wardenFire(ctx, state, state.duel, boss, duelView, events);
+  if (boss && state.duel.stage === "fight") bossHooks.fire(ctx, state, state.duel, boss, duelView, events);
 
   const from = events.length;
-  if (boss) wardenCharge(ctx, state, boss, duelView, events);
+  if (boss) bossHooks.impact(ctx, state, state.duel, boss, duelView, events);
   if (beacon) beacon.absorb = state.pickups.beaconWard === true;
   stepShells(ctx.ballistics, state.shells, allTargets, events, { at, active: ctx.isActive });
   stepSpecialAttacks(ctx.ballistics, allTargets, events, { at, active: ctx.isActive });
@@ -667,7 +664,7 @@ export function stepArenaSlice(sim, input = null) {
 
   stepWorldProps(ctx.props, state.world, all, state.shells, events, { from });
   if (boss) {
-    wardenHits(ctx, state, state.duel, boss, events, from, at);
+    bossHooks.hits(ctx, state, state.duel, boss, events, from, at);
     settleDuel(sim, events);
   }
 
@@ -763,18 +760,12 @@ function duelSummary(state) {
   const duel = state.duel;
   if (!duel) return null;
   const boss = duelBoss(state);
-  const w = boss?.warden ?? null;
-  const a = w?.attack ?? null;
   return {
     encounter: duel.encounter,
     stage: duel.stage,
     phase: duel.phase,
     phases: duel.phases,
     boss: duel.boss,
-    attack: a ? { kind: a.kind, stage: a.stage, t: a.t, aim: a.aim, locked: a.lock !== null, line: a.line } : null,
-    stunned: w ? w.stunned : 0,
-    stopped: w ? w.stopped : 0,
-    tracks: w ? { ...w.tracks } : null,
-    sunk: w ? w.sunk : false,
+    ...bossKind(duel.encounter).summary(boss),
   };
 }

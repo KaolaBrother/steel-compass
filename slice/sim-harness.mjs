@@ -12,7 +12,8 @@ import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks } from "./kinematics.mjs";
 import { createPlanner } from "./nav.mjs";
-import { ARMOUR, DRIVE, DUEL, FIRE, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS, WARDEN } from "./tuning.mjs";
+import { ARMOUR, DRIVE, DUEL, FIRE, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { DUEL_SPECS } from "./duel.mjs";
 import { CARDS } from "./upgrades.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
@@ -1643,7 +1644,7 @@ export function bossPhaseOf(stage) {
 }
 
 export function duelOrder(stage, phase = bossPhaseOf(stage)) {
-  const breaks = Math.max(0, WARDEN.phases.length - 1);
+  const breaks = Math.max(0, DUEL_SPECS[stage.phases[phase].objective.boss].phases.length - 1);
   const order = ["boss-incoming", "duel-entrance-completed"];
   for (let k = 0; k < breaks; k += 1) order.push("duel-phase-broken", "boss-phase-changed");
   order.push("duel-finale-started", "boss-destroyed");

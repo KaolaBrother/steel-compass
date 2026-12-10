@@ -112,17 +112,17 @@ export const STAGE_07 = arena({
 });
 
 export const STAGE_07_MEDALS = Object.freeze([
-  Object.freeze({ id: "unbroken", name: "无损", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "breach", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed" }) })]) }),
+  Object.freeze({ id: "unbroken", name: "无损", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "breach", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed", phase: 0 }) })]) }),
   Object.freeze({ id: "gallery-gun", name: "高台", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "high" }) }) }),
   Object.freeze({ id: "hoist-blast", name: "吊仓", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
 ]);
 
 export const STAGE_07_ENCOUNTER = Object.freeze({
   id: "stage-07",
-  name: "钢铁城门 · 破绞盘",
+  name: "钢铁城门 · 破绞盘 · 导弹元帅",
   arena: STAGE_07,
   level: 7,
-  par: 185,
+  par: 195,
   medals: STAGE_07_MEDALS,
   phases: [
     {
@@ -136,6 +136,10 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
         { id: "relief", gates: ["north", "west-postern"], trigger: { at: 65 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "sapper" }] },
         { id: "last-stand", gates: ["north", "sally", "east-postern"], trigger: { at: 80 }, units: [{ unit: "power", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "hunter", carrier: "shield" }] },
       ],
+    },
+    {
+      objective: { kind: "hunt", boss: "marshal" },
+      beats: [],
     },
   ],
 });
