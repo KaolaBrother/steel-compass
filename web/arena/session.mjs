@@ -1,5 +1,6 @@
 import { arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
+import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
 import { FIRE, GUNS, PICKUP, SHELL, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
@@ -12,6 +13,11 @@ export const ARENA_SESSION = Object.freeze({
   label: "信标",
   supplyLabel: "补给",
   targetLabel: "目标",
+  convoyLabel: "车队",
+  strongpointLabel: "据点",
+  zoneLabel: "区域",
+  blockedNote: "受阻",
+  contestedNote: "争夺中",
   supportName: "导弹齐射",
   mineName: "地雷",
   stormLabel: "沙暴",
@@ -19,21 +25,24 @@ export const ARENA_SESSION = Object.freeze({
 });
 
 export function viewKindOf(tank) {
-  return tank.faction === "player" ? ARENA_SESSION.playerKind : tank.unit;
+  if (tank.convoy === true) return "convoy";
+  return tank.faction === "player" ? tank.hull ?? ARENA_SESSION.playerKind : tank.unit;
 }
 
 export function capturePoses(sim) {
   const { state } = sim;
   const out = [];
   const tanks = state.alive ? [state.player, ...state.enemies] : state.enemies;
+  if (state.convoy) tanks.push(state.convoy);
+  tanks.push(...state.strongpoints);
   for (const t of tanks) {
     out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
   }
   return out;
 }
 
-export function createArenaSession(stage, { seed = 1 } = {}) {
-  const sim = createArenaSlice(stage, { seed });
+export function createArenaSession(stage, { seed = 1, loadout = null } = {}) {
+  const sim = createArenaSlice(stage, { seed, loadout });
   const opening = sim.events.splice(0, sim.events.length);
   return {
     stage,
@@ -72,6 +81,10 @@ export function aimStop(sim, reach = ARENA_SESSION.aimReach) {
   for (const t of state.enemies) {
     if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
+  for (const t of state.strongpoints) {
+    if (!(t.sp > 0)) continue;
+    if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
+  }
   return { from: { x: ox, y: oy }, to: { x: ox + ux * best, y: oy + uy * best }, distance: best };
 }
 
@@ -96,6 +109,24 @@ export function hudInput(sim, { stageLabel, level }) {
     entities.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective" });
     markers.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective", label: ARENA_SESSION.label });
   }
+  if (state.convoy) {
+    entities.push({ x: state.convoy.x, y: state.convoy.y, kind: "objective" });
+    markers.push({ x: state.convoy.x, y: state.convoy.y, kind: "objective", label: ARENA_SESSION.convoyLabel });
+    const end = state.objective.kind === "escort" ? state.objective.path[state.objective.path.length - 1] : null;
+    if (end) markers.push({ x: end[0], y: end[1], kind: "objective", label: ARENA_SESSION.targetLabel });
+  }
+  for (const s of state.strongpoints) {
+    if (!(s.sp > 0)) continue;
+    entities.push({ x: s.x, y: s.y, kind: "objective" });
+    markers.push({ x: s.x, y: s.y, kind: "objective", label: s.name ?? ARENA_SESSION.strongpointLabel });
+  }
+  if (state.objective.kind === "hold") {
+    const zone = state.objective.zones[state.objective.index];
+    if (zone) {
+      entities.push({ x: zone.at[0], y: zone.at[1], kind: "objective" });
+      markers.push({ x: zone.at[0], y: zone.at[1], kind: "objective", label: zone.name ?? ARENA_SESSION.zoneLabel });
+    }
+  }
   for (const pickup of state.pickups.pickups) entities.push({ x: pickup.x, y: pickup.y, kind: "pickup" });
   const drop = state.upgrades.drop;
   if (drop && drop.phase === "ground") {
@@ -111,9 +142,20 @@ export function hudInput(sim, { stageLabel, level }) {
     objective.sp = Math.max(0, state.beacon.sp);
     objective.spMax = state.beacon.spMax;
   }
+  if (state.objective.kind === "escort" && state.convoy) {
+    objective.sp = Math.max(0, state.convoy.sp);
+    objective.spMax = state.convoy.spMax;
+    if (state.objective.waiting === true) objective.note = ARENA_SESSION.blockedNote;
+  }
+  if (state.objective.kind === "breach") {
+    objective.sp = Math.max(0, state.objective.sp);
+    objective.spMax = state.objective.spMax;
+  }
+  if (state.objective.kind === "hold" && state.objective.contested === true) objective.note = ARENA_SESSION.contestedNote;
   const charges = state.pickups.supportCharges;
+  const support = choiceOf("support", state.loadout.support);
   const buttons = [
-    { key: "support", name: ARENA_SESSION.supportName, icon: "missile", charges, maxCharges: Math.max(PICKUP.supportChargeMax, charges, 1), usable: charges > 0 && state.strike === null },
+    { key: "support", name: support?.name ?? ARENA_SESSION.supportName, icon: support?.icon ?? "missile", charges, maxCharges: Math.max(PICKUP.supportChargeMax, charges, 1), usable: charges > 0 && !supportBusy(state) },
   ];
   const mines = state.upgrades.mineCharges;
   if (mines > 0 || state.upgrades.picked.includes("mines")) {

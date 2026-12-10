@@ -341,7 +341,9 @@ function apply(ctx, state, ids, pad) {
 export function syncWorldProps(ctx, state) {
   syncDecks(ctx, state);
   syncWater(ctx, state);
+  hardenChunks(ctx, state);
   ctx.planner.storm = state.storm ?? null;
+  ctx.planner.smoke = state.smoke ?? null;
   const all = ctx.arena.solids.map((_, id) => id);
   const rect = apply(ctx, state, all, PROPS.ammoDump.blast + ARENA.navCell);
   const flamed = ctx.arena.props.some((p) => p.kind === "pipeline" && state.props[p.id].state !== "intact");
@@ -504,9 +506,79 @@ function chunkEvent(ctx, state, c, events, at) {
   else events.push({ type: "chunk-cleared", ...info, revision: commit(ctx, state, [chunk.solid]) });
 }
 
+function fortified(state, id) {
+  return state.fortify !== undefined && state.fortify !== null && state.fortify.chunks.includes(id);
+}
+
+function hardenChunks(ctx, state) {
+  const solids = ctx.arena.solids;
+  for (const chunk of ctx.compiled.chunks) {
+    const material = fortified(state, chunk.id) ? "steel" : ctx.compiled.solids[chunk.solid].material;
+    if (solids[chunk.solid].material !== material) solids[chunk.solid].material = material;
+  }
+}
+
+function raiseFortified(ctx, state, tanks, events, at) {
+  const raised = [];
+  for (const id of state.fortify.chunks) {
+    const c = state.chunks[id];
+    if (c.state === "whole") continue;
+    const solid = ctx.compiled.chunks[id].solid;
+    if (tanks.some((tank) => live(tank) && overlaps(ctx, [solid], tank))) continue;
+    c.state = "whole";
+    c.hits = 0;
+    raised.push(id);
+  }
+  if (raised.length === 0) return;
+  const revision = commit(ctx, state, raised.map((id) => ctx.compiled.chunks[id].solid));
+  for (const id of raised) {
+    const chunk = ctx.compiled.chunks[id];
+    events.push({ type: "chunk-raised", at, chunk: id, run: chunk.run, x: (chunk.a[0] + chunk.b[0]) / 2, y: (chunk.a[1] + chunk.b[1]) / 2, state: "whole", revision });
+  }
+}
+
+export function fortifyChunks(ctx, state, ids, until, tanks, events, at) {
+  const chunks = ids.filter((id) => ctx.compiled.chunks[id] !== undefined);
+  if (chunks.length === 0) return false;
+  const merged = state.fortify ? [...new Set([...state.fortify.chunks, ...chunks])].sort((a, b) => a - b) : [...chunks].sort((a, b) => a - b);
+  state.fortify = { chunks: merged, until: Math.max(until, state.fortify?.until ?? until) };
+  hardenChunks(ctx, state);
+  events.push({ type: "wall-kind-changed", at, chunks: [...chunks], kind: "steel", until: state.fortify.until });
+  raiseFortified(ctx, state, tanks, events, at);
+  return true;
+}
+
+function stepFortify(ctx, state, tanks, events, at, time) {
+  if (!state.fortify) return;
+  if (time >= state.fortify.until - EPS) {
+    const chunks = state.fortify.chunks;
+    state.fortify = null;
+    hardenChunks(ctx, state);
+    events.push({ type: "wall-kind-changed", at, chunks, kind: "masonry", until: null });
+    return;
+  }
+  raiseFortified(ctx, state, tanks, events, at);
+}
+
+export function deploySmoke(ctx, state, x, y, radius, until, events, at) {
+  if (!state.smoke) state.smoke = [];
+  state.nextSmoke = (state.nextSmoke ?? 0) + 1;
+  const cloud = { id: state.nextSmoke, x, y, radius, until };
+  state.smoke.push(cloud);
+  ctx.planner.smoke = state.smoke;
+  events.push({ type: "smoke-deployed", at, smoke: cloud.id, x, y, radius, until });
+  return cloud;
+}
+
+function stepSmoke(ctx, state, time) {
+  if (!state.smoke || state.smoke.length === 0) return;
+  state.smoke = state.smoke.filter((cloud) => cloud.until > time + EPS);
+  ctx.planner.smoke = state.smoke;
+}
+
 function hitChunk(ctx, state, id, events, at, he) {
   const c = state.chunks[id];
-  if (c.state === "cleared") return;
+  if (c.state === "cleared" || fortified(state, id)) return;
   if (he === true) {
     c.hits = 0;
     c.state = c.state === "rubble" ? "cleared" : "rubble";
@@ -912,6 +984,8 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
   }
   stepPipelines(ctx, state, tanks, events, at, time);
   stepFires(ctx, state, tanks, events, at, time);
+  stepFortify(ctx, state, tanks, events, at, time);
+  stepSmoke(ctx, state, time);
   for (const s of state.props) s.t += SIM.dt;
   state.step += 1;
   if (state.storm !== undefined) {

@@ -188,6 +188,18 @@ test("the objective banner carries the Chinese kind label, phase progress and st
   assert.equal(model({ objective: { kind: "hunt", progress: 1.6 } }).objective.progress, 1);
 });
 
+test("the new objective kinds carry their banner labels, progress, pips and a note", () => {
+  const escort = model({ objective: { kind: "escort", progress: 0.4, sp: 6, spMax: 10, note: "受阻" } }).objective;
+  assert.equal(escort.label, "护送");
+  assert.equal(escort.progress, 0.4);
+  assert.deepEqual(escort.pips, [1, 1, 1, 0, 0]);
+  assert.equal(escort.note, "受阻");
+  assert.equal(model({ objective: { kind: "breach", progress: 0.5 } }).objective.label, "破袭");
+  assert.equal(model({ objective: { kind: "hold", progress: 0.5 } }).objective.label, "坚守");
+  assert.equal(model({ objective: { kind: "escort", progress: 0 } }).objective.note, "");
+  assert.throws(() => model({ objective: { kind: "escort", progress: 0, note: 4 } }), TypeError);
+});
+
 test("the world clock reads the tide and pour presets or a custom face", () => {
   const tide = model({ clock: { kind: "tide", seconds: 12, total: 40 } }).band.clock;
   assert.deepEqual(

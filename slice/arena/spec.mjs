@@ -210,8 +210,13 @@ export function gate(name, at) {
   return { name, at: point(at, `gate ${name}`) };
 }
 
-export function objective(name, at) {
-  return { name, at: point(at, `objective ${name}`) };
+export function objective(name, at, extra = {}) {
+  const entry = { name, at: point(at, `objective ${name}`) };
+  if (extra.facing) entry.facing = point(extra.facing, `objective ${name} facing`);
+  for (const key of ["armor", "sp", "radius", "seconds"]) {
+    if (extra[key] !== undefined) entry[key] = extra[key];
+  }
+  return entry;
 }
 
 export function arena(spec) {

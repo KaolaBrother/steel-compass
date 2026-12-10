@@ -195,8 +195,9 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     show(objective, entry !== null);
     if (entry === null) return;
     text(objectiveLabel, entry.label);
-    show(objectivePhase, entry.phaseLabel !== "");
-    if (entry.phaseLabel !== "") text(objectivePhase, entry.phaseLabel);
+    const phaseText = entry.note !== "" ? `${entry.phaseLabel} ${entry.note}`.trim() : entry.phaseLabel;
+    show(objectivePhase, phaseText !== "");
+    if (phaseText !== "") text(objectivePhase, phaseText);
     css(objectiveFill, "width", `${Math.round(entry.progress * 1000) / 10}%`);
     const pips = entry.pips ?? [];
     while (objectivePipList.length < pips.length) objectivePipList.push(node(objectivePips, "ahud-sp"));
@@ -279,12 +280,16 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
         const element = node(controls, `ahud-button ahud-${entry.key}`, "button");
         element.type = "button";
         element.setAttribute("data-key", entry.key);
-        icon(element, entry.icon, "ahud-icon ahud-button-icon");
+        const glyph = icon(element, entry.icon, "ahud-icon ahud-button-icon");
         const charges = node(element, "ahud-charges");
         const pips = Array.from({ length: entry.maxCharges }, () => node(charges, "ahud-pip"));
         const label = node(element, "ahud-button-label");
-        chip = { element, pips, label };
+        chip = { element, pips, label, glyph, icon: entry.icon };
         buttonChips.set(entry.key, chip);
+      }
+      if (chip.icon !== entry.icon) {
+        chip.icon = entry.icon;
+        chip.glyph.innerHTML = iconSvg(entry.icon);
       }
       show(chip.element, true);
       text(chip.label, entry.name);

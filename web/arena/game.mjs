@@ -4,7 +4,10 @@ import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
+import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
+import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
+import { lobPose } from "../../slice/loadout.mjs";
 import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
@@ -20,11 +23,14 @@ import { createFollowCamera, fitFollowView } from "./camera.mjs";
 import { createArenaFlow } from "./flow.mjs";
 import { createArenaHud } from "./hud.mjs";
 import { createArenaInput } from "./input.mjs";
+import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
+import { airShots, createLoadoutFx, missileShots } from "./loadout-fx.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
 import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, showStageRefusal } from "./screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./session.mjs";
+import { createArenaRecords } from "./records.mjs";
 import { createShadowFollow } from "./shadow-follow.mjs";
 import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
@@ -54,9 +60,15 @@ const ARENA_KITS = Object.freeze({
 
 const params = new URLSearchParams(window.location.search);
 
+const PROVING_STAGES = Object.freeze(Object.fromEntries(
+  [PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING].map((stage) => [stage.id, stage]),
+));
+
 function chosenStage() {
   const kit = ARENA_KITS[params.get("kit")] ?? null;
   if (!kit) {
+    const proving = PROVING_STAGES[params.get("stage")] ?? null;
+    if (proving) return { stage: proving, number: null, level: proving.level, title: proving.name, hour: "sun", next: null, last: false };
     const route = routeStage(window.location.search);
     if (route.entry === null) return { refused: route };
     const { entry } = route;
@@ -168,7 +180,8 @@ async function main() {
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
 
-  let session = createArenaSession(stage, { seed: seedFromParams() });
+  const records = createArenaRecords({ search: window.location.search });
+  let session = createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout() });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
@@ -177,12 +190,19 @@ async function main() {
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
   const pool = createTankPool({ scene: app.scene, height });
-  const playerView = createTankView({ kind: "vanguard", id: 0, height });
+  const playerViews = new Map();
+  const playerViewFor = (kind) => {
+    if (!playerViews.has(kind)) playerViews.set(kind, createTankView({ kind, id: 0, height }));
+    return playerViews.get(kind);
+  };
+  let playerKind = session.sim.state.loadout.hull;
+  let playerView = playerViewFor(playerKind);
+  const loadoutFx = createLoadoutFx(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
   const feedback = createCameraFeedback();
 
   const hud = createArenaHud(hudRoot);
-  const flow = createArenaFlow();
+  const flow = createArenaFlow({ introSeconds: Infinity });
   const teaching = createArenaTeaching();
   const hints = createHintLayer(teachingRoot);
   const audio = createAudio();
@@ -245,28 +265,64 @@ async function main() {
     playerView.park();
   }
 
+  function settleSession() {
+    pending.length = 0;
+    for (const event of session.opening) pending.push(event);
+    loop = makeLoop();
+    const kind = session.sim.state.loadout.hull;
+    if (kind !== playerKind) {
+      playerView.park();
+      playerKind = kind;
+      playerView = playerViewFor(kind);
+    }
+    follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
+    pose = follow.snap(session.sim.state.player);
+    playerView.enterScene(app.scene);
+  }
+
+  function showIntro() {
+    const touch = document.body.dataset.touch === "true" || coarse;
+    const model = loadoutCardModel({ loadout: session.sim.state.loadout, stars: records.stars() });
+    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }), { card: card.render(model), hint: touch ? LOADOUT_LABELS.hintTouch : LOADOUT_LABELS.hintKeys });
+  }
+
   function start(seed) {
     if (loop !== null) {
-      session = createArenaSession(stage, { seed });
+      session = createArenaSession(stage, { seed, loadout: records.loadout() });
       worldView.reset();
       pickupFx.clear();
+      loadoutFx.clear();
       releaseAll();
       hints.clear();
       teaching.reset();
       pick.hide();
       input.reset();
     }
-    pending.length = 0;
-    for (const event of session.opening) pending.push(event);
-    loop = makeLoop();
+    settleSession();
     outcomeShown = null;
     flow.restart();
-    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }));
-    follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
-    pose = follow.snap(session.sim.state.player);
-    playerView.enterScene(app.scene);
-    note("start", { seed: session.seed });
+    showIntro();
+    note("start", { seed: session.seed, loadout: { ...session.sim.state.loadout } });
   }
+
+  function begin(next) {
+    if (flow.screen !== "intro") return false;
+    const kit = records.setLoadout(next);
+    const current = session.sim.state.loadout;
+    if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support) {
+      session = createArenaSession(stage, { seed: session.seed, loadout: kit });
+      settleSession();
+    }
+    card.close();
+    flow.skip();
+    note("begin", { loadout: { ...kit } });
+    return true;
+  }
+
+  const card = createLoadoutCard({
+    onChange: (next) => note("loadout-change", { ...next }),
+    onStart: (next) => begin(next),
+  });
 
   const screens = createArenaScreens(screensRoot, {
     onResume: () => flow.togglePause(),
@@ -284,18 +340,14 @@ async function main() {
     bgm.unlock();
   }
 
-  window.addEventListener("pointerdown", (event) => {
+  window.addEventListener("pointerdown", () => {
     unlockAudio();
-    if (flow.screen === "intro") {
-      flow.skip();
-      event.preventDefault();
-    }
   }, true);
   window.addEventListener("keydown", (event) => {
     unlockAudio();
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (flow.screen === "intro" && !event.repeat) {
-      flow.skip();
+    if (flow.screen === "intro") {
+      if (!event.repeat && card.key(event)) event.preventDefault();
       return;
     }
     if (ARENA_GAME.pauseKeys.includes(event.code) && !event.repeat) {
@@ -446,7 +498,9 @@ async function main() {
     screens.sync(screen);
     if (screen === "complete" && outcomeShown === null) {
       outcomeShown = "complete";
-      screens.showResults(arenaResultsModel(state), { next: chosen.next, last: chosen.last });
+      const best = chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds });
+      note("records", { stage: chosen.number, best });
+      screens.showResults(arenaResultsModel(state, best ?? {}), { next: chosen.next, last: chosen.last });
     }
     if (screen === "over" && outcomeShown === null) {
       outcomeShown = "over";
@@ -480,7 +534,8 @@ async function main() {
       if (player) lastPlayer = { x: player.x, y: player.y, h: player.h, tx: player.tx, ty: player.ty, vx: player.vx, vy: player.vy };
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
-      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: state.shells.shells, events });
+      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...airShots(state.air), ...missileShots(state.missiles.missiles)], events });
+      loadoutFx.frame({ time: state.time, world: state.world, air: state.air, events });
       if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
@@ -523,6 +578,7 @@ async function main() {
       if (screen === "pick" && !pick.state().open && state.upgrades.drop?.phase === "offer") pick.offer(offeredCards(state.upgrades.drop));
       if (screen !== "pick" && pick.state().open) pick.hide();
       pick.poll();
+      if (screen === "intro") card.poll();
 
       if (ducksBgm(audio.playEvents(events))) bgm.duck();
       const p = state.player;
@@ -568,7 +624,14 @@ async function main() {
         lives: state.pickups.lives,
         alive: state.alive,
         enemies: state.enemies.map((t) => ({ id: t.id, unit: t.unit, x: t.x, y: t.y, sp: t.sp, marked: t.marked === true })),
-        player: { x: state.player.x, y: state.player.y, fx: state.player.fx, fy: state.player.fy, sp: state.player.sp },
+        player: { x: state.player.x, y: state.player.y, fx: state.player.fx, fy: state.player.fy, sp: state.player.sp, spMax: state.player.spMax, hull: state.player.hull, gun: state.player.gun },
+        loadout: { ...state.loadout },
+        supportCharges: state.pickups.supportCharges,
+        lobs: state.lobs.length,
+        charge: state.charge !== null,
+        air: state.air !== null,
+        smoke: (state.world.smoke ?? []).length,
+        fortify: state.world.fortify ? { chunks: state.world.fortify.chunks.length, until: state.world.fortify.until } : null,
         beacon: state.beacon ? { sp: state.beacon.sp, spMax: state.beacon.spMax } : null,
         objective: { kind: state.objective.kind, status: state.objective.status, progress: state.objective.progress },
         drop: state.upgrades.drop ? { phase: state.upgrades.drop.phase, x: state.upgrades.drop.x, y: state.upgrades.drop.y } : null,
@@ -595,6 +658,9 @@ async function main() {
       storm: state.world.storm === undefined ? null : { band: state.world.storm, view: stormView.snapshot() },
       crate: crate.shown,
       pick: pick.state(),
+      card: card.state(),
+      records: records.snapshot(),
+      loadoutFx: loadoutFx.snapshot(),
       hints: { seen: teaching.seen(), visible: hints.visible() },
       screens: screens.snapshot(),
       audio: audio.snapshot(),
@@ -616,6 +682,9 @@ async function main() {
     flow,
     input,
     pick,
+    card,
+    records,
+    begin,
     restart: (seed) => start(seed ?? seedFromParams()),
     pin: (point) => follow.pin(point),
   });

@@ -433,10 +433,20 @@ function ricochet(shell, nx, ny) {
   }
 }
 
+export function armourClassOf(tank, zone) {
+  return zone === "front" && tank.frontArmor ? tank.frontArmor : tank.armor;
+}
+
+export function raisedArmour(armor, steps) {
+  const i = ARMOUR_ORDER.indexOf(armor);
+  return ARMOUR_ORDER[Math.max(0, Math.min(ARMOUR_ORDER.length - 1, i + steps))] ?? armor;
+}
+
 function armourKey(tank, zone, shell) {
-  if (zone !== "front" || !(shell.frontShift > 0)) return tank.armor;
-  const i = ARMOUR_ORDER.indexOf(tank.armor);
-  return ARMOUR_ORDER[Math.max(0, i - shell.frontShift)] ?? tank.armor;
+  const armor = armourClassOf(tank, zone);
+  if (zone !== "front" || !(shell.frontShift > 0)) return armor;
+  const i = ARMOUR_ORDER.indexOf(armor);
+  return ARMOUR_ORDER[Math.max(0, i - shell.frontShift)] ?? armor;
 }
 
 function hitTank(shell, tank, nx, ny, events, at) {

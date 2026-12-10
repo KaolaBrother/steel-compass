@@ -95,12 +95,19 @@ export const STAGE_01 = arena({
   },
 });
 
+export const STAGE_01_MEDALS = Object.freeze([
+  Object.freeze({ id: "bell-toll", name: "塔落", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "crush" }) }) }),
+  Object.freeze({ id: "drum-bloom", name: "桶爆", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
+  Object.freeze({ id: "banked-shell", name: "弹反", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "ricochet" }) }) }),
+]);
+
 export const STAGE_01_ENCOUNTER = Object.freeze({
   id: "stage-01",
   name: "集市广场 · 守信标，猎重坦",
   arena: STAGE_01,
   level: 1,
   par: 120,
+  medals: STAGE_01_MEDALS,
   phases: [
     {
       objective: { kind: "defend" },
