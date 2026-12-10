@@ -283,8 +283,8 @@ function rayTank(out, tank, px, py, ux, uy, len, r) {
   const b = -ox * fy + oy * fx;
   const ua = ux * fx + uy * fy;
   const ub = -ux * fy + uy * fx;
-  const A = HALF_LENGTH + r;
-  const B = HALF_WIDTH + r;
+  const A = (tank.length === undefined ? HALF_LENGTH : tank.length / 2) + r;
+  const B = (tank.width === undefined ? HALF_WIDTH : tank.width / 2) + r;
   if (a <= A && a >= -A && b <= B && b >= -B) {
     const alongA = A - (a < 0 ? -a : a) < B - (b < 0 ? -b : b);
     const sa = alongA ? (a < 0 ? -1 : 1) : 0;
@@ -401,6 +401,10 @@ function settleHeight(ctx, shell) {
 }
 
 export function applyDamage(tank, damage, events, info) {
+  if (tank.gunners && !tank.gunners.includes(info.owner)) {
+    events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage: 0, sp: tank.sp, blocked: true, immune: true });
+    return false;
+  }
   if (tank.invincible > 0) {
     events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage: 0, sp: tank.sp, blocked: true });
     return false;
@@ -631,8 +635,8 @@ function hullDistance(tank, x, y) {
   const oy = y - tank.y;
   let a = ox * tank.fx + oy * tank.fy;
   let b = -ox * tank.fy + oy * tank.fx;
-  a = (a < 0 ? -a : a) - HALF_LENGTH;
-  b = (b < 0 ? -b : b) - HALF_WIDTH;
+  a = (a < 0 ? -a : a) - (tank.length === undefined ? HALF_LENGTH : tank.length / 2);
+  b = (b < 0 ? -b : b) - (tank.width === undefined ? HALF_WIDTH : tank.width / 2);
   if (a < 0) a = 0;
   if (b < 0) b = 0;
   return Math.sqrt(a * a + b * b);

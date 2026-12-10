@@ -45,7 +45,9 @@ test("the registered stages follow stage 1 in order, and the last one says it is
   assert.equal(routeStage("?stage=3").next.number, 4);
   assert.equal(routeStage("?stage=4").next.number, 7);
   assert.equal(routeStage("?stage=7").next.number, 8);
-  const last = routeStage("?stage=8");
+  assert.equal(routeStage("?stage=8").next.number, 9);
+  assert.equal(routeStage("?stage=9").next.number, 10);
+  const last = routeStage("?stage=10");
   assert.equal(last.next, null);
   assert.equal(last.last, true);
 });

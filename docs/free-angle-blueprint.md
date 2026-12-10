@@ -1555,3 +1555,43 @@ document first.
    phase, as the defender and the objective bots do; the breach bot fires on the nearest
    visible enemy before the strongpoint, circles by the flank point when it stands in front of
    a strongpoint, and steps round a strongpoint that screens its threat.
+9. **Stages 9 and 10 (D10, #166)** — additions only; v9 and the shapes above keep their meaning.
+   A tank may carry `length` and `width` (m); `rayTank`, `rayTankHitbox` and the hull distance
+   of `splash` use them in place of `HALF_LENGTH`/`HALF_WIDTH` when present. A tank may carry
+   `gunners`, a list of shell owners: a hit from any other owner deals nothing and emits
+   `tank-hit { damage: 0, blocked: true, immune: true }`. `emplacement({ …, crew })` with
+   `crew: true` is a capture emplacement that keeps `crew: true` in its compiled prop; its live
+   state gains `manned` (a tank of the holding faction alone on the pad), a player-held crew gun
+   fires only while `manned`, and a crew gun reloads in `PROPS.emplacement.crewReload` s. The
+   context gains `pads` (the pads of the crew emplacements, in prop order). A hunt objective
+   may carry `gunboat: { stations }` (two or more points on the water); the director then wants
+   no marked unit in that phase. `beginPhase` creates `state.gunboat` (`null` otherwise) with
+   `createGunboat(world, spec, { id, gunners })` of `slice/objectives.mjs`: an enemy tank of
+   unit `gunboat`, armour `structure`, no gun, `OBJECTIVES.gunboat.length`×`width`, `gunners`
+   the crew guns' `prop:<id>` owners and `sp` = `salvos` × the emplacement gun's damage; it is
+   marked as the hunt's target and joins the live tanks. `stepGunboat(boat, view, events)` sails
+   at `speed` from station to station (no nav, no collision), moors `hold` s at each, and
+   `mark` s after mooring marks the player's position (else a crew pad) with
+   `gunboat-marked { at, enemy, x, y, radius, until, salvo }`; `warn` s later it emits
+   `gunboat-shelled { at, enemy, x, y, radius, salvo }` on the same ground and splashes `damage`
+   within `blast`, sparing enemies. The boat keeps `stations`, `station`, `moored`, `salvo` (marks
+   so far) and `mark` (`null` or `{ x, y, until, salvo }`). F1 plays the events as `warning` and
+   `mortar-blast`. The objective view gains `nav`, and an escort convoy also waits
+   (`cause: "blocked"`) while the point it looks ahead to is lethal and its own cell is not, so
+   it holds at a flooded tide bar and moves on at low water. Steering: a navigator whose route
+   is `ROUTE_NONE` no longer `wants` to move, so a tank cut off from its goal (a raised
+   drawbridge over high water) holds instead of climbing the stall ladder. In the harness the
+   escort bot steps ahead of the convoy to `clearAhead` m up its path when it blocks the road,
+   and in a gunboat hunt the hunter, defender and objective bots stand on the pad of the crew
+   gun nearest the boat (`padSlack`), leave marked ground by `blast + markClear` and fire on
+   the nearest visible enemy. Stage 10's breach points carry `form: "battery"`. In `web/`,
+   `OBJECTIVE_VIEW_KINDS` gains `convoy` (harbour palette, allied), `gunboat` (harbour palette)
+   and `battery` (siege palette); `capturePoses` poses a live gunboat; the game poses the player
+   view by `id`, not by faction, so the allied convoy gets its own view; `web/arena/shelling.mjs`
+   draws one ring of radius `blast` on the marked ground that brightens until the salvo lands;
+   the HUD labels the boat `炮艇` and marks the ground `炮击` (kind `threat`); `aimStop` stops on
+   the gunboat. `ARENA_HUD.maxPips` (10) caps a structure's pip row: a structure whose SP
+   exceeds `spPerPip × maxPips` folds `spMax / maxPips` SP into each pip, so the two batteries
+   of 400 SP and the stage 7 winch houses of 380 SP no longer overflow the HUD. Stage 10 has
+   two phases (defend, then breach); its boss gate and duel floor
+   stand ready for D13 (#169) to add the boss phase.

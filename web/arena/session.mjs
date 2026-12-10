@@ -15,6 +15,8 @@ export const ARENA_SESSION = Object.freeze({
   supplyLabel: "补给",
   targetLabel: "目标",
   convoyLabel: "车队",
+  gunboatLabel: "炮艇",
+  shellingLabel: "炮击",
   strongpointLabel: "据点",
   zoneLabel: "区域",
   blockedNote: "受阻",
@@ -63,6 +65,7 @@ export function capturePoses(sim) {
   const out = [];
   const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
   if (state.convoy) tanks.push(state.convoy);
+  if (state.gunboat && state.gunboat.sp > 0) tanks.push(state.gunboat);
   tanks.push(...state.strongpoints.filter((s) => s.sp > 0));
   for (const t of tanks) {
     out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
@@ -111,7 +114,7 @@ export function aimStop(sim, reach = ARENA_SESSION.aimReach) {
   for (const t of state.enemies) {
     if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
-  for (const t of state.strongpoints) {
+  for (const t of state.gunboat ? [...state.strongpoints, state.gunboat] : state.strongpoints) {
     if (!(t.sp > 0)) continue;
     if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
@@ -147,6 +150,12 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     markers.push({ x: state.convoy.x, y: state.convoy.y, kind: "objective", label: ARENA_SESSION.convoyLabel });
     const end = state.objective.kind === "escort" ? state.objective.path[state.objective.path.length - 1] : null;
     if (end) markers.push({ x: end[0], y: end[1], kind: "objective", label: ARENA_SESSION.targetLabel });
+  }
+  const boat = state.gunboat;
+  if (boat && boat.sp > 0) {
+    entities.push({ id: boat.id, x: boat.x, y: boat.y, kind: "objective" });
+    markers.push({ x: boat.x, y: boat.y, kind: "objective", label: ARENA_SESSION.gunboatLabel });
+    if (boat.mark) markers.push({ x: boat.mark.x, y: boat.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   }
   for (const s of state.strongpoints) {
     if (!(s.sp > 0)) continue;

@@ -181,6 +181,8 @@ export const EVENT_CUES = Object.freeze({
   "special-windup-started": specialCue,
   "special-windup-cancelled": "windup-cancel",
   "mortar-impact": "mortar-blast",
+  "gunboat-marked": "warning",
+  "gunboat-shelled": "mortar-blast",
   "brick-hit": "brick-break",
   "brick-removed": "brick-break",
   "wall-hit": wallCue,

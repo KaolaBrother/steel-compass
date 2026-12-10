@@ -57,6 +57,12 @@ test("structure pips fold two SP into one pip with a half state", () => {
   assert.deepEqual(model({ structure: { sp: 12, spMax: 12 } }).band.structure.pips.length, 6);
 });
 
+test("a large structure folds its SP into at most ARENA_HUD.maxPips pips", () => {
+  assert.deepEqual(model({ structure: { sp: 800, spMax: 800 } }).band.structure.pips.length, ARENA_HUD.maxPips);
+  assert.deepEqual(model({ structure: { sp: 420, spMax: 800 } }).band.structure.pips, [1, 1, 1, 1, 1, 0.5, 0, 0, 0, 0]);
+  assert.deepEqual(model({ structure: { sp: 20, spMax: 20 } }).band.structure.pips.length, 10);
+});
+
 test("the reload ratio fills toward ready", () => {
   const half = model({ reload: { remaining: 0.2, total: 0.8 } }).reload;
   assert.equal(half.ratio, 0.75);

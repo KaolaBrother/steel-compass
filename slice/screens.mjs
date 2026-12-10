@@ -486,6 +486,7 @@ export function screenView(state) {
 
 export const ARENA_HUD = Object.freeze({
   spPerPip: 2,
+  maxPips: 10,
   maxArrows: 8,
   arrowSize: 34,
   arrowGap: 6,
@@ -550,11 +551,11 @@ function clampUnitInterval(value, name) {
 }
 
 function structurePips(sp, spMax) {
-  const total = Math.ceil(spMax / ARENA_HUD.spPerPip);
+  const per = Math.max(ARENA_HUD.spPerPip, spMax / ARENA_HUD.maxPips);
+  const total = Math.ceil(spMax / per - 1e-9);
   const pips = [];
   for (let index = 0; index < total; index += 1) {
-    const fill = Math.min(ARENA_HUD.spPerPip, Math.max(0, sp - index * ARENA_HUD.spPerPip))
-      / ARENA_HUD.spPerPip;
+    const fill = Math.min(per, Math.max(0, sp - index * per)) / per;
     pips.push(fill === 1 ? 1 : fill === 0 ? 0 : 0.5);
   }
   return pips;
