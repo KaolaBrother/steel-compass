@@ -190,6 +190,25 @@ test("the arena page writes nothing to the storage keys v9 uses and v9 keeps its
   assert.doesNotMatch(v9, /arena/);
 });
 
+test("the arena page and every module it loads resolve by relative URL", () => {
+  const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");
+  const urls = [...page.matchAll(/(?:href|src)="([^"]+)"/g), ...page.matchAll(/":\s*"([^"]+\.js)"/g)].map((m) => m[1]);
+  assert.ok(urls.length >= 10);
+  for (const url of urls) assert.ok(url.startsWith("./"), `${url} is not relative`);
+  const seen = new Set();
+  const visit = (url) => {
+    if (seen.has(url.href)) return;
+    seen.add(url.href);
+    const text = readFileSync(url, "utf8");
+    for (const m of text.matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)) {
+      assert.ok(!m[1].startsWith("/"), `${url.pathname} imports ${m[1]}`);
+      if (m[1].startsWith(".")) visit(new URL(m[1], url));
+    }
+  };
+  visit(new URL("./arena/game.mjs", import.meta.url));
+  assert.ok(seen.size > 20);
+});
+
 test("the courtyard look dresses stage 1 inside the existing world layers", () => {
   const arena = compileArena(STAGE_01_ENCOUNTER.arena);
   const plain = buildWorldLayers(arena);

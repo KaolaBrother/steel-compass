@@ -9,9 +9,10 @@ import {
   stepEnemyGun,
   stepFireControl,
   targetScore,
+  threatAhead,
 } from "./fire-control.mjs";
 import { createTank, createWorld } from "./kinematics.mjs";
-import { FIRE, GUNS, SIM, UNITS } from "./tuning.mjs";
+import { ARMOUR, FIRE, GUNS, SIM, UNITS } from "./tuning.mjs";
 
 const DEG = Math.PI / 180;
 const OPEN = { solids: [], tiers: [], ramps: [], surfaces: [], props: [] };
@@ -181,6 +182,24 @@ test("a manual aim snaps to an intercept within 6° only when assist is set", ()
     if (snaps) assert.ok(toSolution < 1e-6, `${offset}° assist=${assist} snaps`);
     else assert.ok(toAim < 1e-6, `${offset}° assist=${assist} follows the aim`);
   }
+});
+
+test("a threat is ahead when the nearest visible enemy in range sits inside the hull's front arc", () => {
+  const world = createWorld(OPEN);
+  const me = tank(world, 1, "player", "player", 0, 0, 0, 1);
+  const at = (deg, d, id = 2) => tank(world, id, "enemy", "basic", Math.sin(deg * DEG) * d, Math.cos(deg * DEG) * d);
+  assert.equal(threatAhead(me, [me, at(0, 10)], null), true);
+  assert.equal(threatAhead(me, [me, at(ARMOUR.frontArc - 1, 10)], null), true);
+  assert.equal(threatAhead(me, [me, at(1 - ARMOUR.frontArc, 10)], null), true);
+  assert.equal(threatAhead(me, [me, at(ARMOUR.frontArc + 1, 10)], null), false);
+  assert.equal(threatAhead(me, [me, at(180, 10)], null), false);
+  assert.equal(threatAhead(me, [me, at(0, FIRE.range - 0.5)], null), true);
+  assert.equal(threatAhead(me, [me, at(0, FIRE.range + 0.5)], null), false);
+  assert.equal(threatAhead(me, [me, at(0, 10)], () => false), false, "an enemy out of sight is no threat ahead");
+  assert.equal(threatAhead(me, [me], null), false);
+  assert.equal(threatAhead(me, [me, tank(world, 4, "player", "player", 0, 5)], null), false);
+  assert.equal(threatAhead(me, [me, at(0, 12, 2), at(180, 6, 3)], null), false, "the nearest enemy is behind");
+  assert.equal(threatAhead(me, [me, at(180, 12, 2), at(0, 6, 3)], null), true, "the nearest enemy is ahead");
 });
 
 test("an enemy gun glints for 0.3 s before every shot and waits for its sight delay", () => {

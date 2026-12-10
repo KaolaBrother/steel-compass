@@ -328,6 +328,31 @@ test("a stick held 180° off the heading reverses without turning for the grace 
   }
 });
 
+test("a held back-step reverses without turning for as long as it is held; released, the grace runs and the hull turns", () => {
+  const world = createWorld({ solids: [] });
+  const tank = createTank(world, { id: 1, hull: "vanguard", x: 0, y: 0, fx: 1, fy: 0 });
+  const seconds = 3;
+  for (let s = 1; s <= Math.round(seconds / SIM.dt); s += 1) {
+    stepTanks(world, [tank], [{ move: stick(-1, 0), hold: true }]);
+    assert.ok(tank.fx === 1 && tank.fy === 0 && tank.vx < 0, `step ${s}: reversing with the heading kept`);
+    assert.equal(tank.reverseTimer, 0);
+  }
+  const reverse = VANGUARD.topSpeed * VANGUARD.reverseShare;
+  assert.ok(Math.abs(tank.drive + reverse) < 1e-9, `drive ${tank.drive}`);
+  const backed = -tank.x;
+  assert.ok(backed > reverse * (seconds - reverse / VANGUARD.accel), `backed ${backed} m`);
+  let firstTurn = null;
+  for (let s = 1; s <= 120 && firstTurn === null; s += 1) {
+    stepTanks(world, [tank], [{ move: stick(-1, 0) }]);
+    if (tank.fx !== 1 || tank.fy !== 0) firstTurn = s;
+  }
+  assert.ok(Math.abs((firstTurn - 1) * SIM.dt - VANGUARD.backStepGrace) <= SIM.dt, `turned ${(firstTurn - 1) * SIM.dt} s after the release`);
+  const steered = createTank(world, { id: 2, hull: "vanguard", x: 0, y: 40, fx: 1, fy: 0 });
+  stepTanks(world, [steered], [{ move: stick(0, 1), hold: true }]);
+  assert.ok(steered.fy > 0, "a hold changes nothing while the stick is not behind the hull");
+  console.log(`vanguard: held back-step kept the heading for ${seconds} s and backed ${backed.toFixed(2)} m at ${reverse.toFixed(3)} m/s; released, it turned after ${((firstTurn - 1) * SIM.dt).toFixed(4)} s`);
+});
+
 function terraceWorld() {
   const cliff = 0b011;
   return createWorld({

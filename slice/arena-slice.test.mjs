@@ -7,7 +7,8 @@ import { arenaView, createArenaSlice, normalizeAction, stepArenaSlice } from "./
 import { ARENA_BOTS, createStageBot, formatArenaStageTable, runArenaSeedSet, runArenaStage } from "./sim-harness.mjs";
 import { STAKES } from "./stakes.mjs";
 import { hitWarned } from "./objectives.mjs";
-import { SIM, STAGE, SUPPORT } from "./tuning.mjs";
+import { threatAhead } from "./fire-control.mjs";
+import { DRIVE, HULLS, SIM, STAGE, SUPPORT } from "./tuning.mjs";
 
 const DT = SIM.dt;
 const LIMIT = Math.round(300 / DT);
@@ -176,6 +177,47 @@ test("the support button spends a charge on a missile strike at live enemies", (
   assert.deepEqual(types(stepArenaSlice(sim, { support: true }), ["missile-strike-started"]), [], "a held button starts nothing more");
   const later = play(sim, () => ({}), Math.round((SUPPORT.interval + 0.1) / DT));
   assert.ok(later.some((e) => e.type === "missile-launched"), "the strike keeps launching on its interval");
+});
+
+test("pulled back from a visible enemy ahead the player reverses past the grace with its front kept; with none in sight it turns round", () => {
+  const pull = (t) => ({ x: Math.round(-t.fx * DRIVE.axisMax), y: Math.round(-t.fy * DRIVE.axisMax) });
+  const alone = createArenaSlice(PROVING_STAGE, { seed: 3 });
+  const a = alone.state.player;
+  const bow = { x: a.fx, y: a.fy };
+  const away = pull(a);
+  for (let k = 0; k < Math.round(1 / DT); k += 1) {
+    assert.equal(threatAhead(a, [a, ...alone.state.enemies], alone.ctx.visible), false, `step ${k}: no enemy in sight`);
+    stepArenaSlice(alone, { move: away });
+  }
+  assert.ok(a.fx * bow.x + a.fy * bow.y < 0, "the hull has turned round");
+
+  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 3 }));
+  const p = sim.state.player;
+  let faced = false;
+  for (let k = 0; k < LIMIT && !faced; k += 1) {
+    const seen = sim.state.enemies.find((t) => sim.ctx.visible(p, t)) ?? null;
+    let move = { x: 0, y: 0 };
+    if (seen) {
+      const dx = seen.x - p.x;
+      const dy = seen.y - p.y;
+      const d = Math.hypot(dx, dy);
+      faced = (dx * p.fx + dy * p.fy) / d > 0.98;
+      if (!faced) move = { x: Math.round((dx / d) * 38), y: Math.round((dy / d) * 38) };
+    }
+    if (!faced) stepArenaSlice(sim, { move });
+  }
+  assert.ok(faced, "the player faces an enemy in sight");
+  const from = { x: p.x, y: p.y, fx: p.fx, fy: p.fy };
+  const back = pull(p);
+  const seconds = 0.75;
+  assert.ok(seconds > HULLS[p.hull].backStepGrace + 0.25);
+  for (let k = 0; k < Math.round(seconds / DT); k += 1) {
+    assert.equal(threatAhead(p, [p, ...sim.state.enemies], sim.ctx.visible), true, `step ${k}: the enemy is ahead`);
+    stepArenaSlice(sim, { move: back });
+    assert.ok(p.fx === from.fx && p.fy === from.fy, `step ${k}: the heading is kept`);
+  }
+  const backed = (from.x - p.x) * from.fx + (from.y - p.y) * from.fy;
+  assert.ok(backed > 2, `backed ${backed} m`);
 });
 
 test("actions are quantised at the boundary to what the step applies", () => {

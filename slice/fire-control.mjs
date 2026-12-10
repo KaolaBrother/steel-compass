@@ -1,7 +1,8 @@
 import { slewTurret } from "./kinematics.mjs";
-import { FIRE, GUNS, HULLS, SIM } from "./tuning.mjs";
+import { ARMOUR, FIRE, GUNS, HULLS, SIM } from "./tuning.mjs";
 
 const DEG = Math.PI / 180;
+const FRONT_COS = Math.cos(ARMOUR.frontArc * DEG);
 const HOLD_COS = Math.cos(FIRE.holdCone * DEG);
 const ASSIST_COS = Math.cos(FIRE.assistCone * DEG);
 const GLINT_STEPS = Math.round(FIRE.glint / SIM.dt);
@@ -109,6 +110,21 @@ export function candidatesFor(tank, tanks, visible) {
     out.push(t);
   }
   return out;
+}
+
+export function threatAhead(tank, tanks, visible) {
+  let best = Infinity;
+  let ahead = false;
+  for (const t of candidatesFor(tank, tanks, visible)) {
+    const dx = t.x - tank.x;
+    const dy = t.y - tank.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < best) {
+      best = d2;
+      ahead = dx * tank.fx + dy * tank.fy >= Math.sqrt(d2) * FRONT_COS;
+    }
+  }
+  return ahead;
 }
 
 export function selectTarget(fc, tank, candidates) {
