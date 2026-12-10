@@ -415,6 +415,39 @@ const BUILDS = {
       turretY: HULL_TOP + 0.08,
     };
   },
+  convoy(c) {
+    return {
+      hull: [
+        ...baseHull(c),
+        box(1.62, 0.44, 1.3, { y: HULL_TOP + 0.22, z: 0.45, color: c.turret }),
+        box(1.7, 0.06, 1.4, { y: HULL_TOP + 0.46, z: 0.45, color: c.accent }),
+        box(0.34, 0.3, 0.34, { x: -0.55, y: HULL_TOP + 0.62, z: 0.7, color: c.accent }),
+        box(0.34, 0.3, 0.34, { x: 0.55, y: HULL_TOP + 0.62, z: 0.25, color: c.accent }),
+      ],
+      turret: [...roundTurret(c, 0.42, 0.3), barrel(0.07, 1.0, 0, 0.24, -0.7, { color: c.turret })],
+      track: {},
+      turretY: HULL_TOP,
+      turretZ: -0.5,
+    };
+  },
+  strongpoint(c) {
+    return {
+      hull: [
+        ...baseHull(c),
+        ...skirts(),
+        ...frontPlate(c),
+        box(2.0, 0.34, 1.6, { y: HULL_TOP + 0.17, z: 0.3, color: c.turret }),
+        box(2.1, 0.08, 1.7, { y: HULL_TOP + 0.36, z: 0.3, color: c.accent }),
+      ],
+      turret: [
+        box(1.35, 0.5, 1.15, { y: 0.25, color: c.turret }),
+        box(1.0, 0.14, 0.24, { y: 0.56, z: -0.2, color: c.accent }),
+        barrel(0.13, 1.6, 0, 0.28, -1.0, { color: c.turret }),
+      ],
+      track: { x: 1.12, w: 0.5 },
+      turretY: HULL_TOP + 0.34,
+    };
+  },
 };
 
 export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper"]);
@@ -433,6 +466,8 @@ const KIND_INFO = Object.freeze({
   vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
   scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),
   bastion: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1.12 }),
+  convoy: Object.freeze({ faction: "player", hull: GOLD, accent: hex(0x7a8f4a), scale: 1 }),
+  strongpoint: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x5a1f1f), scale: 1.15 }),
 });
 
 export function tankKindFaction(kind) {

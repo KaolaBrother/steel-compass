@@ -7,7 +7,7 @@ import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
 import { arenaRefusalModel } from "./arena/screens.mjs";
 import { routeStage, stageHref, stagePageTitle } from "./arena/stage-route.mjs";
 
-const TWO = [...ARENA_REGISTRY, { number: 2, stage: PROVING_STAGE, title: "第二关 · 试车场", hour: "sun" }];
+const TWO = [ARENA_REGISTRY[0], { number: 2, stage: PROVING_STAGE, title: "第二关 · 试车场", hour: "sun" }];
 
 test("no parameter and ?stage=1 both open stage 1", () => {
   for (const search of ["", "?seed=4", "?stage=1", "?stage=1&quality=full"]) {

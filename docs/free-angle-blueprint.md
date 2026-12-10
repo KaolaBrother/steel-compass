@@ -1433,3 +1433,15 @@ document first.
    tuning: as the player's tank nears a bank, `web/arena/weather.mjs` eases the scene fog
    (`set_fog_density`, `set_fog_color`, engine-global, no mesh) to the density that hazes the
    view's focus by `haze` at the camera's distance.
+6. **The Ghost (D8, #164)** — additions only; the shapes above keep their meaning. A hunt beat
+   unit authored `role: "ghost"` (a `ROLES` key) spawns with `ghost: true`. A ghost tank is
+   `hidden: true` whenever `concealedAt(arena, x, y)` (exported by `slice/nav.mjs`, the id of
+   the covering canopy or fog entry, else `null`) is not `null` and its `revealUntil` has
+   passed; a ghost that commits a special holds `revealUntil` through the attack plus
+   `GHOST.reveal` s. The sim emits `ghost-hidden { at, enemy, x, y }` and
+   `ghost-revealed { at, enemy, x, y }` on the flip, and `ghost-track { at, enemy, x, y, fx,
+   fy }` each `GHOST.trackStep` m it moves while concealed; the view drops `hidden` tanks from
+   the poses, the HUD and the aim line, and draws `ghost-track` decals that fade over
+   `GHOST.trackFade` s. `ctx.visible(a, b)` reports a pair seen when `canSee` does or when one
+   member is a ghost that is not `hidden`, so a concealed ghost cannot be auto-aimed and a
+   revealed one can.

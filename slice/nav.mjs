@@ -1,5 +1,5 @@
 import { navCellIndex, rasterizeNav } from "./arena/compile.mjs";
-import { pointInPolygon } from "./geom.mjs";
+import { pointInPolygon, pointInShape } from "./geom.mjs";
 import { createWorld } from "./kinematics.mjs";
 import { ARENA, NAV, NAV_COST, TANK } from "./tuning.mjs";
 
@@ -117,6 +117,13 @@ export function lineCost(solids, cover, ax, ay, atier, bx, by, btier, sight, cou
   return chunks;
 }
 
+export function concealedAt(arena, x, y) {
+  for (const c of arena.cover) {
+    if (pointInShape(c.shape, x, y)) return c;
+  }
+  return null;
+}
+
 export function navLinked(nav, i, j) {
   return nav.tier[i] === nav.tier[j] || nav.ramp[i] > 0 || nav.ramp[j] > 0;
 }
@@ -132,6 +139,7 @@ function copyNav(src) {
     columns: src.columns,
     rows: src.rows,
     blocked: src.blocked.slice(),
+    lane: src.lane.slice(),
     chunk: src.chunk.slice(),
     tier: src.tier.slice(),
     ramp: src.ramp.slice(),

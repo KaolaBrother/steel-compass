@@ -32,10 +32,11 @@ export function viewKindOf(tank) {
 export function capturePoses(sim) {
   const { state } = sim;
   const out = [];
-  const tanks = state.alive ? [state.player, ...state.enemies] : state.enemies;
+  const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
   if (state.convoy) tanks.push(state.convoy);
   tanks.push(...state.strongpoints);
   for (const t of tanks) {
+    if (t.hidden === true) continue;
     out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
   }
   return out;
@@ -79,6 +80,7 @@ export function aimStop(sim, reach = ARENA_SESSION.aimReach) {
     if (rayShape(hit, world.shapes[i], ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
   for (const t of state.enemies) {
+    if (t.hidden === true) continue;
     if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
   }
   for (const t of state.strongpoints) {
@@ -101,6 +103,7 @@ export function hudInput(sim, { stageLabel, level }) {
   const markers = [];
   const band = state.world.storm ?? null;
   for (const t of state.enemies) {
+    if (t.hidden === true) continue;
     if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
     entities.push(state.objective.target === t.id ? { x: t.x, y: t.y, kind: "objective" } : { x: t.x, y: t.y, kind: "threat" });
     if (state.objective.target === t.id) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });

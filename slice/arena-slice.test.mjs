@@ -249,7 +249,7 @@ test("actions are quantised at the boundary to what the step applies", () => {
 
 test("each objective proving stage is lost by the idle bot and cleared by its bot", () => {
   const cases = [
-    [ESCORT_PROVING, "escort", "convoy"],
+    [ESCORT_PROVING, "escort", "lives"],
     [BREACH_PROVING, "breach", "lives"],
     [HOLD_PROVING, "hold", "lives"],
   ];

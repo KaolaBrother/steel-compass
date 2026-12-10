@@ -54,6 +54,15 @@ test("every roster unit and player hull is a kind of exactly four meshes", () =>
   );
 });
 
+test("objective units build like roster kinds", () => {
+  for (const [kind, faction] of [["convoy", "player"], ["strongpoint", "enemy"]]) {
+    const view = createTankView({ kind, id: 1 });
+    assert.equal(view.meshes.length, B.tankMeshes, kind);
+    assert.equal(view.faction, faction);
+    for (const mesh of view.meshes) assertLayout(mesh.geometry, mesh.name);
+  }
+});
+
 test("a hull and its turret follow the blended sim pose", () => {
   const view = createTankView({ kind: "vanguard", id: 0 });
   const a = { x: -2, y: 4, h: 0.5, fx: 1, fy: 0, tx: 1, ty: 0, vx: 4, vy: 0 };

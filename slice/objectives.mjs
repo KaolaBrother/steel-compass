@@ -74,6 +74,8 @@ function escortObjective(arena, spec) {
     total,
     leg: 0,
     distance: 0,
+    speed: spec.speed > 0 ? spec.speed : OBJECTIVES.escort.speed,
+    convoySp: spec.convoySp > 0 ? spec.convoySp : OBJECTIVES.escort.sp,
     waiting: false,
     blockedAt: null,
   };
@@ -256,7 +258,7 @@ export function stepObjective(objective, view, events) {
   }
   const tank = view.tanks.find((t) => t.id === objective.target);
   if (!tank) return objective.status;
-  objective.markers = [[tank.x, tank.y]];
+  if (tank.hidden !== true) objective.markers = [[tank.x, tank.y]];
   if (tank.sp !== objective.sp) {
     objective.sp = tank.sp;
     objective.progress = 1 - tank.sp / tank.spMax;
@@ -332,7 +334,7 @@ function stepEscort(objective, view, events, at) {
     blocked = roadBlocked(objective, view, convoy, px, py);
     if (blocked) objective.blockedAt = [px, py];
     else {
-      const move = Math.min(OBJECTIVES.escort.speed * view.dt, d);
+      const move = Math.min(objective.speed * view.dt, d);
       convoy.x += ux * move;
       convoy.y += uy * move;
       convoy.fx = ux;

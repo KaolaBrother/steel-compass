@@ -299,12 +299,13 @@ export function createNav(arena) {
   const columns = Math.ceil((maxX - origin[0]) / cell);
   const rows = Math.ceil((maxY - origin[1]) / cell);
   const n = columns * rows;
-  return {
+  const nav = {
     origin,
     cell,
     columns,
     rows,
     blocked: new Uint8Array(n),
+    lane: new Uint8Array(n),
     chunk: new Int32Array(n),
     tier: new Int8Array(n),
     ramp: new Int16Array(n),
@@ -312,6 +313,18 @@ export function createNav(arena) {
     clearance: new Float64Array(n),
     cost: new Float64Array(n),
   };
+  for (const p of arena.props ?? []) {
+    if (p.kind !== "bridge") continue;
+    const dx = p.to[0] - p.from[0];
+    const dy = p.to[1] - p.from[1];
+    const l = Math.hypot(dx, dy);
+    const lanePoly = deckPolygon([p.from[0] - (dx / l) * 2, p.from[1] - (dy / l) * 2], [p.to[0] + (dx / l) * 2, p.to[1] + (dy / l) * 2], p.width + 1);
+    for (let i = 0; i < n; i += 1) {
+      const [x, y] = navCellCentre(nav, i);
+      if (pointInPolygon(lanePoly, x, y)) nav.lane[i] = 1;
+    }
+  }
+  return nav;
 }
 
 function inFlames(arena, x, y) {
@@ -433,7 +446,7 @@ export function rasterizeNav(world, nav, { rect = null, active = null } = {}) {
       continue;
     }
     const [x, y] = navCellCentre(nav, i);
-    nav.cost[i] = cellCost(world, nav, i, x, y, active) + (nav.blocked[i] ? NAV_COST.breach : 0);
+    nav.cost[i] = cellCost(world, nav, i, x, y, active) + (nav.blocked[i] ? NAV_COST.breach : 0) + (nav.lane[i] === 1 ? NAV_COST.lane : 0);
   }
   return nav;
 }

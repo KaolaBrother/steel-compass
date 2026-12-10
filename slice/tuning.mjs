@@ -195,12 +195,17 @@ export const STEERING = Object.freeze({
   faceThrottle: 0.25,
   brakeCone: 40,
   brakeGap: 0.8,
-  brakeFloor: 0.1,
-  yieldReach: 0.8,
+  brakeFloor: 0.3,
+  yieldReach: 2.4,
   yieldCos: 0,
-  yieldStep: 2.6,
-  yieldAhead: 0.5,
-  yieldTime: 2,
+  yieldStep: 3.4,
+  yieldAhead: 1.0,
+  yieldTime: 3.5,
+  queueCos: 0.5,
+  queueHold: 0.75,
+  queuePatience: 5,
+  queueBan: 3,
+  queueStuck: 1.0,
 });
 
 export const STALL = Object.freeze({
@@ -224,6 +229,13 @@ export const ROLES = Object.freeze({
   bulwark: Object.freeze({ hold: 10 }),
   sapper: Object.freeze({ range: 16 }),
   runner: Object.freeze({ reach: 2 }),
+  ghost: Object.freeze({ sense: 11, flee: 7.5, interval: 2.6, nestShots: 2, shift: 3, arrive: 1.5, travel: 8, linger: 0.8 }),
+});
+
+export const GHOST = Object.freeze({
+  reveal: 5,
+  trackStep: 1.4,
+  trackFade: 14,
 });
 
 export const TOKENS = Object.freeze({
@@ -356,6 +368,7 @@ export const NAV_COST = Object.freeze({
   step: 1,
   surface: Object.freeze({ road: 0, sand: 0.25, mud: 0.6, ice: 0.5, oil: 0.5 }),
   ford: 0.5,
+  lane: 2,
   breach: 2,
   hazard: 2,
   near: 0.5,
