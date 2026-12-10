@@ -14,7 +14,7 @@ export const ARENA_SESSION = Object.freeze({
   label: "信标",
   supplyLabel: "补给",
   targetLabel: "目标",
-  bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅" }),
+  bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠" }),
   convoyLabel: "车队",
   gunboatLabel: "炮艇",
   shellingLabel: "炮击",

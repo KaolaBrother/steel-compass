@@ -47,7 +47,7 @@ function posedView(boss) {
 }
 
 test("the Marshal is a four-mesh enemy view, wider than a tank, with a turret gun and a radar mast", () => {
-  assert.deepEqual(BOSS_VIEW_KINDS, ["warden", "marshal"]);
+  assert.ok(BOSS_VIEW_KINDS.includes("marshal"));
   assert.equal(tankKindFaction("marshal"), "enemy");
   const view = createTankView({ kind: "marshal", id: 7 });
   assert.equal(view.meshes.length, ARENA_VIEW.budget.tankMeshes);

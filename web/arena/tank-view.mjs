@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { ARENA_VIEW, FIRE } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, CROWN, FIRE } from "../../slice/tuning.mjs";
 import { uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
 import { enter, leave } from "../fx-park.mjs";
 import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
@@ -263,6 +263,12 @@ function frontPlate(c) {
 
 function roundTurret(c, radius, height) {
   return [drum(radius, radius, height, 10, { y: height / 2, color: c.turret })];
+}
+
+export function crownCorners() {
+  const a = (CROWN.length / 2) * CROWN.turrets.inset;
+  const b = (CROWN.width / 2) * CROWN.turrets.inset;
+  return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([sa, sb]) => [sb * b, -sa * a]);
 }
 
 const BUILDS = {
@@ -617,6 +623,44 @@ const BUILDS = {
       turretZ: -0.5,
     };
   },
+  crown(c) {
+    const deckB = [[-2.0, 2.6], [2.0, 2.6], [2.0, -2.6], [-2.0, -2.6]];
+    const deckT = [[-1.86, 2.44], [1.86, 2.44], [1.86, -2.36], [-1.86, -2.36]];
+    const keepB = [[-1.32, 1.6], [1.32, 1.6], [1.32, -1.5], [-1.32, -1.5]];
+    const keepT = [[-1.08, 1.34], [1.08, 1.34], [1.08, -1.12], [-1.08, -1.12]];
+    const merlons = [];
+    for (let k = 0; k < 4; k += 1) {
+      const z = -1.0 + k * 0.66;
+      merlons.push(box(0.26, 0.24, 0.34, { x: -1.0, y: 1.82, z, color: c.turret }));
+      merlons.push(box(0.26, 0.24, 0.34, { x: 1.0, y: 1.82, z, color: c.turret }));
+    }
+    const bases = crownCorners().map(([x, z]) => drum(0.5, 0.56, 0.22, 12, { x, y: 1.1, z, color: DARK }));
+    return {
+      hull: [
+        { geometry: frustumGeometry(0.3, 1.0, deckB, deckT), color: c.hull },
+        { geometry: frustumGeometry(0.98, 1.7, keepB, keepT), color: c.turret },
+        ...merlons,
+        box(3.9, 0.12, 0.2, { y: 1.02, z: -2.42, color: c.accent }),
+        box(3.9, 0.12, 0.2, { y: 1.02, z: 2.48, color: c.accent }),
+        box(1.5, 0.62, 0.16, { y: 1.34, z: 1.56, color: DARK }),
+        box(1.7, 0.08, 0.2, { y: 1.7, z: 1.5, color: c.accent }),
+        box(2.6, 0.5, 0.22, { y: 0.62, z: -2.68, rx: 0.25, color: c.blade }),
+        ...bases,
+      ],
+      turret: [
+        drum(0.78, 0.86, 0.46, 14, { color: c.turret }),
+        box(0.9, 0.2, 0.7, { y: 0.32, z: 0.1, color: c.hull }),
+        box(0.12, 0.16, 2.5, { x: -0.22, y: 0.12, z: -1.6, color: DARK }),
+        box(0.12, 0.16, 2.5, { x: 0.22, y: 0.12, z: -1.6, color: DARK }),
+        box(0.56, 0.06, 0.3, { y: 0.24, z: -2.7, color: c.accent }),
+        drum(0.14, 0.14, 0.26, 10, { y: 0.12, z: -2.84, rx: -Math.PI / 2, color: c.accent }),
+      ],
+      track: { x: 2.16, w: 0.62, h: 0.84, len: 5.0 },
+      muzzle: { x: 0, y: 0.12, z: -2.9 },
+      turretY: 1.72,
+      turretZ: 0.1,
+    };
+  },
   bastion(c) {
     return {
       hull: [
@@ -637,7 +681,7 @@ export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor"
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
 export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
-export const BOSS_VIEW_KINDS = Object.freeze(["warden", "marshal"]);
+export const BOSS_VIEW_KINDS = Object.freeze(["warden", "marshal", "crown"]);
 
 const KIND_INFO = Object.freeze({
   basic: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f8a74), scale: 1 }),
@@ -654,6 +698,7 @@ const KIND_INFO = Object.freeze({
   gunboat: Object.freeze({ faction: "enemy", hull: hex(0x2b3442), accent: HARBOUR_LOOK.band, scale: 1 }),
   warden: Object.freeze({ faction: "enemy", hull: hex(0x3d4036), accent: hex(0xd07a18), blade: DESERT_LOOK.palette.steel, scale: 1 }),
   marshal: Object.freeze({ faction: "enemy", hull: hex(0x39414c), accent: hex(0xd88a1c), blade: hex(0x23272e), scale: 1 }),
+  crown: Object.freeze({ faction: "enemy", hull: hex(0x4a3f38), accent: hex(0xc9a227), blade: hex(0x2a2522), scale: 1 }),
   convoy: Object.freeze({ faction: "player", hull: hex(0xc9b98f), accent: TEAL, scale: 1 }),
   vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
   scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),

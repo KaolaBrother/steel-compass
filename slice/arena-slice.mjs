@@ -392,7 +392,7 @@ function settleDuel(sim, events) {
     duel.stage = "fight";
     duel.t = 0;
     boss.invincible = 0;
-    events.push({ type: "boss-phase-changed", at, enemy: boss.id, phase: duel.phase });
+    events.push({ type: "boss-phase-changed", at, enemy: boss.id, encounter: duel.encounter, phase: duel.phase });
     setEscorts(duel, duel.phase);
   } else if (duel.stage === "finale") {
     duel.t += SIM.dt;
