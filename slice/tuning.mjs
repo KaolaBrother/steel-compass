@@ -399,6 +399,9 @@ export const OBJECTIVES = Object.freeze({
   beacon: Object.freeze({ sp: 12, pip: 2 }),
   warning: Object.freeze({ lead: 0.75, margin: 0.4 }),
   hunt: Object.freeze({ escapeReach: 2.5 }),
+  escort: Object.freeze({ sp: 10, armor: "medium", hull: "medium", speed: 2.4, lookAhead: 2.8, blockGap: 0.45, waypointReach: 0.6 }),
+  strongpoint: Object.freeze({ sp: 10, armor: "heavy", hull: "heavy" }),
+  hold: Object.freeze({ radius: 3, seconds: 6 }),
 });
 
 export const DIRECTOR = Object.freeze({
