@@ -349,7 +349,7 @@ export function navigate(planner, world, navigator, tank, tanks, goal, time, ste
     return null;
   }
   const result = routeDirection(planner, navigator, tank, goal, time, step, route);
-  navigator.wants = result !== ROUTE_ARRIVED;
+  navigator.wants = result === ROUTE_OK;
   if (result !== ROUTE_OK) return null;
   const out = { x: 0, y: 0 };
   const room = steer(world, tank, tanks, route, out);

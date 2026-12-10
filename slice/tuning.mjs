@@ -331,6 +331,7 @@ export const PROPS = Object.freeze({
     pad: 1.2,
     padOffset: 2.4,
     muzzle: 0.35,
+    crewReload: 4,
   }),
   pipeline: Object.freeze({ radius: 0.3, height: "low", spread: 0.2, burn: 8, fire: 1.6 }),
   turntable: Object.freeze({
@@ -499,6 +500,7 @@ export const OBJECTIVES = Object.freeze({
   escort: Object.freeze({ sp: 10, armor: "medium", hull: "medium", speed: 2.4, lookAhead: 2.8, blockGap: 0.45, waypointReach: 0.6 }),
   strongpoint: Object.freeze({ sp: 10, armor: "heavy", hull: "heavy" }),
   hold: Object.freeze({ radius: 3, seconds: 6 }),
+  gunboat: Object.freeze({ salvos: 3, armor: "structure", hull: "heavy", length: 5.2, width: 2, speed: 1.8, hold: 6, mark: 0.5, warn: 2.5, blast: 3, damage: 4 }),
 });
 
 export const DIRECTOR = Object.freeze({

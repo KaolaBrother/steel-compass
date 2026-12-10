@@ -165,8 +165,9 @@ export function tree(options) {
   return topple({ ...options, form: "tree" });
 }
 
-export function emplacement({ at, facing, arc: sweep = 120, capture = false }) {
-  return { prop: "emplacement", at: point(at, "emplacement"), facing: point(facing, "emplacement facing"), arc: sweep, capture: Boolean(capture) };
+export function emplacement({ at, facing, arc: sweep = 120, capture = false, crew = false }) {
+  const gun = { prop: "emplacement", at: point(at, "emplacement"), facing: point(facing, "emplacement facing"), arc: sweep, capture: Boolean(capture) || Boolean(crew) };
+  return crew ? { ...gun, crew: true } : gun;
 }
 
 export function pipeline({ path, buried = [] }) {
