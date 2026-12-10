@@ -3,12 +3,13 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
+import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
-import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
-import { createAudio, ducksBgm } from "../audio.mjs";
+import { ARENA_VIEW, HULLS, SIM } from "../../slice/tuning.mjs";
+import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
 import { enter, leave } from "../fx-park.mjs";
@@ -18,7 +19,7 @@ import { applyStageTheme, requestShadowMapSize } from "../lighting.mjs";
 import { createPickupFx } from "../pickup-fx.mjs";
 import { createQuality } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
-import { createFollowCamera, fitFollowView } from "./camera.mjs";
+import { clampFocus, createFollowCamera, fitFollowView, poseFor, viewClass, viewFootprint } from "./camera.mjs";
 import { createArenaFlow } from "./flow.mjs";
 import { createArenaHud } from "./hud.mjs";
 import { createArenaInput } from "./input.mjs";
@@ -30,12 +31,16 @@ import { countMeshes, createFrameStats, installPassCounter, meshGroups } from ".
 import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, showStageRefusal } from "./screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./session.mjs";
 import { createArenaRecords } from "./records.mjs";
-import { createShadowFollow } from "./shadow-follow.mjs";
+import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
+import { createShots, inputBusy } from "./shots.mjs";
 import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
 import { createWorldView } from "./world-view.mjs";
+import { nearestLamps } from "./lamps.mjs";
+import { RIVER_LOOKS } from "./river.mjs";
+import { createFogWeather } from "./weather.mjs";
 
 export const ARENA_GAME = Object.freeze({
   maxPixelRatio: 2,
@@ -52,6 +57,7 @@ export const ARENA_GAME = Object.freeze({
 
 const ARENA_KITS = Object.freeze({
   desert: Object.freeze({ stage: DESERT_PROVING_STAGE, title: "沙丘试车场", hours: Object.freeze({ 3: "sun", 4: "sunset" }) }),
+  river: Object.freeze({ stage: RIVER_PROVING_STAGE, title: "河湾试车场", hours: Object.freeze({ 5: "sunset", 6: "moon" }), looks: Object.freeze({ 5: "fort", 6: "forest" }) }),
 });
 
 const params = new URLSearchParams(window.location.search);
@@ -73,7 +79,7 @@ function chosenStage() {
   const levels = Object.keys(kit.hours).map(Number);
   const asked = Number(params.get("theme"));
   const level = levels.includes(asked) ? asked : levels[0];
-  return { stage: kit.stage, number: null, level, title: kit.title, hour: kit.hours[level], next: null, last: false };
+  return { stage: kit.stage, number: null, level, title: kit.title, hour: kit.hours[level], look: kit.looks?.[level], next: null, last: false };
 }
 const passCounter = installPassCounter(window);
 const log = [];
@@ -93,13 +99,6 @@ function seedFromParams() {
 function hudEvent(event) {
   if (event.type === "phase-changed") return { ...event, phase: event.phase + 1 };
   return event;
-}
-
-function lampsNear(lamps, x, y) {
-  return lamps
-    .map(([lx, ly]) => ({ lx, ly, d: (lx - x) * (lx - x) + (ly - y) * (ly - y) }))
-    .sort((a, b) => a.d - b.d)
-    .map(({ lx, ly }) => ({ x: lx, y: ARENA_GAME.lamp.height, z: ly, color: [...ARENA_GAME.lamp.color], intensity: ARENA_GAME.lamp.intensity, range: ARENA_GAME.lamp.range }));
 }
 
 function protectedRect(hud, viewport) {
@@ -166,8 +165,15 @@ async function main() {
   const stickBase = stickEl.querySelector(".stick-base");
   const stickNub = stickEl.querySelector(".stick-nub");
 
+  const viewShortSide = () => Math.min(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
+  const shadowMapSize = () => {
+    const screenShort = Math.min(window.screen?.availWidth ?? 0, window.screen?.availHeight ?? 0);
+    return Math.max(screenShort, viewShortSide()) >= ARENA_VIEW.camera.largeScreen.minShortSide
+      ? ARENA_VIEW.shadow.large.mapSize
+      : ARENA_VIEW.shadow.mapSize;
+  };
   await engine.default();
-  const shadowMap = requestShadowMapSize(engine, ARENA_VIEW.shadow.mapSize);
+  const shadowMap = requestShadowMapSize(engine, shadowMapSize());
   const renderer = new WebGPURenderer({ canvas, engine });
   await renderer.init();
   engine.set_keyboard_input_enabled(false);
@@ -178,7 +184,7 @@ async function main() {
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
   const theme = { ...stageTheme(chosen.level), lamps: [] };
-  const shadow = createShadowFollow(engine, { sun: theme.sun });
+  const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize() });
   let lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
@@ -187,7 +193,10 @@ async function main() {
   let session = createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout() });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
-  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look: stage.arena.biome });
+  const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
+  const lampStyle = RIVER_LOOKS[look]?.lamp ?? ARENA_GAME.lamp;
+  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look });
+  const weather = createFogWeather(engine, { arena, base: theme.fog });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
   const pool = createTankPool({ scene: app.scene, height });
   const playerViews = new Map();
@@ -200,6 +209,7 @@ async function main() {
   const loadoutFx = createLoadoutFx(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
   const feedback = createCameraFeedback();
+  const shots = createShots();
 
   const hud = createArenaHud(hudRoot);
   const flow = createArenaFlow({ introSeconds: Infinity });
@@ -211,11 +221,13 @@ async function main() {
   bgm.setScene("stage");
 
   let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
-  let fit = fitFollowView({ aspect: viewport.w / viewport.h });
+  let fit = fitFollowView({ aspect: viewport.w / viewport.h, shortSide: Math.min(viewport.w, viewport.h) });
   let follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
   let pose = follow.snap(session.sim.state.player);
   let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
   let lastPlayer = { x: session.sim.state.player.x, y: session.sim.state.player.y, h: session.sim.state.player.h };
+  let lastHeading = null;
+  let lastReload = 0;
 
   const firstModel = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
     project: (x, y) => worldToScreen(basis, x, y, height(x, y), viewport),
@@ -247,6 +259,8 @@ async function main() {
   let loop = null;
   let lampAnchor = null;
   let outcomeShown = null;
+  let outcomeShot = false;
+  let dofOn = false;
   let muted = false;
 
   function makeLoop() {
@@ -266,6 +280,7 @@ async function main() {
   }
 
   function settleSession() {
+    shots.skip();
     pending.length = 0;
     for (const event of session.opening) pending.push(event);
     loop = makeLoop();
@@ -300,9 +315,21 @@ async function main() {
     }
     settleSession();
     outcomeShown = null;
+    outcomeShot = false;
+    lastHeading = null;
+    lastReload = 0;
     flow.restart();
     showIntro();
     note("start", { seed: session.seed, loadout: { ...session.sim.state.loadout } });
+  }
+
+  function objectivePoint() {
+    const { state } = session.sim;
+    const marker = state.objective?.markers?.[0];
+    if (marker) return { x: marker[0], y: marker[1] };
+    if (state.beacon) return { x: state.beacon.x, y: state.beacon.y };
+    const beacon = arena.markers?.beacon;
+    return beacon ? { x: beacon[0], y: beacon[1] } : null;
   }
 
   function begin(next) {
@@ -315,6 +342,7 @@ async function main() {
     }
     card.close();
     flow.skip();
+    shots.flyover(objectivePoint(), pose);
     note("begin", { loadout: { ...kit } });
     return true;
   }
@@ -404,8 +432,9 @@ async function main() {
     if (area > ARENA_GAME.maxRenderPixels) ratio *= Math.sqrt(ARENA_GAME.maxRenderPixels / area);
     renderer.setSize(Math.max(1, Math.round(cssWidth * ratio)), Math.max(1, Math.round(cssHeight * ratio)));
     viewport = { w: cssWidth, h: cssHeight };
-    fit = fitFollowView({ aspect: cssWidth / cssHeight });
+    fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight) });
     pose = follow.refit(fit);
+    shadow.reframe(shadowSpec(fit.class).half);
     applyCamera();
     flush();
   }
@@ -422,7 +451,7 @@ async function main() {
   function refreshLamps(x, y) {
     if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_GAME.lampRefreshMeters) return;
     lampAnchor = { x, y };
-    lightPool.crossfadeLamps(lampsNear(arena.view.lamps, x, y), ARENA_GAME.lampFadeSeconds);
+    lightPool.crossfadeLamps(nearestLamps(arena.view.lamps, x, y, lampStyle), ARENA_GAME.lampFadeSeconds);
   }
 
   start(session.seed);
@@ -438,6 +467,7 @@ async function main() {
     requestAnimationFrame(wait);
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
+  weather.reset(theme.fog);
   shadow.frame();
   stormView.invalidate();
   applyCamera();
@@ -507,6 +537,7 @@ async function main() {
     }
     bgm.setPaused(screen === "paused");
     document.body.dataset.screen = screen;
+    if (screen !== "play") shots.skip();
     if (screen !== "play" && screen !== "pick") input.reset();
   }
 
@@ -518,7 +549,7 @@ async function main() {
       passCounter?.endFrame();
       const seconds = Math.min(frameMs / 1000, ARENA_GAME.maxFrameSeconds);
       const { state } = session.sim;
-      const result = loop.frame(flow.running() ? seconds : 0);
+      const result = loop.frame(flow.running() && !shots.blocksSim() ? seconds : 0);
       const offer = state.upgrades.drop?.phase === "offer";
       const screen = flow.update(seconds, { outcome: state.outcome, offer });
       if (screen !== previousScreen) {
@@ -527,6 +558,16 @@ async function main() {
         onScreenChange(screen);
       }
       const events = pending.splice(0, pending.length);
+      for (const e of events) {
+        if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
+      }
+      if (!outcomeShot && flow.screen === "play" && (state.outcome === "level-complete" || state.outcome === "game-over")) {
+        const kill = events.findLast((e) => e.type === "tank-destroyed");
+        if (kill && Number.isFinite(kill.x) && Number.isFinite(kill.y)) {
+          outcomeShot = true;
+          shots.lastKill({ x: kill.x, y: kill.y }, pose);
+        }
+      }
       const poses = blended(result);
       syncTanks(poses, events, seconds);
       const player = poses.find((p) => p.faction === "player");
@@ -545,8 +586,25 @@ async function main() {
       feedback.triggerEvents(events);
       feedback.step(seconds);
       pose = follow.step(seconds, subject, { zoom: threats >= ARENA_GAME.threatCount });
+      const shotPose = shots.step(seconds, pose, inputBusy(input.state()));
+      if (shotPose) {
+        const fp = viewFootprint(fit, shotPose.dolly);
+        pose = poseFor(fit, clampFocus(shotPose.focus, fp, follow.limits), shotPose.dolly, fp);
+      }
       applyCamera();
+      const dofAt = shots.dof();
+      if (dofAt) {
+        engine.set_dof_enabled(true);
+        engine.set_dof_focus_distance(Math.hypot(pose.position.x - dofAt.x, pose.position.y - height(dofAt.x, dofAt.y), pose.position.z - dofAt.y));
+        engine.set_dof_focal_length(ARENA_VIEW.shots.dof.focalLength);
+        engine.set_dof_aperture(ARENA_VIEW.shots.dof.aperture);
+        dofOn = true;
+      } else if (dofOn) {
+        engine.set_dof_enabled(false);
+        dofOn = false;
+      }
       refreshLamps(pose.focus.x, pose.focus.y);
+      weather.update(subject.x, subject.y, seconds, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
       const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
@@ -578,15 +636,33 @@ async function main() {
       pick.poll();
       if (screen === "intro") card.poll();
 
-      if (ducksBgm(audio.playEvents(events))) bgm.duck();
       const p = state.player;
-      audio.setEngine(state.alive && flow.running() ? Math.min(1, Math.hypot(p.vx, p.vy) / 6.5) : 0);
+      const audioEvents = state.alive && flow.running() && lastReload > 0 && state.playerFc?.reload === 0
+        ? [...events, { type: "reload-ready", at: state.time }]
+        : events;
+      lastReload = state.playerFc?.reload ?? 0;
+      const hear = (x, y) => {
+        const s = project(x, y);
+        const nx = (s.x / Math.max(1, viewport.w)) * 2 - 1;
+        const ny = 1 - (s.y / Math.max(1, viewport.h)) * 2;
+        return { pan: Math.max(-1, Math.min(1, nx)), level: 1 / (1 + PLACEMENT_ROLLOFF * (nx * nx + ny * ny)) };
+      };
+      if (ducksBgm(audio.playEvents(audioEvents, hear))) bgm.duck();
+      const hullRate = (HULLS[p.hull]?.turnRate ?? HULLS.vanguard.turnRate) * (Math.PI / 180);
+      let turn = 0;
+      if (lastHeading !== null && seconds > 0 && Number.isFinite(subject.h)) {
+        const d = Math.abs(Math.atan2(Math.sin(subject.h - lastHeading), Math.cos(subject.h - lastHeading)));
+        turn = Math.min(1, d / (seconds * hullRate));
+      }
+      if (Number.isFinite(subject.h)) lastHeading = subject.h;
+      audio.setEngine(state.alive && flow.running() ? Math.min(1, Math.hypot(p.vx, p.vy) / 6.5) : 0, state.alive && flow.running() ? turn : 0);
 
       screens.update(seconds);
       syncInputVisuals();
 
       if (quality.update(frameMs)) {
         lighting = applyStageTheme(engine, theme, quality.preset);
+        weather.reset(theme.fog);
         stormView.invalidate();
         lightPool.setQuality(quality.preset);
         shadow.frame();
@@ -643,16 +719,20 @@ async function main() {
       frames: frames.snapshot(),
       steps: loop ? { steps: loop.steps, dropped: loop.dropped } : null,
       pool: { size: pool.size, cap: pool.cap, active: pool.active.size, idle: pool.idle.length },
-      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint } : null,
+      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint, class: fit.class, groundWidth: fit.width } : null,
+      shot: shots.snapshot(),
+      dof: dofOn,
       viewport,
       quality: quality.snapshot(),
       lighting: lighting?.readback ?? null,
       shadowMap,
+      shadow: shadow.snapshot(),
       lights: lightPool.snapshot(),
       commits,
       commitErrors: log.filter((entry) => entry.type === "commit-error").length,
       tickErrors: log.filter((entry) => entry.type === "tick-error").length,
       world: worldView.snapshot(),
+      weather: weather.snapshot(),
       storm: state.world.storm === undefined ? null : { band: state.world.storm, view: stormView.snapshot() },
       crate: crate.shown,
       pick: pick.state(),
@@ -685,6 +765,8 @@ async function main() {
     begin,
     restart: (seed) => start(seed ?? seedFromParams()),
     pin: (point) => follow.pin(point),
+    shots,
+    direct: (kind, point) => shots.start(kind, point, pose),
   });
 }
 

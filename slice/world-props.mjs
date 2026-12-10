@@ -1,6 +1,6 @@
 import { capsule, clipOutside, deckPolygon, edgesOf, maskOf, ringOf, shapePoints } from "./arena/compile.mjs";
 import { applyDamage, createBallistics, fireShell, refreshSolid, splash, splashBlocked } from "./ballistics.mjs";
-import { circleContact, pointInPolygon, prepareShape, stepRotation, turnToward } from "./geom.mjs";
+import { circleContact, pointInPolygon, pointInShape, prepareShape, stepRotation, turnToward } from "./geom.mjs";
 import { createWorld, heightAt, tierAt } from "./kinematics.mjs";
 import { createPlanner, lineCost, refreshNav } from "./nav.mjs";
 import { ARENA, BURN, FIRE, GUNS, MASONRY, PROPS, SIM, TANK, UPGRADES } from "./tuning.mjs";
@@ -35,6 +35,19 @@ function clipInside(a, b, deck) {
   }
   if (enter >= exit - EPS) return null;
   return [[a[0] + dx * enter, a[1] + dy * enter], [a[0] + dx * exit, a[1] + dy * exit]];
+}
+
+function onRing(ring, x, y) {
+  for (const [a, b] of edgesOf(ring)) {
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const l2 = ex * ex + ey * ey;
+    const t = l2 === 0 ? 0 : Math.min(1, Math.max(0, ((x - a[0]) * ex + (y - a[1]) * ey) / l2));
+    const dx = a[0] + ex * t - x;
+    const dy = a[1] + ey * t - y;
+    if (dx * dx + dy * dy <= 1e-12) return true;
+  }
+  return false;
 }
 
 function crosses(bank, deck) {
@@ -74,8 +87,10 @@ export function createWorldProps(compiled) {
   };
 
   const banks = compiled.solids.filter((s) => s.material === "water");
+  const water = compiled.water.map((w) => ({ ...w }));
   const topples = [];
   const emplacements = [];
+  const sluices = [];
   for (const p of compiled.props) {
     for (const id of p.solids) parts[id] = { prop: p.id, part: p.kind === "bridge" ? "rail" : "body", dir: -1 };
     if (p.kind === "pipeline") p.sections.forEach((section, k) => {
@@ -115,6 +130,34 @@ export function createWorldProps(compiled) {
         }
       }
       if (p.drawbridge) extra(p.id, capsule([p.deck[0], p.deck[1]], PROPS.bridge.leafRadius), "full", { prop: p.id, part: "leaf", dir: -1 });
+    } else if (p.kind === "sluice") {
+      const byName = (name) => compiled.water.find((w) => w.name === name);
+      const drains = p.drains.map(byName);
+      const floods = p.floods.map(byName);
+      const kept = compiled.water.filter((w) => w.depth === "deep" && !p.drains.includes(w.name)).map((w) => ringOf(w.shape));
+      for (const w of drains) {
+        if (w.depth !== "deep") continue;
+        const ring = ringOf(w.shape);
+        for (const bank of banks) {
+          const [x0, y0, x1, y1] = bank.shape.capsule;
+          const mx = (x0 + x1) / 2;
+          const my = (y0 + y1) / 2;
+          if (onRing(ring, mx, my) && !kept.some((other) => onRing(other, mx, my))) parts[bank.id] = { prop: p.id, part: "drain-bank", dir: -1 };
+        }
+      }
+      const decks = compiled.props.filter((q) => q.kind === "bridge").map((q) => prepareShape({ polygon: q.deck }));
+      for (const w of floods) {
+        if (w.depth === "deep") continue;
+        const mask = maskOf(terrain, shapePoints(w.shape).slice(-1));
+        let edges = edgesOf(ringOf(w.shape));
+        for (const deck of decks) edges = edges.flatMap(([a, b]) => clipOutside(a, b, deck));
+        for (const edge of edges) add(capsule(edge, ARENA.bankRadius), "water", "none", mask, { prop: p.id, part: "flood-bank", dir: -1 });
+      }
+      const gate = [];
+      for (const seg of edgesOf(p.gate.polyline).slice(0, -1)) {
+        gate.push(extra(p.id, capsule(seg, PROPS.sluice.gateRadius), "full", { prop: p.id, part: "gate", dir: -1 }));
+      }
+      sluices[p.id] = { drains: drains.map((w) => w.id), floods: floods.map((w) => w.id), gate };
     } else if (p.kind === "emplacement") {
       const [fx, fy] = unit(p.facing[0], p.facing[1]);
       const pad = PROPS.emplacement.radius + PROPS.emplacement.padOffset;
@@ -123,9 +166,13 @@ export function createWorldProps(compiled) {
   }
 
   const cover = compiled.cover.map((c) => ({ ...c, active: 1 }));
-  const arena = { ...compiled, solids, props, cover };
+  const arena = { ...compiled, solids, props, water, cover };
   const planner = createPlanner(arena);
   const world = planner.world;
+  for (let id = compiled.solids.length; id < solids.length; id += 1) {
+    planner.active[id] = 0;
+    world.masks[id] = 0;
+  }
   for (const em of emplacements) if (em) em.clear = (k) => planner.isActive(k) && !em.own.has(k);
   return {
     compiled,
@@ -138,6 +185,7 @@ export function createWorldProps(compiled) {
     cuts,
     topples,
     emplacements,
+    sluices,
     isActive: planner.isActive,
   };
 }
@@ -153,6 +201,7 @@ function initialProp(p) {
     const [fx, fy] = unit(p.facing[0], p.facing[1]);
     return { ...base, state: "active", faction: "enemy", sp: PROPS.emplacement.sp, ax: fx, ay: fy, reload: 0, hold: 0, holder: null };
   }
+  if (p.kind === "sluice") return { ...base, state: "idle" };
   if (p.kind === "pipeline") return { ...base, state: "intact", tick: null, sections: p.sections.map(() => ({ state: "intact", due: null, fire: null })) };
   throw new Error(`unknown prop ${p.id}: ${p.kind}`);
 }
@@ -172,6 +221,10 @@ export function createWorldPropsState(ctx, { seed = 1 } = {}) {
   if (ctx.compiled.weather?.storm) state.storm = stormBand(ctx.compiled.weather.storm, 0);
   syncWorldProps(ctx, state);
   return state;
+}
+
+export function sluiceDrained(p) {
+  return p.state === "drained" || p.state === "filling";
 }
 
 function deckOpen(p) {
@@ -202,6 +255,11 @@ function wanted(ctx, state, id) {
       if (p.kind === "barrier") return p.state === "closed" ? base : null;
       if (p.kind === "emplacement") return p.state === "destroyed" ? "low" : base;
       return base;
+    case "drain-bank":
+      return sluiceDrained(p) ? null : base;
+    case "flood-bank":
+    case "gate":
+      return sluiceDrained(p) ? base : null;
     case "fallen":
     case "bank":
       return p.state === "fallen" && p.dir === part.dir ? base : null;
@@ -242,6 +300,15 @@ function syncDecks(ctx, state) {
   }
 }
 
+function syncWater(ctx, state) {
+  ctx.sluices.forEach((sl, id) => {
+    if (!sl) return;
+    const drained = sluiceDrained(state.props[id]);
+    for (const w of sl.drains) ctx.arena.water[w].depth = drained ? "dry" : ctx.compiled.water[w].depth;
+    for (const w of sl.floods) ctx.arena.water[w].depth = drained ? "deep" : ctx.compiled.water[w].depth;
+  });
+}
+
 function apply(ctx, state, ids, pad) {
   const { planner, world } = ctx;
   const solids = ctx.arena.solids;
@@ -276,6 +343,7 @@ function apply(ctx, state, ids, pad) {
 
 export function syncWorldProps(ctx, state) {
   syncDecks(ctx, state);
+  syncWater(ctx, state);
   hardenChunks(ctx, state);
   for (const c of state.cover) ctx.arena.cover[c.id].active = c.state === "burned" ? 0 : 1;
   ctx.planner.storm = state.storm ?? null;
@@ -378,6 +446,7 @@ function stepPipelines(ctx, state, tanks, events, at, time) {
 
 function commit(ctx, state, ids, pad = 0) {
   syncDecks(ctx, state);
+  syncWater(ctx, state);
   const rect = apply(ctx, state, ids, pad);
   if (!rect) return null;
   refreshNav(ctx.planner, rect);
@@ -467,6 +536,18 @@ function settled(events, at, p, revision, extra = {}) {
 
 function triggered(events, at, p, extra = {}) {
   events.push({ type: "prop-triggered", at, prop: p.id, kind: p.kind, state: p.state, ...extra });
+}
+
+function propAt(q) {
+  if (Array.isArray(q.path) && q.path.length > 0) return q.path[Math.floor((q.path.length - 1) / 2)];
+  if (Array.isArray(q.at)) return q.at;
+  if (Array.isArray(q.from) && Array.isArray(q.to)) return [(q.from[0] + q.to[0]) / 2, (q.from[1] + q.to[1]) / 2];
+  return null;
+}
+
+function propPos(q, extra = {}) {
+  const at = propAt(q);
+  return at === null ? extra : { x: at[0], y: at[1], ...extra };
 }
 
 function setState(p, next) {
@@ -682,15 +763,19 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
     if (q.drawbridge) {
       if (s.state === "lowered") {
         setState(s, "raising");
-        triggered(events, at, s);
+        triggered(events, at, s, propPos(q));
       }
     } else if (s.state === "intact") {
       s.sp = Math.max(0, s.sp - (e.damage ?? 0));
       if (s.sp === 0) collapseBridge(ctx, state, tanks, q, s, events, at, "destroyed");
     }
+  } else if (q.kind === "sluice" && part.part === "body" && s.state === "idle") {
+    setState(s, "draining");
+    s.by = by?.id ?? null;
+    triggered(events, at, s, { x: q.at[0], y: q.at[1] });
   } else if (q.kind === "bridge" && part.part === "leaf" && s.state === "raised") {
     setState(s, "lowering");
-    triggered(events, at, s);
+    triggered(events, at, s, propPos(q));
   } else if (q.kind === "pipeline" && part.part === "pipe") {
     ignite(ctx, state, q, s, part.section, at, events, at);
   } else if (q.kind === "emplacement" && part.part === "body" && s.state === "active") {
@@ -708,14 +793,14 @@ function openBarrier(ctx, state, q, s, events, at) {
   if (s.state === "open") return;
   const was = s.state;
   setState(s, "open");
-  triggered(events, at, s, { trigger: q.trigger });
-  if (was === "closed") settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+  triggered(events, at, s, propPos(q, { trigger: q.trigger }));
+  if (was === "closed") settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
 }
 
 function closeBarrier(q, s, events, at) {
   if (s.state !== "open") return;
   setState(s, "closing");
-  triggered(events, at, s, { trigger: q.trigger });
+  triggered(events, at, s, propPos(q, { trigger: q.trigger }));
 }
 
 function onDeck(deck, tank) {
@@ -724,11 +809,11 @@ function onDeck(deck, tank) {
 
 function collapseBridge(ctx, state, tanks, q, s, events, at, next) {
   setState(s, next);
-  if (next === "destroyed") triggered(events, at, s);
+  if (next === "destroyed") triggered(events, at, s, propPos(q));
   for (const tank of tanks) {
     if (live(tank) && onDeck(q.deck, tank)) kill(tank, "fall", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
   }
-  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
 }
 
 function overlaps(ctx, ids, tank) {
@@ -747,7 +832,7 @@ function fall(ctx, state, tanks, q, s, events, at) {
     }
   }
   setState(s, "fallen");
-  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { dir: s.dir });
+  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q, { dir: s.dir }));
 }
 
 function stepBarrier(ctx, state, tanks, q, s, events, at) {
@@ -766,7 +851,7 @@ function stepBarrier(ctx, state, tanks, q, s, events, at) {
   }
   if (s.state === "closing" && !tanks.some((t) => live(t) && overlaps(ctx, q.solids, t))) {
     setState(s, "closed");
-    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
   }
 }
 
@@ -774,7 +859,7 @@ function stepDrawbridge(ctx, state, tanks, q, s, events, at) {
   if (s.state === "raising" && s.t >= PROPS.bridge.travel - EPS) collapseBridge(ctx, state, tanks, q, s, events, at, "raised");
   else if (s.state === "lowering" && s.t >= PROPS.bridge.travel - EPS) {
     setState(s, "lowered");
-    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)));
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
   }
 }
 
@@ -858,6 +943,71 @@ function stepCover(ctx, state, events, at) {
   }
 }
 
+function onActiveDeck(ctx, x, y) {
+  for (const p of ctx.arena.props) {
+    if (!p.deck) continue;
+    if (!ctx.isActive(p.deckSolid ?? p.solids[0])) continue;
+    if (pointInPolygon(p.deck, x, y)) return true;
+  }
+  return false;
+}
+
+function drown(ctx, sl, q, s, tanks, events, at) {
+  const bodies = [...sl.drains, ...sl.floods].map((w) => ctx.arena.water[w]).filter((w) => w.depth === "deep");
+  if (bodies.length === 0) return;
+  for (const tank of tanks) {
+    if (!live(tank)) continue;
+    if (!bodies.some((w) => pointInShape(w.shape, tank.x, tank.y))) continue;
+    if (onActiveDeck(ctx, tank.x, tank.y)) continue;
+    kill(tank, "drown", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}`, by: s.by ?? null });
+  }
+}
+
+function stepSluice(ctx, state, tanks, q, s, events, at) {
+  const table = PROPS.sluice;
+  if (s.state === "draining" && s.t >= table.travel - EPS) {
+    setState(s, "drained");
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { x: q.at[0], y: q.at[1] });
+  } else if (s.state === "drained" && s.t >= table.hold - EPS) {
+    setState(s, "filling");
+    triggered(events, at, s, { x: q.at[0], y: q.at[1] });
+  } else if (s.state === "filling" && s.t >= table.travel - EPS) {
+    setState(s, "idle");
+    s.by = null;
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { x: q.at[0], y: q.at[1] });
+  }
+  drown(ctx, ctx.sluices[q.id], q, s, tanks, events, at);
+}
+
+export function sluiceWaters(arena) {
+  const out = [];
+  for (const p of arena.props) {
+    if (p.kind !== "sluice") continue;
+    const id = (name) => arena.water.findIndex((w) => w.name === name);
+    out.push({ prop: p.id, drains: p.drains.map(id), floods: p.floods.map(id) });
+  }
+  return out;
+}
+
+export function sluiceClosure(s) {
+  const table = PROPS.sluice;
+  if (s.state === "draining") return Math.min(1, s.t / table.travel);
+  if (s.state === "drained") return 1;
+  if (s.state === "filling") return Math.max(0, 1 - s.t / table.travel);
+  return 0;
+}
+
+export function waterLevels(arena, state) {
+  const levels = arena.water.map(() => 0);
+  for (const sl of sluiceWaters(arena)) {
+    const k = sluiceClosure(state.props[sl.prop]);
+    if (k === 0) continue;
+    for (const w of sl.drains) levels[w] = -PROPS.sluice.drop * k;
+    for (const w of sl.floods) levels[w] = PROPS.sluice.rise * k;
+  }
+  return levels;
+}
+
 function stepFires(ctx, state, tanks, events, at, time) {
   let kept = 0;
   for (const fire of state.fires) {
@@ -909,6 +1059,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
     else if (q.kind === "barrier") stepBarrier(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "bridge" && q.drawbridge) stepDrawbridge(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "emplacement") stepEmplacement(ctx, state, tanks, shells, q, s, events, at);
+    else if (q.kind === "sluice") stepSluice(ctx, state, tanks, q, s, events, at);
   }
   stepCover(ctx, state, events, at);
   stepPipelines(ctx, state, tanks, events, at, time);
@@ -919,7 +1070,9 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
   for (const s of state.cover) s.t += SIM.dt;
   state.step += 1;
   if (state.storm !== undefined) {
-    state.storm = stormBand(ctx.compiled.weather.storm, state.step * SIM.dt);
+    const band = stormBand(ctx.compiled.weather.storm, state.step * SIM.dt);
+    if (band !== null && state.storm === null) events.push({ type: "storm-front", at, front: band.front });
+    state.storm = band;
     ctx.planner.storm = state.storm;
   }
   return state.worldRevision;

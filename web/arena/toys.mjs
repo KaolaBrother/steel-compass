@@ -1,6 +1,7 @@
 import { Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
+import { sluiceClosure } from "../../slice/world-props.mjs";
 import { createBuilder, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 const DEG = Math.PI / 180;
@@ -15,6 +16,27 @@ export const TOY_LOOK = Object.freeze({
   barrier: Object.freeze({ body: Object.freeze([0.85, 0.7, 0.2]), band: Object.freeze([0.16, 0.16, 0.18]), height: 1.3 }),
   bridge: Object.freeze({ deck: Object.freeze([0.46, 0.33, 0.21]), rail: Object.freeze([0.36, 0.26, 0.17]), thick: 0.25, railHeight: 0.6 }),
   emplacement: Object.freeze({ base: Object.freeze([0.42, 0.44, 0.4]), gun: Object.freeze([0.3, 0.32, 0.3]), height: 0.7 }),
+  tree: Object.freeze({
+    bark: Object.freeze([0.34, 0.24, 0.16]),
+    crown: Object.freeze([Object.freeze([0.18, 0.36, 0.17]), Object.freeze([0.22, 0.42, 0.2]), Object.freeze([0.15, 0.3, 0.15])]),
+    mark: Object.freeze([0.95, 0.52, 0.12]),
+    trunk: 0.32,
+    crownRadius: 1.5,
+    markAt: 1,
+    markHeight: 0.28,
+  }),
+  sluice: Object.freeze({
+    leaf: Object.freeze([0.44, 0.32, 0.2]),
+    band: Object.freeze([0.22, 0.22, 0.24]),
+    post: Object.freeze([0.26, 0.25, 0.26]),
+    wheel: Object.freeze([0.2, 0.2, 0.22]),
+    hub: Object.freeze([0.86, 0.2, 0.14]),
+    height: 1.8,
+    thick: 0.24,
+    postHeight: 1.1,
+    wheelRadius: 0.75,
+    spokes: 6,
+  }),
   pipeline: Object.freeze({ pipe: Object.freeze([0.4, 0.38, 0.34]), flange: Object.freeze([0.62, 0.5, 0.22]), sleeper: Object.freeze([0.46, 0.4, 0.33]), marker: Object.freeze([0.92, 0.74, 0.16]), plate: Object.freeze([0.36, 0.34, 0.31]), lift: 0.22, size: 0.5, flangeSize: 0.66, flangeLength: 0.14, sleeperHeight: 0.24, markerHeight: 0.9 }),
   fixture: Object.freeze({ post: Object.freeze([0.3, 0.3, 0.34]), lamp: Object.freeze([0.95, 0.75, 0.2]), plate: Object.freeze([0.55, 0.55, 0.5]), pad: Object.freeze([0.3, 0.55, 0.5]) }),
 });
@@ -72,7 +94,40 @@ function dumpBody() {
   return { g };
 }
 
+function treeBody(prop) {
+  const look = TOY_LOOK.tree;
+  const length = PROPS.topple.length[prop.form];
+  const g = createBuilder();
+  g.prism(ring(0, 0, look.trunk, 8), 0, length * 0.62, look.bark);
+  g.prism(ring(0, 0, look.trunk + 0.04, 8), look.markAt, look.markAt + look.markHeight, look.mark);
+  const tiers = look.crown.length;
+  for (let k = 0; k < tiers; k += 1) {
+    const base = length * (0.32 + 0.2 * k);
+    const r = look.crownRadius * (1 - 0.26 * k);
+    g.prism(ring(0, 0, r, 9), base, base + length * 0.26, look.crown[k]);
+  }
+  return { g };
+}
+
+function sluiceBody(prop, world) {
+  const look = TOY_LOOK.sluice;
+  const points = prop.gate.polyline;
+  const [ox, oy] = points[0];
+  const base = heightAt(world, ox, oy);
+  const g = createBuilder();
+  for (let i = 0; i + 1 < points.length; i += 1) {
+    const a = [points[i][0] - ox, points[i][1] - oy];
+    const b = [points[i + 1][0] - ox, points[i + 1][1] - oy];
+    const leaf = shapeRing({ capsule: [a[0], a[1], b[0], b[1], look.thick / 2] });
+    g.prism(leaf, 0, look.height - 0.25, look.leaf);
+    g.prism(leaf, look.height - 0.25, look.height, look.band);
+    g.prism(shapeRing({ capsule: [a[0], a[1], b[0], b[1], look.thick / 2 + 0.02] }), look.height * 0.45, look.height * 0.45 + 0.12, look.band);
+  }
+  return { g, pivot: [ox, oy], base };
+}
+
 function toppleBody(prop) {
+  if (prop.form === "tree") return treeBody(prop);
   const look = TOY_LOOK.topple;
   const length = PROPS.topple.length[prop.form];
   const half = look.width / 2;
@@ -172,6 +227,7 @@ function bodyOf(prop, world) {
   if (prop.kind === "barrier") return barrierBody(prop, world);
   if (prop.kind === "bridge") return bridgeBody(prop, world);
   if (prop.kind === "emplacement") return emplacementBody();
+  if (prop.kind === "sluice") return sluiceBody(prop, world);
   throw new Error(`no toy view for ${prop.kind}`);
 }
 
@@ -188,6 +244,21 @@ export function fixtureBuilder(arena, world) {
       const [x, y] = prop.at;
       const base = heightAt(world, x, y);
       g.prism(ring(x, y, PROPS.barrier.plate, 16), base, base + 0.05, look.plate);
+    } else if (prop.kind === "sluice") {
+      const s = TOY_LOOK.sluice;
+      const [x, y] = prop.at;
+      const base = heightAt(world, x, y);
+      const top = base + s.postHeight;
+      g.prism(ring(x, y, 0.2, 8), base, top, s.post);
+      g.prism(ring(x, y, s.wheelRadius, 16), top, top + 0.06, s.wheel);
+      g.prism(ring(x, y, s.wheelRadius - 0.14, 16), top + 0.005, top + 0.065, s.post);
+      for (let k = 0; k < s.spokes; k += 1) {
+        const a = (2 * Math.PI * k) / s.spokes;
+        const ex = x + Math.cos(a) * (s.wheelRadius - 0.1);
+        const ey = y + Math.sin(a) * (s.wheelRadius - 0.1);
+        g.prism(shapeRing({ capsule: [x, y, ex, ey, 0.05] }, 6), top + 0.06, top + 0.12, s.wheel);
+      }
+      g.prism(ring(x, y, 0.2, 10), top + 0.06, top + 0.2, s.hub);
     } else if (prop.kind === "emplacement" && prop.capture) {
       const [fx, fy] = unit(prop.facing[0], prop.facing[1]);
       const off = PROPS.emplacement.radius + PROPS.emplacement.padOffset;
@@ -319,6 +390,11 @@ function poseBridge(toy, s) {
   place(toy, 0, drop, 0);
 }
 
+function poseSluice(toy, s) {
+  const sink = TOY_LOOK.sluice.height + 0.05;
+  place(toy, 0, -sink * (1 - sluiceClosure(s)), 0);
+}
+
 function poseEmplacement(toy, s) {
   if (s.state === "destroyed") {
     setMaterial(toy, "charred");
@@ -343,6 +419,7 @@ const POSE = Object.freeze({
   barrier: poseBarrier,
   bridge: poseBridge,
   emplacement: poseEmplacement,
+  sluice: poseSluice,
 });
 
 const MOVING = Object.freeze({
@@ -353,6 +430,7 @@ const MOVING = Object.freeze({
   barrier: (s, toy) => (s.state === "open" && s.t < W.gateTravel) || toy.rising === true,
   bridge: (s) => s.state === "raising" || s.state === "lowering" || (s.state === "destroyed" && s.t < W.fall),
   emplacement: (s) => s.state === "active",
+  sluice: (s) => s.state === "draining" || s.state === "filling",
 });
 
 export function createToyViews(arena) {

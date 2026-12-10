@@ -1,5 +1,6 @@
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { PROPS } from "../../slice/tuning.mjs";
+import { sluiceDrained, sluiceWaters, waterLevels } from "../../slice/world-props.mjs";
 import { createBattleScars } from "../battle-scars.mjs";
 import { createCombatFx } from "../combat-fx.mjs";
 import { createDestructionFx } from "../destruction-fx.mjs";
@@ -10,7 +11,7 @@ import { createFirePool } from "./fires.mjs";
 import { createInstancedMasonry } from "./masonry.mjs";
 import { createMarkerViews } from "./markers.mjs";
 import { createToyViews } from "./toys.mjs";
-import { createWorldMeshes } from "./world-mesh.mjs";
+import { createWorldMeshes, sluiceLayerKey, worldMaterial } from "./world-mesh.mjs";
 
 export const WORLD_EVENTS = Object.freeze([
   "chunk-cracked",
@@ -53,6 +54,19 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const height = (x, y) => heightAt(world, x, y);
   const statics = createWorldMeshes(arena, { look });
   const water = statics.find((mesh) => mesh.name === "arena:water") ?? null;
+  const sluices = sluiceWaters(arena).map((sl) => {
+    const find = (role) => statics.find((mesh) => mesh.name === `arena:${sluiceLayerKey(sl.prop, role)}`) ?? null;
+    const flood = find("flood");
+    return {
+      prop: sl.prop,
+      drain: find("drain"),
+      flood,
+      body: { drain: sl.drains[0] ?? null, flood: sl.floods[0] ?? null },
+      wet: flood ? flood.material : null,
+      deep: flood ? worldMaterial(sluiceLayerKey(sl.prop, "flood"), "flooded") : null,
+      level: { drain: 0, flood: 0 },
+    };
+  });
   const masonry = createInstancedMasonry(arena, []);
   const toys = createToyViews(arena);
   const markers = createMarkerViews(arena);
@@ -68,6 +82,26 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   let waterLevel = 0;
   let frames = 0;
 
+  function syncSluices(worldState) {
+    const levels = waterLevels(arena, worldState);
+    for (const sl of sluices) {
+      for (const role of ["drain", "flood"]) {
+        const mesh = sl[role];
+        const body = sl.body[role];
+        if (!mesh || body === null) continue;
+        const y = levels[body];
+        if (sl.level[role] !== y) {
+          sl.level[role] = y;
+          mesh.position.y = waterLevel + y;
+        }
+      }
+      if (sl.flood) {
+        const want = sluiceDrained(worldState.props[sl.prop]) ? sl.deep : sl.wet;
+        if (sl.flood.material !== want) sl.flood.material = want;
+      }
+    }
+  }
+
   return {
     meshes,
     masonry,
@@ -76,12 +110,14 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     covers,
     fires,
     water,
+    sluices,
     frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [], markers: markerCues = null }) {
       const enriched = enrichWorldEvents(arena, events);
       for (const event of enriched) if (event.type in drawn) drawn[event.type] += 1;
       if (worldState) {
         masonry.sync(worldState.chunks);
         toys.sync(worldState.props, time);
+        syncSluices(worldState);
         fires.sync(worldState.fires, time);
         covers.sync(worldState.cover, time);
         markers.sync(markerCues, time);
@@ -99,6 +135,10 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       if (!water || level === waterLevel) return false;
       waterLevel = level;
       water.position.y = level;
+      for (const sl of sluices) {
+        if (sl.drain) sl.drain.position.y = level + sl.level.drain;
+        if (sl.flood) sl.flood.position.y = level + sl.level.flood;
+      }
       return true;
     },
     reset() {
@@ -106,6 +146,15 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       toys.reset();
       markers.reset();
       covers.reset();
+      for (const sl of sluices) {
+        sl.level.drain = 0;
+        sl.level.flood = 0;
+        if (sl.drain) sl.drain.position.y = waterLevel;
+        if (sl.flood) {
+          sl.flood.position.y = waterLevel;
+          sl.flood.material = sl.wet;
+        }
+      }
       fires.clear();
       scars.clear();
     },
@@ -119,6 +168,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         covers: covers.snapshot(),
         fires: fires.snapshot(),
         waterLevel,
+        sluices: sluices.map((sl) => ({ prop: sl.prop, drain: sl.level.drain, flood: sl.level.flood, flooded: sl.flood ? sl.flood.material === sl.deep : false })),
         shellFx: shellFx.snapshot(),
         combatFx: combatFx.snapshot(),
         destructionFx: destructionFx.snapshot(),
