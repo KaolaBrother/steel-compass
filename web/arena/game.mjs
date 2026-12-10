@@ -3,7 +3,6 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
-import { STAGE_01_ENCOUNTER } from "../../slice/arenas/stage-01.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm } from "../audio.mjs";
@@ -23,18 +22,16 @@ import { createArenaInput } from "./input.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
-import { arenaIntroModel, arenaResultsModel, createArenaScreens } from "./screens.mjs";
+import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, showStageRefusal } from "./screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./session.mjs";
 import { createShadowFollow } from "./shadow-follow.mjs";
+import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
 import { createWorldView } from "./world-view.mjs";
 
 export const ARENA_GAME = Object.freeze({
-  level: 1,
-  title: "第一关 · 集市广场",
-  hour: "sunrise",
   maxPixelRatio: 2,
   maxRenderPixels: 2073600,
   maxFrameSeconds: 0.25,
@@ -54,11 +51,16 @@ const params = new URLSearchParams(window.location.search);
 
 function chosenStage() {
   const kit = ARENA_KITS[params.get("kit")] ?? null;
-  if (!kit) return { stage: STAGE_01_ENCOUNTER, level: ARENA_GAME.level, title: ARENA_GAME.title, hour: ARENA_GAME.hour };
+  if (!kit) {
+    const route = routeStage(window.location.search);
+    if (route.entry === null) return { refused: route };
+    const { entry } = route;
+    return { stage: entry.stage, number: entry.number, level: entry.number, title: entry.title, hour: entry.hour, next: route.next, last: route.last };
+  }
   const levels = Object.keys(kit.hours).map(Number);
   const asked = Number(params.get("theme"));
   const level = levels.includes(asked) ? asked : levels[0];
-  return { stage: kit.stage, level, title: kit.title, hour: kit.hours[level] };
+  return { stage: kit.stage, number: null, level, title: kit.title, hour: kit.hours[level], next: null, last: false };
 }
 const passCounter = installPassCounter(window);
 const log = [];
@@ -131,6 +133,14 @@ function pickupView(state) {
 
 async function main() {
   const chosen = chosenStage();
+  if (chosen.refused) {
+    document.title = stagePageTitle(ARENA_SCREEN_LABELS.unknownStage);
+    showStageRefusal(document.getElementById("screens"), arenaRefusalModel(chosen.refused));
+    document.body.dataset.screen = "refused";
+    Object.assign(report, { state: "refused", asked: chosen.refused.asked });
+    return;
+  }
+  document.title = stagePageTitle(chosen.title);
   const stage = chosen.stage;
   const canvas = document.getElementById("scene");
   const hudRoot = document.getElementById("arena-hud");
@@ -261,6 +271,11 @@ async function main() {
     onResume: () => flow.togglePause(),
     onPause: () => flow.togglePause(),
     onRestart: () => start(seedFromParams() + Math.floor(Math.random() * 1000)),
+    onNext: () => {
+      if (chosen.next === null) return;
+      note("next-stage", { from: chosen.number, to: chosen.next.number });
+      window.location.assign(stageHref(window.location.search, chosen.next.number));
+    },
   });
 
   function unlockAudio() {
@@ -429,7 +444,7 @@ async function main() {
     screens.sync(screen);
     if (screen === "complete" && outcomeShown === null) {
       outcomeShown = "complete";
-      screens.showResults(arenaResultsModel(state));
+      screens.showResults(arenaResultsModel(state), { next: chosen.next, last: chosen.last });
     }
     if (screen === "over" && outcomeShown === null) {
       outcomeShown = "over";
@@ -535,6 +550,8 @@ async function main() {
     const { state } = session.sim;
     return {
       seed: session.seed,
+      stage: { number: chosen.number, id: stage.id, title: chosen.title, next: chosen.next?.number ?? null, last: chosen.last },
+      title: document.title,
       screen: flow.screen,
       flow: flow.snapshot(),
       sim: {
@@ -583,6 +600,7 @@ async function main() {
 
   Object.assign(report, {
     state: "ready",
+    stage: { number: chosen.number, id: stage.id, title: chosen.title, next: chosen.next?.number ?? null, last: chosen.last },
     snapshot,
     frames,
     engine,

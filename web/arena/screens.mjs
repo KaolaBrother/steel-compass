@@ -15,6 +15,11 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   restart: "重新开始",
   retry: "重试本关",
   replay: "重玩",
+  next: "下一关",
+  lastStage: "已通过最后一关",
+  unknownStage: "找不到这一关",
+  unknownStageMessage: (asked) => `没有「${asked}」这一关。`,
+  pickStage: "可以进入的关卡：",
   pause: "暂停",
   time: "用时",
   skip: "点击或按任意键开始",
@@ -87,7 +92,32 @@ function button(parent, label, className, onClick) {
   return element;
 }
 
-export function createArenaScreens(root, { onResume, onRestart, onPause }) {
+export function arenaRefusalModel(route) {
+  const L = ARENA_SCREEN_LABELS;
+  return {
+    title: L.unknownStage,
+    message: L.unknownStageMessage(route.asked),
+    prompt: L.pickStage,
+    choices: route.choices.map(({ title, href }) => ({ title, href })),
+  };
+}
+
+export function showStageRefusal(root, model) {
+  root.classList.add("screens");
+  const panel = node(root, "panel panel-game-over arena-refusal", "section");
+  panel.setAttribute("role", "alert");
+  const card = node(panel, "modal");
+  node(card, "modal-title", "h2", model.title);
+  node(card, "modal-message", "p", model.message);
+  node(card, "modal-message", "p", model.prompt);
+  for (const choice of model.choices) {
+    const link = node(card, "button button-primary", "a", choice.title);
+    link.href = choice.href;
+  }
+  return panel;
+}
+
+export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {} }) {
   const L = ARENA_SCREEN_LABELS;
   root.classList.add("screens");
 
@@ -128,8 +158,12 @@ export function createArenaScreens(root, { onResume, onRestart, onPause }) {
   const tallyHost = node(card, "arena-tally");
   const tallyView = createTallyView(tallyHost, { labels: L });
   const timeRow = node(card, "tally-time", "p");
+  const lastLine = node(card, "modal-message arena-last", "p", L.lastStage);
+  lastLine.hidden = true;
   const actions = node(card, "complete-actions");
-  button(actions, L.replay, "button-primary", onRestart);
+  const nextButton = button(actions, L.next, "button-primary", onNext);
+  nextButton.hidden = true;
+  const replayButton = button(actions, L.replay, "button-primary", onRestart);
 
   let tally = null;
 
@@ -156,7 +190,10 @@ export function createArenaScreens(root, { onResume, onRestart, onPause }) {
     intro.hidden = false;
   }
 
-  function showResults(model) {
+  function showResults(model, { next = null, last = false } = {}) {
+    nextButton.hidden = next === null;
+    replayButton.classList.toggle("button-primary", next === null);
+    lastLine.hidden = !last;
     tally = { model, elapsed: 0 };
     tallyView.show(model);
     timeRow.textContent = `${L.time} ${model.time}`;
@@ -196,11 +233,15 @@ export function createArenaScreens(root, { onResume, onRestart, onPause }) {
     sync,
     update,
     pauseButton,
+    nextButton,
+    replayButton,
     snapshot: () => ({
       intro: !intro.hidden,
       paused: !pause.hidden,
       over: !over.hidden,
       complete: !complete.hidden,
+      next: !complete.hidden && !nextButton.hidden,
+      last: !complete.hidden && !lastLine.hidden,
       tally: tally === null ? null : { elapsed: tally.elapsed, total: tally.model.total, stars: tally.model.stars },
       cause: overCause.textContent,
     }),

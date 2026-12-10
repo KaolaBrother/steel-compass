@@ -1,12 +1,13 @@
 import { buildField } from "./nav.mjs";
 import { createArenaContext, createArenaSlice, stageRevision } from "./arena-slice.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
+import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { SnapshotError, hydrateCampaignSnapshot } from "./campaign-snapshot.mjs";
 import { STAKES } from "./stakes.mjs";
 import { syncWorldProps } from "./world-props.mjs";
 
 export const ARENA_SNAPSHOT_VERSION = 2;
-export const ARENA_STAGES = Object.freeze([PROVING_STAGE]);
+export const ARENA_STAGES = Object.freeze([PROVING_STAGE, ...ARENA_REGISTRY.map((entry) => entry.stage)]);
 
 const TYPED = Object.freeze({ Float64Array, Float32Array, Int32Array, Int16Array, Int8Array, Uint8Array, Uint16Array, Uint32Array });
 const EXTERNALS = Object.freeze(["arena", "planner", "world", "random"]);
