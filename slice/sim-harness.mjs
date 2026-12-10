@@ -1255,6 +1255,16 @@ function holdAction(sim, navigator) {
       mark = t;
     }
   }
+  if (!mark) {
+    for (const t of state.enemies) {
+      if (!(t.sp > 0) || !ctx.visible(p, t)) continue;
+      const d = Math.hypot(t.x - p.x, t.y - p.y);
+      if (d < best) {
+        best = d;
+        mark = t;
+      }
+    }
+  }
   if (!mark) return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
   const { aim, aligned } = stageAim(p, mark);
   return { move: move ?? { x: 0, y: 0 }, aim, assist: true, fire: aligned, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
