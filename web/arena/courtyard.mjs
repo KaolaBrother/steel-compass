@@ -174,8 +174,6 @@ function houses(arena, backdrop, L) {
   }
 }
 
-export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK });
-
 export function dressCourtyard(arena, world, layers, L = COURTYARD_LOOK) {
   pavings(arena, world, layers.get("ground"), L);
   fountain(arena, world, layers.get("decor"), L);

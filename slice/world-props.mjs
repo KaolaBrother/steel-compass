@@ -4,6 +4,7 @@ import { circleContact, pointInPolygon, pointInShape, prepareShape, stepRotation
 import { createWorld, heightAt, tierAt } from "./kinematics.mjs";
 import { createPlanner, lineCost, refreshNav } from "./nav.mjs";
 import { ARENA, BURN, FIRE, GUNS, MASONRY, PROPS, SIM, TANK, UPGRADES } from "./tuning.mjs";
+import { stormBand, stormCuts } from "./weather.mjs";
 
 const DEG = Math.PI / 180;
 const EPS = 1e-9;
@@ -92,6 +93,9 @@ export function createWorldProps(compiled) {
   const sluices = [];
   for (const p of compiled.props) {
     for (const id of p.solids) parts[id] = { prop: p.id, part: p.kind === "bridge" ? "rail" : "body", dir: -1 };
+    if (p.kind === "pipeline") p.sections.forEach((section, k) => {
+      if (section.solid !== null) parts[section.solid] = { prop: p.id, part: "pipe", dir: -1, section: k };
+    });
     if (p.kind === "topple") {
       const fallen = p.falls.map((_, dir) => {
         const { shapes, height, deck } = fallenShapes(p, dir);
@@ -197,6 +201,7 @@ function initialProp(p) {
     return { ...base, state: "active", faction: "enemy", sp: PROPS.emplacement.sp, ax: fx, ay: fy, reload: 0, hold: 0, holder: null };
   }
   if (p.kind === "sluice") return { ...base, state: "idle" };
+  if (p.kind === "pipeline") return { ...base, state: "intact", tick: null, sections: p.sections.map(() => ({ state: "intact", due: null, fire: null })) };
   throw new Error(`unknown prop ${p.id}: ${p.kind}`);
 }
 
@@ -210,6 +215,7 @@ export function createWorldPropsState(ctx, { seed = 1 } = {}) {
     props: ctx.compiled.props.map(initialProp),
     fires: [],
   };
+  if (ctx.compiled.weather?.storm) state.storm = stormBand(ctx.compiled.weather.storm, 0);
   syncWorldProps(ctx, state);
   return state;
 }
@@ -262,6 +268,17 @@ function wanted(ctx, state, id) {
       return p.state === "raised" || p.state === "lowering" ? base : null;
     default:
       return base;
+  }
+}
+
+function syncFlames(ctx, state) {
+  for (const p of ctx.arena.props) {
+    if (p.kind !== "pipeline") continue;
+    const flames = [];
+    state.props[p.id].sections.forEach((section, k) => {
+      if (section.state === "burning") flames.push(k);
+    });
+    p.flames = flames;
   }
 }
 
@@ -324,9 +341,101 @@ function apply(ctx, state, ids, pad) {
 export function syncWorldProps(ctx, state) {
   syncDecks(ctx, state);
   syncWater(ctx, state);
+  ctx.planner.storm = state.storm ?? null;
   const all = ctx.arena.solids.map((_, id) => id);
   const rect = apply(ctx, state, all, PROPS.ammoDump.blast + ARENA.navCell);
-  if (rect) refreshNav(ctx.planner, rect);
+  const flamed = ctx.arena.props.some((p) => p.kind === "pipeline" && state.props[p.id].state !== "intact");
+  syncFlames(ctx, state);
+  if (flamed) refreshNav(ctx.planner, null);
+  else if (rect) refreshNav(ctx.planner, rect);
+}
+
+function commitFlames(ctx, state, q, k) {
+  syncFlames(ctx, state);
+  const { a, b } = q.sections[k];
+  const r = PROPS.pipeline.fire + NAV_PAD;
+  refreshNav(ctx.planner, [Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r]);
+  state.worldRevision += 1;
+  return state.worldRevision;
+}
+
+function ignite(ctx, state, q, s, k, when, events, at) {
+  const section = s.sections[k];
+  if (section.state !== "intact") return;
+  const { a, b } = q.sections[k];
+  const x = (a[0] + b[0]) / 2;
+  const y = (a[1] + b[1]) / 2;
+  section.state = "burning";
+  section.due = null;
+  if (s.state === "intact") {
+    setState(s, "burning");
+    s.tick = when;
+    triggered(events, at, s, { x, y, section: k });
+  }
+  const fire = { id: state.nextFire, x, y, radius: PROPS.pipeline.fire, until: when + PROPS.pipeline.burn, tick: when, pipe: q.id, section: k };
+  state.nextFire += 1;
+  section.fire = fire.id;
+  state.fires.push(fire);
+  const due = when + PROPS.pipeline.spread;
+  for (const j of [k - 1, k + 1]) {
+    const next = s.sections[j];
+    if (!next || next.state !== "intact") continue;
+    if (next.due === null || next.due > due) next.due = due;
+  }
+  events.push({ type: "fire-started", at, fire: fire.id, prop: q.id, x, y, radius: fire.radius, until: fire.until, section: k, revision: commitFlames(ctx, state, q, k) });
+}
+
+function burnOut(ctx, state, fire, events, at) {
+  const q = ctx.arena.props[fire.pipe];
+  const s = state.props[fire.pipe];
+  const section = s.sections[fire.section];
+  section.state = "burnt";
+  section.fire = null;
+  const revision = commitFlames(ctx, state, q, fire.section);
+  events.push({ type: "fire-ended", at, fire: fire.id, x: fire.x, y: fire.y, prop: q.id, section: fire.section, revision });
+  if (s.sections.some((c) => c.state === "burning" || c.due !== null)) return;
+  setState(s, "spent");
+  s.tick = null;
+  settled(events, at, s, null, { x: fire.x, y: fire.y });
+}
+
+function burnPipeline(state, q, tanks, events, at, time) {
+  const reach = PROPS.pipeline.fire + TANK.radius;
+  for (const tank of tanks) {
+    if (!live(tank)) continue;
+    let near = null;
+    let best = reach * reach;
+    for (const fire of state.fires) {
+      if (fire.pipe !== q.id || time >= fire.until - EPS) continue;
+      const d = dist2(tank, fire.x, fire.y);
+      if (d <= best) {
+        best = d;
+        near = fire;
+      }
+    }
+    if (near) applyDamage(tank, BURN.damage, events, { at, x: near.x, y: near.y, cause: "fire", zone: null, shell: null, source: "prop", owner: `fire:${near.id}` });
+  }
+}
+
+function stepPipelines(ctx, state, tanks, events, at, time) {
+  for (const q of ctx.arena.props) {
+    if (q.kind !== "pipeline") continue;
+    const s = state.props[q.id];
+    if (s.state !== "burning") continue;
+    for (;;) {
+      let next = -1;
+      s.sections.forEach((c, k) => {
+        if (c.state !== "intact" || c.due === null || c.due > time + EPS) return;
+        if (next < 0 || c.due < s.sections[next].due) next = k;
+      });
+      if (next < 0) break;
+      ignite(ctx, state, q, s, next, s.sections[next].due, events, at);
+    }
+    if (time >= s.tick - EPS) {
+      s.tick += BURN.interval;
+      burnPipeline(state, q, tanks, events, at, time);
+    }
+  }
 }
 
 function commit(ctx, state, ids, pad = 0) {
@@ -536,6 +645,8 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
   } else if (q.kind === "bridge" && part.part === "leaf" && s.state === "raised") {
     setState(s, "lowering");
     triggered(events, at, s);
+  } else if (q.kind === "pipeline" && part.part === "pipe") {
+    ignite(ctx, state, q, s, part.section, at, events, at);
   } else if (q.kind === "emplacement" && part.part === "body" && s.state === "active") {
     const em = ctx.emplacements[q.id];
     if (-(e.heading.x * em.fx + e.heading.y * em.fy) >= em.cos) return;
@@ -662,6 +773,7 @@ function stepEmplacement(ctx, state, tanks, shells, q, s, events, at) {
     if (d2 > best || d2 === 0) continue;
     const d = Math.sqrt(d2);
     if ((dx * em.fx + dy * em.fy) / d < em.cos) continue;
+    if (stormCuts(ctx.planner.storm, x, y, tank.x, tank.y)) continue;
     if (lineCost(ctx.planner.sight, ctx.arena.cover, x, y, tier, tank.x, tank.y, tank.tier, false, false, em.clear) !== 0) continue;
     best = d2;
     target = tank;
@@ -745,14 +857,15 @@ export function waterLevels(arena, state) {
   return levels;
 }
 
-function stepFires(state, tanks, events, at, time) {
+function stepFires(ctx, state, tanks, events, at, time) {
   let kept = 0;
   for (const fire of state.fires) {
     if (time >= fire.until - EPS) {
-      events.push({ type: "fire-ended", at, fire: fire.id, x: fire.x, y: fire.y });
+      if (fire.pipe !== undefined) burnOut(ctx, state, fire, events, at);
+      else events.push({ type: "fire-ended", at, fire: fire.id, x: fire.x, y: fire.y });
       continue;
     }
-    if (time >= fire.tick - EPS) {
+    if (fire.pipe === undefined && time >= fire.tick - EPS) {
       fire.tick += BURN.interval;
       const reach = fire.radius + TANK.radius;
       for (const tank of tanks) {
@@ -797,8 +910,13 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
     else if (q.kind === "emplacement") stepEmplacement(ctx, state, tanks, shells, q, s, events, at);
     else if (q.kind === "sluice") stepSluice(ctx, state, tanks, q, s, events, at);
   }
-  stepFires(state, tanks, events, at, time);
+  stepPipelines(ctx, state, tanks, events, at, time);
+  stepFires(ctx, state, tanks, events, at, time);
   for (const s of state.props) s.t += SIM.dt;
   state.step += 1;
+  if (state.storm !== undefined) {
+    state.storm = stormBand(ctx.compiled.weather.storm, state.step * SIM.dt);
+    ctx.planner.storm = state.storm;
+  }
   return state.worldRevision;
 }

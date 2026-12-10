@@ -363,11 +363,16 @@ launches a controlled pass over the 26×26 stage bounds (or `?extent=godot` for
 `-20..20`) with target markers and exposes `window.__bomberDemo` and
 `window.__bomberDemoReport` for trajectory, drop, damage and despawn checks.
 
-## Arena build: stage 1
+## Arena build: stages
 
-`arena.html` (`arena/game.mjs`) plays stage 1 of the arena build, 集市广场 ·
-Market Plaza (`slice/arenas/stage-01.mjs`), from its intro card to its
-results screen. It runs `slice/arena-slice.mjs` in the fixed-step loop and
+`arena.html` (`arena/game.mjs`) plays stage N of the stage registry
+`slice/arenas/registry.mjs` from its intro card to its results screen; stage 1
+is 集市广场 · Market Plaza (`slice/arenas/stage-01.mjs`). `arena/stage-route.mjs`
+reads `?stage=N` (stage 1 without it) and refuses an unregistered stage with a
+panel that links the registered ones. The page title names the stage and the
+stage plays track N of `bgm.mjs`. The results screen offers 下一关 when the
+registry has a next stage, which opens `?stage=N+1` with the same query, and
+says 已通过最后一关 after the last one; game over retries the same stage. It runs `slice/arena-slice.mjs` in the fixed-step loop and
 draws it with the world view (in the courtyard look of `arena/courtyard.mjs`,
 merged into the existing world layers), the tank pool, the arena HUD
 (`arena/hud.mjs`) and the supply pick (`arena/pick-screen.mjs`).
@@ -376,12 +381,14 @@ ground and the screen; `arena/flow.mjs` is the screen flow (intro → play →
 supply pick → results or game over, with pause); `arena/screens.mjs` draws
 the intro, pause, game-over and results panels with the classes of
 `screens.css`; `arena/teaching.mjs` shows each of four hints once per page
-(driving, aiming, the back-step and armour facing). Sound is track 1 of
-`bgm.mjs` and the existing cues of `audio.mjs`. The page keeps nothing in
+(driving, aiming, the back-step and armour facing). Sound is the stage's
+track of `bgm.mjs` and the existing cues of `audio.mjs`. The page keeps nothing in
 browser storage, so v9's keys are never written.
 
 | Query | Effect |
 |---|---|
+| `stage=N` | the registered stage to play (1 by default; an unknown stage is refused) |
+| `kit=desert`, `kit=river` with `theme=N` | a biome kit's proving arena under stage N's theme instead of a registered stage (desert 3–4; river 5 in the fort look, 6 in the forest look) |
 | `seed=N` | the run's seed (otherwise taken from the clock) |
 | `quality=…` | as in `index.html` |
 
@@ -404,7 +411,7 @@ sim and in the view thickens the theme's fog by `set_fog_density` and
 view's focus by `haze` at the camera's distance, so the fog reads the same on
 every viewport (`arena/weather.mjs`, `ARENA_VIEW.weather`); it has no mesh.
 
-`window.__arena` exposes `snapshot()`, `sim()`, `flow`, `input`, `pick`,
+`window.__arena` exposes `state` (`ready`, `refused` or `error`), `stage`, `snapshot()`, `sim()`, `flow`, `input`, `pick`,
 `project(x, y)`, `unproject(sx, sy)` and `restart(seed)` for harnesses.
 
 ## Arena render spike
