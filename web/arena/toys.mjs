@@ -1,7 +1,8 @@
 import { Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
-import { sluiceClosure } from "../../slice/world-props.mjs";
+import { crucibleSegments, turntableParapets } from "../../slice/arena/compile.mjs";
+import { sluiceClosure, turntableAngle } from "../../slice/world-props.mjs";
 import { createBuilder, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 const DEG = Math.PI / 180;
@@ -38,6 +39,38 @@ export const TOY_LOOK = Object.freeze({
     spokes: 6,
   }),
   pipeline: Object.freeze({ pipe: Object.freeze([0.4, 0.38, 0.34]), flange: Object.freeze([0.62, 0.5, 0.22]), sleeper: Object.freeze([0.46, 0.4, 0.33]), marker: Object.freeze([0.92, 0.74, 0.16]), plate: Object.freeze([0.36, 0.34, 0.31]), lift: 0.22, size: 0.5, flangeSize: 0.66, flangeLength: 0.14, sleeperHeight: 0.24, markerHeight: 0.9 }),
+  turntable: Object.freeze({
+    deck: Object.freeze([0.36, 0.36, 0.38]),
+    rim: Object.freeze([0.22, 0.22, 0.24]),
+    tread: Object.freeze([0.46, 0.45, 0.43]),
+    parapet: Object.freeze([0.5, 0.53, 0.6]),
+    stripe: Object.freeze([0.9, 0.68, 0.14]),
+    hub: Object.freeze([0.62, 0.2, 0.14]),
+    house: Object.freeze([0.34, 0.36, 0.4]),
+    deckTop: 0.03,
+    rimWidth: 0.3,
+    treadWidth: 0.5,
+    hubRadius: 0.55,
+    stripeHeight: 0.14,
+    houseSize: 0.9,
+    houseHeight: 1.3,
+  }),
+  crucible: Object.freeze({
+    metal: Object.freeze([0.8, 0.5, 0.3]),
+    kerb: Object.freeze([0.3, 0.29, 0.29]),
+    kerbTop: Object.freeze([0.5, 0.36, 0.22]),
+    bed: Object.freeze([0.12, 0.11, 0.11]),
+    vessel: Object.freeze([0.28, 0.26, 0.26]),
+    lip: Object.freeze([0.95, 0.5, 0.16]),
+    frame: Object.freeze([0.36, 0.34, 0.36]),
+    kerbWidth: 0.3,
+    kerbHeight: 0.22,
+    thick: 0.06,
+    inset: 0.18,
+    vesselHeight: 1.8,
+    frameHeight: 2.6,
+    level: Object.freeze({ cool: -0.05, warning: 0.0, pouring: 0.09, cooling: 0.03 }),
+  }),
   fixture: Object.freeze({ post: Object.freeze([0.3, 0.3, 0.34]), lamp: Object.freeze([0.95, 0.75, 0.2]), plate: Object.freeze([0.55, 0.55, 0.5]), pad: Object.freeze([0.3, 0.55, 0.5]) }),
 });
 
@@ -47,6 +80,8 @@ const MATERIAL_DEFS = Object.freeze({
   scorched: { color: 0x9a8a7a, roughness: 0.9, metalness: 0 },
   charred: { color: 0x3a3632, roughness: 0.95, metalness: 0 },
   ally: { color: 0x9cf0dc, emissive: 0x0b4a40, emissiveIntensity: 0.6, roughness: 0.7, metalness: 0.1 },
+  molten: { color: 0x5a2a10, emissive: 0xff5010, emissiveIntensity: 1.5, roughness: 0.4, metalness: 0.1 },
+  crust: { color: 0x4a4440, roughness: 0.95, metalness: 0.1 },
 });
 
 const materials = new Map();
@@ -219,7 +254,50 @@ function pipelineBody(prop, world) {
   return { g, pivot: [ox, oy], base };
 }
 
+function turntableBody(prop, world) {
+  const look = TOY_LOOK.turntable;
+  const T = PROPS.turntable;
+  const r = prop.radius;
+  const [cx, cy] = prop.at;
+  const g = createBuilder();
+  g.prism(ring(0, 0, r, 32), -0.04, look.deckTop, look.rim);
+  g.prism(ring(0, 0, r - look.rimWidth, 32), look.deckTop, look.deckTop + 0.005, look.deck);
+  g.prism(ring(0, 0, look.hubRadius, 16), look.deckTop, look.deckTop + 0.06, look.hub);
+  const [ux, uy] = prop.axis;
+  const half = Math.sqrt(r * r - T.lane * T.lane) - T.rimGap;
+  for (const side of [-0.5, 0.5]) {
+    const ox = -uy * T.lane * side;
+    const oy = ux * T.lane * side;
+    g.prism(shapeRing({ capsule: [ox - ux * half, oy - uy * half, ox + ux * half, oy + uy * half, look.treadWidth / 2] }, 6), look.deckTop, look.deckTop + 0.01, look.tread);
+  }
+  const top = ARENA_VIEW.heights[T.parapetHeight] ?? ARENA_VIEW.heights.low;
+  for (const [a, b] of turntableParapets(prop, 0)) {
+    const seg = [a[0] - cx, a[1] - cy, b[0] - cx, b[1] - cy];
+    g.prism(shapeRing({ capsule: [...seg, T.parapetRadius] }, 8), look.deckTop, top - look.stripeHeight, look.parapet);
+    g.prism(shapeRing({ capsule: [...seg, T.parapetRadius + 0.01] }, 8), top - look.stripeHeight, top, look.stripe);
+  }
+  return { g, base: heightAt(world, cx, cy) };
+}
+
+function crucibleBody(prop, world) {
+  const look = TOY_LOOK.crucible;
+  const [ox, oy] = prop.at;
+  const base = heightAt(world, ox, oy);
+  const g = createBuilder();
+  for (const [a, b] of crucibleSegments(prop)) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const length = Math.hypot(dx, dy);
+    const mx = (a[0] + b[0]) / 2 - ox;
+    const my = (a[1] + b[1]) / 2 - oy;
+    g.box(mx, 0, my, length + prop.width - 2 * look.inset, look.thick, prop.width - 2 * look.inset, yawOf(dx, dy), look.metal);
+  }
+  return { g, pivot: [ox, oy], base };
+}
+
 function bodyOf(prop, world) {
+  if (prop.kind === "turntable") return turntableBody(prop, world);
+  if (prop.kind === "crucible") return crucibleBody(prop, world);
   if (prop.kind === "pipeline") return pipelineBody(prop, world);
   if (prop.kind === "barrel") return barrelBody();
   if (prop.kind === "ammo-dump") return dumpBody();
@@ -259,6 +337,36 @@ export function fixtureBuilder(arena, world) {
         g.prism(shapeRing({ capsule: [x, y, ex, ey, 0.05] }, 6), top + 0.06, top + 0.12, s.wheel);
       }
       g.prism(ring(x, y, 0.2, 10), top + 0.06, top + 0.2, s.hub);
+    } else if (prop.kind === "turntable") {
+      const t = TOY_LOOK.turntable;
+      const [x, y] = prop.post;
+      const base = heightAt(world, x, y);
+      const h = t.houseSize / 2;
+      g.prism([[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], base, base + t.houseHeight, t.house);
+      g.prism(ring(x, y, PROPS.turntable.postRadius * 0.8, 10), base + t.houseHeight, base + t.houseHeight + 0.25, look.lamp);
+    } else if (prop.kind === "crucible") {
+      const c = TOY_LOOK.crucible;
+      const [x, y] = prop.at;
+      const base = heightAt(world, x, y);
+      const r = PROPS.crucible.radius;
+      g.prism(ring(x, y, r, 14), base, base + c.vesselHeight, c.vessel);
+      g.prism(ring(x, y, r * 0.78, 14), base + c.vesselHeight, base + c.vesselHeight + 0.06, c.lip);
+      for (const [px, py] of [[x - r - 0.25, y], [x + r + 0.25, y]]) g.prism(ring(px, py, 0.14, 6), base, base + c.frameHeight, c.frame);
+      g.prism(shapeRing({ capsule: [x - r - 0.25, y, x + r + 0.25, y, 0.1] }, 6), base + c.frameHeight - 0.2, base + c.frameHeight, c.frame);
+      for (const [a, b] of crucibleSegments(prop)) {
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const l = Math.hypot(dx, dy) || 1;
+        const nx = -dy / l;
+        const ny = dx / l;
+        const half = prop.width / 2;
+        const bed = [[a[0] + nx * half, a[1] + ny * half], [b[0] + nx * half, b[1] + ny * half], [b[0] - nx * half, b[1] - ny * half], [a[0] - nx * half, a[1] - ny * half]];
+        g.prism(bed, base - 0.01, base + 0.004, c.bed);
+        for (const side of [1, -1]) {
+          const o = side * (half + c.kerbWidth / 2);
+          g.prism(shapeRing({ capsule: [a[0] + nx * o, a[1] + ny * o, b[0] + nx * o, b[1] + ny * o, c.kerbWidth / 2] }, 6), base, base + c.kerbHeight, c.kerb, c.kerbTop);
+        }
+      }
     } else if (prop.kind === "emplacement" && prop.capture) {
       const [fx, fy] = unit(prop.facing[0], prop.facing[1]);
       const off = PROPS.emplacement.radius + PROPS.emplacement.padOffset;
@@ -407,6 +515,17 @@ function poseEmplacement(toy, s) {
   toy.mesh.rotation.set(0, yawOf(s.ax, s.ay), 0);
 }
 
+function poseTurntable(toy, s) {
+  toy.mesh.rotation.set(0, toy.rest.yaw - turntableAngle(toy.prop, s), 0);
+}
+
+const CRUCIBLE_MATERIAL = Object.freeze({ cool: "crust", warning: "hot", pouring: "molten", cooling: "hot" });
+
+function poseCrucible(toy, s) {
+  setMaterial(toy, CRUCIBLE_MATERIAL[s.state]);
+  place(toy, 0, TOY_LOOK.crucible.level[s.state], 0);
+}
+
 function posePipeline(toy, s) {
   setMaterial(toy, s.state === "burning" ? "hot" : s.state === "spent" ? "charred" : "toy");
 }
@@ -420,6 +539,8 @@ const POSE = Object.freeze({
   bridge: poseBridge,
   emplacement: poseEmplacement,
   sluice: poseSluice,
+  turntable: poseTurntable,
+  crucible: poseCrucible,
 });
 
 const MOVING = Object.freeze({
@@ -431,6 +552,8 @@ const MOVING = Object.freeze({
   bridge: (s) => s.state === "raising" || s.state === "lowering" || (s.state === "destroyed" && s.t < W.fall),
   emplacement: (s) => s.state === "active",
   sluice: (s) => s.state === "draining" || s.state === "filling",
+  turntable: (s) => s.state === "turning",
+  crucible: () => false,
 });
 
 export function createToyViews(arena) {

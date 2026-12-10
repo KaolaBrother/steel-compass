@@ -453,7 +453,7 @@ function segmentClear(nav, ax, ay, bx, by, breach, mark) {
   const ok = (cc, rr, prev) => {
     if (cc < 0 || rr < 0 || cc >= nav.columns || rr >= nav.rows) return false;
     const k = rr * nav.columns + cc;
-    const open = nav.blocked[k] === 0 || (breach && mark[k] === 1 && navPassable(nav, k, true));
+    const open = (nav.blocked[k] === 0 && (nav.cost[k] < NAV_COST.molten || mark[k] === 1)) || (breach && mark[k] === 1 && navPassable(nav, k, true));
     return open && (prev < 0 || navLinked(nav, prev, k));
   };
   if (!ok(c, r, -1)) return false;

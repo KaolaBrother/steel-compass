@@ -1,4 +1,4 @@
-import { capsule, clipOutside, deckPolygon, edgesOf, maskOf, ringOf, shapePoints } from "./arena/compile.mjs";
+import { capsule, clipOutside, crucibleSegments, deckPolygon, edgesOf, inChannel, maskOf, ringOf, shapePoints, turntableParapets, turntableTurns } from "./arena/compile.mjs";
 import { applyDamage, createBallistics, fireShell, refreshSolid, splash, splashBlocked } from "./ballistics.mjs";
 import { circleContact, pointInPolygon, pointInShape, prepareShape, stepRotation, turnToward } from "./geom.mjs";
 import { createWorld, heightAt, tierAt } from "./kinematics.mjs";
@@ -91,6 +91,7 @@ export function createWorldProps(compiled) {
   const topples = [];
   const emplacements = [];
   const sluices = [];
+  const turntables = [];
   for (const p of compiled.props) {
     for (const id of p.solids) parts[id] = { prop: p.id, part: p.kind === "bridge" ? "rail" : "body", dir: -1 };
     if (p.kind === "pipeline") p.sections.forEach((section, k) => {
@@ -158,6 +159,17 @@ export function createWorldProps(compiled) {
         gate.push(extra(p.id, capsule(seg, PROPS.sluice.gateRadius), "full", { prop: p.id, part: "gate", dir: -1 }));
       }
       sluices[p.id] = { drains: drains.map((w) => w.id), floods: floods.map((w) => w.id), gate };
+    } else if (p.kind === "turntable") {
+      const T = PROPS.turntable;
+      const turns = turntableTurns();
+      parts[p.solids[0]] = { prop: p.id, part: "post", dir: -1 };
+      for (const id of p.solids.slice(1)) parts[id] = { prop: p.id, part: "parapet", dir: 0 };
+      for (let k = 1; k < turns; k += 1) {
+        for (const seg of turntableParapets(p, k)) extra(p.id, capsule(seg, T.parapetRadius), T.parapetHeight, { prop: p.id, part: "parapet", dir: k });
+      }
+      const steps = Math.round(T.travel / SIM.dt);
+      const angle = (p.spin * T.step * DEG) / steps;
+      turntables[p.id] = { turns, steps, cos: Math.cos(angle), sin: Math.sin(angle), rate: angle / SIM.dt, r2: p.radius * p.radius };
     } else if (p.kind === "emplacement") {
       const [fx, fy] = unit(p.facing[0], p.facing[1]);
       const pad = PROPS.emplacement.radius + PROPS.emplacement.padOffset;
@@ -186,6 +198,7 @@ export function createWorldProps(compiled) {
     topples,
     emplacements,
     sluices,
+    turntables,
     isActive: planner.isActive,
   };
 }
@@ -203,6 +216,8 @@ function initialProp(p) {
   }
   if (p.kind === "sluice") return { ...base, state: "idle" };
   if (p.kind === "pipeline") return { ...base, state: "intact", tick: null, sections: p.sections.map(() => ({ state: "intact", due: null, fire: null })) };
+  if (p.kind === "turntable") return { ...base, state: "idle", index: 0, left: 0 };
+  if (p.kind === "crucible") return { ...base, state: "cool", next: p.first };
   throw new Error(`unknown prop ${p.id}: ${p.kind}`);
 }
 
@@ -269,6 +284,8 @@ function wanted(ctx, state, id) {
       return deckOpen(p) ? null : base;
     case "leaf":
       return p.state === "raised" || p.state === "lowering" ? base : null;
+    case "parapet":
+      return p.state === "idle" && p.index === part.dir ? base : null;
     default:
       return base;
   }
@@ -298,6 +315,32 @@ function syncDecks(ctx, state) {
       delete p.deckSolid;
     }
   }
+}
+
+export function crucibleMolten(s) {
+  return s.state === "warning" || s.state === "pouring";
+}
+
+function syncMolten(ctx, state) {
+  let any = false;
+  for (const p of ctx.arena.props) {
+    if (p.kind !== "crucible") continue;
+    p.molten = crucibleMolten(state.props[p.id]);
+    if (p.molten) any = true;
+  }
+  return any;
+}
+
+function syncSpins(ctx, state) {
+  const spins = [];
+  ctx.turntables.forEach((tt, id) => {
+    if (!tt) return;
+    const s = state.props[id];
+    if (s.state !== "turning" || s.left <= 0) return;
+    const [x, y] = ctx.arena.props[id].at;
+    spins.push({ prop: id, x, y, r2: tt.r2, cos: tt.cos, sin: tt.sin, rate: tt.rate });
+  });
+  ctx.world.spins = spins;
 }
 
 function syncWater(ctx, state) {
@@ -352,8 +395,23 @@ export function syncWorldProps(ctx, state) {
   const rect = apply(ctx, state, all, PROPS.ammoDump.blast + ARENA.navCell);
   const flamed = ctx.arena.props.some((p) => p.kind === "pipeline" && state.props[p.id].state !== "intact");
   syncFlames(ctx, state);
-  if (flamed) refreshNav(ctx.planner, null);
+  const molten = syncMolten(ctx, state);
+  syncSpins(ctx, state);
+  if (flamed || molten) refreshNav(ctx.planner, null);
   else if (rect) refreshNav(ctx.planner, rect);
+}
+
+function commitMolten(ctx, state, q) {
+  syncMolten(ctx, state);
+  const r = q.width / 2 + TANK.radius + NAV_PAD;
+  let rect = null;
+  for (const [a, b] of crucibleSegments(q)) {
+    const box = [Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r];
+    rect = rect ? [Math.min(rect[0], box[0]), Math.min(rect[1], box[1]), Math.max(rect[2], box[2]), Math.max(rect[3], box[3])] : box;
+  }
+  refreshNav(ctx.planner, rect);
+  state.worldRevision += 1;
+  return state.worldRevision;
 }
 
 function commitFlames(ctx, state, q, k) {
@@ -776,6 +834,8 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
   } else if (q.kind === "bridge" && part.part === "leaf" && s.state === "raised") {
     setState(s, "lowering");
     triggered(events, at, s, propPos(q));
+  } else if (q.kind === "turntable" && part.part === "post" && s.state === "idle") {
+    startTurn(ctx, state, q, s, events, at, by);
   } else if (q.kind === "pipeline" && part.part === "pipe") {
     ignite(ctx, state, q, s, part.section, at, events, at);
   } else if (q.kind === "emplacement" && part.part === "body" && s.state === "active") {
@@ -787,6 +847,75 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
     triggered(events, at, s, { x: q.at[0], y: q.at[1] });
     settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { x: q.at[0], y: q.at[1] });
   }
+}
+
+function startTurn(ctx, state, q, s, events, at, by = null) {
+  setState(s, "turning");
+  s.left = ctx.turntables[q.id].steps;
+  s.by = by?.id ?? null;
+  triggered(events, at, s, { x: q.at[0], y: q.at[1], index: s.index, spin: q.spin, revision: commit(ctx, state, propSolids(ctx, q.id)) });
+}
+
+function stepTurntableCarry(ctx, state, events, at) {
+  ctx.turntables.forEach((tt, id) => {
+    if (!tt) return;
+    const s = state.props[id];
+    if (s.state !== "turning") return;
+    if (s.left > 0) s.left -= 1;
+    if (s.left > 0) return;
+    const q = ctx.arena.props[id];
+    s.index = (s.index + q.spin + tt.turns) % tt.turns;
+    setState(s, "idle");
+    s.by = null;
+    settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), { x: q.at[0], y: q.at[1], index: s.index });
+  });
+}
+
+function stepTurntable(ctx, state, q, s, events, at) {
+  if (q.period !== null && s.state === "idle" && s.t >= q.period - EPS) startTurn(ctx, state, q, s, events, at);
+}
+
+export function turntableAngle(q, s) {
+  const T = PROPS.turntable;
+  const steps = Math.round(T.travel / SIM.dt);
+  const base = s.index * T.step;
+  if (s.state !== "turning") return base * DEG;
+  return (base + (q.spin * T.step * (steps - s.left)) / steps) * DEG;
+}
+
+function pour(ctx, q, s, tanks, events, at) {
+  for (const tank of tanks) {
+    if (!live(tank) || !inChannel(q, tank.x, tank.y)) continue;
+    kill(tank, "pour", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
+  }
+}
+
+function stepCrucible(ctx, state, tanks, q, s, events, at, time) {
+  const C = PROPS.crucible;
+  const pos = { x: q.at[0], y: q.at[1] };
+  if (s.state === "cool" && time >= s.next - C.warn - EPS) {
+    setState(s, "warning");
+    triggered(events, at, s, { ...pos, until: s.next, revision: commitMolten(ctx, state, q) });
+  }
+  if (s.state === "warning" && time >= s.next - EPS) {
+    setState(s, "pouring");
+    triggered(events, at, s, { ...pos, until: s.next + C.pour });
+  }
+  if (s.state === "pouring") {
+    if (time >= s.next + C.pour - EPS) {
+      setState(s, "cooling");
+      s.next += q.period;
+      settled(events, at, s, commitMolten(ctx, state, q), pos);
+    } else pour(ctx, q, s, tanks, events, at);
+  }
+  if (s.state === "cooling" && s.t >= C.cool - EPS) setState(s, "cool");
+}
+
+export function crucibleClock(q, s, time) {
+  const C = PROPS.crucible;
+  if (s.state === "pouring") return { pouring: true, seconds: Math.max(0, s.next + C.pour - time), total: C.pour };
+  const total = s.next - q.period < 0 ? q.first : q.period;
+  return { pouring: false, seconds: Math.max(0, s.next - time), total };
 }
 
 function openBarrier(ctx, state, q, s, events, at) {
@@ -1035,6 +1164,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
   const time = state.step * SIM.dt;
   const at = time;
   const end = events.length;
+  stepTurntableCarry(ctx, state, events, at);
   for (let k = from; k < end; k += 1) {
     const e = events[k];
     if (e.type !== "wall-hit") continue;
@@ -1060,6 +1190,8 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
     else if (q.kind === "bridge" && q.drawbridge) stepDrawbridge(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "emplacement") stepEmplacement(ctx, state, tanks, shells, q, s, events, at);
     else if (q.kind === "sluice") stepSluice(ctx, state, tanks, q, s, events, at);
+    else if (q.kind === "turntable") stepTurntable(ctx, state, q, s, events, at);
+    else if (q.kind === "crucible") stepCrucible(ctx, state, tanks, q, s, events, at, time);
   }
   stepCover(ctx, state, events, at);
   stepPipelines(ctx, state, tanks, events, at, time);
@@ -1069,6 +1201,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
   for (const s of state.props) s.t += SIM.dt;
   for (const s of state.cover) s.t += SIM.dt;
   state.step += 1;
+  syncSpins(ctx, state);
   if (state.storm !== undefined) {
     const band = stormBand(ctx.compiled.weather.storm, state.step * SIM.dt);
     if (band !== null && state.storm === null) events.push({ type: "storm-front", at, front: band.front });

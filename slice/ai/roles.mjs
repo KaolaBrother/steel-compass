@@ -4,7 +4,7 @@ import { tierAt } from "../kinematics.mjs";
 import { fieldNext, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
 import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS } from "../tuning.mjs";
 import { createPerception, perceive, sightReady } from "./perception.mjs";
-import { createNavigator, faceMove, navigate } from "./steering.mjs";
+import { createNavigator, faceMove, hazardEscape, navigate } from "./steering.mjs";
 
 export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner"]);
 
@@ -621,6 +621,8 @@ export function thinkSquad(squad, brains, tanks, player, time, step, events) {
     ROLE_STEPS[brain.role](squad, brain, tank, player, time, ctx);
     settle(brain, tank, player, time);
     makeWay(squad, brain, tank, ctx, time);
+    const escape = hazardEscape(squad.planner, tank);
+    if (escape) brain.goal = escape;
     let move = navigate(squad.planner, squad.world, brain.navigator, tank, tanks, brain.goal, time, step, events);
     if (!move && brain.face) move = faceMove(tank, brain.face[0], brain.face[1]);
     actions.set(brain.id, { move: move ?? { x: 0, y: 0 }, aim: null, fire: brain.order.fire, special: brain.special });
