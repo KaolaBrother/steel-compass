@@ -190,8 +190,9 @@ export function driveTank(world, tank, action) {
     const dx = mx / ml;
     const dy = my / ml;
     const behind = tank.fx * dx + tank.fy * dy < BACK_STEP_COS;
-    if (behind && tank.reverseTimer < hull.backStepGrace - dt / 2) {
-      tank.reverseTimer += dt;
+    const held = behind && action.hold === true;
+    if (held || (behind && tank.reverseTimer < hull.backStepGrace - dt / 2)) {
+      tank.reverseTimer = held ? 0 : tank.reverseTimer + dt;
       target = -top * (mods?.reverse ?? hull.reverseShare) * stick;
     } else {
       if (!behind) tank.reverseTimer = 0;

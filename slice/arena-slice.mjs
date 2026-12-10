@@ -9,7 +9,7 @@ import { createBeacon, createObjective, huntEscaping, markTarget, stepObjective 
 import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
-import { createFireControl, stepFireControl } from "./fire-control.mjs";
+import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
 import { DIRECTOR, DRIVE, PICKUP, SIM, STAGE, SUPPORT, UNITS } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
@@ -424,7 +424,9 @@ export function stepArenaSlice(sim, input = null) {
     return t && t.frozen !== true;
   });
   const enemyActions = thinkSquad(state.squad, awake, all, p, at, state.step, events);
-  const actions = all.map((t) => (t === p ? playerAction : enemyActions.get(t.id) ?? null));
+  const steering = playerAction !== null && (playerAction.move.x !== 0 || playerAction.move.y !== 0);
+  const driveAction = steering && threatAhead(p, all, ctx.visible) ? { ...playerAction, hold: true } : playerAction;
+  const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
   stepTanks(ctx.world, all, actions);
 
   if (state.alive) {
