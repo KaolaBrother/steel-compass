@@ -19,6 +19,7 @@ import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
 import { arenaIntroModel, arenaResultsModel } from "./arena/screens.mjs";
 import { aimStop, cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./arena/session.mjs";
 import { ARENA_HINT_IDS, ARENA_HINTS, createArenaTeaching, hintText } from "./arena/teaching.mjs";
+import { createArenaRecords } from "./arena/records.mjs";
 
 const VIEWPORT = { w: 1280, h: 720 };
 const RECT = { x: 24, y: 64, w: 1232, h: 632 };
@@ -232,10 +233,10 @@ test("each teaching beat shows once: driving, aiming, the back-step and armour f
   run(0.1, [{ type: "armour-hit", target: 4, owner: 0, multiplier: 0, ricochet: true }]);
   assert.ok(shown.includes("armour"));
   for (let k = 0; k < 40; k += 1) run(0.5, [{ type: "tank-hit", target: 0 }, { type: "armour-hit", target: 4, owner: 0, multiplier: 0, ricochet: true }]);
-  assert.deepEqual([...shown].sort(), [...ARENA_HINT_IDS].sort());
+  assert.deepEqual([...shown].sort(), ["aim", "armour", "backstep", "drive"]);
   teaching.reset();
   run(2);
-  assert.equal(shown.length, ARENA_HINT_IDS.length);
+  assert.equal(shown.length, 4);
   for (const id of ARENA_HINT_IDS) {
     assert.ok(hintText(id, "touch").length > 0 && hintText(id, "fine").length > 0);
     assert.ok(ARENA_HINTS[id].art);
@@ -249,6 +250,177 @@ test("the armour beat also opens for a Heavy that is never hit on its front", ()
   ids.push(...teaching.update(0.1, { state, events: [{ type: "enemy-spawned", enemy: 9, marked: true }] }).show.map((s) => s.id));
   for (let k = 0; k < 30; k += 1) ids.push(...teaching.update(0.5, { state, events: [] }).show.map((s) => s.id));
   assert.ok(ids.includes("armour"));
+});
+
+const TEACHING_ARENA = Object.freeze({
+  props: Object.freeze([
+    { id: 0, kind: "barrel", at: [1, 0] },
+    { id: 1, kind: "ammo-dump", at: [2, 0] },
+    { id: 2, kind: "topple", at: [3, 0] },
+    { id: 3, kind: "barrier", path: { polyline: [[4, 0], [5, 0]] }, at: null },
+    { id: 4, kind: "sluice", at: [6, 0] },
+    { id: 5, kind: "bridge", from: [7, 0], to: [8, 0], deck: [[7, -1], [8, -1], [8, 1], [7, 1]] },
+    { id: 6, kind: "emplacement", at: [9, 0] },
+    { id: 7, kind: "pipeline", path: { polyline: [[10, 0], [12, 0]] }, sections: [{ a: [10, 0], b: [11, 0] }, { a: [11, 0], b: [12, 0] }] },
+    { id: 8, kind: "turntable", at: [13, 0], post: [13, 2] },
+    { id: 9, kind: "crucible", at: [14, 0], path: { polyline: [[14, -1], [14, 1]] } },
+    { id: 10, kind: "tide", at: [15, 0] },
+    { id: 11, kind: "collapse", at: [16, 0], path: { polyline: [[16, 0], [17, 0]] } },
+  ]),
+  cover: Object.freeze([
+    { id: 0, kind: "awning", shape: { circle: [20, 0, 2] } },
+    { id: 1, kind: "canopy", shape: { circle: [24, 0, 2] } },
+    { id: 2, kind: "fog", shape: { polygon: [[30, -1], [32, -1], [32, 1], [30, 1]] } },
+  ]),
+  chunks: Object.freeze([{ id: 0, a: [22, 0], b: [23, 0] }]),
+});
+
+function teachingState(patch = {}) {
+  return {
+    alive: true,
+    player: { id: 0, x: 0, y: 0, fx: 0, fy: -1, sp: 10 },
+    playerFc: { target: null },
+    enemies: [],
+    world: { storm: undefined, props: [], cover: [], chunks: [] },
+    ...patch,
+  };
+}
+
+function shownIds(teaching, state, events = [], extra = {}) {
+  return teaching.update(0.016, { state, events, arena: TEACHING_ARENA, ...extra }).show.map((s) => s.id);
+}
+
+test("each new unit callout fires once on its first spawn and never for a boss", () => {
+  for (const unit of ["basic", "fast", "power", "mortar", "rail", "armor", "bulwark", "sapper"]) {
+    const teaching = createArenaTeaching();
+    const state = teachingState();
+    const events = [{ type: "enemy-spawned", enemy: 7, unit, variant: unit, marked: false }];
+    assert.deepEqual(shownIds(teaching, state, events), [`unit-${unit}`], unit);
+    assert.deepEqual(shownIds(teaching, state, events), [], `${unit} repeats`);
+  }
+  const boss = createArenaTeaching();
+  const state = teachingState();
+  const events = [{ type: "enemy-spawned", enemy: 9, unit: "warden", variant: "boss", marked: true }];
+  assert.deepEqual(shownIds(boss, state, events), []);
+});
+
+test("each toy and mechanic callout fires once when its prop first acts", () => {
+  const cases = [
+    ["barrel", "toy-barrel"], ["ammo-dump", "toy-ammo"], ["topple", "toy-topple"],
+    ["barrier", "toy-gate"], ["sluice", "toy-sluice"], ["bridge", "toy-bridge"],
+    ["emplacement", "toy-gun"], ["pipeline", "mech-pipeline"], ["turntable", "mech-turntable"],
+    ["crucible", "mech-crucible"], ["tide", "mech-tide"], ["collapse", "mech-collapse"],
+  ];
+  for (const [kind, id] of cases) {
+    for (const type of ["prop-triggered", "prop-settled"]) {
+      const teaching = createArenaTeaching();
+      const state = teachingState();
+      const events = [{ type, prop: 0, kind, state: "x", x: 1, y: 1 }];
+      assert.deepEqual(shownIds(teaching, state, events), [id], `${type} ${kind}`);
+      assert.deepEqual(shownIds(teaching, state, events), [], `${type} ${kind} repeats`);
+    }
+  }
+});
+
+test("a prop event without coordinates anchors on the prop's own points", () => {
+  const teaching = createArenaTeaching();
+  const state = teachingState();
+  const events = [{ type: "prop-triggered", prop: 3, kind: "barrier", state: "open", trigger: "timer" }];
+  const out = teaching.update(0.016, { state, events, arena: TEACHING_ARENA }).show;
+  assert.deepEqual(out.map((s) => s.id), ["toy-gate"]);
+  assert.deepEqual(out[0].anchor, { kind: "world", id: "prop:3", x: 4, y: 0 });
+});
+
+test("an emplacement shot callout fires once", () => {
+  const teaching = createArenaTeaching();
+  const state = teachingState();
+  const events = [{ type: "shot-fired", owner: "prop:6", x: 9, y: 0 }];
+  assert.deepEqual(shownIds(teaching, state, events), ["toy-gun"]);
+  assert.deepEqual(shownIds(teaching, state, events), []);
+});
+
+test("awning, masonry and concealment callouts fire once on their events", () => {
+  const cases = [
+    [{ type: "cover-triggered", cover: 0, kind: "awning", state: "burning", x: 20, y: 0 }, "mech-awning"],
+    [{ type: "cover-settled", cover: 0, kind: "awning", state: "burned", x: 20, y: 0 }, "mech-awning"],
+    [{ type: "chunk-cracked", chunk: 0, state: "cracked", x: 22.5, y: 0 }, "toy-masonry"],
+    [{ type: "chunk-collapsed", chunk: 0, state: "rubble", x: 22.5, y: 0 }, "toy-masonry"],
+    [{ type: "chunk-cleared", chunk: 0, state: "cleared", x: 22.5, y: 0 }, "toy-masonry"],
+    [{ type: "ghost-hidden", enemy: 7, x: 1, y: 1 }, "mech-conceal"],
+  ];
+  for (const [event, id] of cases) {
+    const teaching = createArenaTeaching();
+    const state = teachingState({ enemies: [{ id: 7, x: 1, y: 1, sp: 10 }] });
+    assert.deepEqual(shownIds(teaching, state, [event]), [id], event.type);
+    assert.deepEqual(shownIds(teaching, state, [event]), [], `${event.type} repeats`);
+  }
+});
+
+test("storm, current and cover callouts fire once while the thing is with the player", () => {
+  const player = { id: 0, x: 0, y: 0, fx: 0, fy: -1, sp: 10 };
+  const cases = [
+    ["mech-sandstorm", teachingState({ player: { ...player, x: 2 } }), { currents: [] }, { storm: { ux: 1, uy: 0, lo: -1, hi: 5 }, props: [], cover: [], chunks: [] }],
+    ["mech-current", teachingState({ player: { ...player, y: 3 } }), { currents: [{ depth: "ford", shape: { circle: [0, 3, 2] }, flow: [1, 0] }] }, undefined],
+    ["mech-conceal", teachingState({ player: { ...player, x: 24 } }), null, undefined],
+    ["mech-awning", teachingState({ player: { ...player, x: 20 } }), null, undefined],
+  ];
+  for (const [id, state, world, worldState] of cases) {
+    const teaching = createArenaTeaching();
+    const s = worldState === undefined ? state : { ...state, world: worldState };
+    assert.deepEqual(shownIds(teaching, s, [], { world }), [id], id);
+    assert.deepEqual(shownIds(teaching, s, [], { world }), [], `${id} repeats`);
+  }
+});
+
+test("callouts fire once when the thing first shows on screen, and a spent prop stays quiet", () => {
+  const teaching = createArenaTeaching();
+  const state = teachingState({
+    world: { storm: undefined, props: [{ id: 0, kind: "barrel", state: "spent" }], cover: [], chunks: [] },
+  });
+  const onScreen = () => true;
+  const first = shownIds(teaching, state, [], { world: null, onScreen });
+  assert.deepEqual([...first].sort(), [
+    "mech-awning", "mech-collapse", "mech-conceal", "mech-crucible", "mech-pipeline",
+    "mech-tide", "mech-turntable", "toy-ammo", "toy-bridge", "toy-gate", "toy-gun",
+    "toy-masonry", "toy-sluice", "toy-topple",
+  ]);
+  assert.deepEqual(shownIds(teaching, state, [], { world: null, onScreen }), []);
+});
+
+test("a callout marked in records v2 stays seen for the player", () => {
+  const seen = new Set(["unit-fast"]);
+  const records = {
+    seen: (id) => seen.has(id),
+    markSeen: (id) => {
+      seen.add(id);
+      return true;
+    },
+  };
+  const pre = createArenaTeaching({ records });
+  const state = teachingState();
+  const fast = [{ type: "enemy-spawned", enemy: 7, unit: "fast", variant: "fast", marked: false }];
+  assert.deepEqual(shownIds(pre, state, fast), []);
+  const fresh = createArenaTeaching({ records });
+  const sapper = [{ type: "enemy-spawned", enemy: 8, unit: "sapper", variant: "sapper", marked: false }];
+  assert.deepEqual(shownIds(fresh, state, sapper), ["unit-sapper"]);
+  const again = createArenaTeaching({ records });
+  assert.deepEqual(shownIds(again, state, [{ type: "enemy-spawned", enemy: 9, unit: "sapper", variant: "sapper", marked: false }]), []);
+});
+
+test("arena records persist seen flags in the v2 record", () => {
+  const store = new Map();
+  const storage = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value),
+  };
+  const first = createArenaRecords({ storage });
+  assert.equal(first.seen("unit-sapper"), false);
+  assert.equal(first.markSeen("unit-sapper"), true);
+  assert.equal(first.markSeen("unit-sapper"), false);
+  assert.equal(first.markSeen(""), false);
+  const second = createArenaRecords({ storage });
+  assert.equal(second.seen("unit-sapper"), true);
+  assert.equal(second.seen("unit-fast"), false);
 });
 
 test("the arena page reaches browser storage only through its records and checkpoint modules, which write only v2 keys, and v9 keeps its page", () => {
