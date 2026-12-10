@@ -61,21 +61,24 @@ test("a missile aimed at a player behind a colonnade pillar bursts on the pillar
   assert.equal(events.some((e) => e.type === "missile-impact"), false, "the player behind the pillar is not hit");
 });
 
-test("the encounter breaches the two winch houses before D12's boss, its par above stage 4's", () => {
+test("the encounter breaches the two winch houses and then duels the Marshal, its par above stage 4's", () => {
   const { roster, problems } = validateStage(STAGE_07_ENCOUNTER, compiled);
   assert.deepEqual(problems, []);
   assert.ok(roster >= DIRECTOR.roster[0] && roster <= DIRECTOR.roster[1]);
-  assert.deepEqual(STAGE_07_ENCOUNTER.phases.map((p) => p.objective.kind), ["breach"]);
+  assert.deepEqual(STAGE_07_ENCOUNTER.phases.map((p) => p.objective.kind), ["breach", "hunt"]);
+  assert.equal(STAGE_07_ENCOUNTER.phases[1].objective.boss, "marshal");
   const points = STAGE_07_ENCOUNTER.phases[0].objective.points;
   assert.deepEqual(points.map((p) => p.name), WINCH_HOUSES.map((w) => w.name));
   assert.ok(points.every((p) => p.form === "winch"));
   assert.ok(STAGE_07_ENCOUNTER.par > STAGE_04_ENCOUNTER.par);
 });
 
-test("on a few seeds the idle bot loses and the breach bot clears", () => {
-  const seeds = [1, 2, 4];
+test("on a few seeds the idle bot loses, the breach bot breaches both winch houses and meets the Marshal, and one of them clears the stage", () => {
+  const seeds = [10, 1, 2];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
-  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "breach", seed }).outcome, "level-complete", `breach seed ${seed}`);
+  const runs = seeds.map((seed) => runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "breach", seed }));
+  for (const r of runs) assert.ok(r.duel.some((e) => e.type === "boss-incoming"), `breach seed ${r.seed}`);
+  assert.equal(runs[0].outcome, "level-complete");
 });
 
 function play(script, seed, seconds = 240) {

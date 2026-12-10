@@ -86,6 +86,16 @@ export const HULLS = Object.freeze({
     reverseShare: 0.5,
     mass: 8,
   }),
+  launcher: Object.freeze({
+    turnRate: 70,
+    turretRate: 70,
+    topSpeed: 3.4,
+    accel: 8,
+    brake: 20,
+    backStepGrace: 0.45,
+    reverseShare: 0.6,
+    mass: 8,
+  }),
   medium: Object.freeze({
     turnRate: 110,
     turretRate: 120,
@@ -173,6 +183,7 @@ export const UNITS = Object.freeze({
   sapper: Object.freeze({ armor: "light", sp: 6, gun: "power", hull: "light", roles: Object.freeze(["sapper"]) }),
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
   warden: Object.freeze({ armor: "fortress", sp: 160, gun: "power", frontArc: 75, hull: "casemate", roles: Object.freeze([]) }),
+  marshal: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "launcher", roles: Object.freeze([]) }),
 });
 
 export const FIRE = Object.freeze({
@@ -548,6 +559,23 @@ export const WARDEN = Object.freeze({
   pause: Object.freeze([0.3, 1.5]),
   track: Object.freeze({ hits: 3, stop: 4 }),
   charge: Object.freeze({ aim: 1.4, lock: 0.5, speed: 9, length: 14, overshoot: 2, reach: 0.4, stall: 0.3, stallSteps: 3, ram: 4, stun: 3, recover: 1.2, width: 1.9 }),
+});
+
+export const MARSHAL = Object.freeze({
+  length: 3.2,
+  width: 2.6,
+  weak: Object.freeze({ side: 0.5, rear: 1 }),
+  racks: Object.freeze({ sp: 60, open: 2, multiplier: 2, offset: 0.85, back: 0.4, height: 1.5 }),
+  phases: Object.freeze([Object.freeze(["shot", "reposition", "volley"]), Object.freeze(["shot", "reposition", "volley", "reposition"])]),
+  escorts: Object.freeze([Object.freeze([]), Object.freeze([Object.freeze({ unit: "fast" }), Object.freeze({ unit: "rail", role: "sniper" })])]),
+  range: 16,
+  sight: 26,
+  shell: Object.freeze({ damage: 4, speed: 18 }),
+  shot: Object.freeze({ aim: 1.2, shots: Object.freeze([0]), recover: 1.6 }),
+  reposition: Object.freeze({ radius: 4.5, min: 3, arc: Object.freeze([30, 110]), time: 3.5, reach: 1, tries: 8, clearance: 1.3, room: 4 }),
+  volley: Object.freeze({ warn: 1, perRack: 2, gap: 0.2 }),
+  missile: Object.freeze({ speed: 7, damage: 1, lifetime: 4, guidance: 0.75, turn: 105, climb: 0.35 }),
+  pause: Object.freeze([0.3, 1.2]),
 });
 
 export const DIRECTOR = Object.freeze({
