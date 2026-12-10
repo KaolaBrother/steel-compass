@@ -1,5 +1,6 @@
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
-import { PROPS } from "../../slice/tuning.mjs";
+import { crucibleSegments } from "../../slice/arena/compile.mjs";
+import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
 import { sluiceDrained, sluiceWaters, waterLevels } from "../../slice/world-props.mjs";
 import { createBattleScars } from "../battle-scars.mjs";
 import { createCombatFx } from "../combat-fx.mjs";
@@ -73,7 +74,23 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const destructionFx = createDestructionFx(scene, { groundTop: 0, lightPool, ...(isReducedMotion ? { isReducedMotion } : {}) });
   const scars = createBattleScars(scene, { groundTop: 0 });
   const drawn = Object.fromEntries(WORLD_EVENTS.map((type) => [type, 0]));
+  const glows = new Map(arena.props.filter((p) => p.kind === "crucible").map((p) => {
+    const segments = crucibleSegments(p);
+    const [a, b] = segments[Math.floor(segments.length / 2)];
+    const x = (a[0] + b[0]) / 2;
+    const y = (a[1] + b[1]) / 2;
+    return [p.id, { x, y, z: height(x, y) }];
+  }));
+  let pours = 0;
   let waterLevel = 0;
+
+  function glowPour(event) {
+    const at = glows.get(event.prop);
+    if (!lightPool || !at) return;
+    const P = ARENA_VIEW.world.pourPulse;
+    const id = lightPool.pulse({ x: at.x, y: at.z + P.lift, z: at.y, color: P.color, intensity: P.intensity, range: P.range, duration: PROPS.crucible.pour, priority: P.priority });
+    if (id !== null && id !== undefined) pours += 1;
+  }
   let frames = 0;
 
   function syncSluices(worldState) {
@@ -105,7 +122,10 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     sluices,
     frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [] }) {
       const enriched = enrichWorldEvents(arena, events);
-      for (const event of enriched) if (event.type in drawn) drawn[event.type] += 1;
+      for (const event of enriched) {
+        if (event.type in drawn) drawn[event.type] += 1;
+        if (event.type === "prop-triggered" && event.kind === "crucible" && event.state === "pouring") glowPour(event);
+      }
       if (worldState) {
         masonry.sync(worldState.chunks);
         toys.sync(worldState.props, time);
@@ -154,6 +174,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         toys: toys.snapshot(),
         fires: fires.snapshot(),
         waterLevel,
+        pours,
         sluices: sluices.map((sl) => ({ prop: sl.prop, drain: sl.level.drain, flood: sl.level.flood, flooded: sl.flood ? sl.flood.material === sl.deep : false })),
         shellFx: shellFx.snapshot(),
         combatFx: combatFx.snapshot(),

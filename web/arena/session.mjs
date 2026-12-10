@@ -2,9 +2,10 @@ import { arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-s
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
-import { FIRE, GUNS, PICKUP, SHELL, UPGRADES } from "../../slice/tuning.mjs";
+import { FIRE, GUNS, PICKUP, SHELL, SIM, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
 import { stormClock, stormCuts } from "../../slice/weather.mjs";
+import { crucibleClock } from "../../slice/world-props.mjs";
 
 export const ARENA_SESSION = Object.freeze({
   playerKind: "vanguard",
@@ -22,7 +23,18 @@ export const ARENA_SESSION = Object.freeze({
   mineName: "地雷",
   stormLabel: "沙暴",
   stormComingLabel: "沙暴将至",
+  pourLabel: "浇注",
+  pourComingLabel: "浇注将至",
 });
+
+function worldClock(sim, band, state) {
+  const storm = stormClock(sim.ctx.compiled.weather?.storm ?? null, band, state.time);
+  if (storm) return { kind: "storm", label: storm.passing ? ARENA_SESSION.stormLabel : ARENA_SESSION.stormComingLabel, seconds: storm.seconds, total: storm.total };
+  const crucible = sim.ctx.compiled.props.find((q) => q.kind === "crucible");
+  if (!crucible) return null;
+  const pour = crucibleClock(crucible, state.world.props[crucible.id], state.world.step * SIM.dt);
+  return { kind: "pour", label: pour.pouring ? ARENA_SESSION.pourLabel : ARENA_SESSION.pourComingLabel, seconds: pour.seconds, total: pour.total };
+}
 
 export function viewKindOf(tank) {
   if (tank.convoy === true) return "convoy";
@@ -162,7 +174,6 @@ export function hudInput(sim, { stageLabel, level }) {
     buttons.push({ key: "ability", name: ARENA_SESSION.mineName, icon: "shell", charges: mines, maxCharges: Math.max(UPGRADES.mines.charges, mines, 1), usable: mines > 0 });
   }
   const momentum = state.upgrades.momentum;
-  const storm = stormClock(sim.ctx.compiled.weather?.storm ?? null, band, state.time);
   return {
     stage: level,
     stageLabel,
@@ -178,7 +189,7 @@ export function hudInput(sim, { stageLabel, level }) {
     markers,
     objective,
     buttons,
-    clock: storm ? { kind: "storm", label: storm.passing ? ARENA_SESSION.stormLabel : ARENA_SESSION.stormComingLabel, seconds: storm.seconds, total: storm.total } : null,
+    clock: worldClock(sim, band, state),
   };
 }
 

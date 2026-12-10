@@ -449,6 +449,7 @@ export const ARENA_VIEW = Object.freeze({
     creakRate: 9,
     fires: 16,
     firePulse: Object.freeze({ intensity: 14, range: 5, priority: 2 }),
+    pourPulse: Object.freeze({ intensity: 30, range: 10, priority: 3, lift: 1.2, color: Object.freeze([1, 0.56, 0.2]) }),
     fireFlicker: 11,
   }),
 });

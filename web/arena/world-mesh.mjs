@@ -2,6 +2,7 @@ import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, TERRAIN } from "../../slice/tuning.mjs";
 import { sluiceWaters } from "../../slice/world-props.mjs";
+import { CITADEL_LOOKS, dressCitadel } from "./citadel.mjs";
 import { COURTYARD_LOOK, dressCourtyard } from "./courtyard.mjs";
 import { DESERT_LOOK, dressDesert } from "./desert.mjs";
 import { RIVER_LOOKS, dressRiver } from "./river.mjs";
@@ -120,7 +121,7 @@ export function sluicedWater(arena) {
   return out;
 }
 
-export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK, desert: DESERT_LOOK, ...RIVER_LOOKS });
+export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK, desert: DESERT_LOOK, ...RIVER_LOOKS, ...CITADEL_LOOKS });
 
 function groundLayer(arena, world, b, P) {
   const g = createBuilder();
@@ -265,6 +266,7 @@ export function buildWorldLayers(arena, { look = null } = {}) {
   if (look === "courtyard") dressCourtyard(arena, world, layers);
   if (look === "desert") dressDesert(arena, world, layers, { top: solidHeight });
   if (RIVER_LOOKS[look]) dressRiver(arena, world, layers, RIVER_LOOKS[look]);
+  if (CITADEL_LOOKS[look]) dressCitadel(arena, world, layers, CITADEL_LOOKS[look]);
   for (const [key, builder] of layers) if (builder.vertexCount === 0) layers.delete(key);
   return layers;
 }

@@ -134,6 +134,8 @@ function propTriggerCue(event) {
   if (event.kind === "topple") return "topple-creak";
   if (event.kind === "barrier" || event.kind === "bridge") return event.state === "destroyed" ? "bridge-break" : "gate";
   if (event.kind === "pipeline") return "pour-hiss";
+  if (event.kind === "crucible") return event.state === "pouring" ? "pour-hiss" : "tide-bell";
+  if (event.kind === "turntable") return "gate";
   return event.blast ? "big-destroy" : "steel-ping";
 }
 
@@ -147,6 +149,7 @@ function propSettleCue(event) {
   }
   if (event.kind === "barrier") return "gate";
   if (event.kind === "pipeline") return "pour-hiss";
+  if (event.kind === "crucible" || event.kind === "turntable") return "gate";
   return event.state === "destroyed" ? "destroy" : "shell-pop";
 }
 

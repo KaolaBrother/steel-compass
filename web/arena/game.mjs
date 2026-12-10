@@ -4,6 +4,7 @@ import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
+import { CITADEL_PROVING_STAGE } from "../../slice/arenas/citadel-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
@@ -39,6 +40,7 @@ import { createStormView } from "./weather-view.mjs";
 import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
 import { RIVER_LOOKS } from "./river.mjs";
+import { CITADEL_LOOKS } from "./citadel.mjs";
 import { createFogWeather } from "./weather.mjs";
 
 export const ARENA_GAME = Object.freeze({
@@ -56,6 +58,7 @@ export const ARENA_GAME = Object.freeze({
 const ARENA_KITS = Object.freeze({
   desert: Object.freeze({ stage: DESERT_PROVING_STAGE, title: "沙丘试车场", hours: Object.freeze({ 3: "sun", 4: "sunset" }) }),
   river: Object.freeze({ stage: RIVER_PROVING_STAGE, title: "河湾试车场", hours: Object.freeze({ 5: "sunset", 6: "moon" }), looks: Object.freeze({ 5: "fort", 6: "forest" }) }),
+  citadel: Object.freeze({ stage: CITADEL_PROVING_STAGE, title: "铸城试车场", hours: Object.freeze({ 7: "cloud", 8: "moon" }), looks: Object.freeze({ 7: "forecourt", 8: "foundry" }) }),
 });
 
 const params = new URLSearchParams(window.location.search);
@@ -185,7 +188,7 @@ async function main() {
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
-  const lampStyle = RIVER_LOOKS[look]?.lamp ?? ARENA_GAME.lamp;
+  const lampStyle = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
   const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look });
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
