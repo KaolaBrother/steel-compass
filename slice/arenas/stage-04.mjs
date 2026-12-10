@@ -37,6 +37,8 @@ export const CANAL_BRIDGE = Object.freeze({ from: Object.freeze(onCanal(0.5, -5)
 export const CANAL_CRANE = Object.freeze({ at: Object.freeze(onCanal(0.8, -4.2)), across: ACROSS, inland: Object.freeze([-ACROSS[0], -ACROSS[1]]) });
 export const CANAL_FORD = Object.freeze({ from: 0.18, to: 0.31, flow: Object.freeze([AXIS[0] * 0.6, AXIS[1] * 0.6]) });
 
+export const CANAL_PYLONS = Object.freeze([Object.freeze([12.5, -2.5]), Object.freeze([0.8, -14.6])]);
+
 export const HOLD_ZONES = Object.freeze([
   Object.freeze({ name: "桥头", at: Object.freeze([-4.5, 8]), radius: 3.5, seconds: 36 }),
   Object.freeze({ name: "渡口", at: Object.freeze([-13.5, -0.5]), radius: 3.5, seconds: 31 }),
@@ -64,6 +66,7 @@ export const STAGE_04 = arena({
     wall({ material: "steel", height: "full", path: polyline([[-18, 8], [-15, 12]]) }),
     block({ material: "steel", height: "full", shape: box(4, 14, 3.2, 2.4, 30) }),
     block({ material: "steel", height: "full", shape: box(-11, 5, 3, 2.4, -20) }),
+    ...CANAL_PYLONS.map(([x, y]) => block({ material: "steel", height: "full", shape: circle(x, y, 0.7) })),
     block({ material: "rock", height: "full", shape: circle(17, 15, 1.5) }),
     block({ material: "rock", height: "full", shape: circle(-3.5, -10.5, 1.5) }),
     block({ material: "rock", height: "full", shape: circle(6.5, -18.5, 1.5) }),
@@ -103,10 +106,10 @@ export const STAGE_04_MEDALS = Object.freeze([
 
 export const STAGE_04_ENCOUNTER = Object.freeze({
   id: "stage-04",
-  name: "运河大桥 · 守桥头",
+  name: "运河大桥 · 守桥头 · 桥头守卫",
   arena: STAGE_04,
   level: 4,
-  par: 155,
+  par: 180,
   medals: STAGE_04_MEDALS,
   phases: [
     {
@@ -120,6 +123,10 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
         { id: "counter", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "assault" }, { unit: "fast" }] },
         { id: "last", gates: ["dock", "east"], trigger: { progress: 0.8 }, units: [{ unit: "armor", role: "bulwark" }, { unit: "basic", role: "hunter" }, { unit: "sapper" }] },
       ],
+    },
+    {
+      objective: { kind: "hunt", boss: "warden" },
+      beats: [],
     },
   ],
 });

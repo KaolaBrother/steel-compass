@@ -1596,3 +1596,60 @@ document first.
    of 400 SP and the stage 7 winch houses of 380 SP no longer overflow the HUD. Stage 10 has
    two phases (defend, then breach); its boss gate and duel floor
    stand ready for D13 (#169) to add the boss phase.
+10. **The Warden (D11, #167)** — additions only; v9 and the shapes above keep their meaning.
+   `createArenaSlice(stage, { phase })` starts at that phase index (default 0), and
+   `createArenaSession` and the arena page's `?phase=N` (1-based) pass it on. A hunt objective
+   may carry `boss` (one of `DUEL_ENCOUNTERS` of `slice/duel.mjs`, so far `warden`); the
+   director then accepts the phase with no beats, wants no marked unit, and requires the arena's
+   `boss` (gate and duel floor). `beginPhase` creates `state.duel` (`null` otherwise):
+   `{ encounter, stage, t, boss, phase, phases, gate, floor, escorts, navigator, seen, moving }`
+   with `stage` one of `waiting`, `incoming`, `entrance`, `fight`, `break`, `finale`, `done`.
+   It waits for the intermission and an empty field (at most `DUEL.wait` s), emits
+   `boss-incoming { at, encounter, x, y, duration }`, spawns the boss at the gate
+   `DUEL.incoming` s later (`enemy-spawned` with `unit: "warden"`, `variant: "boss"`,
+   `marked: true`), drives it onto the floor (`duel-entrance-completed`, at most `DUEL.entrance`
+   s), breaks the phase at each `WARDEN.thresholds` SP (`duel-phase-broken { phase, duration,
+   shellsCleared }`, then `boss-phase-changed` `DUEL.phaseCue` s later) and ends with
+   `duel-finale-started` and, `DUEL.finale` s later, `tank-destroyed` and
+   `boss-destroyed { encounter, cause }`. Enemy shells are cleared at a break and the finale;
+   escorts follow `WARDEN.escorts` (empty for the Warden, as for v9's guard). A tank may carry
+   `spFloor`: `applyDamage` deals no more than `sp − spFloor` and never destroys it, and the
+   `tank-hit` event reports the damage dealt. A tank may carry `weak` (per-zone multipliers that
+   replace its armour class's) and `grille { cos, multiplier }` (a rear hit within that cone
+   of the stern axis takes `multiplier`); `zoneMultiplier(tank, armor, zone)` of
+   `slice/ballistics.mjs` reads `weak`, and `armour-hit` gains `grille` on a tank that has one.
+   `UNITS.warden` (armour `fortress`, front arc 75°) rides the new hull `HULLS.casemate`; a hull
+   may carry `slowTurnBoost`, which replaces `DRIVE.slowTurnBoost`. The Warden keeps
+   `warden { attack, cycle, pause, tracks, stopped, stunned, stun, sunk, lastHit }`; `attack`
+   is `{ kind, stage, t, aim, shots, fired, glints, lock, line, run }`, `kind` one of `shot`,
+   `double`, `charge`, `stage` one of `aim`, `run`, `recover`. Every attack starts with
+   `duel-commitment-started { kind, phase, duration, heading }`; each shell is preceded by a
+   `barrel-glint` `FIRE.glint` s earlier and leaves along the lock taken at the first glint.
+   The charge's `line` (`chargeLine(ctx, tank, length)`) runs to the first non-masonry solid
+   facing it and names it in `solid`; `warden-charge { to, heading }` starts the run, the blade
+   flattens the masonry ahead (`flattenChunks(ctx, state, ids, events, at, by)` of
+   `slice/world-props.mjs`, one `chunk-cleared` each with `by`), and
+   `warden-charge-ended { cause, stunned, travelled }` ends it with `cause` one of `spent`,
+   `ram` (4 SP to the player, `tank-hit { cause: "ram" }`), `pylon` (a steel solid),
+   `abutment` (a standing bridge's own solids), `blocked` or `track`; `pylon` and `abutment`
+   stun for `WARDEN.charge.stun` s. Three side hits on one track (`warden-track-hit { track,
+   hits, of }`) stop the Warden for `WARDEN.track.stop` s. Each stun or stop is a weak window
+   (`duel-weak-window-opened { cause, duration }` and `-closed`). A fall from the span
+   (`tank-hit { cause: "fall" }`) sinks it: the phase breaks and the finale follows. The pause
+   between attacks is drawn from the sim's seeded random in `WARDEN.pause`. `arenaView(sim)`
+   gains `duel` (`null`, or the duel's stage, phase, boss id, attack summary with `locked` and
+   `line`, `stunned`, `stopped`, `tracks` and `sunk`). Stage 4 gains two steel pylons
+   (`CANAL_PYLONS`) and the phase `{ objective: { kind: "hunt", boss: "warden" }, beats: [] }`.
+   In the harness: the bot `front` holds `DUEL_SIM.frontRange` m off the boss's bow and fires
+   when aligned; `runDuelTable({ stage })` and `formatDuelTable` play `DUEL_SIM.bots` from the
+   boss phase (`slice/arena-table.mjs --stage 4 --duel`; `--phase N` starts any table or sweep
+   at phase N); `runArenaStage` records the duel events in `duel`; the stage sweep tracks the
+   boss's stall through `state.duel.navigator`; and the hold bot fights as the hunter does once
+   its last zone is held. In `web/`, `BOSS_VIEW_KINDS` is `["warden"]` (four meshes: hull with
+   blade and stern grille, tracks, the fixed gun as the turret mesh);
+   `web/arena/duel-lines.mjs` lays a dashed aim line along the bow while a shot aims and a
+   chevron strip over the charge line while the charge aims and runs, by transform and material
+   only; the HUD objective names the boss (`桥头守卫`) and shows its SP; callouts announce
+   `boss-incoming` and each weak window; `ENEMY_LOOKS` gains `warden`; F1 plays
+   `warden-charge` as `overdrive`, a stunning `warden-charge-ended` as `steel-break` (else
+   `tank-clank`) and `warden-track-hit` as `weak-hit`.
