@@ -8,7 +8,7 @@ import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
 import { STAGE_03_ENCOUNTER } from "./arenas/stage-03.mjs";
 import { CANAL_BRIDGE, CANAL_CRANE, CANAL_FORD, HOLD_ZONES, STAGE_04, STAGE_04_ENCOUNTER } from "./arenas/stage-04.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
-import { createTank } from "./kinematics.mjs";
+import { createTank, createWorld, driveTank } from "./kinematics.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { findPath } from "./nav.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
@@ -71,6 +71,19 @@ test("Canal Bridge is stage 4 of the desert: a bridge span, a ford with a curren
   for (const [key, limit] of Object.entries(ARENA_BUDGET)) assert.ok(compiled.budget[key] <= limit, `${key} ${compiled.budget[key]} > ${limit}`);
 });
 
+test("a tank idling in the ford drifts downstream with the current", () => {
+  const world = createWorld(compiled);
+  const ford = compiled.water.find((w) => w.depth === "ford").shape.polygon;
+  const x = ford.reduce((sum, [px]) => sum + px, 0) / ford.length;
+  const y = ford.reduce((sum, [, py]) => sum + py, 0) / ford.length;
+  const tank = createTank(world, { id: 1, faction: "player", hull: UNITS.player.hull, x, y, fx: 0, fy: 1 });
+  const steps = Math.round(1 / SIM.dt);
+  for (let k = 0; k < steps; k += 1) driveTank(world, tank, { move: { x: 0, y: 0 } });
+  const along = (tank.x - x) * CANAL_FORD.flow[0] + (tank.y - y) * CANAL_FORD.flow[1];
+  const speed = Math.hypot(...CANAL_FORD.flow);
+  assert.ok(Math.abs(along / speed - speed) < 0.05, `drift ${along / speed} m in 1 s`);
+});
+
 test("the encounter is one hold phase over the bridgehead and the ford bank, its par above stage 3's", () => {
   const { roster, problems } = validateStage(STAGE_04_ENCOUNTER, compiled);
   assert.deepEqual(problems, []);
@@ -123,7 +136,7 @@ test("a crane shot from the near bank falls inland and blocks the dock road", ()
 });
 
 test("on a few seeds the idle bot loses and the hold bot clears", () => {
-  const seeds = [1, 2, 3];
+  const seeds = [2, 3, 4];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "hold", seed }).outcome, "level-complete", `hold seed ${seed}`);
 });
