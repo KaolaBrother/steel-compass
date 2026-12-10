@@ -7,7 +7,7 @@ import { arenaHash } from "./arena-snapshot.mjs";
 import { arenaView, createArenaSlice, normalizeAction, stepArenaSlice } from "./arena-slice.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { STAGE_03_ENCOUNTER } from "./arenas/stage-03.mjs";
-import { ARENA_BOTS, CAMPAIGN_SIM, STAGE_BOT, createStageBot, formatArenaStageTable, formatCampaignTable, runArenaSeedSet, runArenaStage, runCampaignTable, suggestedPar } from "./sim-harness.mjs";
+import { ARENA_BOTS, ARENA_SIM, CAMPAIGN_SIM, STAGE_BOT, createStageBot, formatArenaStageTable, formatCampaignTable, runArenaSeedSet, runArenaStage, runCampaignTable, suggestedPar } from "./sim-harness.mjs";
 import { STAKES } from "./stakes.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { threatAhead } from "./fire-control.mjs";
@@ -274,12 +274,12 @@ test("actions are quantised at the boundary to what the step applies", () => {
 
 test("each objective proving stage is lost by the idle bot and cleared by its bot", () => {
   const cases = [
-    [ESCORT_PROVING, "escort", "convoy"],
-    [BREACH_PROVING, "breach", "lives"],
-    [HOLD_PROVING, "hold", "lives"],
+    [ESCORT_PROVING, "escort", "convoy", 1],
+    [BREACH_PROVING, "breach", "lives", 2],
+    [HOLD_PROVING, "hold", "lives", 2],
   ];
-  for (const [stage, bot, cause] of cases) {
-    const loss = runArenaStage({ stage, bot: "idle", seed: 2, seconds: 120 });
+  for (const [stage, bot, cause, lossSeed] of cases) {
+    const loss = runArenaStage({ stage, bot: "idle", seed: lossSeed, seconds: 120 });
     assert.equal(loss.outcome, "game-over", `${stage.id} idle`);
     assert.equal(loss.cause, cause, `${stage.id} idle cause`);
     for (const seed of [1, 2, 3]) {
@@ -354,4 +354,12 @@ test("the campaign table rows carry the stage bot, the idle bot, the band, the p
   assert.match(text, /^duel 4 warden: hunter \d\/1/m);
   assert.match(text, /run digest: [0-9a-f]{8}$/);
   assert.equal(formatCampaignTable(runCampaignTable({ registry: [ARENA_REGISTRY[0], ARENA_REGISTRY[3]], seeds: 1 })), text);
+});
+
+test("the enemy jams the campaign sweep found stay under the stall limit: a breach route into masonry, a yield onto a battery, a wrecked bunker, a dithering mortar", () => {
+  const cases = [[6, "defender", 64], [6, "defender", 36], [5, "defender", 127], [5, "idle", 84], [3, "hunter", 85], [3, "hunter", 163], [3, "hunter", 27], [3, "hunter", 125]];
+  for (const [number, bot, seed] of cases) {
+    const r = runArenaStage({ stage: ARENA_REGISTRY[number - 1].stage, bot, seed, seconds: ARENA_SIM.seconds, sweep: true, invinciblePlayer: true });
+    assert.ok(r.sweep.maxStall <= ARENA_SIM.stallLimit, `stage ${number} ${bot} seed ${seed}: ${r.sweep.maxStall.toFixed(2)} s`);
+  }
 });

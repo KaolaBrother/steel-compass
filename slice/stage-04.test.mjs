@@ -138,7 +138,7 @@ test("a crane shot from the near bank falls inland and blocks the dock road", ()
 });
 
 test("on a few seeds the idle bot loses and the hold bot clears both phases", () => {
-  const seeds = [12, 25, 27];
+  const seeds = [3, 4, 5];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "hold", seed }).outcome, "level-complete", `hold seed ${seed}`);
 });

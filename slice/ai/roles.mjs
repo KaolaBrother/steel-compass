@@ -415,6 +415,15 @@ function sniper(squad, brain, tank, player, time, ctx) {
   brain.goal = brain.spot ? { at: brain.spot, radius: 1 } : huntGoal(squad, ROLES.hunter.far);
 }
 
+function hides(squad, spot, k) {
+  if (!spot) return false;
+  const A = ROLES.artillery;
+  const d = dist(spot[0], spot[1], k.x, k.y);
+  if (d < A.minRange || d > A.maxRange) return false;
+  const world = squad.world;
+  return !lineOfSight(squad.planner, spot[0], spot[1], tierAt(world, spot[0], spot[1]), k.x, k.y, tierAt(world, k.x, k.y));
+}
+
 function artillery(squad, brain, tank, player, time, ctx) {
   const A = ROLES.artillery;
   const p = brain.perception;
@@ -433,7 +442,7 @@ function artillery(squad, brain, tank, player, time, ctx) {
     brain.goal = { at: passableNear(squad.planner, tank.x + (tank.x - k.x) * away, tank.y + (tank.y - k.y) * away, A.fleeTo) ?? squad.objective, radius: 1 };
     return;
   }
-  if (p.sees) {
+  if (p.sees && !hides(squad, brain.spot, k)) {
     brain.spot = vantage(squad, brain, tank, [k.x, k.y], d < A.hide ? A.hide : Math.min(d, A.maxRange), 0, false, ctx.brains) ?? brain.spot;
   }
   brain.goal = brain.spot && dist(tank.x, tank.y, brain.spot[0], brain.spot[1]) > 1 ? { at: brain.spot, radius: 1 } : null;
@@ -544,9 +553,9 @@ function settle(squad, brain, tank, player, time) {
   brain.face = towardPlayer(tank, player);
 }
 
-function occupied(tanks, tank, x, y) {
+function occupied(tanks, tank, x, y, any) {
   for (const t of tanks) {
-    if (t === tank || t.strongpoint !== true || !(t.sp > 0)) continue;
+    if (t === tank || (!any && t.strongpoint !== true)) continue;
     const dx = t.x - x;
     const dy = t.y - y;
     if (dx * dx + dy * dy < 4 * TANK.radius * TANK.radius) return true;
@@ -563,8 +572,9 @@ function yieldTo(squad, brain, tank, ot, time, tanks) {
     tank.y + ot.fx * s * STEERING.yieldStep + ot.fy * STEERING.yieldAhead,
   ]);
   options.push([tank.x - tank.fx * STEERING.yieldStep, tank.y - tank.fy * STEERING.yieldStep]);
-  for (const [x, y] of options) {
-    if (!standable(squad.planner, x, y) || occupied(tanks, tank, x, y)) continue;
+  for (let i = 0; i < options.length; i += 1) {
+    const [x, y] = options[i];
+    if (!standable(squad.planner, x, y) || occupied(tanks, tank, x, y, i === 2)) continue;
     brain.yieldAt = [x, y];
     brain.yieldUntil = time + STEERING.yieldTime;
     brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };
