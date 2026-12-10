@@ -878,9 +878,14 @@ keeps writing version 1 for v9.
 `runArenaStageSweep`:
 
 ```sh
-node slice/arena-table.mjs [--seeds 50] [--seconds 300] [--bots idle,defender,hunter]
-node slice/arena-table.mjs --sweep [--seeds 200] [--seconds 60]
+node slice/arena-table.mjs [--stage N] [--seeds 50] [--seconds 300] [--bots idle,defender,hunter]
+node slice/arena-table.mjs --stage N --sweep [--seeds 200] [--seconds 60]
 ```
+
+`--stage` takes a stage number or id of `arenas/registry.mjs`; without it the table runs
+the proving stage. The registry maps each stage number to its encounter, title and hour; a
+stage is added by one line, and the page, this table, `arena-sweep.mjs --arena N` and
+`ARENA_STAGES` of `arena-snapshot.mjs` read it.
 
 The first command prints the 50-seed table with a digest of every run's state hash. The
 second command runs the B3 sweep criteria while the director spawns and enemies die. The

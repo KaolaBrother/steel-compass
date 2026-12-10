@@ -142,6 +142,23 @@ export function emplacement({ at, facing, arc: sweep = 120, capture = false }) {
   return { prop: "emplacement", at: point(at, "emplacement"), facing: point(facing, "emplacement facing"), arc: sweep, capture: Boolean(capture) };
 }
 
+export function pipeline({ path, buried = [] }) {
+  if (!path?.polyline) throw new Error("pipeline path must be a polyline");
+  const spans = buried.map((span) => {
+    if (!Array.isArray(span) || span.length !== 2 || !(span[0] >= 0) || !(span[1] > span[0])) {
+      throw new Error(`a buried pipeline span is [from, to] in metres along the path, got ${JSON.stringify(span)}`);
+    }
+    return [span[0], span[1]];
+  });
+  return { prop: "pipeline", path, buried: spans };
+}
+
+export function sandstorm({ heading }) {
+  const [x, y] = point(heading, "sandstorm heading");
+  if (x === 0 && y === 0) throw new Error("sandstorm heading must not be zero");
+  return { storm: "sand", heading: [x, y] };
+}
+
 export function concealment(kind, shape) {
   return { cover: oneOf(kind, COVER_KINDS, "concealment kind"), shape };
 }
@@ -186,6 +203,7 @@ export function arena(spec) {
     props: [...(spec.props ?? [])],
     cover: [...(spec.cover ?? [])],
     lamps: (spec.lamps ?? []).map((p) => point(p, "lamp")),
+    ...(spec.weather ? { weather: spec.weather } : {}),
     markers: {
       start: point(markers.start, "start"),
       beacon: markers.beacon ? point(markers.beacon, "beacon") : null,

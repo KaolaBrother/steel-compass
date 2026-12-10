@@ -2,7 +2,7 @@ import { App, Mesh, MeshStandardMaterial, PerspectiveCamera } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
-import { STAGE_01_ENCOUNTER } from "../../slice/arenas/stage-01.mjs";
+import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
@@ -24,17 +24,16 @@ import { createArenaInput } from "./input.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
-import { arenaIntroModel, arenaResultsModel, createArenaScreens } from "./screens.mjs";
+import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, showStageRefusal } from "./screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./session.mjs";
 import { createShadowFollow } from "./shadow-follow.mjs";
+import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
+import { createStormView } from "./weather-view.mjs";
 import { createWorldView } from "./world-view.mjs";
 
 export const ARENA_GAME = Object.freeze({
-  level: 1,
-  title: "第一关 · 集市广场",
-  hour: "sunrise",
   maxPixelRatio: 2,
   maxRenderPixels: 2073600,
   maxFrameSeconds: 0.25,
@@ -46,19 +45,31 @@ export const ARENA_GAME = Object.freeze({
   pauseKeys: Object.freeze(["Escape", "KeyP"]),
 });
 
+const ARENA_KITS = Object.freeze({
+  desert: Object.freeze({ stage: DESERT_PROVING_STAGE, title: "沙丘试车场", hours: Object.freeze({ 3: "sun", 4: "sunset" }) }),
+});
+
 const params = new URLSearchParams(window.location.search);
 
-const ARENA_STAGES = Object.freeze(Object.fromEntries(
-  [STAGE_01_ENCOUNTER, PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING].map((stage) => [
-    stage.id,
-    Object.freeze({ stage, title: stage.id === STAGE_01_ENCOUNTER.id ? ARENA_GAME.title : stage.name, level: stage.level, hour: ARENA_GAME.hour }),
-  ]),
+const PROVING_STAGES = Object.freeze(Object.fromEntries(
+  [PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING].map((stage) => [stage.id, stage]),
 ));
 
 function chosenStage() {
-  return ARENA_STAGES[params.get("stage")] ?? ARENA_STAGES[STAGE_01_ENCOUNTER.id];
+  const kit = ARENA_KITS[params.get("kit")] ?? null;
+  if (!kit) {
+    const proving = PROVING_STAGES[params.get("stage")] ?? null;
+    if (proving) return { stage: proving, number: null, level: proving.level, title: proving.name, hour: "sun", next: null, last: false };
+    const route = routeStage(window.location.search);
+    if (route.entry === null) return { refused: route };
+    const { entry } = route;
+    return { stage: entry.stage, number: entry.number, level: entry.number, title: entry.title, hour: entry.hour, next: route.next, last: route.last };
+  }
+  const levels = Object.keys(kit.hours).map(Number);
+  const asked = Number(params.get("theme"));
+  const level = levels.includes(asked) ? asked : levels[0];
+  return { stage: kit.stage, number: null, level, title: kit.title, hour: kit.hours[level], next: null, last: false };
 }
-
 const passCounter = installPassCounter(window);
 const log = [];
 const report = { state: "boot", log };
@@ -130,6 +141,14 @@ function pickupView(state) {
 
 async function main() {
   const chosen = chosenStage();
+  if (chosen.refused) {
+    document.title = stagePageTitle(ARENA_SCREEN_LABELS.unknownStage);
+    showStageRefusal(document.getElementById("screens"), arenaRefusalModel(chosen.refused));
+    document.body.dataset.screen = "refused";
+    Object.assign(report, { state: "refused", asked: chosen.refused.asked });
+    return;
+  }
+  document.title = stagePageTitle(chosen.title);
   const stage = chosen.stage;
   const canvas = document.getElementById("scene");
   const hudRoot = document.getElementById("arena-hud");
@@ -157,6 +176,7 @@ async function main() {
   const shadow = createShadowFollow(engine, { sun: theme.sun });
   let lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
+  const stormView = createStormView(engine, theme.fog);
 
   let session = createArenaSession(stage, { seed: seedFromParams() });
   const arena = session.sim.ctx.compiled;
@@ -259,6 +279,11 @@ async function main() {
     onResume: () => flow.togglePause(),
     onPause: () => flow.togglePause(),
     onRestart: () => start(seedFromParams() + Math.floor(Math.random() * 1000)),
+    onNext: () => {
+      if (chosen.next === null) return;
+      note("next-stage", { from: chosen.number, to: chosen.next.number });
+      window.location.assign(stageHref(window.location.search, chosen.next.number));
+    },
   });
 
   function unlockAudio() {
@@ -369,6 +394,7 @@ async function main() {
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
+  stormView.invalidate();
   applyCamera();
 
   const frames = createFrameStats();
@@ -426,7 +452,7 @@ async function main() {
     screens.sync(screen);
     if (screen === "complete" && outcomeShown === null) {
       outcomeShown = "complete";
-      screens.showResults(arenaResultsModel(state));
+      screens.showResults(arenaResultsModel(state), { next: chosen.next, last: chosen.last });
     }
     if (screen === "over" && outcomeShown === null) {
       outcomeShown = "over";
@@ -461,6 +487,7 @@ async function main() {
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
       worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: state.shells.shells, events });
+      if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
       crate.sync(state.upgrades.drop, height, state.time);
@@ -511,6 +538,7 @@ async function main() {
 
       if (quality.update(frameMs)) {
         lighting = applyStageTheme(engine, theme, quality.preset);
+        stormView.invalidate();
         lightPool.setQuality(quality.preset);
         shadow.frame();
         lampAnchor = null;
@@ -530,6 +558,8 @@ async function main() {
     const { state } = session.sim;
     return {
       seed: session.seed,
+      stage: { number: chosen.number, id: stage.id, title: chosen.title, next: chosen.next?.number ?? null, last: chosen.last },
+      title: document.title,
       screen: flow.screen,
       flow: flow.snapshot(),
       sim: {
@@ -565,6 +595,7 @@ async function main() {
       commitErrors: log.filter((entry) => entry.type === "commit-error").length,
       tickErrors: log.filter((entry) => entry.type === "tick-error").length,
       world: worldView.snapshot(),
+      storm: state.world.storm === undefined ? null : { band: state.world.storm, view: stormView.snapshot() },
       crate: crate.shown,
       pick: pick.state(),
       hints: { seen: teaching.seen(), visible: hints.visible() },
@@ -577,6 +608,7 @@ async function main() {
 
   Object.assign(report, {
     state: "ready",
+    stage: { number: chosen.number, id: stage.id, title: chosen.title, next: chosen.next?.number ?? null, last: chosen.last },
     snapshot,
     frames,
     engine,

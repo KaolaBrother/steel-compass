@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { validateStage } from "./ai/director.mjs";
+import { compileArena } from "./arena/compile.mjs";
+import { evaluateArena } from "./arena/rules.mjs";
+import { ARENA_STAGES } from "./arena-snapshot.mjs";
+import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
+import { ARENA_REGISTRY, nextRegisteredStage, registeredStage } from "./arenas/registry.mjs";
+import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
+
+test("every registered stage compiles, passes the arena rules and the director's check, under a unique number", () => {
+  assert.ok(ARENA_REGISTRY.length >= 1);
+  const numbers = new Set();
+  const ids = new Set();
+  for (const entry of ARENA_REGISTRY) {
+    assert.ok(Number.isInteger(entry.number) && entry.number >= 1, `${entry.number} is a stage number`);
+    assert.ok(!numbers.has(entry.number), `stage ${entry.number} is registered twice`);
+    assert.ok(!ids.has(entry.stage.id), `${entry.stage.id} is registered twice`);
+    numbers.add(entry.number);
+    ids.add(entry.stage.id);
+    assert.match(entry.title, /[一-鿿]/, `stage ${entry.number} has a Chinese title`);
+    assert.equal(typeof entry.hour, "string");
+    const compiled = compileArena(entry.stage.arena);
+    assert.deepEqual(evaluateArena(entry.stage.arena).failures, [], `stage ${entry.number} arena rules`);
+    assert.deepEqual(validateStage(entry.stage, compiled).problems, [], `stage ${entry.number} encounter`);
+  }
+  assert.deepEqual([...numbers], [...numbers].sort((a, b) => a - b), "the registry is in stage order");
+});
+
+test("stage 1 is Market Plaza, and a stage is found by number or by id", () => {
+  assert.equal(ARENA_REGISTRY[0].number, 1);
+  assert.equal(ARENA_REGISTRY[0].stage, STAGE_01_ENCOUNTER);
+  assert.equal(registeredStage(1), ARENA_REGISTRY[0]);
+  assert.equal(registeredStage("1"), ARENA_REGISTRY[0]);
+  assert.equal(registeredStage("stage-01"), ARENA_REGISTRY[0]);
+  assert.equal(registeredStage(99), null);
+  assert.equal(registeredStage("proving-two-phase"), null);
+});
+
+test("the next stage follows registry order and the last stage has none", () => {
+  const two = [...ARENA_REGISTRY, { number: ARENA_REGISTRY.at(-1).number + 1, stage: PROVING_STAGE, title: "试车场", hour: "sun" }];
+  assert.equal(nextRegisteredStage(1, two).stage, PROVING_STAGE);
+  assert.equal(nextRegisteredStage(two.at(-1).number, two), null);
+  assert.equal(nextRegisteredStage(ARENA_REGISTRY.at(-1).number), null);
+  assert.equal(nextRegisteredStage(99, two), null);
+});
+
+test("the page, the bot table, the sweep and the snapshot read the registry and import no stage of their own", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const page = [read("../web/arena/game.mjs"), read("../web/arena/stage-route.mjs")];
+  const tools = [read("./arena-table.mjs"), read("./arena-sweep.mjs"), read("./arena-snapshot.mjs")];
+  assert.match(page[1], /from "\.\.\/\.\.\/slice\/arenas\/registry\.mjs"/);
+  for (const text of tools) assert.match(text, /from "\.\/arenas\/registry\.mjs"/);
+  for (const text of [...page, ...tools]) assert.doesNotMatch(text, /arenas\/stage-\d+\.mjs/);
+  for (const entry of ARENA_REGISTRY) assert.ok(ARENA_STAGES.includes(entry.stage), `snapshots hydrate stage ${entry.number}`);
+});

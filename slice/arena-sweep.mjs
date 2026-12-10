@@ -1,8 +1,8 @@
 import { ARENA_BOTS, formatArenaSweep, runArenaSweep } from "./sim-harness.mjs";
 import { PROVING_GROUND } from "./arenas/proving-ground.mjs";
-import { STAGE_01 } from "./arenas/stage-01.mjs";
+import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 
-const ARENAS = Object.freeze({ "proving-ground": PROVING_GROUND, "stage-01": STAGE_01 });
+const ARENAS = Object.freeze(Object.fromEntries([["proving-ground", PROVING_GROUND], ...ARENA_REGISTRY.flatMap((e) => [[e.stage.id, e.stage.arena], [String(e.number), e.stage.arena]])]));
 
 function arg(name) {
   const i = process.argv.indexOf(name);

@@ -1216,8 +1216,8 @@ document first.
    every flag into a boolean and `pick` into 0, 1, 2 or `null`. `stepArenaSlice` applies
    exactly that form, and `slice/replay.mjs` records it run-length packed.
 2. **Compiled arena** — `compileArena(spec)` of `slice/arena/compile.mjs` returns `{ revision,
-   size, outline, solids, chunks, tiers, ramps, water, surfaces, props, cover, markers, nav,
-   budget, view }`. `revision` is a 16-hex-digit hash of the authored spec. `solids[i]` is
+   size, outline, solids, chunks, tiers, ramps, water, surfaces, props, cover, markers, weather,
+   nav, budget, view }`. `revision` is a 16-hex-digit hash of the authored spec. `solids[i]` is
    `{ id, shape, material, height, tierMask, chunkOf }` with `id` equal to `i` and `shape` one of
    `{ circle: [x, y, r] }`, `{ capsule: [x0, y0, x1, y1, r] }`, `{ polygon: [[x, y], …] }`. The
    order is fixed: the outline's edges (`material: "boundary"`, every tier), cliffs, deep-water
@@ -1238,8 +1238,14 @@ document first.
    concave. `water` is `[{ id, depth: "deep" | "ford", flow: [x, y], shape }]`; a bridge deck
    opens the banks it crosses and carries a rail on each side. `props` is `[{ id, kind, …the
    authored fields, solids }]` with `solids` the ids of its colliders and, for a bridge, its
-   `deck` polygon. `cover` is `[{ id, kind, shape }]`. `markers` is `{ start, beacon,
-   gates: [{ name, at }], perches, supply, objectives: [{ name, at }], convoy }`.
+   `deck` polygon. A pipeline (D2) adds `sections: [{ a: [x, y], b: [x, y], buried, solid }]`,
+   its path cut into lengths of about 2 m; a section outside every `buried` arc-length span has a
+   low capsule collider as `solid`, a buried one has `solid: null`. `cover` is
+   `[{ id, kind, shape }]`. `markers` is `{ start, beacon,
+   gates: [{ name, at }], perches, supply, objectives: [{ name, at }], convoy }`. `weather` is
+   `{ storm }`, with `storm` `null` or `{ kind: "sand", heading: [x, y], from, to }`: a unit
+   heading and the outline's extent along it. The spec's `weather` key is present only when
+   authored, so an arena without weather keeps its revision.
    `nav` is `{ origin, cell, columns, rows, blocked, chunk, tier, ramp, distance, clearance,
    cost }` over a 1 m grid, one typed-array entry per cell: `blocked` is 1 where a tank centre
    cannot stand (outside the outline, in deep water off a deck, or closer than the tank radius to
@@ -1267,14 +1273,19 @@ document first.
    post) behind the compiled ones, the planner, its world and the ballistics context over them;
    `isActive(id)` is the one liveness, mirrored into the world's `masks` for tanks.
    `createWorldPropsState(ctx, { seed })` is plain data: `{ step, worldRevision, rng, nextFire,
-   chunks, props, fires }`, and `syncWorldProps(ctx, state)` rebuilds the colliders and nav from
+   chunks, props, fires }`, plus `storm` when the arena has one (D2: `null` between fronts, else
+   the band `{ front, s, lo, hi, ux, uy }` of `slice/weather.mjs` on the world clock, mirrored to
+   `planner.storm`; `canSee` fails beyond `STORM.sight` when the line touches the band), and `syncWorldProps(ctx, state)` rebuilds the colliders and nav from
    it. Chunk `state` is `whole`, `cracked`, `rubble` (the solid turns `low`) or `cleared` (the
    solid is inactive). Prop `state` by kind: barrel `idle`, `fused`, `spent`; ammo dump `intact`,
    `damaged`, `spent`; topple `standing`, `creaking`, `fallen` (with `dir`); barrier `closed`,
    `open`, `closing` (waits for its doorway to clear); bridge `intact`, `destroyed` (with `sp`),
    a drawbridge `lowered`, `raising`, `raised`, `lowering`; emplacement `active`, `destroyed` (a
-   low wreck), with `faction`, `sp`, aim `ax, ay` and pad `hold`. `t` is the time in the current
-   state. `fires` is `[{ id, x, y, radius, until, tick }]`. `stepWorldProps(ctx, state, tanks,
+   low wreck), with `faction`, `sp`, aim `ax, ay` and pad `hold`; pipeline `intact`, `burning`,
+   `spent`, with its damage `tick` and `sections: [{ state, due, fire }]` (`intact`, `burning`,
+   `burnt`), its burning sections blocking nav cells within `PROPS.pipeline.fire`. `t` is the time in the current
+   state. `fires` is `[{ id, x, y, radius, until, tick }]`, a pipeline section's fire adding
+   `pipe` and `section`. `stepWorldProps(ctx, state, tanks,
    shells, events)` runs after `stepShells` and reads its `wall-hit` events.
    C0 fixes the rest: `arenaView(sim)` returns `{ time, phase, phases, outcome, score, lives,
    tanks, beacon, shells, chunks, props, objective, worldRevision, supply }`. `objective` is
@@ -1289,7 +1300,9 @@ document first.
    the pick screen shows; `text` stays the English design note and is the fallback.
    `createWorldView` and `createWorldMeshes` take an optional `look`; `"courtyard"` dresses the
    existing ground, decor and backdrop layers (paving, fountain rim, houses) without adding a
-   mesh.
+   mesh; `"desert"` (D2) adds ripples, ruts, wadi plates, bunker slabs and backdrop dunes the
+   same way. The arena HUD clock gains the kind `storm` (`沙暴`, the time to the next front or
+   the time the front takes to pass).
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
    `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
@@ -1313,7 +1326,8 @@ document first.
    `prop-triggered { at, prop, kind, state, … }` when a toy starts to act (a barrel or dump blast
    carries `blast`, a captured emplacement `captured` and `faction`); `prop-settled { at, prop,
    kind, state, revision }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
-   until }` and `fire-ended { at, fire, x, y }`. Every event that changed a collider carries the
+   until }` and `fire-ended { at, fire, x, y }`; a pipeline section's pair adds `section` and
+   `revision` (and `prop` on `fire-ended`), and its first `prop-triggered` carries `section`. Every event that changed a collider carries the
    new `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
    with `cause` `splash`, `fire`, `crush` or `fall`. Cook-off shells are `shot-fired` with
    `source` `neutral` and `owner` `prop:<id>`; an emplacement's shells carry its `faction`. The

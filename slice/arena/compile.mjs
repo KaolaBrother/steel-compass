@@ -130,6 +130,30 @@ export function clipOutside(a, b, deck) {
   return out;
 }
 
+function pipelineSections(p) {
+  let along = 0;
+  return pathSegments(p.path, true).map(([a, b]) => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const mid = along + length / 2;
+    along += length;
+    return { a: [...a], b: [...b], buried: p.buried.some(([from, to]) => mid >= from && mid <= to), solid: null };
+  });
+}
+
+function compileWeather(weather, outline) {
+  if (!weather) return { storm: null };
+  const l = Math.hypot(weather.heading[0], weather.heading[1]);
+  const heading = [weather.heading[0] / l, weather.heading[1] / l];
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const [x, y] of outline) {
+    const s = x * heading[0] + y * heading[1];
+    if (s < lo) lo = s;
+    if (s > hi) hi = s;
+  }
+  return { storm: { kind: weather.storm, heading, from: lo, to: hi } };
+}
+
 export function deckPolygon(from, to, width) {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
@@ -290,6 +314,24 @@ export function createNav(arena) {
   };
 }
 
+function inFlames(arena, x, y) {
+  const reach = PROPS.pipeline.fire * PROPS.pipeline.fire;
+  for (const p of arena.props) {
+    if (!p.flames) continue;
+    for (const k of p.flames) {
+      const { a, b } = p.sections[k];
+      const ex = b[0] - a[0];
+      const ey = b[1] - a[1];
+      let t = ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey);
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dx = a[0] + ex * t - x;
+      const dy = a[1] + ey * t - y;
+      if (dx * dx + dy * dy <= reach) return true;
+    }
+  }
+  return false;
+}
+
 function inDeepWater(arena, x, y, active) {
   let wet = false;
   for (const w of arena.water) {
@@ -353,7 +395,7 @@ export function rasterizeNav(world, nav, { rect = null, active = null } = {}) {
       const onRamp = rampAt(world, x, y);
       nav.tier[i] = tier;
       nav.ramp[i] = onRamp ? world.ramps.indexOf(onRamp) + 1 : 0;
-      if (inDeepWater(arena, x, y, active)) {
+      if (inDeepWater(arena, x, y, active) || inFlames(arena, x, y)) {
         nav.blocked[i] = 1;
         nav.distance[i] = 0;
         continue;
@@ -534,8 +576,16 @@ export function compileArena(spec) {
     } else if (p.kind === "emplacement") {
       shapes.push({ circle: [p.at[0], p.at[1], PROPS.emplacement.radius] });
       height = PROPS.emplacement.height;
+    } else if (p.kind === "pipeline") {
+      p.sections = pipelineSections(p);
+      for (const section of p.sections) if (!section.buried) shapes.push(capsule([section.a, section.b], PROPS.pipeline.radius));
+      height = PROPS.pipeline.height;
     } else throw new Error(`unknown prop ${p.id}: ${p.kind}`);
     for (const shape of shapes) p.solids.push(add(shape, "prop", height, maskOf(terrain, shapePoints(shape))));
+    if (p.kind === "pipeline") {
+      let k = 0;
+      for (const section of p.sections) section.solid = section.buried ? null : p.solids[k++];
+    }
   }
 
   const cover = spec.cover.map((c, id) => ({ id, kind: c.cover, shape: c.shape }));
@@ -563,6 +613,7 @@ export function compileArena(spec) {
     props,
     cover,
     markers,
+    weather: compileWeather(spec.weather, outline),
     nav: null,
     budget: null,
     view: null,
