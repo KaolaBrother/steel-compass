@@ -107,6 +107,8 @@ export function demolitionTargets(compiled) {
       at = [(d0[0] + d3[0]) / 2, (d0[1] + d3[1]) / 2];
       preferred = unit(-(prop.to[1] - prop.from[1]), prop.to[0] - prop.from[0]);
       toggle = prop.drawbridge;
+    } else if (prop.kind === "sluice") {
+      toggle = true;
     } else if (prop.kind === "emplacement") {
       const [fx, fy] = unit(prop.facing[0], prop.facing[1]);
       const cos = Math.cos(((prop.arc ?? 120) / 2) * (Math.PI / 180));
@@ -137,6 +139,7 @@ function alive(state, target) {
   if (s.kind === "ammo-dump") return s.state !== "spent";
   if (s.kind === "topple") return s.state === "standing";
   if (s.kind === "emplacement") return s.state === "active";
+  if (s.kind === "sluice") return s.state === "idle";
   if (s.kind === "bridge") return target.toggle ? s.state === "lowered" || s.state === "raised" : s.state === "intact";
   return true;
 }

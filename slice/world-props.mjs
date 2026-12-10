@@ -716,20 +716,32 @@ function stepSluice(ctx, state, tanks, q, s, events, at) {
   drown(ctx, ctx.sluices[q.id], q, s, tanks, events, at);
 }
 
-export function waterLevels(ctx, state) {
-  const levels = ctx.arena.water.map(() => 0);
+export function sluiceWaters(arena) {
+  const out = [];
+  for (const p of arena.props) {
+    if (p.kind !== "sluice") continue;
+    const id = (name) => arena.water.findIndex((w) => w.name === name);
+    out.push({ prop: p.id, drains: p.drains.map(id), floods: p.floods.map(id) });
+  }
+  return out;
+}
+
+export function sluiceClosure(s) {
   const table = PROPS.sluice;
-  ctx.sluices.forEach((sl, id) => {
-    if (!sl) return;
-    const s = state.props[id];
-    const k = s.state === "draining" ? Math.min(1, s.t / table.travel)
-      : s.state === "drained" ? 1
-        : s.state === "filling" ? Math.max(0, 1 - s.t / table.travel)
-          : 0;
-    if (k === 0) return;
-    for (const w of sl.drains) levels[w] = -table.drop * k;
-    for (const w of sl.floods) levels[w] = table.rise * k;
-  });
+  if (s.state === "draining") return Math.min(1, s.t / table.travel);
+  if (s.state === "drained") return 1;
+  if (s.state === "filling") return Math.max(0, 1 - s.t / table.travel);
+  return 0;
+}
+
+export function waterLevels(arena, state) {
+  const levels = arena.water.map(() => 0);
+  for (const sl of sluiceWaters(arena)) {
+    const k = sluiceClosure(state.props[sl.prop]);
+    if (k === 0) continue;
+    for (const w of sl.drains) levels[w] = -PROPS.sluice.drop * k;
+    for (const w of sl.floods) levels[w] = PROPS.sluice.rise * k;
+  }
   return levels;
 }
 

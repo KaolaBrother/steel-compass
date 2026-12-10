@@ -28,6 +28,9 @@ import { createShadowFollow } from "./shadow-follow.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createWorldView } from "./world-view.mjs";
+import { nearestLamps } from "./lamps.mjs";
+import { RIVER_LOOKS } from "./river.mjs";
+import { createFogWeather } from "./weather.mjs";
 
 export const ARENA_GAME = Object.freeze({
   level: 1,
@@ -63,13 +66,6 @@ function seedFromParams() {
 function hudEvent(event) {
   if (event.type === "phase-changed") return { ...event, phase: event.phase + 1 };
   return event;
-}
-
-function lampsNear(lamps, x, y) {
-  return lamps
-    .map(([lx, ly]) => ({ lx, ly, d: (lx - x) * (lx - x) + (ly - y) * (ly - y) }))
-    .sort((a, b) => a.d - b.d)
-    .map(({ lx, ly }) => ({ x: lx, y: ARENA_GAME.lamp.height, z: ly, color: [...ARENA_GAME.lamp.color], intensity: ARENA_GAME.lamp.intensity, range: ARENA_GAME.lamp.range }));
 }
 
 function protectedRect(hud, viewport) {
@@ -146,7 +142,10 @@ async function main() {
   let session = createArenaSession(stage, { seed: seedFromParams() });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
-  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look: stage.arena.biome });
+  const look = stage.arena.look ?? stage.arena.biome;
+  const lampStyle = RIVER_LOOKS[look]?.lamp ?? ARENA_GAME.lamp;
+  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look });
+  const weather = createFogWeather(engine, { arena, base: theme.fog });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
   const pool = createTankPool({ scene: app.scene, height });
   const playerView = createTankView({ kind: "vanguard", id: 0, height });
@@ -337,7 +336,7 @@ async function main() {
   function refreshLamps(x, y) {
     if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_GAME.lampRefreshMeters) return;
     lampAnchor = { x, y };
-    lightPool.setLamps(lampsNear(arena.view.lamps, x, y));
+    lightPool.setLamps(nearestLamps(arena.view.lamps, x, y, lampStyle));
   }
 
   start(session.seed);
@@ -353,6 +352,7 @@ async function main() {
     requestAnimationFrame(wait);
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
+  weather.reset(theme.fog);
   shadow.frame();
   applyCamera();
 
@@ -457,6 +457,7 @@ async function main() {
       pose = follow.step(seconds, subject, { zoom: threats >= ARENA_GAME.threatCount });
       applyCamera();
       refreshLamps(pose.focus.x, pose.focus.y);
+      weather.update(pose.focus.x, pose.focus.y, seconds);
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
       const model = arenaHudModel(hudInput(session.sim, { stageLabel: ARENA_GAME.title, level: ARENA_GAME.level }), {
@@ -496,6 +497,7 @@ async function main() {
 
       if (quality.update(frameMs)) {
         lighting = applyStageTheme(engine, theme, quality.preset);
+        weather.reset(theme.fog);
         lightPool.setQuality(quality.preset);
         shadow.frame();
         lampAnchor = null;
@@ -550,6 +552,7 @@ async function main() {
       commitErrors: log.filter((entry) => entry.type === "commit-error").length,
       tickErrors: log.filter((entry) => entry.type === "tick-error").length,
       world: worldView.snapshot(),
+      weather: weather.snapshot(),
       crate: crate.shown,
       pick: pick.state(),
       hints: { seen: teaching.seen(), visible: hints.visible() },

@@ -131,7 +131,7 @@ test("a shot sluice wheel drains its channel for 20 s: passability, nav revision
   const ford = [20, 0];
   const across = [[-24, -6], [-12, 6]];
   const sight = () => lineOfSight(w.ctx.planner, across[0][0], across[0][1], 0, across[1][0], across[1][1], 0);
-  const level = () => waterLevels(w.ctx, w.state);
+  const level = () => waterLevels(w.ctx.arena, w.state);
   const idle = () => {
     assert.equal(blocked(w, ...wet), 1, "the channel is deep");
     assert.equal(blocked(w, ...ford), 0, "the ford is open");
@@ -233,7 +233,7 @@ test("sluice state is plain data: a fresh context synced from a drained state ha
   assert.deepEqual([...ctx.planner.active], [...w.ctx.planner.active]);
   assert.deepEqual(ctx.arena.water.map((x) => x.depth), w.ctx.arena.water.map((x) => x.depth));
   assert.deepEqual([...ctx.planner.nav.blocked], [...w.ctx.planner.nav.blocked]);
-  assert.deepEqual(waterLevels(ctx, copy), waterLevels(w.ctx, w.state));
+  assert.deepEqual(waterLevels(ctx.arena, copy), waterLevels(w.ctx.arena, w.state));
 });
 
 function currentYard(flow) {
