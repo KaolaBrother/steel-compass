@@ -197,10 +197,12 @@ export function crucible({ at, path, width = null, period = null, first = null }
   return { prop: "crucible", at: point(at, "crucible"), path, width, period, first };
 }
 
-export function sandstorm({ heading }) {
+export function sandstorm({ heading, first }) {
   const [x, y] = point(heading, "sandstorm heading");
   if (x === 0 && y === 0) throw new Error("sandstorm heading must not be zero");
-  return { storm: "sand", heading: [x, y] };
+  if (first === undefined) return { storm: "sand", heading: [x, y] };
+  if (!Number.isFinite(first) || first < 0) throw new Error("sandstorm first front must be a time of zero or more seconds");
+  return { storm: "sand", heading: [x, y], first };
 }
 
 export function concealment(kind, shape) {

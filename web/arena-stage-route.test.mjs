@@ -7,7 +7,7 @@ import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
 import { arenaRefusalModel } from "./arena/screens.mjs";
 import { routeStage, stageHref, stagePageTitle } from "./arena/stage-route.mjs";
 
-const TWO = [...ARENA_REGISTRY, { number: 2, stage: PROVING_STAGE, title: "第二关 · 试车场", hour: "sun" }];
+const TWO = [ARENA_REGISTRY[0], { number: 2, stage: PROVING_STAGE, title: "第二关 · 试车场", hour: "sun" }];
 
 test("no parameter and ?stage=1 both open stage 1", () => {
   for (const search of ["", "?seed=4", "?stage=1", "?stage=1&quality=full"]) {
@@ -38,6 +38,14 @@ test("the results lead to the next registered stage, and the last stage says it 
   assert.equal(second.next, null);
   assert.equal(second.last, true);
   assert.equal(routeStage("?stage=1").last, ARENA_REGISTRY.length === 1);
+});
+
+test("the registered desert stages follow stage 1, and the last one says it is last", () => {
+  assert.equal(routeStage("?stage=1").next.number, 3);
+  assert.equal(routeStage("?stage=3").next.number, 4);
+  const last = routeStage("?stage=4");
+  assert.equal(last.next, null);
+  assert.equal(last.last, true);
 });
 
 test("the next stage's address keeps the page options and drops the proving kit", () => {
