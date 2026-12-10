@@ -34,13 +34,19 @@ export function createFogWeather(engine, { arena, base, tuning = ARENA_VIEW.weat
   const banks = arena.cover.filter((c) => c.kind === "fog");
   let from = { density: base.density, color: [...base.color] };
   let weight = 0;
+  let distance = 0;
   let written = null;
   let writes = 0;
+
+  function thick() {
+    if (!(distance > 0)) return from.density;
+    return Math.max(from.density, Math.sqrt(-Math.log(1 - tuning.haze)) / distance);
+  }
 
   function target(w) {
     const k = w * tuning.mix;
     return {
-      density: from.density * (1 + tuning.boost * w),
+      density: from.density + (thick() - from.density) * w,
       color: from.color.map((c, i) => c + (tuning.color[i] - c) * k),
     };
   }
@@ -60,8 +66,9 @@ export function createFogWeather(engine, { arena, base, tuning = ARENA_VIEW.weat
 
   return {
     banks,
-    update(x, y, dt) {
+    update(x, y, dt, view = distance) {
       if (banks.length === 0) return false;
+      distance = view;
       const want = fogWeight(banks, x, y, tuning.margin);
       const k = Math.min(1, tuning.rate * dt);
       weight += (want - weight) * k;

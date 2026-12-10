@@ -192,14 +192,15 @@ test("a fog bank thickens the fog by engine-global writes as the view enters it,
   const inside = [19, -12];
   assert.equal(fogWeight(weather.banks, ...inside), 1);
   assert.equal(fogWeight(weather.banks, ...far), 0);
+  const view = 40;
   let last = base.density;
   for (let k = 0; k < Math.round(8 / SIM.dt); k += 1) {
-    weather.update(inside[0], inside[1], SIM.dt);
+    weather.update(inside[0], inside[1], SIM.dt, view);
     const d = weather.snapshot().density;
     assert.ok(d >= last - 1e-12, "the fog only thickens on the way in");
     last = d;
   }
-  assert.ok(Math.abs(last - base.density * (1 + F.boost)) < 1e-9, `inside the bank the density is ${F.boost + 1}× the theme's`);
+  assert.ok(Math.abs((1 - Math.exp(-((last * view) ** 2))) - F.haze) < 1e-6, `inside the bank the fog at the view's focus is ${F.haze} of the fog colour`);
   const count = engine.writes.length;
   for (let k = 0; k < 30; k += 1) weather.update(inside[0], inside[1], SIM.dt);
   assert.equal(engine.writes.length, count, "a settled fog writes nothing");

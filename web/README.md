@@ -400,8 +400,9 @@ adds vertices to the existing layers, never a mesh. Up to eight authored
 lamps (`lamps` of the arena) stand in the look; the four nearest the view
 are live (`arena/lamps.mjs`). A fog bank (`fogBank` cover) conceals in the
 sim and in the view thickens the theme's fog by `set_fog_density` and
-`set_fog_color` as the camera's focus nears it (`arena/weather.mjs`,
-`ARENA_VIEW.weather`); it has no mesh.
+`set_fog_color` as the player's tank nears it, to the density that hazes the
+view's focus by `haze` at the camera's distance, so the fog reads the same on
+every viewport (`arena/weather.mjs`, `ARENA_VIEW.weather`); it has no mesh.
 
 `window.__arena` exposes `snapshot()`, `sim()`, `flow`, `input`, `pick`,
 `project(x, y)`, `unproject(sx, sy)` and `restart(seed)` for harnesses.

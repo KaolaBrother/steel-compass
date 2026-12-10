@@ -457,7 +457,7 @@ async function main() {
       pose = follow.step(seconds, subject, { zoom: threats >= ARENA_GAME.threatCount });
       applyCamera();
       refreshLamps(pose.focus.x, pose.focus.y);
-      weather.update(pose.focus.x, pose.focus.y, seconds);
+      weather.update(subject.x, subject.y, seconds, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
       const model = arenaHudModel(hudInput(session.sim, { stageLabel: ARENA_GAME.title, level: ARENA_GAME.level }), {
