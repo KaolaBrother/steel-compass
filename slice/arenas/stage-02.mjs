@@ -81,7 +81,7 @@ const END_INNER = polar(INNER_RADIUS, END_ANGLE);
 
 export const CRESCENT_TERRACE = Object.freeze({ inner: INNER_RADIUS, outer: OUTER_RADIUS, from: START_ANGLE, to: END_ANGLE });
 export const CRESCENT_HOLD_ZONES = Object.freeze([
-  Object.freeze({ name: "弯街天台", at: Object.freeze(polar(8.5, -30)), radius: 3.2, seconds: 32 }),
+  Object.freeze({ name: "弯街天台", at: Object.freeze(polar(8.5, -30)), radius: 3.2, seconds: 30 }),
 ]);
 
 export const STAGE_02 = arena({
