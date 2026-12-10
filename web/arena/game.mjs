@@ -36,7 +36,7 @@ import { createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
 import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
-import { createTankPool, createTankView } from "./tank-view.mjs";
+import { PLAYER_VIEW_KINDS, createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
 import { createTelegraphs } from "./telegraph.mjs";
@@ -499,7 +499,7 @@ async function main() {
     const live = new Set();
     for (const p of poses) {
       live.add(p.id);
-      if (p.faction === "player") {
+      if (p.faction === "player" && PLAYER_VIEW_KINDS.includes(p.kind)) {
         if (!playerView.inScene) playerView.enterScene(app.scene);
         playerView.pose(p);
         continue;

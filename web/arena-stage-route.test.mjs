@@ -40,8 +40,9 @@ test("the results lead to the next registered stage, and the last stage says it 
   assert.equal(routeStage("?stage=1").last, ARENA_REGISTRY.length === 1);
 });
 
-test("the registered desert stages follow stage 1, and the last one says it is last", () => {
-  assert.equal(routeStage("?stage=1").next.number, 3);
+test("the registered stages follow stage 1, and the last one says it is last", () => {
+  assert.equal(routeStage("?stage=1").next.number, 2);
+  assert.equal(routeStage("?stage=2").next.number, 3);
   assert.equal(routeStage("?stage=3").next.number, 4);
   const last = routeStage("?stage=4");
   assert.equal(last.next, null);

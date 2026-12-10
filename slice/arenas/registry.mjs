@@ -1,9 +1,11 @@
 import { STAGE_01_ENCOUNTER } from "./stage-01.mjs";
+import { STAGE_02_ENCOUNTER } from "./stage-02.mjs";
 import { STAGE_03_ENCOUNTER } from "./stage-03.mjs";
 import { STAGE_04_ENCOUNTER } from "./stage-04.mjs";
 
 export const ARENA_REGISTRY = Object.freeze([
   Object.freeze({ number: 1, stage: STAGE_01_ENCOUNTER, title: "第一关 · 集市广场", hour: "sunrise" }),
+  Object.freeze({ number: 2, stage: STAGE_02_ENCOUNTER, title: "第二关 · 老城弯街", hour: "sunrise" }),
   Object.freeze({ number: 3, stage: STAGE_03_ENCOUNTER, title: "第三关 · 碉堡弧线", hour: "sun" }),
   Object.freeze({ number: 4, stage: STAGE_04_ENCOUNTER, title: "第四关 · 运河大桥", hour: "sunset" }),
 ]);

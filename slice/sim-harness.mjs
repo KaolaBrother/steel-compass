@@ -1294,9 +1294,9 @@ export function createStageBot(mode) {
     if (state.upgrades.drop?.phase === "offer") return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, pick: pickFor(mode, state) };
     if (mode === "idle" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
     if (mode === "defender" && state.objective.kind === "hunt" && state.intermission === null && (state.upgrades.drop?.phase ?? "none") !== "ground") return huntAction(sim, navigator);
-    if (OBJECTIVE_BOTS.includes(mode) && state.objective.kind === mode) {
-      if (mode === "escort") return escortAction(sim, navigator);
-      if (mode === "breach") return breachAction(sim, navigator);
+    if (OBJECTIVE_BOTS.includes(mode) && OBJECTIVE_BOTS.includes(state.objective.kind)) {
+      if (state.objective.kind === "escort") return escortAction(sim, navigator);
+      if (state.objective.kind === "breach") return breachAction(sim, navigator);
       return holdAction(sim, navigator);
     }
     const tanks = state.enemies.length > 0 ? [state.player, ...state.enemies] : [state.player];
