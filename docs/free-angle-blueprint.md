@@ -38,7 +38,7 @@
 
 每一项都给了推荐默认值；全部采纳推荐即可直接开工。
 
-**结果：** Owner 已全部采纳推荐值（1C、2B、3B、4B、5C、6A、7B、8B）。第 7 项的具体名字在切片关口（C2）由 Owner 选定；在那之前存档键名和仓库名都不变。
+**结果：** Owner 已全部采纳推荐值（1C、2B、3B、4B、5C、6A、7B、8B）。第 7 项的具体名字已在切片关口（C2）定为「钢铁罗盘 · Steel Compass」（见下）；存档键名不随名字改变（第 6 节），仓库名未改。
 
 | # | 决策 | 选项 | 推荐 | 理由 |
 |---|---|---|---|---|
@@ -54,6 +54,9 @@
 **关于第 7 项。** 这次改动之后，规则、关卡、敌人、目标都是新的，它不再是哪一款老游戏的复刻。沿用老游戏的名字和鹰徽，只会让它被当成翻版，
 也把别人的标志带进自己的作品里。所以本蓝图里的关卡、Boss 和基地都按原创形态书写，并建议起一个自己的名字。
 备选：「钢铁罗盘 · Steel Compass」（罗盘即 360°）、「信标之日 · Beacon Day」、「一日战线 · One-Day Front」，或由您命名。
+
+**结果（2026-12-10）：** 名字定为 **「钢铁罗盘 · Steel Compass」**。Owner 在切片关口的决策卡上回答「接受」，没有另写名字（决策 `i154-owner-accept-r4`，#154）；
+卡上写明这种情况采用排在第一位的备选。名字到切换任务 F5（#180）才写进页面标题、菜单和 README，在那之前 Owner 仍可更改。
 
 ### 代价与节奏
 
@@ -1008,6 +1011,8 @@ until F5.
 - Done when: the Owner's answer is recorded on the issue.
 - Result (2026-12-10): stage 1 passed the gate's verification (§9.1). The Owner waived the
   hands-on pass and directed the project to proceed (#154); waves 3–5 were filed the same day.
+  The Owner accepted the gate's result (decision `i154-owner-accept-r4`) without writing a
+  name, so the game's name is the first candidate, 钢铁罗盘 · Steel Compass (§0, item 7).
 
 ### Wave 3 — content (after the gate)
 
