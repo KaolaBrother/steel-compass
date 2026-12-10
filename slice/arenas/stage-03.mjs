@@ -35,6 +35,8 @@ function rampOn(a, b, t0, t1, length) {
   return ramp({ from: 0, to: 1, quad: [[p[0] + ox, p[1] + oy], [q[0] + ox, q[1] + oy], q, p] });
 }
 
+export const BUNKER_SP = 18;
+
 export const BUNKERS = Object.freeze([
   Object.freeze({ name: "西碉堡", at: Object.freeze([-6, -7]), facing: Object.freeze([-0.15, 1]) }),
   Object.freeze({ name: "中碉堡", at: Object.freeze([1.5, -9]), facing: Object.freeze([0, 1]) }),
@@ -122,15 +124,15 @@ export const STAGE_03_ENCOUNTER = Object.freeze({
   name: "碉堡弧线 · 破碉堡，守山口",
   arena: STAGE_03,
   level: 3,
-  par: 135,
+  par: 85,
   medals: STAGE_03_MEDALS,
   phases: [
     {
-      objective: { kind: "breach", points: BUNKERS.map((b) => ({ name: b.name, at: [...b.at], facing: [...b.facing] })) },
+      objective: { kind: "breach", points: BUNKERS.map((b) => ({ name: b.name, at: [...b.at], facing: [...b.facing], sp: BUNKER_SP })) },
       cap: 3,
       beats: [
         { id: "pickets", gates: ["north", "northeast"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
-        { id: "mortar-line", gates: ["northwest"], trigger: { at: 15 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "hunter" }] },
+        { id: "mortar-line", gates: ["northwest"], trigger: { at: 15 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
         { id: "counter", gates: ["north", "northeast"], trigger: { progress: 0.34 }, units: [{ unit: "fast" }, { unit: "power", role: "hunter" }] },
         { id: "relief", gates: ["northwest", "north"], trigger: { progress: 0.67 }, units: [{ unit: "basic", role: "assault" }, { unit: "mortar", role: "artillery" }] },
       ],

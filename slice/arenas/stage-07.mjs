@@ -62,7 +62,7 @@ function onRing(r, degrees) {
 
 export const COLONNADE = Object.freeze([10, 26.7, 43.3, 60, 76.7, 93.3, 110].map((a) => Object.freeze(onRing(16, a))));
 export const PILLAR_RADIUS = 0.55;
-export const WINCH_SP = 380;
+export const WINCH_SP = 240;
 
 export const WINCH_HOUSES = Object.freeze([
   Object.freeze({ name: "西绞盘房", at: Object.freeze([-17.5, -9.5]), facing: Object.freeze([1, 0.55]) }),
@@ -122,7 +122,7 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
   name: "钢铁城门 · 破绞盘 · 导弹元帅",
   arena: STAGE_07,
   level: 7,
-  par: 195,
+  par: 150,
   medals: STAGE_07_MEDALS,
   phases: [
     {
@@ -130,11 +130,11 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "gate-guard", gates: ["north", "east-postern"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "fast" }] },
-        { id: "gallery-guns", gates: ["west-postern", "sally"], trigger: { at: 20 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "assault" }] },
+        { id: "gallery-guns", gates: ["west-postern", "sally"], trigger: { at: 20 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "assault", carrier: "support-charge" }] },
         { id: "sortie", gates: ["north"], trigger: { at: 35 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
         { id: "mortar-line", gates: ["east-postern"], trigger: { at: 50 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "assault", carrier: "repair" }] },
-        { id: "relief", gates: ["north", "west-postern"], trigger: { at: 65 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "sapper" }] },
-        { id: "last-stand", gates: ["north", "sally", "east-postern"], trigger: { at: 80 }, units: [{ unit: "power", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "hunter", carrier: "shield" }] },
+        { id: "relief", gates: ["north", "west-postern"], trigger: { at: 65 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
+        { id: "last-stand", gates: ["north", "sally", "east-postern"], trigger: { at: 80 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "hunter", carrier: "shield" }] },
       ],
     },
     {

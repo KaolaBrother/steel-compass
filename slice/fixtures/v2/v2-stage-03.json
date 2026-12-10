@@ -16,7 +16,7 @@
       "name": "碉堡弧线 · Bunker Arc",
       "revision": "76dbd39e98a27ab4"
     },
-    "revision": "b8de05aa2ce56abc",
+    "revision": "efb5151210b035bc",
     "score": 200,
     "lives": 3,
     "seed": 103,
@@ -293,8 +293,8 @@
             "form": null,
             "hx": -6,
             "hy": -7,
-            "sp": 10,
-            "spMax": 10
+            "sp": 18,
+            "spMax": 18
           },
           {
             "id": 2,
@@ -320,8 +320,8 @@
             "form": null,
             "hx": 1.5,
             "hy": -9,
-            "sp": 4,
-            "spMax": 10
+            "sp": 12,
+            "spMax": 18
           },
           {
             "id": 3,
@@ -347,8 +347,8 @@
             "form": null,
             "hx": 7.5,
             "hy": -7.8,
-            "sp": 10,
-            "spMax": 10
+            "sp": 18,
+            "spMax": 18
           }
         ],
         "gunboat": null,
@@ -659,7 +659,7 @@
                 0.9889363528682975
               ],
               "armor": "heavy",
-              "sp": 10,
+              "sp": 18,
               "form": null
             },
             {
@@ -672,7 +672,7 @@
                 1
               ],
               "armor": "heavy",
-              "sp": 10,
+              "sp": 18,
               "form": null
             },
             {
@@ -685,14 +685,14 @@
                 0.9950371902099893
               ],
               "armor": "heavy",
-              "sp": 10,
+              "sp": 18,
               "form": null
             }
           ],
           "total": 3,
           "destroyed": 0,
-          "sp": 24,
-          "spMax": 30
+          "sp": 48,
+          "spMax": 54
         },
         "intermission": null,
         "director": {

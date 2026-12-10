@@ -8,7 +8,8 @@ import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { STAGE_05, STAGE_05_ENCOUNTER, STAGE_05_MEDALS } from "./arenas/stage-05.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
-import { ARENA_BUDGET, DIRECTOR, SIM } from "./tuning.mjs";
+import { staticPenetration } from "./kinematics.mjs";
+import { ARENA_BUDGET, COLLISION, DIRECTOR, PROPS, SIM } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_05);
 
@@ -146,6 +147,34 @@ test("scripted runs earn each medal with real events", () => {
   }
   const medals = evaluateMedals(log, {}, STAGE_05_MEDALS);
   assert.deepEqual(medals.map((m) => [m.id, m.earned]), [["open-sluice", true], ["refilled", true], ["rear-post", true]]);
+});
+
+function fallOnShielded(stage, kind, along, side) {
+  const sim = createArenaSlice(stage, { seed: 1 });
+  sim.state.director.queue = [];
+  sim.state.director.fired = sim.state.director.fired.map(() => true);
+  const i = sim.ctx.compiled.props.findIndex((q) => q.kind === "topple" && q.becomes === kind);
+  const q = sim.ctx.compiled.props[i];
+  const [fx, fy] = q.falls[0];
+  const length = PROPS.topple.length[q.form];
+  const p = sim.state.player;
+  const start = [q.at[0] + fx * length * along - fy * side, q.at[1] + fy * length * along + fx * side];
+  Object.assign(p, { x: start[0], y: start[1], vx: 0, vy: 0, invincible: Infinity });
+  Object.assign(sim.state.world.props[i], { dir: 0, state: "creaking", t: PROPS.topple.creak });
+  const log = [];
+  for (let k = 0; k < 3; k += 1) log.push(...stepArenaSlice(sim, { move: { x: 0, y: 0 } }));
+  return { sim, log, start, p };
+}
+
+test("a tree that falls into a wall on a tank it cannot crush sets the tank beside the trunk, never inside it", () => {
+  for (const side of [0.4, 0.8]) {
+    const { sim, log, start, p } = fallOnShielded(STAGE_05_ENCOUNTER, "wall", 0.35, side);
+    assert.ok(log.some((e) => e.type === "prop-settled" && e.state === "fallen"), "the tree falls");
+    assert.ok(sim.state.alive && p.sp > 0, "the shielded tank survives");
+    assert.equal(staticPenetration(sim.ctx.world, p), 0, `side ${side}: the tank is clear of every solid`);
+    const moved = Math.hypot(p.x - start[0], p.y - start[1]);
+    assert.ok(moved > 0 && moved <= COLLISION.clearReach, `moved ${moved}`);
+  }
 });
 
 test("an idle run earns no stage-5 medal", () => {

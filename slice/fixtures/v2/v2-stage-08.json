@@ -16,7 +16,7 @@
       "name": "铸造厂 · Foundry Crossfire",
       "revision": "c37c785c3feef204"
     },
-    "revision": "ad814afe0825d286",
+    "revision": "040485a578cff0cb",
     "score": 200,
     "lives": 3,
     "seed": 108,
@@ -619,7 +619,7 @@
                 "east"
               ],
               "mark": false,
-              "carrier": null,
+              "carrier": "support-charge",
               "sp": null
             }
           ],

@@ -56,3 +56,7 @@ test("the page, the bot table, the sweep and the snapshot read the registry and 
   for (const text of [...page, ...tools]) assert.doesNotMatch(text, /arenas\/stage-\d+\.mjs/);
   for (const entry of ARENA_REGISTRY) assert.ok(ARENA_STAGES.includes(entry.stage), `snapshots hydrate stage ${entry.number}`);
 });
+
+test("pars rise from stage 1 to the last stage", () => {
+  for (let i = 1; i < ARENA_REGISTRY.length; i += 1) assert.ok(ARENA_REGISTRY[i].stage.par > ARENA_REGISTRY[i - 1].stage.par, `stage ${ARENA_REGISTRY[i].number} par ${ARENA_REGISTRY[i].stage.par} after ${ARENA_REGISTRY[i - 1].stage.par}`);
+});

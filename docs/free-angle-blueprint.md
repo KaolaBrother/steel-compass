@@ -572,7 +572,8 @@ arc fortress-class.
 - *Phase 2:* the collar drops. The Crown sweeps its rail beam through a full circle — outrun it,
   or stand behind a wall section, which the beam then destroys — and shells the player's
   position.
-- *Phase 3:* the core opens on the stern only; escorts arrive and missiles join.
+- *Phase 3:* the core opens on the stern only; an escort arrives and missiles join (F3 cut the
+  escort from two units to one, §10.2).
 
 Three smaller set-piece encounters close stages 6, 8 and 9:
 
@@ -1080,8 +1081,8 @@ together peak at about five seats: one Elite, three Implementer and one Worker.
 **Limits stated plainly.**
 
 - Tiers are 2.5D. Two walkable surfaces never overlap; a bridge crosses water, not a road.
-  Drive-under decks are not planned and ledge drops wait for evidence from played terraces
-  (Owner decision 3, option C; §9.3).
+  Drive-under decks are not planned, and ledge drops are not worth an issue: no played terrace
+  traps a tank (Owner decision 3, option C; §9.3, §10.6).
 - Bit-exact replay holds per JS engine, as today.
 - The numbers in §2 and §4 are starting values. They are written down so that the first
   implementation and its tests agree; F3 sets the shipped values from the bot tables and a play
@@ -1185,7 +1186,8 @@ Not worth an issue now.
   mesher. The 58° camera also hides whatever drives under it.
 - **Ledge drops: not yet.** A drop is smaller: a cliff edge that stops tanks from one side only
   and a one-way navigation link. But no terrace has been played. D6 plays the first one, and F3
-  reopens ledge drops only if its tables show terraces trapping tanks.
+  reopens ledge drops only if its tables show terraces trapping tanks. F3 found none (§10.6):
+  ledge drops are not worth an issue.
 
 ### 9.4 What changes in waves 3–5
 
@@ -1205,6 +1207,249 @@ The tables of §7 carry these changes.
 | The medal evaluator comes before the stages | D0 | every stage issue declares three conditions and none of them owned the evaluator |
 | The verification waits for all it verifies | F3 after F7; F4 after E2–E5, F1 and F2 | the DAG let the cutover pass wave 4, and the balance tables run before shots could be seen |
 | Stage 4's ford drifts once the river kit lands | D3, D7 | the current is the river kit's rule and stage 4 is a desert stage |
+
+## 10. Balance and pacing (F3, #178)
+
+F3 ran on `main` @ `22853a3` and on its own candidate. The result comment on #178 carries every
+number below with the command that reproduces it; the evidence files are under
+`.kaola/qa/issue-178/`. A *before* row is `22853a3`'s stages, AI and tuning run under the
+candidate's harness (the stage bot below did not exist before F3); an *after* row is the
+candidate merged with `main` @ `1720282` (E2 and the arena save format).
+
+### 10.1 Target bands, stated first
+
+The bands were written into `CAMPAIGN_SIM` (`slice/sim-harness.mjs`) before any stage was
+tuned. The stage bot plays every phase with the bot of that phase's objective (escort, breach
+or hold; the hunter otherwise) and steps out of a mortar mark; it is a good player that follows
+the objective, so the bands sit above what a first-time player clears.
+
+| Stages | Stage-bot clears of 50 | Lives lost at the median win |
+|---|---|---|
+| 1 | 94–100 % | at most 1 |
+| 2–3 | 76–96 % | at most 2 |
+| 4–6 | 66–90 % | at most 2 |
+| 7–9 | 56–86 % | at most 2 |
+| 10 | 46–80 % | at most 2 |
+
+Each boss duel, played from its first phase by the hunter bot, wins at least 90 % (the Warden),
+80 % (the Marshal) and 60 % (the Crown); the bot that stands in front wins at most 10 %.
+
+**Par.** A stage's par is the 75th-percentile stage-bot clear rounded up to 5 s, and at least
+5 s above the stage before: `par = max(ceil5(p75), par(n−1) + 5)` (`suggestedPar`). Three
+stars then go to a clear without a death in the faster three quarters of good runs. The
+stage bot's median clear is at least half the par on every stage.
+
+### 10.2 The campaign table
+
+`node slice/arena-table.mjs --campaign`: 50 seeds per stage, 600 s limit.
+
+Before is digest `909f3daf`, after is `539af6b1`. A cell reads *before → after*; *lives* is the
+lives lost at the median win.
+
+| Stage | Band | Clears of 50 | Median clear s | p75 s | Lives | Par s | Stars 1/2/3 after |
+|---|---|---|---|---|---|---|---|
+| 1 | 47–50 | 45 → 49 | 46.7 → 43.3 | 55.4 → 53.6 | 1 → 1 | 120 → 55 | 31/0/18 |
+| 2 | 38–48 | 24 → 42 | 76.5 → 68.5 | 78.2 → 73.1 | 2 → 1 | 130 → 75 | 39/0/3 |
+| 3 | 38–48 | 44 → 46 | 73.9 → 75.6 | 78.2 → 84.6 | 1 → 1 | 135 → 85 | 42/0/4 |
+| 4 | 33–45 | 16 → 42 | 123.7 → 127.6 | 126.2 → 134.2 | 3 → 1 | 180 → 135 | 37/0/5 |
+| 5 | 33–45 | 10 → 44 | 119.8 → 115.5 | 122.9 → 121.5 | 3 → 2 | 165 → 140 | 41/0/3 |
+| 6 | 33–45 | 40 → 36 | 87.7 → 86.8 | 89.4 → 89.0 | 1 → 1 | 175 → 145 | 32/0/4 |
+| 7 | 28–43 | 15 → 33 | 149.6 → 124.3 | 160.1 → 133.0 | 3 → 2 | 195 → 150 | 32/0/1 |
+| 8 | 28–43 | 43 → 40 | 113.9 → 112.9 | 116.5 → 117.6 | 2 → 2 | 200 → 155 | 40/0/0 |
+| 9 | 28–43 | 45 → 42 | 113.0 → 115.0 | 116.1 → 119.5 | 2 → 2 | 215 → 160 | 40/0/2 |
+| 10 | 23–40 | 4 → 30 | 216.3 → 156.9 | 216.3 → 170.1 | 3 → 2 | 300 → 175 | 28/1/1 |
+
+Before, seven stages sat outside their bands, stage 1's median clear was below half its par,
+stage 5's par was below stage 4's, and the idle bot won nothing; after, every stage is in its
+band, every par is the suggested one and rises, every median clear is above half the par, and
+the idle bot still wins 0 of 50 everywhere. The same table on the candidate before it merged
+`main`'s E2 and save work gives the same clears, times, stars and medals; only its digest
+differs (`96b8705a`), because the merged state carries E2's mutator fields.
+
+| Duel, hunter from phase 1 | Target | Before | After |
+|---|---|---|---|
+| The Warden (stage 4) | ≥ 45 of 50 | 50, median 27.8 s | 50, median 27.8 s |
+| The Marshal (stage 7) | ≥ 40 of 50 | 50, median 39.3 s | 50, median 39.3 s |
+| The Crown (stage 10) | ≥ 30 of 50 | 36, median 70.9 s, two lives lost | 50, median 48.4 s, one life lost |
+
+The front bot wins 0 of 50 against each boss, before and after.
+
+Medal rates after, of 50 stage-bot runs: stage 1 bell-toll 0, drum-bloom 0, banked-shell 1;
+stage 2 roof-shot 46, rear-lane 26, untouched-convoy 6; stage 3 rear-door 2, under-the-shells
+42, fire-line 15; stage 4 span-drop 6, crane-drop 7, span-held 4; stage 5 open-sluice 6,
+refilled 0, rear-post 45; stage 6 on-trail 36, unblocked 3, felled 0; stage 7 unbroken 20,
+gallery-gun 0, hoist-blast 0; stage 8 turned-apart 0, pour-apart 0, barrel-chain 0; stage 9
+clean-convoy 15, bridge-drop 28, quick-sink 22; stage 10 beacon-unscathed 49, wall-crush 0,
+unbroken 14. No medal threshold changed: a medal is an authored condition, not a number the
+table sets, and each one at 0 needs a deliberate toy the stage bot does not play; its stage's
+tests earn it with a scripted run.
+
+What moved the stages into their bands. *Why* is the measurement that prompted the change, taken
+when it was made:
+
+| Stage | Change | Why |
+|---|---|---|
+| 1 | the Heavy has 6 SP; the escort and the stragglers attack the beacon instead of hunting the player | the first stage lost 5 of 50 (§9.1) |
+| 2 | the roof-top hold needs 24 s, not 30 s; the alley tail comes at 15 s, not 7 s, and the second stairs wave at 18 s, not 12 s; Power tanks and hunters in the rush, the capture and the last alleys become basic units and assaults; the director holds two at once, not four | 24 of 50 cleared |
+| 3 | each bunker has 18 SP, not the strongpoint default of 10 | 49 of 50 cleared, above its band, at 10 SP and again at 16 SP once the AI fixes landed |
+| 4 | the two holds need 40 s and 35 s, not 36 s and 31 s; the last wave's Armor bulwark becomes a Power assault | 9 of 50 cleared |
+| 5 | the battery guard's Armor becomes a Power hunter and the relief's Power tank a basic assault | 2 of 50 cleared; as an assault the Power tank jammed in the crowd at the battery approach (4.7 s in the director sweep) |
+| 7 | each winch house has 240 SP, not 380; the relief's sapper and the last stand's Power tank become basic assaults | 15 of 50 cleared |
+| 8 | the stokers arrive at 4 s, not 20 s | 83 of 100 cleared once the AI fixes below landed, on the top edge of its band |
+| 9 | a breakwater wave (a basic hunter and a Scout) joins at 30 % of the escort; the roster grows from 16 to 18 | 45 of 50 cleared once the stage bot played the escort, above its band |
+| 10 | each siege battery has 200 SP, not 400; the last stand's Power hunter is a basic one; the Crown has 84 SP in phases of 24, 32 and 28, its rail beam deals 3, and phase 3 brings one escort | 4 of 50 cleared |
+
+### 10.3 The first stage
+
+`node slice/arena-table.mjs --stage 1 --seconds 600`, 50 seeds per bot. Before (`22853a3`):
+
+| Bot | Clears | Median clear s | Lives lost (median) | Stars 1/2/3 |
+|---|---|---|---|---|
+| idle | 0/50 (beacon 18, lives 32) | — | 3 | 0/0/0 |
+| defender | 45/50 | 46.4 | 1 | 43/0/2 |
+| hunter | 46/50 | 50.8 | 1 | 38/0/8 |
+| escort, breach, hold (the stage bot's modes) | 45/50 | 46.7 | 1 | 33/0/12 |
+
+Digest `0c4bd7db`.
+
+After:
+
+| Bot | Clears | Median clear s | Lives lost (median) | Stars 1/2/3 |
+|---|---|---|---|---|
+| idle | 0/50 (beacon 18, lives 32) | — | 3 | 0/0/0 |
+| defender | 49/50 | 44.8 | 1 | 47/0/2 |
+| hunter | 49/50 | 47.7 | 1 | 40/0/9 |
+| stage | 49/50 | 43.3 | 1 | 31/0/18 |
+
+Digest `73666711`, with `--bots idle,defender,hunter,stage`.
+
+The par falls from 120 s to 55 s, because 120 s gave three stars to any clear without a death.
+
+### 10.4 Supports, loadouts and the railgun
+
+No stage carrier dropped a support charge before F3, so E1's four supports never fired in the
+campaign. One early basic unit per stage now carries one (`carrier: "support-charge"`).
+
+The E1 hulls, guns and supports against the table: 30 seeds per stage, stage bot, the starting
+loadout changed in one slot at a time (`createArenaSlice(stage, { seed, loadout })` driven by
+`createStageBot("stage")`; a support row starts with two charges):
+
+| Loadout (one slot changed) | St 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Vanguard · Cannon · Missiles (the start) | 29 | 25 | 28 | 25 | 27 | 21 | 22 | 23 | 26 | 18 |
+| Scout | 29 | 11 | 27 | 20 | 19 | 20 | 15 | 18 | 23 | 7 |
+| Bastion | 25 | 27 | 27 | 30 | 30 | 20 | 30 | 30 | 30 | 20 |
+| Autocannon | 28 | 20 | 25 | 29 | 23 | 20 | 12 | 21 | 23 | 9 |
+| Howitzer | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0 |
+| Railgun | 3 | 6 | 2 | 0 | 2 | 6 | 0 | 0 | 0 | 0 |
+| Missiles, two charges | 29 | 24 | 28 | 23 | 23 | 21 | 19 | 24 | 28 | 20 |
+| Air support, two charges | 29 | 23 | 29 | 28 | 29 | 25 | 20 | 22 | 26 | 16 |
+| Fortify, two charges | 29 | 24 | 27 | 25 | 27 | 22 | 22 | 23 | 25 | 21 |
+| Smoke, two charges | 29 | 19 | 26 | 27 | 26 | 18 | 21 | 24 | 23 | 18 |
+
+The four supports land within a few clears of each other, so none is a trap. The Bastion, the
+14-star hull, clears 30 of 30 on stages 4, 7, 8 and 9; the Scout, with 6 SP, falls to 11 on
+stage 2 and 7 on stage 10; the Autocannon trails the Cannon from stage 5 on. These are the
+unlock's trade-offs as E1 set them, measured by a bot that does not use the Scout's speed or
+the Bastion's slowness against it, so no hull or gun value changes in F3.
+
+The stage bot aims straight at what it sees, so the Howitzer, which arcs to an aim point over
+cover, and the Railgun, which charges for 0.8 s before it fires, measure the bot, not the gun.
+The table found one real defect there: a trigger while the Railgun charged restarted the
+charge, so with rapid fire and Overdrive (reload 0.48 s, shorter than the charge) the gun
+never fired. A trigger is now ignored while the gun charges.
+
+### 10.5 Enemy jams the sweeps found
+
+The 200-seed director sweep (`node slice/arena-table.mjs --stage N --sweep`, idle, defender and
+hunter bots, the player invincible) failed on stages 5 and 6 at `22853a3` and found more as the
+stages changed. Each was fixed where it arose:
+
+- An assault that has its target in its sights stops driving into the intact chunk on its
+  breach route (stage 6: 10.3 s against the masonry arc).
+- A yield spot, aside or behind, is never taken on another tank, a strongpoint or a wreck: a
+  strongpoint, even destroyed, is a solid body the nav grid does not hold (stage 5: 5.7 s
+  between the batteries; stage 3: a mortar backing into the hunter behind it traded yields
+  with it for 4.6 s; stage 5: a Power tank stepping aside onto a Scout, 4.4 s).
+- An artillery unit keeps a firing spot while it still hides it inside its range, instead of
+  choosing a new one every step (stage 3: a mortar in the inner corner of the bunker line,
+  21.4 s and 12.5 s).
+
+After, every stage passes: no seed of 200 stalls past 4 s for any bot. The worst stall per
+stage is 1.97, 3.75, 3.78, 2.45, 3.52, 2.57, 2.55, 2.65, 2.77 and 2.75 s (stages 1 to 10).
+
+The six-enemy sweep (`node slice/arena-sweep.mjs --arena N`) keeps the D7 convention: its
+stalls are residuals, reported and not gated.
+
+Worst stall and the seeds past 4 s (idle / defender / hunter), 200 seeds each:
+
+| Arena | `22853a3` | Candidate |
+|---|---|---|
+| 1, 2, 5, 6, 10 | not run | 3.13, 3.55, 3.88, 3.40, 3.67 s; none |
+| 3 | 5.60 s; 0 / 0 / 2 | 3.93 s; none |
+| 4 | 59.98 s; 3 / 3 / 4 | 59.98 s; 2 / 2 / 2 |
+| 7 | 4.73 s; 1 / 1 / 1 | 6.18 s; 1 / 1 / 3 |
+| 8 | 4.48 s; 1 / 1 / 0 | 3.22 s; none |
+| 9 | 4.67 s; 2 / 2 / 0 | 3.37 s; none |
+
+The 59.98 s on arena 4 is the sweep's own spawn point: seed 89 places a Scout in blocked cells
+by the north gate, where the director never spawns. The rest are crowds of four to six units at
+one approach: arena 4's at the north gate (4.18 s and 4.58 s), arena 7's round its mortar's
+firing spot beside a bulwark (4.02–6.18 s). Arena 7 is worse than before; its director sweep,
+the gate, passes (2.55 s).
+
+### 10.6 Decisions
+
+- **A tank that cannot be crushed is set clear, not thrown.** A topple or a falling wall
+  section that lands on a tank it cannot crush (shielded or a boss) sets that tank at the
+  nearest free point on its own tier in the same step, searched in 0.25 m rings out to 4 m
+  (`COLLISION.clearStep`, `COLLISION.clearReach`; `placeClear` in `slice/kinematics.mjs`).
+  Before, the solver threw it up to 1.65 m and could leave it inside the new solid. The tank
+  keeps its SP; the topple still crushes every tank it can.
+- **Ledge drops: not worth an issue.** §9.3 reopened them only if the tables showed terraces
+  trapping tanks. Every enemy stall past 4 s in the director and six-enemy sweeps of all ten
+  stages, before and after, is on tier 0; none is at a terrace edge. Drive-under decks stay
+  out (§9.3).
+
+### 10.7 Real-input pass and stage length
+
+The real-input driver (`.kaola/qa/issue-178/harness/clear.sh N touch …`) plays the shipped page
+in Chrome at 440×956 CSS px (DPR 3): the stage bot decides, and every move, aim, fire, support
+and pick goes in as CDP touch events on the on-screen controls, the stage's intro card and its
+pick screen. The driver tries seeds in order until one clears.
+
+| Stage | Cleared on | Time s | Lives left | Before it |
+|---|---|---|---|---|
+| 1 | seed 1 | 35.4 | 2 | — |
+| 2 | seed 1 | 64.1 | 2 | — |
+| 3 | seed 1 | 72.5 | 1 | — |
+| 4 | seed 1 | 139.3 | 1 | — |
+| 5 | seed 1 | 119.0 | 1 | — |
+| 6 | seed 1 | 90.1 | 2 | — |
+| 7 | seed 2 | 124.1 | 1 | seed 1 lost at 126.6 s |
+| 8 | seed 2 | 118.5 | 1 | seed 1 lost at 111.9 s |
+| 9 | seed 1 | 109.3 | 2 | — |
+| 10 | seed 2 | 158.4 | 2 | seed 1 lost at 128.0 s |
+
+Every stage cleared by touch, with no `commit-error`, tick error or page error in any run.
+
+**Stage length.** The Owner page promises 3–5 minutes a stage. The stage bot's median clears run
+from 43 s (stage 1) to 157 s (stage 10), and the real-input clears above take 35–158 s. F3's
+rule — pars rise, and the median clear is at least half the par — holds; the 3–5 minutes do not.
+Reaching them takes larger rosters or longer phases, which is stage content, not balance; it is
+left to the Owner as an open point on #178.
+
+### 10.8 Open points
+
+- The Howitzer and the Railgun need a bot that uses them as a player would before their
+  numbers can be judged.
+- Stage length against the 3–5 minutes of the Owner page (§10.7).
+- Every table runs without E2's mutators, which reached `main` while F3 ran; a mutator's
+  balance is E2's.
+- Ten medals need a deliberate toy the stage bot does not play and are never earned in its
+  runs: bell-toll, drum-bloom, refilled, felled, gallery-gun, hoist-blast, turned-apart,
+  pour-apart, barrel-chain and wall-crush. Each is earned by a scripted run in its stage's tests
+  (`slice/medals.test.mjs` for stage 1, `slice/stage-NN.test.mjs` for the rest).
 
 ## Appendix: interfaces the wave-0 issues share
 
@@ -1764,3 +2009,18 @@ document first.
    `crown-sweep-ended` as `duel-close`, `crown-beam-blocked` as `masonry-crack`,
    `crown-beam-hit` as `rail-crack`, `crown-shelling-marked` as `warning` and `crown-shelled`
    as `mortar-blast`.
+14. **Balance and pacing (F3, #178)** — additions only; v9 and the shapes above keep their
+   meaning, and only values change in the stages. `slice/sim-harness.mjs`:
+   `createStageBot("stage")` (`STAGE_BOT`) plays each phase with the bot of its objective
+   (`escort`, `breach`, `hold`; `hunter` otherwise) and steps out of a mortar mark;
+   `runArenaStage` takes `medals: true` and then returns the earned medal ids as `medals`;
+   `CAMPAIGN_SIM` holds the bands, the duel targets and the par rule; `campaignBand(number)`,
+   `suggestedPar(p75, previous)`, `runCampaignTable({ registry, seeds, seedBase, seconds })`
+   and `formatCampaignTable(table)` build the campaign table, which `slice/arena-table.mjs`
+   prints with `--campaign`. `slice/kinematics.mjs` adds `placeClear(world, tank)`: a tank
+   overlapping a solid is moved to the nearest free point on its tier, searched in rings of
+   `COLLISION.clearStep` out to `COLLISION.clearReach` (eight directions a ring, the one most
+   along the contact normal first); a topple or falling wall section calls it for every tank
+   that survives the fall. Stage units carry `carrier: "support-charge"` (one per stage). A
+   Railgun trigger while the gun charges is ignored. `UNITS.crown` has SP 84, `CROWN.sp` is
+   `[24, 32, 28]`, phase 3 brings one escort and the sweep deals 3; the pars are in §10.2.

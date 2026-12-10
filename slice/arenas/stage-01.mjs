@@ -110,7 +110,7 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
   name: "集市广场 · 守信标，猎重坦",
   arena: STAGE_01,
   level: 1,
-  par: 120,
+  par: 55,
   medals: STAGE_01_MEDALS,
   phases: [
     {
@@ -119,7 +119,7 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
       beats: [
         { id: "first-carts", gates: ["north", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
         { id: "side-streets", gates: ["west", "northeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "assault", carrier: "repair" }] },
-        { id: "market-rush", gates: ["southwest", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }, { unit: "basic", role: "assault" }] },
+        { id: "market-rush", gates: ["southwest", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter", carrier: "support-charge" }, { unit: "fast" }, { unit: "basic", role: "assault" }] },
         { id: "last-push", gates: ["east", "west", "northeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "fast" }] },
       ],
     },
@@ -127,9 +127,9 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
       objective: { kind: "hunt" },
       cap: 3,
       beats: [
-        { id: "heavy", gates: ["east"], trigger: { at: 0 }, units: [{ unit: "armor", mark: true }] },
-        { id: "escort", gates: ["northeast", "west"], trigger: { at: 25 }, units: [{ unit: "basic", role: "hunter" }] },
-        { id: "stragglers", gates: ["east", "southwest"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "hunter", carrier: "shield" }, { unit: "fast" }] },
+        { id: "heavy", gates: ["east"], trigger: { at: 0 }, units: [{ unit: "armor", mark: true, sp: 6 }] },
+        { id: "escort", gates: ["northeast", "west"], trigger: { at: 25 }, units: [{ unit: "basic", role: "assault" }] },
+        { id: "stragglers", gates: ["east", "southwest"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault", carrier: "shield" }, { unit: "fast" }] },
       ],
     },
   ],

@@ -109,7 +109,7 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
   name: "暮色林地 · 护送车队，猎幽轨",
   arena: STAGE_06,
   level: 6,
-  par: 175,
+  par: 145,
   medals: STAGE_06_MEDALS,
   phases: [
     {
@@ -139,7 +139,7 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "pursuit", gates: ["west"], trigger: { at: 5 }, units: [{ unit: "fast", role: "flanker" }, { unit: "basic", role: "assault" }] },
-        { id: "roadblock", gates: ["north", "east"], trigger: { at: 14 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter" }] },
+        { id: "roadblock", gates: ["north", "east"], trigger: { at: 14 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
         { id: "ambush", gates: ["south", "west"], trigger: { left: 2 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic" }] },
         { id: "gully-watch", gates: ["east"], trigger: { progress: 0.45 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "hunter" }] },
         { id: "last-mile", gates: ["north", "south"], trigger: { left: 1 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "assault" }] },

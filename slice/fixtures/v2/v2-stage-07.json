@@ -16,7 +16,7 @@
       "name": "钢铁城门 · Citadel Gate",
       "revision": "927743f7847c8947"
     },
-    "revision": "c3a7dc4352816a05",
+    "revision": "9bd94ecd6e491925",
     "score": 200,
     "lives": 3,
     "seed": 107,
@@ -296,8 +296,8 @@
             "form": "winch",
             "hx": -17.5,
             "hy": -9.5,
-            "sp": 380,
-            "spMax": 380
+            "sp": 240,
+            "spMax": 240
           },
           {
             "id": 2,
@@ -323,8 +323,8 @@
             "form": "winch",
             "hx": 0.5,
             "hy": -14.5,
-            "sp": 377,
-            "spMax": 380
+            "sp": 237,
+            "spMax": 240
           }
         ],
         "gunboat": null,
@@ -603,7 +603,7 @@
                 0.48191874977215593
               ],
               "armor": "heavy",
-              "sp": 380,
+              "sp": 240,
               "form": "winch"
             },
             {
@@ -616,14 +616,14 @@
                 0.9805806756909201
               ],
               "armor": "heavy",
-              "sp": 380,
+              "sp": 240,
               "form": "winch"
             }
           ],
           "total": 2,
           "destroyed": 0,
-          "sp": 757,
-          "spMax": 760
+          "sp": 477,
+          "spMax": 480
         },
         "intermission": null,
         "director": {

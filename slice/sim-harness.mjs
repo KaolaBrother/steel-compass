@@ -12,9 +12,10 @@ import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
 import { createPlanner, lineOfSight } from "./nav.mjs";
-import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, NAV_COST, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, NAV_COST, OBJECTIVES, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { DUEL_SPECS } from "./duel.mjs";
 import { CARDS } from "./upgrades.mjs";
+import { evaluateMedals } from "./medals.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
 import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
@@ -1063,10 +1064,12 @@ export const ARENA_STAGE_SIM = Object.freeze({
   clearAhead: 9,
   padSlack: 0.5,
   markClear: 1,
+  dodge: 1,
 });
 
 export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold"]);
 export const DUEL_BOTS = Object.freeze(["front"]);
+export const STAGE_BOT = "stage";
 export const DUEL_SIM = Object.freeze({ seeds: 50, seedBase: 1, seconds: 300, frontRange: 9, frontSlack: 1.5, bots: Object.freeze(["idle", "hunter", "front"]) });
 export const CROWN_SIM = Object.freeze({ range: 7, lead: 0.6, gapSlack: 0.1, sweepMargin: 2.5, markMargin: 2.2, sternRange: 6.5 });
 export const DUEL_EVENTS = Object.freeze(["boss-incoming", "duel-entrance-completed", "duel-phase-broken", "boss-phase-changed", "duel-finale-started", "boss-destroyed", "level-complete"]);
@@ -1131,7 +1134,7 @@ function stageGoal(mode, sim) {
 }
 
 function pickFor(mode, state) {
-  if ((mode !== "defender" && !OBJECTIVE_BOTS.includes(mode)) || !state.objective) return 0;
+  if ((mode !== "defender" && mode !== STAGE_BOT && !OBJECTIVE_BOTS.includes(mode)) || !state.objective) return 0;
   const cards = state.upgrades.drop.cards.map((i) => CARDS[i].id);
   for (const id of ARENA_STAGE_SIM.huntPicks) {
     const k = cards.indexOf(id);
@@ -1517,12 +1520,46 @@ function faceThreat(sim) {
   return near ? faceMove(p, near.x - p.x, near.y - p.y) : null;
 }
 
-export function createStageBot(mode) {
-  if (!ARENA_BOTS.includes(mode) && !OBJECTIVE_BOTS.includes(mode) && !DUEL_BOTS.includes(mode)) throw new Error(`unknown arena bot ${mode}`);
+function stageMode(state) {
+  const kind = state.objective?.kind;
+  return OBJECTIVE_BOTS.includes(kind) ? kind : "hunter";
+}
+
+function mortarMark(state) {
+  const p = state.player;
+  const reach = SPECIALS.mortar.blast + TANK.radius + ARENA_STAGE_SIM.dodge;
+  for (const t of state.enemies) {
+    const a = t.attack;
+    if (a?.kind !== "mortar" || a.stage !== "aim") continue;
+    const dx = p.x - a.aim.x;
+    const dy = p.y - a.aim.y;
+    const d = Math.hypot(dx, dy);
+    if (d < reach) return d > 1e-6 ? { at: a.aim, ux: dx / d, uy: dy / d } : { at: a.aim, ux: p.fx, uy: p.fy };
+  }
+  return null;
+}
+
+function dodgeMortar(sim, navigator, action) {
+  const { state, ctx } = sim;
+  const mark = state.alive ? mortarMark(state) : null;
+  if (!mark) return action;
+  const p = state.player;
+  const out = SPECIALS.mortar.blast + TANK.radius + 2 * ARENA_STAGE_SIM.dodge;
+  const goal = { at: [mark.at.x + mark.ux * out, mark.at.y + mark.uy * out], radius: ARENA_STAGE_SIM.padSlack };
+  const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], goal, state.time, state.step, null) ?? { x: Math.round(mark.ux * DRIVE.axisMax), y: Math.round(mark.uy * DRIVE.axisMax) };
+  return { ...action, move };
+}
+
+export function createStageBot(bot) {
+  if (bot !== STAGE_BOT && !ARENA_BOTS.includes(bot) && !OBJECTIVE_BOTS.includes(bot) && !DUEL_BOTS.includes(bot)) throw new Error(`unknown arena bot ${bot}`);
   const navigator = createNavigator();
   return (sim) => {
+    if (bot === STAGE_BOT) return dodgeMortar(sim, navigator, act(sim, stageMode(sim.state)));
+    return act(sim, bot);
+  };
+  function act(sim, mode) {
     const { state, ctx } = sim;
-    if (state.upgrades.drop?.phase === "offer") return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, pick: pickFor(mode, state) };
+    if (state.upgrades.drop?.phase === "offer") return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, pick: pickFor(bot === STAGE_BOT ? bot : mode, state) };
     if (mode === "idle" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
     if (mode === "front") return frontAction(sim, navigator);
     if ((mode === "defender" || mode === "hunter" || OBJECTIVE_BOTS.includes(mode)) && state.objective.kind === "hunt" && state.intermission === null && (state.upgrades.drop?.phase ?? "none") !== "ground") return huntAction(sim, navigator);
@@ -1535,7 +1572,7 @@ export function createStageBot(mode) {
     let move = navigate(ctx.planner, ctx.world, navigator, state.player, tanks, stageGoal(mode, sim), state.time, state.step, null);
     if (!move && mode === "defender") move = faceThreat(sim);
     return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
-  };
+  }
 }
 
 export function runArenaStage(options = {}) {
@@ -1551,6 +1588,7 @@ export function runArenaStage(options = {}) {
   const bot = createStageBot(mode);
   const sweep = options.sweep === true ? createStageSweep(sim) : null;
   const actions = options.record ? [] : null;
+  const log = options.medals === true ? [...sim.events] : null;
   const m = {
     seed,
     bot: mode,
@@ -1581,6 +1619,7 @@ export function runArenaStage(options = {}) {
     const action = bot(sim);
     actions?.push(action);
     const events = stepArenaSlice(sim, action);
+    log?.push(...events);
     const { state } = sim;
     for (const e of events) {
       if (e.type === "enemy-spawned") m.spawned += 1;
@@ -1620,6 +1659,7 @@ export function runArenaStage(options = {}) {
   m.refillPending = emptyAt === null ? 0 : state.step - emptyAt;
   m.hash = arenaHash(sim);
   if (actions) m.actions = actions;
+  if (log) m.medals = evaluateMedals(log, state, stage.medals ?? []).filter((x) => x.earned).map((x) => x.id);
   if (sweep) m.sweep = sweep.done();
   return m;
 }
@@ -1908,4 +1948,130 @@ export function arenaTableDigest(table) {
     }
   }
   return a.toString(16).padStart(8, "0");
+}
+
+export const CAMPAIGN_SIM = Object.freeze({
+  seeds: 50,
+  seedBase: 1,
+  seconds: 600,
+  parQuantile: 0.75,
+  parStep: 5,
+  parShare: 0.5,
+  bands: Object.freeze([
+    Object.freeze({ from: 1, to: 1, clear: Object.freeze([0.94, 1]), lives: 1 }),
+    Object.freeze({ from: 2, to: 3, clear: Object.freeze([0.76, 0.96]), lives: 2 }),
+    Object.freeze({ from: 4, to: 6, clear: Object.freeze([0.66, 0.9]), lives: 2 }),
+    Object.freeze({ from: 7, to: 9, clear: Object.freeze([0.56, 0.86]), lives: 2 }),
+    Object.freeze({ from: 10, to: 10, clear: Object.freeze([0.46, 0.8]), lives: 2 }),
+  ]),
+  duels: Object.freeze({ warden: 0.9, marshal: 0.8, crown: 0.6 }),
+  duelFront: 0.1,
+});
+
+function quantile(values, q) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))];
+}
+
+export function campaignBand(number) {
+  return CAMPAIGN_SIM.bands.find((b) => number >= b.from && number <= b.to) ?? null;
+}
+
+export function suggestedPar(p75, previous) {
+  const step = CAMPAIGN_SIM.parStep;
+  const own = p75 === null ? null : Math.ceil(p75 / step) * step;
+  if (own === null) return null;
+  return previous === null ? own : Math.max(own, previous + step);
+}
+
+export function runCampaignTable(options = {}) {
+  const seeds = options.seeds ?? CAMPAIGN_SIM.seeds;
+  const base = options.seedBase ?? CAMPAIGN_SIM.seedBase;
+  const seconds = options.seconds ?? CAMPAIGN_SIM.seconds;
+  const rows = [];
+  let previousPar = null;
+  let previousSuggested = null;
+  for (const entry of options.registry) {
+    const stage = entry.stage;
+    const runs = [];
+    const idle = [];
+    for (let k = 0; k < seeds; k += 1) {
+      runs.push(runArenaStage({ stage, bot: STAGE_BOT, seed: base + k, seconds, medals: true }));
+      idle.push(runArenaStage({ stage, bot: "idle", seed: base + k, seconds }));
+    }
+    const wins = runs.filter((r) => r.outcome === "level-complete");
+    const clears = wins.map((r) => r.time);
+    const losses = {};
+    for (const r of runs) if (r.outcome !== "level-complete") losses[r.cause ?? r.outcome] = (losses[r.cause ?? r.outcome] ?? 0) + 1;
+    const medals = (stage.medals ?? []).map((md) => ({ id: md.id, earned: runs.filter((r) => r.medals.includes(md.id)).length }));
+    const band = campaignBand(entry.number);
+    const share = wins.length / runs.length;
+    const medianClear = median(clears);
+    const p75 = quantile(clears, CAMPAIGN_SIM.parQuantile);
+    const medianLives = median(runs.map((r) => r.livesLost));
+    const suggested = suggestedPar(p75, previousSuggested);
+    const duel = bossPhaseOf(stage) >= 0 ? runDuelTable({ stage, seeds, seedBase: base }) : null;
+    const boss = duel ? stage.phases[duel.phase].objective.boss : null;
+    const duelRow = (bot) => duel.rows.find((r) => r.bot === bot);
+    rows.push({
+      number: entry.number,
+      stage: stage.id,
+      seeds: runs.length,
+      wins: wins.length,
+      losses,
+      medianClear,
+      p75,
+      medianLives,
+      medianScore: median(runs.map((r) => r.score)),
+      stars: [1, 2, 3].map((n) => runs.filter((r) => r.stars === n).length),
+      medals,
+      idleWins: idle.filter((r) => r.outcome === "level-complete").length,
+      par: stage.par,
+      suggested,
+      band,
+      inBand: band !== null && share >= band.clear[0] - 1e-9 && share <= band.clear[1] + 1e-9 && medianLives <= band.lives,
+      halfPar: medianClear !== null && medianClear >= CAMPAIGN_SIM.parShare * stage.par,
+      rising: previousPar === null || stage.par > previousPar,
+      duel: duel && { boss, hunter: duelRow("hunter").wins, front: duelRow("front").wins, idle: duelRow("idle").wins, seeds: duel.seeds, medianClear: duelRow("hunter").medianClear, medianLives: duelRow("hunter").medianLivesLost, inBand: duelRow("hunter").wins >= CAMPAIGN_SIM.duels[boss] * duel.seeds - 1e-9 && duelRow("front").wins <= CAMPAIGN_SIM.duelFront * duel.seeds + 1e-9 && duelRow("idle").wins === 0 },
+      hashes: [...runs.map((r) => r.hash), ...idle.map((r) => r.hash), ...(duel ? duel.rows.flatMap((r) => r.hashes) : [])],
+    });
+    previousPar = stage.par;
+    previousSuggested = suggested;
+  }
+  return { seeds, seedBase: base, seconds, rows };
+}
+
+export function formatCampaignTable(table) {
+  const lines = [`campaign table: stage bot and idle bot, ${table.seeds} seeds per stage from seed ${table.seedBase}, ${table.seconds} s limit; par from the ${CAMPAIGN_SIM.parQuantile * 100}th-percentile clear in ${CAMPAIGN_SIM.parStep} s steps, rising`];
+  lines.push("stage | won   | band        | lives (≤) | losses                     | median clear s | p75 s | par | suggested | ≥ ½ par | rising | idle won | stars 1/2/3 | medals");
+  for (const r of table.rows) {
+    const losses = Object.keys(r.losses).sort().map((k) => `${k} ${r.losses[k]}`).join(", ") || "none";
+    const band = r.band ? `${Math.round(r.band.clear[0] * r.seeds)}–${Math.round(r.band.clear[1] * r.seeds)}` : "—";
+    lines.push(
+      [
+        String(r.number).padStart(5),
+        `${r.wins}/${r.seeds}`.padEnd(5),
+        `${band} ${r.inBand ? "ok" : "OUT"}`.padEnd(11),
+        `${fmt(r.medianLives)} (${r.band?.lives ?? "—"})`.padStart(9),
+        losses.padEnd(26),
+        fmt(r.medianClear, 1).padStart(14),
+        fmt(r.p75, 1).padStart(5),
+        String(r.par).padStart(3),
+        String(r.suggested ?? "—").padStart(9),
+        (r.halfPar ? "ok" : "NO").padStart(7),
+        (r.rising ? "ok" : "NO").padStart(6),
+        `${r.idleWins}/${r.seeds}`.padStart(8),
+        r.stars.join("/").padStart(11),
+        r.medals.map((m) => `${m.id} ${m.earned}`).join(", "),
+      ].join(" | "),
+    );
+  }
+  for (const r of table.rows) {
+    if (!r.duel) continue;
+    const d = r.duel;
+    lines.push(`duel ${r.number} ${d.boss}: hunter ${d.hunter}/${d.seeds} (≥ ${Math.round(CAMPAIGN_SIM.duels[d.boss] * d.seeds)}), median clear ${fmt(d.medianClear, 1)} s, lives lost ${fmt(d.medianLives)}; front ${d.front}/${d.seeds} (≤ ${Math.round(CAMPAIGN_SIM.duelFront * d.seeds)}); idle ${d.idle}/${d.seeds}; ${d.inBand ? "ok" : "OUT"}`);
+  }
+  lines.push(`run digest: ${arenaTableDigest(table)}`);
+  return lines.join("\n");
 }

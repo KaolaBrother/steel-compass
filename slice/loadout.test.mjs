@@ -8,7 +8,7 @@ import { armTank, fireShell } from "./ballistics.mjs";
 import { createTank } from "./kinematics.mjs";
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, fortifyTargets, isUnlocked, lobPose, loadoutUnlocks, normalizeLoadout } from "./loadout.mjs";
 import { syncWorldProps } from "./world-props.mjs";
-import { ARENA_VIEW, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNITS, UNLOCKS } from "./tuning.mjs";
+import { ARENA_VIEW, GUNS, HULLS, LOADOUT, MOMENTUM, PICKUP, SIM, SUPPORT, UNITS, UNLOCKS } from "./tuning.mjs";
 
 const DT = SIM.dt;
 const steps = (seconds) => Math.round(seconds / DT);
@@ -210,6 +210,25 @@ test("the Railgun charges for 0.8 s, then pierces masonry and exactly one tank",
   assert.equal(row[2].sp, UNITS.armor.sp);
   assert.ok(row[0].sp < UNITS.armor.sp && row[1].sp < UNITS.armor.sp);
   assert.ok(Math.abs(beam.end.x - row[1].x) < 1.2, "the beam stops on the second tank");
+});
+
+test("a trigger while the Railgun charges does not restart the charge, so a reload shorter than the charge still fires", () => {
+  const s = sim(OPEN, { gun: "railgun" });
+  const p = s.state.player;
+  face(p, 1, 0);
+  p.rapidFire = true;
+  s.state.pickups.activeBonuses.push({ type: "rapid-fire", timer: 10 });
+  s.state.upgrades.momentum.overdrive = { active: true, until: 99 };
+  assert.ok(GUNS.railgun.reload * PICKUP.rapidFireReload * MOMENTUM.overdrive.reload < GUNS.railgun.charge);
+  const log = run(s, { fire: true, aim: { x: 127, y: 0 } }, steps(3));
+  const charges = log.filter((e) => e.type === "rail-charge-started");
+  const beams = log.filter((e) => e.type === "shot-fired" && e.beam === true && e.owner === p.id);
+  assert.ok(beams.length >= 2, `beams ${beams.length}`);
+  assert.equal(charges.length - beams.length <= 1, true);
+  for (const beam of beams) {
+    const charge = charges.find((c) => c.shot === beam.shell);
+    assert.ok(charge && Math.abs((beam.step - charge.step) * DT - GUNS.railgun.charge) < 1.5 * DT);
+  }
 });
 
 test("Smoke conceals for 8 s: no sight line crosses the cloud until it clears", () => {

@@ -74,7 +74,7 @@ test("the encounter breaches the two winch houses and then duels the Marshal, it
 });
 
 test("on a few seeds the idle bot loses, the breach bot breaches both winch houses and meets the Marshal, and one of them clears the stage", () => {
-  const seeds = [10, 1, 2];
+  const seeds = [5, 4, 7];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
   const runs = seeds.map((seed) => runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "breach", seed }));
   for (const r of runs) assert.ok(r.duel.some((e) => e.type === "boss-incoming"), `breach seed ${r.seed}`);

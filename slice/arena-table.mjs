@@ -1,4 +1,4 @@
-import { ARENA_BOTS, formatArenaStageSweep, formatArenaStageTable, formatDuelTable, runArenaSeedSet, runArenaStageSweep, runDuelTable } from "./sim-harness.mjs";
+import { ARENA_BOTS, formatArenaStageSweep, formatArenaStageTable, formatCampaignTable, formatDuelTable, runArenaSeedSet, runArenaStageSweep, runCampaignTable, runDuelTable } from "./sim-harness.mjs";
 import { CITADEL_PROVING_STAGE } from "./arenas/citadel-proving.mjs";
 import { SIEGE_PROVING_STAGE } from "./arenas/siege-proving.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
@@ -16,6 +16,10 @@ function arg(name) {
 }
 
 const number = (name) => (arg(name) === undefined ? undefined : Number(arg(name)));
+if (process.argv.includes("--campaign")) {
+  process.stdout.write(`${formatCampaignTable(runCampaignTable({ registry: ARENA_REGISTRY, seeds: number("--seeds"), seedBase: number("--seed-base"), seconds: number("--seconds") }))}\n`);
+  process.exit(0);
+}
 const bots = arg("--bots") === undefined ? ARENA_BOTS : arg("--bots").split(",");
 const asked = arg("--stage");
 const stage = asked === undefined || asked === PROVING_STAGE.id ? PROVING_STAGE : registeredStage(asked, TABLE_REGISTRY)?.stage;

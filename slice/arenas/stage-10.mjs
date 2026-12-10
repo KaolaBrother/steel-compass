@@ -17,7 +17,7 @@ import {
 export const HUB = Object.freeze([-8, 2]);
 export const INNER = 7.5;
 export const OUTER = 14.5;
-export const BATTERY_SP = 400;
+export const BATTERY_SP = 200;
 
 function ring(r, from, to) {
   return wall({ material: "masonry", height: "full", path: arc(HUB[0], HUB[1], r, from, to) });
@@ -104,7 +104,7 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
   name: "最后的围城 · 守烽火，破攻城炮，战城堡王冠",
   arena: STAGE_10,
   level: 10,
-  par: 300,
+  par: 175,
   medals: STAGE_10_MEDALS,
   phases: [
     {
@@ -112,7 +112,7 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "first-assault", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "fast" }] },
-        { id: "sappers", gates: ["south", "east"], trigger: { at: 18 }, units: [{ unit: "sapper" }, { unit: "basic", role: "hunter" }] },
+        { id: "sappers", gates: ["south", "east"], trigger: { at: 18 }, units: [{ unit: "sapper" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
         { id: "mortar-line", gates: ["west"], trigger: { at: 40 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "fast" }] },
         { id: "heavy-push", gates: ["east", "north"], trigger: { left: 1 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
         { id: "last-wave", gates: ["south", "west"], trigger: { at: 70 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },
@@ -125,7 +125,7 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
         { id: "battery-guard", gates: ["west", "south"], trigger: { at: 0 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
         { id: "rail-tower", gates: ["north"], trigger: { at: 15 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "assault" }] },
         { id: "relief", gates: ["east", "south"], trigger: { at: 35 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault", carrier: "shield" }, { unit: "sapper" }] },
-        { id: "last-stand", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "assault" }] },
+        { id: "last-stand", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
       ],
     },
     {

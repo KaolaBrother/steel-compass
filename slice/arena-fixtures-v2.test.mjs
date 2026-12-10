@@ -9,14 +9,14 @@ import { createStageBot } from "./sim-harness.mjs";
 
 const SPECS = new Map([
   [1, { hash: "5ef032893d56f664", bot: "defender", cut: 480 }],
-  [2, { hash: "ff67efa2a1a8290b", bot: "escort", cut: 480 }],
-  [3, { hash: "957db6490fa55d27", bot: "breach", cut: 480 }],
-  [4, { hash: "fd718b3d9838d58b", bot: "hold", cut: 480 }],
-  [5, { hash: "69e47f04304138e6", bot: "breach", cut: 778 }],
+  [2, { hash: "7e372923a6c6ac46", bot: "escort", cut: 480 }],
+  [3, { hash: "b05ece3c450cb207", bot: "breach", cut: 480 }],
+  [4, { hash: "77900c2e7679949d", bot: "hold", cut: 480 }],
+  [5, { hash: "8710fff8cd1cb3e6", bot: "breach", cut: 870 }],
   [6, { hash: "e60065b3ed6a81b0", bot: "escort", cut: 720 }],
-  [7, { hash: "f7a88834b3c02acc", bot: "breach", cut: 480 }],
-  [8, { hash: "3d2fd990d48a0697", bot: "hold", cut: 480 }],
-  [9, { hash: "999ed020921232f0", bot: "escort", cut: 480 }],
+  [7, { hash: "7d16d6247b621541", bot: "breach", cut: 480 }],
+  [8, { hash: "9f48b5edf90fdb24", bot: "hold", cut: 480 }],
+  [9, { hash: "95a0596da27825b9", bot: "escort", cut: 480 }],
   [10, { hash: "7acbb9da9f24b83b", bot: "defender", cut: 485 }],
 ]);
 

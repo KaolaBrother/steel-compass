@@ -16,7 +16,7 @@
       "name": "运河大桥 · Canal Bridge",
       "revision": "1c31867a7699ad0c"
     },
-    "revision": "04e8c2db00dfb70f",
+    "revision": "074a249dd45ca209",
     "score": 300,
     "lives": 3,
     "seed": 104,
@@ -488,7 +488,7 @@
         "objective": {
           "kind": "hold",
           "status": "active",
-          "progress": 0.07662037037037017,
+          "progress": 0.06895833333333315,
           "markers": [
             {
               "$r": 1
@@ -502,7 +502,7 @@
                 "$r": 1
               },
               "radius": 3.5,
-              "seconds": 36,
+              "seconds": 40,
               "form": null,
               "fill": 5.516666666666652
             },
@@ -513,7 +513,7 @@
                 -0.5
               ],
               "radius": 3.5,
-              "seconds": 31,
+              "seconds": 35,
               "form": null,
               "fill": 0
             }

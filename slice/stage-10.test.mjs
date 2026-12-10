@@ -67,7 +67,7 @@ test("the encounter defends the beacon, breaches the two siege batteries and the
 });
 
 test("a breach run holds the beacon, then breaks both batteries while a wall section falls in play, and meets the Crown", () => {
-  const r = play(STAGE_10_ENCOUNTER, createStageBot("breach"), 1);
+  const r = play(STAGE_10_ENCOUNTER, createStageBot("breach"), 6);
   const settled = r.log.filter((e) => e.type === "objective-progress" && e.status !== "active").map((e) => [e.kind, e.status]);
   assert.deepEqual(settled.slice(0, 2), [["defend", "won"], ["breach", "won"]]);
   assert.ok(r.log.some((e) => e.type === "boss-incoming" && e.encounter === "crown"));

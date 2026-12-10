@@ -7,7 +7,8 @@ import { validateStage } from "./ai/director.mjs";
 import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
 import { STAGE_01, STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
-import { ARENA_BUDGET, ARMOUR, DIRECTOR, UNITS } from "./tuning.mjs";
+import { staticPenetration } from "./kinematics.mjs";
+import { ARENA_BUDGET, ARMOUR, COLLISION, DIRECTOR, PROPS, UNITS } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_01);
 
@@ -72,4 +73,30 @@ test("on a few seeds the idle bot loses and the defender bot clears", () => {
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_01_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
   const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_01_ENCOUNTER, bot: "defender", seed }).outcome === "level-complete");
   assert.ok(cleared.length >= seeds.length - 1, `defender cleared ${cleared.length} of ${seeds.length}`);
+});
+
+function fallOnShielded(stage, kind, along, side) {
+  const sim = createArenaSlice(stage, { seed: 1 });
+  sim.state.director.queue = [];
+  sim.state.director.fired = sim.state.director.fired.map(() => true);
+  const i = sim.ctx.compiled.props.findIndex((q) => q.kind === "topple" && q.becomes === kind);
+  const q = sim.ctx.compiled.props[i];
+  const [fx, fy] = q.falls[0];
+  const length = PROPS.topple.length[q.form];
+  const p = sim.state.player;
+  const start = [q.at[0] + fx * length * along - fy * side, q.at[1] + fy * length * along + fx * side];
+  Object.assign(p, { x: start[0], y: start[1], vx: 0, vy: 0, invincible: Infinity });
+  Object.assign(sim.state.world.props[i], { dir: 0, state: "creaking", t: PROPS.topple.creak });
+  const log = [];
+  for (let k = 0; k < 3; k += 1) log.push(...stepArenaSlice(sim, { move: { x: 0, y: 0 } }));
+  return { sim, log, start, p };
+}
+
+test("the bell tower sets a tank it cannot crush beside its fallen length in the same step", () => {
+  const { sim, log, start, p } = fallOnShielded(STAGE_01_ENCOUNTER, "low-cover", 0.5, 0);
+  const fell = log.find((e) => e.type === "prop-settled" && e.state === "fallen");
+  assert.ok(fell, "the tower falls");
+  assert.ok(sim.state.alive && p.sp > 0);
+  assert.equal(staticPenetration(sim.ctx.world, p), 0);
+  assert.ok(Math.hypot(p.x - start[0], p.y - start[1]) <= COLLISION.clearReach);
 });
