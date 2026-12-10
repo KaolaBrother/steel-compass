@@ -100,6 +100,8 @@ test("the campaign walks five biomes, two stages each, along one day", () => {
   const biomes = STAGES.map((stage) => stageTheme(stage.level).biome);
   assert.deepEqual(biomes, ["courtyard", "courtyard", "desert", "desert", "river", "river", "citadel", "citadel", "siege", "siege"]);
   assert.deepEqual(STAGE_THEMES[1].sun, { azimuthDeg: 35, elevationDeg: 48, intensity: 3.4, color: [1, 0.95, 0.84] });
+  assert.equal(STAGE_THEMES[2].hour, "late morning");
+  assert.deepEqual(STAGE_THEMES[2].sun, { azimuthDeg: 20, elevationDeg: 58, intensity: 3.5, color: [1, 0.97, 0.9] });
   assert.deepEqual(STAGE_THEMES[4].sun, { azimuthDeg: 65, elevationDeg: 20, intensity: 3.6, color: [1, 0.56, 0.26] });
   assert.deepEqual(STAGE_THEMES[9].sun, { azimuthDeg: 300, elevationDeg: 52, intensity: 0.9, color: [0.5, 0.62, 1] });
   assert.deepEqual(STAGE_THEMES[9].clear, [0.012, 0.016, 0.035]);

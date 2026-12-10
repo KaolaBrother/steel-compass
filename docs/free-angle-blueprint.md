@@ -1266,32 +1266,39 @@ document first.
    above grouped for meshing, so that every solid, chunk, terrain region and water body appears
    exactly once; `lamps` holds the authored lamp positions.
 3. **Sim state read by the view** — tanks as in §2.2; shells `{ id, x, y, h, dx, dy, faction }`;
-   chunks `{ id, state }`; props `{ id, kind, state, t }`; objective
-   `{ kind, status, progress, markers }`; `worldRevision`.
+   chunks `{ id, state }`; props `{ id, kind, state, t }`; cover
+   `{ id, kind, state, t }`; objective `{ kind, status, progress, markers }`; gates
+   `{ name, state }` (`idle` or `warning` when the director is about to use the gate);
+   `worldRevision` and `sightRevision`.
    B2 (`slice/world-props.mjs`) fixes the world part. `createWorldProps(arena)` returns the
    rebuildable context: a live copy of the arena whose `solids` add every collider a toy can
    gain (a topple's fallen shapes, a bridge's banks under its deck, a drawbridge's leaf, a switch
    post) behind the compiled ones, the planner, its world and the ballistics context over them;
    `isActive(id)` is the one liveness, mirrored into the world's `masks` for tanks.
-   `createWorldPropsState(ctx, { seed })` is plain data: `{ step, worldRevision, rng, nextFire,
-   chunks, props, fires }`, plus `storm` when the arena has one (D2: `null` between fronts, else
-   the band `{ front, s, lo, hi, ux, uy }` of `slice/weather.mjs` on the world clock, mirrored to
-   `planner.storm`; `canSee` fails beyond `STORM.sight` when the line touches the band), and `syncWorldProps(ctx, state)` rebuilds the colliders and nav from
-   it. Chunk `state` is `whole`, `cracked`, `rubble` (the solid turns `low`) or `cleared` (the
-   solid is inactive). Prop `state` by kind: barrel `idle`, `fused`, `spent`; ammo dump `intact`,
-   `damaged`, `spent`; topple `standing`, `creaking`, `fallen` (with `dir`); barrier `closed`,
-   `open`, `closing` (waits for its doorway to clear); bridge `intact`, `destroyed` (with `sp`),
-   a drawbridge `lowered`, `raising`, `raised`, `lowering`; emplacement `active`, `destroyed` (a
-   low wreck), with `faction`, `sp`, aim `ax, ay` and pad `hold`; pipeline `intact`, `burning`,
-   `spent`, with its damage `tick` and `sections: [{ state, due, fire }]` (`intact`, `burning`,
-   `burnt`), its burning sections blocking nav cells within `PROPS.pipeline.fire`. `t` is the time in the current
-   state. `fires` is `[{ id, x, y, radius, until, tick }]`, a pipeline section's fire adding
-   `pipe` and `section`. `stepWorldProps(ctx, state, tanks,
-   shells, events)` runs after `stepShells` and reads its `wall-hit` events.
+   `createWorldPropsState(ctx, { seed })` is plain data: `{ step, worldRevision, sightRevision,
+   rng, nextFire, chunks, props, cover, fires }`, plus `storm` when the arena has one (D2:
+   `null` between fronts, else the band `{ front, s, lo, hi, ux, uy }` of `slice/weather.mjs`
+   on the world clock, mirrored to `planner.storm`; `canSee` fails beyond `STORM.sight` when
+   the line touches the band), and `syncWorldProps(ctx, state)` rebuilds the colliders, cover
+   activity and nav from it. Chunk `state` is `whole`, `cracked`, `rubble` (the solid turns
+   `low`) or `cleared` (the solid is inactive). Prop `state` by kind: barrel `idle`, `fused`,
+   `spent`; ammo dump `intact`, `damaged`, `spent`; topple `standing`, `creaking`, `fallen`
+   (with `dir`); barrier `closed`, `open`, `closing` (waits for its doorway to clear); bridge
+   `intact`, `destroyed` (with `sp`), a drawbridge `lowered`, `raising`, `raised`, `lowering`;
+   emplacement `active`, `destroyed` (a low wreck), with `faction`, `sp`, aim `ax, ay` and pad
+   `hold`; pipeline `intact`, `burning`, `spent`, with its damage `tick` and
+   `sections: [{ state, due, fire }]` (`intact`, `burning`, `burnt`), its burning sections
+   blocking nav cells within `PROPS.pipeline.fire`. Cover `state` is `intact`, `burning` or
+   `burned`; only an awning burns, a burning awning still conceals, and a burned one is inactive
+   for sight. `t` is the time in the current state. `fires` is
+   `[{ id, x, y, radius, until, tick }]`, a pipeline section's fire adding `pipe` and `section`.
+   `stepWorldProps(ctx, state, tanks, shells, events)` runs after `stepShells` and reads its
+   `wall-hit` events.
    C0 fixes the rest: `arenaView(sim)` returns `{ time, phase, phases, outcome, score, lives,
-   tanks, beacon, shells, chunks, props, objective, worldRevision, supply }`. `objective` is
-   `{ kind: "defend" | "hunt", status: "active" | "won" | "lost", progress, markers }`, with
-   `progress` running 0 to 1 (beacon SP lost, or the hunt target's SP lost). The beacon is a
+   tanks, beacon, shells, chunks, props, cover, objective, gates, worldRevision, sightRevision,
+   supply }`.
+   `objective` is `{ kind: "defend" | "hunt", status: "active" | "won" | "lost", progress,
+   markers }`, with `progress` running 0 to 1 (beacon SP lost, or the hunt target's SP lost). The beacon is a
    static target `{ id: -1, unit: "beacon", armor: "structure", x, y, fx, fy, sp, spMax }`;
    the `structure` armour class takes ×1 from every side. A tank may carry `carrier` (the
    pickup it drops) and `marked` (the hunt target).
@@ -1300,10 +1307,18 @@ document first.
    upgrade card in `CARDS` of `slice/upgrades.mjs` also carries `desc`, the Chinese rules line
    the pick screen shows; `text` stays the English design note and is the fallback.
    `createWorldView` and `createWorldMeshes` take an optional `look`; `"courtyard"` dresses the
-   existing ground, decor and backdrop layers (paving, fountain rim, houses) without adding a
-   mesh; `"desert"` (D2) adds ripples, ruts, wadi plates, bunker slabs and backdrop dunes the
-   same way. The arena HUD clock gains the kind `storm` (`沙暴`, the time to the next front or
-   the time the front takes to pass).
+   existing ground, decor, cliff and backdrop layers (paving, the fountain rim, houses, terrace
+   capstones, ramp steps and parapet caps) without adding a mesh; `"desert"` (D2) adds ripples,
+   ruts, wadi plates, bunker slabs and backdrop dunes the same way. The arena HUD clock gains the
+   kind `storm` (`沙暴`, the time to the next front or the time the front takes to pass). The
+   beacon, start pad and gate markers are shared procedural meshes. The beacon material follows
+   its remaining SP thirds, a gate glows and pulses in its `warning` state, and marker changes
+   are material or transform writes after creation. An awning's posts are part of the static
+   decor; its striped cloth is one procedural mesh per authored awning, glows and shrinks
+   while `burning`, and leaves the scene in the `burned` end state. `arenaMarkers(sim)` is the
+   lightweight `{ beacon, gates }` subset of the view read by those meshes. The arena takes the
+   four nearest authored lamps and cross-fades them inside the light pool's fixed four lamp
+   slots; the pulse slots stay reserved for fire, explosions and pickups.
    E1 (`slice/loadout.mjs`) adds the loadout. `createArenaSlice(stage, { seed, lives, score,
    loadout })` takes `{ hull, gun, support }`, and the state keeps it as `loadout`; an unknown
    choice falls back to `LOADOUT.start` (Vanguard, Cannon, Missile strike). The player tank's
@@ -1319,9 +1334,9 @@ document first.
    derived from stars through `UNLOCKS` of `slice/tuning.mjs` and never stored.
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
-   `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
-   `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`, `overdrive-started`,
-   `overdrive-ended`, `storm-front { front }`, `enemy-stalled` (harness only).
+   `cover-triggered`, `cover-settled`, `fire-started`, `fire-ended`, `objective-progress`,
+   `phase-changed`, `supply-landed`, `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`,
+   `overdrive-started`, `overdrive-ended`, `storm-front { front }`, `enemy-stalled` (harness only).
    B1 (`slice/ballistics.mjs`) fixes the shell events: every shell–tank contact is
    `armour-hit { shell, target, zone, multiplier, damage, ricochet, heading }` with `zone` one of
    `front`, `side`, `rear`; a bounce off armour, steel or rock is
@@ -1343,8 +1358,11 @@ document first.
    carries `blast`, a captured emplacement `captured` and `faction`); `prop-settled { at, prop,
    kind, state, revision, x, y }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
    until }` and `fire-ended { at, fire, x, y }`; a pipeline section's pair adds `section` and
-   `revision` (and `prop` on `fire-ended`), and its first `prop-triggered` carries `section`. Every event that changed a collider carries the
-   new `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
+   `revision` (and `prop` on `fire-ended`), and its first `prop-triggered` carries `section`.
+   An awning records `cover-triggered { at, cover, kind, state, x, y }` when fire reaches it
+   and `cover-settled { at, cover, kind, state, revision, sightRevision, x, y }` when it has
+   burned away. Every event that changed a collider or active cover carries the new
+   `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
    with `cause` `splash`, `fire`, `crush` or `fall`. Cook-off shells are `shot-fired` with
    `source` `neutral` and `owner` `prop:<id>`; an emplacement's shells carry its `faction`. The
    numbers live in `PROPS`, `MASONRY` and `BURN` of `slice/tuning.mjs`.

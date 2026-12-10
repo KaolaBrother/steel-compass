@@ -12,10 +12,56 @@ function decayed(pulse) {
   return pulse.intensity * left * left;
 }
 
+function ease(t) {
+  const k = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  return k * k * (3 - 2 * k);
+}
+
+function sameLight(a, b) {
+  if (!a || !b) return a === b;
+  return a.x === b.x && a.y === b.y && a.z === b.z && a.intensity === b.intensity && a.range === b.range
+    && a.color[0] === b.color[0] && a.color[1] === b.color[1] && a.color[2] === b.color[2];
+}
+
+function copyLight(light) {
+  return light ? { ...light, color: [...light.color] } : null;
+}
+
+function blendLight(from, to, t) {
+  const k = ease(t);
+  if (!from) return { ...to, color: [...to.color], intensity: to.intensity * k };
+  if (!to) return { ...from, color: [...from.color], intensity: from.intensity * (1 - k) };
+  if (t < 0.5) return { ...from, color: [...from.color], intensity: from.intensity * (1 - ease(t * 2)) };
+  return { ...to, color: [...to.color], intensity: to.intensity * ease((t - 0.5) * 2) };
+}
+
+function lightKey(light) {
+  return light ? `${light.x}:${light.y}:${light.z}` : "";
+}
+
+function arrangedTargets(targets, current, live) {
+  const arranged = new Array(LIGHT_POOL.lamps).fill(null);
+  const remaining = targets.map((light, index) => ({ light, index, key: lightKey(light) }));
+  for (let index = 0; index < live; index += 1) {
+    const key = lightKey(current[index]);
+    const hit = remaining.findIndex((target) => target.key === key);
+    if (hit >= 0) {
+      arranged[index] = remaining[hit].light;
+      remaining.splice(hit, 1);
+    }
+  }
+  for (let index = 0; index < live; index += 1) {
+    if (arranged[index] || remaining.length === 0) continue;
+    arranged[index] = remaining.shift().light;
+  }
+  return arranged;
+}
+
 export function createLightPool(engine, { maxLamps = LIGHT_POOL.lamps, pulses: pulsesEnabled = true } = {}) {
   const slots = [];
   const pulses = new Array(LIGHT_POOL.pulses).fill(null);
   let lamps = [];
+  let fades = new Array(LIGHT_POOL.lamps).fill(null);
   let limitLamps = Math.min(maxLamps, LIGHT_POOL.lamps);
   let allowPulses = pulsesEnabled;
   let allocated = false;
@@ -66,6 +112,26 @@ export function createLightPool(engine, { maxLamps = LIGHT_POOL.lamps, pulses: p
     }
   }
 
+  function lightAt(index) {
+    const fade = fades[index];
+    if (!fade) return copyLight(lamps[index]) ?? null;
+    return blendLight(fade.from, fade.to, fade.age / fade.duration);
+  }
+
+  function drawFade(index) {
+    const fade = fades[index];
+    if (!fade || !allocate()) return false;
+    const t = Math.min(1, fade.age / fade.duration);
+    if (t >= 1) {
+      fades[index] = null;
+      if (fade.to) write(index, fade.to, fade.to.intensity);
+      else park(index);
+      return true;
+    }
+    const light = blendLight(fade.from, fade.to, t);
+    return write(index, light, light.intensity);
+  }
+
   function freePulse(index) {
     pulses[index] = null;
     park(LIGHT_POOL.lamps + index);
@@ -73,17 +139,30 @@ export function createLightPool(engine, { maxLamps = LIGHT_POOL.lamps, pulses: p
 
   return {
     setLamps(list = []) {
-      lamps = list.slice(0, LIGHT_POOL.lamps);
+      fades = new Array(LIGHT_POOL.lamps).fill(null);
+      lamps = new Array(LIGHT_POOL.lamps).fill(null).map((_, index) => copyLight(list[index] ?? null));
       applyLamps();
     },
+    crossfadeLamps(list = [], seconds = 0.5) {
+      const targets = arrangedTargets(list.slice(0, LIGHT_POOL.lamps).map(copyLight), lamps, limitLamps);
+      const duration = Math.max(0.01, seconds);
+      for (let index = 0; index < LIGHT_POOL.lamps; index += 1) {
+        const from = lightAt(index);
+        const to = index < limitLamps ? targets[index] : null;
+        fades[index] = sameLight(from, to) ? null : { from, to, age: 0, duration };
+      }
+      lamps = targets;
+      for (let index = 0; index < LIGHT_POOL.lamps; index += 1) drawFade(index);
+    },
     aimLamp(index, light) {
-      if (!light || index < 0 || index >= lamps.length || index >= limitLamps) return false;
+      if (!light || !lamps[index] || index < 0 || index >= lamps.length || index >= limitLamps) return false;
       return write(index, light, light.intensity);
     },
     parkLamp(index) {
       return park(index);
     },
     setQuality(preset) {
+      fades = new Array(LIGHT_POOL.lamps).fill(null);
       limitLamps = Math.min(preset.maxLamps, LIGHT_POOL.lamps);
       allowPulses = Boolean(preset.pulses);
       if (!allowPulses) {
@@ -117,6 +196,12 @@ export function createLightPool(engine, { maxLamps = LIGHT_POOL.lamps, pulses: p
     },
     update(dt) {
       let changed = false;
+      for (let index = 0; index < LIGHT_POOL.lamps; index += 1) {
+        const fade = fades[index];
+        if (!fade) continue;
+        fade.age += dt;
+        changed = drawFade(index) || changed;
+      }
       for (let index = 0; index < pulses.length; index += 1) {
         const entry = pulses[index];
         if (!entry) continue;
@@ -133,6 +218,7 @@ export function createLightPool(engine, { maxLamps = LIGHT_POOL.lamps, pulses: p
         lamps: slots.slice(0, LIGHT_POOL.lamps).filter((slot) => slot.enabled).length,
         maxLamps: limitLamps,
         pulsesEnabled: allowPulses,
+        fading: fades.filter(Boolean).length,
         pulses: pulses.map((entry) => (entry ? { priority: entry.priority, intensity: decayed(entry), age: entry.age } : null)),
         enabled: slots.filter((slot) => slot.enabled).length,
       };

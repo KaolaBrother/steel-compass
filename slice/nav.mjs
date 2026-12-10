@@ -112,6 +112,7 @@ export function lineCost(solids, cover, ax, ay, atier, bx, by, btier, sight, cou
   }
   if (sight) {
     for (const c of cover) {
+      if (c.active === 0) continue;
       if (segmentHitsShape(c.shape, ax, ay, bx, by)) return Infinity;
     }
   }

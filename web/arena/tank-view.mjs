@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { ARENA_VIEW } from "../../slice/tuning.mjs";
-import { uv2BoxGeometry } from "../fx-cards.mjs";
+import { ARENA_VIEW, FIRE } from "../../slice/tuning.mjs";
+import { uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
 import { enter, leave } from "../fx-park.mjs";
 import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
 import { DESERT_LOOK } from "./desert.mjs";
@@ -16,6 +16,10 @@ const RECOIL_DEPTH = 0.26;
 const KICK_TIME = 0.22;
 const KICK_STRENGTH = 0.09;
 const KICK_DV = 1.6;
+const GLINT_TIME = FIRE.glint;
+const GLINT_RADIUS = 0.22;
+const GLINT_SCALE_MIN = 0.55;
+const GLINT_SCALE_MAX = 1.2;
 
 function hex(hex) {
   return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
@@ -265,6 +269,7 @@ const BUILDS = {
       hull: [...baseHull(c), ...fenders(c), box(1.4, 0.08, 0.3, { y: HULL_TOP + 0.01, z: -0.72, color: c.accent })],
       turret: [...roundTurret(c, 0.6, 0.4), barrel(0.09, 1.5, 0, 0.3, -0.9, { color: c.turret }), drum(0.13, 0.13, 0.14, 10, { y: 0.3, z: -1.52, rx: -Math.PI / 2, color: DARK })],
       track: {},
+      muzzle: { x: 0, y: 0.3, z: -1.6 },
       turretY: HULL_TOP,
     };
   },
@@ -279,6 +284,7 @@ const BUILDS = {
       hull,
       turret: [...roundTurret(c, 0.46, 0.32), barrel(0.07, 1.25, 0, 0.24, -0.78, { color: c.turret })],
       track: { x: 0.95, len: 2.0 },
+      muzzle: { x: 0, y: 0.24, z: -1.42 },
       turretY: HULL_TOP,
     };
   },
@@ -292,6 +298,7 @@ const BUILDS = {
         drum(0.2, 0.2, 0.3, 10, { y: 0.26, z: -1.78, rx: -Math.PI / 2, color: c.accent }),
       ],
       track: {},
+      muzzle: { x: 0, y: 0.26, z: -1.9 },
       turretY: HULL_TOP,
     };
   },
@@ -300,6 +307,7 @@ const BUILDS = {
       hull: [...baseHull(c), ...skirts(), ...frontPlate(c), box(1.4, 0.08, 0.9, { y: HULL_TOP + 0.01, z: 0.5, color: c.accent })],
       turret: [box(1.3, 0.46, 1.1, { y: 0.23, color: c.turret }), barrel(0.1, 1.3, 0, 0.26, -0.85, { color: c.turret })],
       track: {},
+      muzzle: { x: 0, y: 0.26, z: -1.52 },
       turretY: HULL_TOP,
     };
   },
@@ -323,6 +331,7 @@ const BUILDS = {
         drum(0.46, 0.46, 0.08, 16, { y: 0.58, color: DARK }),
       ],
       track: {},
+      muzzle: { x: 0, y: 1.24, z: 0 },
       turretY: 0.94,
     };
   },
@@ -339,6 +348,7 @@ const BUILDS = {
         box(0.3, 0.1, 1.1, { y: 0.62, z: -0.55, color: c.accent }),
       ],
       track: {},
+      muzzle: { x: 0, y: 0.45, z: -3.3 },
       turretY: HULL_TOP,
     };
   },
@@ -358,6 +368,7 @@ const BUILDS = {
       ],
       turret: [drum(0.54, 0.54, 0.38, 8, { y: 0.19, z: -0.15, color: c.turret }), barrel(0.16, 1.15, 0, 0.3, -0.95, { color: c.turret })],
       track: { x: 1.12, w: 0.5 },
+      muzzle: { x: 0, y: 0.3, z: -1.55 },
       turretY: HULL_TOP,
     };
   },
@@ -375,6 +386,7 @@ const BUILDS = {
       ],
       turret: [...roundTurret(c, 0.5, 0.36), barrel(0.11, 0.95, 0, 0.28, -0.7, { color: c.turret })],
       track: {},
+      muzzle: { x: 0, y: 0.28, z: -1.2 },
       turretY: HULL_TOP,
     };
   },
@@ -387,6 +399,7 @@ const BUILDS = {
       ],
       turret: [...roundTurret(c, 0.6, 0.4), barrel(0.09, 1.55, 0, 0.3, -0.95, { color: c.turret }), drum(0.12, 0.12, 0.16, 10, { y: 0.3, z: -1.6, rx: -Math.PI / 2, color: c.accent })],
       track: {},
+      muzzle: { x: 0, y: 0.3, z: -1.72 },
       turretY: HULL_TOP,
     };
   },
@@ -400,6 +413,7 @@ const BUILDS = {
       ],
       turret: [...roundTurret(c, 0.48, 0.34), barrel(0.08, 1.35, 0, 0.26, -0.85, { color: c.turret })],
       track: { x: 0.95, len: 2.05 },
+      muzzle: { x: 0, y: 0.26, z: -1.55 },
       turretY: HULL_TOP,
     };
   },
@@ -420,6 +434,7 @@ const BUILDS = {
         box(0.36, 0.2, 1.7, { y: 0.28, color: DESERT_LOOK.palette.sandbag }),
       ],
       track: { x: 1.45, h: 0.42, len: 2.1 },
+      muzzle: { x: 0, y: 0, z: -1.62 },
       turretY: 0.82,
     };
   },
@@ -433,6 +448,7 @@ const BUILDS = {
       ],
       turret: [box(1.4, 0.48, 1.15, { y: 0.24, color: c.turret }), barrel(0.13, 1.5, 0, 0.3, -0.95, { color: c.turret })],
       track: { x: 1.18, w: 0.52, len: 2.5 },
+      muzzle: { x: 0, y: 0.3, z: -1.72 },
       turretY: HULL_TOP + 0.08,
     };
   },
@@ -468,6 +484,24 @@ function tankMaterial() {
     sharedMaterial = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.72, metalness: 0.12 });
   }
   return sharedMaterial;
+}
+
+const GLINT_GEOMETRY = uv2SphereGeometry(GLINT_RADIUS, 12, 8);
+let sharedGlintMaterial = null;
+function glintMaterial() {
+  if (!sharedGlintMaterial) {
+    sharedGlintMaterial = new MeshStandardMaterial({
+      color: 0x2a0d04,
+      emissive: 0xff5a1f,
+      emissiveIntensity: 3.4,
+      roughness: 0.6,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    });
+  }
+  return sharedGlintMaterial;
 }
 
 const geometryCache = new Map();
@@ -507,6 +541,11 @@ function kindParts(kind) {
     trackY: ((track.h ?? 0.56) / 2) * scale,
     turretY: (built.turretY ?? HULL_TOP) * scale,
     turretZ: (built.turretZ ?? 0) * scale,
+    muzzle: {
+      x: (built.muzzle?.x ?? 0) * scale,
+      y: (built.muzzle?.y ?? 0.3) * scale,
+      z: (built.muzzle?.z ?? -1.5) * scale,
+    },
     wheelbase: ((track.len ?? 2.3) / 2 - 0.3) * scale,
     trackSpan: (track.x ?? 1.02) * scale,
   };
@@ -530,6 +569,20 @@ export function createTankView({ kind, id, height = () => 0 }) {
   let kickPitch = 0;
   let kickRoll = 0;
   let lastV = null;
+  let glintNode = null;
+  let glintClock = 0;
+
+  function ensureGlint() {
+    if (!glintNode) {
+      glintNode = new Mesh(GLINT_GEOMETRY, glintMaterial());
+      glintNode.name = `arena:tank:${id}:glint`;
+    }
+    const m = parts.muzzle;
+    glintNode.position.set(m.x, m.y, m.z);
+    glintNode.scale.setScalar(GLINT_SCALE_MIN);
+    glintNode.visible = true;
+    turretMesh.add(glintNode);
+  }
 
   function name() {
     root.name = `arena:tank:${id}`;
@@ -558,6 +611,7 @@ export function createTankView({ kind, id, height = () => 0 }) {
       mesh.receiveShadow = true;
       slope.add(mesh);
     }
+    glintNode = null;
     layout();
     name();
   }
@@ -577,6 +631,9 @@ export function createTankView({ kind, id, height = () => 0 }) {
     },
     get turret() {
       return turretMesh;
+    },
+    get glintMesh() {
+      return glintNode;
     },
     get inScene() {
       return root.parent !== null && root.parent !== undefined;
@@ -616,6 +673,10 @@ export function createTankView({ kind, id, height = () => 0 }) {
     recoil() {
       recoilClock = RECOIL_TIME;
     },
+    glint() {
+      glintClock = GLINT_TIME;
+      ensureGlint();
+    },
     kick(dx, dy) {
       const magnitude = Math.hypot(dx, dy);
       if (!(magnitude > 0)) return;
@@ -628,6 +689,15 @@ export function createTankView({ kind, id, height = () => 0 }) {
       if (!(dt > 0)) return;
       if (recoilClock > 0) recoilClock = Math.max(0, recoilClock - dt);
       if (kickClock > 0) kickClock = Math.max(0, kickClock - dt);
+      if (glintClock > 0) {
+        glintClock = Math.max(0, glintClock - dt);
+        const k = 1 - glintClock / GLINT_TIME;
+        glintNode?.scale.setScalar(GLINT_SCALE_MIN + (GLINT_SCALE_MAX - GLINT_SCALE_MIN) * k);
+        if (glintClock === 0 && glintNode) {
+          glintNode.parent?.remove(glintNode);
+          glintNode = null;
+        }
+      }
     },
     reskin(nextKind, nextId) {
       if (!KIND_INFO[nextKind]) throw new Error(`unknown tank view kind: ${nextKind}`);
@@ -637,6 +707,7 @@ export function createTankView({ kind, id, height = () => 0 }) {
       view.faction = KIND_INFO[kind].faction;
       recoilClock = 0;
       kickClock = 0;
+      glintClock = 0;
       lastV = null;
       buildMeshes();
     },

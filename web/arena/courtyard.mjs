@@ -1,8 +1,10 @@
 import { heightAt } from "../../slice/kinematics.mjs";
+import { ARENA_VIEW, TERRAIN } from "../../slice/tuning.mjs";
+import { shapeCentre, shapeRing } from "./mesh-builder.mjs";
 
 export const COURTYARD_LOOK = Object.freeze({
   ground: Object.freeze([0.53, 0.47, 0.38]),
-    pavingDark: Object.freeze([0.45, 0.4, 0.32]),
+  pavingDark: Object.freeze([0.45, 0.4, 0.32]),
   road: Object.freeze([0.4, 0.38, 0.36]),
   rim: Object.freeze([0.78, 0.74, 0.66]),
   rimTop: Object.freeze([0.86, 0.83, 0.76]),
@@ -19,6 +21,13 @@ export const COURTYARD_LOOK = Object.freeze({
     Object.freeze([0.42, 0.33, 0.29]),
   ]),
   garden: Object.freeze([0.34, 0.46, 0.25]),
+  capstone: Object.freeze([0.72, 0.68, 0.58]),
+  capstoneDark: Object.freeze([0.5, 0.46, 0.39]),
+  mortar: Object.freeze([0.3, 0.25, 0.21]),
+  step: Object.freeze([0.62, 0.56, 0.45]),
+  stepEdge: Object.freeze([0.4, 0.35, 0.29]),
+  parapet: Object.freeze([0.68, 0.61, 0.5]),
+  parapetTop: Object.freeze([0.82, 0.77, 0.66]),
   ringSegments: 48,
   ringStep: 2.6,
   ringWidth: 0.55,
@@ -174,8 +183,123 @@ function houses(arena, backdrop, L) {
   }
 }
 
+
+function lerpPoint(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+function blocksAlong(g, a, b, heightOf, color, { size = 0.55, gap = 0.14, width = 0.32, height = 0.12 } = {}) {
+  const ex = b[0] - a[0];
+  const ey = b[1] - a[1];
+  const len = Math.hypot(ex, ey);
+  if (len < 0.25) return;
+  const ux = ex / len;
+  const uy = ey / len;
+  const count = Math.max(1, Math.round(len / (size + gap)));
+  const yaw = Math.atan2(ux, uy);
+  for (let k = 0; k < count; k += 1) {
+    const t = (k + 0.5) / count;
+    const x = a[0] + ex * t;
+    const y = a[1] + ey * t;
+    const base = typeof heightOf === "function" ? heightOf(x, y, t) : heightOf;
+    g.box(x, base, y, width, height, Math.max(0.2, len / count - gap), yaw, color);
+  }
+}
+
+function plateauSkin(arena, decor, L) {
+  for (const tier of arena.tiers) {
+    const ring = tier.shape.polygon;
+    const top = tier.tier * TERRAIN.tierHeight - 0.01;
+    for (let i = 0; i < ring.length; i += 1) {
+      blocksAlong(decor, ring[i], ring[(i + 1) % ring.length], top, L.capstone, { width: 0.38, height: 0.13 });
+    }
+  }
+}
+
+function rampSkin(arena, world, ground, decor, L) {
+  for (const ramp of arena.ramps) {
+    const [q0, q1, q2, q3] = ramp.polygon;
+    const steps = Math.max(2, Math.round(ramp.length / 0.72));
+    for (let k = 1; k < steps; k += 1) {
+      const t = k / steps;
+      let a = lerpPoint(q0, q3, t);
+      let b = lerpPoint(q1, q2, t);
+      const wx = b[0] - a[0];
+      const wy = b[1] - a[1];
+      const wl = Math.hypot(wx, wy) || 1;
+      a = [a[0] + (wx / wl) * 0.22, a[1] + (wy / wl) * 0.22];
+      b = [b[0] - (wx / wl) * 0.22, b[1] - (wy / wl) * 0.22];
+      const ox = ramp.axis[0] * 0.055;
+      const oy = ramp.axis[1] * 0.055;
+      const pts = [
+        [a[0] - ox, a[1] - oy],
+        [b[0] - ox, b[1] - oy],
+        [b[0] + ox, b[1] + oy],
+        [a[0] + ox, a[1] + oy],
+      ];
+      const h = ([x, y]) => [x, heightAt(world, x, y) + 0.018, y];
+      ground.quad(h(pts[0]), h(pts[1]), h(pts[2]), h(pts[3]), L.stepEdge, [0, 1, 0]);
+    }
+    for (const [a, b] of [[q0, q3], [q1, q2]]) {
+      blocksAlong(decor, a, b, (x, y) => heightAt(world, x, y) - 0.015, L.step, { size: 0.48, width: 0.22, height: 0.16 });
+    }
+  }
+}
+
+function cliffSkin(arena, world, cliffs, L) {
+  for (const solid of arena.solids) {
+    if (solid.material !== "cliff") continue;
+    const [x0, y0, x1, y1] = solid.shape.capsule;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const span = (x, y) => {
+      const a = heightAt(world, x + nx * 0.25, y + ny * 0.25);
+      const c = heightAt(world, x - nx * 0.25, y - ny * 0.25);
+      return [Math.min(a, c), Math.max(a, c)];
+    };
+    const [base0, top0] = span(x0, y0);
+    const [base1, top1] = span(x1, y1);
+    if (top0 - base0 < 0.05 && top1 - base1 < 0.05) continue;
+    blocksAlong(cliffs, [x0, y0], [x1, y1], (x, y, t) => top0 + (top1 - top0) * t - 0.015, L.capstone, { size: 0.5, width: 0.28, height: 0.1 });
+    const lowSign = heightAt(world, x0 + nx * 0.25, y0 + ny * 0.25) < heightAt(world, x0 - nx * 0.25, y0 - ny * 0.25) ? 1 : -1;
+    const a = [x0 + nx * lowSign * 0.012, y0 + ny * lowSign * 0.012];
+    const b = [x1 + nx * lowSign * 0.012, y1 + ny * lowSign * 0.012];
+    for (const part of [0.34, 0.67]) {
+      const h0 = base0 + (top0 - base0) * part;
+      const h1 = base1 + (top1 - base1) * part;
+      cliffs.wall(a, b, h0 - 0.012, h0 + 0.012, h1 - 0.012, h1 + 0.012, L.mortar);
+    }
+  }
+}
+
+function parapetSkin(arena, world, decor, L) {
+  for (const group of arena.view.solids) {
+    if (group.material !== "sandbag" || group.height !== "low") continue;
+    for (const id of group.solids) {
+      const solid = arena.solids[id];
+      const [cx, cy] = shapeCentre(solid.shape);
+      const top = heightAt(world, cx, cy) + ARENA_VIEW.heights.low - 0.015;
+      const ring = shapeRing(solid.shape, 10);
+      for (let i = 0; i < ring.length; i += 1) {
+        blocksAlong(decor, ring[i], ring[(i + 1) % ring.length], top, L.parapetTop, { size: 0.42, gap: 0.08, width: 0.24, height: 0.1 });
+      }
+    }
+  }
+}
+
+function terraces(arena, world, layers, L) {
+  plateauSkin(arena, layers.get("decor"), L);
+  rampSkin(arena, world, layers.get("ground"), layers.get("decor"), L);
+  cliffSkin(arena, world, layers.get("cliffs"), L);
+  parapetSkin(arena, world, layers.get("decor"), L);
+}
+
 export function dressCourtyard(arena, world, layers, L = COURTYARD_LOOK) {
   pavings(arena, world, layers.get("ground"), L);
   fountain(arena, world, layers.get("decor"), L);
   houses(arena, layers.get("backdrop"), L);
+  terraces(arena, world, layers, L);
 }

@@ -1,4 +1,4 @@
-import { arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
+import { arenaMarkers, arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
@@ -81,6 +81,7 @@ export function createArenaSession(stage, { seed = 1, loadout = null } = {}) {
       return stepArenaSlice(sim, action);
     },
     view: () => arenaView(sim),
+    markers: () => arenaMarkers(sim),
     poses: () => capturePoses(sim),
   };
 }
@@ -120,7 +121,7 @@ function enemiesLeft(state) {
   return state.enemies.length + state.director.queue.length;
 }
 
-export function hudInput(sim, { stageLabel, level }) {
+export function hudInput(sim, { stageLabel, level, glints = null }) {
   const { state } = sim;
   const p = state.player;
   const gun = GUNS[p.gun];
@@ -130,7 +131,9 @@ export function hudInput(sim, { stageLabel, level }) {
   const band = state.world.storm ?? null;
   for (const t of state.enemies) {
     if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
-    entities.push(state.objective.target === t.id ? { x: t.x, y: t.y, kind: "objective" } : { x: t.x, y: t.y, kind: "threat" });
+    const entity = { id: t.id, x: t.x, y: t.y, kind: state.objective.target === t.id ? "objective" : "threat" };
+    if (glints?.has(t.id) === true) entity.pulse = true;
+    entities.push(entity);
     if (state.objective.target === t.id) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });
   }
   if (state.objective.kind === "defend" && state.beacon) {

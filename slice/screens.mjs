@@ -696,11 +696,12 @@ function arrowLayout(entities, project, rect, viewport) {
       angle: Math.round((Math.atan2(dy, dx) * 180) / Math.PI * 10) / 10,
       kind: entity.kind,
       priority: entity.priority,
+      pulse: entity.pulse === true,
       distance: Math.hypot(dx, dy),
       order,
     });
   }
-  candidates.sort((a, b) => b.priority - a.priority || a.distance - b.distance || a.order - b.order);
+  candidates.sort((a, b) => (b.pulse === true ? 1 : 0) - (a.pulse === true ? 1 : 0) || b.priority - a.priority || a.distance - b.distance || a.order - b.order);
   return candidates.slice(0, ARENA_HUD.maxArrows).map(({ order, distance, ...arrow }) => arrow);
 }
 
@@ -782,6 +783,7 @@ export function arenaHudModel(input, seams) {
       || !Number.isFinite(entity.x)
       || !Number.isFinite(entity.y)
       || (entity.priority !== undefined && !Number.isFinite(entity.priority))
+      || (entity.pulse !== undefined && typeof entity.pulse !== "boolean")
     ) {
       throw new TypeError("invalid entity");
     }
@@ -790,6 +792,7 @@ export function arenaHudModel(input, seams) {
       y: entity.y,
       kind: entity.kind,
       priority: entity.priority ?? ARROW_PRIORITY[entity.kind],
+      pulse: entity.pulse === true,
     };
   });
   if (!Array.isArray(input.markers)) {

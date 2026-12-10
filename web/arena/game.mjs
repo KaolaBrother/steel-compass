@@ -39,6 +39,7 @@ import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
+import { createTelegraphs } from "./telegraph.mjs";
 import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
 import { RIVER_LOOKS } from "./river.mjs";
@@ -52,6 +53,7 @@ export const ARENA_GAME = Object.freeze({
   maxFrameSeconds: 0.25,
   lamp: Object.freeze({ height: 2.2, color: Object.freeze([1, 0.72, 0.4]), intensity: 34, range: 9 }),
   lampRefreshMeters: 4,
+  lampFadeSeconds: 0.55,
   threatRadius: 14,
   threatCount: 4,
   supply: Object.freeze({ size: 1.1, color: 0x2f8f6a, lift: 0.55, spin: 1.4 }),
@@ -262,6 +264,7 @@ async function main() {
 
   const coarse = window.matchMedia?.("(pointer: coarse)").matches === true;
   const pending = [];
+  const telegraphs = createTelegraphs();
   let loop = null;
   let lampAnchor = null;
   let outcomeShown = null;
@@ -288,6 +291,7 @@ async function main() {
   function settleSession() {
     shots.skip();
     pending.length = 0;
+    telegraphs.clear();
     for (const event of session.opening) pending.push(event);
     loop = makeLoop();
     const kind = session.sim.state.loadout.hull;
@@ -457,7 +461,7 @@ async function main() {
   function refreshLamps(x, y) {
     if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_GAME.lampRefreshMeters) return;
     lampAnchor = { x, y };
-    lightPool.setLamps(nearestLamps(arena.view.lamps, x, y, lampStyle));
+    lightPool.crossfadeLamps(nearestLamps(arena.view.lamps, x, y, lampStyle), ARENA_GAME.lampFadeSeconds);
   }
 
   start(session.seed);
@@ -507,9 +511,13 @@ async function main() {
     if (!live.has(playerView.id) && playerView.inScene) playerView.park();
     for (const [id, view] of [...pool.active]) if (!live.has(id)) pool.release(view);
     for (const e of events) {
-      if (e.type !== "shot-fired") continue;
-      const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
-      view?.recoil();
+      if (e.type === "shot-fired") {
+        const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
+        view?.recoil();
+      } else if (e.type === "barrel-glint") {
+        const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
+        view?.glint();
+      }
     }
     playerView.update(seconds);
     for (const view of pool.active.values()) view.update(seconds);
@@ -565,6 +573,7 @@ async function main() {
         onScreenChange(screen);
       }
       const events = pending.splice(0, pending.length);
+      telegraphs.note(events);
       for (const e of events) {
         if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
       }
@@ -581,7 +590,7 @@ async function main() {
       if (player) lastPlayer = { x: player.x, y: player.y, h: player.h, tx: player.tx, ty: player.ty, vx: player.vx, vy: player.vy };
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
-      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...airShots(state.air), ...missileShots(state.missiles.missiles)], events });
+      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...airShots(state.air), ...missileShots(state.missiles.missiles)], events, markers: session.markers() });
       loadoutFx.frame({ time: state.time, world: state.world, air: state.air, events });
       if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
       pickupFx.sync(pickupView(state), seconds);
@@ -615,13 +624,14 @@ async function main() {
       alarm.update(state.world, state.time);
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
-      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
+      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level, glints: telegraphs.ids() }), {
         project,
         protectedRect: protectedRect(hud, viewport),
         viewport,
       });
       hud.render(model);
       hud.update(seconds, events.map(hudEvent));
+      telegraphs.tick(seconds);
 
       if (flow.running()) {
         const out = teaching.update(seconds, { state, events });
@@ -719,6 +729,8 @@ async function main() {
         drop: state.upgrades.drop ? { phase: state.upgrades.drop.phase, x: state.upgrades.drop.x, y: state.upgrades.drop.y } : null,
         picked: [...state.upgrades.picked],
         props: state.world.props.map((q) => ({ id: q.id, kind: q.kind, state: q.state })),
+        cover: state.world.cover.map((c) => ({ id: c.id, kind: c.kind, state: c.state })),
+        gates: session.markers().gates,
       },
       meshes: countMeshes(app.scene),
       meshGroups: meshGroups(app.scene),
