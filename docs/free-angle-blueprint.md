@@ -454,10 +454,10 @@ export const STAGE_01 = arena({
 | Spec part | Holds | Compiles to |
 |---|---|---|
 | `outline` | one closed polygon, concave allowed | boundary colliders, camera limits, nav mask |
-| `terrain` | plateaus (tier 1–2), ramps, water (deep or ford, with a flow vector), surfaces (sand, mud, ice, road) | `heightAt`, tier map, cliff colliders, grip and speed table |
+| `terrain` | plateaus (tier 1–2), ramps, water (deep or ford, with a flow vector and an optional name), ravines, surfaces (sand, mud, ice, road) | `heightAt`, tier map, cliff colliders, grip and speed table; a ravine is deep water that never drains |
 | `solids` | walls along a polyline or an arc, and blocks (box, circle, polygon); a material (masonry, steel, rock, timber, sandbag) and a height (low or full) | capsule and polygon colliders; masonry walls are cut into chunks about 2 m long, each with its own state |
 | `props` | the interactive toys of §3.3 | prop state machines |
-| `cover` | concealment volumes (canopy, awning, smoke vent) | sight blockers that stop neither tanks nor shells |
+| `cover` | concealment volumes (canopy, awning, smoke vent, fog bank) | sight blockers that stop neither tanks nor shells |
 | `markers` | start, beacon, gates, perches, supply points, objective points, the convoy path | spawn, objective and AI anchors |
 
 `compileArena(spec)` returns colliders with a spatial hash, the chunk list, the height function,
@@ -504,6 +504,7 @@ changes the navigation grid's revision, so the enemy reacts to what the player d
 | Ammo dump | two hits; blast 5 m; six cook-off shells in seeded directions that ricochet | punishes whatever shelters beside it |
 | Topple (bell tower, chimney, crane, marked tree) | shot at the base, it creaks for 1 s and falls along the authored direction nearest the shot; crushes; becomes cover, a wall or a bridge | drop it on a Heavy; bridge a canal; close an alley |
 | Gate and switch | a solid that a shot switch, a pressure plate or a timer opens and closes | choose which route exists |
+| Sluice | shot at its wheel, its gate swings shut over 2 s; the channels it drains run dry and the fords it floods turn deep for 20 s, then it refills over 2 s; a tank in water that turns deep drowns | open the mill channel; cut the enemy's ford |
 | Bridge | a span with SP; destroyed, it takes what stands on it; a drawbridge toggles | deny a crossing; drop a boss |
 | Emplacement | a fixed gun with a 120° arc and an immune front; some can be captured by holding their pad | go round it — or take it |
 
@@ -1320,25 +1321,27 @@ document first.
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
    `fire-started`, `fire-ended`, `objective-progress`, `phase-changed`, `supply-landed`,
    `upgrade-offered`, `upgrade-picked`, `style-kill { kind }`, `overdrive-started`,
-   `overdrive-ended`, `enemy-stalled` (harness only).
+   `overdrive-ended`, `storm-front { front }`, `enemy-stalled` (harness only).
    B1 (`slice/ballistics.mjs`) fixes the shell events: every shell–tank contact is
    `armour-hit { shell, target, zone, multiplier, damage, ricochet, heading }` with `zone` one of
    `front`, `side`, `rear`; a bounce off armour, steel or rock is
-   `shell-ricochet { shell, x, y, heading, surface, target, solid }` with the new heading; SP taken
+   `shell-ricochet { shell, x, y, heading, speed, surface, target, solid }` with the new heading
+   and the shell's speed after the bounce; SP taken
    is v9's `tank-hit` with `sp` in place of `health` and `cause` `shell` or `splash`; a shell that
    stops on a solid is v9's `wall-hit` with `solid`, `material`, `chunk` (the masonry chunk, for
    B2) and `prop`, and `pierced: true` when it went through timber. `shot-fired`, `shots-collided`,
    `shot-expired` and `tank-destroyed` keep their v9 meaning; headings are vectors.
    B3 (`slice/fire-control.mjs`, `slice/ai/`) adds
    `barrel-glint { at, owner, x, y, heading, target }`. An enemy gun emits it `FIRE.glint` s
-   before every shot, and it is silent in `web/audio.mjs`. B3 also fixes
+   before every shot; F1 gives it the quiet placed `turret-servo` cue (the listening pass under
+   #175 re-checked it against staying silent). B3 also fixes
    `enemy-stalled { id, x, y, level }`, with `level` the stall-ladder rung. Each `UNITS` row of
    `slice/tuning.mjs` gains `hull` (a `HULLS` key) and `roles`. `GUNS` gains `reload`.
    B2 adds `damage` (the shell's) to `wall-hit` and fixes the world events:
    `chunk-cracked`, `chunk-collapsed` and `chunk-cleared { at, chunk, run, x, y, state, revision }`;
-   `prop-triggered { at, prop, kind, state, … }` when a toy starts to act (a barrel or dump blast
+   `prop-triggered { at, prop, kind, state, x, y, … }` when a toy starts to act (a barrel or dump blast
    carries `blast`, a captured emplacement `captured` and `faction`); `prop-settled { at, prop,
-   kind, state, revision }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
+   kind, state, revision, x, y }` when it comes to rest; `fire-started { at, fire, prop, x, y, radius,
    until }` and `fire-ended { at, fire, x, y }`; a pipeline section's pair adds `section` and
    `revision` (and `prop` on `fire-ended`), and its first `prop-triggered` carries `section`. Every event that changed a collider carries the
    new `worldRevision` as `revision`, otherwise `null` or absent. SP taken by a toy is `tank-hit`
@@ -1402,3 +1405,31 @@ document first.
    revision }` for each chunk it rebuilds once no tank stands in it. Smoke emits
    `smoke-deployed { at, smoke, x, y, radius, until }`. A double-tap burst follows only a
    direct shell.
+5. **River kit (D3, #158)** — additions only; v9 and the shapes above keep their meaning.
+   The arena spec may carry `look` (`"fort"` or `"forest"` for the river; absent, the view uses
+   `biome`), which enters the revision only when present. `water({ shape, depth, flow, name })`
+   carries `name`, unique per arena, onto its `water` entry; `flow` is in m/s.
+   `ravine({ shape, name })` compiles to a `water` entry `{ depth: "deep", flow: [0, 0],
+   ravine: true }` with its banks. `sluice({ at, drains, floods, gate })` names the bodies it
+   drains (at least one, never a ravine) and floods (fords), and a gate polyline; it compiles to
+   a prop with one wheel collider (`PROPS.sluice`). `tree(options)` is a topple of form `tree`.
+   `fogBank(shape)` is a `cover` entry of kind `fog`, a concealment like a canopy.
+   `createWorldProps` adds the sluice's extra solids behind the compiled ones: the flood bodies'
+   banks (outside bridge decks) and the gate capsules (part `gate`); the drain bodies' compiled
+   banks become the sluice's `drain-bank` parts. Every solid added after compilation now starts
+   inactive, so the first sync rasterizes the nav around it. The live arena's `water` is a copy
+   whose `depth` the sluice rewrites: a drained body is `"dry"`, a flooded ford `"deep"`.
+   Sluice `state` is `idle`, `draining`, `drained`, `filling`; the colliders, the live depth and
+   the nav flip together at the end of `draining` and of `filling`, each with one
+   `worldRevision` bump and `prop-settled`; `draining` and `filling` start with
+   `prop-triggered`. A tank in a body whose live depth is deep and off a deck takes `tank-hit`
+   with `cause: "drown"` and owner `prop:<id>`. `slice/world-props.mjs` exports
+   `sluiceDrained(prop)`, `sluiceClosure(prop)` (0 open … 1 shut), `sluiceWaters(arena)`
+   (`[{ prop, drains, floods }]` as water ids) and `waterLevels(arena, state)` (a water id → a
+   level offset in metres, `−PROPS.sluice.drop·k` for a drain and `+rise·k` for a flood).
+   `slice/kinematics.mjs` exports `currentAt(world, x, y)`, the flow of the ford holding the
+   point (live depth `"ford"`), which `driveTank` adds to the position every step for every
+   tank; `createWorld` keeps `currents`. `ARENA_VIEW.weather.fog` holds the view's fog-bank
+   tuning: as the player's tank nears a bank, `web/arena/weather.mjs` eases the scene fog
+   (`set_fog_density`, `set_fog_color`, engine-global, no mesh) to the density that hazes the
+   view's focus by `haze` at the camera's distance.

@@ -17,6 +17,29 @@ export function shadowTexel(half = S.half, mapSize = S.mapSize) {
   return (2 * half) / mapSize;
 }
 
+export function shadowSpec(viewClass = "standard") {
+  return viewClass === "large" ? { half: S.large.half, mapSize: S.large.mapSize } : { half: S.half, mapSize: S.mapSize };
+}
+
+export function shadowHalfNeeded(footprint, basis, height = ARENA_VIEW.heights.full) {
+  const cx = (footprint.minX + footprint.maxX) / 2;
+  const cz = (footprint.minZ + footprint.maxZ) / 2;
+  let worst = 0;
+  for (const [x, z] of [
+    [footprint.minX, footprint.minZ],
+    [footprint.maxX, footprint.minZ],
+    [footprint.maxX, footprint.maxZ],
+    [footprint.minX, footprint.maxZ],
+  ]) {
+    const dx = x - cx;
+    const dz = z - cz;
+    const pr = Math.abs(dx * basis.r[0] + dz * basis.r[2]);
+    const pu = Math.abs(dx * basis.u[0] + dz * basis.u[2]);
+    worst = Math.max(worst, pr, pu + height * basis.u[1]);
+  }
+  return worst;
+}
+
 export function snapShadowTarget(point, basis, texel) {
   const dot = (v) => point[0] * v[0] + point[1] * v[1] + point[2] * v[2];
   const pr = dot(basis.r);
@@ -32,15 +55,28 @@ export function snapShadowTarget(point, basis, texel) {
 
 export function createShadowFollow(engine, { sun, half = S.half, mapSize = S.mapSize }) {
   const basis = sunBasis(sun.azimuthDeg, sun.elevationDeg);
-  const texel = shadowTexel(half, mapSize);
+  let texel = shadowTexel(half, mapSize);
   let last = null;
   let writes = 0;
+  function frustum(h) {
+    if (typeof engine?.set_shadow_frustum === "function") engine.set_shadow_frustum(-h, h, h, -h, S.near, S.far);
+    last = null;
+  }
   return {
-    texel,
+    get texel() {
+      return texel;
+    },
+    get half() {
+      return half;
+    },
     basis,
     frame() {
-      if (typeof engine?.set_shadow_frustum === "function") engine.set_shadow_frustum(-half, half, half, -half, S.near, S.far);
-      last = null;
+      frustum(half);
+    },
+    reframe(h) {
+      half = h;
+      texel = shadowTexel(half, mapSize);
+      frustum(half);
     },
     update(x, y, z) {
       const target = snapShadowTarget([x, y, z], basis, texel);
@@ -51,7 +87,7 @@ export function createShadowFollow(engine, { sun, half = S.half, mapSize = S.map
       return true;
     },
     snapshot() {
-      return { texel, target: last ? [...last] : null, writes };
+      return { half, texel, target: last ? [...last] : null, writes };
     },
   };
 }

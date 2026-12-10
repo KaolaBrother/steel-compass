@@ -1,8 +1,10 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, TERRAIN } from "../../slice/tuning.mjs";
+import { sluiceWaters } from "../../slice/world-props.mjs";
 import { COURTYARD_LOOK, dressCourtyard } from "./courtyard.mjs";
 import { DESERT_LOOK, dressDesert } from "./desert.mjs";
+import { RIVER_LOOKS, dressRiver } from "./river.mjs";
 import { createBuilder, shapeCentre, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 export const WORLD_PALETTE = Object.freeze({
@@ -16,7 +18,9 @@ export const WORLD_PALETTE = Object.freeze({
     ice: Object.freeze([0.78, 0.86, 0.92]),
     oil: Object.freeze([0.09, 0.09, 0.1]),
   }),
-  bed: Object.freeze({ deep: Object.freeze([0.12, 0.2, 0.26]), ford: Object.freeze([0.34, 0.36, 0.3]) }),
+  bed: Object.freeze({ deep: Object.freeze([0.12, 0.2, 0.26]), ford: Object.freeze([0.34, 0.36, 0.3]), drained: Object.freeze([0.3, 0.25, 0.18]) }),
+  ravine: Object.freeze([0.05, 0.045, 0.04]),
+  ravineRim: Object.freeze([0.16, 0.13, 0.1]),
   water: Object.freeze({ deep: Object.freeze([0.16, 0.36, 0.62]), ford: Object.freeze([0.34, 0.52, 0.66]) }),
   cliff: Object.freeze([0.5, 0.43, 0.35]),
   cliffDark: Object.freeze([0.38, 0.32, 0.26]),
@@ -40,6 +44,7 @@ const WORLD_MATERIALS = Object.freeze({
   backdrop: { roughness: 0.95, metalness: 0 },
   cliffs: { roughness: 0.92, metalness: 0 },
   water: { roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.82 },
+  flooded: { color: 0x7ab0f0, roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.86 },
   steel: { roughness: 0.4, metalness: 0.35 },
   rock: { roughness: 0.9, metalness: 0 },
   timber: { roughness: 0.85, metalness: 0 },
@@ -89,7 +94,33 @@ function solidHeight(height) {
   return ARENA_VIEW.heights[height] ?? ARENA_VIEW.heights.full;
 }
 
-export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK, desert: DESERT_LOOK });
+function inset(ring, d) {
+  const n = ring.length;
+  let cx = 0;
+  let cy = 0;
+  for (const [x, y] of ring) {
+    cx += x / n;
+    cy += y / n;
+  }
+  return ring.map(([x, y]) => {
+    const dx = x - cx;
+    const dy = y - cy;
+    const l = Math.hypot(dx, dy) || 1;
+    const k = Math.max(0, l - d) / l;
+    return [cx + dx * k, cy + dy * k];
+  });
+}
+
+export function sluicedWater(arena) {
+  const out = new Map();
+  for (const sl of sluiceWaters(arena)) {
+    for (const w of sl.drains) out.set(w, { prop: sl.prop, role: "drain" });
+    for (const w of sl.floods) out.set(w, { prop: sl.prop, role: "flood" });
+  }
+  return out;
+}
+
+export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK, desert: DESERT_LOOK, ...RIVER_LOOKS });
 
 function groundLayer(arena, world, b, P) {
   const g = createBuilder();
@@ -105,8 +136,17 @@ function groundLayer(arena, world, b, P) {
     const color = P.surface[surface.kind] ?? P.surface.road;
     g.fill(shapeRing(surface.shape, 20), (x, y) => heightAt(world, x, y) + WORLD_LAYERS.surface, color);
   }
+  const sluiced = sluicedWater(arena);
   for (const water of arena.water) {
-    g.fill(shapeRing(water.shape, 20), (x, y) => heightAt(world, x, y) + WORLD_LAYERS.bed, WORLD_PALETTE.bed[water.depth]);
+    const ring = shapeRing(water.shape, 20);
+    const lift = (x, y) => heightAt(world, x, y) + WORLD_LAYERS.bed;
+    if (water.ravine) {
+      g.fill(ring, lift, WORLD_PALETTE.ravineRim);
+      g.fill(inset(ring, 0.8), (x, y) => lift(x, y) + 0.004, WORLD_PALETTE.ravine);
+      continue;
+    }
+    const drained = sluiced.get(water.id)?.role === "drain";
+    g.fill(ring, lift, drained ? WORLD_PALETTE.bed.drained : WORLD_PALETTE.bed[water.depth]);
   }
   return g;
 }
@@ -143,12 +183,17 @@ function cliffLayer(arena, world, P) {
   return g;
 }
 
-function waterLayer(arena, world) {
+function waterLayer(arena, world, pick = (water) => true) {
   const g = createBuilder();
   for (const water of arena.water) {
+    if (water.ravine || !pick(water)) continue;
     g.fill(shapeRing(water.shape, 20), (x, y) => heightAt(world, x, y) + WORLD_LAYERS.water, WORLD_PALETTE.water[water.depth]);
   }
   return g;
+}
+
+export function sluiceLayerKey(prop, role) {
+  return `water-${role}-${prop}`;
 }
 
 function solidLayers(arena, world, layers, P) {
@@ -198,31 +243,44 @@ export function buildWorldLayers(arena, { look = null } = {}) {
   const b = bounds(arena.outline);
   const dress = LOOKS[look] ?? null;
   const P = { ...WORLD_PALETTE, ...(dress?.palette ?? {}), ground: dress?.ground ?? WORLD_PALETTE.ground };
+  const sluiced = sluicedWater(arena);
   const layers = new Map([
     ["ground", groundLayer(arena, world, b, P)],
     ["backdrop", backdropLayer(arena, b, P)],
     ["cliffs", cliffLayer(arena, world, P)],
-    ["water", waterLayer(arena, world)],
+    ["water", waterLayer(arena, world, (water) => !sluiced.has(water.id))],
     ["steel", createBuilder()],
     ["rock", createBuilder()],
     ["timber", createBuilder()],
     ["sandbag", createBuilder()],
     ["decor", decorLayer(arena, world)],
   ]);
+  for (const sl of sluiceWaters(arena)) {
+    for (const role of ["drain", "flood"]) {
+      const ids = new Set(role === "drain" ? sl.drains : sl.floods);
+      layers.set(sluiceLayerKey(sl.prop, role), waterLayer(arena, world, (water) => ids.has(water.id)));
+    }
+  }
   solidLayers(arena, world, layers, P);
   if (look === "courtyard") dressCourtyard(arena, world, layers);
   if (look === "desert") dressDesert(arena, world, layers, { top: solidHeight });
+  if (RIVER_LOOKS[look]) dressRiver(arena, world, layers, RIVER_LOOKS[look]);
   for (const [key, builder] of layers) if (builder.vertexCount === 0) layers.delete(key);
   return layers;
 }
 
 const materials = new Map();
 
-function worldMaterial(key) {
-  if (!materials.has(key)) {
-    materials.set(key, new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, ...WORLD_MATERIALS[key] }));
+function baseKey(key) {
+  return key.startsWith("water-") ? "water" : key;
+}
+
+export function worldMaterial(key, def = baseKey(key)) {
+  const id = `${key}:${def}`;
+  if (!materials.has(id)) {
+    materials.set(id, new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, ...WORLD_MATERIALS[def] }));
   }
-  return materials.get(key);
+  return materials.get(id);
 }
 
 export function createWorldMeshes(arena, options = {}) {
@@ -230,8 +288,9 @@ export function createWorldMeshes(arena, options = {}) {
   for (const [key, builder] of buildWorldLayers(arena, options)) {
     const mesh = new Mesh(toGeometry(builder), worldMaterial(key));
     mesh.name = `arena:${key}`;
-    mesh.castShadow = SHADOW[key][0];
-    mesh.receiveShadow = SHADOW[key][1];
+    const [cast, receive] = SHADOW[baseKey(key)];
+    mesh.castShadow = cast;
+    mesh.receiveShadow = receive;
     meshes.push(mesh);
   }
   return meshes;

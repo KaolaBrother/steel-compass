@@ -10,14 +10,14 @@ import { createLightPool } from "../light-pool.mjs";
 import { applyStageTheme, requestShadowMapSize } from "../lighting.mjs";
 import { createQuality } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
-import { createFollowCamera, fitFollowView, outlineLimits } from "./camera.mjs";
+import { createFollowCamera, fitFollowView, outlineLimits, viewClass } from "./camera.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createDemolition } from "./demolition.mjs";
 import { runMeshes } from "./masonry.mjs";
 import { countMeshes, createFrameStats, formatReadout, installPassCounter, meshGroups } from "./readout.mjs";
 import { buildScene, budgetStates } from "./scenes.mjs";
 import { createPoseScript } from "./script.mjs";
-import { createShadowFollow } from "./shadow-follow.mjs";
+import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createTankPool, createTankView, tankKindFaction } from "./tank-view.mjs";
 import { createToyViews } from "./toys.mjs";
 import { createWorldMeshes } from "./world-mesh.mjs";
@@ -104,8 +104,15 @@ async function main() {
   const showReadout = params.has("readout");
   if (showReadout) readoutEl.hidden = false;
 
+  const viewShortSide = () => Math.min(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
+  const shadowMapSize = () => {
+    const screenShort = Math.min(window.screen?.availWidth ?? 0, window.screen?.availHeight ?? 0);
+    return Math.max(screenShort, viewShortSide()) >= ARENA_VIEW.camera.largeScreen.minShortSide
+      ? ARENA_VIEW.shadow.large.mapSize
+      : ARENA_VIEW.shadow.mapSize;
+  };
   await engine.default();
-  const shadowMap = requestShadowMapSize(engine, ARENA_VIEW.shadow.mapSize);
+  const shadowMap = requestShadowMapSize(engine, shadowMapSize());
   const renderer = new WebGPURenderer({ canvas, engine });
   await renderer.init();
   const app = new App({ renderer });
@@ -116,7 +123,7 @@ async function main() {
   const lightPool = createLightPool(engine, quality.preset);
   const baseTheme = stageTheme(ARENA_PAGE.theme);
   const theme = { ...baseTheme, lamps: [] };
-  const shadow = createShadowFollow(engine, { sun: theme.sun });
+  const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize() });
   let lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
 
@@ -246,7 +253,8 @@ async function main() {
     const area = cssWidth * cssHeight * ratio * ratio;
     if (area > ARENA_PAGE.maxRenderPixels) ratio *= Math.sqrt(ARENA_PAGE.maxRenderPixels / area);
     renderer.setSize(Math.max(1, Math.round(cssWidth * ratio)), Math.max(1, Math.round(cssHeight * ratio)));
-    fit = fitFollowView({ aspect: cssWidth / cssHeight });
+    fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight) });
+    shadow.reframe(shadowSpec(fit.class).half);
     if (!follow) {
       follow = createFollowCamera({ outline: arena.outline, fit, start: poses[0] });
       follow.pin(soloPose ? { x: soloPose.x, y: soloPose.y } : focusFromParams(limits));

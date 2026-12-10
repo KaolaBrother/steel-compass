@@ -473,7 +473,7 @@ function hitTank(shell, tank, nx, ny, events, at) {
   });
   if (bounce) {
     ricochet(shell, nx, ny);
-    events.push({ type: "shell-ricochet", at, shell: shell.id, x: shell.x, y: shell.y, heading: { x: shell.dx, y: shell.dy }, surface: "armour", target: tank.id, solid: null });
+    events.push({ type: "shell-ricochet", at, shell: shell.id, x: shell.x, y: shell.y, heading: { x: shell.dx, y: shell.dy }, speed: shell.speed, surface: "armour", target: tank.id, solid: null });
     return true;
   }
   if (damage > 0) {
@@ -487,7 +487,7 @@ function hitSolid(ctx, shell, i, nx, ny, events, at) {
   const material = solid.material;
   if ((material === "steel" || material === "rock") && shell.bounces > 0 && -(shell.dx * nx + shell.dy * ny) < RICOCHET_COS) {
     ricochet(shell, nx, ny);
-    events.push({ type: "shell-ricochet", at, shell: shell.id, x: shell.x, y: shell.y, heading: { x: shell.dx, y: shell.dy }, surface: material, target: null, solid: i });
+    events.push({ type: "shell-ricochet", at, shell: shell.id, x: shell.x, y: shell.y, heading: { x: shell.dx, y: shell.dy }, speed: shell.speed, surface: material, target: null, solid: i });
     return true;
   }
   const pierce = material === "timber" && shell.pierced < 0;

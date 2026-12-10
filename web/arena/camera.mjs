@@ -3,12 +3,17 @@ import { frameView } from "../stage-plan.mjs";
 
 const C = ARENA_VIEW.camera;
 
-export function groundWidth(aspect) {
-  return aspect >= 1 ? C.groundWidth.landscape : C.groundWidth.portrait;
+export function viewClass(shortSide) {
+  return Number.isFinite(shortSide) && shortSide >= C.largeScreen.minShortSide ? "large" : "standard";
 }
 
-export function fitFollowView({ aspect, viewport = null, obstacles = null, insets = null }) {
-  const width = groundWidth(aspect);
+export function groundWidth(aspect, shortSide) {
+  const table = viewClass(shortSide) === "large" ? C.largeScreen.groundWidth : C.groundWidth;
+  return aspect >= 1 ? table.landscape : table.portrait;
+}
+
+export function fitFollowView({ aspect, shortSide = null, viewport = null, obstacles = null, insets = null }) {
+  const width = groundWidth(aspect, shortSide);
   const plan = { bounds: { x: -width / 2, y: 0, w: width, h: 0 } };
   const options = { fov: C.fov, elevation: C.elevation, margin: 0, height: 0, near: C.near, far: C.far };
   if (viewport && obstacles) Object.assign(options, { viewport, obstacles, insets: insets ?? undefined, clearance: 0 });
@@ -16,6 +21,7 @@ export function fitFollowView({ aspect, viewport = null, obstacles = null, inset
   return {
     aspect,
     width,
+    class: viewClass(shortSide),
     fov: C.fov,
     near: C.near,
     far: C.far,
@@ -117,6 +123,27 @@ export function followTarget(subject) {
   };
 }
 
+export function poseFor(view, focus, dolly, footprint = viewFootprint(view, dolly)) {
+  const ox = focus.x;
+  const oz = focus.y;
+  return {
+    dolly,
+    focus: { x: focus.x, y: focus.y },
+    target: { x: view.look.x + ox, y: view.look.y, z: view.look.z + oz },
+    position: {
+      x: view.look.x + (view.eye.x - view.look.x) * dolly + ox,
+      y: view.look.y + (view.eye.y - view.look.y) * dolly,
+      z: view.look.z + (view.eye.z - view.look.z) * dolly + oz,
+    },
+    footprint: {
+      minX: footprint.minX + ox,
+      maxX: footprint.maxX + ox,
+      minZ: footprint.minZ + oz,
+      maxZ: footprint.maxZ + oz,
+    },
+  };
+}
+
 export function createFollowCamera({ outline, fit, start }) {
   const limits = outlineLimits(outline);
   let view = fit;
@@ -126,25 +153,7 @@ export function createFollowCamera({ outline, fit, start }) {
   const velocity = { x: 0, y: 0 };
   let pinned = null;
   function pose() {
-    const dolly = dollyAt(progress);
-    const ox = focus.x;
-    const oz = focus.y;
-    return {
-      dolly,
-      focus: { x: focus.x, y: focus.y },
-      target: { x: view.look.x + ox, y: view.look.y, z: view.look.z + oz },
-      position: {
-        x: view.look.x + (view.eye.x - view.look.x) * dolly + ox,
-        y: view.look.y + (view.eye.y - view.look.y) * dolly,
-        z: view.look.z + (view.eye.z - view.look.z) * dolly + oz,
-      },
-      footprint: {
-        minX: footprint.minX + ox,
-        maxX: footprint.maxX + ox,
-        minZ: footprint.minZ + oz,
-        maxZ: footprint.maxZ + oz,
-      },
-    };
+    return poseFor(view, focus, dollyAt(progress), footprint);
   }
   return {
     limits,

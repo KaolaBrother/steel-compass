@@ -507,7 +507,8 @@ export function compileArena(spec) {
       const ring = ccw(t.shape.polygon);
       plateaus.push({ tier: t.tier, shape: { polygon: ring.map((p) => [...p]) }, ring: edgesOf(ring) });
     } else if (t.terrain === "ramp") ramps.push(compileRamp(t, ramps.length));
-    else if (t.terrain === "water") water.push({ id: water.length, depth: t.depth, flow: [...t.flow], shape: t.shape });
+    else if (t.terrain === "water") water.push({ id: water.length, depth: t.depth, flow: [...t.flow], shape: t.shape, ...(t.name ? { name: t.name } : {}) });
+    else if (t.terrain === "ravine") water.push({ id: water.length, depth: "deep", flow: [0, 0], shape: t.shape, ravine: true, ...(t.name ? { name: t.name } : {}) });
     else if (t.terrain === "surface") surfaces.push({ kind: t.kind, shape: t.shape });
     else throw new Error(`unknown terrain ${JSON.stringify(t)}`);
   }
@@ -518,10 +519,23 @@ export function compileArena(spec) {
     add(capsule([cliff.a, cliff.b], ARENA.cliffRadius), "cliff", "full", cliff.mask);
   }
 
+  const named = new Set();
+  for (const w of water) {
+    if (w.name === undefined) continue;
+    if (named.has(w.name)) throw new Error(`two water bodies are named ${w.name}`);
+    named.add(w.name);
+  }
   const props = spec.props.map((p, id) => {
     const { prop, ...rest } = p;
     const out = { id, kind: prop, ...rest, solids: [] };
     if (prop === "bridge") out.deck = deckPolygon(p.from, p.to, p.width);
+    if (prop === "sluice") {
+      for (const name of [...p.drains, ...p.floods]) {
+        const body = water.find((w) => w.name === name);
+        if (!body || body.ravine) throw new Error(`sluice ${id}: no water body is named ${name}`);
+      }
+      if (p.drains.some((name) => p.floods.includes(name))) throw new Error(`sluice ${id}: a water body cannot both drain and flood`);
+    }
     return out;
   });
   const decks = props.filter((p) => p.kind === "bridge").map((p) => prepareShape({ polygon: p.deck }));
@@ -578,6 +592,9 @@ export function compileArena(spec) {
     } else if (p.kind === "emplacement") {
       shapes.push({ circle: [p.at[0], p.at[1], PROPS.emplacement.radius] });
       height = PROPS.emplacement.height;
+    } else if (p.kind === "sluice") {
+      shapes.push({ circle: [p.at[0], p.at[1], PROPS.sluice.radius] });
+      height = PROPS.sluice.height;
     } else if (p.kind === "pipeline") {
       p.sections = pipelineSections(p);
       for (const section of p.sections) if (!section.buried) shapes.push(capsule([section.a, section.b], PROPS.pipeline.radius));
