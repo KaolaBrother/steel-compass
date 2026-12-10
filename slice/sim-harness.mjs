@@ -1056,7 +1056,12 @@ export const ARENA_STAGE_SIM = Object.freeze({
   circleCos: -0.5,
   flankRange: 4,
   aimTolerance: 4,
+  convoyGuard: 3,
+  holdSlack: 1,
+  clearProbe: 3,
 });
+
+export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold"]);
 
 function stageGoal(mode, sim) {
   const { state, ctx } = sim;
@@ -1085,7 +1090,7 @@ function stageGoal(mode, sim) {
 }
 
 function pickFor(mode, state) {
-  if (mode !== "defender" || !state.objective) return 0;
+  if ((mode !== "defender" && !OBJECTIVE_BOTS.includes(mode)) || !state.objective) return 0;
   const cards = state.upgrades.drop.cards.map((i) => CARDS[i].id);
   for (const id of ARENA_STAGE_SIM.huntPicks) {
     const k = cards.indexOf(id);
@@ -1161,6 +1166,100 @@ function huntAction(sim, navigator) {
   return { move, aim, assist: true, fire: aligned && !front(target), support };
 }
 
+function convoyGuardPoint(objective) {
+  const path = objective.path;
+  const d = Math.max(0, objective.distance - ARENA_STAGE_SIM.convoyGuard);
+  let leg = 0;
+  while (leg + 1 < objective.cum.length && objective.cum[leg + 1] < d) leg += 1;
+  const seg = objective.cum[leg + 1] - objective.cum[leg];
+  const t = seg > 0 ? (d - objective.cum[leg]) / seg : 0;
+  return [path[leg][0] + (path[leg + 1][0] - path[leg][0]) * t, path[leg][1] + (path[leg + 1][1] - path[leg][1]) * t];
+}
+
+function escortAction(sim, navigator) {
+  const { state, ctx } = sim;
+  const p = state.player;
+  const convoy = state.convoy;
+  const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
+  if (!convoy || !(convoy.sp > 0)) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };
+  let threat = null;
+  let best = ARENA_STAGE_SIM.escortReach;
+  for (const t of state.enemies) {
+    if (!(t.sp > 0) || !ctx.visible(p, t)) continue;
+    const d = Math.hypot(t.x - convoy.x, t.y - convoy.y);
+    if (d < best) {
+      best = d;
+      threat = t;
+    }
+  }
+  let goal = { at: threat ? flankGoal(p, threat) : convoyGuardPoint(state.objective), radius: ARENA_SIM.guardRadius };
+  const b = state.objective.blockedAt;
+  if (!threat && state.objective.waiting && b && Math.hypot(p.x - b[0], p.y - b[1]) < ARENA_STAGE_SIM.clearProbe) {
+    const px = -convoy.fy;
+    const py = convoy.fx;
+    const side = (p.x - convoy.x) * px + (p.y - convoy.y) * py >= 0 ? 1 : -1;
+    const s = ARENA_STAGE_SIM.convoyGuard;
+    goal = { at: [convoy.x + px * side * s - convoy.fx * 1, convoy.y + py * side * s - convoy.fy * 1], radius: ARENA_SIM.guardRadius };
+  }
+  const move = navigate(ctx.planner, ctx.world, navigator, p, [p, convoy, ...state.enemies], goal, state.time, state.step, null);
+  return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };
+}
+
+function breachAction(sim, navigator) {
+  const { state, ctx } = sim;
+  const p = state.player;
+  let s = null;
+  let best = Infinity;
+  for (const t of state.strongpoints) {
+    if (!(t.sp > 0)) continue;
+    const d = Math.hypot(t.x - p.x, t.y - p.y);
+    if (d < best) {
+      best = d;
+      s = t;
+    }
+  }
+  if (!s) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  const r = ARENA_STAGE_SIM.flankRange;
+  const tanks = [p, ...state.enemies, ...state.strongpoints];
+  let goal = { at: [s.x - s.fx * r, s.y - s.fy * r], radius: ARENA_SIM.guardRadius };
+  let move = navigate(ctx.planner, ctx.world, navigator, p, tanks, goal, state.time, state.step, null);
+  if (!move) {
+    goal = { at: flankGoal(p, s), radius: ARENA_SIM.guardRadius };
+    move = navigate(ctx.planner, ctx.world, navigator, p, tanks, goal, state.time, state.step, null);
+  }
+  const bounces = ARMOUR.classes[s.armor]?.front === 0 && !(p.mods?.frontShift > 0);
+  const front = bounces && armourZone(s, p.x, p.y) === "front";
+  const { aim, aligned } = stageAim(p, s);
+  return {
+    move: move ?? { x: 0, y: 0 },
+    aim,
+    assist: true,
+    fire: (aligned && !front) || state.playerFc.target !== null,
+    support: state.pickups.supportCharges > 0 && state.enemies.length >= 3,
+  };
+}
+
+function holdAction(sim, navigator) {
+  const { state, ctx } = sim;
+  const p = state.player;
+  const zone = state.objective.zones[state.objective.index];
+  if (!zone) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], { at: zone.at, radius: ARENA_STAGE_SIM.holdSlack }, state.time, state.step, null);
+  let mark = null;
+  let best = Infinity;
+  for (const t of state.enemies) {
+    if (!(t.sp > 0)) continue;
+    const d = Math.hypot(t.x - zone.at[0], t.y - zone.at[1]);
+    if (d <= zone.radius + ARENA_STAGE_SIM.holdSlack && d < best && ctx.visible(p, t)) {
+      best = d;
+      mark = t;
+    }
+  }
+  if (!mark) return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  const { aim, aligned } = stageAim(p, mark);
+  return { move: move ?? { x: 0, y: 0 }, aim, assist: true, fire: aligned, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+}
+
 function faceThreat(sim) {
   const { state, ctx } = sim;
   const p = state.player;
@@ -1178,13 +1277,18 @@ function faceThreat(sim) {
 }
 
 export function createStageBot(mode) {
-  if (!ARENA_BOTS.includes(mode)) throw new Error(`unknown arena bot ${mode}`);
+  if (!ARENA_BOTS.includes(mode) && !OBJECTIVE_BOTS.includes(mode)) throw new Error(`unknown arena bot ${mode}`);
   const navigator = createNavigator();
   return (sim) => {
     const { state, ctx } = sim;
     if (state.upgrades.drop?.phase === "offer") return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, pick: pickFor(mode, state) };
     if (mode === "idle" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
     if (mode === "defender" && state.objective.kind === "hunt" && state.intermission === null && (state.upgrades.drop?.phase ?? "none") !== "ground") return huntAction(sim, navigator);
+    if (OBJECTIVE_BOTS.includes(mode) && state.objective.kind === mode) {
+      if (mode === "escort") return escortAction(sim, navigator);
+      if (mode === "breach") return breachAction(sim, navigator);
+      return holdAction(sim, navigator);
+    }
     const tanks = state.enemies.length > 0 ? [state.player, ...state.enemies] : [state.player];
     let move = navigate(ctx.planner, ctx.world, navigator, state.player, tanks, stageGoal(mode, sim), state.time, state.step, null);
     if (!move && mode === "defender") move = faceThreat(sim);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
+import { OBJECTIVE_STAGES } from "./arenas/proving-objectives.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import {
   ARENA_SNAPSHOT_VERSION,
@@ -21,9 +22,9 @@ function wire(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-function recorded(bot, seed, extra = {}) {
-  const run = runArenaStage({ bot, seed, record: true, seconds: 240, ...extra });
-  const sim = createArenaSlice(PROVING_STAGE, { seed });
+function recorded(bot, seed, extra = {}, stage = PROVING_STAGE) {
+  const run = runArenaStage({ bot, seed, record: true, seconds: 240, stage, ...extra });
+  const sim = createArenaSlice(stage, { seed });
   if (extra.invinciblePlayer) {
     sim.state.player.invincible = Infinity;
     sim.state.player.invincibleSource = null;
@@ -31,18 +32,18 @@ function recorded(bot, seed, extra = {}) {
   const events = [];
   for (const action of run.actions) events.push(stepArenaSlice(sim, action));
   assert.equal(arenaHash(sim), run.hash, "the recorded actions rebuild the run");
-  return { run, seed, extra, events };
+  return { run, seed, extra, events, stage };
 }
 
-function cutAndContinue({ run, seed, extra, events }, cut) {
-  const sim = createArenaSlice(PROVING_STAGE, { seed });
+function cutAndContinue({ run, seed, extra, events, stage }, cut) {
+  const sim = createArenaSlice(stage, { seed });
   if (extra.invinciblePlayer) {
     sim.state.player.invincible = Infinity;
     sim.state.player.invincibleSource = null;
   }
   for (let k = 0; k < cut; k += 1) stepArenaSlice(sim, run.actions[k]);
   const before = arenaHash(sim);
-  const hydrated = hydrateArenaSnapshot(wire(captureArenaSnapshot(sim)));
+  const hydrated = hydrateArenaSnapshot(wire(captureArenaSnapshot(sim)), { stages: [stage] });
   assert.equal(hydrated.stageStart, false);
   assert.equal(arenaHash(hydrated), before, `cut ${cut}: hydrated state hashes as saved`);
   for (let k = cut; k < run.actions.length; k += 1) {
@@ -83,6 +84,22 @@ test("the cut points also hold through a breached beacon ring and a stale flow f
   }
   assert.ok(stale > 0, "some step leaves a flow field older than the nav");
   cutAndContinue(siege, stale);
+});
+
+test("a mid-objective snapshot hydrates to the same hash on each objective stage", () => {
+  const bots = { escort: "escort", breach: "breach", hold: "hold" };
+  for (const stage of OBJECTIVE_STAGES) {
+    const rec = recorded(bots[stage.phases[0].objective.kind], 3, {}, stage);
+    const sim = createArenaSlice(stage, { seed: 3 });
+    const active = [];
+    for (let k = 0; k < rec.run.actions.length; k += 1) {
+      stepArenaSlice(sim, rec.run.actions[k]);
+      if (sim.state.objective.status === "active") active.push(k + 1);
+    }
+    assert.ok(active.length > 0, `${stage.id}: the objective is active mid-run`);
+    const points = [active[0], active[Math.floor(active.length / 2)], active[active.length - 1]];
+    for (const cut of new Set(points)) cutAndContinue(rec, cut);
+  }
 });
 
 test("a version-2 snapshot stores heading vectors, chunk ids and the arena revision, and no rebuildable cache", () => {

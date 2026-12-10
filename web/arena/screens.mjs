@@ -58,12 +58,14 @@ export function arenaIntroModel(stage, { title, hour = "sunrise" }) {
   };
 }
 
-export function arenaResultsModel(state) {
+export function arenaResultsModel(state, { newBestScore = false, newBestTime = false } = {}) {
   const result = state.result;
   return resultsModel({
     stats: { bonuses: result.bonuses, stageScore: state.score, stars: result.stars, timeSeconds: result.timeSeconds },
     tally: state.tally,
     score: state.score,
+    newBestScore,
+    newBestTime,
   });
 }
 
@@ -167,7 +169,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
 
   let tally = null;
 
-  function showIntro(model) {
+  function showIntro(model, { card = null, hint = L.skip } = {}) {
     band.textContent = "";
     const heading = node(band, "intro-heading");
     icon(heading, model.hour, 32, "stage-icon intro-hour");
@@ -186,7 +188,8 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
       icon(row, goal.icon, 28);
       node(row, "intro-goal-text", "span", goal.text);
     }
-    node(band, "arena-skip", "p", L.skip);
+    if (card) band.append(card);
+    node(band, "arena-skip", "p", hint);
     intro.hidden = false;
   }
 

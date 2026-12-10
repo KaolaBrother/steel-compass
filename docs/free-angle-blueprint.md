@@ -1318,6 +1318,19 @@ document first.
    lightweight `{ beacon, gates }` subset of the view read by those meshes. The arena takes the
    four nearest authored lamps and cross-fades them inside the light pool's fixed four lamp
    slots; the pulse slots stay reserved for fire, explosions and pickups.
+   E1 (`slice/loadout.mjs`) adds the loadout. `createArenaSlice(stage, { seed, lives, score,
+   loadout })` takes `{ hull, gun, support }`, and the state keeps it as `loadout`; an unknown
+   choice falls back to `LOADOUT.start` (Vanguard, Cannon, Missile strike). The player tank's
+   `hull` is the `HULLS` key of its hull (`vanguard`, `scout`, `bastion`; the enemy fast unit's
+   hull key is `fast`), `gun` its `GUNS` key, and a hull whose front is one class higher adds
+   `frontArmor`, the class its front zone reads. The state adds `lobs` (the Howitzer's shells in
+   flight, `{ id, owner, faction, x0, y0, h0, x1, y1, h1, t, duration, damage, blast }`, drawn
+   by `lobPose`), `charge` (the Railgun's charge, `null` or `{ shot, t, duration }`) and `air`
+   (`null` or the arena bomber pass). The world state adds `smoke` (`[{ id, x, y, radius,
+   until }]`, mirrored to `planner.smoke`; `canSee` fails when a sight line touches a cloud) and
+   `fortify` (`null` or `{ chunks, until }`; a fortified chunk's solid reads `material: "steel"`
+   and takes no damage). The snapshot and the replay record carry `loadout`. Unlocks are
+   derived from stars through `UNLOCKS` of `slice/tuning.mjs` and never stored.
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
    `cover-triggered`, `cover-settled`, `fire-started`, `fire-ended`, `objective-progress`,
@@ -1395,3 +1408,15 @@ document first.
    `missile-strike-complete` for the support strike; `eagle-ward-absorbed`;
    `level-complete` with v9's stars; and `game-over { cause }` with `beacon`, `escaped` or
    `lives`.
+   E1 adds the loadout's events. The Howitzer's shot is `shot-fired` with `lob: true`, `to` and
+   `flight`, and it lands as v9's `mortar-impact` with `owner` and `gun: "howitzer"`. The
+   Railgun emits `rail-charge-started { at, owner, shot, x, y, duration }`, then its beam as
+   `shot-fired` with `special: "rail"`, `beam: true` and `end`, one `armour-hit` and
+   `tank-hit { cause: "beam" }` per tank it reaches (it passes through `GUNS.railgun.pierce`
+   of them). Air support uses v9's `air-support-called { at, x, y, heading }`,
+   `air-support-complete` and the bomber pass's `bomb-*` and `bomber-*` events. Fortify emits
+   `fortify-started { at, x, y, chunks, until }`, v9's `wall-kind-changed` with `chunks`, `kind`
+   (`steel`, then `masonry`) and `until`, and `chunk-raised { at, chunk, run, x, y, state,
+   revision }` for each chunk it rebuilds once no tank stands in it. Smoke emits
+   `smoke-deployed { at, smoke, x, y, radius, until }`. A double-tap burst follows only a
+   direct shell.

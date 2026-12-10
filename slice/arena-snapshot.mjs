@@ -202,6 +202,7 @@ export function captureArenaSnapshot(sim) {
     score: state.score,
     lives: state.pickups.lives,
     seed: state.seed,
+    loadout: { ...state.loadout },
     ...encodeArenaState(sim),
   };
 }
@@ -210,7 +211,7 @@ function stageStart(stage, snapshot) {
   const score = Number.isInteger(snapshot.score) && snapshot.score >= 0 ? snapshot.score : 0;
   const lives = Number.isInteger(snapshot.lives) && snapshot.lives > 0 ? Math.min(snapshot.lives, STAKES.maxLives) : STAKES.startLives;
   const seed = Number.isInteger(snapshot.seed) && snapshot.seed >= 0 ? snapshot.seed : 1;
-  const sim = createArenaSlice(stage, { seed, score, lives });
+  const sim = createArenaSlice(stage, { seed, score, lives, loadout: snapshot.loadout ?? null });
   sim.stageStart = true;
   return sim;
 }

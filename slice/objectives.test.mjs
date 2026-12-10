@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { compileArena } from "./arena/compile.mjs";
-import { arena, gate, polygon } from "./arena/spec.mjs";
+import { arena, gate, polygon, polyline, wall } from "./arena/spec.mjs";
+import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
 import { armTank, createBallistics, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createTank, createWorld } from "./kinematics.mjs";
-import { createBeacon, createObjective, hitWarned, huntEscaping, markTarget, stepObjective, warnBeacon } from "./objectives.mjs";
+import { createBeacon, createConvoy, createObjective, createStrongpoint, hitWarned, huntEscaping, markTarget, stepObjective, warnBeacon } from "./objectives.mjs";
 import { startSpecialAttack } from "./special-attacks.mjs";
 import { GUNS, OBJECTIVES, SHELL, SIM, UNITS } from "./tuning.mjs";
 
@@ -152,6 +153,290 @@ test("hunt: the target escapes only after its time and only at its gate", () => 
   assert.equal(objective.status, "lost");
   assert.equal(objective.cause, "escaped");
   assert.deepEqual(events.map((e) => [e.type, e.status, e.cause]), [["objective-progress", "lost", "escaped"]]);
-  assert.throws(() => createObjective(w.compiled, { kind: "escort" }), /unknown objective/);
+  assert.throws(() => createObjective(w.compiled, { kind: "escort" }), /convoy path/);
   assert.throws(() => createObjective(w.compiled, { kind: "hunt", escape: { gate: "south", after: 1 } }), /unknown gate/);
+});
+
+function stepObj(w, objective, view = {}) {
+  const events = [];
+  const at = (view.step ?? 0) * DT;
+  stepObjective(objective, {
+    at,
+    time: at,
+    dt: DT,
+    events: view.events ?? [],
+    beacon: view.beacon ?? null,
+    shells: view.shells ?? [],
+    tanks: view.tanks ?? [],
+    player: view.player ?? null,
+    convoy: view.convoy ?? null,
+    strongpoints: view.strongpoints ?? [],
+    world: w.world,
+    active: view.active ?? (() => true),
+    spent: view.spent === true,
+  }, events);
+  return events;
+}
+
+function walled() {
+  const compiled = compileArena(
+    arena({
+      level: 1,
+      name: "walled yard",
+      biome: "courtyard",
+      landmark: "test",
+      tacticalIdea: "test",
+      size: { w: 60, h: 44 },
+      outline: polygon([[-30, -22], [30, -22], [30, 22], [-30, 22]]),
+      solids: [wall({ material: "masonry", height: "full", path: polyline([[0, -10], [0, 10]]) })],
+      markers: { start: [-20, -18], gates: [gate("north", [0, 18])] },
+    }),
+  );
+  const world = createWorld(compiled);
+  return { compiled, world, ctx: createBallistics(compiled, world), shells: createShellState() };
+}
+
+function objectiveStage(objective) {
+  const spec = arena({
+    level: 2,
+    name: "objective stage",
+    biome: "courtyard",
+    landmark: "test",
+    tacticalIdea: "test",
+    size: { w: 60, h: 44 },
+    outline: polygon([[-30, -22], [30, -22], [30, 22], [-30, 22]]),
+    markers: { start: [-20, -18], gates: [gate("north", [0, 18])] },
+  });
+  return { id: `objective-${objective.kind}`, arena: spec, level: 2, phases: [{ objective, cap: 2, beats: [] }] };
+}
+
+function killPlayer(sim) {
+  const p = sim.state.player;
+  p.invincible = 0;
+  p.invincibleSource = null;
+  p.sp = 1;
+  const shooter = armTank(createTank(sim.ctx.world, { id: 99, faction: "enemy", hull: UNITS.basic.hull, x: p.x + 6, y: p.y, fx: -1, fy: 0 }), "basic");
+  shooter.tx = -1;
+  shooter.ty = 0;
+  fireShell(sim.state.shells, shooter, [], { at: sim.state.time });
+}
+
+test("escort: the convoy follows the road to the end and wins", () => {
+  const w = yard();
+  const path = [[-20, 0], [20, 0]];
+  const objective = createObjective(w.compiled, { kind: "escort", path });
+  const convoy = createConvoy(w.world, path);
+  assert.equal(convoy.sp, OBJECTIVES.escort.sp);
+  const log = [];
+  let k = 0;
+  while (objective.status === "active" && k < 60 * 60) {
+    log.push(...stepObj(w, objective, { convoy, tanks: [convoy], step: k }));
+    k += 1;
+  }
+  assert.equal(objective.status, "won");
+  assert.equal(objective.cause, "arrived");
+  assert.equal(objective.progress, 1);
+  assert.ok(Math.abs(convoy.x - 20) <= OBJECTIVES.escort.waypointReach + OBJECTIVES.escort.speed * DT + 1e-9);
+  const causes = log.filter((e) => e.type === "objective-progress").map((e) => [e.status, e.cause]);
+  assert.deepEqual(causes.at(-1), ["won", "arrived"]);
+  assert.ok(log.every((e) => e.cause !== "blocked"), "a clear road never waits");
+});
+
+test("escort: the convoy waits while rubble or a tank blocks the road and resumes when clear", () => {
+  const w = walled();
+  const path = [[-16, 0], [16, 0]];
+  const objective = createObjective(w.compiled, { kind: "escort", path });
+  const convoy = createConvoy(w.world, path);
+  const wallSolids = new Set(w.compiled.solids.map((s, i) => (s.material === "masonry" ? i : -1)).filter((i) => i >= 0));
+  const active = (i) => !activeCleared.has(i);
+  const activeCleared = new Set();
+  const log = [];
+  let k = 0;
+  while (!objective.waiting && k < 60 * 60) {
+    log.push(...stepObj(w, objective, { convoy, tanks: [convoy], step: k, active }));
+    k += 1;
+  }
+  assert.equal(objective.waiting, true, "the wall's rubble blocks the road");
+  assert.ok(convoy.x < 0 - 0.5, "stopped short of the wall");
+  const holdX = convoy.x;
+  for (let m = 0; m < 90; m += 1) stepObj(w, objective, { convoy, tanks: [convoy], step: k + m, active });
+  assert.equal(convoy.x, holdX, "stays put while blocked");
+  for (const i of wallSolids) activeCleared.add(i);
+  log.push(...stepObj(w, objective, { convoy, tanks: [convoy], step: k + 90, active }));
+  assert.equal(objective.waiting, false, "resumes once the rubble is cleared");
+  const blocker = enemy(w, 7, convoy.x + OBJECTIVES.escort.lookAhead, 0);
+  while (!objective.waiting && k < 60 * 60) {
+    log.push(...stepObj(w, objective, { convoy, tanks: [convoy, blocker], step: k, active }));
+    k += 1;
+  }
+  assert.equal(objective.waiting, true, "a tank in the road blocks it");
+  blocker.x = 8;
+  blocker.y = 6;
+  while (objective.status === "active" && k < 60 * 60) {
+    log.push(...stepObj(w, objective, { convoy, tanks: [convoy, blocker], step: k, active }));
+    k += 1;
+  }
+  assert.equal(objective.status, "won");
+  const waits = log.filter((e) => e.type === "objective-progress" && (e.cause === "blocked" || e.cause === "resumed"));
+  assert.deepEqual(waits.map((e) => e.cause), ["blocked", "resumed", "blocked", "resumed"]);
+});
+
+test("escort: the stage is lost when the convoy is destroyed", () => {
+  const w = yard();
+  const path = [[-20, 0], [20, 0]];
+  const objective = createObjective(w.compiled, { kind: "escort", path });
+  const convoy = createConvoy(w.world, path);
+  for (let k = 0; k < 30; k += 1) stepObj(w, objective, { convoy, tanks: [convoy], step: k });
+  convoy.sp = 0;
+  const events = stepObj(w, objective, { convoy, tanks: [convoy], step: 31 });
+  assert.equal(objective.status, "lost");
+  assert.equal(objective.cause, "convoy");
+  assert.deepEqual(events.map((e) => [e.status, e.cause]), [["lost", "convoy"]]);
+  assert.equal(convoy.hull, OBJECTIVES.escort.hull);
+  assert.equal(convoy.faction, "player");
+});
+
+test("escort: a stage lost by lives ends the escort cleanly", () => {
+  const stage = objectiveStage({ kind: "escort", path: [[-20, -14], [20, -14]] });
+  const sim = createArenaSlice(stage, { seed: 5, lives: 1 });
+  assert.equal(sim.state.convoy.unit, "convoy");
+  killPlayer(sim);
+  for (let k = 0; k < 90 && sim.state.outcome === null; k += 1) stepArenaSlice(sim, {});
+  assert.equal(sim.state.outcome, "game-over");
+  assert.equal(sim.state.cause, "lives");
+  assert.equal(sim.state.objective.status, "active");
+  assert.deepEqual(stepArenaSlice(sim, {}), []);
+});
+
+test("breach: strongpoints carry SP and an armour facing, and the phase wins when all are destroyed", () => {
+  const w = yard();
+  const objective = createObjective(w.compiled, {
+    kind: "breach",
+    points: [
+      { name: "nest", at: [0, 0], facing: [0, -1], sp: 6 },
+      { name: "winch", at: [10, 4], facing: [-1, 0], armor: "structure", sp: 4 },
+    ],
+  });
+  const strongpoints = objective.points.map((pt, i) => createStrongpoint(w.world, pt, { id: 40 + i }));
+  assert.equal(objective.spMax, 10);
+  const rear = enemy(w, 60, 0, 6, "player");
+  rear.faction = "player";
+  const events = [];
+  for (let k = 0; k < 4; k += 1) {
+    rear.tx = 0;
+    rear.ty = -1;
+    fireShell(w.shells, rear, events, { at: k * DT });
+  }
+  for (let k = 0; k < 60; k += 1) {
+    const at = (4 + k) * DT;
+    const from = events.length;
+    stepShells(w.ctx, w.shells, [rear, ...strongpoints], events, { at });
+    events.push(...stepObj(w, objective, { strongpoints, tanks: [rear, ...strongpoints], events: events.slice(from), step: 4 + k }));
+  }
+  assert.equal(strongpoints[0].sp, 0, "rear shots destroy the facing bunker");
+  assert.equal(objective.destroyed, 1);
+  assert.equal(objective.status, "active", "one strongpoint left keeps the phase alive");
+  strongpoints[1].sp = 0;
+  const done = stepObj(w, objective, { strongpoints, tanks: strongpoints, events: [{ type: "tank-destroyed", target: strongpoints[1].id }], step: 70 });
+  assert.equal(objective.status, "won");
+  assert.equal(objective.cause, "destroyed");
+  assert.equal(objective.progress, 1);
+  assert.equal(done.at(-1).status, "won");
+});
+
+test("breach: frontal shells bounce off a facing strongpoint", () => {
+  const w = yard();
+  const objective = createObjective(w.compiled, { kind: "breach", points: [{ name: "nest", at: [0, 0], facing: [0, -1], sp: 6 }] });
+  const s = createStrongpoint(w.world, objective.points[0], { id: 40 });
+  const front = enemy(w, 61, 0, -6, "player");
+  front.faction = "player";
+  const events = [];
+  for (let k = 0; k < 3; k += 1) {
+    front.tx = 0;
+    front.ty = 1;
+    fireShell(w.shells, front, events, { at: k * DT });
+  }
+  for (let k = 0; k < 60 && s.sp > 0; k += 1) {
+    const at = (3 + k) * DT;
+    stepShells(w.ctx, w.shells, [front, s], events, { at });
+  }
+  const hits = events.filter((e) => e.type === "armour-hit" && e.target === s.id);
+  assert.ok(hits.length >= 3, "frontal shells land");
+  assert.ok(hits.every((e) => e.zone === "front" && e.multiplier === 0 && e.ricochet === true), "and bounce without damage");
+  assert.equal(events.filter((e) => e.type === "tank-hit" && e.target === s.id && e.damage > 0).length, 0);
+  assert.equal(s.sp, s.spMax);
+});
+
+test("breach: a stage lost by lives ends the breach cleanly", () => {
+  const stage = objectiveStage({ kind: "breach", points: [{ name: "nest", at: [8, 8], facing: [-1, -1] }] });
+  const sim = createArenaSlice(stage, { seed: 7, lives: 1 });
+  assert.equal(sim.state.strongpoints.length, 1);
+  assert.equal(sim.state.strongpoints[0].unit, "strongpoint");
+  killPlayer(sim);
+  for (let k = 0; k < 90 && sim.state.outcome === null; k += 1) stepArenaSlice(sim, {});
+  assert.equal(sim.state.outcome, "game-over");
+  assert.equal(sim.state.cause, "lives");
+  assert.equal(sim.state.objective.status, "active");
+  assert.deepEqual(stepArenaSlice(sim, {}), []);
+});
+
+test("hold: the meter rises while the player holds the zone and chained zones win in order", () => {
+  const w = yard();
+  const objective = createObjective(w.compiled, {
+    kind: "hold",
+    zones: [
+      { name: "yard", at: [0, 0], radius: 3, seconds: 0.6 },
+      { name: "annex", at: [10, 0], radius: 3, seconds: 0.6 },
+    ],
+  });
+  const player = enemy(w, 1, 0, 0, "player");
+  player.faction = "player";
+  const log = [];
+  for (let k = 0; k < 45 && objective.index === 0; k += 1) {
+    log.push(...stepObj(w, objective, { player, tanks: [player], step: k }));
+  }
+  assert.equal(objective.index, 1, "the first zone is captured");
+  assert.ok(Math.abs(objective.zones[0].fill - 0.6) < 1e-9);
+  assert.deepEqual(log.filter((e) => e.cause === "captured").map((e) => e.zone), ["yard"]);
+  const enemyIn = enemy(w, 2, 10, 0);
+  const fillAt = () => objective.zones[1].fill;
+  stepObj(w, objective, { player, tanks: [player, enemyIn], step: 45 });
+  player.x = 10;
+  for (let k = 0; k < 45; k += 1) stepObj(w, objective, { player, tanks: [player, enemyIn], step: 46 + k });
+  assert.equal(fillAt(), 0, "a contested zone does not fill");
+  assert.equal(objective.contested, true);
+  enemyIn.x = 30;
+  for (let k = 0; k < 45 && objective.status === "active"; k += 1) {
+    log.push(...stepObj(w, objective, { player, tanks: [player, enemyIn], step: 100 + k }));
+  }
+  assert.equal(objective.status, "won");
+  assert.equal(objective.cause, "captured");
+  assert.equal(objective.progress, 1);
+});
+
+test("hold: leaving the zone pauses the meter without losing progress", () => {
+  const w = yard();
+  const objective = createObjective(w.compiled, { kind: "hold", zones: [{ name: "yard", at: [0, 0], radius: 3, seconds: 1 }] });
+  const player = enemy(w, 1, 0, 0, "player");
+  player.faction = "player";
+  for (let k = 0; k < 30; k += 1) stepObj(w, objective, { player, tanks: [player], step: k });
+  const filled = objective.zones[0].fill;
+  assert.ok(filled > 0);
+  player.x = 10;
+  for (let k = 0; k < 45; k += 1) stepObj(w, objective, { player, tanks: [player], step: 30 + k });
+  assert.equal(objective.zones[0].fill, filled, "the meter holds while empty");
+  player.x = 0;
+  for (let k = 0; k < 45 && objective.status === "active"; k += 1) stepObj(w, objective, { player, tanks: [player], step: 90 + k });
+  assert.equal(objective.status, "won");
+});
+
+test("hold: a stage lost by lives ends the hold cleanly", () => {
+  const stage = objectiveStage({ kind: "hold", zones: [{ name: "yard", at: [-20, -18], radius: 3, seconds: 2 }] });
+  const sim = createArenaSlice(stage, { seed: 9, lives: 1 });
+  killPlayer(sim);
+  for (let k = 0; k < 90 && sim.state.outcome === null; k += 1) stepArenaSlice(sim, {});
+  assert.equal(sim.state.outcome, "game-over");
+  assert.equal(sim.state.cause, "lives");
+  assert.equal(sim.state.objective.status, "active");
+  assert.deepEqual(stepArenaSlice(sim, {}), []);
 });

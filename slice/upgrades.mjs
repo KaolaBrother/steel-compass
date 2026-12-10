@@ -171,7 +171,7 @@ function stepMines(ctx, state, tanks, player, events, at) {
     }
     let hot = null;
     for (const tank of tanks) {
-      if (!(tank.sp > 0) || tank.id === player?.id || tank.faction === player?.faction) continue;
+      if (!(tank.sp > 0) || tank.id === player?.id || tank.faction === (player?.faction ?? "player")) continue;
       const d2 = (tank.x - mine.x) * (tank.x - mine.x) + (tank.y - mine.y) * (tank.y - mine.y);
       if (d2 <= table.trigger * table.trigger) {
         hot = tank;
@@ -219,7 +219,7 @@ function scanEvents(ctx, state, tanks, player, events, at) {
       momentumKill(state.momentum, at, kind, events, { target: e.target, x: e.x, y: e.y });
       continue;
     }
-    if (e.type === "shot-fired" && player && e.owner === player.id) {
+    if (e.type === "shot-fired" && player && e.owner === player.id && e.lob !== true && e.beam !== true) {
       if (state.burstPending > 0) {
         state.burstPending -= 1;
         continue;
@@ -255,7 +255,7 @@ function closeOffer(state, player, pick, events, at) {
 
 export function stepUpgrades(ctx, state, tanks, shells, events, { action = null, player = null } = {}) {
   const at = state.step * SIM.dt;
-  player = player ?? tanks.find((t) => t.faction === "player") ?? null;
+  player = player ?? tanks.find((t) => t.faction === "player" && t.convoy !== true) ?? null;
   const drop = state.drop;
 
   if (drop && drop.phase === "offer") {
