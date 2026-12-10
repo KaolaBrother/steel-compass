@@ -14,6 +14,7 @@ export const ARENA_SESSION = Object.freeze({
   label: "信标",
   supplyLabel: "补给",
   targetLabel: "目标",
+  bossLabels: Object.freeze({ warden: "桥头守卫" }),
   convoyLabel: "车队",
   gunboatLabel: "炮艇",
   shellingLabel: "炮击",
@@ -73,8 +74,8 @@ export function capturePoses(sim) {
   return out;
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null } = {}) {
-  const sim = createArenaSlice(stage, { seed, loadout });
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0 } = {}) {
+  const sim = createArenaSlice(stage, { seed, loadout, phase });
   const opening = sim.events.splice(0, sim.events.length);
   return {
     stage,
@@ -139,7 +140,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     const entity = { id: t.id, x: t.x, y: t.y, kind: marked ? "objective" : "threat" };
     if (glints?.has(t.id) === true) entity.pulse = true;
     entities.push(entity);
-    if (marked) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });
+    if (marked) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.bossLabels[t.boss] ?? ARENA_SESSION.targetLabel });
   }
   if (state.objective.kind === "defend" && state.beacon) {
     entities.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective" });
@@ -194,6 +195,12 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     objective.spMax = state.objective.spMax;
   }
   if (state.objective.kind === "hold" && state.objective.contested === true) objective.note = ARENA_SESSION.contestedNote;
+  const boss = state.duel && state.duel.boss !== null ? state.enemies.find((t) => t.id === state.duel.boss) ?? null : null;
+  if (boss) {
+    objective.sp = Math.max(0, boss.sp);
+    objective.spMax = boss.spMax;
+    objective.label = ARENA_SESSION.bossLabels[boss.boss] ?? ARENA_SESSION.targetLabel;
+  }
   const charges = state.pickups.supportCharges;
   const support = choiceOf("support", state.loadout.support);
   const buttons = [

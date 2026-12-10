@@ -39,6 +39,7 @@ import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
+import { createDuelLines } from "./duel-lines.mjs";
 import { createShellingMark } from "./shelling.mjs";
 import { createTelegraphs } from "./telegraph.mjs";
 import { createWorldView } from "./world-view.mjs";
@@ -97,6 +98,11 @@ window.__arena = report;
 function note(type, detail = {}) {
   log.push({ type, t: Math.round(performance.now()), ...detail });
   if (log.length > 400) log.shift();
+}
+
+function phaseFromParams(stage) {
+  const value = Number(params.get("phase"));
+  return Number.isInteger(value) && value >= 1 && value <= stage.phases.length ? value - 1 : 0;
 }
 
 function seedFromParams() {
@@ -198,7 +204,7 @@ async function main() {
   const stormView = createStormView(engine, theme.fog);
 
   const records = createArenaRecords({ search: window.location.search });
-  let session = createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout() });
+  let session = createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage) });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
@@ -218,6 +224,7 @@ async function main() {
   const loadoutFx = createLoadoutFx(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
   const shelling = createShellingMark(app.scene, { height });
+  const duelLines = createDuelLines(app.scene, { height });
   const feedback = createCameraFeedback();
   const shots = createShots();
 
@@ -295,6 +302,7 @@ async function main() {
     pending.length = 0;
     telegraphs.clear();
     shelling.clear();
+    duelLines.clear();
     for (const event of session.opening) pending.push(event);
     loop = makeLoop();
     const kind = session.sim.state.loadout.hull;
@@ -316,7 +324,7 @@ async function main() {
 
   function start(seed) {
     if (loop !== null) {
-      session = createArenaSession(stage, { seed, loadout: records.loadout() });
+      session = createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage) });
       worldView.reset();
       pickupFx.clear();
       loadoutFx.clear();
@@ -350,7 +358,7 @@ async function main() {
     const kit = records.setLoadout(next);
     const current = session.sim.state.loadout;
     if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support) {
-      session = createArenaSession(stage, { seed: session.seed, loadout: kit });
+      session = createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage) });
       settleSession();
     }
     card.close();
@@ -600,6 +608,7 @@ async function main() {
       pickupFx.triggerEvents(events);
       crate.sync(state.upgrades.drop, height, state.time);
       shelling.sync(state.gunboat?.sp > 0 ? state.gunboat.mark : null, state.time);
+      duelLines.sync(state.duel?.boss != null ? state.enemies.find((t) => t.id === state.duel.boss) ?? null : null, state.time);
 
       let threats = 0;
       for (const t of state.enemies) if (Math.hypot(t.x - subject.x, t.y - subject.y) < ARENA_GAME.threatRadius) threats += 1;
@@ -764,6 +773,8 @@ async function main() {
       records: records.snapshot(),
       loadoutFx: loadoutFx.snapshot(),
       shelling: shelling.snapshot(),
+      duelLines: duelLines.snapshot(),
+      duel: state.duel ? { stage: state.duel.stage, phase: state.duel.phase, boss: state.duel.boss } : null,
       hints: { seen: teaching.seen(), visible: hints.visible() },
       screens: screens.snapshot(),
       audio: audio.snapshot(),
