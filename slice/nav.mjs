@@ -156,6 +156,7 @@ export function createPlanner(arena) {
     active,
     isActive: (s) => active[s] === 1,
     sight: sightSolids(arena, world),
+    storm: null,
     fields: new Map(),
     lastBuild: null,
     builds: 0,

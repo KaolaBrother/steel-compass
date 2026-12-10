@@ -1,0 +1,24 @@
+import { ARENA_REGISTRY, nextRegisteredStage, registeredStage } from "../../slice/arenas/registry.mjs";
+
+export const STAGE_PARAM = "stage";
+
+export function routeStage(search, registry = ARENA_REGISTRY) {
+  const raw = new URLSearchParams(search).get(STAGE_PARAM);
+  const asked = raw === null ? "1" : raw.trim();
+  const entry = /^[1-9][0-9]*$/.test(asked) ? registeredStage(Number(asked), registry) : null;
+  if (entry === null) return { entry: null, asked: raw, choices: registry.map(({ number, title }) => ({ number, title, href: stageHref(search, number) })) };
+  const next = nextRegisteredStage(entry.number, registry);
+  return { entry, next, last: next === null };
+}
+
+export function stageHref(search, number) {
+  const params = new URLSearchParams(search);
+  params.delete("kit");
+  params.delete("theme");
+  params.set(STAGE_PARAM, String(number));
+  return `?${params}`;
+}
+
+export function stagePageTitle(title) {
+  return `竞技场 · ${title}`;
+}

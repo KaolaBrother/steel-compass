@@ -3,6 +3,7 @@ import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
 import { FIRE, GUNS, PICKUP, SHELL, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
+import { stormClock, stormCuts } from "../../slice/weather.mjs";
 
 export const ARENA_SESSION = Object.freeze({
   playerKind: "vanguard",
@@ -13,6 +14,8 @@ export const ARENA_SESSION = Object.freeze({
   targetLabel: "目标",
   supportName: "导弹齐射",
   mineName: "地雷",
+  stormLabel: "沙暴",
+  stormComingLabel: "沙暴将至",
 });
 
 export function viewKindOf(tank) {
@@ -83,7 +86,9 @@ export function hudInput(sim, { stageLabel, level }) {
   const total = gun.reload * (p.mods?.reload ?? 1);
   const entities = [];
   const markers = [];
+  const band = state.world.storm ?? null;
   for (const t of state.enemies) {
+    if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
     entities.push(state.objective.target === t.id ? { x: t.x, y: t.y, kind: "objective" } : { x: t.x, y: t.y, kind: "threat" });
     if (state.objective.target === t.id) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });
   }
@@ -115,6 +120,7 @@ export function hudInput(sim, { stageLabel, level }) {
     buttons.push({ key: "ability", name: ARENA_SESSION.mineName, icon: "shell", charges: mines, maxCharges: Math.max(UPGRADES.mines.charges, mines, 1), usable: mines > 0 });
   }
   const momentum = state.upgrades.momentum;
+  const storm = stormClock(sim.ctx.compiled.weather?.storm ?? null, band, state.time);
   return {
     stage: level,
     stageLabel,
@@ -130,7 +136,7 @@ export function hudInput(sim, { stageLabel, level }) {
     markers,
     objective,
     buttons,
-    clock: null,
+    clock: storm ? { kind: "storm", label: storm.passing ? ARENA_SESSION.stormLabel : ARENA_SESSION.stormComingLabel, seconds: storm.seconds, total: storm.total } : null,
   };
 }
 

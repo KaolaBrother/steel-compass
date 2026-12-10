@@ -15,6 +15,7 @@ export const TOY_LOOK = Object.freeze({
   barrier: Object.freeze({ body: Object.freeze([0.85, 0.7, 0.2]), band: Object.freeze([0.16, 0.16, 0.18]), height: 1.3 }),
   bridge: Object.freeze({ deck: Object.freeze([0.46, 0.33, 0.21]), rail: Object.freeze([0.36, 0.26, 0.17]), thick: 0.25, railHeight: 0.6 }),
   emplacement: Object.freeze({ base: Object.freeze([0.42, 0.44, 0.4]), gun: Object.freeze([0.3, 0.32, 0.3]), height: 0.7 }),
+  pipeline: Object.freeze({ pipe: Object.freeze([0.4, 0.38, 0.34]), flange: Object.freeze([0.62, 0.5, 0.22]), sleeper: Object.freeze([0.46, 0.4, 0.33]), marker: Object.freeze([0.92, 0.74, 0.16]), plate: Object.freeze([0.36, 0.34, 0.31]), lift: 0.22, size: 0.5, flangeSize: 0.66, flangeLength: 0.14, sleeperHeight: 0.24, markerHeight: 0.9 }),
   fixture: Object.freeze({ post: Object.freeze([0.3, 0.3, 0.34]), lamp: Object.freeze([0.95, 0.75, 0.2]), plate: Object.freeze([0.55, 0.55, 0.5]), pad: Object.freeze([0.3, 0.55, 0.5]) }),
 });
 
@@ -122,7 +123,49 @@ function emplacementBody() {
   return { g };
 }
 
+function pipelineBody(prop, world) {
+  const look = TOY_LOOK.pipeline;
+  const [ox, oy] = prop.sections[0].a;
+  const base = heightAt(world, ox, oy);
+  const g = createBuilder();
+  const ground = (x, y) => heightAt(world, x, y) - base;
+  prop.sections.forEach((section, k) => {
+    const [ax, ay] = section.a;
+    const [bx, by] = section.b;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const length = Math.hypot(dx, dy);
+    const yaw = yawOf(dx, dy);
+    const mx = (ax + bx) / 2 - ox;
+    const my = (ay + by) / 2 - oy;
+    const h = ground((ax + bx) / 2, (ay + by) / 2);
+    if (section.buried) {
+      g.box(mx, h + 0.005, my, length, 0.03, look.size * 2.2, yaw, look.plate);
+      const next = prop.sections[k + 1];
+      const prev = prop.sections[k - 1];
+      for (const [end, other] of [[section.a, prev], [section.b, next]]) {
+        if (!other || other.buried) continue;
+        const [ex, ey] = end;
+        const eh = ground(ex, ey);
+        for (const side of [-1, 1]) {
+          const px = ex + (-dy / length) * side * look.size * 1.4 - ox;
+          const py = ey + (dx / length) * side * look.size * 1.4 - oy;
+          g.box(px, eh, py, 0.16, look.markerHeight, 0.16, yaw, look.marker);
+        }
+      }
+      return;
+    }
+    g.box(mx, h + look.lift, my, length, look.size, look.size, yaw, look.pipe);
+    g.box(ax - ox, ground(ax, ay) + look.lift - 0.08, ay - oy, look.flangeLength, look.flangeSize, look.flangeSize, yaw, look.flange);
+    g.box(mx, h, my, 0.3, look.sleeperHeight, look.size * 1.8, yaw, look.sleeper);
+    const next = prop.sections[k + 1];
+    if (!next || next.buried) g.box(bx - ox, ground(bx, by) + look.lift - 0.08, by - oy, look.flangeLength, look.flangeSize, look.flangeSize, yaw, look.flange);
+  });
+  return { g, pivot: [ox, oy], base };
+}
+
 function bodyOf(prop, world) {
+  if (prop.kind === "pipeline") return pipelineBody(prop, world);
   if (prop.kind === "barrel") return barrelBody();
   if (prop.kind === "ammo-dump") return dumpBody();
   if (prop.kind === "topple") return toppleBody(prop);
@@ -288,7 +331,12 @@ function poseEmplacement(toy, s) {
   toy.mesh.rotation.set(0, yawOf(s.ax, s.ay), 0);
 }
 
+function posePipeline(toy, s) {
+  setMaterial(toy, s.state === "burning" ? "hot" : s.state === "spent" ? "charred" : "toy");
+}
+
 const POSE = Object.freeze({
+  pipeline: posePipeline,
   barrel: poseBarrel,
   "ammo-dump": poseDump,
   topple: poseTopple,
@@ -298,6 +346,7 @@ const POSE = Object.freeze({
 });
 
 const MOVING = Object.freeze({
+  pipeline: () => false,
   barrel: (s) => s.state === "fused",
   "ammo-dump": () => false,
   topple: (s) => s.state === "creaking" || (s.state === "fallen" && s.t < W.fall),

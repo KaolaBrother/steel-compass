@@ -186,6 +186,18 @@ body {
   justify-content: center;
 }
 
+body[data-screen="refused"] #stick,
+body[data-screen="refused"] #stick-zone,
+body[data-screen="refused"] #aim-zone {
+  display: none;
+}
+
+#screens .arena-refusal a.button {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
 .arena-skip {
   margin: 6px 0 0;
   color: #9fb0c2;
