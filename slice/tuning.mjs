@@ -36,6 +36,26 @@ export const HULLS = Object.freeze({
     mass: 2,
   }),
   scout: Object.freeze({
+    turnRate: 260,
+    turretRate: 480,
+    topSpeed: 8.5,
+    accel: 26,
+    brake: 36,
+    backStepGrace: 0.45,
+    reverseShare: 0.65,
+    mass: 0.8,
+  }),
+  bastion: Object.freeze({
+    turnRate: 170,
+    turretRate: 300,
+    topSpeed: 5,
+    accel: 14,
+    brake: 24,
+    backStepGrace: 0.45,
+    reverseShare: 0.65,
+    mass: 1.6,
+  }),
+  fast: Object.freeze({
     turnRate: 190,
     turretRate: 200,
     topSpeed: 5.6,
@@ -94,12 +114,46 @@ export const GUNS = Object.freeze({
   rapid: Object.freeze({ damage: 2, speed: 18, reload: 1.2 }),
   power: Object.freeze({ damage: 4, speed: 18, reload: 1.8 }),
   heavy: Object.freeze({ damage: 2, speed: 16, reload: 2.4 }),
+  autocannon: Object.freeze({ damage: 1.5, speed: 24, reload: 0.25 }),
+  howitzer: Object.freeze({ damage: 5, speed: 16, reload: 2.2, arc: true, blast: 2.5, apex: 4, minRange: 4, reach: 14 }),
+  railgun: Object.freeze({ damage: 6, speed: 400, reload: 1.6, charge: 0.8, pierce: 1 }),
+});
+
+export const LOADOUT = Object.freeze({
+  start: Object.freeze({ hull: "vanguard", gun: "cannon", support: "missiles" }),
+  hulls: Object.freeze({
+    vanguard: Object.freeze({ sp: 8, armor: "medium", frontUp: 0 }),
+    scout: Object.freeze({ sp: 6, armor: "medium", frontUp: 0 }),
+    bastion: Object.freeze({ sp: 12, armor: "medium", frontUp: 1 }),
+  }),
+  guns: Object.freeze(["cannon", "autocannon", "howitzer", "railgun"]),
+  supports: Object.freeze(["missiles", "air", "fortify", "smoke"]),
+});
+
+export const UNLOCKS = Object.freeze({
+  hull: Object.freeze({
+    vanguard: Object.freeze({ stars: 0 }),
+    scout: Object.freeze({ stars: 6 }),
+    bastion: Object.freeze({ stars: 14 }),
+  }),
+  gun: Object.freeze({
+    cannon: Object.freeze({ stars: 0 }),
+    autocannon: Object.freeze({ stars: 4 }),
+    howitzer: Object.freeze({ stars: 10 }),
+    railgun: Object.freeze({ stars: 18 }),
+  }),
+  support: Object.freeze({
+    missiles: Object.freeze({ stars: 0 }),
+    air: Object.freeze({ stars: 0 }),
+    fortify: Object.freeze({ stars: 0 }),
+    smoke: Object.freeze({ stars: 0 }),
+  }),
 });
 
 export const UNITS = Object.freeze({
   player: Object.freeze({ armor: "medium", sp: 8, gun: "cannon", hull: "vanguard", roles: Object.freeze([]) }),
   basic: Object.freeze({ armor: "light", sp: 4, gun: "light", hull: "light", roles: Object.freeze(["assault", "hunter"]) }),
-  fast: Object.freeze({ armor: "light", sp: 4, gun: "rapid", hull: "scout", roles: Object.freeze(["flanker"]) }),
+  fast: Object.freeze({ armor: "light", sp: 4, gun: "rapid", hull: "fast", roles: Object.freeze(["flanker"]) }),
   power: Object.freeze({ armor: "medium", sp: 8, gun: "power", hull: "medium", roles: Object.freeze(["hunter", "assault"]) }),
   mortar: Object.freeze({ armor: "medium", sp: 8, gun: "light", hull: "medium", roles: Object.freeze(["artillery"]) }),
   rail: Object.freeze({ armor: "medium", sp: 8, gun: "light", hull: "medium", roles: Object.freeze(["sniper"]) }),
@@ -422,4 +476,7 @@ export const SUPPORT = Object.freeze({
   interval: 2,
   altitude: 1.5,
   damage: 2,
+  air: Object.freeze({ reach: 12, margin: 4 }),
+  fortify: Object.freeze({ radius: 4, seconds: 12 }),
+  smoke: Object.freeze({ seconds: 8, radius: 3.5 }),
 });

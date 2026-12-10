@@ -4,13 +4,14 @@ import { createDirector, phaseSpent, startPhase, stepDirector } from "./ai/direc
 import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad } from "./ai/roles.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createTank, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
-import { createArenaMissileContext, createMissileState, launchHomingMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
+import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayerGun, stepSupports } from "./loadout.mjs";
+import { createArenaMissileContext, createMissileState, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
 import { createBeacon, createObjective, huntEscaping, markTarget, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, PICKUP, SIM, STAGE, SUPPORT, UNITS } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, PICKUP, SIM, STAGE, UNITS } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
@@ -65,14 +66,15 @@ export function createArenaContext(stage) {
   };
 }
 
-export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, score = 0 } = {}) {
+export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, score = 0, loadout = null } = {}) {
   const state = { rng: seed >>> 0 };
   const ctx = createArenaContext(stage);
   ctx.bind(state);
   const { compiled, world } = ctx;
   const [sx, sy] = compiled.markers.start;
   const heading = compiled.markers.beacon ? [compiled.markers.beacon[0] - sx, compiled.markers.beacon[1] - sy] : [0, 1];
-  const player = armTank(createTank(world, { id: 0, faction: "player", hull: UNITS.player.hull, x: sx, y: sy, fx: heading[0], fy: heading[1] }), "player");
+  const kit = normalizeLoadout(loadout);
+  const player = equipLoadout(armTank(createTank(world, { id: 0, faction: "player", hull: kit.hull, x: sx, y: sy, fx: heading[0], fy: heading[1] }), "player"), kit);
   player.invincible = STAGE.spawnInvincible;
   player.invincibleSource = "spawn";
   const needsBeacon = stage.phases.some((p) => p.objective.kind === "defend");
@@ -92,7 +94,11 @@ export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, s
     spawnHeading: [player.fx, player.fy],
     playerFc: createFireControl(),
     supportWas: false,
+    loadout: kit,
     strike: null,
+    air: null,
+    lobs: [],
+    charge: null,
     enemies: [],
     brains: [],
     nextId: 1,
@@ -183,60 +189,6 @@ function spawnEnemy(sim, entry, [x, y], events) {
   return tank;
 }
 
-function startStrike(sim, events) {
-  const { state } = sim;
-  const charges = state.pickups;
-  if (state.strike !== null || charges.supportCharges <= 0) return;
-  charges.supportCharges -= 1;
-  state.strike = { timer: 0, launched: 0, max: SUPPORT.count };
-  events.push({ type: "missile-strike-started", at: state.time, max: SUPPORT.count });
-  launchStrikeMissile(sim, events);
-}
-
-function launchStrikeMissile(sim, events) {
-  const { ctx, state } = sim;
-  const strike = state.strike;
-  const targets = state.enemies.filter((t) => t.sp > 0);
-  if (!state.alive || targets.length === 0) return;
-  const target = targets[Math.floor(ctx.random() * targets.length) % targets.length];
-  const p = state.player;
-  const missile = launchHomingMissile(state.missiles, {
-    position: { x: p.x, y: p.y, altitude: p.h + SUPPORT.altitude },
-    target,
-    damage: SUPPORT.damage,
-    source: p,
-  });
-  strike.launched += 1;
-  events.push({
-    type: "missile-launched",
-    at: state.time,
-    id: missile.id,
-    x: missile.x,
-    y: missile.y,
-    altitude: missile.altitude,
-    damage: missile.damage,
-    target: target.id,
-    targetPresent: true,
-    strike: true,
-    strikeLaunched: strike.launched,
-    strikeMax: strike.max,
-  });
-  if (strike.launched >= strike.max) {
-    state.strike = null;
-    events.push({ type: "missile-strike-complete", at: state.time, launched: strike.launched });
-  }
-}
-
-function stepStrike(sim, events) {
-  const strike = sim.state.strike;
-  if (strike === null) return;
-  strike.timer += SIM.dt;
-  if (strike.timer >= SUPPORT.interval - EPS) {
-    strike.timer = 0;
-    launchStrikeMissile(sim, events);
-  }
-}
-
 function playerReload(state) {
   const p = state.player;
   if (p.rapidFire === true && p.mods) p.mods.reload *= PICKUP.rapidFireReload;
@@ -254,6 +206,7 @@ function reap(sim, from, events) {
       state.livesLost += 1;
       state.pickups.lives -= 1;
       state.strike = null;
+      state.charge = null;
       events.push({ type: "player-destroyed", at, x: state.player.x, y: state.player.y, lives: state.pickups.lives, score: state.score });
       if (state.pickups.lives <= 0) finish(sim, "game-over", "lives", events);
       else state.respawnAt = at + STAGE.respawnDelay;
@@ -431,10 +384,10 @@ export function stepArenaSlice(sim, input = null) {
 
   if (state.alive) {
     if (stepFireControl(state.playerFc, p, playerAction, { tanks: all, visible: ctx.visible })) {
-      firePickupShell(state.pickups, state.shells, p, events, { at });
+      firePlayerGun(sim, playerAction, events, at, () => firePickupShell(state.pickups, state.shells, p, events, { at }));
     }
     const support = playerAction?.support === true;
-    if (support && !state.supportWas) startStrike(sim, events);
+    if (support && !state.supportWas) startSupport(sim, events);
     state.supportWas = support;
   } else {
     state.supportWas = false;
@@ -458,7 +411,8 @@ export function stepArenaSlice(sim, input = null) {
   if (beacon) beacon.absorb = state.pickups.beaconWard === true;
   stepShells(ctx.ballistics, state.shells, allTargets, events, { at, active: ctx.isActive });
   stepSpecialAttacks(ctx.ballistics, allTargets, events, { at, active: ctx.isActive });
-  stepStrike(sim, events);
+  stepSupports(sim, allTargets, events);
+  stepPlayerGun(sim, allTargets, events, at);
   stepArenaMissiles(ctx.missiles, state.missiles, SIM.dt, events, { at, active: ctx.isActive });
   stepMissileEffects(state.missiles, SIM.dt, events, { at });
   if (beacon && state.pickups.beaconWard === true && beacon.absorb !== true) {

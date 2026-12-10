@@ -1,0 +1,331 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { arc, arena, gate, polygon, polyline, wall } from "./arena/spec.mjs";
+import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
+import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { armTank, fireShell } from "./ballistics.mjs";
+import { createTank } from "./kinematics.mjs";
+import { LOADOUT_CHOICES, LOADOUT_SLOTS, fortifyTargets, lobPose, loadoutUnlocks, normalizeLoadout } from "./loadout.mjs";
+import { syncWorldProps } from "./world-props.mjs";
+import { ARENA_VIEW, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNITS, UNLOCKS } from "./tuning.mjs";
+
+const DT = SIM.dt;
+const steps = (seconds) => Math.round(seconds / DT);
+
+function yard({ solids = [], beacon = [-24, 14] } = {}) {
+  return arena({
+    level: 1,
+    name: "loadout yard",
+    biome: "courtyard",
+    landmark: "an open yard with one wall",
+    tacticalIdea: "measure one weapon at a time",
+    size: { w: 60, h: 40 },
+    outline: polygon([[-30, -20], [30, -20], [30, 20], [-30, 20]]),
+    terrain: [],
+    solids,
+    props: [],
+    cover: [],
+    lamps: [],
+    markers: { start: [-10, 0], beacon, gates: [gate("far", [26, 16])], perches: [], supply: [] },
+  });
+}
+
+function stageOf(spec, id = "loadout-yard") {
+  return Object.freeze({
+    id,
+    name: "loadout yard",
+    arena: spec,
+    level: 1,
+    par: 100,
+    phases: [{ objective: { kind: "defend" }, cap: 3, beats: [{ id: "later", gates: ["far"], trigger: { at: 999 }, units: [{ unit: "basic" }] }] }],
+  });
+}
+
+const OPEN = stageOf(yard());
+const WALLED = stageOf(yard({ solids: [wall({ material: "masonry", height: "full", path: polyline([[-2, -6], [-2, 6]]) })] }), "loadout-walled");
+const RINGED = stageOf(yard({ beacon: [12, 0], solids: [wall({ material: "masonry", height: "full", path: arc(12, 0, 1.6, 0, 360) }), wall({ material: "masonry", height: "full", path: polyline([[-20, -10], [-20, 10]]) })] }), "loadout-ringed");
+
+function sim(stage, loadout, seed = 3) {
+  const s = createArenaSlice(stage, { seed, loadout });
+  s.state.player.invincible = 0;
+  s.state.player.invincibleSource = null;
+  return s;
+}
+
+function face(tank, x, y) {
+  const l = Math.hypot(x, y);
+  tank.fx = x / l;
+  tank.fy = y / l;
+  tank.tx = tank.fx;
+  tank.ty = tank.fy;
+}
+
+function dummy(s, unit, x, y, fx = 0, fy = 1) {
+  const { ctx, state } = s;
+  const tank = armTank(createTank(ctx.world, { id: state.nextId, faction: "enemy", hull: UNITS[unit].hull, x, y, fx, fy }), unit);
+  state.nextId += 1;
+  state.enemies.push(tank);
+  return tank;
+}
+
+function run(s, action, n) {
+  const log = [];
+  for (let k = 0; k < n && s.state.outcome === null; k += 1) {
+    const events = stepArenaSlice(s, typeof action === "function" ? action(k) : action);
+    for (const e of events) log.push({ step: k, ...e });
+  }
+  return log;
+}
+
+test("the starting loadout is the Vanguard with the cannon and the missile strike, as v9's player", () => {
+  assert.deepEqual(LOADOUT.start, { hull: "vanguard", gun: "cannon", support: "missiles" });
+  const s = createArenaSlice(OPEN, { seed: 1 });
+  const p = s.state.player;
+  assert.deepEqual(s.state.loadout, LOADOUT.start);
+  assert.equal(p.hull, UNITS.player.hull);
+  assert.equal(p.gun, UNITS.player.gun);
+  assert.equal(p.sp, UNITS.player.sp);
+  assert.equal(p.armor, UNITS.player.armor);
+  assert.equal(p.frontArmor, undefined);
+  for (const slot of LOADOUT_SLOTS) {
+    for (const choice of LOADOUT_CHOICES[slot]) {
+      assert.ok(UNLOCKS[slot][choice.id], `${slot} ${choice.id} has a price`);
+      assert.match(choice.name, /[一-鿿]/);
+      assert.match(choice.desc, /[一-鿿]/);
+    }
+    assert.deepEqual(LOADOUT_CHOICES[slot].map((c) => c.id).sort(), Object.keys(UNLOCKS[slot]).sort());
+  }
+});
+
+test("the Scout is fast and light: 8.5 m/s, a 480°/s turret and 6 SP", () => {
+  const s = sim(OPEN, { hull: "scout" });
+  const p = s.state.player;
+  assert.equal(p.sp, LOADOUT.hulls.scout.sp);
+  assert.equal(p.sp, 6);
+  face(p, 1, 0);
+  run(s, { move: { x: 127, y: 0 } }, steps(2));
+  assert.ok(Math.abs(p.drive - HULLS.scout.topSpeed) < 1e-6, `drive ${p.drive}`);
+  assert.equal(HULLS.scout.topSpeed, 8.5);
+  const slew = (loadout) => {
+    const t = sim(OPEN, loadout);
+    const q = t.state.player;
+    face(q, 0, 1);
+    dummy(t, "armor", q.x + 0.01, q.y - 12, 1, 0);
+    let k = 0;
+    while (q.ty > -0.9999 && k < 200) {
+      stepArenaSlice(t, {});
+      k += 1;
+    }
+    return k * DT;
+  };
+  const scout = slew({ hull: "scout" });
+  const vanguard = slew({ hull: "vanguard" });
+  assert.ok(Math.abs(scout - 180 / 480) < 2 * DT, `scout half turn ${scout}`);
+  assert.ok(Math.abs(vanguard - 180 / 400) < 2 * DT, `vanguard half turn ${vanguard}`);
+});
+
+test("the Bastion's front is one armour class higher: a frontal shell bounces where the Vanguard takes damage", () => {
+  const hit = (loadout, from) => {
+    const s = sim(OPEN, loadout);
+    const p = s.state.player;
+    face(p, 1, 0);
+    const shooter = dummy(s, "basic", p.x + from[0] * 8, p.y + from[1] * 8, -from[0], -from[1]);
+    fireShell(s.state.shells, shooter, [], { dx: -from[0], dy: -from[1] });
+    const log = run(s, {}, steps(1));
+    return { log: log.filter((e) => e.type === "armour-hit" && e.target === p.id), sp: p.sp, spMax: p.spMax };
+  };
+  const front = hit({ hull: "bastion" }, [1, 0]);
+  assert.equal(front.spMax, 12);
+  assert.equal(front.log.length, 1);
+  assert.equal(front.log[0].zone, "front");
+  assert.equal(front.log[0].multiplier, 0);
+  assert.equal(front.sp, 12);
+  const side = hit({ hull: "bastion" }, [0, 1]);
+  assert.equal(side.log[0].zone, "side");
+  assert.ok(side.sp < 12);
+  const vanguard = hit({ hull: "vanguard" }, [1, 0]);
+  assert.equal(vanguard.log[0].zone, "front");
+  assert.equal(vanguard.log[0].multiplier, 0.5);
+  assert.ok(vanguard.sp < vanguard.spMax);
+  const s = sim(OPEN, { hull: "bastion" });
+  face(s.state.player, 1, 0);
+  run(s, { move: { x: 127, y: 0 } }, steps(2));
+  assert.ok(Math.abs(s.state.player.drive - 5) < 1e-6);
+});
+
+test("the Autocannon fires four light rounds a second", () => {
+  const s = sim(OPEN, { gun: "autocannon" });
+  const p = s.state.player;
+  face(p, 1, 0);
+  dummy(s, "armor", p.x + 12, p.y, -1, 0);
+  const log = run(s, { fire: true, aim: { x: 127, y: 0 } }, steps(3));
+  const shots = log.filter((e) => e.type === "shot-fired" && e.owner === p.id).map((e) => e.step * DT);
+  const window = shots.filter((t) => t >= shots[0] && t < shots[0] + 2 - 1e-9);
+  assert.equal(window.length, 8);
+  assert.ok(GUNS.autocannon.damage < GUNS.cannon.damage);
+  assert.equal(1 / GUNS.autocannon.reload, 4);
+});
+
+test("the Howitzer's shell clears a full wall and bursts on the aim point; the cannon's stops on the wall", () => {
+  const lob = sim(WALLED, { gun: "howitzer" });
+  const p = lob.state.player;
+  face(p, 1, 0);
+  const target = dummy(lob, "basic", 4, 0, 0, 1);
+  const shots = [];
+  const log = run(lob, (k) => {
+    const want = k === 0 ? { fire: true, aim: { x: 127, y: 0 }, aimPoint: { x: 4, y: 0 } } : {};
+    if (lob.state.lobs.length > 0) shots.push(lobPose(lob.state.lobs[0]));
+    return want;
+  }, steps(2));
+  assert.equal(log.filter((e) => e.type === "wall-hit" && e.owner === p.id).length, 0, "nothing of the lob touches the wall");
+  const impact = log.find((e) => e.type === "mortar-impact" && e.gun === "howitzer");
+  assert.ok(impact, "the shell lands");
+  assert.ok(Math.abs(impact.x - 4) < 1e-9 && Math.abs(impact.y) < 1e-9, "on the aim point");
+  assert.ok(Math.abs(impact.step * DT - 14 / GUNS.howitzer.speed) < 2 * DT, `after its flight ${impact.step * DT}`);
+  const overWall = shots.find((pose) => Math.abs(pose.x - -2) < 0.3);
+  assert.ok(overWall.h > ARENA_VIEW.heights.full, `the arc clears the wall: ${overWall.h}`);
+  assert.ok(log.some((e) => e.type === "tank-hit" && e.target === target.id && e.cause === "splash" && e.damage > 0));
+  const direct = sim(WALLED, { gun: "cannon" });
+  face(direct.state.player, 1, 0);
+  const other = dummy(direct, "basic", 4, 0, 0, 1);
+  const shell = run(direct, (k) => (k === 0 ? { fire: true, aim: { x: 127, y: 0 } } : {}), steps(2));
+  assert.ok(shell.some((e) => e.type === "wall-hit" && e.material === "masonry"));
+  assert.equal(other.sp, UNITS.basic.sp);
+});
+
+test("the Railgun charges for 0.8 s, then pierces masonry and exactly one tank", () => {
+  const s = sim(WALLED, { gun: "railgun" });
+  const p = s.state.player;
+  face(p, 1, 0);
+  const row = [2, 5, 8].map((x) => dummy(s, "armor", x, 0, 0, 1));
+  const log = run(s, (k) => (k === 0 ? { fire: true, aim: { x: 127, y: 0 } } : {}), steps(1.5));
+  const charge = log.find((e) => e.type === "rail-charge-started");
+  const beam = log.find((e) => e.type === "shot-fired" && e.beam === true && e.owner === p.id);
+  assert.ok(charge && beam);
+  assert.ok(Math.abs((beam.step - charge.step) * DT - GUNS.railgun.charge) < 1.5 * DT, `charge ${(beam.step - charge.step) * DT}`);
+  assert.ok(log.some((e) => e.type === "wall-hit" && e.material === "masonry" && e.pierced === true && e.owner === p.id));
+  const struck = log.filter((e) => e.type === "tank-hit" && e.cause === "beam").map((e) => e.target);
+  assert.deepEqual(struck, [row[0].id, row[1].id]);
+  assert.equal(row[2].sp, UNITS.armor.sp);
+  assert.ok(row[0].sp < UNITS.armor.sp && row[1].sp < UNITS.armor.sp);
+  assert.ok(Math.abs(beam.end.x - row[1].x) < 1.2, "the beam stops on the second tank");
+});
+
+test("Smoke conceals for 8 s: no sight line crosses the cloud until it clears", () => {
+  const s = sim(OPEN, { support: "smoke" });
+  const p = s.state.player;
+  const watcher = dummy(s, "basic", p.x + 10, p.y, -1, 0);
+  assert.equal(s.ctx.visible(watcher, p), true);
+  s.state.pickups.supportCharges = 1;
+  const first = run(s, { support: true }, 1);
+  assert.ok(first.some((e) => e.type === "smoke-deployed"));
+  assert.equal(s.state.pickups.supportCharges, 0);
+  const seen = [];
+  for (let k = 0; k < steps(SUPPORT.smoke.seconds + 0.5); k += 1) {
+    stepArenaSlice(s, {});
+    seen.push(s.ctx.visible(watcher, p) || s.ctx.visible(p, watcher));
+  }
+  const clearAt = seen.indexOf(true);
+  assert.ok(Math.abs((clearAt + 2) * DT - SUPPORT.smoke.seconds) < 2 * DT, `smoke lasted ${(clearAt + 2) * DT} s`);
+  assert.equal(SUPPORT.smoke.seconds, 8);
+});
+
+test("Fortify raises the masonry around the nearest objective and hardens it for its time", () => {
+  const s = sim(RINGED, { support: "fortify" });
+  const { ctx, state } = s;
+  const { anchor, chunks } = fortifyTargets(s);
+  assert.deepEqual(anchor, [12, 0]);
+  assert.ok(chunks.length >= 4);
+  const ring = new Set(chunks);
+  const far = ctx.compiled.chunks.filter((c) => !ring.has(c.id));
+  assert.ok(far.length > 0);
+  state.world.chunks[chunks[0]].state = "cleared";
+  state.world.chunks[chunks[1]].state = "rubble";
+  syncWorldProps(ctx.props, state.world);
+  state.pickups.supportCharges = 1;
+  const log = run(s, { support: true }, 1);
+  assert.ok(log.some((e) => e.type === "fortify-started"));
+  assert.ok(log.some((e) => e.type === "wall-kind-changed" && e.kind === "steel"));
+  assert.deepEqual(log.filter((e) => e.type === "chunk-raised").map((e) => e.chunk).sort((a, b) => a - b), [chunks[0], chunks[1]].sort((a, b) => a - b));
+  for (const id of chunks) {
+    assert.equal(state.world.chunks[id].state, "whole");
+    assert.equal(ctx.arena.solids[ctx.compiled.chunks[id].solid].material, "steel");
+  }
+  for (const c of far) assert.equal(ctx.arena.solids[c.solid].material, "masonry");
+  const shooter = dummy(s, "power", 4, 0, 1, 0);
+  fireShell(state.shells, shooter, [], { dx: 1, dy: 0 });
+  const hits = run(s, {}, steps(1));
+  assert.ok(hits.some((e) => e.type === "wall-hit" && ring.has(e.chunk) && e.material === "steel"));
+  for (const id of chunks) assert.equal(state.world.chunks[id].state, "whole", "a fortified chunk takes no damage");
+  const rest = run(s, {}, steps(SUPPORT.fortify.seconds));
+  assert.ok(rest.some((e) => e.type === "wall-kind-changed" && e.kind === "masonry"));
+  for (const id of chunks) assert.equal(ctx.arena.solids[ctx.compiled.chunks[id].solid].material, "masonry");
+});
+
+test("Air support flies a bomber along the line to the target and bombs it, sparing the player", () => {
+  const s = sim(OPEN, { support: "air" });
+  const p = s.state.player;
+  face(p, 1, 0);
+  const group = [dummy(s, "armor", 2, 0), dummy(s, "armor", 3, 3), dummy(s, "armor", 3, -3)];
+  s.state.pickups.supportCharges = 1;
+  const log = run(s, (k) => (k === 0 ? { support: true } : {}), steps(12));
+  const called = log.find((e) => e.type === "air-support-called");
+  assert.ok(called);
+  assert.ok(log.some((e) => e.type === "air-support-complete"));
+  const blasts = log.filter((e) => e.type === "bomb-exploded");
+  assert.ok(blasts.length >= 5);
+  for (const b of blasts) {
+    const off = Math.abs((b.position.x - called.x) * -called.heading.y + (b.position.z - called.y) * called.heading.x);
+    assert.ok(off < 2, `bomb ${off} m off the line`);
+  }
+  assert.ok(group.some((t) => t.sp < UNITS.armor.sp));
+  assert.equal(p.sp, p.spMax);
+  assert.equal(s.state.air, null);
+});
+
+test("the missile strike stays the support it was", () => {
+  const s = sim(OPEN, {});
+  dummy(s, "armor", 0, 6);
+  s.state.pickups.supportCharges = 1;
+  const log = run(s, { support: true }, 1);
+  assert.deepEqual(log.filter((e) => e.type.startsWith("missile-")).map((e) => e.type), ["missile-strike-started", "missile-launched"]);
+});
+
+test("unlocks are derived from stars through the one table, and a locked choice falls back to the start", () => {
+  const at5 = loadoutUnlocks(5);
+  assert.equal(at5.gun.autocannon.unlocked, true);
+  assert.equal(at5.hull.scout.unlocked, false);
+  assert.equal(at5.hull.scout.price, UNLOCKS.hull.scout.stars);
+  const cheaper = { ...UNLOCKS, hull: { ...UNLOCKS.hull, scout: { stars: 3 } } };
+  assert.equal(loadoutUnlocks(5, cheaper).hull.scout.unlocked, true);
+  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 13 }), { hull: "vanguard", gun: "cannon", support: "smoke" });
+  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 18 }), { hull: "bastion", gun: "railgun", support: "smoke" });
+  assert.deepEqual(normalizeLoadout({ hull: "tiger", gun: 7 }), LOADOUT.start);
+});
+
+test("a loadout run saves mid-flight, hydrates and replays to the same hash", () => {
+  for (const loadout of [{ gun: "howitzer", support: "air" }, { gun: "railgun", support: "smoke" }, { hull: "bastion", support: "fortify" }]) {
+    const stage = loadout.support === "fortify" ? RINGED : OPEN;
+    const make = () => {
+      const s = sim(stage, loadout, 9);
+      face(s.state.player, 1, 0);
+      dummy(s, "armor", 2, 0);
+      dummy(s, "armor", 4, 3);
+      s.state.pickups.supportCharges = 1;
+      return s;
+    };
+    const actions = Array.from({ length: steps(4) }, (_, k) => (k === 0 ? { support: true } : k === 3 ? { fire: true, aim: { x: 127, y: 0 }, aimPoint: { x: 6, y: 0 } } : {}));
+    const whole = make();
+    for (const a of actions) stepArenaSlice(whole, a);
+    const cut = steps(0.5);
+    const part = make();
+    for (const a of actions.slice(0, cut)) stepArenaSlice(part, a);
+    const snap = JSON.parse(JSON.stringify(captureArenaSnapshot(part)));
+    assert.deepEqual(snap.loadout, part.state.loadout);
+    const back = hydrateArenaSnapshot(snap, { stages: [stage] });
+    assert.equal(arenaHash(back), arenaHash(part));
+    for (const a of actions.slice(cut)) stepArenaSlice(back, a);
+    assert.equal(arenaHash(back), arenaHash(whole), JSON.stringify(loadout));
+  }
+});
