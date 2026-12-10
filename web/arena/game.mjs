@@ -3,6 +3,8 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { STAGE_01_ENCOUNTER } from "../../slice/arenas/stage-01.mjs";
+import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
+import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm } from "../audio.mjs";
@@ -45,6 +47,18 @@ export const ARENA_GAME = Object.freeze({
 });
 
 const params = new URLSearchParams(window.location.search);
+
+const ARENA_STAGES = Object.freeze(Object.fromEntries(
+  [STAGE_01_ENCOUNTER, PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING].map((stage) => [
+    stage.id,
+    Object.freeze({ stage, title: stage.id === STAGE_01_ENCOUNTER.id ? ARENA_GAME.title : stage.name, level: stage.level, hour: ARENA_GAME.hour }),
+  ]),
+));
+
+function chosenStage() {
+  return ARENA_STAGES[params.get("stage")] ?? ARENA_STAGES[STAGE_01_ENCOUNTER.id];
+}
+
 const passCounter = installPassCounter(window);
 const log = [];
 const report = { state: "boot", log };
@@ -115,7 +129,8 @@ function pickupView(state) {
 }
 
 async function main() {
-  const stage = STAGE_01_ENCOUNTER;
+  const chosen = chosenStage();
+  const stage = chosen.stage;
   const canvas = document.getElementById("scene");
   const hudRoot = document.getElementById("arena-hud");
   const screensRoot = document.getElementById("screens");
@@ -138,7 +153,7 @@ async function main() {
 
   const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
-  const theme = { ...stageTheme(ARENA_GAME.level), lamps: [] };
+  const theme = { ...stageTheme(chosen.level), lamps: [] };
   const shadow = createShadowFollow(engine, { sun: theme.sun });
   let lighting = applyStageTheme(engine, theme, quality.preset);
   shadow.frame();
@@ -159,7 +174,7 @@ async function main() {
   const hints = createHintLayer(teachingRoot);
   const audio = createAudio();
   const bgm = createBgm();
-  bgm.setStage(ARENA_GAME.level);
+  bgm.setStage(chosen.level);
   bgm.setScene("stage");
 
   let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
@@ -169,7 +184,7 @@ async function main() {
   let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
   let lastPlayer = { x: session.sim.state.player.x, y: session.sim.state.player.y, h: session.sim.state.player.h };
 
-  const firstModel = arenaHudModel(hudInput(session.sim, { stageLabel: ARENA_GAME.title, level: ARENA_GAME.level }), {
+  const firstModel = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
     project: (x, y) => worldToScreen(basis, x, y, height(x, y), viewport),
     protectedRect: { x: 0, y: 0, w: viewport.w, h: viewport.h },
     viewport,
@@ -233,7 +248,7 @@ async function main() {
     loop = makeLoop();
     outcomeShown = null;
     flow.restart();
-    screens.showIntro(arenaIntroModel(stage, { title: ARENA_GAME.title, hour: ARENA_GAME.hour }));
+    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }));
     follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
     pose = follow.snap(session.sim.state.player);
     playerView.enterScene(app.scene);
@@ -459,7 +474,7 @@ async function main() {
       refreshLamps(pose.focus.x, pose.focus.y);
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
-      const model = arenaHudModel(hudInput(session.sim, { stageLabel: ARENA_GAME.title, level: ARENA_GAME.level }), {
+      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
         project,
         protectedRect: protectedRect(hud, viewport),
         viewport,

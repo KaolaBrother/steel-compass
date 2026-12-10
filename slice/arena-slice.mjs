@@ -5,7 +5,7 @@ import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thi
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createTank, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
 import { createArenaMissileContext, createMissileState, launchHomingMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
-import { createBeacon, createObjective, huntEscaping, markTarget, stepObjective } from "./objectives.mjs";
+import { createBeacon, createConvoy, createObjective, createStrongpoint, huntEscaping, markTarget, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
@@ -97,6 +97,8 @@ export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, s
     brains: [],
     nextId: 1,
     beacon,
+    convoy: null,
+    strongpoints: [],
     squad: null,
     shells: createShellState(),
     world: createWorldPropsState(ctx.props, { seed: mix(seed, 0x51ed270b) }),
@@ -121,10 +123,29 @@ function beginPhase(sim, index, events) {
   state.phase = index;
   state.objective = createObjective(ctx.compiled, spec.objective);
   state.intermission = null;
+  state.convoy = null;
+  state.strongpoints = [];
   startPhase(state.director, stage, index, state.time);
   if (spec.objective.kind === "defend" && state.beacon) {
     state.squad.objective = [state.beacon.x, state.beacon.y];
     state.squad.target = state.beacon;
+  } else if (spec.objective.kind === "escort") {
+    state.convoy = createConvoy(ctx.world, state.objective.path, { id: state.nextId });
+    state.nextId += 1;
+    state.squad.objective = [state.convoy.x, state.convoy.y];
+    state.squad.target = state.convoy;
+  } else if (spec.objective.kind === "breach") {
+    state.strongpoints = state.objective.points.map((pt) => {
+      const s = createStrongpoint(ctx.world, pt, { id: state.nextId });
+      state.nextId += 1;
+      return s;
+    });
+    state.squad.objective = state.strongpoints.length > 0 ? [state.strongpoints[0].x, state.strongpoints[0].y] : null;
+    state.squad.target = null;
+  } else if (spec.objective.kind === "hold") {
+    const zone = state.objective.zones[0];
+    state.squad.objective = [zone.at[0], zone.at[1]];
+    state.squad.target = null;
   } else {
     state.squad.target = null;
   }
@@ -132,7 +153,10 @@ function beginPhase(sim, index, events) {
 }
 
 function liveTanks(state) {
-  return state.alive ? [state.player, ...state.enemies] : [...state.enemies];
+  const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
+  if (state.convoy) tanks.push(state.convoy);
+  for (const s of state.strongpoints) tanks.push(s);
+  return tanks;
 }
 
 function placeEnemy(sim, entry) {
@@ -409,7 +433,11 @@ export function stepArenaSlice(sim, input = null) {
   }
   const all = liveTanks(state);
   const beacon = state.objective.kind === "defend" ? state.beacon : null;
-  const allTargets = beacon ? [...all, beacon] : all;
+  const extraTargets = [beacon, state.convoy, ...state.strongpoints].filter(Boolean);
+  const allTargets = extraTargets.length > 0 ? [...all, ...extraTargets] : all;
+  if (state.objective.kind === "escort" && state.convoy) {
+    state.squad.objective = [state.convoy.x, state.convoy.y];
+  }
 
   if (huntEscaping(state.objective, at)) {
     const runner = state.brains.find((b) => b.id === state.objective.target);
@@ -472,10 +500,16 @@ export function stepArenaSlice(sim, input = null) {
   stepObjective(state.objective, {
     at,
     time: at,
+    dt: SIM.dt,
     events: events.slice(from),
     beacon: state.beacon,
     shells: state.shells.shells,
     tanks: all,
+    player: state.alive ? p : null,
+    convoy: state.convoy,
+    strongpoints: state.strongpoints,
+    world: ctx.world,
+    active: ctx.isActive,
     spent: state.intermission === null && phaseSpent(state.director) && state.enemies.length === 0,
   }, events);
 
