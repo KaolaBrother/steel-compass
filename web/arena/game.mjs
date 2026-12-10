@@ -556,9 +556,9 @@ async function main() {
       }
       const events = pending.splice(0, pending.length);
       for (const e of events) {
-        if (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss")) shots.bossEntrance({ x: e.x, y: e.y }, pose);
+        if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
       }
-      if (!outcomeShot && (state.outcome === "level-complete" || state.outcome === "game-over")) {
+      if (!outcomeShot && flow.screen === "play" && (state.outcome === "level-complete" || state.outcome === "game-over")) {
         const kill = events.findLast((e) => e.type === "tank-destroyed");
         if (kill && Number.isFinite(kill.x) && Number.isFinite(kill.y)) {
           outcomeShot = true;
@@ -712,13 +712,14 @@ async function main() {
       frames: frames.snapshot(),
       steps: loop ? { steps: loop.steps, dropped: loop.dropped } : null,
       pool: { size: pool.size, cap: pool.cap, active: pool.active.size, idle: pool.idle.length },
-      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint } : null,
+      camera: pose ? { focus: pose.focus, dolly: pose.dolly, footprint: pose.footprint, class: fit.class, groundWidth: fit.width } : null,
       shot: shots.snapshot(),
       dof: dofOn,
       viewport,
       quality: quality.snapshot(),
       lighting: lighting?.readback ?? null,
       shadowMap,
+      shadow: shadow.snapshot(),
       lights: lightPool.snapshot(),
       commits,
       commitErrors: log.filter((entry) => entry.type === "commit-error").length,
