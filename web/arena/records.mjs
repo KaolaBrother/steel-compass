@@ -136,6 +136,18 @@ export function createArenaRecords({ storage = defaultStorage(), search = "" } =
     return entry ? { ...entry, medals: [...entry.medals] } : null;
   }
 
+  function seen(id) {
+    return typeof id === "string" && data.seen[id] === true;
+  }
+
+  function markSeen(id) {
+    if (typeof id !== "string" || id.length === 0 || id.length > 64) return false;
+    if (data.seen[id] === true) return false;
+    data.seen[id] = true;
+    write();
+    return true;
+  }
+
   function recordClear(level, { stars: earned, score, time }) {
     if (!isStage(level) || ![1, 2, 3].includes(earned)) return null;
     const previous = data.stages[level] ?? null;
@@ -159,6 +171,8 @@ export function createArenaRecords({ storage = defaultStorage(), search = "" } =
     loadout,
     setLoadout,
     stage,
+    seen,
+    markSeen,
     recordClear,
     get unlockedThrough() {
       return unlockAll ? ARENA_RECORDS.stages : data.unlockedThrough;
