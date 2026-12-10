@@ -1,6 +1,7 @@
 import { createWarden, interruptWarden, wardenAction, wardenAfterDrive, wardenBeforeDrive, wardenBroken, wardenCause, wardenCharge, wardenDown, wardenFire, wardenHits, wardenPhase, wardenSummary } from "./duel.mjs";
 import { createMarshal, interruptMarshal, marshalAction, marshalBroken, marshalCause, marshalDown, marshalFire, marshalHits, marshalPhase, marshalSummary } from "./marshal.mjs";
-import { MARSHAL, WARDEN } from "./tuning.mjs";
+import { createCrown, crownAction, crownBroken, crownCause, crownDown, crownFire, crownHits, crownImpact, crownPhase, crownSummary, interruptCrown } from "./crown.mjs";
+import { CROWN, MARSHAL, WARDEN } from "./tuning.mjs";
 
 const none = () => {};
 
@@ -36,6 +37,22 @@ export const BOSS_KINDS = Object.freeze({
     down: marshalDown,
     cause: marshalCause,
     summary: marshalSummary,
+  }),
+  crown: Object.freeze({
+    spec: CROWN,
+    create: createCrown,
+    action: crownAction,
+    beforeDrive: none,
+    afterDrive: none,
+    fire: crownFire,
+    impact: crownImpact,
+    hits: crownHits,
+    interrupt: interruptCrown,
+    phase: crownPhase,
+    broken: crownBroken,
+    down: crownDown,
+    cause: crownCause,
+    summary: crownSummary,
   }),
 });
 

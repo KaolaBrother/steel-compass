@@ -14,7 +14,7 @@ export const ARENA_SESSION = Object.freeze({
   label: "信标",
   supplyLabel: "补给",
   targetLabel: "目标",
-  bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅" }),
+  bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠" }),
   convoyLabel: "车队",
   gunboatLabel: "炮艇",
   shellingLabel: "炮击",
@@ -161,6 +161,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     markers.push({ x: boat.x, y: boat.y, kind: "objective", label: ARENA_SESSION.gunboatLabel });
     if (boat.mark) markers.push({ x: boat.mark.x, y: boat.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   }
+  if (state.rain?.mark) markers.push({ x: state.rain.mark.x, y: state.rain.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   for (const s of state.strongpoints) {
     if (!(s.sp > 0)) continue;
     entities.push({ x: s.x, y: s.y, kind: "objective" });

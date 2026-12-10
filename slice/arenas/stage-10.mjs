@@ -90,21 +90,21 @@ export const STAGE_10 = arena({
     objectives: BATTERIES.map((b) => objective(b.name, b.at, { facing: b.facing, form: "battery" })),
     convoy: [],
   },
-  boss: { gate: "north", floor: circle(19, -3, 6.2) },
+  boss: { gate: "east", floor: circle(19, -3, 6.2) },
 });
 
 export const STAGE_10_MEDALS = Object.freeze([
-  Object.freeze({ id: "beacon-unscathed", name: "烽火不熄", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "defend", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "defend", sp: Object.freeze({ gte: 0 }) }) })]) }),
-  Object.freeze({ id: "wall-crush", name: "塌墙", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "crush", faction: "enemy" }) }) }),
-  Object.freeze({ id: "unbroken", name: "无损", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "breach", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed" }) })]) }),
+  Object.freeze({ id: "beacon-unscathed", name: "烽火不熄", desc: "信标不受任何损伤完成防守", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "defend", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "defend", sp: Object.freeze({ gte: 0 }) }) })]) }),
+  Object.freeze({ id: "wall-crush", name: "塌墙", desc: "用倒塌的城墙砸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "crush", faction: "enemy" }) }) }),
+  Object.freeze({ id: "unbroken", name: "无损", desc: "破袭炮位不损失一辆坦克", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "breach", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed", phase: Object.freeze({ lte: 1 }) }) })]) }),
 ]);
 
 export const STAGE_10_ENCOUNTER = Object.freeze({
   id: "stage-10",
-  name: "最后的围城 · 守烽火，破攻城炮",
+  name: "最后的围城 · 守烽火，破攻城炮，战城堡王冠",
   arena: STAGE_10,
   level: 10,
-  par: 230,
+  par: 300,
   medals: STAGE_10_MEDALS,
   phases: [
     {
@@ -127,6 +127,10 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
         { id: "relief", gates: ["east", "south"], trigger: { at: 35 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault", carrier: "shield" }, { unit: "sapper" }] },
         { id: "last-stand", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "assault" }] },
       ],
+    },
+    {
+      objective: { kind: "hunt", boss: "crown" },
+      beats: [],
     },
   ],
 });

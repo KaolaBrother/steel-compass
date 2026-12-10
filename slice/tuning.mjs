@@ -96,6 +96,17 @@ export const HULLS = Object.freeze({
     reverseShare: 0.6,
     mass: 8,
   }),
+  crawler: Object.freeze({
+    turnRate: 35,
+    slowTurnBoost: 0,
+    turretRate: 120,
+    topSpeed: 1.8,
+    accel: 4,
+    brake: 12,
+    backStepGrace: 0.45,
+    reverseShare: 0.5,
+    mass: 16,
+  }),
   medium: Object.freeze({
     turnRate: 110,
     turretRate: 120,
@@ -169,6 +180,21 @@ export const UNLOCKS = Object.freeze({
     fortify: Object.freeze({ stars: 0 }),
     smoke: Object.freeze({ stars: 0 }),
   }),
+  mutator: Object.freeze({
+    mirror: Object.freeze({ medals: 2 }),
+    elite: Object.freeze({ medals: 14 }),
+    ironRain: Object.freeze({ medals: 9 }),
+    blackout: Object.freeze({ medals: 18 }),
+    rush: Object.freeze({ medals: 5 }),
+  }),
+});
+
+export const MUTATORS = Object.freeze({
+  mirror: Object.freeze({ multiplier: 1.1 }),
+  elite: Object.freeze({ multiplier: 1.3 }),
+  ironRain: Object.freeze({ multiplier: 1.25, first: 22, interval: 15, warn: 2.6, reach: 12, blast: 2.6, damage: 3 }),
+  blackout: Object.freeze({ multiplier: 1.15 }),
+  rush: Object.freeze({ multiplier: 1.15, pace: 0.7 }),
 });
 
 export const UNITS = Object.freeze({
@@ -184,6 +210,7 @@ export const UNITS = Object.freeze({
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
   warden: Object.freeze({ armor: "fortress", sp: 160, gun: "power", frontArc: 75, hull: "casemate", roles: Object.freeze([]) }),
   marshal: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "launcher", roles: Object.freeze([]) }),
+  crown: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "crawler", roles: Object.freeze([]) }),
 });
 
 export const FIRE = Object.freeze({
@@ -576,6 +603,28 @@ export const MARSHAL = Object.freeze({
   volley: Object.freeze({ warn: 1, perRack: 2, gap: 0.2 }),
   missile: Object.freeze({ speed: 7, damage: 1, lifetime: 4, guidance: 0.75, turn: 105, climb: 0.35 }),
   pause: Object.freeze([0.3, 1.2]),
+});
+
+export const CROWN = Object.freeze({
+  length: 5.2,
+  width: 4.8,
+  body: 2.3,
+  sp: Object.freeze([32, 48, 40]),
+  weak: Object.freeze([Object.freeze({ front: 0, side: 0, rear: 0 }), Object.freeze({ side: 1, rear: 1 }), Object.freeze({ side: 0, rear: 2 })]),
+  turrets: Object.freeze({ count: 4, inset: 0.8, height: 1.2 }),
+  collar: Object.freeze({ span: 240, turn: 25, multiplier: 1 }),
+  phases: Object.freeze([Object.freeze(["salvo", "barrage"]), Object.freeze(["sweep", "barrage"]), Object.freeze(["volley", "sweep", "barrage"])]),
+  escorts: Object.freeze([Object.freeze([]), Object.freeze([]), Object.freeze([Object.freeze({ unit: "basic", role: "assault" }), Object.freeze({ unit: "fast" })])]),
+  sight: 30,
+  roam: 3.5,
+  reach: 1.5,
+  hold: 2.5,
+  salvo: Object.freeze({ aim: 1, gap: 0.4, recover: 1, damage: 2, speed: 16 }),
+  sweep: Object.freeze({ warn: 1.5, turn: 60, range: 15, damage: 4, height: 1.6 }),
+  barrage: Object.freeze({ marks: 2, warn: 1.4, blast: 2.5, damage: 3 }),
+  volley: Object.freeze({ warn: 1, count: 4, gap: 0.25, offset: 1.4, back: 1.6, height: 1.6 }),
+  missile: Object.freeze({ speed: 7, damage: 1, lifetime: 4, guidance: 0.75, turn: 105, climb: 0.35 }),
+  pause: Object.freeze([0.4, 1.2]),
 });
 
 export const DIRECTOR = Object.freeze({

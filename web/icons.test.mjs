@@ -49,6 +49,9 @@ const REQUIRED = [
   "joystick",
   "warning",
   "map",
+  "medal",
+  "medal-empty",
+  "mirror",
 ];
 
 test("every required icon name has 24x24 path data", () => {

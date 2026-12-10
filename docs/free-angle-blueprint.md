@@ -1707,3 +1707,60 @@ document first.
    Marshal's aim line over `MARSHAL.range`. The HUD names `导弹元帅` and calls `导弹齐射`,
    `弹架打开 · 打尾部` and `击落弹架`. F1 plays the volley commitment as `warning`,
    `marshal-reposition` as `tank-clank` and `marshal-rack-lost` as `steel-break`.
+13. **The Crown (D13, #169)** — additions only; v9 and the shapes above keep their meaning.
+   `DUEL_ENCOUNTERS`, `DUEL_SPECS` and `BOSS_KINDS` gain `crown` (`slice/crown.mjs`). A
+   tank may carry `body`, its collision radius, which `staticPenetration`, `resolveStatic` and
+   `separateTanks` of `slice/kinematics.mjs` read instead of `TANK.radius`. A tank may carry
+   `gap { x, y, cos, multiplier }`: a shell that strikes it from outside the cone of half-angle
+   `acos(cos)` around the unit bearing `(x, y)` (`inGap(tank, x, y)` of `slice/ballistics.mjs`)
+   is stopped with `armour-hit { collar: true, damage: 0 }`; one inside deals
+   `damage × multiplier`, and a zero multiplier ricochets a shell that has bounces left.
+   `armour-hit` on such a tank carries `collar`. `UNITS.crown` (armour `fortress`, SP 120, gun
+   `power`, front arc 75°) rides the new hull `HULLS.crawler` (1.8 m/s, 35°/s). `CROWN` holds
+   its size (`length`, `width`, `body`), its three phases' SP (`sp`) and `weak`, the
+   collar (240° at 25°/s), the corner turrets, each phase's attack cycle (`phases`), the
+   escorts of phase 3 and the attacks `salvo`, `sweep`, `barrage`, `volley` and `missile`. The
+   Crown keeps `crown { attack, cycle, pause, collar, turrets, goal, hold, mark, marks, sweeps,
+   lastHit }`; `collar` is the gap's hull-relative angle in radians, and `turrets` is
+   `[{ index, sp, max, lost }]` at `turretPoint(tank, index)` (the corners `[1,1]`, `[1,-1]`,
+   `[-1,-1]`, `[-1,1]` of bow and starboard, inset `CROWN.turrets.inset`). `gapHeading(tank)`
+   and `turretInGap(tank, index)` read the collar. In phase 1 the hull takes damage only
+   through the gap, and only while a live turret stands in it; the damage goes to the nearest
+   such turret (`crown-turret-lost { enemy, turret, turrets, x, y, cause, bounced }` at 0 SP)
+   and `sp` is reset to `spFloor` plus the turrets' SP, so no other hit counts. The last turret
+   breaks the phase and the collar (`gap`) is removed. Phase 2 takes damage on the sides and
+   rear, phase 3 on the rear (×2) only; the finale follows at phase 3's floor. Every attack
+   starts with `duel-commitment-started { kind }` (`salvo`, `sweep`, `barrage` or `volley`);
+   `salvo` and `volley` need sight of the player. A salvo fires one shell per live turret from
+   its turret point, each after a `barrel-glint` carrying `turret`. A sweep warns at `from` for
+   `CROWN.sweep.warn` s, then turns a beam a full circle at `CROWN.sweep.turn`°/s
+   (`crown-sweep-started`, `crown-sweep-ended`); `beamTrace(ctx, tank, ux, uy, length)` stops at
+   the first full-height solid, a masonry chunk that blocks it is flattened once the beam has
+   passed (`crown-beam-blocked { chunk, solid }`, then `chunk-cleared` with `by`), and a tank
+   on the beam is hit once per sweep (`crown-beam-hit`, `tank-hit { cause: "beam" }`). A
+   barrage sets `crown.mark { x, y, until, salvo, radius }` on the player
+   (`crown-shelling-marked`) and lands `CROWN.barrage.warn` s later (`crown-shelled { hits }`).
+   A volley launches homing missiles from the stern (`missile-launched` with `launcher`). Beam
+   and barrage damage land in the `impact` hook. `boss-phase-changed` gains `encounter`.
+   `arenaView(sim).duel` spreads the Crown's summary `{ attack { kind, stage, t, aim, angle,
+   from, turn, swept, end, count, launched }, collar { x, y, open } | null, turrets [{ index,
+   sp, max, lost, inGap }], mark, core, sunk }`. Stage 10's boss gate moves to the east, and it
+   gains the phase `{ objective: { kind: "hunt", boss: "crown" }, beats: [] }` (par 300); its
+   unbroken medal counts losses in phases 0 and 1 only, and the stage is the campaign's last.
+   In the harness, the hunter rides the collar's gap (`CROWN_SIM`), takes the stern once the
+   sides close, and steps out of marks and the beam's reach. In `web/`, `BOSS_VIEW_KINDS` gains
+   `crown`: four meshes, namely a stepped deck and keep with merlons, a bow blade, the stern
+   panel and four corner bases, the tracks, and a drum turret with twin rails.
+   `web/arena/crown-view.mjs` draws, by transform and material only, the 240° collar yawed to
+   the gap (it sinks and leaves after phase 1), the four corner turrets (gold in the gap, red
+   while a salvo aims, each leaving when lost), the stern core (dim, then pulsing gold when the
+   rear is weak) and a world-frame beam strip (dim at `from` while it warns, bright along
+   `angle` out to the beam's `end`). `snapshot()` reports `{ shown, collar, turrets, exposed,
+   core, beam, beamAngle, drops, lost, warns, burns, opens }` as the arena snapshot's
+   `crownView`. A second shelling ring with the Crown's radius and warning shows `crown.mark`
+   (`crownShelling`). The HUD names `城堡王冠` and calls `光束横扫`, `击毁角炮`, `护盾落下` and
+   `核心开启 · 打尾部`. F1 plays the sweep and volley commitments as `warning`,
+   `crown-turret-lost` as `steel-break`, `crown-sweep-started` as `rail-charge`,
+   `crown-sweep-ended` as `duel-close`, `crown-beam-blocked` as `masonry-crack`,
+   `crown-beam-hit` as `rail-crack`, `crown-shelling-marked` as `warning` and `crown-shelled`
+   as `mortar-blast`.

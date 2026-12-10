@@ -257,6 +257,11 @@ body {
   background: rgba(255, 200, 61, 0.16);
 }
 
+.aload-choice.is-cursor {
+  outline: 1px dashed rgba(255, 200, 61, 0.8);
+  outline-offset: 1px;
+}
+
 .aload-choice[data-locked="true"] {
   opacity: 0.55;
 }
@@ -266,7 +271,20 @@ body {
 }
 
 .aload-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: var(--ui-player);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.aload-price svg {
+  display: inline-block;
+}
+
+.aload-mult {
+  color: #9fb0c2;
   font-size: var(--ui-text-xs);
   font-variant-numeric: tabular-nums;
 }

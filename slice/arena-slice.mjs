@@ -2,7 +2,7 @@ import { arenaRevision, compileArena, navCellCentre, navCellIndex } from "./aren
 import { canSee } from "./ai/perception.mjs";
 import { createDirector, phaseMarks, phaseSpent, startPhase, stepDirector } from "./ai/director.mjs";
 import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad, twinsApart, twinsTogether } from "./ai/roles.mjs";
-import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
+import { armTank, createShellState, fireShell, splash, stepShells } from "./ballistics.mjs";
 import { concealedAt } from "./nav.mjs";
 import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
 import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayerGun, stepSupports } from "./loadout.mjs";
@@ -16,6 +16,7 @@ import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stak
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
 import { DIRECTOR, DRIVE, DUEL, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
+import { raisedArmour } from "./ballistics.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
 const EPS = 1e-9;
@@ -164,6 +165,8 @@ export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, s
     intermission: null,
     director: createDirector(),
     result: null,
+    mutators: stage.mutators ?? null,
+    rain: stage.mutators?.ironRain ? { mark: null, next: stage.mutators.ironRain.first } : null,
   });
   state.squad = createSquad(ctx.arena, ctx.planner, { level: stage.level ?? 1, intel: player, target: beacon });
   const events = [];
@@ -215,6 +218,31 @@ function beginPhase(sim, index, events) {
   events.push({ type: "phase-changed", at: state.time, phase: index, phases: stage.phases.length, objective: spec.objective.kind });
 }
 
+function stepIronRain(sim, events) {
+  const { ctx, state } = sim;
+  const rain = state.rain;
+  if (rain === null) return;
+  const spec = state.mutators.ironRain;
+  const at = state.time;
+  if (rain.mark !== null) {
+    if (at + EPS < rain.mark.until) return;
+    const m = rain.mark;
+    rain.mark = null;
+    const hits = splash(ctx.ballistics, liveTanks(state), m.x, m.y, spec.blast, spec.damage, events, { at, source: "iron-rain" });
+    events.push({ type: "iron-rain-shell", at, x: m.x, y: m.y, radius: spec.blast, hits });
+    rain.next = at + spec.interval;
+    return;
+  }
+  if (!state.alive || state.intermission !== null || at + EPS < rain.next) return;
+  const p = state.player;
+  const angle = ctx.random() * Math.PI * 2;
+  const dist = ctx.random() * spec.reach;
+  const x = p.x + Math.cos(angle) * dist;
+  const y = p.y + Math.sin(angle) * dist;
+  rain.mark = { x, y, until: at + spec.warn, radius: spec.blast };
+  events.push({ type: "iron-rain-mark", at, x, y, until: rain.mark.until, radius: spec.blast });
+}
+
 function liveTanks(state) {
   const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
   if (state.convoy) tanks.push(state.convoy);
@@ -247,6 +275,7 @@ function spawnEnemy(sim, entry, [x, y], events) {
   const id = state.nextId;
   state.nextId += 1;
   const tank = armTank(createTank(ctx.world, { id, faction: "enemy", hull: UNITS[entry.unit].hull, x, y, fx: goal.x - x, fy: goal.y - y }), entry.unit);
+  if (state.mutators?.elite) tank.armor = raisedArmour(tank.armor, 1);
   if (entry.sp > 0) {
     tank.sp = entry.sp;
     tank.spMax = entry.sp;
@@ -392,7 +421,7 @@ function settleDuel(sim, events) {
     duel.stage = "fight";
     duel.t = 0;
     boss.invincible = 0;
-    events.push({ type: "boss-phase-changed", at, enemy: boss.id, phase: duel.phase });
+    events.push({ type: "boss-phase-changed", at, enemy: boss.id, encounter: duel.encounter, phase: duel.phase });
     setEscorts(duel, duel.phase);
   } else if (duel.stage === "finale") {
     duel.t += SIM.dt;
@@ -574,6 +603,8 @@ function finish(sim, outcome, cause, events) {
   }
   const result = settleStage({ time: state.time, par: stage.par ?? null, livesLost: state.livesLost, lives: state.pickups.lives, stage: null });
   state.score += result.bonusScore;
+  const scoreMultiplier = state.mutators?.multiplier ?? 1;
+  if (scoreMultiplier !== 1) state.score = Math.round(state.score * scoreMultiplier);
   state.pickups.lives = result.lives;
   state.result = result;
   events.push({
@@ -586,6 +617,7 @@ function finish(sim, outcome, cause, events) {
     bonuses: result.bonuses,
     bonusScore: result.bonusScore,
     stars: result.stars,
+    scoreMultiplier,
   });
 }
 
@@ -661,6 +693,7 @@ export function stepArenaSlice(sim, input = null) {
     };
     for (const { entry, tank } of stepDirector(state.director, stage, view, events)) spawnEnemy(sim, entry, tank, events);
     if (state.duel) stepDuelArrival(sim, events);
+    stepIronRain(sim, events);
   }
   const all = liveTanks(state);
   const beacon = state.objective.kind === "defend" ? state.beacon : null;
