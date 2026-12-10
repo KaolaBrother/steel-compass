@@ -880,7 +880,7 @@ keeps writing version 1 for v9.
 `runArenaStageSweep`:
 
 ```sh
-node slice/arena-table.mjs [--stage N|citadel-proving] [--seeds 50] [--seconds 300] [--bots idle,defender,hunter]
+node slice/arena-table.mjs [--stage N|citadel-proving|siege-proving] [--seeds 50] [--seconds 300] [--bots idle,defender,hunter]
 node slice/arena-table.mjs --stage N --sweep [--seeds 200] [--seconds 60]
 ```
 

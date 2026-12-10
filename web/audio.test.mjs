@@ -453,6 +453,11 @@ test("the arena audio pass maps the new event kinds to their own cues", () => {
   assert.equal(cueForEvent({ type: "prop-triggered", kind: "ammo-dump", state: "damaged" }), "tank-clank");
   assert.equal(cueForEvent({ type: "prop-triggered", kind: "topple", state: "creaking" }), "topple-creak");
   assert.equal(cueForEvent({ type: "prop-settled", kind: "topple", state: "fallen" }), "topple-crash");
+  assert.equal(cueForEvent({ type: "prop-triggered", kind: "collapse", state: "warning" }), "topple-creak");
+  assert.equal(cueForEvent({ type: "prop-settled", kind: "collapse", state: "fallen" }), "topple-crash");
+  assert.equal(cueForEvent({ type: "prop-triggered", kind: "tide", state: "ebbing" }), "tide-bell");
+  assert.equal(cueForEvent({ type: "prop-triggered", kind: "tide", state: "flooding" }), "tide-bell");
+  assert.equal(cueForEvent({ type: "prop-settled", kind: "tide", state: "low" }), "gate");
   assert.equal(cueForEvent({ type: "prop-triggered", kind: "barrier", state: "open" }), "gate");
   assert.equal(cueForEvent({ type: "prop-settled", kind: "barrier", state: "closed" }), "gate");
   assert.equal(cueForEvent({ type: "prop-triggered", kind: "bridge", state: "destroyed" }), "bridge-break");

@@ -1,7 +1,7 @@
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { crucibleSegments } from "../../slice/arena/compile.mjs";
 import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
-import { sluiceDrained, sluiceWaters, waterLevels } from "../../slice/world-props.mjs";
+import { sluiceDrained, sluiceWaters, tideWaters, waterLevels } from "../../slice/world-props.mjs";
 import { createBattleScars } from "../battle-scars.mjs";
 import { createCombatFx } from "../combat-fx.mjs";
 import { createDestructionFx } from "../destruction-fx.mjs";
@@ -10,7 +10,7 @@ import { createShellFx } from "../shell-fx.mjs";
 import { createFirePool } from "./fires.mjs";
 import { createInstancedMasonry } from "./masonry.mjs";
 import { createToyViews } from "./toys.mjs";
-import { createWorldMeshes, sluiceLayerKey, worldMaterial } from "./world-mesh.mjs";
+import { createWorldMeshes, sluiceLayerKey, tideLayerKey, worldMaterial } from "./world-mesh.mjs";
 
 export const WORLD_EVENTS = Object.freeze([
   "chunk-cracked",
@@ -64,6 +64,12 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       level: { drain: 0, flood: 0 },
     };
   });
+  const tides = tideWaters(arena).map((td) => ({
+    prop: td.prop,
+    mesh: statics.find((mesh) => mesh.name === `arena:${tideLayerKey(td.prop)}`) ?? null,
+    body: td.bars[0] ?? td.quays[0],
+    level: 0,
+  }));
   const masonry = createInstancedMasonry(arena, []);
   const toys = createToyViews(arena);
   const meshes = [...statics, ...masonry.meshes, ...toys.meshes];
@@ -111,6 +117,12 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         if (sl.flood.material !== want) sl.flood.material = want;
       }
     }
+    for (const td of tides) {
+      const y = levels[td.body];
+      if (!td.mesh || td.level === y) continue;
+      td.level = y;
+      td.mesh.position.y = waterLevel + y;
+    }
   }
 
   return {
@@ -120,6 +132,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     fires,
     water,
     sluices,
+    tides,
     frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [] }) {
       const enriched = enrichWorldEvents(arena, events);
       for (const event of enriched) {
@@ -149,6 +162,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         if (sl.drain) sl.drain.position.y = level + sl.level.drain;
         if (sl.flood) sl.flood.position.y = level + sl.level.flood;
       }
+      for (const td of tides) if (td.mesh) td.mesh.position.y = level + td.level;
       return true;
     },
     reset() {
@@ -163,6 +177,10 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
           sl.flood.material = sl.wet;
         }
       }
+      for (const td of tides) {
+        td.level = 0;
+        if (td.mesh) td.mesh.position.y = waterLevel;
+      }
       fires.clear();
       scars.clear();
     },
@@ -175,6 +193,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         fires: fires.snapshot(),
         waterLevel,
         pours,
+        tides: tides.map((td) => ({ prop: td.prop, level: td.level, y: td.mesh ? td.mesh.position.y : null })),
         sluices: sluices.map((sl) => ({ prop: sl.prop, drain: sl.level.drain, flood: sl.level.flood, flooded: sl.flood ? sl.flood.material === sl.deep : false })),
         shellFx: shellFx.snapshot(),
         combatFx: combatFx.snapshot(),

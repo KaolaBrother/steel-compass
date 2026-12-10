@@ -1,11 +1,12 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, TERRAIN } from "../../slice/tuning.mjs";
-import { sluiceWaters } from "../../slice/world-props.mjs";
+import { sluiceWaters, tideWaters } from "../../slice/world-props.mjs";
 import { CITADEL_LOOKS, dressCitadel } from "./citadel.mjs";
 import { COURTYARD_LOOK, dressCourtyard } from "./courtyard.mjs";
 import { DESERT_LOOK, dressDesert } from "./desert.mjs";
 import { RIVER_LOOKS, dressRiver } from "./river.mjs";
+import { SIEGE_LOOKS, dressSiegeKit } from "./siege.mjs";
 import { createBuilder, shapeCentre, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 export const WORLD_PALETTE = Object.freeze({
@@ -121,7 +122,16 @@ export function sluicedWater(arena) {
   return out;
 }
 
-export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK, desert: DESERT_LOOK, ...RIVER_LOOKS, ...CITADEL_LOOKS });
+export function tidalWater(arena) {
+  const out = new Map();
+  for (const td of tideWaters(arena)) {
+    for (const w of td.bars) out.set(w, { prop: td.prop, role: "bar" });
+    for (const w of td.quays) out.set(w, { prop: td.prop, role: "quay" });
+  }
+  return out;
+}
+
+export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK, desert: DESERT_LOOK, ...RIVER_LOOKS, ...CITADEL_LOOKS, ...SIEGE_LOOKS });
 
 function groundLayer(arena, world, b, P) {
   const g = createBuilder();
@@ -138,6 +148,7 @@ function groundLayer(arena, world, b, P) {
     g.fill(shapeRing(surface.shape, 20), (x, y) => heightAt(world, x, y) + WORLD_LAYERS.surface, color);
   }
   const sluiced = sluicedWater(arena);
+  const tidal = tidalWater(arena);
   for (const water of arena.water) {
     const ring = shapeRing(water.shape, 20);
     const lift = (x, y) => heightAt(world, x, y) + WORLD_LAYERS.bed;
@@ -147,7 +158,8 @@ function groundLayer(arena, world, b, P) {
       continue;
     }
     const drained = sluiced.get(water.id)?.role === "drain";
-    g.fill(ring, lift, drained ? WORLD_PALETTE.bed.drained : WORLD_PALETTE.bed[water.depth]);
+    const tide = tidal.get(water.id)?.role;
+    g.fill(ring, lift, drained ? P.bed.drained : (tide && P.bed[tide]) || P.bed[water.depth]);
   }
   return g;
 }
@@ -184,17 +196,21 @@ function cliffLayer(arena, world, P) {
   return g;
 }
 
-function waterLayer(arena, world, pick = (water) => true) {
+function waterLayer(arena, world, pick = (water) => true, P = WORLD_PALETTE) {
   const g = createBuilder();
   for (const water of arena.water) {
     if (water.ravine || !pick(water)) continue;
-    g.fill(shapeRing(water.shape, 20), (x, y) => heightAt(world, x, y) + WORLD_LAYERS.water, WORLD_PALETTE.water[water.depth]);
+    g.fill(shapeRing(water.shape, 20), (x, y) => heightAt(world, x, y) + WORLD_LAYERS.water, P.water[water.depth]);
   }
   return g;
 }
 
 export function sluiceLayerKey(prop, role) {
   return `water-${role}-${prop}`;
+}
+
+export function tideLayerKey(prop) {
+  return `water-tide-${prop}`;
 }
 
 function solidLayers(arena, world, layers, P) {
@@ -245,11 +261,12 @@ export function buildWorldLayers(arena, { look = null } = {}) {
   const dress = LOOKS[look] ?? null;
   const P = { ...WORLD_PALETTE, ...(dress?.palette ?? {}), ground: dress?.ground ?? WORLD_PALETTE.ground };
   const sluiced = sluicedWater(arena);
+  const tidal = tidalWater(arena);
   const layers = new Map([
     ["ground", groundLayer(arena, world, b, P)],
     ["backdrop", backdropLayer(arena, b, P)],
     ["cliffs", cliffLayer(arena, world, P)],
-    ["water", waterLayer(arena, world, (water) => !sluiced.has(water.id))],
+    ["water", waterLayer(arena, world, (water) => !sluiced.has(water.id) && !tidal.has(water.id), P)],
     ["steel", createBuilder()],
     ["rock", createBuilder()],
     ["timber", createBuilder()],
@@ -259,14 +276,19 @@ export function buildWorldLayers(arena, { look = null } = {}) {
   for (const sl of sluiceWaters(arena)) {
     for (const role of ["drain", "flood"]) {
       const ids = new Set(role === "drain" ? sl.drains : sl.floods);
-      layers.set(sluiceLayerKey(sl.prop, role), waterLayer(arena, world, (water) => ids.has(water.id)));
+      layers.set(sluiceLayerKey(sl.prop, role), waterLayer(arena, world, (water) => ids.has(water.id), P));
     }
+  }
+  for (const td of tideWaters(arena)) {
+    const ids = new Set([...td.bars, ...td.quays]);
+    layers.set(tideLayerKey(td.prop), waterLayer(arena, world, (water) => ids.has(water.id), P));
   }
   solidLayers(arena, world, layers, P);
   if (look === "courtyard") dressCourtyard(arena, world, layers);
   if (look === "desert") dressDesert(arena, world, layers, { top: solidHeight });
   if (RIVER_LOOKS[look]) dressRiver(arena, world, layers, RIVER_LOOKS[look]);
   if (CITADEL_LOOKS[look]) dressCitadel(arena, world, layers, CITADEL_LOOKS[look]);
+  if (SIEGE_LOOKS[look]) dressSiegeKit(arena, world, layers, SIEGE_LOOKS[look]);
   for (const [key, builder] of layers) if (builder.vertexCount === 0) layers.delete(key);
   return layers;
 }

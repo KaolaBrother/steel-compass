@@ -131,7 +131,8 @@ function propTriggerCue(event) {
     if (event.blast === undefined) return "tank-clank";
     return event.kind === "ammo-dump" ? "dump-blast" : "barrel-blast";
   }
-  if (event.kind === "topple") return "topple-creak";
+  if (event.kind === "topple" || event.kind === "collapse") return "topple-creak";
+  if (event.kind === "tide") return "tide-bell";
   if (event.kind === "barrier" || event.kind === "bridge") return event.state === "destroyed" ? "bridge-break" : "gate";
   if (event.kind === "pipeline") return "pour-hiss";
   if (event.kind === "crucible") return event.state === "pouring" ? "pour-hiss" : "tide-bell";
@@ -140,7 +141,8 @@ function propTriggerCue(event) {
 }
 
 function propSettleCue(event) {
-  if (event.kind === "topple") return "topple-crash";
+  if (event.kind === "topple" || event.kind === "collapse") return "topple-crash";
+  if (event.kind === "tide") return "gate";
   if (event.kind === "barrel") return "barrel-blast";
   if (event.kind === "ammo-dump") return "dump-blast";
   if (event.kind === "bridge") {

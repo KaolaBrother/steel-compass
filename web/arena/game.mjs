@@ -5,6 +5,7 @@ import { arenaHudModel } from "../../slice/screens.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
 import { CITADEL_PROVING_STAGE } from "../../slice/arenas/citadel-proving.mjs";
+import { SIEGE_PROVING_STAGE } from "../../slice/arenas/siege-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
@@ -42,6 +43,7 @@ import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
 import { RIVER_LOOKS } from "./river.mjs";
 import { CITADEL_LOOKS } from "./citadel.mjs";
+import { SIEGE_LOOKS, createAlarm } from "./siege.mjs";
 import { createFogWeather } from "./weather.mjs";
 
 export const ARENA_GAME = Object.freeze({
@@ -60,6 +62,7 @@ const ARENA_KITS = Object.freeze({
   desert: Object.freeze({ stage: DESERT_PROVING_STAGE, title: "沙丘试车场", hours: Object.freeze({ 3: "sun", 4: "sunset" }) }),
   river: Object.freeze({ stage: RIVER_PROVING_STAGE, title: "河湾试车场", hours: Object.freeze({ 5: "sunset", 6: "moon" }), looks: Object.freeze({ 5: "fort", 6: "forest" }) }),
   citadel: Object.freeze({ stage: CITADEL_PROVING_STAGE, title: "铸城试车场", hours: Object.freeze({ 7: "cloud", 8: "moon" }), looks: Object.freeze({ 7: "forecourt", 8: "foundry" }) }),
+  siege: Object.freeze({ stage: SIEGE_PROVING_STAGE, title: "围港试车场", hours: Object.freeze({ 9: "moon", 10: "flame" }), looks: Object.freeze({ 9: "harbour", 10: "siege" }) }),
 });
 
 const params = new URLSearchParams(window.location.search);
@@ -196,9 +199,10 @@ async function main() {
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
-  const lampStyle = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
+  const lampStyle = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look] ?? SIEGE_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
   const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look });
   const weather = createFogWeather(engine, { arena, base: theme.fog });
+  const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
   const pool = createTankPool({ scene: app.scene, height });
   const playerViews = new Map();
@@ -470,6 +474,7 @@ async function main() {
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
   weather.reset(theme.fog);
+  alarm.reset(theme.grade);
   shadow.frame();
   stormView.invalidate();
   applyCamera();
@@ -607,6 +612,7 @@ async function main() {
       }
       refreshLamps(pose.focus.x, pose.focus.y);
       weather.update(subject.x, subject.y, seconds, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
+      alarm.update(state.world, state.time);
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
       const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
@@ -665,6 +671,7 @@ async function main() {
       if (quality.update(frameMs)) {
         lighting = applyStageTheme(engine, theme, quality.preset);
         weather.reset(theme.fog);
+        alarm.reset(theme.grade);
         stormView.invalidate();
         lightPool.setQuality(quality.preset);
         shadow.frame();
@@ -733,6 +740,7 @@ async function main() {
       tickErrors: log.filter((entry) => entry.type === "tick-error").length,
       world: worldView.snapshot(),
       weather: weather.snapshot(),
+      alarm: alarm.snapshot(),
       storm: state.world.storm === undefined ? null : { band: state.world.storm, view: stormView.snapshot() },
       crate: crate.shown,
       pick: pick.state(),

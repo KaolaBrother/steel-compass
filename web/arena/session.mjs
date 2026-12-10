@@ -5,7 +5,7 @@ import { queryCircle } from "../../slice/geom.mjs";
 import { FIRE, GUNS, PICKUP, SHELL, SIM, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
 import { stormClock, stormCuts } from "../../slice/weather.mjs";
-import { crucibleClock } from "../../slice/world-props.mjs";
+import { collapseClock, crucibleClock, tideClock } from "../../slice/world-props.mjs";
 
 export const ARENA_SESSION = Object.freeze({
   playerKind: "vanguard",
@@ -25,15 +25,31 @@ export const ARENA_SESSION = Object.freeze({
   stormComingLabel: "沙暴将至",
   pourLabel: "浇注",
   pourComingLabel: "浇注将至",
+  ebbLabel: "退潮将至",
+  floodLabel: "涨潮将至",
+  collapseLabel: "城墙将塌",
+  collapseComingLabel: "危墙",
 });
 
 function worldClock(sim, band, state) {
   const storm = stormClock(sim.ctx.compiled.weather?.storm ?? null, band, state.time);
   if (storm) return { kind: "storm", label: storm.passing ? ARENA_SESSION.stormLabel : ARENA_SESSION.stormComingLabel, seconds: storm.seconds, total: storm.total };
-  const crucible = sim.ctx.compiled.props.find((q) => q.kind === "crucible");
-  if (!crucible) return null;
-  const pour = crucibleClock(crucible, state.world.props[crucible.id], state.world.step * SIM.dt);
-  return { kind: "pour", label: pour.pouring ? ARENA_SESSION.pourLabel : ARENA_SESSION.pourComingLabel, seconds: pour.seconds, total: pour.total };
+  const props = sim.ctx.compiled.props;
+  const time = state.world.step * SIM.dt;
+  const crucible = props.find((q) => q.kind === "crucible");
+  if (crucible) {
+    const pour = crucibleClock(crucible, state.world.props[crucible.id], time);
+    return { kind: "pour", label: pour.pouring ? ARENA_SESSION.pourLabel : ARENA_SESSION.pourComingLabel, seconds: pour.seconds, total: pour.total };
+  }
+  const fall = collapseClock(sim.ctx.compiled, state.world, time);
+  const collapse = fall && { kind: "collapse", label: fall.warning ? ARENA_SESSION.collapseLabel : ARENA_SESSION.collapseComingLabel, seconds: fall.seconds, total: fall.total };
+  if (collapse && fall.warning) return collapse;
+  const tide = props.find((q) => q.kind === "tide");
+  if (tide) {
+    const t = tideClock(tide, state.world.props[tide.id], time);
+    return { kind: "tide", label: t.open ? ARENA_SESSION.floodLabel : ARENA_SESSION.ebbLabel, seconds: t.seconds, total: t.total };
+  }
+  return collapse ?? null;
 }
 
 export function viewKindOf(tank) {
