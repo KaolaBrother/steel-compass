@@ -1,6 +1,7 @@
 import { arenaMapNodes, arenaStageCard } from "../../slice/arena-map.mjs";
 import { ARENA_REGISTRY } from "../../slice/arenas/registry.mjs";
 import { compileArena } from "../../slice/arena/compile.mjs";
+import { mutatorChoice } from "../../slice/mutators.mjs";
 import { LABELS, formatDuration } from "../../slice/screens.mjs";
 import { iconSvg } from "../icons.mjs";
 import { stageTheme } from "../stage-themes.mjs";
@@ -8,6 +9,17 @@ import { stageTheme } from "../stage-themes.mjs";
 export const MAP_LABELS = Object.freeze({
   title: "战役地图",
   hours: Object.freeze({ sunrise: "清晨", sun: "正午", sunset: "黄昏", moon: "夜晚", cloud: "阴天", flame: "战火" }),
+});
+
+export const GAUNTLET_MAP_LABELS = Object.freeze({
+  title: "远征",
+  mark: "远",
+  locked: "通关第十关后解锁",
+  seed: "今日种子",
+  mutators: "今日变异",
+  rules: "十关连打 · 共用生命 · 改装延续",
+  cleared: "通关",
+  noBest: "暂无战绩",
 });
 
 const THUMB = 6;
@@ -200,6 +212,7 @@ export function createArenaCampaignMap(host, options = {}) {
   const records = options.records ?? null;
   const registry = options.registry ?? ARENA_REGISTRY;
   const onStart = options.onStart ?? (() => {});
+  const onGauntlet = options.onGauntlet ?? (() => {});
   const isVisible = options.isVisible ?? (() => true);
 
   host.textContent = "";
@@ -311,6 +324,36 @@ export function createArenaCampaignMap(host, options = {}) {
     route.append(panel);
   }
 
+  const gauntletPanel = element(document, "section", "campaign-group amap-gauntlet");
+  gauntletPanel.setAttribute("role", "listitem");
+  gauntletPanel.dataset.hour = "gauntlet";
+  labelled(gauntletPanel, GAUNTLET_MAP_LABELS.title);
+  const gauntletHead = element(document, "div", "campaign-group-head");
+  const gauntletGlyph = element(document, "span", "campaign-group-glyph");
+  gauntletGlyph.innerHTML = iconSvg("flame", 18);
+  gauntletGlyph.setAttribute("aria-hidden", "true");
+  gauntletHead.append(gauntletGlyph, element(document, "span", "campaign-group-phase", GAUNTLET_MAP_LABELS.title));
+  gauntletPanel.append(gauntletHead);
+  const gauntletList = element(document, "div", "campaign-nodes");
+  gauntletPanel.append(gauntletList);
+  const gauntletButton = document.createElement("button");
+  gauntletButton.type = "button";
+  gauntletButton.className = "map-node amap-gauntlet-node";
+  gauntletButton.dataset.control = "gauntlet";
+  const gauntletNumber = element(document, "span", "map-node-number", GAUNTLET_MAP_LABELS.mark);
+  const gauntletIcon = element(document, "span", "map-canvas amap-gauntlet-icon");
+  gauntletIcon.innerHTML = iconSvg("flame", 40);
+  gauntletIcon.setAttribute("aria-hidden", "true");
+  const gauntletDay = element(document, "span", "map-node-stars amap-gauntlet-day");
+  const gauntletLock = element(document, "span", "map-lock");
+  gauntletLock.innerHTML = iconSvg("lock", 18);
+  gauntletLock.setAttribute("aria-hidden", "true");
+  gauntletLock.hidden = true;
+  gauntletButton.append(gauntletNumber, gauntletIcon, gauntletDay, gauntletLock);
+  gauntletButton.addEventListener("click", () => chooseGauntlet());
+  gauntletList.append(gauntletButton);
+  route.append(gauntletPanel);
+
   const card = element(document, "div", "campaign-card");
   card.hidden = true;
   card.setAttribute("role", "dialog");
@@ -330,16 +373,20 @@ export function createArenaCampaignMap(host, options = {}) {
   medalList.className = "amap-card-medals";
   const stats = element(document, "dl", "campaign-card-stats");
   const statValues = {};
+  const statTerms = {};
   for (const key of ["par", "bestScore", "bestTime"]) {
     const row = element(document, "div", "campaign-card-row");
     const term = document.createElement("dt");
     term.textContent = LABELS[key];
+    statTerms[key] = term;
     const value = document.createElement("dd");
     value.dataset.stat = key;
     statValues[key] = value;
     row.append(term, value);
     stats.append(row);
   }
+  const note = element(document, "p", "campaign-card-note");
+  note.hidden = true;
   const actions = element(document, "div", "campaign-card-actions");
   const startButton = document.createElement("button");
   startButton.type = "button";
@@ -354,24 +401,33 @@ export function createArenaCampaignMap(host, options = {}) {
   closeButton.textContent = LABELS.back;
   closeButton.addEventListener("click", close);
   actions.append(startButton, closeButton);
-  body.append(eyebrow, heading, stars.row, medalList, stats, actions);
+  body.append(eyebrow, heading, stars.row, medalList, stats, note, actions);
 
   let shakeLevel = null;
   let shakeClock = 0;
   let visible = false;
   let seenSignature = null;
 
+  function gauntletInfo() {
+    const given = typeof options.gauntlet === "function" ? options.gauntlet() : options.gauntlet ?? null;
+    return { unlocked: given?.unlocked === true, best: given?.best ?? null, day: given?.day ?? null };
+  }
+
+  function shakeButton(level) {
+    return level === "gauntlet" ? gauntletButton : views.get(level)?.button ?? null;
+  }
+
   function startShake(level) {
-    if (shakeLevel !== null) views.get(shakeLevel)?.button.removeAttribute("data-shaking");
+    if (shakeLevel !== null) shakeButton(shakeLevel)?.removeAttribute("data-shaking");
     shakeLevel = level;
     shakeClock = SHAKE_SECONDS;
-    views.get(level)?.button.setAttribute("data-shaking", "true");
+    shakeButton(level)?.setAttribute("data-shaking", "true");
     setTimeout(stopShake, SHAKE_SECONDS * 1000);
   }
 
   function stopShake() {
     if (shakeLevel === null) return false;
-    views.get(shakeLevel)?.button.removeAttribute("data-shaking");
+    shakeButton(shakeLevel)?.removeAttribute("data-shaking");
     shakeLevel = null;
     shakeClock = 0;
     return true;
@@ -387,11 +443,36 @@ export function createArenaCampaignMap(host, options = {}) {
     return true;
   }
 
+  function chooseGauntlet() {
+    if (!gauntletInfo().unlocked) {
+      startShake("gauntlet");
+      return false;
+    }
+    return openGauntlet();
+  }
+
+  function fillMedalRow(medal, item) {
+    item.dataset.earned = String(medal.earned);
+    const icon = element(document, "span", "amap-card-medal-icon");
+    icon.innerHTML = iconSvg(medal.icon ?? (medal.earned ? "medal" : "medal-empty"), 22);
+    item.append(icon);
+    const text = element(document, "span", "amap-card-medal-text");
+    text.append(element(document, "span", "amap-card-medal-name", medal.name));
+    text.append(element(document, "span", "amap-card-medal-desc", medal.desc));
+    item.append(text);
+  }
+
   function open(level) {
     const node = nodes.get(level);
     if (!node || node.locked) return false;
     const model = arenaStageCard(level, records?.stage(level) ?? null, registry);
     if (!model) return false;
+    delete card.dataset.gauntlet;
+    stars.row.hidden = false;
+    note.hidden = true;
+    statTerms.par.textContent = LABELS.par;
+    statTerms.bestScore.textContent = LABELS.bestScore;
+    statTerms.bestTime.textContent = LABELS.bestTime;
     eyebrow.textContent = model.name;
     title.textContent = model.title;
     hour.innerHTML = iconSvg(model.hour, 26);
@@ -401,14 +482,7 @@ export function createArenaCampaignMap(host, options = {}) {
     for (const medal of model.medals) {
       const item = document.createElement("li");
       item.className = "amap-card-medal";
-      item.dataset.earned = String(medal.earned);
-      const icon = element(document, "span", "amap-card-medal-icon");
-      icon.innerHTML = iconSvg(medal.earned ? "medal" : "medal-empty", 22);
-      item.append(icon);
-      const text = element(document, "span", "amap-card-medal-text");
-      text.append(element(document, "span", "amap-card-medal-name", medal.name));
-      text.append(element(document, "span", "amap-card-medal-desc", medal.desc));
-      item.append(text);
+      fillMedalRow(medal, item);
       medalList.append(item);
     }
     statValues.par.textContent = model.parSeconds === null ? "—" : formatDuration(model.parSeconds);
@@ -422,17 +496,59 @@ export function createArenaCampaignMap(host, options = {}) {
     return true;
   }
 
+  function openGauntlet() {
+    const info = gauntletInfo();
+    if (!info.unlocked) return false;
+    card.dataset.gauntlet = "true";
+    delete card.dataset.level;
+    stars.row.hidden = true;
+    eyebrow.textContent = `${GAUNTLET_MAP_LABELS.seed} ${info.day?.key ?? "—"}`;
+    title.textContent = GAUNTLET_MAP_LABELS.title;
+    hour.innerHTML = iconSvg("flame", 26);
+    hour.dataset.hour = "flame";
+    medalList.textContent = "";
+    for (const id of info.day?.mutators ?? []) {
+      const choice = mutatorChoice(id);
+      if (choice === null) continue;
+      const item = document.createElement("li");
+      item.className = "amap-card-medal";
+      fillMedalRow({ earned: true, name: `${choice.name} ×${choice.multiplier}`, desc: choice.desc, icon: choice.icon }, item);
+      medalList.append(item);
+    }
+    statTerms.par.textContent = GAUNTLET_MAP_LABELS.cleared;
+    statTerms.bestScore.textContent = LABELS.bestScore;
+    statTerms.bestTime.textContent = LABELS.bestTime;
+    statValues.par.textContent = info.best ? `${info.best.cleared}/${registry.length}` : "—";
+    statValues.bestScore.textContent = info.best ? String(info.best.score) : "—";
+    statValues.bestTime.textContent = info.best ? formatDuration(info.best.time) : "—";
+    note.textContent = info.best ? GAUNTLET_MAP_LABELS.rules : `${GAUNTLET_MAP_LABELS.rules} · ${GAUNTLET_MAP_LABELS.noBest}`;
+    note.hidden = false;
+    card.hidden = false;
+    route.setAttribute("inert", "");
+    route.setAttribute("aria-hidden", "true");
+    startButton.focus?.();
+    return true;
+  }
+
   function close() {
     const level = Number(card.dataset.level);
+    const wasGauntlet = card.dataset.gauntlet === "true";
     card.hidden = true;
     delete card.dataset.level;
+    delete card.dataset.gauntlet;
     route.removeAttribute("inert");
     route.removeAttribute("aria-hidden");
-    if (Number.isInteger(level) && visible) views.get(level)?.button.focus?.();
+    if (wasGauntlet && visible) gauntletButton.focus?.();
+    else if (Number.isInteger(level) && visible) views.get(level)?.button.focus?.();
     return true;
   }
 
   function start() {
+    if (card.dataset.gauntlet === "true") {
+      close();
+      onGauntlet();
+      return true;
+    }
     const level = Number(card.dataset.level);
     const node = nodes.get(level);
     if (!Number.isInteger(level) || !node || node.locked) {
@@ -458,7 +574,9 @@ export function createArenaCampaignMap(host, options = {}) {
     const parts = registry.map(
       (entry) => `${stages[entry.number]?.stars ?? -1}:${(stages[entry.number]?.medals ?? []).join("+")}`,
     );
-    return `${records?.unlockedThrough ?? 1}|${parts.join(",")}`;
+    const info = gauntletInfo();
+    const best = info.best;
+    return `${records?.unlockedThrough ?? 1}|${parts.join(",")}|${info.unlocked}:${best?.cleared ?? -1}/${best?.score ?? 0}/${best?.time ?? 0}:${(info.day?.mutators ?? []).join("+")}`;
   }
 
   function render() {
@@ -477,6 +595,22 @@ export function createArenaCampaignMap(host, options = {}) {
       view.lock.hidden = !node.locked;
       paintStars(view.stars, node.stars);
       paintMedals(view.medals, node.medals);
+    }
+    const info = gauntletInfo();
+    gauntletButton.dataset.locked = String(!info.unlocked);
+    gauntletButton.setAttribute("aria-disabled", String(!info.unlocked));
+    gauntletButton.classList.toggle("is-locked", !info.unlocked);
+    gauntletButton.setAttribute("aria-label", `${GAUNTLET_MAP_LABELS.title}${info.unlocked ? "" : ` ${GAUNTLET_MAP_LABELS.locked}`}`);
+    gauntletLock.hidden = info.unlocked;
+    gauntletNumber.textContent = info.best ? `${info.best.cleared}/${registry.length}` : GAUNTLET_MAP_LABELS.mark;
+    gauntletDay.textContent = "";
+    for (const id of info.day?.mutators ?? []) {
+      const choice = mutatorChoice(id);
+      if (choice === null) continue;
+      const badge = element(document, "span", "arena-mutator");
+      badge.innerHTML = iconSvg(choice.icon, 11);
+      badge.setAttribute("aria-label", `${choice.name} ×${choice.multiplier}`);
+      gauntletDay.append(badge);
     }
     return list;
   }
@@ -525,14 +659,18 @@ export function createArenaCampaignMap(host, options = {}) {
     update,
     render,
     open,
+    openGauntlet,
     close,
     start,
     choose,
+    chooseGauntlet,
     press: choose,
     closeCard: close,
     state: () => ({
       visible,
-      card: card.hidden ? null : Number(card.dataset.level),
+      card: card.hidden || card.dataset.gauntlet === "true" ? null : Number(card.dataset.level),
+      gauntletCard: !card.hidden && card.dataset.gauntlet === "true",
+      gauntlet: gauntletInfo(),
       shaking: shakeLevel,
       nodes: [...nodes.values()].map((node) => ({ ...node })),
     }),

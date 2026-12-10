@@ -312,6 +312,29 @@
   image-rendering: pixelated;
 }
 
+.amap-gauntlet-icon {
+  display: grid;
+  place-items: center;
+  color: #ffb36b;
+}
+
+.amap-gauntlet-day {
+  gap: 3px;
+  min-height: 17px;
+}
+
+.amap-gauntlet-day .arena-mutator {
+  padding: 2px 5px;
+}
+
+.campaign-card-note {
+  margin: 0;
+  color: var(--ui-steel);
+  font-size: var(--ui-text-xs);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
 .map-node-stars,
 .campaign-card-stars {
   display: flex;
@@ -1147,6 +1170,10 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
+}
+
+.intro-mutators {
+  margin-top: 2px;
 }
 
 .arena-mutator {

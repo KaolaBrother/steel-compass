@@ -3,6 +3,7 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { evaluateMedals } from "../../slice/medals.mjs";
+import { createGauntlet, gauntletDay } from "../../slice/gauntlet.mjs";
 import { applyMutators, mutatorChoice, normalizeMutators } from "../../slice/mutators.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
@@ -34,11 +35,11 @@ import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
 import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, showStageRefusal } from "./screens.mjs";
-import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./session.mjs";
+import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, sessionFromSim, worldToScreen } from "./session.mjs";
 import { createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
-import { mapHref, routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
+import { DAY_PARAM, RUN_PARAM, mapHref, routeStage, runHref, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
@@ -85,6 +86,7 @@ function chosenStage() {
   if (!kit) {
     const proving = PROVING_STAGES[params.get("stage")] ?? null;
     if (proving) return { stage: proving, number: null, level: proving.level, title: proving.name, hour: "sun", next: null, last: false };
+    if (params.get(RUN_PARAM) === "gauntlet") return { gauntlet: true };
     if (!params.has("stage")) return { map: true };
     const route = routeStage(window.location.search);
     if (route.entry === null) return { refused: route };
@@ -114,6 +116,11 @@ function phaseFromParams(stage) {
 function seedFromParams() {
   const value = Number(params.get("seed"));
   return Number.isInteger(value) && value > 0 ? value : ((Date.now() % 100000) + 1);
+}
+
+function dayFromParams() {
+  const raw = params.get(DAY_PARAM);
+  return typeof raw === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(raw.trim()) ? gauntletDay(raw.trim()) : null;
 }
 
 function hudEvent(event) {
@@ -177,13 +184,36 @@ async function main() {
     const records = createArenaRecords({ search: window.location.search });
     const map = createArenaCampaignMap(document.getElementById("screens"), {
       records,
+      gauntlet: () => ({ ...records.gauntlet(), day: dayFromParams() ?? gauntletDay() }),
       onStart: (level) => window.location.assign(stageHref(window.location.search, level)),
+      onGauntlet: () => window.location.assign(runHref(window.location.search)),
     });
     map.update();
     document.body.dataset.screen = "map";
     Object.assign(report, { state: "map", map: map.state() });
     window.__arenaMap = map;
     return;
+  }
+  let gauntlet = null;
+  let records = null;
+  if (chosen.gauntlet) {
+    records = createArenaRecords({ search: window.location.search });
+    const day = dayFromParams();
+    const stored = records.loadRun();
+    const resumable = stored !== null && (day === null || stored.day.key === day.key);
+    gauntlet = resumable ? createGauntlet({ state: stored }) : createGauntlet({ day: day ?? gauntletDay() });
+    if (gauntlet.entry() === null || gauntlet.outcome !== null) gauntlet = createGauntlet({ day: day ?? gauntletDay() });
+    const entry = gauntlet.entry();
+    Object.assign(chosen, {
+      stage: gauntlet.stage(),
+      number: entry.number,
+      level: entry.number,
+      title: `${ARENA_SCREEN_LABELS.gauntlet} · ${entry.title}`,
+      hour: entry.hour,
+      next: null,
+      last: false,
+    });
+    note("gauntlet", { day: gauntlet.day.key, index: gauntlet.index, resumed: stored !== null, mutators: [...gauntlet.day.mutators] });
   }
   document.title = stagePageTitle(chosen.title);
   const canvas = document.getElementById("scene");
@@ -221,10 +251,12 @@ async function main() {
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
 
-  const records = createArenaRecords({ search: window.location.search });
-  const mutators = normalizeMutators(params.get("mut") ?? "", { medals: records.medals() });
+  records = records ?? createArenaRecords({ search: window.location.search });
+  const mutators = gauntlet ? [] : normalizeMutators(params.get("mut") ?? "", { medals: records.medals() });
   const stage = mutators.length === 0 ? chosen.stage : applyMutators(chosen.stage, mutators);
-  let session = createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage) });
+  let session = gauntlet
+    ? sessionFromSim(gauntlet.begin({ loadout: records.loadout() }))
+    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage) });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
@@ -352,13 +384,21 @@ async function main() {
 
   function showIntro() {
     const touch = document.body.dataset.touch === "true" || coarse;
-    const model = loadoutCardModel({ loadout: session.sim.state.loadout, stars: records.stars(), medals: records.medals(), mutators });
-    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }), { card: card.render(model), hint: touch ? LOADOUT_LABELS.hintTouch : LOADOUT_LABELS.hintKeys });
+    const model = loadoutCardModel({ loadout: session.sim.state.loadout, stars: records.stars(), medals: gauntlet ? null : records.medals(), mutators });
+    const fixed = gauntlet
+      ? gauntlet.day.mutators.map((id) => {
+          const choice = mutatorChoice(id);
+          return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
+        })
+      : [];
+    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour, mutators: fixed }), { card: card.render(model), hint: touch ? LOADOUT_LABELS.hintTouch : LOADOUT_LABELS.hintKeys });
   }
 
   function start(seed) {
     if (loop !== null) {
-      session = createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage) });
+      session = gauntlet
+        ? sessionFromSim(gauntlet.begin({ loadout: records.loadout() }))
+        : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage) });
       worldView.reset();
       pickupFx.clear();
       loadoutFx.clear();
@@ -392,7 +432,9 @@ async function main() {
     const kit = records.setLoadout(next);
     const current = session.sim.state.loadout;
     if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support) {
-      session = createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage) });
+      session = gauntlet
+        ? sessionFromSim(gauntlet.begin({ loadout: kit }))
+        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage) });
       settleSession();
     }
     card.close();
@@ -420,9 +462,21 @@ async function main() {
   const screens = createArenaScreens(screensRoot, {
     onResume: () => flow.togglePause(),
     onPause: () => flow.togglePause(),
-    onRestart: () => start(seedFromParams() + Math.floor(Math.random() * 1000)),
+    onRestart: () => {
+      if (gauntlet) {
+        records.clearRun();
+        window.location.assign(runHref(window.location.search));
+        return;
+      }
+      start(seedFromParams() + Math.floor(Math.random() * 1000));
+    },
     onMap: () => window.location.assign(mapHref(window.location.search)),
     onNext: () => {
+      if (gauntlet) {
+        note("next-stage", { run: "gauntlet", index: gauntlet.index + 1 });
+        window.location.assign(runHref(window.location.search));
+        return;
+      }
       if (chosen.next === null) return;
       note("next-stage", { from: chosen.number, to: chosen.next.number });
       window.location.assign(stageHref(window.location.search, chosen.next.number));
@@ -599,18 +653,42 @@ async function main() {
     screens.sync(screen);
     if (screen === "complete" && outcomeShown === null) {
       outcomeShown = "complete";
-      const medalResults = evaluateMedals(runEvents, state, stage.medals ?? []);
-      const earned = medalResults.filter((m) => m.earned).map((m) => m.id);
-      const best = chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned });
-      note("records", { stage: chosen.number, best, medals: earned });
-      const active = mutators.map((id) => {
-        const choice = mutatorChoice(id);
-        return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
-      });
-      screens.showResults(arenaResultsModel(state, { ...(best ?? {}), medals: medalResults, mutators: active }), { next: chosen.next, last: chosen.last });
+      if (gauntlet) {
+        const stageScore = state.score - gauntlet.entryScore;
+        gauntlet.settle(session.sim);
+        const active = gauntlet.day.mutators.map((id) => {
+          const choice = mutatorChoice(id);
+          return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
+        });
+        if (gauntlet.outcome === "cleared") {
+          const best = records.recordGauntlet(gauntlet.result());
+          records.clearRun();
+          note("gauntlet-record", { best });
+          screens.showResults(arenaResultsModel(state, { stageScore, mutators: active, newBestScore: best?.newBest === true }), { next: null, last: true, lastText: ARENA_SCREEN_LABELS.gauntletDone });
+        } else {
+          records.saveRun(gauntlet);
+          screens.showResults(arenaResultsModel(state, { stageScore, mutators: active }), { next: { number: gauntlet.index + 1 }, last: false });
+        }
+      } else {
+        const medalResults = evaluateMedals(runEvents, state, stage.medals ?? []);
+        const earned = medalResults.filter((m) => m.earned).map((m) => m.id);
+        const best = chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned });
+        note("records", { stage: chosen.number, best, medals: earned });
+        const active = mutators.map((id) => {
+          const choice = mutatorChoice(id);
+          return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
+        });
+        screens.showResults(arenaResultsModel(state, { ...(best ?? {}), medals: medalResults, mutators: active }), { next: chosen.next, last: chosen.last });
+      }
     }
     if (screen === "over" && outcomeShown === null) {
       outcomeShown = "over";
+      if (gauntlet) {
+        gauntlet.settle(session.sim);
+        const best = records.recordGauntlet(gauntlet.result());
+        records.clearRun();
+        note("gauntlet-record", { best, outcome: gauntlet.outcome });
+      }
       screens.showOver({ cause: state.cause, score: state.score });
     }
     bgm.setPaused(screen === "paused");
@@ -772,6 +850,7 @@ async function main() {
     return {
       seed: session.seed,
       stage: { number: chosen.number, id: stage.id, title: chosen.title, next: chosen.next?.number ?? null, last: chosen.last },
+      gauntlet: gauntlet?.snapshot() ?? null,
       title: document.title,
       screen: flow.screen,
       flow: flow.snapshot(),

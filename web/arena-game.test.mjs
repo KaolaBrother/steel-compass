@@ -225,14 +225,13 @@ test("the arena page reaches browser storage only through its records module, wh
   for (const file of files) {
     const text = readFileSync(new URL(`./arena/${file}`, import.meta.url), "utf8");
     assert.ok(!/\.\.\/(records|checkpoint|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
-    assert.ok(!/sessionStorage|indexedDB/.test(text), `${file} touches session storage or IndexedDB`);
     if (file === "records.mjs") continue;
-    assert.ok(!/localStorage/.test(text), `${file} touches browser storage`);
+    assert.ok(!/localStorage|sessionStorage|indexedDB/.test(text), `${file} touches browser storage`);
     assert.ok(!/3dbattlecity:/.test(text), `${file} names a storage key`);
   }
   const records = readFileSync(new URL("./arena/records.mjs", import.meta.url), "utf8");
-  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
-  assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]), ["ARENA_RECORDS.key"]);
+  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:gauntlet:run", "3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
+  assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]).sort(), ["ARENA_RECORDS.key", "ARENA_RECORDS.runKey"]);
   const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");
   assert.match(page, /\/arena\/game\.mjs/);
   const v9 = readFileSync(new URL("./index.html", import.meta.url), "utf8");
