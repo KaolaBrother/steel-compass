@@ -17,7 +17,7 @@ export const ARENA_HINTS = Object.freeze({
   drive: Object.freeze({ art: "move", touch: "左侧拖动 · 驾驶", fine: "WASD · 驾驶" }),
   aim: Object.freeze({ art: "fire", touch: "右侧点按 · 自动瞄准开火", fine: "鼠标瞄准 · 左键开火" }),
   backstep: Object.freeze({ art: "rail", touch: "反向拖动 · 倒车，正面朝敌", fine: "反向按键 · 倒车，正面朝敌" }),
-  armour: Object.freeze({ art: "bulwark", touch: "正面跳弹 · 绕到侧后或推倒钟楼", fine: "正面跳弹 · 绕到侧后或推倒钟楼" }),
+  armour: Object.freeze({ art: "bulwark", touch: "正面跳弹 · 绕到侧后", fine: "正面跳弹 · 绕到侧后" }),
   "unit-basic": Object.freeze({ art: "unit-basic", touch: "普通坦克 · 敌军主力，正面可打", fine: "普通坦克 · 敌军主力，正面可打" }),
   "unit-fast": Object.freeze({ art: "unit-fast", touch: "快速坦克 · 迅捷，专打你的侧后", fine: "快速坦克 · 迅捷，专打你的侧后" }),
   "unit-power": Object.freeze({ art: "unit-power", touch: "重炮坦克 · 重炮一发，注意拉开", fine: "重炮坦克 · 重炮一发，注意拉开" }),
@@ -426,6 +426,11 @@ function chipSpot(point, w, h, level, bounds, obstacles) {
     if (!rectHits(rect, obstacles, 8)) return spot;
   }
   return spots[0];
+}
+
+export function anchorTank(state, id) {
+  if (id === state.player.id) return state.alive ? state.player : null;
+  return state.enemies.find((t) => t.id === id) ?? state.strongpoints.find((t) => t.id === id) ?? null;
 }
 
 export function createHintLayer(root, { doc = globalThis.document } = {}) {
