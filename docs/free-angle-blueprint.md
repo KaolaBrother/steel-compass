@@ -1585,7 +1585,8 @@ document first.
    and in a gunboat hunt the hunter, defender and objective bots stand on the pad of the crew
    gun nearest the boat (`padSlack`), leave marked ground by `blast + markClear` and fire on
    the nearest visible enemy. Stage 10's breach points carry `form: "battery"`. In `web/`,
-   `OBJECTIVE_VIEW_KINDS` gains `convoy` (harbour palette, allied), `gunboat` (harbour palette)
+   `OBJECTIVE_VIEW_KINDS` gains `convoy` (allied; harbour palette by default, courtyard palette
+   when the arena look is courtyard), `gunboat` (harbour palette)
    and `battery` (siege palette); `capturePoses` poses a live gunboat; the game poses the player
    view by `id`, not by faction, so the allied convoy gets its own view; `web/arena/shelling.mjs`
    draws one ring of radius `blast` on the marked ground that brightens until the salvo lands;
