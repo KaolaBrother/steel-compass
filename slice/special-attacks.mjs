@@ -1,5 +1,6 @@
 import {
   applyTankDamage,
+  armourClassOf,
   armourZone,
   createBallistics,
   rayShape,
@@ -146,26 +147,22 @@ export function traceRail(ctx, x, y, ux, uy, tanks, opts = {}) {
   const attackerId = opts.attacker ?? null;
   const faction = opts.faction ?? null;
   const active = opts.active ?? null;
-  const end = { s: range };
-  let tankHit = null;
-  let tankS = Infinity;
-  let tankNx = 0;
-  let tankNy = 0;
+  const pierce = opts.pierce ?? 0;
+  const hits = [];
   for (let i = 0; i < tanks.length; i += 1) {
     const tank = tanks[i];
     if (!activeTank(tank) || tank.id === attackerId || (faction !== null && tank.faction === faction)) continue;
     if (h + STEP_UP <= (tank.h ?? 0)) continue;
-    if (rayTankHitbox(ray, tank, x, y, ux, uy, range, 0) && ray.s < end.s) {
-      end.s = ray.s;
-      tankS = ray.s;
-      tankHit = tank;
-      tankNx = ray.nx;
-      tankNy = ray.ny;
-    }
+    if (rayTankHitbox(ray, tank, x, y, ux, uy, range, 0)) hits.push({ tank, s: ray.s, nx: ray.nx, ny: ray.ny });
   }
+  hits.sort((a, b) => a.s - b.s || a.tank.id - b.tank.id);
+  if (hits.length > pierce + 1) hits.length = pierce + 1;
+  const stop = hits.length > pierce ? hits[hits.length - 1] : null;
+  const end = { s: stop === null ? range : stop.s };
   const pierced = [];
   const blocking = traceRailSolid(ctx, x, y, ux, uy, range, originTier, h, active, pierced, end);
-  if (blocking.solid >= 0 && end.s < tankS) tankHit = null;
+  const struck = hits.filter((hit) => hit.s <= end.s);
+  const last = struck.length > 0 && blocking.solid < 0 ? struck[struck.length - 1] : null;
   const through = pierced
     .filter((contact) => contact.s <= end.s + EPS)
     .sort((a, b) => a.s - b.s || a.solid - b.solid);
@@ -174,12 +171,13 @@ export function traceRail(ctx, x, y, ux, uy, tanks, opts = {}) {
     y: y + uy * end.s,
     s: end.s,
     range,
-    tank: tankHit,
-    tankNx,
-    tankNy,
+    tank: struck.length > 0 ? struck[0].tank : null,
+    tanks: struck,
+    tankNx: struck.length > 0 ? struck[0].nx : 0,
+    tankNy: struck.length > 0 ? struck[0].ny : 0,
     solid: blocking.solid,
-    nx: tankHit === null ? blocking.nx : tankNx,
-    ny: tankHit === null ? blocking.ny : tankNy,
+    nx: last === null ? blocking.nx : last.nx,
+    ny: last === null ? blocking.ny : last.ny,
     pierced: through,
   };
 }
@@ -215,6 +213,7 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
   const h = opts.h ?? attacker.h ?? 0;
   const originTier = opts.originTier ?? attacker.tier ?? 0;
   const shot = opts.shot ?? null;
+  const damage = opts.damage ?? SPECIALS.rail.damage;
   const trace = traceRail(ctx, attacker.x, attacker.y, ux, uy, tanks, {
     range: opts.range,
     h,
@@ -222,6 +221,7 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
     attacker: attacker.id,
     faction: attacker.faction,
     active: opts.active ?? null,
+    pierce: opts.pierce ?? 0,
   });
   events.push({
     type: attacker.faction === "enemy" ? "enemy-shot-fired" : "shot-fired",
@@ -233,39 +233,42 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
     direction: { x: ux, y: uy },
     heading: { x: ux, y: uy },
     end: { x: trace.x, y: trace.y },
-    damage: SPECIALS.rail.damage,
+    damage,
     special: "rail",
     beam: true,
     source: attacker.faction,
     owner: attacker.id,
   });
-  const info = { at, shot, ux, uy, damage: SPECIALS.rail.damage, source: attacker.faction, owner: attacker.id };
+  const info = { at, shot, ux, uy, damage, source: attacker.faction, owner: attacker.id };
   for (const contact of trace.pierced) pushWallHit(events, contact, info, true);
-  if (trace.tank !== null) {
-    const zone = armourZone(trace.tank, ux, uy);
-    const multiplier = ARMOUR.classes[trace.tank.armor]?.[zone] ?? 1;
-    const damage = SPECIALS.rail.damage * multiplier;
+  for (const hit of trace.tanks) {
+    const tank = hit.tank;
+    const hx = attacker.x + ux * hit.s;
+    const hy = attacker.y + uy * hit.s;
+    const zone = armourZone(tank, ux, uy);
+    const multiplier = ARMOUR.classes[armourClassOf(tank, zone)]?.[zone] ?? 1;
+    const dealt = damage * multiplier;
     events.push({
       type: "armour-hit",
       at,
       shell: shot,
-      x: trace.x,
-      y: trace.y,
-      target: trace.tank.id,
+      x: hx,
+      y: hy,
+      target: tank.id,
       zone,
       multiplier,
-      damage,
+      damage: dealt,
       ricochet: false,
       beam: true,
       heading: { x: ux, y: uy },
       source: attacker.faction,
       owner: attacker.id,
     });
-    if (damage > 0) {
-      applyTankDamage(trace.tank, damage, events, {
+    if (dealt > 0) {
+      applyTankDamage(tank, dealt, events, {
         at,
-        x: trace.x,
-        y: trace.y,
+        x: hx,
+        y: hy,
         cause: "beam",
         zone,
         shell: shot,
@@ -273,7 +276,8 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
         owner: attacker.id,
       });
     }
-  } else if (trace.solid >= 0) {
+  }
+  if (trace.solid >= 0) {
     const contact = {
       solid: trace.solid,
       x: trace.x,

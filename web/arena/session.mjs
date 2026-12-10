@@ -1,5 +1,6 @@
 import { arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
+import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
 import { FIRE, GUNS, PICKUP, SHELL, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
@@ -25,7 +26,7 @@ export const ARENA_SESSION = Object.freeze({
 
 export function viewKindOf(tank) {
   if (tank.convoy === true) return "convoy";
-  return tank.faction === "player" ? ARENA_SESSION.playerKind : tank.unit;
+  return tank.faction === "player" ? tank.hull ?? ARENA_SESSION.playerKind : tank.unit;
 }
 
 export function capturePoses(sim) {
@@ -40,8 +41,8 @@ export function capturePoses(sim) {
   return out;
 }
 
-export function createArenaSession(stage, { seed = 1 } = {}) {
-  const sim = createArenaSlice(stage, { seed });
+export function createArenaSession(stage, { seed = 1, loadout = null } = {}) {
+  const sim = createArenaSlice(stage, { seed, loadout });
   const opening = sim.events.splice(0, sim.events.length);
   return {
     stage,
@@ -152,8 +153,9 @@ export function hudInput(sim, { stageLabel, level }) {
   }
   if (state.objective.kind === "hold" && state.objective.contested === true) objective.note = ARENA_SESSION.contestedNote;
   const charges = state.pickups.supportCharges;
+  const support = choiceOf("support", state.loadout.support);
   const buttons = [
-    { key: "support", name: ARENA_SESSION.supportName, icon: "missile", charges, maxCharges: Math.max(PICKUP.supportChargeMax, charges, 1), usable: charges > 0 && state.strike === null },
+    { key: "support", name: support?.name ?? ARENA_SESSION.supportName, icon: support?.icon ?? "missile", charges, maxCharges: Math.max(PICKUP.supportChargeMax, charges, 1), usable: charges > 0 && !supportBusy(state) },
   ];
   const mines = state.upgrades.mineCharges;
   if (mines > 0 || state.upgrades.picked.includes("mines")) {

@@ -219,7 +219,7 @@ function scanEvents(ctx, state, tanks, player, events, at) {
       momentumKill(state.momentum, at, kind, events, { target: e.target, x: e.x, y: e.y });
       continue;
     }
-    if (e.type === "shot-fired" && player && e.owner === player.id) {
+    if (e.type === "shot-fired" && player && e.owner === player.id && e.lob !== true && e.beam !== true) {
       if (state.burstPending > 0) {
         state.burstPending -= 1;
         continue;

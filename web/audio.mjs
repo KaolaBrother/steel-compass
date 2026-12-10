@@ -163,7 +163,11 @@ function targetDamageCue(event) {
 }
 
 export const EVENT_CUES = Object.freeze({
-  "shot-fired": (event) => (event.source === "enemy" || event.source === "neutral" ? "enemy-shot" : event.heavy === true ? "heavy-shot" : "player-shot"),
+  "shot-fired": (event) => (event.special === "rail" ? "rail-crack" : event.source === "enemy" || event.source === "neutral" ? "enemy-shot" : event.heavy === true ? "heavy-shot" : "player-shot"),
+  "rail-charge-started": "rail-charge",
+  "smoke-deployed": "shell-pop",
+  "fortify-started": "fortify",
+  "chunk-raised": "fortify",
   "enemy-shot-fired": (event) => (event.special === "rail" ? "rail-crack" : "enemy-shot"),
   "barrel-glint": "turret-servo",
   "reload-ready": "reload-click",

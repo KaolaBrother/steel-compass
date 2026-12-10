@@ -48,3 +48,18 @@ export function stormCuts(band, ax, ay, bx, by) {
   const pb = bx * band.ux + by * band.uy;
   return Math.max(pa, pb) >= band.lo && Math.min(pa, pb) <= band.hi;
 }
+
+export function smokeCuts(clouds, ax, ay, bx, by) {
+  if (!clouds || clouds.length === 0) return false;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const l2 = dx * dx + dy * dy;
+  for (const c of clouds) {
+    let t = l2 > 0 ? ((c.x - ax) * dx + (c.y - ay) * dy) / l2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = ax + dx * t - c.x;
+    const ey = ay + dy * t - c.y;
+    if (ex * ex + ey * ey <= c.radius * c.radius) return true;
+  }
+  return false;
+}

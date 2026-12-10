@@ -280,12 +280,16 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
         const element = node(controls, `ahud-button ahud-${entry.key}`, "button");
         element.type = "button";
         element.setAttribute("data-key", entry.key);
-        icon(element, entry.icon, "ahud-icon ahud-button-icon");
+        const glyph = icon(element, entry.icon, "ahud-icon ahud-button-icon");
         const charges = node(element, "ahud-charges");
         const pips = Array.from({ length: entry.maxCharges }, () => node(charges, "ahud-pip"));
         const label = node(element, "ahud-button-label");
-        chip = { element, pips, label };
+        chip = { element, pips, label, glyph, icon: entry.icon };
         buttonChips.set(entry.key, chip);
+      }
+      if (chip.icon !== entry.icon) {
+        chip.icon = entry.icon;
+        chip.glyph.innerHTML = iconSvg(entry.icon);
       }
       show(chip.element, true);
       text(chip.label, entry.name);
