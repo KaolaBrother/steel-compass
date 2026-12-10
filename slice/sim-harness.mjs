@@ -12,7 +12,7 @@ import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
 import { createPlanner, lineOfSight } from "./nav.mjs";
-import { ARMOUR, DRIVE, DUEL, FIRE, NAV_COST, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, NAV_COST, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { DUEL_SPECS } from "./duel.mjs";
 import { CARDS } from "./upgrades.mjs";
 import { hitWarned } from "./objectives.mjs";
@@ -1068,6 +1068,7 @@ export const ARENA_STAGE_SIM = Object.freeze({
 export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold"]);
 export const DUEL_BOTS = Object.freeze(["front"]);
 export const DUEL_SIM = Object.freeze({ seeds: 50, seedBase: 1, seconds: 300, frontRange: 9, frontSlack: 1.5, bots: Object.freeze(["idle", "hunter", "front"]) });
+export const CROWN_SIM = Object.freeze({ range: 7, lead: 0.6, gapSlack: 0.1, sweepMargin: 2.5, markMargin: 2.2, sternRange: 6.5 });
 export const DUEL_EVENTS = Object.freeze(["boss-incoming", "duel-entrance-completed", "duel-phase-broken", "boss-phase-changed", "duel-finale-started", "boss-destroyed", "level-complete"]);
 
 function duelTarget(state) {
@@ -1223,6 +1224,44 @@ function gunboatAction(sim, navigator, boat) {
   return { move, aim, assist: true, fire: aligned, support };
 }
 
+function crownGoal(p, boss) {
+  const c = boss.crown;
+  const a = c.attack;
+  const dx = p.x - boss.x;
+  const dy = p.y - boss.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const m = c.mark;
+  const md = m ? Math.hypot(p.x - m.x, p.y - m.y) : Infinity;
+  if (md < m?.radius + CROWN_SIM.markMargin) {
+    const [ux, uy] = md > 0.3 ? [(p.x - m.x) / md, (p.y - m.y) / md] : [-dy / d, dx / d];
+    const r = m.radius + CROWN_SIM.markMargin + 1;
+    return [m.x + ux * r, m.y + uy * r];
+  }
+  if (a && a.kind === "sweep" && d < CROWN.sweep.range + CROWN_SIM.sweepMargin) {
+    const r = CROWN.sweep.range + CROWN_SIM.sweepMargin + 1;
+    return [boss.x + (dx / d) * r, boss.y + (dy / d) * r];
+  }
+  if (boss.gap !== undefined) {
+    const k = CROWN.collar.turn * (Math.PI / 180) * CROWN_SIM.lead;
+    const gx = boss.gap.x * Math.cos(k) - boss.gap.y * Math.sin(k);
+    const gy = boss.gap.y * Math.cos(k) + boss.gap.x * Math.sin(k);
+    return [boss.x + gx * CROWN_SIM.range, boss.y + gy * CROWN_SIM.range];
+  }
+  if (boss.weak.side === 0) return [boss.x - boss.fx * CROWN_SIM.sternRange, boss.y - boss.fy * CROWN_SIM.sternRange];
+  return flankGoal(p, boss);
+}
+
+function crownOpen(p, boss) {
+  if (boss.gap !== undefined) {
+    const dx = p.x - boss.x;
+    const dy = p.y - boss.y;
+    const d = Math.hypot(dx, dy) || 1;
+    return boss.gap.multiplier > 0 && (dx * boss.gap.x + dy * boss.gap.y) / d >= boss.gap.cos + CROWN_SIM.gapSlack;
+  }
+  const zone = armourZone(boss, p.x, p.y);
+  return boss.weak.side === 0 ? zone === "rear" : zone !== "front";
+}
+
 function huntAction(sim, navigator) {
   const { state, ctx } = sim;
   if (state.gunboat && state.gunboat.sp > 0) return gunboatAction(sim, navigator, state.gunboat);
@@ -1243,7 +1282,10 @@ function huntAction(sim, navigator) {
     }
   }
   let goal = null;
-  if (marked) {
+  const crown = marked?.crown ? marked : null;
+  if (crown) {
+    goal = { at: crownGoal(p, crown), radius: ARENA_SIM.guardRadius };
+  } else if (marked) {
     const at = flankGoal(p, marked);
     goal = { at, radius: ARENA_SIM.guardRadius };
   } else if (escort === null) {
@@ -1252,6 +1294,10 @@ function huntAction(sim, navigator) {
   const move = navigate(ctx.planner, ctx.world, navigator, p, tanks, goal, state.time, state.step, null) ?? { x: 0, y: 0 };
   const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
   const target = escort ?? (marked && ctx.visible(p, marked) ? marked : null);
+  if (crown && target === crown) {
+    const { aim, aligned } = stageAim(p, crown);
+    return { move, aim, assist: true, fire: aligned && crownOpen(p, crown), support };
+  }
   if (!target) return { move, aim: null, assist: false, fire: state.playerFc.target !== null && !(state.playerFc.target === marked && front(marked)), support };
   const { aim, aligned } = stageAim(p, target);
   return { move, aim, assist: true, fire: aligned && !front(target), support };
