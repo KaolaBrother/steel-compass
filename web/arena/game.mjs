@@ -38,6 +38,7 @@ import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
+import { createTelegraphs } from "./telegraph.mjs";
 import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
 import { RIVER_LOOKS } from "./river.mjs";
@@ -258,6 +259,7 @@ async function main() {
 
   const coarse = window.matchMedia?.("(pointer: coarse)").matches === true;
   const pending = [];
+  const telegraphs = createTelegraphs();
   let loop = null;
   let lampAnchor = null;
   let outcomeShown = null;
@@ -284,6 +286,7 @@ async function main() {
   function settleSession() {
     shots.skip();
     pending.length = 0;
+    telegraphs.clear();
     for (const event of session.opening) pending.push(event);
     loop = makeLoop();
     const kind = session.sim.state.loadout.hull;
@@ -502,9 +505,13 @@ async function main() {
     if (!live.has(playerView.id) && playerView.inScene) playerView.park();
     for (const [id, view] of [...pool.active]) if (!live.has(id)) pool.release(view);
     for (const e of events) {
-      if (e.type !== "shot-fired") continue;
-      const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
-      view?.recoil();
+      if (e.type === "shot-fired") {
+        const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
+        view?.recoil();
+      } else if (e.type === "barrel-glint") {
+        const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
+        view?.glint();
+      }
     }
     playerView.update(seconds);
     for (const view of pool.active.values()) view.update(seconds);
@@ -560,6 +567,7 @@ async function main() {
         onScreenChange(screen);
       }
       const events = pending.splice(0, pending.length);
+      telegraphs.note(events);
       for (const e of events) {
         if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
       }
@@ -609,13 +617,14 @@ async function main() {
       weather.update(subject.x, subject.y, seconds, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
-      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
+      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level, glints: telegraphs.ids() }), {
         project,
         protectedRect: protectedRect(hud, viewport),
         viewport,
       });
       hud.render(model);
       hud.update(seconds, events.map(hudEvent));
+      telegraphs.tick(seconds);
 
       if (flow.running()) {
         const out = teaching.update(seconds, { state, events });
