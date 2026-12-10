@@ -182,6 +182,86 @@ export function inChannel(p, x, y, reach = p.width / 2) {
   return false;
 }
 
+function along(pts, x, y) {
+  let best = Infinity;
+  let at = 0;
+  let base = 0;
+  let dir = [1, 0];
+  for (let k = 1; k < pts.length; k += 1) {
+    const [ax, ay] = pts[k - 1];
+    const ex = pts[k][0] - ax;
+    const ey = pts[k][1] - ay;
+    const l2 = ex * ex + ey * ey;
+    const l = Math.sqrt(l2);
+    let t = l2 === 0 ? 0 : ((x - ax) * ex + (y - ay) * ey) / l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = ax + ex * t - x;
+    const dy = ay + ey * t - y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < best) {
+      best = d2;
+      at = base + t * l;
+      dir = l === 0 ? dir : [ex / l, ey / l];
+    }
+    base += l;
+  }
+  return { s: at, d: Math.sqrt(best), dir };
+}
+
+function collapseSection(p, chunks, wallRadius) {
+  const C = PROPS.collapse;
+  const pts = pathSegments(p.path, false).reduce((out, [a, b], k) => (k === 0 ? [a, b] : [...out, b]), []);
+  const picked = [];
+  for (const chunk of chunks) {
+    const mx = (chunk.a[0] + chunk.b[0]) / 2;
+    const my = (chunk.a[1] + chunk.b[1]) / 2;
+    const hit = along(pts, mx, my);
+    if (hit.d > C.match) continue;
+    const ex = chunk.b[0] - chunk.a[0];
+    const ey = chunk.b[1] - chunk.a[1];
+    const flip = ex * hit.dir[0] + ey * hit.dir[1] < 0;
+    picked.push({ id: chunk.id, s: hit.s, a: flip ? chunk.b : chunk.a, b: flip ? chunk.a : chunk.b });
+  }
+  picked.sort((u, v) => u.s - v.s);
+  const sections = picked.map((c) => [[...c.a], [...c.b]]);
+  const slab = [];
+  let total = 0;
+  for (const [a, b] of sections) total += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const offset = wallRadius + C.reach / 2;
+  let s0 = 0;
+  for (const [a, b] of sections) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const lo = Math.max(0, (C.inset - s0) / l);
+    const hi = Math.min(1, (total - C.inset - s0) / l);
+    s0 += l;
+    if (!(hi > lo) || l === 0) continue;
+    const nx = (-(b[1] - a[1]) / l) * p.side * offset;
+    const ny = ((b[0] - a[0]) / l) * p.side * offset;
+    const at = (t) => [a[0] + (b[0] - a[0]) * t + nx, a[1] + (b[1] - a[1]) * t + ny];
+    slab.push([at(lo), at(hi)]);
+  }
+  return { chunks: picked.map((c) => c.id), sections, slab, length: total };
+}
+
+export function collapseSlab(p) {
+  return p.slab;
+}
+
+export function inFall(p, x, y, pad = 0) {
+  const reach = ARENA.wallRadius.masonry + PROPS.collapse.reach + pad;
+  for (const [a, b] of p.sections) {
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const l2 = ex * ex + ey * ey;
+    if (l2 === 0) continue;
+    const t = ((x - a[0]) * ex + (y - a[1]) * ey) / l2;
+    if (t < 0 || t > 1) continue;
+    const d = (((x - a[0]) * -ey + (y - a[1]) * ex) / Math.sqrt(l2)) * p.side;
+    if (d > 0 && d <= reach) return true;
+  }
+  return false;
+}
+
 function compileWeather(weather, outline) {
   if (!weather) return { storm: null };
   const l = Math.hypot(weather.heading[0], weather.heading[1]);
@@ -400,10 +480,21 @@ function inMolten(arena, x, y) {
   return false;
 }
 
+function inDanger(arena, x, y) {
+  for (const w of arena.water) {
+    if (w.rising === true && pointInShape(w.shape, x, y)) return true;
+  }
+  for (const p of arena.props) {
+    if (p.warning === true && inFall(p, x, y, TANK.radius)) return true;
+  }
+  return false;
+}
+
 function cellCost(world, nav, i, x, y, active) {
   const arena = world.arena;
   let cost = NAV_COST.step + NAV_COST.surface[surfaceAt(world, x, y)];
   if (inMolten(arena, x, y)) cost += NAV_COST.molten;
+  if (inDanger(arena, x, y)) cost += NAV_COST.danger;
   for (const w of arena.water) {
     if (w.depth === "ford" && pointInShape(w.shape, x, y)) {
       cost += NAV_COST.ford;
@@ -602,6 +693,22 @@ export function compileArena(spec) {
       if (out.period < C.warn + C.pour + C.cool) throw new Error(`crucible ${id}: a period of ${out.period} s is shorter than one pour`);
       if (out.first < C.warn) throw new Error(`crucible ${id}: the first pour comes before its warning`);
     }
+    if (prop === "tide") {
+      const T = PROPS.tide;
+      out.period = p.period ?? T.period;
+      out.first = p.first ?? T.first;
+      for (const name of [...p.bars, ...p.quays]) {
+        const body = water.find((w) => w.name === name);
+        if (!body || body.ravine) throw new Error(`tide ${id}: no water body is named ${name}`);
+        if (body.depth !== "deep") throw new Error(`tide ${id}: ${name} must be deep at high tide`);
+      }
+      if (p.bars.some((name) => p.quays.includes(name))) throw new Error(`tide ${id}: a water body cannot be both a sandbar and a quay`);
+      if (out.period < 2 * T.travel + T.low) throw new Error(`tide ${id}: a period of ${out.period} s is shorter than one ebb and flood`);
+    }
+    if (prop === "collapse") {
+      if (p.time < PROPS.collapse.warn) throw new Error(`collapse ${id}: it falls before its warning`);
+      out.warn = PROPS.collapse.warn;
+    }
     return out;
   });
   const decks = props.filter((p) => p.kind === "bridge").map((p) => prepareShape({ polygon: p.deck }));
@@ -672,6 +779,23 @@ export function compileArena(spec) {
     } else if (p.kind === "crucible") {
       shapes.push({ circle: [p.at[0], p.at[1], PROPS.crucible.radius] });
       height = PROPS.crucible.height;
+    } else if (p.kind === "tide") {
+      continue;
+    } else if (p.kind === "collapse") {
+      const section = collapseSection(p, chunks, ARENA.wallRadius.masonry);
+      if (section.chunks.length === 0) throw new Error(`collapse ${p.id}: no masonry chunk lies on its path`);
+      Object.assign(p, section);
+      let left = section.length / 2;
+      for (const [a, b] of section.sections) {
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (left <= l || b === section.sections.at(-1)[1]) {
+          const t = l === 0 ? 0 : Math.min(1, left / l);
+          p.at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          break;
+        }
+        left -= l;
+      }
+      continue;
     } else if (p.kind === "pipeline") {
       p.sections = pipelineSections(p);
       for (const section of p.sections) if (!section.buried) shapes.push(capsule([section.a, section.b], PROPS.pipeline.radius));

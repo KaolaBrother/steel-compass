@@ -197,6 +197,21 @@ export function crucible({ at, path, width = null, period = null, first = null }
   return { prop: "crucible", at: point(at, "crucible"), path, width, period, first };
 }
 
+export function tide({ at, bars, quays = [], period = null, first = null }) {
+  const opened = names(bars, "tide bars");
+  if (opened.length === 0) throw new Error("a tide uncovers at least one sandbar");
+  if (period !== null && !(period > 0)) throw new Error(`tide period must be positive, got ${period}`);
+  if (first !== null && !(first >= 0)) throw new Error(`tide first ebb must not be negative, got ${first}`);
+  return { prop: "tide", at: point(at, "tide gauge"), bars: opened, quays: names(quays, "tide quays"), period, first };
+}
+
+export function collapse({ path, side = 1, time }) {
+  if (!path?.polyline && !path?.arc) throw new Error("a collapsing wall section follows a polyline or an arc");
+  if (side !== 1 && side !== -1) throw new Error(`a collapsing wall falls to side 1 or -1, got ${side}`);
+  if (!Number.isFinite(time) || time < 0) throw new Error(`a collapsing wall needs a time of zero or more seconds, got ${time}`);
+  return { prop: "collapse", path, side, time };
+}
+
 export function sandstorm({ heading, first }) {
   const [x, y] = point(heading, "sandstorm heading");
   if (x === 0 && y === 0) throw new Error("sandstorm heading must not be zero");

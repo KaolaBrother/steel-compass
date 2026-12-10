@@ -353,6 +353,8 @@ export const PROPS = Object.freeze({
     pour: 6,
     cool: 4,
   }),
+  tide: Object.freeze({ period: 40, first: 10, travel: 3, low: 17, drop: 0.3 }),
+  collapse: Object.freeze({ warn: 3, reach: 2.6, inset: 3.6, rubble: 0.7, match: 0.5 }),
 });
 
 export const STORM = Object.freeze({
@@ -381,6 +383,7 @@ export const NAV_COST = Object.freeze({
   breach: 2,
   hazard: 2,
   molten: 60,
+  danger: 60,
   near: 0.5,
   nearDistance: 2,
 });
