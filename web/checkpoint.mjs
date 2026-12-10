@@ -22,6 +22,7 @@ function defaultDocument() {
 
 export function createCheckpointSaver(options = {}) {
   const key = options.key ?? CHECKPOINT_KEY;
+  const version = options.version ?? CHECKPOINT_VERSION;
   const intervalMs = options.intervalMs ?? CHECKPOINT_INTERVAL_MS;
   const capture = options.capture ?? (() => null);
   const decode = options.decode ?? null;
@@ -72,15 +73,15 @@ export function createCheckpointSaver(options = {}) {
     const captureEnded = now();
     lastCaptureMs = Math.max(0, captureEnded - captureStarted);
     captureMs += lastCaptureMs;
+    const writeStarted = now();
     let text;
     try {
-      text = stringify({ v: CHECKPOINT_VERSION, tick, state: captured });
+      text = stringify({ v: version, tick, state: captured });
     } catch (err) {
       rememberError(err);
       dirtySince = now();
       return false;
     }
-    const writeStarted = now();
     try {
       storage.setItem(key, text);
     } catch (err) {
@@ -148,7 +149,7 @@ export function createCheckpointSaver(options = {}) {
     if (
       record === null ||
       typeof record !== "object" ||
-      record.v !== CHECKPOINT_VERSION ||
+      record.v !== version ||
       !Number.isFinite(record.tick)
     ) {
       return null;

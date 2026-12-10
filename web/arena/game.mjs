@@ -10,6 +10,7 @@ import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
+import { hydrateArenaCampaignSnapshot } from "../../slice/arena-snapshot.mjs";
 import { ARENA_VIEW, CROWN, HULLS, SIM } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
@@ -23,6 +24,7 @@ import { createQuality } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
 import { clampFocus, createFollowCamera, fitFollowView, poseFor, viewClass, viewFootprint } from "./camera.mjs";
 import { createArenaFlow } from "./flow.mjs";
+import { createArenaCheckpoint } from "./checkpoint.mjs";
 import { createArenaHud } from "./hud.mjs";
 import { createArenaInput } from "./input.mjs";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
@@ -110,6 +112,11 @@ function phaseFromParams(stage) {
 function seedFromParams() {
   const value = Number(params.get("seed"));
   return Number.isInteger(value) && value > 0 ? value : ((Date.now() % 100000) + 1);
+}
+
+function autosaveEnabled() {
+  const value = params.get("save") ?? params.get("autosave");
+  return value !== "0" && value !== "off" && value !== "false";
 }
 
 function hudEvent(event) {
@@ -291,6 +298,7 @@ async function main() {
       dt: SIM.dt,
       step: () => {
         const events = session.step(input.action());
+        checkpoint.afterStep(events);
         for (const event of events) pending.push(event);
       },
       capture: () => session.poses(),
@@ -324,15 +332,41 @@ async function main() {
     playerView.enterScene(app.scene);
   }
 
+  function continueSaved() {
+    const result = checkpoint.continueSaved();
+    note(result.restored ? "continue-restored" : "continue-missing", { tick: result.tick ?? null });
+    return result.restored;
+  }
+
   function showIntro() {
     const touch = document.body.dataset.touch === "true" || coarse;
     const model = loadoutCardModel({ loadout: session.sim.state.loadout, stars: records.stars() });
-    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }), { card: card.render(model), hint: touch ? LOADOUT_LABELS.hintTouch : LOADOUT_LABELS.hintKeys });
+    let content = card.render(model);
+    let hint = touch ? LOADOUT_LABELS.hintTouch : LOADOUT_LABELS.hintKeys;
+    const summary = checkpoint.summary();
+    if (summary !== null) {
+      const wrap = document.createElement("div");
+      wrap.className = "arena-intro-actions";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "button button-primary arena-continue";
+      button.textContent = summary.label;
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        continueSaved();
+      });
+      wrap.append(button, content);
+      content = wrap;
+      if (!touch) hint = `${hint} · ${ARENA_SCREEN_LABELS.continueHint}`;
+    }
+    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour }), { card: content, hint });
   }
 
-  function start(seed) {
-    if (loop !== null) {
-      session = createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage) });
+  function start(seed, { restore = null, fresh = false } = {}) {
+    if (loop !== null || restore !== null) {
+      session = restore === null
+        ? createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage) })
+        : createArenaSession(stage, { sim: restore.arena });
       worldView.reset();
       pickupFx.clear();
       loadoutFx.clear();
@@ -341,15 +375,30 @@ async function main() {
       teaching.reset();
       pick.hide();
       input.reset();
+      lampAnchor = null;
     }
     settleSession();
     outcomeShown = null;
     outcomeShot = false;
     lastHeading = null;
     lastReload = 0;
-    flow.restart();
-    showIntro();
+    if (restore !== null) {
+      const resumeTo = restore.arena.state.upgrades.drop?.phase === "offer" ? "pick" : "play";
+      flow.restore(restore.screen, { resumeTo });
+      note("restore", { level: restore.level, screen: restore.screen, stageStart: restore.stageStart, sourceVersion: restore.sourceVersion });
+    } else {
+      if (fresh) checkpoint.clear();
+      flow.restart();
+      showIntro();
+    }
     note("start", { seed: session.seed, loadout: { ...session.sim.state.loadout } });
+  }
+
+  function restoreSnapshot(snapshot) {
+    const hydrated = hydrateArenaCampaignSnapshot(snapshot);
+    if (hydrated.level !== chosen.number || hydrated.arena.stage !== stage) return false;
+    start(null, { restore: hydrated });
+    return true;
   }
 
   function objectivePoint() {
@@ -369,8 +418,10 @@ async function main() {
       session = createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage) });
       settleSession();
     }
+    checkpoint.clear();
     card.close();
     flow.skip();
+    checkpoint.writeCheckpoint();
     shots.flyover(objectivePoint(), pose);
     note("begin", { loadout: { ...kit } });
     return true;
@@ -384,7 +435,7 @@ async function main() {
   const screens = createArenaScreens(screensRoot, {
     onResume: () => flow.togglePause(),
     onPause: () => flow.togglePause(),
-    onRestart: () => start(seedFromParams() + Math.floor(Math.random() * 1000)),
+    onRestart: () => start(seedFromParams() + Math.floor(Math.random() * 1000), { fresh: true }),
     onNext: () => {
       if (chosen.next === null) return;
       note("next-stage", { from: chosen.number, to: chosen.next.number });
@@ -404,6 +455,10 @@ async function main() {
     unlockAudio();
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (flow.screen === "intro") {
+      if (!event.repeat && event.code === "KeyC" && checkpoint.summary() !== null) {
+        if (continueSaved()) event.preventDefault();
+        return;
+      }
       if (!event.repeat && card.key(event)) event.preventDefault();
       return;
     }
@@ -422,6 +477,13 @@ async function main() {
     audio.setBackgrounded(hidden);
     bgm.setBackgrounded(hidden);
     if (hidden && flow.running()) flow.togglePause();
+  });
+
+  const checkpoint = createArenaCheckpoint({
+    enabled: chosen.number !== null && autosaveEnabled(),
+    level: () => chosen.number,
+    current: () => ({ sim: session.sim, screen: flow.screen }),
+    restore: restoreSnapshot,
   });
 
   function applyCamera() {
@@ -570,6 +632,7 @@ async function main() {
       screens.showOver({ cause: state.cause, score: state.score });
     }
     bgm.setPaused(screen === "paused");
+    if (screen === "paused") checkpoint.writeCheckpoint();
     document.body.dataset.screen = screen;
     if (screen !== "play") shots.skip();
     if (screen !== "play" && screen !== "pick") input.reset();
@@ -714,6 +777,7 @@ async function main() {
         note("quality-drop", quality.snapshot());
       }
       lightPool.update(seconds);
+      checkpoint.update();
       flush();
     } catch (err) {
       note("tick-error", { error: String(err?.stack ?? err) });
@@ -783,6 +847,7 @@ async function main() {
       pick: pick.state(),
       card: card.state(),
       records: records.snapshot(),
+      checkpoint: checkpoint.snapshot(),
       loadoutFx: loadoutFx.snapshot(),
       shelling: shelling.snapshot(),
       duelLines: duelLines.snapshot(),
@@ -813,6 +878,7 @@ async function main() {
     pick,
     card,
     records,
+    checkpoint,
     begin,
     restart: (seed) => start(seed ?? seedFromParams()),
     pin: (point) => follow.pin(point),

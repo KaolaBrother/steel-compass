@@ -75,13 +75,14 @@ export function capturePoses(sim) {
   return out;
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0 } = {}) {
-  const sim = createArenaSlice(stage, { seed, loadout, phase });
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, sim: restored = null } = {}) {
+  if (restored !== null && restored.stage !== stage) throw new Error("restored arena session belongs to another stage");
+  const sim = restored ?? createArenaSlice(stage, { seed, loadout, phase });
   const opening = sim.events.splice(0, sim.events.length);
   return {
     stage,
     sim,
-    seed,
+    seed: sim.state?.seed ?? seed,
     opening,
     step(action) {
       return stepArenaSlice(sim, action);

@@ -59,6 +59,26 @@ test("the flow runs intro → play → pick → play → complete and pauses onl
   assert.equal(flow.screen, "over");
 });
 
+test("the flow restores a checkpoint screen without carrying an old ending", () => {
+  const flow = createArenaFlow();
+  assert.equal(flow.restore("complete"), false);
+  assert.equal(flow.screen, "intro");
+  assert.equal(flow.restore("pick"), true);
+  assert.equal(flow.screen, "pick");
+  assert.equal(flow.running(), true);
+  assert.equal(flow.togglePause(), true);
+  assert.equal(flow.screen, "paused");
+  assert.equal(flow.restore("paused", { resumeTo: "pick" }), true);
+  assert.equal(flow.screen, "paused");
+  assert.equal(flow.togglePause(), true);
+  assert.equal(flow.screen, "pick");
+  flow.update(ARENA_FLOW.endSeconds / 2, { outcome: "game-over" });
+  assert.ok(flow.snapshot().ending);
+  assert.equal(flow.restore("play"), true);
+  assert.equal(flow.snapshot().ending, null);
+  assert.equal(flow.screen, "play");
+});
+
 test("the projection maps the ground to the screen and back", () => {
   const basis = cameraBasis({ position: { x: 2, y: 24, z: 18 }, target: { x: 2, y: 0, z: 3 }, fov: 36, aspect: VIEWPORT.w / VIEWPORT.h });
   const centre = worldToScreen(basis, 2, 3, 0, VIEWPORT);
@@ -219,20 +239,26 @@ test("the armour beat also opens for a Heavy that is never hit on its front", ()
   assert.ok(ids.includes("armour"));
 });
 
-test("the arena page reaches browser storage only through its records module, which writes only the v2 key, and v9 keeps its page", () => {
+test("the arena page reaches browser storage only through its records and checkpoint modules, which write only v2 keys, and v9 keeps its page", () => {
   const files = readdirSync(new URL("./arena/", import.meta.url)).filter((f) => f.endsWith(".mjs"));
   assert.ok(files.includes("records.mjs"));
+  assert.ok(files.includes("checkpoint.mjs"));
+  const storageModules = new Set(["records.mjs", "checkpoint.mjs"]);
   for (const file of files) {
     const text = readFileSync(new URL(`./arena/${file}`, import.meta.url), "utf8");
-    assert.ok(!/\.\.\/(records|checkpoint|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
+    assert.ok(!/\.\.\/(records|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
+    if (file !== "checkpoint.mjs") assert.ok(!/\.\.\/checkpoint\.mjs/.test(text), `${file} imports the v9 checkpoint writer`);
     assert.ok(!/sessionStorage|indexedDB/.test(text), `${file} touches session storage or IndexedDB`);
-    if (file === "records.mjs") continue;
+    if (file !== "checkpoint.mjs") assert.ok(!/3dbattlecity:checkpoint:v1/.test(text), `${file} names the v9 checkpoint key`);
+    if (storageModules.has(file)) continue;
     assert.ok(!/localStorage/.test(text), `${file} touches browser storage`);
     assert.ok(!/3dbattlecity:/.test(text), `${file} names a storage key`);
   }
   const records = readFileSync(new URL("./arena/records.mjs", import.meta.url), "utf8");
   assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
   assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]), ["ARENA_RECORDS.key"]);
+  const checkpoint = readFileSync(new URL("./arena/checkpoint.mjs", import.meta.url), "utf8");
+  assert.deepEqual([...checkpoint.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:checkpoint:v1", "3dbattlecity:checkpoint:v2"]);
   const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");
   assert.match(page, /\/arena\/game\.mjs/);
   const v9 = readFileSync(new URL("./index.html", import.meta.url), "utf8");

@@ -51,6 +51,14 @@ export function createArenaFlow({ introSeconds = ARENA_FLOW.introSeconds, endSec
       clock = 0;
       return true;
     },
+    restore(next = "play", { resumeTo: resume = null } = {}) {
+      if (!RUNNING.has(next) && next !== "paused") return false;
+      ending = null;
+      resumeTo = resume === "pick" ? "pick" : "play";
+      go(next, "restore");
+      clock = 0;
+      return true;
+    },
     update(dt, { outcome = null, offer = false } = {}) {
       clock += dt > 0 ? dt : 0;
       if (screen === "intro" && clock >= introSeconds) go("play", "timer");
