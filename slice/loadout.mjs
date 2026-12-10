@@ -12,21 +12,21 @@ export const LOADOUT_SLOTS = Object.freeze(["hull", "gun", "support"]);
 
 export const LOADOUT_CHOICES = Object.freeze({
   hull: Object.freeze([
-    Object.freeze({ id: "vanguard", name: "先锋", en: "Vanguard", desc: "8 耐久 · 6.5 米/秒 · 均衡" }),
-    Object.freeze({ id: "scout", name: "轻骑", en: "Scout", desc: "6 耐久 · 8.5 米/秒 · 炮塔转得快" }),
-    Object.freeze({ id: "bastion", name: "堡垒", en: "Bastion", desc: "12 耐久 · 5 米/秒 · 正面装甲高一级" }),
+    Object.freeze({ id: "vanguard", icon: "tank", name: "先锋", en: "Vanguard", desc: "8 耐久 · 6.5 米/秒 · 均衡" }),
+    Object.freeze({ id: "scout", icon: "speed", name: "轻骑", en: "Scout", desc: "6 耐久 · 8.5 米/秒 · 炮塔转得快" }),
+    Object.freeze({ id: "bastion", icon: "front-shield", name: "堡垒", en: "Bastion", desc: "12 耐久 · 5 米/秒 · 正面装甲高一级" }),
   ]),
   gun: Object.freeze([
-    Object.freeze({ id: "cannon", name: "主炮", en: "Cannon", desc: "标准炮弹，可跳弹" }),
-    Object.freeze({ id: "autocannon", name: "速射炮", en: "Autocannon", desc: "每秒四发 · 单发伤害低" }),
-    Object.freeze({ id: "howitzer", name: "榴弹炮", en: "Howitzer", desc: "越过掩体与高台落到瞄准点 · 溅射 · 装填慢" }),
-    Object.freeze({ id: "railgun", name: "磁轨炮", en: "Railgun", desc: "蓄能 0.8 秒 · 贯穿砖墙与一辆坦克" }),
+    Object.freeze({ id: "cannon", icon: "shell", name: "主炮", en: "Cannon", desc: "标准炮弹，可跳弹" }),
+    Object.freeze({ id: "autocannon", icon: "rapid-fire", name: "速射炮", en: "Autocannon", desc: "每秒四发 · 单发伤害低" }),
+    Object.freeze({ id: "howitzer", icon: "lob", name: "榴弹炮", en: "Howitzer", desc: "越过掩体与高台落到瞄准点 · 溅射 · 装填慢" }),
+    Object.freeze({ id: "railgun", icon: "beam", name: "磁轨炮", en: "Railgun", desc: "蓄能 0.8 秒 · 贯穿砖墙与一辆坦克" }),
   ]),
   support: Object.freeze([
     Object.freeze({ id: "missiles", name: "导弹齐射", en: "Missile strike", icon: "missile", desc: "十枚追踪导弹" }),
     Object.freeze({ id: "air", name: "空袭", en: "Air support", icon: "bomber", desc: "轰炸机沿目标方向投弹" }),
     Object.freeze({ id: "fortify", name: "工事", en: "Fortify", icon: "fortify", desc: "最近目标或掩体旁的砖墙复原并加固" }),
-    Object.freeze({ id: "smoke", name: "烟幕", en: "Smoke", icon: "smoke", desc: "8 秒烟幕 · 敌我都看不穿" }),
+    Object.freeze({ id: "smoke", name: "烟幕", en: "Smoke", icon: "cloud", desc: "8 秒烟幕 · 敌我都看不穿" }),
   ]),
 });
 

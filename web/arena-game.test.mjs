@@ -175,14 +175,20 @@ test("the armour beat also opens for a Heavy that is never hit on its front", ()
   assert.ok(ids.includes("armour"));
 });
 
-test("the arena page writes nothing to the storage keys v9 uses and v9 keeps its page", () => {
+test("the arena page reaches browser storage only through its records module, which writes only the v2 key, and v9 keeps its page", () => {
   const files = readdirSync(new URL("./arena/", import.meta.url)).filter((f) => f.endsWith(".mjs"));
+  assert.ok(files.includes("records.mjs"));
   for (const file of files) {
     const text = readFileSync(new URL(`./arena/${file}`, import.meta.url), "utf8");
-    assert.ok(!/localStorage|sessionStorage|indexedDB/.test(text), `${file} touches browser storage`);
-    assert.ok(!/3dbattlecity:/.test(text), `${file} names a v9 storage key`);
-    assert.ok(!/(records|checkpoint|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
+    assert.ok(!/\.\.\/(records|checkpoint|continue-flow)\.mjs/.test(text), `${file} imports a v9 save module`);
+    assert.ok(!/sessionStorage|indexedDB/.test(text), `${file} touches session storage or IndexedDB`);
+    if (file === "records.mjs") continue;
+    assert.ok(!/localStorage/.test(text), `${file} touches browser storage`);
+    assert.ok(!/3dbattlecity:/.test(text), `${file} names a storage key`);
   }
+  const records = readFileSync(new URL("./arena/records.mjs", import.meta.url), "utf8");
+  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
+  assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]), ["ARENA_RECORDS.key"]);
   const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");
   assert.match(page, /\/arena\/game\.mjs/);
   const v9 = readFileSync(new URL("./index.html", import.meta.url), "utf8");
