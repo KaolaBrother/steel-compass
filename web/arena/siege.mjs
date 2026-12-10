@@ -32,6 +32,7 @@ export const HARBOUR_LOOK = Object.freeze({
   pierStep: 6,
   pierLength: 3.2,
   pierWidth: 1.6,
+  pierClear: 3,
   pierHeight: 0.22,
   pileRadius: 0.12,
   bollardStep: 3,
@@ -59,7 +60,7 @@ export const HARBOUR_LOOK = Object.freeze({
 export const SIEGE_LOOK = Object.freeze({
   name: "siege",
   ground: Object.freeze([0.34, 0.25, 0.2]),
-  ash: Object.freeze([0.22, 0.17, 0.14]),
+  ash: Object.freeze([0.27, 0.2, 0.16]),
   path: Object.freeze([0.36, 0.3, 0.25]),
   ember: Object.freeze([0.95, 0.36, 0.1]),
   rubble: Object.freeze([0.42, 0.37, 0.33]),
@@ -77,8 +78,8 @@ export const SIEGE_LOOK = Object.freeze({
     water: Object.freeze({ deep: Object.freeze([0.12, 0.13, 0.2]), ford: Object.freeze([0.22, 0.22, 0.27]) }),
     bed: Object.freeze({ deep: Object.freeze([0.08, 0.08, 0.1]), ford: Object.freeze([0.26, 0.24, 0.22]), drained: Object.freeze([0.3, 0.25, 0.18]), bar: Object.freeze([0.45, 0.39, 0.3]), quay: Object.freeze([0.32, 0.29, 0.27]) }),
   }),
-  ashRadius: 2.6,
-  ashStep: 7,
+  ashRadius: 1.8,
+  ashStep: 8,
   pathWidth: 2.6,
   pathLength: 8,
   rubbleStep: 2.2,
@@ -260,7 +261,9 @@ function piers(arena, world, decor, L) {
       const y0 = e.a[1] + e.uy * s;
       const x1 = x0 + e.nx * L.pierLength;
       const y1 = y0 + e.ny * L.pierLength;
-      if (!insideOutline(arena.outline, x1, y1) || !wet(arena, x1, y1)) continue;
+      const fx = x0 + e.nx * (L.pierLength + L.pierClear);
+      const fy = y0 + e.ny * (L.pierLength + L.pierClear);
+      if (!insideOutline(arena.outline, fx, fy) || !wet(arena, x1, y1) || !wet(arena, fx, fy)) continue;
       const hw = L.pierWidth / 2;
       const deck = [[x0 - e.ux * hw, y0 - e.uy * hw], [x0 + e.ux * hw, y0 + e.uy * hw], [x1 + e.ux * hw, y1 + e.uy * hw], [x1 - e.ux * hw, y1 - e.uy * hw]];
       decor.prism(deck, L.pierHeight - 0.08, L.pierHeight, L.plankDark, L.plank);

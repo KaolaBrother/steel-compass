@@ -516,7 +516,7 @@ Each biome adds its signature mechanics, introduced in its first stage and teste
 | Desert | sandstorm fronts that cross the arena every 35 s and cut sight to 8 m for both sides; oil pipelines that burn along their length when shot |
 | River (the fort, then the forest) | a sluice wheel that drains a channel for 20 s, opening one crossing and closing another, and a current that carries tanks downstream in a ford; canopy and fog that conceal, and marked trees that fall to block a trail or bridge a ravine |
 | Citadel (the gate forecourt, then the foundry) | a turntable that turns every hull standing on it: a shot at its drive post (or its own timer) turns the disc a quarter turn in 2.5 s and carries every hull on it while each turret keeps its aim; its low parapets lift as it starts and lie across the other axis as it stops, so the open lane, the routes and the lines of sight swap, one nav revision each way; a crucible channel poured on a visible timer, lethal for 6 s: it warns 3 s ahead, when its cells take the molten route cost so enemies go round, kills every hull in the channel while it pours, then cools; it never cuts sight |
-| Siege | a tide that opens sandbars and floods the low quay on a 40 s clock; ring-wall sections that collapse on a timer |
+| Siege (the harbour by moonlight, then the siege by fire and alarm) | a tide on a 40 s clock: it ebbs over 3 s, lays the sandbars dry and the low quay at ford depth for 17 s, then floods over 3 s; the passability, the nav revision and the water plane move together, the closing water takes the danger route cost so enemies leave the bars, and a tank still on a bar when it closes drowns; it changes routes, never sight; ring-wall sections that warn 3 s ahead (danger cost on the fall side, the alarm tint pulse), then fall outward on their timer, crush every hull within reach on the fall side, clear their chunks and leave a low rubble slab with a breach at each end, so routes and lines of sight both change |
 
 ### 3.4 The ten stages
 
@@ -1468,3 +1468,43 @@ document first.
    clock gains kind `pour` (`浇注将至` before, `浇注` during), a crucible's pour takes one
    light-pool pulse slot (`ARENA_VIEW.world.pourPulse`), and the turntable's disc toy is posed
    at `rotation.y = −turntableAngle`.
+7. **Siege kit (D5, #160)** — additions only; v9 and the shapes above keep their meaning.
+   The arena spec may carry `look` `"harbour"` or `"siege"`. `tide({ at, bars, quays, period,
+   first })` names the deep bodies it lays dry at low water (`bars`, at least one) and turns to
+   ford depth (`quays`), never a ravine and never a body in both lists; `period` and `first`
+   default to `PROPS.tide`, and `period ≥ 2·travel + low`. It compiles to a prop with no
+   collider; `createWorldProps` turns the bodies' compiled banks into its `tide-bank` parts,
+   inactive while the tide is open. `collapse({ path, side, time })` marks the masonry chunks
+   whose midpoints lie within `PROPS.collapse.match` of the polyline `path` (an error when none
+   does) and falls to `side` (`1` left of the path's direction, `-1` right) at `time` seconds
+   (`time ≥ warn`); it compiles to a prop with `chunks`, `sections` (the chunks' segments in path
+   order), `slab` (the sections offset by `wallRadius + reach/2` to the fall side, clipped by
+   `inset` at both ends), `length`, `warn` and `at` (the arc-length midpoint), and no collider;
+   `createWorldProps` adds the slab as low capsules (part `slab`, radius `PROPS.collapse.rubble`),
+   active once it has fallen. `slice/arena/compile.mjs` exports `collapseSlab(prop)` and
+   `inFall(prop, x, y, pad)` (on the fall side of a section, within `wallRadius + reach + pad`).
+   Tide `state` is `high`, `ebbing`, `low`, `flooding` with `next` (time of the next ebb);
+   `ebbing` starts with `prop-triggered { until }` and no revision; the end of `ebbing`, the
+   start of `flooding` and the end of `flooding` each commit with one `worldRevision` bump
+   (`prop-settled`, `prop-triggered`, `prop-settled`). While the tide is `low` or `flooding`
+   (`tideOpen(state)`) the live `water` of its bars is `"dry"` and its quays `"ford"`; while it
+   is `flooding` its bodies carry `rising: true`. Collapse `state` is `standing`, `warning`,
+   `fallen`; `warning` starts `warn` s ahead with `prop-triggered { until, revision }` and
+   sets the prop's live `warning`; the fall kills every live tank `inFall` with
+   `tank-hit { cause: "crush", owner: "prop:<id>" }`, clears its chunks (one `chunk-cleared
+   { prop, revision: null }` each) and commits chunks and slab with one bump on
+   `prop-settled { chunks, revision }`. A tank in a body whose live depth is deep drowns under a
+   tide as under a sluice (`cause: "drown"`). The nav cells in a rising body or in a warning
+   section's fall reach add `NAV_COST.danger`; `nav.mjs` and `hazardEscape` treat any cost at or
+   above `min(NAV_COST.molten, NAV_COST.danger)` as lethal. `slice/world-props.mjs` exports
+   `tideOpen(state)`, `tideLevel(state)` (0 high … 1 low), `tideClock(prop, state, time)`
+   (`{ open, state, seconds, total }`), `tideWaters(arena)` (`[{ prop, bars, quays }]` as water
+   ids) and `collapseClock(arena, state, time)` (`{ prop, warning, seconds, total }` of the next
+   section to fall, or `null`); `waterLevels` gives a tide's bodies `−PROPS.tide.drop·k`. In
+   `web/`, the tide's bodies form the water layer `water-tide-<prop>`, moved by `position.y`
+   to `waterLevels`; `WORLD_PALETTE.bed` and `water` may be overridden by a look's `palette`
+   (`bed.bar`, `bed.quay`); the HUD world clock gains kinds `tide` (`退潮将至`, `涨潮将至`)
+   and `collapse` (`危墙`, and `城墙将塌` while a section warns, when it wins over the tide);
+   `ARENA_VIEW.weather.alarm` (`tint`, `temperature`, `rate`, `mix`, `linger`) drives
+   `createAlarm` of `web/arena/siege.mjs`, which pulses `set_tint` and `set_temperature` while a
+   section warns and for `linger` s after it falls, then writes the hour's grade back.
