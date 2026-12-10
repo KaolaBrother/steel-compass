@@ -1,0 +1,219 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #14110c;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+#scene {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  touch-action: none;
+}
+
+#stick-zone,
+#aim-zone {
+  position: fixed;
+  top: 0;
+  z-index: 2;
+  width: 50%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+}
+
+#stick-zone {
+  left: 0;
+}
+
+#aim-zone {
+  right: 0;
+}
+
+#stick {
+  position: fixed;
+  z-index: 3;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: 144px;
+  height: 144px;
+  pointer-events: none;
+}
+
+#stick .stick-base {
+  position: absolute;
+  inset: 2px;
+  box-sizing: border-box;
+  border: 2px solid rgba(244, 236, 216, 0.42);
+  border-radius: 50%;
+  background: rgba(14, 17, 22, 0.42);
+}
+
+#stick .stick-nub {
+  position: absolute;
+  top: calc(50% - 22px);
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 2px solid rgba(244, 236, 216, 0.6);
+  border-radius: 50%;
+  background: rgba(159, 178, 200, 0.55);
+}
+
+#stick-zone[data-active="true"] ~ #stick .stick-nub {
+  border-color: #b8cfe8;
+}
+
+#arena-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+}
+
+#teaching {
+  z-index: 8;
+}
+
+#teaching .teaching-hint[hidden] {
+  display: none;
+}
+
+#pick {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.apick {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  background: rgba(6, 9, 13, 0.58);
+  pointer-events: auto;
+}
+
+.apick-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 680px;
+  max-height: 92vh;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.apick-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ui-space-3);
+}
+
+.apick-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 150px;
+  padding: var(--ui-space-3);
+  white-space: normal;
+}
+
+.apick-option.is-focus {
+  outline: 2px solid var(--ui-player);
+  outline-offset: 2px;
+}
+
+.apick-option-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.apick-option-name {
+  font-size: var(--ui-text-lg);
+  font-weight: 800;
+}
+
+.apick-option-en,
+.apick-option-family {
+  font-size: var(--ui-text-xs);
+  opacity: 0.75;
+}
+
+.apick-option-text {
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+@media (max-width: 559px) {
+  .apick-list {
+    grid-template-columns: 1fr;
+  }
+
+  .apick-option {
+    min-height: 0;
+  }
+}
+
+#screens .arena-pause {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 62px);
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  pointer-events: auto;
+}
+
+#screens .arena-intro {
+  pointer-events: auto;
+}
+
+.arena-goal {
+  justify-content: center;
+}
+
+.arena-skip {
+  margin: 6px 0 0;
+  color: #9fb0c2;
+  font-size: 13px;
+  text-align: center;
+}
+
+#boot-error {
+  position: fixed;
+  inset: 12px;
+  z-index: 50;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  background: rgba(10, 14, 18, 0.92);
+  color: #f4c8b8;
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+}
+
+@media (pointer: fine) {
+  body:not([data-touch]) #stick-zone,
+  body:not([data-touch]) #aim-zone,
+  body:not([data-touch]) #stick {
+    display: none;
+  }
+
+  body:not([data-touch]) #screens .arena-pause {
+    display: none;
+  }
+}

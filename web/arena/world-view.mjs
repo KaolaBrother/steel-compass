@@ -44,10 +44,10 @@ export function enrichWorldEvents(arena, events) {
   });
 }
 
-export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined }) {
+export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined, look = null }) {
   const world = createWorld(arena);
   const height = (x, y) => heightAt(world, x, y);
-  const statics = createWorldMeshes(arena);
+  const statics = createWorldMeshes(arena, { look });
   const water = statics.find((mesh) => mesh.name === "arena:water") ?? null;
   const masonry = createInstancedMasonry(arena, []);
   const toys = createToyViews(arena);

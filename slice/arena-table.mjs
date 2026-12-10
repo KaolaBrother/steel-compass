@@ -1,4 +1,8 @@
 import { ARENA_BOTS, formatArenaStageSweep, formatArenaStageTable, runArenaSeedSet, runArenaStageSweep } from "./sim-harness.mjs";
+import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
+import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
+
+const STAGES = Object.freeze({ [PROVING_STAGE.id]: PROVING_STAGE, [STAGE_01_ENCOUNTER.id]: STAGE_01_ENCOUNTER });
 
 function arg(name) {
   const i = process.argv.indexOf(name);
@@ -7,6 +11,8 @@ function arg(name) {
 
 const number = (name) => (arg(name) === undefined ? undefined : Number(arg(name)));
 const bots = arg("--bots") === undefined ? ARENA_BOTS : arg("--bots").split(",");
-const options = { seeds: number("--seeds"), seconds: number("--seconds"), seedBase: number("--seed-base"), bots };
+const stage = STAGES[arg("--stage") ?? PROVING_STAGE.id];
+if (!stage) throw new Error(`unknown stage ${arg("--stage")}; one of ${Object.keys(STAGES).join(", ")}`);
+const options = { stage, seeds: number("--seeds"), seconds: number("--seconds"), seedBase: number("--seed-base"), bots };
 const table = process.argv.includes("--sweep") ? formatArenaStageSweep(runArenaStageSweep(options)) : formatArenaStageTable(runArenaSeedSet(options));
 process.stdout.write(`${table}\n`);
