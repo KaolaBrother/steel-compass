@@ -120,7 +120,8 @@ function propPoints(q) {
   if (q === null || typeof q !== "object") return out;
   push(q.at);
   push(q.post);
-  if (Array.isArray(q.path)) for (const p of q.path) push(p);
+  const pathPoints = Array.isArray(q.path) ? q.path : q.path?.polyline;
+  if (Array.isArray(pathPoints)) for (const p of pathPoints) push(p);
   push(q.from);
   push(q.to);
   if (Array.isArray(q.deck)) for (const p of q.deck) push(p);
