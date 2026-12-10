@@ -54,6 +54,7 @@ function worldClock(sim, band, state) {
 
 export function viewKindOf(tank) {
   if (tank.convoy === true) return "convoy";
+  if (tank.strongpoint === true) return tank.form ?? tank.unit;
   return tank.faction === "player" ? tank.hull ?? ARENA_SESSION.playerKind : tank.unit;
 }
 
@@ -131,10 +132,11 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   const band = state.world.storm ?? null;
   for (const t of state.enemies) {
     if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
-    const entity = { id: t.id, x: t.x, y: t.y, kind: state.objective.target === t.id ? "objective" : "threat" };
+    const marked = state.objective.kind === "hunt" && (state.objective.targets?.includes(t.id) ?? state.objective.target === t.id);
+    const entity = { id: t.id, x: t.x, y: t.y, kind: marked ? "objective" : "threat" };
     if (glints?.has(t.id) === true) entity.pulse = true;
     entities.push(entity);
-    if (state.objective.target === t.id) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });
+    if (marked) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.targetLabel });
   }
   if (state.objective.kind === "defend" && state.beacon) {
     entities.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective" });

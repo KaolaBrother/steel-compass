@@ -50,7 +50,7 @@ export function createObjective(arena, spec) {
   if (spec.kind === "breach") return breachObjective(arena, spec);
   if (spec.kind === "hold") return holdObjective(arena, spec);
   const escape = spec.escape ? { at: gateAt(arena, spec.escape.gate), after: spec.escape.after } : null;
-  return { kind: "hunt", status: "active", progress: 0, markers: [], cause: null, target: null, escape, escapeAt: null, sp: 0, spMax: 0 };
+  return { kind: "hunt", status: "active", progress: 0, markers: [], cause: null, target: null, targets: [], marks: spec.marks ?? 1, down: 0, escape, escapeAt: null, sp: 0, spMax: 0 };
 }
 
 function escortObjective(arena, spec) {
@@ -99,6 +99,7 @@ function breachObjective(arena, spec) {
     facing: unitFacing(arena, p.at, p.facing),
     armor: p.armor ?? OBJECTIVES.strongpoint.armor,
     sp: p.sp ?? OBJECTIVES.strongpoint.sp,
+    form: p.form ?? null,
   }));
   return {
     kind: "breach",
@@ -122,6 +123,7 @@ function holdObjective(arena, spec) {
     at: [z.at[0], z.at[1]],
     radius: z.radius ?? OBJECTIVES.hold.radius,
     seconds: z.seconds ?? OBJECTIVES.hold.seconds,
+    form: z.form ?? null,
     fill: 0,
   }));
   return { kind: "hold", status: "active", progress: 0, markers: [zones[0].at], cause: null, zones, index: 0, contested: false };
@@ -146,6 +148,7 @@ export function createStrongpoint(world, point, { id }) {
   t.gun = null;
   t.strongpoint = true;
   t.name = point.name;
+  t.form = point.form ?? null;
   t.hx = t.x;
   t.hy = t.y;
   t.sp = point.sp;
@@ -154,10 +157,12 @@ export function createStrongpoint(world, point, { id }) {
 }
 
 export function markTarget(objective, tank, time) {
-  if (objective.kind !== "hunt" || objective.target !== null) return false;
+  if (objective.kind !== "hunt" || objective.targets.length >= objective.marks) return false;
+  objective.targets.push(tank.id);
+  objective.sp += tank.sp;
+  objective.spMax += tank.spMax;
+  if (objective.target !== null) return true;
   objective.target = tank.id;
-  objective.sp = tank.sp;
-  objective.spMax = tank.spMax;
   objective.markers = [[tank.x, tank.y]];
   if (objective.escape) objective.escapeAt = time + objective.escape.after;
   return true;
@@ -247,20 +252,25 @@ export function stepObjective(objective, view, events) {
   if (objective.kind === "hold") return stepHold(objective, view, events, at);
   if (objective.target === null) return objective.status;
   for (const e of view.events) {
-    if (e.type === "tank-destroyed" && e.target === objective.target) {
-      objective.sp = 0;
-      objective.progress = 1;
-      settle(objective, "won", "destroyed", events, at);
-      return objective.status;
-    }
+    if (e.type === "tank-destroyed" && objective.targets.includes(e.target)) objective.down += 1;
   }
-  const tank = view.tanks.find((t) => t.id === objective.target);
-  if (!tank) return objective.status;
-  objective.markers = [[tank.x, tank.y]];
-  if (tank.sp !== objective.sp) {
-    objective.sp = tank.sp;
-    objective.progress = 1 - tank.sp / tank.spMax;
-    events.push({ type: "objective-progress", at, kind: "hunt", status: "active", progress: objective.progress, cause: "hit", sp: tank.sp, spMax: tank.spMax });
+  if (objective.down >= objective.marks) {
+    objective.sp = 0;
+    objective.progress = 1;
+    settle(objective, "won", "destroyed", events, at);
+    return objective.status;
+  }
+  const live = view.tanks.filter((t) => objective.targets.includes(t.id) && t.sp > 0);
+  if (live.length === 0) return objective.status;
+  if (!live.some((t) => t.id === objective.target)) objective.target = live[0].id;
+  const tank = live.find((t) => t.id === objective.target);
+  objective.markers = live.map((t) => [t.x, t.y]);
+  let sp = 0;
+  for (const t of live) sp += t.sp;
+  if (sp !== objective.sp) {
+    objective.sp = sp;
+    objective.progress = 1 - sp / objective.spMax;
+    events.push({ type: "objective-progress", at, kind: "hunt", status: "active", progress: objective.progress, cause: "hit", sp, spMax: objective.spMax });
   }
   const escape = objective.escape;
   if (escape && view.time >= objective.escapeAt - EPS) {

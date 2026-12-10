@@ -1,6 +1,7 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { enter } from "../fx-park.mjs";
+import { FOUNDRY_LOOK } from "./citadel.mjs";
 import { createBuilder, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 export const MARKER_LOOK = Object.freeze({
@@ -22,7 +23,11 @@ const MATERIAL_DEFS = Object.freeze({
   critical: { color: 0xff8a70, emissive: 0xa81400, emissiveIntensity: 0.9, roughness: 0.68, metalness: 0.06 },
   charred: { color: 0x4a4038, roughness: 0.95, metalness: 0 },
   warning: { color: 0xffd68a, emissive: 0xff6a12, emissiveIntensity: 1.1, roughness: 0.6, metalness: 0.08 },
+  live: { color: 0xd8f4ff, emissive: 0x1d7fd0, emissiveIntensity: 1.2, roughness: 0.6, metalness: 0.1 },
+  held: { color: 0xc8ffd0, emissive: 0x1f9a3a, emissiveIntensity: 0.9, roughness: 0.66, metalness: 0.1 },
 });
+
+const RELAY_MATERIALS = Object.freeze({ idle: "marker", active: "live", contested: "warning", held: "held" });
 
 const materials = new Map();
 const geometries = new Map();
@@ -82,7 +87,22 @@ function gateGeometry() {
   return g;
 }
 
+function relayGeometry() {
+  const F = FOUNDRY_LOOK;
+  const g = createBuilder();
+  g.box(0, 0, 0, 1.9, 0.22, 1.9, 0, F.deck);
+  g.box(0, 0.22, 0, 1.5, 0.08, 1.5, 0, F.hazard);
+  g.box(0, 0.3, 0, 1.1, 0.5, 1.1, 0, F.strut);
+  prismCircle(g, 0, 0, 0.16, 0.8, 2.9, F.post, 8);
+  for (const y of [1.3, 1.75, 2.2]) prismCircle(g, 0, 0, 0.42, y, y + 0.12, MARKER_LOOK.brass, 10);
+  for (const side of [-1, 1]) g.box(side * 0.5, 2.55, 0, 0.9, 0.08, 0.1, 0, F.strut);
+  prismCircle(g, 0, 0, 0.3, 2.9, 3.3, F.flame, 8);
+  prismCircle(g, 0, 0, 0.36, 3.3, 3.4, F.post, 8);
+  return g;
+}
+
 function builderOf(kind) {
+  if (kind === "relay") return relayGeometry();
   if (kind === "start") return startGeometry();
   if (kind === "beacon") return beaconGeometry();
   return gateGeometry();
@@ -155,7 +175,12 @@ export function createMarkerViews(arena) {
     const [dx, dy] = inward(arena, gate.at);
     entries.push(makeMesh("gate", `arena:marker:gate:${gate.name}`, gate.at[0] + dx * 0.55, gate.at[1] + dy * 0.55, heightAt(world, gate.at[0], gate.at[1]) + 0.01, yawAlong(dx, dy), true));
   }
+  for (const o of m.objectives ?? []) {
+    if (o.form !== "relay") continue;
+    entries.push(makeMesh("relay", `arena:marker:relay:${o.name}`, o.at[0], o.at[1], heightAt(world, o.at[0], o.at[1]), yawAlong(...inward(arena, o.at)), true));
+  }
   const gates = new Map(entries.filter((entry) => entry.kind === "gate").map((entry) => [entry.name.slice("arena:marker:gate:".length), entry]));
+  const relays = new Map(entries.filter((entry) => entry.kind === "relay").map((entry) => [entry.name.slice("arena:marker:relay:".length), entry]));
   const beacon = entries.find((entry) => entry.kind === "beacon") ?? null;
   let writes = 0;
   return {
@@ -176,6 +201,14 @@ export function createMarkerViews(arena) {
         const warning = state === "warning";
         changed += setMaterial(entry, warning ? "warning" : "marker") ? 1 : 0;
         const pulse = warning ? 1 + 0.035 * Math.sin(time * 12) : 1;
+        entry.mesh.scale.set(pulse, 1, pulse);
+        entry.state = state;
+      }
+      for (const [name, entry] of relays) {
+        const zone = cues?.zones?.find((z) => z.name === name) ?? null;
+        const state = zone?.state ?? "idle";
+        changed += setMaterial(entry, RELAY_MATERIALS[state] ?? "marker") ? 1 : 0;
+        const pulse = state === "active" || state === "contested" ? 1 + 0.04 * Math.sin(time * 6) : 1;
         entry.mesh.scale.set(pulse, 1, pulse);
         entry.state = state;
       }

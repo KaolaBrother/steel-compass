@@ -3,6 +3,7 @@ import { ARENA_VIEW, FIRE } from "../../slice/tuning.mjs";
 import { uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
 import { enter, leave } from "../fx-park.mjs";
 import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
+import { FORECOURT_LOOK } from "./citadel.mjs";
 import { DESERT_LOOK } from "./desert.mjs";
 
 const GOLD = [0.48, 0.33, 0.07];
@@ -438,6 +439,33 @@ const BUILDS = {
       turretY: 0.82,
     };
   },
+  winch(c) {
+    const F = FORECOURT_LOOK;
+    const bottom = [[-1.3, 1.15], [1.3, 1.15], [1.3, -1.15], [-1.3, -1.15]];
+    const top = bottom.map(([x, z]) => [x * 0.9, z * 0.88]);
+    return {
+      hull: [
+        { geometry: frustumGeometry(0, 1.3, bottom, top), color: c.hull },
+        box(2.5, 0.16, 2.2, { y: 1.38, color: F.lintel }),
+        box(2.1, 0.9, 0.12, { y: 0.55, z: -1.08, color: F.palette.steel }),
+        box(1.9, 0.08, 0.16, { y: 0.98, z: -1.12, color: F.rail }),
+        box(0.9, 0.86, 0.08, { y: 0.45, z: 1.1, color: c.accent }),
+      ],
+      turret: [
+        drum(0.34, 0.34, 1.7, 14, { y: 0.34, rz: Math.PI / 2, color: F.rail }),
+        drum(0.4, 0.4, 0.1, 14, { x: -0.86, y: 0.34, rz: Math.PI / 2, color: F.post }),
+        drum(0.4, 0.4, 0.1, 14, { x: 0.86, y: 0.34, rz: Math.PI / 2, color: F.post }),
+        box(0.08, 0.08, 1.4, { y: 0.2, z: -0.75, color: DARK }),
+      ],
+      sides: [
+        box(0.44, 1.1, 2.3, { y: 0.1, color: F.pillar }),
+        box(0.5, 0.14, 2.36, { y: 0.68, color: F.pillarTop }),
+      ],
+      track: { x: 1.5, h: 0.42, len: 2.3 },
+      muzzle: { x: 0, y: 0.34, z: -1.5 },
+      turretY: 1.46,
+    };
+  },
   bastion(c) {
     return {
       hull: [
@@ -457,7 +485,7 @@ const BUILDS = {
 export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper"]);
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
-export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint"]);
+export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch"]);
 
 const KIND_INFO = Object.freeze({
   basic: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f8a74), scale: 1 }),
@@ -469,6 +497,7 @@ const KIND_INFO = Object.freeze({
   bulwark: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x4a3012), scale: 1.12 }),
   sapper: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x6b7524), scale: 1 }),
   strongpoint: Object.freeze({ faction: "enemy", hull: DESERT_LOOK.clay, accent: hex(0x7a3b1c), scale: 1 }),
+  winch: Object.freeze({ faction: "enemy", hull: FORECOURT_LOOK.gallery, accent: hex(0x3a3f4c), scale: 1 }),
   vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
   scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),
   bastion: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1.12 }),

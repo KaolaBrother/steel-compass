@@ -367,7 +367,7 @@ between phases a supply drop lands and the player picks one of three field upgra
 | Escort | the convoy reaches the end of its authored path | the convoy is destroyed |
 | Breach | every strongpoint is destroyed | — (time pressure comes from par and reinforcements) |
 | Hold | the capture meter fills; it rises while the player is in the zone with no enemy in it | — |
-| Hunt | the marked target is destroyed | the target escapes, where the stage says it can |
+| Hunt | the marked target is destroyed (both, for a pair of twins) | the target escapes, where the stage says it can |
 
 The **director** replaces the wave timer but keeps v9's pacing rules from #136: rosters of 15–22,
 three active units early rising to five or six, and an immediate reinforcement when the field is
@@ -1526,3 +1526,32 @@ document first.
    `ARENA_VIEW.weather.alarm` (`tint`, `temperature`, `rate`, `mix`, `linger`) drives
    `createAlarm` of `web/arena/siege.mjs`, which pulses `set_tint` and `set_temperature` while a
    section warns and for `linger` s after it falls, then writes the hour's grade back.
+8. **Stages 7 and 8 (D9, #165)** — additions only; v9 and the shapes above keep their meaning.
+   `objective(name, at, { form })` may carry `form`, and the compiled marker keeps it only when
+   present. A breach point and a hold zone carry `form` (`null` when absent), and a strongpoint
+   tank carries its point's `form`; `viewKindOf` poses a strongpoint as its `form`, else
+   `strongpoint`, and `OBJECTIVE_VIEW_KINDS` gains `winch` (stage 7's winch house, in the
+   forecourt palette, its steel shutter on the front). `arenaMarkers(sim)` gains
+   `zones: [{ name, state, fill }]` over the stage's hold phases, `state` one of `idle`,
+   `active`, `contested`, `held`; `createMarkerViews` stands a foundry relay pylon on every
+   objective marker of form `relay` and gives it the material `marker`, `live`, `warning` or
+   `held`. A hunt objective takes `marks` (default 1) and keeps `targets`, `marks` and `down`:
+   `markTarget` takes up to `marks` units, the hunt is won when `down ≥ marks`, `target` is the
+   first live mark, `markers` lists every live mark and `sp`, `spMax` and `progress` sum them;
+   the HUD marks every unit in `targets`. The director accepts a hunt phase that marks one
+   unit, or two that both have role `twin`; `phaseMarks(phase)` counts a phase's marks.
+   `ROLE_NAMES` gains `twin` (numbers in `ROLES.twin`): the lower id leads as a bulwark at
+   `lead` throttle and waits while its mate is off its stern by more than `together` and at
+   most `wait` m; the other docks `gap` m behind it facing away, through `brain.dock`, turning
+   in place and then creeping along its axis. A docking follower's action carries `hold`,
+   as the player's already may, so it can back onto the stern. `slice/ai/roles.mjs` exports `twinMate`,
+   `twinStern`, `twinsApart` and `twinsTogether`. The state gains `twins` (`null`, or
+   `{ together, split }`) and a tank `spunAt` and `moltenAt`, the last time a turntable carried
+   it and it stood on a molten cell. A formed pair that comes apart emits
+   `twins-split { at, enemies, cause, x, y }` when a twin was turned (`turntable`) or stood in
+   the pour (`pour`) within the last `ROLES.twin.cause` s; drifting apart emits nothing. A split
+   pair that docks again emits `twins-joined { at, enemies, cause, x, y }`. F1 plays them as
+   `duel-break` and `duel-close`. In the harness the hunter bot runs the hunt action in a hunt
+   phase, as the defender and the objective bots do; the breach bot fires on the nearest
+   visible enemy before the strongpoint, circles by the flank point when it stands in front of
+   a strongpoint, and steps round a strongpoint that screens its threat.

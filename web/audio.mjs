@@ -252,6 +252,8 @@ export const EVENT_CUES = Object.freeze({
   "duel-escort-removed": "tank-destroy",
   "duel-entrance-completed": "duel-land",
   "boss-phase-changed": "duel-phase",
+  "twins-split": "duel-break",
+  "twins-joined": "duel-close",
   "level-complete": "stage-clear",
   "game-over": "game-over",
   "phase-changed": "stage-start",

@@ -4,6 +4,9 @@ import { Scene } from "@vrpai/sdk";
 
 import { compileArena } from "../slice/arena/compile.mjs";
 import { CITADEL_PROVING, CITADEL_PROVING_STAGE } from "../slice/arenas/citadel-proving.mjs";
+import { STAGE_07_ENCOUNTER } from "../slice/arenas/stage-07.mjs";
+import { RELAYS, STAGE_08_ENCOUNTER } from "../slice/arenas/stage-08.mjs";
+import { arenaMarkers } from "../slice/arena-slice.mjs";
 import { armTank, createShellState } from "../slice/ballistics.mjs";
 import { createTank, heightAt, stepTanks } from "../slice/kinematics.mjs";
 import { arenaHudModel } from "../slice/screens.mjs";
@@ -14,8 +17,9 @@ import { QUALITY_PRESETS } from "./quality.mjs";
 import { CITADEL_LOOKS, FORECOURT_LOOK, FOUNDRY_LOOK } from "./arena/citadel.mjs";
 import { demolitionTargets } from "./arena/demolition.mjs";
 import { nearestLamps } from "./arena/lamps.mjs";
-import { createArenaSession, hudInput } from "./arena/session.mjs";
-import { createTankView, facingYaw } from "./arena/tank-view.mjs";
+import { createMarkerViews, markerGeometry } from "./arena/markers.mjs";
+import { capturePoses, createArenaSession, hudInput } from "./arena/session.mjs";
+import { OBJECTIVE_VIEW_KINDS, createTankView, facingYaw } from "./arena/tank-view.mjs";
 import { TOY_LOOK, createToyViews } from "./arena/toys.mjs";
 import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
 import { createWorldView } from "./arena/world-view.mjs";
@@ -271,4 +275,57 @@ test("the demolition script aims at the turntable's post and leaves the crucible
   assert.deepEqual([turn.x, turn.y], table.post);
   assert.equal(turn.toggle, true);
   assert.ok(!targets.some((t) => t.id === crucible.id), "the crucible is no target");
+});
+
+test("stage 7's winch houses pose as citadel winch houses, armoured shutter in front, and leave the poses when breached", () => {
+  assert.ok(OBJECTIVE_VIEW_KINDS.includes("winch"));
+  const view = createTankView({ kind: "winch", id: 9 });
+  assert.equal(view.faction, "enemy");
+  assert.equal(view.meshes.length, B.tankMeshes);
+  const hull = view.meshes[0].geometry;
+  const pos = hull.getAttribute("position");
+  const color = hull.getAttribute("color");
+  let shutter = 0;
+  for (let i = 0; i < pos.count; i += 1) {
+    const steel = FORECOURT_LOOK.palette.steel.every((c, k) => Math.abs(color.array[i * 3 + k] - c) < 1e-6);
+    if (steel && pos.array[i * 3 + 2] < -1) shutter += 1;
+  }
+  assert.ok(shutter > 0, "the steel shutter faces forward");
+  const session = createArenaSession(STAGE_07_ENCOUNTER, { seed: 1 });
+  const winches = () => capturePoses(session.sim).filter((p) => p.kind === "winch");
+  assert.equal(winches().length, 2);
+  session.sim.state.strongpoints[0].sp = 0;
+  assert.equal(winches().length, 1);
+});
+
+test("stage 8's relays stand as foundry relay pylons that light while held and stay lit once taken", () => {
+  const session = createArenaSession(STAGE_08_ENCOUNTER, { seed: 1 });
+  const markers = createMarkerViews(session.sim.ctx.compiled);
+  const relays = markers.entries.filter((e) => e.kind === "relay");
+  assert.deepEqual(relays.map((e) => e.name), RELAYS.map((r) => `arena:marker:relay:${r.name}`));
+  assert.ok(markerGeometry("relay").getAttribute("position").count > 80, "the relay is a procedural model");
+  const cue = arenaMarkers(session.sim);
+  assert.deepEqual(cue.zones.map((z) => z.state), ["active", "idle", "idle"]);
+  markers.sync(cue, 0.25);
+  assert.deepEqual(relays.map((e) => e.material), ["live", "marker", "marker"]);
+  const objective = session.sim.state.objective;
+  objective.index = 1;
+  objective.contested = true;
+  markers.sync(arenaMarkers(session.sim), 0.5);
+  assert.deepEqual(relays.map((e) => e.material), ["held", "warning", "marker"]);
+  session.sim.state.phase = 1;
+  markers.sync(arenaMarkers(session.sim), 0.75);
+  assert.deepEqual(relays.map((e) => e.material), ["held", "held", "held"]);
+  assert.equal(createMarkerViews(compileArena(CITADEL_PROVING)).entries.some((e) => e.kind === "relay"), false);
+});
+
+test("the HUD marks both twin furnaces as the hunt's targets", () => {
+  const hunt = { ...STAGE_08_ENCOUNTER, phases: [STAGE_08_ENCOUNTER.phases[1]] };
+  const session = createArenaSession(hunt, { seed: 1 });
+  const { sim } = session;
+  while (sim.state.objective.targets.length < 2) session.step({ move: { x: 0, y: 0 } });
+  const hud = hudInput(sim, { stageLabel: "铸造厂", level: 8 });
+  const targets = hud.entities.filter((e) => e.kind === "objective");
+  assert.equal(targets.length, 2);
+  assert.equal(hud.markers.filter((m) => m.kind === "objective").length, 2);
 });

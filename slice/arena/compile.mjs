@@ -816,7 +816,7 @@ export function compileArena(spec) {
     gates: m.gates.map((g) => ({ name: g.name, at: [...g.at] })),
     perches: m.perches.map((p) => [...p]),
     supply: m.supply.map((p) => [...p]),
-    objectives: m.objectives.map((o) => ({ name: o.name, at: [...o.at] })),
+    objectives: m.objectives.map((o) => (o.form ? { name: o.name, at: [...o.at], form: o.form } : { name: o.name, at: [...o.at] })),
     convoy: m.convoy.map((p) => [...p]),
   };
 
