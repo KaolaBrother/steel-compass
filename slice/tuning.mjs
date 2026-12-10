@@ -225,6 +225,7 @@ export const ROLES = Object.freeze({
   bulwark: Object.freeze({ hold: 10 }),
   sapper: Object.freeze({ range: 16 }),
   runner: Object.freeze({ reach: 2 }),
+  twin: Object.freeze({ gap: 2.4, rejoin: 4, dock: 0.35, align: 25, lead: 0.5, wait: 3, together: 1.2, back: 30, apart: 3, turned: 75, cause: 2.5 }),
 });
 
 export const TOKENS = Object.freeze({
