@@ -21,6 +21,12 @@ export function nextFront(storm, time) {
   return STORM.first + (front + 1) * STORM.period - time;
 }
 
+export function stormClock(storm, band, time) {
+  if (!storm) return null;
+  if (band) return { passing: true, seconds: Math.max(0, (storm.to - band.lo) / STORM.speed), total: stormCrossing(storm) };
+  return { passing: false, seconds: nextFront(storm, time), total: time < STORM.first ? STORM.first : STORM.period };
+}
+
 export function inStorm(band, x, y) {
   if (!band) return false;
   const s = x * band.ux + y * band.uy;

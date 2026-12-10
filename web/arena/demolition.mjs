@@ -112,6 +112,10 @@ export function demolitionTargets(compiled) {
       const cos = Math.cos(((prop.arc ?? 120) / 2) * (Math.PI / 180));
       preferred = [-fx, -fy];
       allowed = (dx, dy) => dx * fx + dy * fy < cos - DEMOLITION.arcMargin;
+    } else if (prop.kind === "pipeline") {
+      const section = prop.sections.find((s) => !s.buried);
+      at = [(section.a[0] + section.b[0]) / 2, (section.a[1] + section.b[1]) / 2];
+      preferred = unit(-(section.b[1] - section.a[1]), section.b[0] - section.a[0]);
     }
     const reach = Math.max(...prop.solids.map((id) => world.shapes[id]).map((shape) => Math.hypot(shape.maxX - shape.minX, shape.maxY - shape.minY) / 2));
     const from = firingPoint(compiled, world, at[0], at[1], { preferred, own: new Set(prop.solids), allowed, reach: Math.min(reach, DEMOLITION.reach) + DEMOLITION.margin });
@@ -137,6 +141,7 @@ function alive(state, target) {
   if (s.kind === "ammo-dump") return s.state !== "spent";
   if (s.kind === "topple") return s.state === "standing";
   if (s.kind === "emplacement") return s.state === "active";
+  if (s.kind === "pipeline") return s.state === "intact";
   if (s.kind === "bridge") return target.toggle ? s.state === "lowered" || s.state === "raised" : s.state === "intact";
   return true;
 }

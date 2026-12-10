@@ -356,6 +356,7 @@ export const ARENA_VIEW = Object.freeze({
     far: 400,
   }),
   loop: Object.freeze({ maxSteps: 3 }),
+  storm: Object.freeze({ density: 0.045, color: Object.freeze([0.78, 0.6, 0.38]), edge: 6, step: 0.001 }),
   shadow: Object.freeze({ half: 17, near: 1, far: 60, mapSize: 1024 }),
   heights: Object.freeze({ full: 2, low: 0.9 }),
   budget: Object.freeze({ staticMeshes: 16, sceneMeshes: 220, tankMeshes: 4, tanks: 7, runMeshes: 3, masonryMeshes: 3, toyMeshes: 24, fixtureMeshes: 1 }),
