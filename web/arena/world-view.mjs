@@ -5,8 +5,10 @@ import { createCombatFx } from "../combat-fx.mjs";
 import { createDestructionFx } from "../destruction-fx.mjs";
 import { enter } from "../fx-park.mjs";
 import { createShellFx } from "../shell-fx.mjs";
+import { createCoverViews } from "./covers.mjs";
 import { createFirePool } from "./fires.mjs";
 import { createInstancedMasonry } from "./masonry.mjs";
+import { createMarkerViews } from "./markers.mjs";
 import { createToyViews } from "./toys.mjs";
 import { createWorldMeshes } from "./world-mesh.mjs";
 
@@ -15,6 +17,8 @@ export const WORLD_EVENTS = Object.freeze([
   "chunk-collapsed",
   "prop-triggered",
   "prop-settled",
+  "cover-triggered",
+  "cover-settled",
   "fire-started",
   "fire-ended",
   "shell-ricochet",
@@ -51,7 +55,9 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const water = statics.find((mesh) => mesh.name === "arena:water") ?? null;
   const masonry = createInstancedMasonry(arena, []);
   const toys = createToyViews(arena);
-  const meshes = [...statics, ...masonry.meshes, ...toys.meshes];
+  const markers = createMarkerViews(arena);
+  const covers = createCoverViews(scene, arena);
+  const meshes = [...statics, ...masonry.meshes, ...toys.meshes, ...covers.meshes, ...markers.meshes];
   for (const mesh of meshes) enter(scene, mesh);
   const fires = createFirePool(scene, { lightPool, height });
   const shellFx = createShellFx(scene, { groundTop: 0, lightPool, quality });
@@ -66,15 +72,19 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     meshes,
     masonry,
     toys,
+    markers,
+    covers,
     fires,
     water,
-    frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [] }) {
+    frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [], markers: markerCues = null }) {
       const enriched = enrichWorldEvents(arena, events);
       for (const event of enriched) if (event.type in drawn) drawn[event.type] += 1;
       if (worldState) {
         masonry.sync(worldState.chunks);
         toys.sync(worldState.props, time);
         fires.sync(worldState.fires, time);
+        covers.sync(worldState.cover, time);
+        markers.sync(markerCues, time);
       }
       shellFx.update({ shots: shells }, enriched, dt);
       combatFx.handleEvents(enriched);
@@ -94,6 +104,8 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     reset() {
       for (let id = 0; id < masonry.count; id += 1) masonry.set(id, "whole");
       toys.reset();
+      markers.reset();
+      covers.reset();
       fires.clear();
       scars.clear();
     },
@@ -103,6 +115,8 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         drawn: { ...drawn },
         masonry: { ...masonry.shown(), moves: masonry.moves },
         toys: toys.snapshot(),
+        markers: markers.snapshot(),
+        covers: covers.snapshot(),
         fires: fires.snapshot(),
         waterLevel,
         shellFx: shellFx.snapshot(),

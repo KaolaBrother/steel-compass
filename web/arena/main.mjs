@@ -20,6 +20,8 @@ import { createPoseScript } from "./script.mjs";
 import { createShadowFollow } from "./shadow-follow.mjs";
 import { createTankPool, createTankView, tankKindFaction } from "./tank-view.mjs";
 import { createToyViews } from "./toys.mjs";
+import { createCoverViews } from "./covers.mjs";
+import { createMarkerViews } from "./markers.mjs";
 import { createWorldMeshes } from "./world-mesh.mjs";
 import { createWorldView } from "./world-view.mjs";
 
@@ -29,6 +31,7 @@ const ARENA_PAGE = Object.freeze({
   theme: 2,
   lamp: Object.freeze({ height: 2.2, color: Object.freeze([1, 0.7, 0.36]), intensity: 40, range: 9 }),
   lampRefreshMeters: 4,
+  lampFadeSeconds: 0.55,
   threatRadius: 14,
   threatCount: 4,
   nudged: 4,
@@ -123,13 +126,15 @@ async function main() {
   let instanced = null;
   let view = null;
   if (masonry === "instanced") {
-    view = createWorldView({ scene: app.scene, arena, lightPool, quality });
+    view = createWorldView({ scene: app.scene, arena, lightPool, quality, look: scene.spec.biome });
     instanced = view.masonry;
     if (params.get("chunks") === "pattern") for (const [id, state] of budgetStates(arena).entries()) instanced.set(id, state);
   } else {
-    for (const mesh of createWorldMeshes(arena)) enter(app.scene, mesh);
+    for (const mesh of createWorldMeshes(arena, { look: scene.spec.biome })) enter(app.scene, mesh);
     for (const mesh of runMeshes(arena, scene.states)) enter(app.scene, mesh);
     for (const mesh of createToyViews(arena).meshes) enter(app.scene, mesh);
+    for (const mesh of createCoverViews(app.scene, arena).meshes) enter(app.scene, mesh);
+    for (const mesh of createMarkerViews(arena).meshes) enter(app.scene, mesh);
   }
   const world = createWorld(arena);
   const height = (x, y) => heightAt(world, x, y);
@@ -272,7 +277,7 @@ async function main() {
   function refreshLamps(x, y) {
     if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_PAGE.lampRefreshMeters) return;
     lampAnchor = { x, y };
-    lightPool.setLamps(nearestLamps(arena.view.lamps, x, y));
+    lightPool.crossfadeLamps(nearestLamps(arena.view.lamps, x, y), ARENA_PAGE.lampFadeSeconds);
   }
   refreshLamps(pose.focus.x, pose.focus.y);
 

@@ -152,7 +152,7 @@ test("the budget report equals a hand count", () => {
   const a = compileArena(PROVING_GROUND);
   let inside = 0;
   for (let i = 0; i < a.nav.columns * a.nav.rows; i += 1) if (pointInPolygon(a.outline, ...navCellCentre(a.nav, i))) inside += 1;
-  assert.deepEqual(a.budget, { wallRuns: 7, chunks: 12, props: 7, concealment: 3, lamps: 4, navCells: inside });
+  assert.deepEqual(a.budget, { wallRuns: 7, chunks: 12, props: 7, concealment: 2, lamps: 4, navCells: inside });
   assert.equal(inside, 1881);
 });
 

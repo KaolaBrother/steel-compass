@@ -65,8 +65,7 @@ export const PROVING_GROUND = arena({
   ],
   cover: [
     canopy(circle(-17, 17, 3)),
-    awning(box(-2.6, 8.5, 3.8, 2.2, -18)),
-    awning(box(15.8, -2.5, 3.4, 2.1, 72)),
+    awning(box(-4.8, 8.9, 2.4, 1.5, -18)),
   ],
   lamps: [[-4, -6], [14, 12], [-14, -18], [4, 18]],
   markers: {

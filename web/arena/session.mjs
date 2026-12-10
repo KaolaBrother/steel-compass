@@ -1,4 +1,4 @@
-import { arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
+import { arenaMarkers, arenaView, createArenaSlice, stepArenaSlice } from "../../slice/arena-slice.mjs";
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { queryCircle } from "../../slice/geom.mjs";
 import { FIRE, GUNS, PICKUP, SHELL, UPGRADES } from "../../slice/tuning.mjs";
@@ -44,6 +44,7 @@ export function createArenaSession(stage, { seed = 1 } = {}) {
       return stepArenaSlice(sim, action);
     },
     view: () => arenaView(sim),
+    markers: () => arenaMarkers(sim),
     poses: () => capturePoses(sim),
   };
 }

@@ -1266,7 +1266,8 @@ document first.
    exactly once; `lamps` holds the authored lamp positions.
 3. **Sim state read by the view** — tanks as in §2.2; shells `{ id, x, y, h, dx, dy, faction }`;
    chunks `{ id, state }`; props `{ id, kind, state, t }`; cover
-   `{ id, kind, state, t }`; objective `{ kind, status, progress, markers }`;
+   `{ id, kind, state, t }`; objective `{ kind, status, progress, markers }`; gates
+   `{ name, state }` (`idle` or `warning` when the director is about to use the gate);
    `worldRevision` and `sightRevision`.
    B2 (`slice/world-props.mjs`) fixes the world part. `createWorldProps(arena)` returns the
    rebuildable context: a live copy of the arena whose `solids` add every collider a toy can
@@ -1293,7 +1294,8 @@ document first.
    `stepWorldProps(ctx, state, tanks, shells, events)` runs after `stepShells` and reads its
    `wall-hit` events.
    C0 fixes the rest: `arenaView(sim)` returns `{ time, phase, phases, outcome, score, lives,
-   tanks, beacon, shells, chunks, props, cover, objective, worldRevision, sightRevision, supply }`.
+   tanks, beacon, shells, chunks, props, cover, objective, gates, worldRevision, sightRevision,
+   supply }`.
    `objective` is `{ kind: "defend" | "hunt", status: "active" | "won" | "lost", progress,
    markers }`, with `progress` running 0 to 1 (beacon SP lost, or the hunt target's SP lost). The beacon is a
    static target `{ id: -1, unit: "beacon", armor: "structure", x, y, fx, fy, sp, spMax }`;
@@ -1304,10 +1306,18 @@ document first.
    upgrade card in `CARDS` of `slice/upgrades.mjs` also carries `desc`, the Chinese rules line
    the pick screen shows; `text` stays the English design note and is the fallback.
    `createWorldView` and `createWorldMeshes` take an optional `look`; `"courtyard"` dresses the
-   existing ground, decor and backdrop layers (paving, fountain rim, houses) without adding a
-   mesh; `"desert"` (D2) adds ripples, ruts, wadi plates, bunker slabs and backdrop dunes the
-   same way. The arena HUD clock gains the kind `storm` (`沙暴`, the time to the next front or
-   the time the front takes to pass).
+   existing ground, decor, cliff and backdrop layers (paving, the fountain rim, houses, terrace
+   capstones, ramp steps and parapet caps) without adding a mesh; `"desert"` (D2) adds ripples,
+   ruts, wadi plates, bunker slabs and backdrop dunes the same way. The arena HUD clock gains the
+   kind `storm` (`沙暴`, the time to the next front or the time the front takes to pass). The
+   beacon, start pad and gate markers are shared procedural meshes. The beacon material follows
+   its remaining SP thirds, a gate glows and pulses in its `warning` state, and marker changes
+   are material or transform writes after creation. An awning's posts are part of the static
+   decor; its striped cloth is one procedural mesh per authored awning, glows and shrinks
+   while `burning`, and leaves the scene in the `burned` end state. `arenaMarkers(sim)` is the
+   lightweight `{ beacon, gates }` subset of the view read by those meshes. The arena takes the
+   four nearest authored lamps and cross-fades them inside the light pool's fixed four lamp
+   slots; the pulse slots stay reserved for fire, explosions and pickups.
 4. **Events** — v9's names where the meaning is unchanged. New: `shell-ricochet`,
    `armour-hit { zone }`, `chunk-cracked`, `chunk-collapsed`, `prop-triggered`, `prop-settled`,
    `cover-triggered`, `cover-settled`, `fire-started`, `fire-ended`, `objective-progress`,

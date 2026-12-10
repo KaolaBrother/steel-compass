@@ -31,6 +31,8 @@ export const WORLD_PALETTE = Object.freeze({
   start: Object.freeze([0.3, 0.62, 0.34]),
   beacon: Object.freeze([0.86, 0.72, 0.3]),
   gate: Object.freeze([0.7, 0.3, 0.24]),
+  lampPost: Object.freeze([0.25, 0.24, 0.22]),
+  lampGlow: Object.freeze([1, 0.72, 0.28]),
 });
 
 export const WORLD_LAYERS = Object.freeze({ surface: 0.012, bed: 0.02, water: 0.05, ramp: 0.008, decal: 0.016, apron: -0.04 });
@@ -174,22 +176,26 @@ function decorLayer(arena, world) {
   for (const id of arena.view.cover) {
     const cover = arena.cover[id];
     const [cx, cy] = shapeCentre(cover.shape);
-    const base = heightAt(world, cx, cy);
     const ring = shapeRing(cover.shape, 10);
+    if (cover.kind === "awning") {
+      const step = Math.max(1, Math.floor(ring.length / 4));
+      for (let i = 0; i < ring.length; i += step) {
+        const [x, y] = ring[i];
+        const base = heightAt(world, x, y);
+        g.prism(shapeRing({ circle: [x, y, 0.07] }, 6), base, base + 2.55, WORLD_PALETTE.trunk);
+      }
+      continue;
+    }
+    const base = heightAt(world, cx, cy);
     g.prism(shapeRing({ circle: [cx, cy, 0.25] }, 6), base, base + 2.6, WORLD_PALETTE.trunk);
     g.prism(ring, base + 2.6, base + 3.4, WORLD_PALETTE.canopy, shade(WORLD_PALETTE.canopy, 1.15));
   }
-  const m = arena.markers;
-  const disc = (at, r, color, lift = WORLD_LAYERS.decal) => {
-    const h = heightAt(world, at[0], at[1]);
-    g.fill(shapeRing({ circle: [at[0], at[1], r] }, 16), () => h + lift, color);
-  };
-  disc(m.start, 1.4, WORLD_PALETTE.start);
-  if (m.beacon) {
-    const h = heightAt(world, m.beacon[0], m.beacon[1]);
-    g.prism(shapeRing({ circle: [m.beacon[0], m.beacon[1], 0.5] }, 8), h, h + 1.6, WORLD_PALETTE.beacon);
+  for (const [x, y] of arena.view.lamps) {
+    const base = heightAt(world, x, y);
+    g.prism(shapeRing({ circle: [x, y, 0.09] }, 8), base, base + 2.15, WORLD_PALETTE.lampPost);
+    g.prism(shapeRing({ circle: [x, y, 0.2] }, 8), base + 2.08, base + 2.42, WORLD_PALETTE.lampGlow, shade(WORLD_PALETTE.lampGlow, 1.1));
+    g.prism(shapeRing({ circle: [x, y, 0.25] }, 8), base + 2.42, base + 2.52, WORLD_PALETTE.lampPost);
   }
-  for (const gate of m.gates) disc(gate.at, 1.1, WORLD_PALETTE.gate);
   return g;
 }
 

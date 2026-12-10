@@ -37,6 +37,7 @@ export const ARENA_GAME = Object.freeze({
   maxFrameSeconds: 0.25,
   lamp: Object.freeze({ height: 2.2, color: Object.freeze([1, 0.72, 0.4]), intensity: 34, range: 9 }),
   lampRefreshMeters: 4,
+  lampFadeSeconds: 0.55,
   threatRadius: 14,
   threatCount: 4,
   supply: Object.freeze({ size: 1.1, color: 0x2f8f6a, lift: 0.55, spin: 1.4 }),
@@ -369,7 +370,7 @@ async function main() {
   function refreshLamps(x, y) {
     if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_GAME.lampRefreshMeters) return;
     lampAnchor = { x, y };
-    lightPool.setLamps(lampsNear(arena.view.lamps, x, y));
+    lightPool.crossfadeLamps(lampsNear(arena.view.lamps, x, y), ARENA_GAME.lampFadeSeconds);
   }
 
   start(session.seed);
@@ -478,7 +479,7 @@ async function main() {
       if (player) lastPlayer = { x: player.x, y: player.y, h: player.h, tx: player.tx, ty: player.ty, vx: player.vx, vy: player.vy };
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
-      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: state.shells.shells, events });
+      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: state.shells.shells, events, markers: session.markers() });
       if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
@@ -570,6 +571,8 @@ async function main() {
         drop: state.upgrades.drop ? { phase: state.upgrades.drop.phase, x: state.upgrades.drop.x, y: state.upgrades.drop.y } : null,
         picked: [...state.upgrades.picked],
         props: state.world.props.map((q) => ({ id: q.id, kind: q.kind, state: q.state })),
+        cover: state.world.cover.map((c) => ({ id: c.id, kind: c.kind, state: c.state })),
+        gates: session.markers().gates,
       },
       meshes: countMeshes(app.scene),
       meshGroups: meshGroups(app.scene),

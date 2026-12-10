@@ -136,6 +136,71 @@ test("the pool respects a smaller engine cap and a missing engine", () => {
   assert.equal(none.snapshot().capacity, 0);
 });
 
+test("crossfaded lamps fade in, hand a replacement over without sliding and fade out inside the same four slots", () => {
+  const engine = makeEngine();
+  const pool = createLightPool(engine);
+  pool.crossfadeLamps([lamp(-6, 20), lamp(6, 20)], 0.5);
+  assert.equal(engine.lights.length, 8);
+  assert.equal(engine.lights[0].intensity, 0);
+  pool.update(0.25);
+  const entering = engine.lights[0].intensity;
+  assert.ok(entering > 0 && entering < 20, `entering at ${entering}`);
+  pool.update(0.25);
+  assert.equal(engine.lights[0].intensity, 20);
+  assert.equal(pool.snapshot().fading, 0);
+
+  pool.crossfadeLamps([lamp(0, 30), lamp(6, 20)], 0.5);
+  pool.update(0.125);
+  assert.deepEqual(engine.lights[0].position, [-6, 2, 0]);
+  assert.ok(engine.lights[0].intensity < 20, `outgoing at ${engine.lights[0].intensity}`);
+  pool.update(0.25);
+  assert.deepEqual(engine.lights[0].position, [0, 2, 0]);
+  assert.ok(engine.lights[0].intensity > 0 && engine.lights[0].intensity < 30, `incoming at ${engine.lights[0].intensity}`);
+  assert.deepEqual(engine.lights[1].position, [6, 2, 0]);
+  assert.equal(engine.lights[1].intensity, 20);
+  pool.update(0.125);
+  assert.deepEqual(engine.lights[0].position, [0, 2, 0]);
+  assert.equal(engine.lights[0].intensity, 30);
+
+  pool.crossfadeLamps([lamp(0, 30)], 0.5);
+  pool.update(0.25);
+  assert.ok(engine.lights[1].intensity < 20 && engine.lights[1].intensity > 0);
+  pool.update(0.25);
+  assert.equal(engine.lights[1].enabled, false);
+  assert.equal(engine.lights.length, 8);
+});
+
+
+test("a nearest-four reorder keeps the same lamps in their slots", () => {
+  const engine = makeEngine();
+  const pool = createLightPool(engine);
+  pool.crossfadeLamps([lamp(-6), lamp(6), lamp(0), lamp(3)], 0.5);
+  pool.update(0.5);
+  pool.crossfadeLamps([lamp(6), lamp(-6), lamp(3), lamp(0)], 0.5);
+  assert.equal(pool.snapshot().fading, 0);
+  assert.deepEqual(engine.lights.slice(0, 4).map((light) => light.position[0]), [-6, 6, 0, 3]);
+  pool.crossfadeLamps([lamp(6), lamp(-6), lamp(3), lamp(9)], 0.5);
+  assert.equal(pool.snapshot().fading, 1);
+  pool.update(0.5);
+  assert.deepEqual(engine.lights.slice(0, 4).map((light) => light.position[0]), [-6, 6, 9, 3]);
+});
+
+test("lite crossfades only its two live lamps and setLamps stays immediate", () => {
+  const engine = makeEngine();
+  const pool = createLightPool(engine, QUALITY_PRESETS.lite);
+  pool.crossfadeLamps([lamp(-6), lamp(6), lamp(0), lamp(3)], 0.5);
+  pool.update(0.5);
+  assert.deepEqual(engine.lights.slice(0, 4).map((light) => light.enabled), [true, true, false, false]);
+  pool.crossfadeLamps([lamp(-4), lamp(4)], 0.5);
+  pool.update(0.2);
+  assert.deepEqual(engine.lights[0].position, [-6, 2, 0]);
+  assert.ok(engine.lights[0].intensity < 20);
+  pool.setLamps([lamp(9)]);
+  assert.equal(engine.lights[0].intensity, 20);
+  assert.deepEqual(engine.lights[0].position, [9, 2, 0]);
+  assert.equal(pool.snapshot().fading, 0);
+});
+
 test("a moving lamp aims its slot and parks when the light is off or quality drops", () => {
   const engine = makeEngine();
   const pool = createLightPool(engine);
