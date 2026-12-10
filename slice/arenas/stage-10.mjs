@@ -17,7 +17,7 @@ import {
 export const HUB = Object.freeze([-8, 2]);
 export const INNER = 7.5;
 export const OUTER = 14.5;
-export const BATTERY_SP = 400;
+export const BATTERY_SP = 200;
 
 function ring(r, from, to) {
   return wall({ material: "masonry", height: "full", path: arc(HUB[0], HUB[1], r, from, to) });
@@ -125,7 +125,7 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
         { id: "battery-guard", gates: ["west", "south"], trigger: { at: 0 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
         { id: "rail-tower", gates: ["north"], trigger: { at: 15 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "assault" }] },
         { id: "relief", gates: ["east", "south"], trigger: { at: 35 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault", carrier: "shield" }, { unit: "sapper" }] },
-        { id: "last-stand", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "assault" }] },
+        { id: "last-stand", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
       ],
     },
     {

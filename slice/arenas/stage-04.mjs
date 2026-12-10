@@ -40,8 +40,8 @@ export const CANAL_FORD = Object.freeze({ from: 0.18, to: 0.31, flow: Object.fre
 export const CANAL_PYLONS = Object.freeze([Object.freeze([12.5, -2.5]), Object.freeze([0.8, -14.6])]);
 
 export const HOLD_ZONES = Object.freeze([
-  Object.freeze({ name: "桥头", at: Object.freeze([-4.5, 8]), radius: 3.5, seconds: 36 }),
-  Object.freeze({ name: "渡口", at: Object.freeze([-13.5, -0.5]), radius: 3.5, seconds: 31 }),
+  Object.freeze({ name: "桥头", at: Object.freeze([-4.5, 8]), radius: 3.5, seconds: 40 }),
+  Object.freeze({ name: "渡口", at: Object.freeze([-13.5, -0.5]), radius: 3.5, seconds: 35 }),
 ]);
 
 export const STAGE_04 = arena({
@@ -121,7 +121,7 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
         { id: "column", gates: ["north", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
         { id: "dock-guns", gates: ["dock"], trigger: { at: 40 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "assault", carrier: "repair" }] },
         { id: "counter", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "assault" }, { unit: "fast" }] },
-        { id: "last", gates: ["dock", "east"], trigger: { progress: 0.8 }, units: [{ unit: "armor", role: "bulwark" }, { unit: "basic", role: "hunter" }, { unit: "sapper" }] },
+        { id: "last", gates: ["dock", "east"], trigger: { progress: 0.8 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "sapper" }] },
       ],
     },
     {

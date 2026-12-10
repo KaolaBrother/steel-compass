@@ -127,9 +127,9 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
       objective: { kind: "hunt" },
       cap: 3,
       beats: [
-        { id: "heavy", gates: ["east"], trigger: { at: 0 }, units: [{ unit: "armor", mark: true }] },
-        { id: "escort", gates: ["northeast", "west"], trigger: { at: 25 }, units: [{ unit: "basic", role: "hunter" }] },
-        { id: "stragglers", gates: ["east", "southwest"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "hunter", carrier: "shield" }, { unit: "fast" }] },
+        { id: "heavy", gates: ["east"], trigger: { at: 0 }, units: [{ unit: "armor", mark: true, sp: 6 }] },
+        { id: "escort", gates: ["northeast", "west"], trigger: { at: 25 }, units: [{ unit: "basic", role: "assault" }] },
+        { id: "stragglers", gates: ["east", "southwest"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault", carrier: "shield" }, { unit: "fast" }] },
       ],
     },
   ],

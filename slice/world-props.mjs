@@ -1,7 +1,7 @@
 import { capsule, clipOutside, collapseSlab, crucibleSegments, deckPolygon, edgesOf, inChannel, inFall, maskOf, ringOf, shapePoints, turntableParapets, turntableTurns } from "./arena/compile.mjs";
 import { applyDamage, createBallistics, fireShell, refreshSolid, splash, splashBlocked } from "./ballistics.mjs";
 import { circleContact, pointInPolygon, pointInShape, prepareShape, stepRotation, turnToward } from "./geom.mjs";
-import { createWorld, heightAt, tierAt } from "./kinematics.mjs";
+import { createWorld, heightAt, placeClear, tierAt } from "./kinematics.mjs";
 import { createPlanner, lineCost, refreshNav } from "./nav.mjs";
 import { ARENA, BURN, FIRE, GUNS, MASONRY, PROPS, SIM, TANK, UPGRADES } from "./tuning.mjs";
 import { stormBand, stormCuts } from "./weather.mjs";
@@ -1063,7 +1063,9 @@ function fall(ctx, state, tanks, q, s, events, at) {
     }
   }
   setState(s, "fallen");
-  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q, { dir: s.dir }));
+  const revision = commit(ctx, state, propSolids(ctx, q.id));
+  for (const tank of tanks) if (live(tank)) placeClear(ctx.world, tank);
+  settled(events, at, s, revision, propPos(q, { dir: s.dir }));
 }
 
 function stepBarrier(ctx, state, tanks, q, s, events, at) {
@@ -1277,6 +1279,7 @@ function stepCollapse(ctx, state, tanks, q, s, events, at, time) {
   }
   const ids = [...cleared.map((id) => ctx.compiled.chunks[id].solid), ...propSolids(ctx, q.id)];
   const revision = commitArea(ctx, state, ids, fallArea(q));
+  for (const tank of tanks) if (live(tank)) placeClear(ctx.world, tank);
   for (const id of cleared) {
     const chunk = ctx.compiled.chunks[id];
     events.push({ type: "chunk-cleared", at, chunk: id, run: chunk.run, x: (chunk.a[0] + chunk.b[0]) / 2, y: (chunk.a[1] + chunk.b[1]) / 2, state: "cleared", prop: q.id, revision: null });

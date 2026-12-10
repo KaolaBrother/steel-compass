@@ -5,11 +5,13 @@ import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "./arenas/proving-objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
 import { arenaView, createArenaSlice, normalizeAction, stepArenaSlice } from "./arena-slice.mjs";
-import { ARENA_BOTS, createStageBot, formatArenaStageTable, runArenaSeedSet, runArenaStage } from "./sim-harness.mjs";
+import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { STAGE_03_ENCOUNTER } from "./arenas/stage-03.mjs";
+import { ARENA_BOTS, CAMPAIGN_SIM, STAGE_BOT, createStageBot, formatArenaStageTable, formatCampaignTable, runArenaSeedSet, runArenaStage, runCampaignTable, suggestedPar } from "./sim-harness.mjs";
 import { STAKES } from "./stakes.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, HULLS, SIM, STAGE, SUPPORT } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, HULLS, SIM, SPECIALS, STAGE, SUPPORT, TANK } from "./tuning.mjs";
 
 const DT = SIM.dt;
 const LIMIT = Math.round(300 / DT);
@@ -296,4 +298,60 @@ test("the bot table prints, and prints the same twice", () => {
   assert.match(a, /run digest: [0-9a-f]{8}/);
   const sim = createArenaSlice(PROVING_STAGE, { seed: 11 });
   assert.match(arenaHash(sim), /^[0-9a-f]{16}$/);
+});
+
+test("the stage bot plays each phase by its objective: the breach bot's moves in a breach, the hunter's in a defence", () => {
+  for (const [phase, other] of [[0, "breach"], [1, "hunter"]]) {
+    const a = createArenaSlice(STAGE_03_ENCOUNTER, { seed: 2, phase });
+    const b = createArenaSlice(STAGE_03_ENCOUNTER, { seed: 2, phase });
+    const stage = createStageBot(STAGE_BOT);
+    const bot = createStageBot(other);
+    for (let k = 0; k < 120; k += 1) {
+      const x = stage(a);
+      assert.deepEqual(x, bot(b), `phase ${phase} step ${k}`);
+      stepArenaSlice(a, x);
+      stepArenaSlice(b, x);
+    }
+  }
+});
+
+test("the stage bot steps out of a mortar mark before the shell lands", () => {
+  const sim = createArenaSlice(PROVING_STAGE, { seed: 3 });
+  const bot = createStageBot(STAGE_BOT);
+  while (sim.state.enemies.length === 0) stepArenaSlice(sim, bot(sim));
+  const p = sim.state.player;
+  sim.state.enemies[0].attack = { kind: "mortar", stage: "aim", remaining: SPECIALS.mortar.aim, duration: SPECIALS.mortar.aim, aim: { x: p.x, y: p.y }, direction: null, targetId: p.id, shot: 1 };
+  const sp = p.sp;
+  const log = [];
+  for (let k = 0; k < Math.round((SPECIALS.mortar.aim + 0.2) / SIM.dt); k += 1) log.push(...stepArenaSlice(sim, bot(sim)));
+  const impact = log.find((e) => e.type === "mortar-impact");
+  assert.ok(impact, "the shell lands");
+  assert.ok(Math.hypot(p.x - impact.x, p.y - impact.y) > SPECIALS.mortar.blast + TANK.radius);
+  assert.equal(p.sp, sp);
+});
+
+test("a par is the 75th-percentile clear in 5 s steps and rises by a step at least over the stage before", () => {
+  assert.equal(CAMPAIGN_SIM.parQuantile, 0.75);
+  assert.equal(suggestedPar(54.4, null), 55);
+  assert.equal(suggestedPar(73, 55), 75);
+  assert.equal(suggestedPar(89.4, 130), 135);
+  assert.equal(suggestedPar(null, 130), null);
+});
+
+test("the campaign table rows carry the stage bot, the idle bot, the band, the par checks, the medals and the boss duel", () => {
+  const table = runCampaignTable({ registry: [ARENA_REGISTRY[0], ARENA_REGISTRY[3]], seeds: 1 });
+  assert.equal(table.rows.length, 2);
+  const [one, four] = table.rows;
+  assert.equal(one.number, 1);
+  assert.equal(one.idleWins, 0);
+  assert.equal(one.par, ARENA_REGISTRY[0].stage.par);
+  assert.deepEqual(one.medals.map((m) => m.id), ARENA_REGISTRY[0].stage.medals.map((m) => m.id));
+  assert.equal(one.duel, null);
+  assert.equal(four.duel.boss, "warden");
+  assert.equal(four.rising, four.par > one.par);
+  const text = formatCampaignTable(table);
+  assert.match(text, /^campaign table: stage bot and idle bot, 1 seeds/);
+  assert.match(text, /^duel 4 warden: hunter \d\/1/m);
+  assert.match(text, /run digest: [0-9a-f]{8}$/);
+  assert.equal(formatCampaignTable(runCampaignTable({ registry: [ARENA_REGISTRY[0], ARENA_REGISTRY[3]], seeds: 1 })), text);
 });

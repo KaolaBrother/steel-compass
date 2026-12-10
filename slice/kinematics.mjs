@@ -1,6 +1,7 @@
 import {
   circleContact,
   createSpatialHash,
+  pointInPolygon,
   pointInShape,
   prepareShape,
   queryCircle,
@@ -294,6 +295,54 @@ function deepestContact(world, x, y, r, bit) {
 
 export function staticPenetration(world, tank) {
   return Math.max(0, deepestContact(world, tank.x, tank.y, tank.body ?? TANK.radius, 1 << tank.tier));
+}
+
+const CLEAR_DIRS = Object.freeze([
+  [1, 0],
+  [Math.SQRT1_2, Math.SQRT1_2],
+  [0, 1],
+  [-Math.SQRT1_2, Math.SQRT1_2],
+  [-1, 0],
+  [-Math.SQRT1_2, -Math.SQRT1_2],
+  [0, -1],
+  [Math.SQRT1_2, -Math.SQRT1_2],
+]);
+
+export function placeClear(world, tank) {
+  const r = tank.body ?? TANK.radius;
+  const bit = 1 << tank.tier;
+  if (deepestContact(world, tank.x, tank.y, r, bit) <= COLLISION.slop) return false;
+  const nx = contact.nx;
+  const ny = contact.ny;
+  const outline = world.arena.outline;
+  const rings = Math.round(COLLISION.clearReach / COLLISION.clearStep);
+  for (let ring = 1; ring <= rings; ring += 1) {
+    const d = ring * COLLISION.clearStep;
+    let bx = 0;
+    let by = 0;
+    let best = -Infinity;
+    for (const [ux, uy] of CLEAR_DIRS) {
+      const x = tank.x + ux * d;
+      const y = tank.y + uy * d;
+      if (outline && !pointInPolygon(outline, x, y)) continue;
+      if (tierAt(world, x, y) !== tank.tier) continue;
+      if (deepestContact(world, x, y, r, bit) > COLLISION.slop) continue;
+      const dot = ux * nx + uy * ny;
+      if (dot > best) {
+        best = dot;
+        bx = x;
+        by = y;
+      }
+    }
+    if (best > -Infinity) {
+      tank.x = bx;
+      tank.y = by;
+      tank.vx = 0;
+      tank.vy = 0;
+      return true;
+    }
+  }
+  return false;
 }
 
 export function resolveStatic(world, tank, safeX, safeY) {

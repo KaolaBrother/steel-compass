@@ -81,7 +81,7 @@ const END_INNER = polar(INNER_RADIUS, END_ANGLE);
 
 export const CRESCENT_TERRACE = Object.freeze({ inner: INNER_RADIUS, outer: OUTER_RADIUS, from: START_ANGLE, to: END_ANGLE });
 export const CRESCENT_HOLD_ZONES = Object.freeze([
-  Object.freeze({ name: "弯街天台", at: Object.freeze(polar(8.5, -30)), radius: 3.2, seconds: 30 }),
+  Object.freeze({ name: "弯街天台", at: Object.freeze(polar(8.5, -30)), radius: 3.2, seconds: 24 }),
 ]);
 
 export const STAGE_02 = arena({
@@ -174,19 +174,19 @@ export const STAGE_02_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "street-head", gates: ["southeast", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },
-        { id: "alley-tail", gates: ["west", "northwest"], trigger: { at: 7 }, units: [{ unit: "fast" }, { unit: "basic", role: "hunter" }] },
+        { id: "alley-tail", gates: ["west", "northwest"], trigger: { at: 15 }, units: [{ unit: "fast" }, { unit: "basic", role: "hunter" }] },
         { id: "crescent-block", gates: ["southeast", "east"], trigger: { progress: 0.35 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "assault" }] },
-        { id: "rear-scouts", gates: ["west", "northwest"], trigger: { progress: 0.65 }, units: [{ unit: "fast" }, { unit: "fast" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
+        { id: "rear-scouts", gates: ["west", "northwest"], trigger: { progress: 0.65 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
       ],
     },
     {
       objective: { kind: "hold", zones: CRESCENT_HOLD_ZONES.map((z) => ({ name: z.name, at: [...z.at], radius: z.radius, seconds: z.seconds })) },
-      cap: 4,
+      cap: 2,
       beats: [
-        { id: "ramp-rush", gates: ["east", "northwest"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "hunter" }] },
-        { id: "two-stairs", gates: ["west", "southeast"], trigger: { at: 12 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }] },
-        { id: "street-capture", gates: ["east", "southeast"], trigger: { progress: 0.35 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
-        { id: "last-alleys", gates: ["west", "northwest", "east"], trigger: { progress: 0.7 }, units: [{ unit: "fast" }, { unit: "power", role: "hunter" }, { unit: "basic", role: "assault", carrier: "shield" }] },
+        { id: "ramp-rush", gates: ["east", "northwest"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "assault" }] },
+        { id: "two-stairs", gates: ["west", "southeast"], trigger: { at: 18 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }] },
+        { id: "street-capture", gates: ["east", "southeast"], trigger: { progress: 0.35 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
+        { id: "last-alleys", gates: ["west", "northwest", "east"], trigger: { progress: 0.7 }, units: [{ unit: "fast" }, { unit: "basic", role: "hunter" }, { unit: "basic", role: "assault", carrier: "shield" }] },
       ],
     },
   ],
