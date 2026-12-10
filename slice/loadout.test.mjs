@@ -6,7 +6,7 @@ import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-s
 import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
 import { armTank, fireShell } from "./ballistics.mjs";
 import { createTank } from "./kinematics.mjs";
-import { LOADOUT_CHOICES, LOADOUT_SLOTS, fortifyTargets, lobPose, loadoutUnlocks, normalizeLoadout } from "./loadout.mjs";
+import { LOADOUT_CHOICES, LOADOUT_SLOTS, fortifyTargets, isUnlocked, lobPose, loadoutUnlocks, normalizeLoadout } from "./loadout.mjs";
 import { syncWorldProps } from "./world-props.mjs";
 import { ARENA_VIEW, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNITS, UNLOCKS } from "./tuning.mjs";
 
@@ -302,6 +302,9 @@ test("unlocks are derived from stars through the one table, and a locked choice 
   assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 13 }), { hull: "vanguard", gun: "cannon", support: "smoke" });
   assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 18 }), { hull: "bastion", gun: "railgun", support: "smoke" });
   assert.deepEqual(normalizeLoadout({ hull: "tiger", gun: 7 }), LOADOUT.start);
+  const all = loadoutUnlocks(Infinity);
+  assert.ok(LOADOUT_SLOTS.every((slot) => Object.values(all[slot]).every((entry) => entry.unlocked)), "the unlock-all view opens every choice");
+  assert.equal(isUnlocked("gun", "railgun", Infinity), true);
 });
 
 test("a loadout run saves mid-flight, hydrates and replays to the same hash", () => {

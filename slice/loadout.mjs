@@ -46,7 +46,7 @@ export function unlockPrice(slot, id, table = UNLOCKS) {
 }
 
 export function loadoutUnlocks(stars, table = UNLOCKS) {
-  const have = Number.isFinite(stars) && stars > 0 ? stars : 0;
+  const have = starCount(stars);
   const out = {};
   for (const slot of LOADOUT_SLOTS) {
     out[slot] = {};
@@ -58,9 +58,13 @@ export function loadoutUnlocks(stars, table = UNLOCKS) {
   return out;
 }
 
+function starCount(stars) {
+  return typeof stars === "number" && stars > 0 ? stars : 0;
+}
+
 export function isUnlocked(slot, id, stars, table = UNLOCKS) {
   const price = unlockPrice(slot, id, table);
-  return price !== null && (Number.isFinite(stars) ? stars : 0) >= price;
+  return price !== null && starCount(stars) >= price;
 }
 
 export function normalizeLoadout(value, { stars = Infinity, table = UNLOCKS } = {}) {
