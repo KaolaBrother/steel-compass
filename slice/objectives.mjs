@@ -1,11 +1,13 @@
-import { rayTankHitbox, tankHullDistance } from "./ballistics.mjs";
+import { navCellIndex } from "./arena/compile.mjs";
+import { rayTankHitbox, splash, tankHullDistance } from "./ballistics.mjs";
 import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank, tierAt, updateTier } from "./kinematics.mjs";
-import { OBJECTIVES, SPECIALS, TANK } from "./tuning.mjs";
+import { GUNS, NAV_COST, OBJECTIVES, PROPS, SPECIALS, TANK } from "./tuning.mjs";
 
 export const OBJECTIVE_KINDS = Object.freeze(["defend", "hunt", "escort", "breach", "hold"]);
 
 const EPS = 1e-9;
+const LETHAL = Math.min(NAV_COST.molten, NAV_COST.danger);
 const ray = { s: 0, nx: 0, ny: 0 };
 
 function gateAt(arena, name) {
@@ -50,6 +52,7 @@ export function createObjective(arena, spec) {
   if (spec.kind === "breach") return breachObjective(arena, spec);
   if (spec.kind === "hold") return holdObjective(arena, spec);
   const escape = spec.escape ? { at: gateAt(arena, spec.escape.gate), after: spec.escape.after } : null;
+  if (spec.gunboat && !(Array.isArray(spec.gunboat.stations) && spec.gunboat.stations.length >= 2)) throw new Error("a gunboat needs two stations or more");
   return { kind: "hunt", status: "active", progress: 0, markers: [], cause: null, target: null, targets: [], marks: spec.marks ?? 1, down: 0, escape, escapeAt: null, sp: 0, spMax: 0 };
 }
 
@@ -154,6 +157,81 @@ export function createStrongpoint(world, point, { id }) {
   t.sp = point.sp;
   t.spMax = point.sp;
   return t;
+}
+
+export function createGunboat(world, spec, { id, gunners }) {
+  const G = OBJECTIVES.gunboat;
+  const stations = spec.stations.map((p) => [p[0], p[1]]);
+  const [x, y] = stations[0];
+  const boat = createTank(world, { id, faction: "enemy", hull: G.hull, x, y, fx: stations[1][0] - x, fy: stations[1][1] - y });
+  boat.unit = "gunboat";
+  boat.armor = G.armor;
+  boat.gun = null;
+  boat.gunboat = true;
+  boat.length = G.length;
+  boat.width = G.width;
+  boat.gunners = [...gunners];
+  boat.sp = G.salvos * GUNS[PROPS.emplacement.gun].damage;
+  boat.spMax = boat.sp;
+  boat.stations = stations;
+  boat.station = 1;
+  boat.moored = null;
+  boat.salvo = 0;
+  boat.mark = null;
+  return boat;
+}
+
+function markGround(boat, view, events, at) {
+  const p = view.player;
+  const pads = view.pads ?? [];
+  let aim = p && p.sp > 0 ? [p.x, p.y] : null;
+  if (aim === null && pads.length > 0) aim = pads[boat.salvo % pads.length];
+  if (aim === null) return;
+  const G = OBJECTIVES.gunboat;
+  boat.salvo += 1;
+  boat.mark = { x: aim[0], y: aim[1], until: at + G.warn, salvo: boat.salvo };
+  events.push({ type: "gunboat-marked", at, enemy: boat.id, x: aim[0], y: aim[1], radius: G.blast, until: boat.mark.until, salvo: boat.salvo });
+}
+
+export function stepGunboat(boat, view, events) {
+  if (!boat || !(boat.sp > 0)) return;
+  const G = OBJECTIVES.gunboat;
+  const at = view.at;
+  boat.vx = 0;
+  boat.vy = 0;
+  if (boat.mark && at >= boat.mark.until - EPS) {
+    const m = boat.mark;
+    boat.mark = null;
+    events.push({ type: "gunboat-shelled", at, enemy: boat.id, x: m.x, y: m.y, radius: G.blast, salvo: m.salvo });
+    splash(view.ballistics, view.targets, m.x, m.y, G.blast, G.damage, events, { at, source: "enemy", owner: boat.id, spare: boat.faction, exclude: boat.id, active: view.active });
+  }
+  if (boat.moored !== null) {
+    const was = boat.moored;
+    boat.moored += view.dt;
+    if (was < G.mark && boat.moored >= G.mark - EPS && boat.mark === null) markGround(boat, view, events, at);
+    if (boat.moored >= G.hold - EPS) {
+      boat.moored = null;
+      boat.station = (boat.station + 1) % boat.stations.length;
+    }
+    return;
+  }
+  const [tx, ty] = boat.stations[boat.station];
+  const dx = tx - boat.x;
+  const dy = ty - boat.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  const move = G.speed * view.dt;
+  if (d <= move + EPS) {
+    boat.x = tx;
+    boat.y = ty;
+    boat.moored = 0;
+    return;
+  }
+  boat.fx = dx / d;
+  boat.fy = dy / d;
+  boat.tx = boat.fx;
+  boat.ty = boat.fy;
+  boat.x += boat.fx * move;
+  boat.y += boat.fy * move;
 }
 
 export function markTarget(objective, tank, time) {
@@ -287,9 +365,15 @@ export function huntEscaping(objective, time) {
 
 const roadContact = { x: 0, y: 0, nx: 0, ny: 0 };
 
+function lethalAt(nav, x, y) {
+  const i = navCellIndex(nav, x, y);
+  return i >= 0 && nav.cost[i] >= LETHAL && nav.cost[i] < Infinity;
+}
+
 function roadBlocked(objective, view, convoy, x, y) {
   const world = view.world;
   if (!world) return false;
+  if (view.nav && lethalAt(view.nav, x, y) && !lethalAt(view.nav, convoy.x, convoy.y)) return true;
   const r = TANK.radius + OBJECTIVES.escort.blockGap;
   const bit = 1 << convoy.tier;
   const list = world.candidates;

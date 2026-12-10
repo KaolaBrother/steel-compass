@@ -6,7 +6,7 @@ import { armTank, createShellState, fireShell, stepShells } from "./ballistics.m
 import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
 import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayerGun, stepSupports } from "./loadout.mjs";
 import { createArenaMissileContext, createMissileState, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
-import { createBeacon, createConvoy, createObjective, createStrongpoint, huntEscaping, markTarget, stepObjective } from "./objectives.mjs";
+import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
@@ -58,6 +58,7 @@ export function createArenaContext(stage) {
     missiles: createArenaMissileContext(props.arena, props.world),
     upgrades: createUpgrades({ compiled, ballistics: props.ballistics, isActive: props.isActive }),
     isActive: props.isActive,
+    pads: props.emplacements.flatMap((em, id) => (em && compiled.props[id].crew ? [em.pad] : [])),
     visible: (a, b) => canSee(props.planner, a, b),
     random,
     bind: (state) => {
@@ -105,6 +106,7 @@ export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, s
     beacon,
     convoy: null,
     strongpoints: [],
+    gunboat: null,
     twins: null,
     squad: null,
     shells: createShellState(),
@@ -132,6 +134,7 @@ function beginPhase(sim, index, events) {
   state.intermission = null;
   state.convoy = null;
   state.strongpoints = [];
+  state.gunboat = null;
   startPhase(state.director, stage, index, state.time);
   if (spec.objective.kind === "defend" && state.beacon) {
     state.squad.objective = [state.beacon.x, state.beacon.y];
@@ -155,6 +158,12 @@ function beginPhase(sim, index, events) {
     state.squad.target = null;
   } else {
     state.squad.target = null;
+    if (spec.objective.gunboat) {
+      const gunners = ctx.compiled.props.filter((q) => q.kind === "emplacement" && q.crew).map((q) => `prop:${q.id}`);
+      state.gunboat = createGunboat(ctx.world, spec.objective.gunboat, { id: state.nextId, gunners });
+      state.nextId += 1;
+      markTarget(state.objective, state.gunboat, state.time);
+    }
   }
   events.push({ type: "phase-changed", at: state.time, phase: index, phases: stage.phases.length, objective: spec.objective.kind });
 }
@@ -163,6 +172,7 @@ function liveTanks(state) {
   const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
   if (state.convoy) tanks.push(state.convoy);
   for (const s of state.strongpoints) tanks.push(s);
+  if (state.gunboat) tanks.push(state.gunboat);
   return tanks;
 }
 
@@ -481,6 +491,7 @@ export function stepArenaSlice(sim, input = null) {
   stepPlayerGun(sim, allTargets, events, at);
   stepArenaMissiles(ctx.missiles, state.missiles, SIM.dt, events, { at, active: ctx.isActive });
   stepMissileEffects(state.missiles, SIM.dt, events, { at });
+  if (state.gunboat) stepGunboat(state.gunboat, { at, dt: SIM.dt, player: state.alive ? p : null, pads: ctx.pads, targets: allTargets, ballistics: ctx.ballistics, active: ctx.isActive }, events);
   if (beacon && state.pickups.beaconWard === true && beacon.absorb !== true) {
     const hit = events.findLast((e) => e.type === "tank-hit" && e.target === beacon.id && e.absorbed === true);
     absorbBeaconHit(state.pickups, events, { at, x: beacon.x, y: beacon.y, source: hit?.source ?? null });
@@ -501,6 +512,7 @@ export function stepArenaSlice(sim, input = null) {
     convoy: state.convoy,
     strongpoints: state.strongpoints,
     world: ctx.world,
+    nav: ctx.planner.nav,
     active: ctx.isActive,
     spent: state.intermission === null && phaseSpent(state.director) && state.enemies.length === 0,
   }, events);

@@ -12,7 +12,7 @@ import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks } from "./kinematics.mjs";
 import { createPlanner } from "./nav.mjs";
-import { ARMOUR, DRIVE, FIRE, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { ARMOUR, DRIVE, FIRE, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { CARDS } from "./upgrades.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
@@ -1059,6 +1059,9 @@ export const ARENA_STAGE_SIM = Object.freeze({
   convoyGuard: 3,
   holdSlack: 1,
   clearProbe: 3,
+  clearAhead: 9,
+  padSlack: 0.5,
+  markClear: 1,
 });
 
 export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold"]);
@@ -1133,8 +1136,59 @@ function flankGoal(p, marked) {
   return [marked.x + (ux * c - uy * sn) * r, marked.y + (ux * sn + uy * c) * r];
 }
 
+function nearestShooter(sim, p) {
+  let near = null;
+  let best = FIRE.range;
+  for (const t of sim.state.enemies) {
+    if (!(t.sp > 0) || !sim.ctx.visible(p, t)) continue;
+    const d = Math.hypot(t.x - p.x, t.y - p.y);
+    if (d < best) {
+      best = d;
+      near = t;
+    }
+  }
+  return near;
+}
+
+function gunboatAction(sim, navigator, boat) {
+  const { state, ctx } = sim;
+  const p = state.player;
+  let gun = null;
+  let best = Infinity;
+  ctx.compiled.props.forEach((q) => {
+    if (q.kind !== "emplacement" || !q.crew || state.world.props[q.id].state !== "active") return;
+    const d = Math.hypot(boat.x - q.at[0], boat.y - q.at[1]);
+    if (d < best) {
+      best = d;
+      gun = q;
+    }
+  });
+  const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
+  if (!gun) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, support };
+  const pad = ctx.props.emplacements[gun.id].pad;
+  let goal = { at: pad, radius: ARENA_STAGE_SIM.padSlack };
+  const mark = boat.mark;
+  if (mark) {
+    const reach = OBJECTIVES.gunboat.blast + ARENA_STAGE_SIM.markClear;
+    const dx = p.x - mark.x;
+    const dy = p.y - mark.y;
+    const d = Math.hypot(dx, dy);
+    if (d < reach || Math.hypot(pad[0] - mark.x, pad[1] - mark.y) < reach) {
+      const ux = d > 1e-6 ? dx / d : 1;
+      const uy = d > 1e-6 ? dy / d : 0;
+      goal = { at: [mark.x + ux * (reach + 0.5), mark.y + uy * (reach + 0.5)], radius: ARENA_SIM.guardRadius };
+    }
+  }
+  const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], goal, state.time, state.step, null) ?? { x: 0, y: 0 };
+  const shooter = nearestShooter(sim, p);
+  if (!shooter) return { move, aim: null, assist: false, fire: false, support };
+  const { aim, aligned } = stageAim(p, shooter);
+  return { move, aim, assist: true, fire: aligned, support };
+}
+
 function huntAction(sim, navigator) {
   const { state, ctx } = sim;
+  if (state.gunboat && state.gunboat.sp > 0) return gunboatAction(sim, navigator, state.gunboat);
   const p = state.player;
   const objective = state.objective;
   const marked = objective.target !== null ? state.enemies.find((t) => t.id === objective.target) : null;
@@ -1166,14 +1220,18 @@ function huntAction(sim, navigator) {
   return { move, aim, assist: true, fire: aligned && !front(target), support };
 }
 
-function convoyGuardPoint(objective) {
+function pathPoint(objective, along) {
   const path = objective.path;
-  const d = Math.max(0, objective.distance - ARENA_STAGE_SIM.convoyGuard);
+  const d = Math.max(0, Math.min(objective.total, along));
   let leg = 0;
   while (leg + 1 < objective.cum.length && objective.cum[leg + 1] < d) leg += 1;
   const seg = objective.cum[leg + 1] - objective.cum[leg];
   const t = seg > 0 ? (d - objective.cum[leg]) / seg : 0;
   return [path[leg][0] + (path[leg + 1][0] - path[leg][0]) * t, path[leg][1] + (path[leg + 1][1] - path[leg][1]) * t];
+}
+
+function convoyGuardPoint(objective) {
+  return pathPoint(objective, objective.distance - ARENA_STAGE_SIM.convoyGuard);
 }
 
 function escortAction(sim, navigator) {
@@ -1199,7 +1257,10 @@ function escortAction(sim, navigator) {
     const py = convoy.fx;
     const side = (p.x - convoy.x) * px + (p.y - convoy.y) * py >= 0 ? 1 : -1;
     const s = ARENA_STAGE_SIM.convoyGuard;
-    goal = { at: [convoy.x + px * side * s - convoy.fx * 1, convoy.y + py * side * s - convoy.fy * 1], radius: ARENA_SIM.guardRadius };
+    const ahead = (p.x - convoy.x) * convoy.fx + (p.y - convoy.y) * convoy.fy > 0;
+    goal = ahead
+      ? { at: pathPoint(state.objective, state.objective.distance + ARENA_STAGE_SIM.clearAhead), radius: ARENA_SIM.guardRadius }
+      : { at: [convoy.x + px * side * s - convoy.fx * 1, convoy.y + py * side * s - convoy.fy * 1], radius: ARENA_SIM.guardRadius };
   }
   const move = navigate(ctx.planner, ctx.world, navigator, p, [p, convoy, ...state.enemies], goal, state.time, state.step, null);
   return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };

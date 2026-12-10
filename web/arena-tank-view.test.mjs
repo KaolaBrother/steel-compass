@@ -172,7 +172,7 @@ test("a bunker is a four-mesh desert strongpoint with its gun slit in front and 
 
 test("the convoy is a four-mesh courtyard supply wagon with a canvas load, wood trim, lamps and wheels", () => {
   assert.ok(OBJECTIVE_VIEW_KINDS.includes("convoy"));
-  const view = createTankView({ kind: "convoy", id: 8 });
+  const view = createTankView({ kind: "convoy", id: 8, look: "courtyard" });
   assert.equal(view.meshes.length, B.tankMeshes);
   assert.equal(view.faction, "player");
   assert.ok(!TANK_VIEW_KINDS.includes("convoy"));
@@ -188,6 +188,13 @@ test("the convoy is a four-mesh courtyard supply wagon with a canvas load, wood 
   assert.ok(hasColor(view.meshes[3], COURTYARD_LOOK.roof[0]), "courtyard red cargo roof");
   assert.ok(hasColor(view.meshes[0], [1, 0.72, 0.32]), "convoy lamps");
   assert.ok(hasColor(view.meshes[1], [0.07, 0.07, 0.08]), "dark wheels");
+  assert.notEqual(createTankView({ kind: "convoy", id: 10 }).meshes[0].geometry, view.meshes[0].geometry, "the harbour and courtyard convoy geometries are distinct");
+  const scene = new Group();
+  const pool = createTankPool({ scene, look: "courtyard" });
+  pool.acquire({ kind: "basic", id: 11 });
+  pool.release(11);
+  const pooled = pool.acquire({ kind: "convoy", id: 12 });
+  assert.ok(hasColor(pooled.meshes[3], COURTYARD_LOOK.plaster[2]), "the pool passes the stage look through a reskin");
 });
 
 test("stage 2 poses its convoy as an objective view, distinct from the player's hull", () => {

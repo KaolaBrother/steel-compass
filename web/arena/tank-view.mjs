@@ -6,6 +6,7 @@ import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
 import { FORECOURT_LOOK } from "./citadel.mjs";
 import { COURTYARD_LOOK } from "./courtyard.mjs";
 import { DESERT_LOOK } from "./desert.mjs";
+import { HARBOUR_LOOK, SIEGE_LOOK } from "./siege.mjs";
 
 const GOLD = [0.48, 0.33, 0.07];
 const TEAL = [0.08, 0.5, 0.44];
@@ -419,16 +420,16 @@ const BUILDS = {
       turretY: HULL_TOP,
     };
   },
-  convoy(c) {
+  courtyardConvoy() {
     const wood = [0.42, 0.27, 0.14];
     const canvas = COURTYARD_LOOK.plaster[2];
     const lamp = [1, 0.72, 0.32];
     const wheel = (z) => drum(0.28, 0.28, 0.18, 12, { y: 0.28, z, rz: Math.PI / 2, color: DARK });
     return {
       hull: [
-        box(1.58, 0.34, 2.18, { y: 0.62, color: c.hull }),
+        box(1.58, 0.34, 2.18, { y: 0.62, color: GOLD }),
         box(1.76, 0.16, 2.34, { y: 0.84, color: wood }),
-        box(1.5, 0.28, 0.22, { y: 0.74, z: -1.1, rx: -0.16, color: c.accent }),
+        box(1.5, 0.28, 0.22, { y: 0.74, z: -1.1, rx: -0.16, color: TEAL }),
         box(0.28, 0.22, 0.1, { x: -0.54, y: 0.8, z: -1.18, color: lamp }),
         box(0.28, 0.22, 0.1, { x: 0.54, y: 0.8, z: -1.18, color: lamp }),
         box(0.2, 0.42, 0.72, { x: -0.68, y: 1.08, z: 0.78, color: wood }),
@@ -499,6 +500,92 @@ const BUILDS = {
       turretY: 1.46,
     };
   },
+  convoy(c, look) {
+    if (look === "courtyard") return BUILDS.courtyardConvoy();
+    const H = HARBOUR_LOOK;
+    const bottom = [[-0.85, 1.3], [0.85, 1.3], [0.85, -1.3], [-0.85, -1.3]];
+    const top = [[-0.72, 1.2], [0.72, 1.2], [0.72, -0.3], [-0.72, -0.3]];
+    return {
+      hull: [
+        box(1.8, 0.22, 2.7, { y: 0.48, color: H.plankDark }),
+        { geometry: frustumGeometry(0.59, 1.55, bottom.map(([x, z]) => [x, z > 0 ? z : -0.3]), top), color: c.hull },
+        box(1.5, 0.08, 1.6, { y: 1.59, z: 0.45, color: c.accent }),
+        box(1.6, 0.8, 0.9, { y: 0.99, z: -0.85, color: H.plank }),
+        box(1.3, 0.3, 0.06, { y: 1.15, z: -1.31, color: H.lantern }),
+        box(1.7, 0.1, 0.1, { y: 0.66, z: -1.4, color: DARK }),
+      ],
+      turret: [box(0.5, 0.36, 0.5, { y: 0.18, color: H.plankDark }), box(0.2, 0.2, 0.2, { y: 0.46, color: H.lantern })],
+      sides: [
+        drum(0.42, 0.42, 0.22, 14, { z: -0.85, rz: Math.PI / 2, color: TRACK_RGB }),
+        drum(0.42, 0.42, 0.22, 14, { z: 0.85, rz: Math.PI / 2, color: TRACK_RGB }),
+        drum(0.16, 0.16, 0.26, 8, { z: -0.85, rz: Math.PI / 2, color: H.band }),
+        drum(0.16, 0.16, 0.26, 8, { z: 0.85, rz: Math.PI / 2, color: H.band }),
+      ],
+      track: { x: 0.98, h: 0.84, len: 2.6 },
+      muzzle: { x: 0, y: 0.3, z: -0.4 },
+      turretY: 1.55,
+      turretZ: 0.9,
+    };
+  },
+  battery(c) {
+    const S = SIEGE_LOOK;
+    const bottom = [[-1.35, 1.2], [1.35, 1.2], [1.35, -1.2], [-1.35, -1.2]];
+    const top = bottom.map(([x, z]) => [x * 0.86, z * 0.86]);
+    return {
+      hull: [
+        { geometry: frustumGeometry(0, 0.7, bottom, top), color: c.hull },
+        box(2.4, 0.1, 2.1, { y: 0.74, color: S.keepTop }),
+        box(2.5, 0.5, 0.36, { y: 0.95, z: -1.06, color: S.rubble }),
+        box(0.3, 0.42, 0.3, { x: -1.05, y: 1.4, z: -1.06, color: S.keep }),
+        box(0.3, 0.42, 0.3, { x: 1.05, y: 1.4, z: -1.06, color: S.keep }),
+        box(0.7, 0.5, 0.5, { x: 0.7, y: 1.0, z: 0.8, color: S.post }),
+        drum(0.16, 0.16, 0.08, 8, { x: -0.75, y: 0.82, z: 0.8, color: S.ember }),
+        box(0.9, 0.06, 0.6, { y: 1.22, z: 0.8, x: 0.7, color: c.accent }),
+      ],
+      turret: [
+        drum(0.42, 0.42, 0.7, 12, { y: 0.1, rz: Math.PI / 2, color: S.post }),
+        drum(0.3, 0.22, 2.3, 12, { y: 0.16, z: -1.1, rx: -Math.PI / 2 + 0.16, color: DARK }),
+        drum(0.34, 0.34, 0.16, 12, { y: 0.34, z: -2.2, rx: -Math.PI / 2 + 0.16, color: S.ruinTop }),
+      ],
+      sides: [
+        drum(0.62, 0.62, 0.16, 16, { y: 0.1, rz: Math.PI / 2, color: S.post }),
+        drum(0.2, 0.2, 0.22, 8, { y: 0.1, rz: Math.PI / 2, color: S.ruinTop }),
+      ],
+      track: { x: 1.05, h: 1.24, len: 2.3 },
+      muzzle: { x: 0, y: 0.5, z: -2.35 },
+      turretY: 1.0,
+    };
+  },
+  gunboat(c) {
+    const H = HARBOUR_LOOK;
+    const keel = [[-0.98, 2.3], [0.98, 2.3], [0.98, -1.7], [0, -2.6], [-0.98, -1.7]];
+    const deck = [[-1, 2.5], [1, 2.5], [1, -1.8], [0, -2.75], [-1, -1.8]];
+    return {
+      hull: [
+        { geometry: frustumGeometry(-0.35, 0.55, keel.map(([x, z]) => [x * 0.7, z * 0.94]), deck), color: c.hull },
+        { geometry: frustumGeometry(0.55, 0.62, deck, deck.map(([x, z]) => [x * 0.96, z * 0.97])), color: H.plankDark },
+        box(1.94, 0.08, 4.4, { y: 0.24, z: -0.1, color: c.accent }),
+        box(1.2, 0.85, 1.4, { y: 1.04, z: 1.1, color: H.tower }),
+        box(1.3, 0.1, 1.5, { y: 1.5, z: 1.1, color: H.band }),
+        box(1.0, 0.22, 0.06, { y: 1.18, z: 0.39, color: H.lantern }),
+        drum(0.16, 0.2, 0.9, 10, { y: 1.95, z: 1.5, color: DARK }),
+        box(0.06, 1.6, 0.06, { y: 2.2, z: 0.75, color: H.post }),
+      ],
+      turret: [
+        drum(0.5, 0.56, 0.36, 12, { y: 0.18, color: c.turret }),
+        drum(0.2, 0.17, 1.3, 10, { y: 0.42, z: -0.55, rx: -Math.PI / 2 + 0.5, color: DARK }),
+      ],
+      sides: [
+        box(0.08, 0.16, 4.2, { y: 0.06, z: -0.1, color: H.bollard }),
+        box(0.12, 0.12, 0.5, { y: 0.16, z: 1.6, color: H.band }),
+        box(0.12, 0.12, 0.5, { y: 0.16, z: -1.2, color: H.band }),
+      ],
+      track: { x: 0.98, h: 1.12, len: 4.6 },
+      muzzle: { x: 0, y: 0.9, z: -1.1 },
+      turretY: 0.62,
+      turretZ: -1.15,
+    };
+  },
   bastion(c) {
     return {
       hull: [
@@ -518,7 +605,7 @@ const BUILDS = {
 export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper"]);
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
-export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "convoy"]);
+export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
 
 const KIND_INFO = Object.freeze({
   basic: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f8a74), scale: 1 }),
@@ -530,8 +617,10 @@ const KIND_INFO = Object.freeze({
   bulwark: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x4a3012), scale: 1.12 }),
   sapper: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x6b7524), scale: 1 }),
   strongpoint: Object.freeze({ faction: "enemy", hull: DESERT_LOOK.clay, accent: hex(0x7a3b1c), scale: 1 }),
-  convoy: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1.02 }),
   winch: Object.freeze({ faction: "enemy", hull: FORECOURT_LOOK.gallery, accent: hex(0x3a3f4c), scale: 1 }),
+  battery: Object.freeze({ faction: "enemy", hull: SIEGE_LOOK.ruin, accent: hex(0xa8321a), scale: 1 }),
+  gunboat: Object.freeze({ faction: "enemy", hull: hex(0x2b3442), accent: HARBOUR_LOOK.band, scale: 1 }),
+  convoy: Object.freeze({ faction: "player", hull: hex(0xc9b98f), accent: TEAL, scale: 1 }),
   vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
   scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),
   bastion: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1.12 }),
@@ -589,17 +678,19 @@ function trackGeometry(t) {
   return parts;
 }
 
-function kindParts(kind) {
+function kindParts(kind, look = null) {
   const info = KIND_INFO[kind];
   if (!info) throw new Error(`unknown tank view kind: ${kind}`);
   const c = { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent };
-  const built = BUILDS[kind](c);
+  const variant = kind === "convoy" ? (look === "courtyard" ? "courtyard" : "harbour") : null;
+  const built = BUILDS[kind](c, variant);
+  const cache = variant ? `${kind}:${variant}` : kind;
   const scale = info.scale;
   const track = built.track ?? {};
   return {
-    hull: kindGeometry(kind, "hull", () => mergeColored(scaleParts(built.hull, scale))),
-    turret: kindGeometry(kind, "turret", () => mergeColored(scaleParts(built.turret, scale))),
-    track: kindGeometry(kind, "track", () => mergeColored(scaleParts(built.sides ?? trackGeometry(track), scale))),
+    hull: kindGeometry(cache, "hull", () => mergeColored(scaleParts(built.hull, scale))),
+    turret: kindGeometry(cache, "turret", () => mergeColored(scaleParts(built.turret, scale))),
+    track: kindGeometry(cache, "track", () => mergeColored(scaleParts(built.sides ?? trackGeometry(track), scale))),
     trackX: (track.x ?? 1.02) * scale,
     trackY: ((track.h ?? 0.56) / 2) * scale,
     turretY: (built.turretY ?? HULL_TOP) * scale,
@@ -618,9 +709,9 @@ export function facingYaw(fx, fy) {
   return Math.atan2(-fx, -fy);
 }
 
-export function createTankView({ kind, id, height = () => 0 }) {
+export function createTankView({ kind, id, height = () => 0, look = null }) {
   if (!KIND_INFO[kind]) throw new Error(`unknown tank view kind: ${kind}`);
-  let parts = kindParts(kind);
+  let parts = kindParts(kind, look);
   const root = new Group();
   const slope = new Group();
   root.add(slope);
@@ -766,7 +857,7 @@ export function createTankView({ kind, id, height = () => 0 }) {
       if (!KIND_INFO[nextKind]) throw new Error(`unknown tank view kind: ${nextKind}`);
       kind = nextKind;
       id = nextId;
-      parts = kindParts(kind);
+      parts = kindParts(kind, look);
       view.faction = KIND_INFO[kind].faction;
       recoilClock = 0;
       kickClock = 0;
@@ -785,7 +876,7 @@ export function createTankView({ kind, id, height = () => 0 }) {
   return view;
 }
 
-export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height }) {
+export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height, look = null }) {
   const active = new Map();
   const idle = [];
   let created = 0;
@@ -808,7 +899,7 @@ export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height }
         view = idle.shift();
         view.reskin(spec.kind, spec.id);
       } else if (created < size) {
-        view = createTankView({ kind: spec.kind, id: spec.id, height });
+        view = createTankView({ kind: spec.kind, id: spec.id, height, look });
         created += 1;
       } else {
         return null;

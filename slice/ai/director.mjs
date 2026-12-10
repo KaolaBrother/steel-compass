@@ -49,8 +49,8 @@ export function validateStage(stage, arena) {
       }
     }
     const twins = phase.beats.flatMap((beat) => beat.units).filter((u) => u.mark && u.role === "twin").length;
-    const wanted = twins === 2 ? 2 : 1;
-    if (phase.objective.kind === "hunt" && phaseMarked !== wanted) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs one, or a pair of twins`);
+    const wanted = phase.objective.gunboat ? 0 : twins === 2 ? 2 : 1;
+    if (phase.objective.kind === "hunt" && phaseMarked !== wanted) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs ${phase.objective.gunboat ? "none beside its gunboat" : "one, or a pair of twins"}`);
     if (phase.objective.kind !== "hunt" && phaseMarked > 0) problems.push(`phase ${p} marks a unit but is not a hunt`);
     marked += phaseMarked;
   });

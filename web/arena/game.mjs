@@ -36,9 +36,10 @@ import { createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
 import { routeStage, stageHref, stagePageTitle } from "./stage-route.mjs";
-import { PLAYER_VIEW_KINDS, createTankPool, createTankView } from "./tank-view.mjs";
+import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
+import { createShellingMark } from "./shelling.mjs";
 import { createTelegraphs } from "./telegraph.mjs";
 import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
@@ -206,7 +207,7 @@ async function main() {
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
-  const pool = createTankPool({ scene: app.scene, height });
+  const pool = createTankPool({ scene: app.scene, height, look });
   const playerViews = new Map();
   const playerViewFor = (kind) => {
     if (!playerViews.has(kind)) playerViews.set(kind, createTankView({ kind, id: 0, height }));
@@ -216,6 +217,7 @@ async function main() {
   let playerView = playerViewFor(playerKind);
   const loadoutFx = createLoadoutFx(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
+  const shelling = createShellingMark(app.scene, { height });
   const feedback = createCameraFeedback();
   const shots = createShots();
 
@@ -292,6 +294,7 @@ async function main() {
     shots.skip();
     pending.length = 0;
     telegraphs.clear();
+    shelling.clear();
     for (const event of session.opening) pending.push(event);
     loop = makeLoop();
     const kind = session.sim.state.loadout.hull;
@@ -499,7 +502,7 @@ async function main() {
     const live = new Set();
     for (const p of poses) {
       live.add(p.id);
-      if (p.faction === "player" && PLAYER_VIEW_KINDS.includes(p.kind)) {
+      if (p.id === playerView.id) {
         if (!playerView.inScene) playerView.enterScene(app.scene);
         playerView.pose(p);
         continue;
@@ -586,7 +589,7 @@ async function main() {
       }
       const poses = blended(result);
       syncTanks(poses, events, seconds);
-      const player = poses.find((p) => p.faction === "player");
+      const player = poses.find((p) => p.id === playerView.id);
       if (player) lastPlayer = { x: player.x, y: player.y, h: player.h, tx: player.tx, ty: player.ty, vx: player.vx, vy: player.vy };
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
@@ -596,6 +599,7 @@ async function main() {
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
       crate.sync(state.upgrades.drop, height, state.time);
+      shelling.sync(state.gunboat?.sp > 0 ? state.gunboat.mark : null, state.time);
 
       let threats = 0;
       for (const t of state.enemies) if (Math.hypot(t.x - subject.x, t.y - subject.y) < ARENA_GAME.threatRadius) threats += 1;
@@ -759,6 +763,7 @@ async function main() {
       card: card.state(),
       records: records.snapshot(),
       loadoutFx: loadoutFx.snapshot(),
+      shelling: shelling.snapshot(),
       hints: { seen: teaching.seen(), visible: hints.visible() },
       screens: screens.snapshot(),
       audio: audio.snapshot(),

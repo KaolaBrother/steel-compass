@@ -227,7 +227,8 @@ function initialProp(p) {
   if (p.kind === "bridge") return { ...base, state: p.drawbridge ? "lowered" : "intact", sp: PROPS.bridge.sp };
   if (p.kind === "emplacement") {
     const [fx, fy] = unit(p.facing[0], p.facing[1]);
-    return { ...base, state: "active", faction: "enemy", sp: PROPS.emplacement.sp, ax: fx, ay: fy, reload: 0, hold: 0, holder: null };
+    const gun = { ...base, state: "active", faction: "enemy", sp: PROPS.emplacement.sp, ax: fx, ay: fy, reload: 0, hold: 0, holder: null };
+    return p.crew ? { ...gun, manned: false } : gun;
   }
   if (p.kind === "sluice") return { ...base, state: "idle" };
   if (p.kind === "pipeline") return { ...base, state: "intact", tick: null, sections: p.sections.map(() => ({ state: "intact", due: null, fire: null })) };
@@ -1102,8 +1103,10 @@ function stepEmplacement(ctx, state, tanks, shells, q, s, events, at) {
       s.hold = 0;
       s.holder = null;
     }
+    if (q.crew) s.manned = faction !== null && !mixed && faction === s.faction;
   }
   if (s.reload > 0) s.reload = Math.max(0, s.reload - SIM.dt);
+  if (q.crew && s.faction === "player" && !s.manned) return;
   const [x, y] = q.at;
   const tier = tierAt(ctx.world, x, y);
   let target = null;
@@ -1132,7 +1135,7 @@ function stepEmplacement(ctx, state, tanks, shells, q, s, events, at) {
   const reach = table.radius + table.muzzle;
   const shooter = { id: `prop:${q.id}`, faction: s.faction, gun: table.gun, tx: s.ax, ty: s.ay, h: heightAt(ctx.world, x, y), tier };
   fireShell(shells, shooter, events, { at, x: x + s.ax * reach, y: y + s.ay * reach });
-  s.reload = GUNS[table.gun].reload;
+  s.reload = q.crew ? table.crewReload : GUNS[table.gun].reload;
 }
 
 function stepCover(ctx, state, events, at) {
