@@ -70,7 +70,7 @@
 | 风险 | 依据 | 对策 |
 |---|---|---|
 | 帧时间 | v9 的帧成本主要在「每个网格一次绘制」的 CPU 编码上，隐藏的网格也要算（#126）；v9 每个格子一个网格，已经贴着预算 | 新战场把静态世界合并成十几个网格，坦克从 10–12 个网格减到 4 个；场景总网格数不超过 220，写进关卡规则；第 0 波的渲染验证任务先在手机和平板档位上实测 |
-| 触屏手感 | 全向驾驶加瞄准是全新的操作 | 智能瞄准兜底；真实多点触控自动化检查；切片关口由您亲手验收 |
+| 触屏手感 | 全向驾驶加瞄准是全新的操作 | 智能瞄准兜底；真实多点触控自动化检查（C2 与 F4 用触屏驱动通关）。您于 2026-12-10 免去了切片关口的亲手验收（#154），关口凭自动验证和决定 `i154-owner-accept-r4` 通过 |
 | 敌人卡死 | v9 出现过（#120），而 20 个种子的测试没有发现 | 圆形碰撞加滑动、敌人之间软分离、停滞检测；每张图 200 个种子的「无停滞」检查 |
 
 ### 不做的事
@@ -1072,7 +1072,7 @@ together peak at about five seats: one Elite, three Implementer and one Worker.
 | Risk | Evidence | Answer in this plan |
 |---|---|---|
 | Frame time | v9 already sits at the proxy budget (#115, #126); the arena is four to six times larger | the mesh budget as an arena rule; A3 measures instancing and culling before content exists; C1 and F4 re-measure |
-| Touch feel of 360° drive and aim | new to this game | smart aim as the floor; A5's real-touch check; the Owner plays the slice at C2 before 25 further issues are filed |
+| Touch feel of 360° drive and aim | new to this game | smart aim as the floor; A5's real-touch check; the real-touch driver clears the slice at C2 and every stage at F4. The Owner waived the hands-on playtest of the slice on 2026-12-10 (#154); the gate passed on automated verification and decision `i154-owner-accept-r4` |
 | Stuck or jammed enemies | #120; a 20-seed sweep missed it | circles, soft separation, the stall ladder, a 200-seed no-stall invariant per arena |
 | Readability with a moving camera | v9's rule: actors clear the ground by 30 luma (#124) | the rule and its harness carry over; off-screen arrows; stereo placement |
 | Scope | 41 issues | one gate after 16; waves 3–5 are filed after it |

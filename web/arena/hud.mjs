@@ -87,7 +87,6 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   const momentum = node(right, "ahud-momentum", "span");
   const momentumLabel = node(momentum, "ahud-momentum-label");
   const scoreWrap = node(right, "ahud-score-wrap", "div");
-  const chain = node(scoreWrap, "ahud-chain");
   const score = node(scoreWrap, "ahud-score ui-num");
 
   const callouts = node(parent, "ahud-callouts", "div");
@@ -327,8 +326,6 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     targetScore = model.band.score;
     if (targetScore < shownScore) shownScore = targetScore;
     text(score, shownScore);
-    show(chain, model.band.chain > 0);
-    if (model.band.chain > 0) text(chain, `×${model.band.chain}`);
     renderReload(model);
     renderAim(model);
     renderArrows(model);
@@ -375,7 +372,6 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
 
   show(enemies, false);
   show(momentum, false);
-  show(chain, false);
   show(objective, false);
   show(clock, false);
 

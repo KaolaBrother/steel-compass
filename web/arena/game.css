@@ -178,6 +178,12 @@ body {
   pointer-events: auto;
 }
 
+@media (orientation: portrait) and (max-width: 559px) {
+  #screens .arena-pause {
+    top: calc(max(8px, env(safe-area-inset-top, 0px)) + 94px);
+  }
+}
+
 #screens .arena-intro {
   pointer-events: auto;
   overflow-y: auto;

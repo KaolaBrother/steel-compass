@@ -203,6 +203,20 @@ test("a chain increase raises a momentum callout once", () => {
   assert.equal(all("ahud-callout").filter((c) => c.hidden === false).length, 1);
 });
 
+test("the band names the momentum multiplier once", () => {
+  const { hud, one } = mount();
+  hud.render(model({ chain: 3 }));
+  const band = [];
+  const walk = (node) => {
+    if (node.hidden === true) return;
+    if (node.children.length === 0 && typeof node.textContent === "string") band.push(node.textContent);
+    node.children.forEach(walk);
+  };
+  walk(one("ahud-band"));
+  assert.equal(band.filter((value) => value.includes("×3")).length, 1);
+  assert.equal(one("ahud-momentum-label").textContent, "势能 ×3");
+});
+
 test("markers render at projected positions with their label", () => {
   const { hud, all } = mount();
   hud.render(model());
