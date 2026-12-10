@@ -12,7 +12,7 @@ import { armTank, createBallistics, createShellState, fireShell, stepShells } fr
 import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank, createWorld } from "./kinematics.mjs";
 import { evaluateMedals } from "./medals.mjs";
-import { createStageBot, runArenaStage } from "./sim-harness.mjs";
+import { ARENA_SIM, createStageBot, runArenaStage } from "./sim-harness.mjs";
 import { ARENA_BUDGET, DIRECTOR, OBJECTIVES, SIM, TANK } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_02);
@@ -161,6 +161,11 @@ test("on a few seeds the idle bot loses and the escort bot clears", () => {
   const seeds = [3, 7, 9];
   for (const seed of [1, 2, 4]) assert.equal(runArenaStage({ stage: STAGE_02_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_02_ENCOUNTER, bot: "escort", seed }).outcome, "level-complete", `escort seed ${seed}`);
+});
+
+test("the southeast escort bend clears its proven traffic jam without a long enemy stall", () => {
+  const run = runArenaStage({ stage: STAGE_02_ENCOUNTER, bot: "defender", seed: 66, seconds: 60, sweep: true, invinciblePlayer: true });
+  assert.ok(run.sweep.maxStall <= ARENA_SIM.stallLimit, `seed 66 stall ${run.sweep.maxStall}`);
 });
 
 test("scripted bot runs earn each stage-2 medal", () => {

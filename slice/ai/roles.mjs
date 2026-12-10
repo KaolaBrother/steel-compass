@@ -537,7 +537,7 @@ function settle(brain, tank, player, time) {
   brain.face = towardPlayer(tank, player);
 }
 
-function yieldTo(squad, brain, tank, ot, time) {
+function yieldTo(squad, brain, tank, ot, time, tanks = []) {
   const dx = tank.x - ot.x;
   const dy = tank.y - ot.y;
   const side = dx * -ot.fy + dy * ot.fx >= 0 ? 1 : -1;
@@ -546,8 +546,10 @@ function yieldTo(squad, brain, tank, ot, time) {
     tank.y + ot.fx * s * STEERING.yieldStep + ot.fy * STEERING.yieldAhead,
   ]);
   options.push([tank.x - tank.fx * STEERING.yieldStep, tank.y - tank.fy * STEERING.yieldStep]);
+  const clearance = 2 * TANK.radius + STEERING.brakeGap;
   for (const [x, y] of options) {
     if (!standable(squad.planner, x, y)) continue;
+    if (tanks.some((other) => other !== tank && other.sp > 0 && dist(other.x, other.y, x, y) < clearance)) continue;
     brain.yieldAt = [x, y];
     brain.yieldUntil = time + STEERING.yieldTime;
     brain.goal = { at: brain.yieldAt, radius: STEERING.waypointReach / 2 };
@@ -574,7 +576,7 @@ function makeWay(squad, brain, tank, ctx, time) {
     const d = Math.sqrt(dx * dx + dy * dy);
     if (d > reach || d < EPS || (dx * ot.fx + dy * ot.fy) / d < STEERING.yieldCos) continue;
     if (!holding && -(dx * tank.fx + dy * tank.fy) / d < STEERING.yieldCos) continue;
-    if (yieldTo(squad, brain, tank, ot, time)) return;
+    if (yieldTo(squad, brain, tank, ot, time, ctx.tanks)) return;
   }
   if (holding) return;
   let blocker = null;
@@ -588,7 +590,7 @@ function makeWay(squad, brain, tank, ctx, time) {
     blocker = t;
     nearest = d;
   }
-  if (blocker) yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time);
+  if (blocker) yieldTo(squad, brain, tank, { x: blocker.x, y: blocker.y, fx: tank.fx, fy: tank.fy }, time, ctx.tanks);
 }
 
 function runner(squad, brain, tank, player, time) {
