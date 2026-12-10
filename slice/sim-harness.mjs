@@ -3,16 +3,16 @@ import { ENCOUNTERS } from "./encounters.mjs";
 import { GRID, STAGES, TILE_RULES, cellCenter } from "./stage-layouts.mjs";
 import { canSee } from "./ai/perception.mjs";
 import { createBrain, createSquad, fireSquad, inRearArc, roleOf, rolesOf, thinkSquad } from "./ai/roles.mjs";
-import { createNavigator, faceMove, navigate } from "./ai/steering.mjs";
+import { createNavigator, faceMove, findPathAvoiding, navigate } from "./ai/steering.mjs";
 import { compileArena, navCellIndex } from "./arena/compile.mjs";
 import { PROVING_GROUND } from "./arenas/proving-ground.mjs";
 import { armTank, createBallistics, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createSeededRng } from "./bomber-pass.mjs";
 import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
-import { createTank, stepTanks } from "./kinematics.mjs";
-import { createPlanner } from "./nav.mjs";
-import { ARMOUR, DRIVE, DUEL, FIRE, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS, WARDEN } from "./tuning.mjs";
+import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
+import { createPlanner, lineOfSight } from "./nav.mjs";
+import { ARMOUR, DRIVE, DUEL, FIRE, NAV_COST, OBJECTIVES, SIM as STEP, STALL, TANK, TOKENS, UNITS, WARDEN } from "./tuning.mjs";
 import { CARDS } from "./upgrades.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
@@ -1097,6 +1097,18 @@ function stageGoal(mode, sim) {
     const k = ARENA_STAGE_SIM.guardShare;
     return { at: [b[0] + (s[0] - b[0]) * k, b[1] + (s[1] - b[1]) * k], radius: ARENA_SIM.guardRadius };
   }
+  if (OBJECTIVE_BOTS.includes(mode) && state.objective && state.intermission === null) {
+    const o = state.objective;
+    if (o.kind === "hold") {
+      const zone = o.zones[o.index];
+      if (zone) return { at: zone.at, radius: ARENA_STAGE_SIM.holdSlack };
+    }
+    if (o.kind === "breach") {
+      const s = state.strongpoints.find((t) => t.sp > 0);
+      if (s) return { at: [s.x - s.fx * ARENA_STAGE_SIM.flankRange, s.y - s.fy * ARENA_STAGE_SIM.flankRange], radius: ARENA_SIM.guardRadius };
+    }
+    if (o.kind === "escort" && state.convoy && state.convoy.sp > 0) return { at: convoyGuardPoint(o), radius: ARENA_SIM.guardRadius };
+  }
   const marked = state.objective.kind === "hunt" && state.objective.target !== null ? state.enemies.find((t) => t.id === state.objective.target) : null;
   let near = marked ?? null;
   if (!near) {
@@ -1108,6 +1120,10 @@ function stageGoal(mode, sim) {
         near = t;
       }
     }
+  }
+  if (near && !ctx.visible(p, near)) {
+    const spot = firingSpot(sim, p, near);
+    if (spot !== null) return { at: spot, radius: ARENA_SIM.guardRadius };
   }
   return near ? { at: [near.x, near.y], radius: ARENA_SIM.huntRadius } : null;
 }
@@ -1247,7 +1263,9 @@ function pathPoint(objective, along) {
   while (leg + 1 < objective.cum.length && objective.cum[leg + 1] < d) leg += 1;
   const seg = objective.cum[leg + 1] - objective.cum[leg];
   const t = seg > 0 ? (d - objective.cum[leg]) / seg : 0;
-  return [path[leg][0] + (path[leg + 1][0] - path[leg][0]) * t, path[leg][1] + (path[leg + 1][1] - path[leg][1]) * t];
+  const x = path[leg][0] + (path[leg + 1][0] - path[leg][0]) * t;
+  const y = path[leg][1] + (path[leg + 1][1] - path[leg][1]) * t;
+  return [x, y];
 }
 
 function convoyGuardPoint(objective) {
@@ -1261,29 +1279,88 @@ function escortAction(sim, navigator) {
   const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
   if (!convoy || !(convoy.sp > 0)) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };
   let threat = null;
-  let best = ARENA_STAGE_SIM.escortReach;
+  let best = Infinity;
+  const waiting = state.objective.waiting === true;
   for (const t of state.enemies) {
-    if (!(t.sp > 0) || !ctx.visible(p, t)) continue;
+    if (!(t.sp > 0)) continue;
     const d = Math.hypot(t.x - convoy.x, t.y - convoy.y);
+    const firing = canSee(ctx.planner, t, convoy);
+    if (!ctx.visible(p, t) && !firing && d >= TANK.radius * 4) continue;
+    if (d >= ARENA_STAGE_SIM.escortReach && !(waiting && firing)) continue;
     if (d < best) {
       best = d;
       threat = t;
     }
   }
   let goal = { at: threat ? flankGoal(p, threat) : convoyGuardPoint(state.objective), radius: ARENA_SIM.guardRadius };
+  if (threat !== null && !ctx.visible(p, threat) && findPathAvoiding(ctx.planner, [p.x, p.y], goal.at, [], {}) === null) {
+    const spot = firingSpot(sim, p, threat);
+    if (spot !== null) goal = { at: spot, radius: ARENA_SIM.guardRadius };
+  }
   const b = state.objective.blockedAt;
-  if (!threat && state.objective.waiting && b && Math.hypot(p.x - b[0], p.y - b[1]) < ARENA_STAGE_SIM.clearProbe) {
+  const nav = ctx.planner.nav;
+  const bi = b !== null ? navCellIndex(nav, b[0], b[1]) : -1;
+  const bSafe = bi >= 0 && nav.blocked[bi] === 0 && nav.cost[bi] < Math.min(NAV_COST.molten, NAV_COST.danger);
+  const nearB = b !== null && Math.hypot(p.x - b[0], p.y - b[1]) < ARENA_STAGE_SIM.clearProbe;
+  const enemyB = b !== null && state.enemies.some((t) => t.sp > 0 && Math.hypot(t.x - b[0], t.y - b[1]) < 2 * TANK.radius + TANK.radius);
+  const engaged = state.objective.waiting && b !== null && bSafe && (nearB || enemyB || navigator.escortSide !== 0 || navigator.escortAhead === true);
+  if (engaged) {
     const px = -convoy.fy;
     const py = convoy.fx;
-    const side = (p.x - convoy.x) * px + (p.y - convoy.y) * py >= 0 ? 1 : -1;
     const s = ARENA_STAGE_SIM.convoyGuard;
-    const ahead = (p.x - convoy.x) * convoy.fx + (p.y - convoy.y) * convoy.fy > 0;
-    goal = ahead
-      ? { at: pathPoint(state.objective, state.objective.distance + ARENA_STAGE_SIM.clearAhead), radius: ARENA_SIM.guardRadius }
-      : { at: [convoy.x + px * side * s - convoy.fx * 1, convoy.y + py * side * s - convoy.fy * 1], radius: ARENA_SIM.guardRadius };
+    const ahead = (p.x - convoy.x) * convoy.fx + (p.y - convoy.y) * convoy.fy > 0 && Math.hypot(p.x - b[0], p.y - b[1]) >= 2 * TANK.radius;
+    const clearAt = pathPoint(state.objective, state.objective.distance + ARENA_STAGE_SIM.clearAhead);
+    const ci = navCellIndex(ctx.planner.nav, clearAt[0], clearAt[1]);
+    const clearSafe = ci >= 0 && ctx.planner.nav.blocked[ci] === 0 && ctx.planner.nav.cost[ci] < Math.min(NAV_COST.molten, NAV_COST.danger);
+    if (ahead && clearSafe) {
+      goal = { at: clearAt, radius: ARENA_SIM.guardRadius };
+      navigator.escortAhead = true;
+      navigator.escortSide = 0;
+    } else {
+      const spot = (side) => [convoy.x + px * side * s - convoy.fx * 1, convoy.y + py * side * s - convoy.fy * 1];
+      const open = (at) => {
+        const i = navCellIndex(ctx.planner.nav, at[0], at[1]);
+        return i >= 0 && ctx.planner.nav.blocked[i] === 0;
+      };
+      if (navigator.escortSide && !open(spot(navigator.escortSide))) navigator.escortSide = 0;
+      if (!navigator.escortSide) {
+        const o1 = open(spot(1));
+        const o2 = open(spot(-1));
+        navigator.escortSide = o1 !== o2 ? (o1 ? 1 : -1) : (p.x - b[0]) * px + (p.y - b[1]) * py >= 0 ? 1 : -1;
+      }
+      goal = { at: spot(navigator.escortSide), radius: ARENA_SIM.guardRadius * 0.5 };
+      navigator.escortAhead = false;
+    }
+  } else {
+    navigator.escortSide = 0;
+    navigator.escortAhead = false;
   }
   const move = navigate(ctx.planner, ctx.world, navigator, p, [p, convoy, ...state.enemies], goal, state.time, state.step, null);
   return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };
+}
+
+function firingSpot(sim, p, threat) {
+  const { ctx } = sim;
+  const planner = ctx.planner;
+  const nav = planner.nav;
+  const ft = tierAt(ctx.world, threat.x, threat.y);
+  const cand = [];
+  for (const r of [6, 9, 12, 16, 20]) {
+    for (let k = 0; k < 12; k += 1) {
+      const a = (Math.PI * 2 * k) / 12;
+      const x = threat.x + Math.cos(a) * r;
+      const y = threat.y + Math.sin(a) * r;
+      const i = navCellIndex(nav, x, y);
+      if (i < 0 || nav.blocked[i] !== 0) continue;
+      if (!lineOfSight(planner, x, y, tierAt(ctx.world, x, y), threat.x, threat.y, ft)) continue;
+      cand.push([Math.hypot(x - p.x, y - p.y), x, y]);
+    }
+  }
+  cand.sort((a, b) => a[0] - b[0]);
+  for (const [, x, y] of cand.slice(0, 8)) {
+    if (findPathAvoiding(planner, [p.x, p.y], [x, y], [], {}) !== null) return [x, y];
+  }
+  return null;
 }
 
 function screenedBy(p, t, cover) {

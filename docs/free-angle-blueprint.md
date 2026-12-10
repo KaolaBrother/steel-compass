@@ -1595,7 +1595,19 @@ document first.
    of 400 SP and the stage 7 winch houses of 380 SP no longer overflow the HUD. Stage 10 has
    two phases (defend, then breach); its boss gate and duel floor
    stand ready for D13 (#169) to add the boss phase.
-10. **The Warden (D11, #167)** — additions only; v9 and the shapes above keep their meaning.
+10. **The Ghost (D8, #164)** — additions only; the shapes above keep their meaning. A hunt beat
+   unit authored `role: "ghost"` (a `ROLES` key) spawns with `ghost: true`. A ghost tank is
+   `hidden: true` whenever `concealedAt(arena, x, y)` (exported by `slice/nav.mjs`, the id of
+   the covering canopy or fog entry, else `null`) is not `null` and its `revealUntil` has
+   passed; a ghost that commits a special holds `revealUntil` through the attack plus
+   `GHOST.reveal` s. The sim emits `ghost-hidden { at, enemy, x, y }` and
+   `ghost-revealed { at, enemy, x, y }` on the flip, and `ghost-track { at, enemy, x, y, fx,
+   fy }` each `GHOST.trackStep` m it moves while concealed; the view drops `hidden` tanks from
+   the poses, the HUD and the aim line, and draws `ghost-track` decals that fade over
+   `GHOST.trackFade` s. `ctx.visible(a, b)` reports a pair seen when `canSee` does or when one
+   member is a ghost that is not `hidden`, so a concealed ghost cannot be auto-aimed and a
+   revealed one can.
+11. **The Warden (D11, #167)** — additions only; v9 and the shapes above keep their meaning.
    `createArenaSlice(stage, { phase })` starts at that phase index (default 0), and
    `createArenaSession` and the arena page's `?phase=N` (1-based) pass it on. A hunt objective
    may carry `boss` (one of `DUEL_ENCOUNTERS` of `slice/duel.mjs`, so far `warden`); the

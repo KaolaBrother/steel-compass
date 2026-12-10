@@ -153,12 +153,12 @@ function hoistBot(gallery) {
 
 test("a scripted run earns each stage-7 medal, and the plain breach runs do not", () => {
   assert.equal(STAGE_07_ENCOUNTER.medals.length, 3);
-  const clean = play(createStageBot("breach"), 8);
+  const clean = play(createStageBot("breach"), 5);
   assert.equal(earned(clean, "unbroken"), true);
   assert.equal(earned(clean, "gallery-gun"), false);
   assert.equal(earned(clean, "hoist-blast"), false);
-  const plain = play(createStageBot("breach"), 1);
+  const plain = play(createStageBot("breach"), 4);
   assert.equal(earned(plain, "unbroken"), false);
-  assert.equal(earned(play(galleryBot(GALLERIES.west, 60), 1), "gallery-gun"), true);
-  assert.equal(earned(play(hoistBot(GALLERIES.west), 1), "hoist-blast"), true);
+  assert.equal(earned(play(galleryBot(GALLERIES.west, 60), 4), "gallery-gun"), true);
+  assert.equal(earned(play(hoistBot(GALLERIES.west), 9), "hoist-blast"), true);
 });

@@ -1,8 +1,9 @@
-import { arenaRevision, compileArena, navCellIndex } from "./arena/compile.mjs";
+import { arenaRevision, compileArena, navCellCentre, navCellIndex } from "./arena/compile.mjs";
 import { canSee } from "./ai/perception.mjs";
 import { createDirector, phaseMarks, phaseSpent, startPhase, stepDirector } from "./ai/director.mjs";
 import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad, twinsApart, twinsTogether } from "./ai/roles.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
+import { concealedAt } from "./nav.mjs";
 import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
 import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayerGun, stepSupports } from "./loadout.mjs";
 import { createArenaMissileContext, createMissileState, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
@@ -12,7 +13,7 @@ import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepP
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, DUEL, NAV_COST, PICKUP, ROLES, SIM, STAGE, UNITS, WARDEN } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, DUEL, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, WARDEN } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
@@ -36,9 +37,50 @@ function mix(seed, salt) {
   return (Math.imul((seed >>> 0) ^ salt, 0x9e3779b1) >>> 0) || salt;
 }
 
+function escortPaths(stage, compiled) {
+  const paths = [];
+  for (const phase of stage.phases ?? []) {
+    const objective = phase.objective;
+    if (objective?.kind !== "escort") continue;
+    const path = objective.path ?? compiled.markers.convoy;
+    if (Array.isArray(path) && path.length >= 2) paths.push(path);
+  }
+  return paths;
+}
+
+function markRoadLanes(nav, paths) {
+  const band = 2 * TANK.radius + 1 + nav.cell;
+  const band2 = band * band;
+  for (let i = 0; i < nav.columns * nav.rows; i += 1) {
+    if (nav.lane[i] !== 0) continue;
+    const [x, y] = navCellCentre(nav, i);
+    for (const path of paths) {
+      for (let k = 0; k + 1 < path.length; k += 1) {
+        const [ax, ay] = path[k];
+        const [bx, by] = path[k + 1];
+        const ex = bx - ax;
+        const ey = by - ay;
+        const l2 = ex * ex + ey * ey;
+        let t = l2 === 0 ? 0 : ((x - ax) * ex + (y - ay) * ey) / l2;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const dx = ax + ex * t - x;
+        const dy = ay + ey * t - y;
+        if (dx * dx + dy * dy <= band2) {
+          nav.lane[i] = 2;
+          k = path.length;
+          break;
+        }
+      }
+      if (nav.lane[i] !== 0) break;
+    }
+  }
+}
+
 export function createArenaContext(stage) {
   const compiled = compiledArena(stage.arena);
   const props = createWorldProps(compiled);
+  const roads = escortPaths(stage, compiled);
+  if (roads.length > 0) markRoadLanes(props.planner.nav, roads);
   const box = { state: null };
   const random = () => {
     const state = box.state;
@@ -60,7 +102,7 @@ export function createArenaContext(stage) {
     upgrades: createUpgrades({ compiled, ballistics: props.ballistics, isActive: props.isActive }),
     isActive: props.isActive,
     pads: props.emplacements.flatMap((em, id) => (em && compiled.props[id].crew ? [em.pad] : [])),
-    visible: (a, b) => canSee(props.planner, a, b),
+    visible: (a, b) => canSee(props.planner, a, b) || ((a?.ghost === true || b?.ghost === true) && a?.hidden !== true && b?.hidden !== true),
     random,
     bind: (state) => {
       box.state = state;
@@ -144,7 +186,7 @@ function beginPhase(sim, index, events) {
     state.squad.objective = [state.beacon.x, state.beacon.y];
     state.squad.target = state.beacon;
   } else if (spec.objective.kind === "escort") {
-    state.convoy = createConvoy(ctx.world, state.objective.path, { id: state.nextId });
+    state.convoy = createConvoy(ctx.world, state.objective.path, { id: state.nextId, sp: state.objective.convoySp });
     state.nextId += 1;
     state.squad.objective = [state.convoy.x, state.convoy.y];
     state.squad.target = state.convoy;
@@ -204,11 +246,19 @@ function spawnEnemy(sim, entry, [x, y], events) {
   const id = state.nextId;
   state.nextId += 1;
   const tank = armTank(createTank(ctx.world, { id, faction: "enemy", hull: UNITS[entry.unit].hull, x, y, fx: goal.x - x, fy: goal.y - y }), entry.unit);
+  if (entry.sp > 0) {
+    tank.sp = entry.sp;
+    tank.spMax = entry.sp;
+  }
   if (entry.carrier) tank.carrier = entry.carrier;
   if (entry.mark) tank.marked = true;
   if (entry.escort) tank.escort = true;
   const role = entry.role ?? roleOf(entry.unit, Math.floor(ctx.random() * rolesOf(entry.unit).length));
   const brain = createBrain(tank, role, ctx.random);
+  if (role === "ghost") {
+    tank.ghost = true;
+    tank.hidden = concealedAt(ctx.arena, tank.x, tank.y) !== null;
+  }
   state.enemies.push(tank);
   state.brains.push(brain);
   if (entry.mark) markTarget(state.objective, tank, state.time);
@@ -429,6 +479,33 @@ function reap(sim, from, events) {
   }
 }
 
+function syncGhosts(sim, events) {
+  const { ctx, state } = sim;
+  const at = state.time;
+  for (const t of state.enemies) {
+    if (t.ghost !== true) continue;
+    if (t.attack && t.attack.stage !== "aim") t.revealUntil = at + t.attack.remaining + GHOST.reveal;
+    const concealed = concealedAt(ctx.arena, t.x, t.y) !== null;
+    const hidden = concealed && at >= (t.revealUntil ?? -Infinity);
+    if (hidden !== (t.hidden === true)) {
+      t.hidden = hidden;
+      if (hidden) events.push({ type: "ghost-hidden", at, enemy: t.id, x: t.x, y: t.y });
+      else events.push({ type: "ghost-revealed", at, enemy: t.id, x: t.x, y: t.y });
+    }
+    if (!concealed) {
+      t.trackAcc = 0;
+      continue;
+    }
+    t.trackAcc = (t.trackAcc ?? 0) + Math.hypot(t.x - (t.trackX ?? t.x), t.y - (t.trackY ?? t.y));
+    t.trackX = t.x;
+    t.trackY = t.y;
+    if (t.trackAcc >= GHOST.trackStep) {
+      t.trackAcc = 0;
+      events.push({ type: "ghost-track", at, enemy: t.id, x: t.x, y: t.y, fx: t.fx, fy: t.fy });
+    }
+  }
+}
+
 function syncTwins(sim, events) {
   const { ctx, state } = sim;
   const at = state.time;
@@ -622,6 +699,8 @@ export function stepArenaSlice(sim, input = null) {
   stepTanks(ctx.world, all, actions);
   if (boss) wardenAfterDrive(boss);
   syncTwins(sim, events);
+
+  syncGhosts(sim, events);
 
   if (state.alive) {
     if (stepFireControl(state.playerFc, p, playerAction, { tanks: all, visible: ctx.visible })) {

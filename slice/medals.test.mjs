@@ -135,7 +135,7 @@ test("a scripted run earns each stage-1 medal", () => {
   const barrel = runScript({ seed: 6, script: barrelScriptFactory() });
   assert.equal(earned(barrel, "drum-bloom"), true);
   const hunter = createStageBot("hunter");
-  const banked = runScript({ seed: 30, script: (sim) => hunter(sim) });
+  const banked = runScript({ seed: 4, script: (sim) => hunter(sim) });
   assert.equal(earned(banked, "banked-shell"), true);
 });
 

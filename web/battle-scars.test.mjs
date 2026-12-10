@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Scene } from "@vrpai/sdk";
+import { GHOST } from "../slice/tuning.mjs";
 import { createSlice, stepSlice } from "../slice/game-slice.mjs";
 import { createDefenderBot } from "../slice/sim-harness.mjs";
 import { GRID, STAGES } from "../slice/stage-layouts.mjs";
@@ -111,7 +112,7 @@ function sceneMesh(scene, name) {
 
 test("the layer table keeps ground, scars, spawn pads, telegraphs and pickup rings in order", () => {
   const order = SCAR_LAYERS.map((layer) => layer.name);
-  assert.deepEqual(order, ["ground", "scorch", "rubbleDust", "wreckStain", "spawnPads", "telegraphs", "pickupRings"]);
+  assert.deepEqual(order, ["ground", "tracks", "scorch", "rubbleDust", "wreckStain", "spawnPads", "telegraphs", "pickupRings"]);
   for (let index = 1; index < SCAR_LAYERS.length; index += 1) {
     assert.ok(SCAR_LAYERS[index].y >= SCAR_LAYERS[index - 1].y, `${order[index]} sits above ${order[index - 1]}`);
   }
@@ -294,6 +295,31 @@ test("a scripted 60 s stage-2 fight leaves one rubble pile per destroyed brick a
     );
     assert.equal(after.scorch, 0);
     assert.equal(after.wreck, 0);
+  });
+});
+
+test("a ghost-track lays a fading tread print and the pool caps at trackCap", () => {
+  withCanvas(() => {
+    const scene = new Scene();
+    const scars = createBattleScars(scene, { groundTop: GROUND_TOP });
+    scars.update(0, [{ type: "ghost-track", enemy: 9, x: 3, y: -4, fx: 0.6, fy: 0.8 }], null);
+    const mesh = sceneMesh(scene, "scar:track:0");
+    assert.ok(mesh, "tread print in scene");
+    assert.equal(scars.snapshot().tracks.length, 1);
+    assert.equal(mesh.material.opacity, BATTLE_SCARS.trackOpacity);
+    const want = Math.atan2(-0.6, -0.8);
+    assert.ok(Math.abs(mesh.rotation.y - want) < 1e-9);
+    for (let index = 0; index < BATTLE_SCARS.trackCap + 8; index += 1) {
+      scars.update(0, [{ type: "ghost-track", enemy: 9, x: index, y: 9, fx: 1, fy: 0 }], null);
+    }
+    assert.equal(scars.snapshot().trackPool, BATTLE_SCARS.trackCap);
+    const before = scene.children.filter((child) => child.name.startsWith("scar:track:") && child.visible).length;
+    assert.equal(before, BATTLE_SCARS.trackCap);
+    for (let frame = 0; frame < (GHOST.trackFade + 1) * 60; frame += 1) scars.update(1 / 60, [], null);
+    assert.equal(scars.snapshot().tracks.length, 0);
+    assert.equal(scene.children.filter((child) => child.name.startsWith("scar:track:") && child.visible).length, 0);
+    scars.clear();
+    assert.equal(scars.snapshot().trackPool, BATTLE_SCARS.trackCap);
   });
 });
 
