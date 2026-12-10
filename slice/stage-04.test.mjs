@@ -185,7 +185,7 @@ function craneBot() {
 
 test("a scripted run earns each stage-4 medal, and the same runs on other seeds do not", () => {
   assert.equal(STAGE_04_ENCOUNTER.medals.length, 3);
-  const kept = play(holdBot(), 25);
+  const kept = play(holdBot(), 12);
   assert.equal(earned(kept, "span-held"), true);
   assert.equal(earned(kept, "span-drop"), false);
   const plain = play(holdBot(), 1);

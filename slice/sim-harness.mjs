@@ -1350,7 +1350,7 @@ function holdAction(sim, navigator) {
   const { state, ctx } = sim;
   const p = state.player;
   const zone = state.objective.zones[state.objective.index];
-  if (!zone) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  if (!zone) return huntAction(sim, navigator);
   const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], { at: zone.at, radius: ARENA_STAGE_SIM.holdSlack }, state.time, state.step, null);
   let mark = null;
   let best = Infinity;
