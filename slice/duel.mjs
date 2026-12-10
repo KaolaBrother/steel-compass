@@ -3,9 +3,9 @@ import { applyDamage, armTank, fireShell, rayShape } from "./ballistics.mjs";
 import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank } from "./kinematics.mjs";
 import { flattenChunks } from "./world-props.mjs";
-import { ARENA, DUEL, FIRE, HULLS, MARSHAL, SIM, TANK, WARDEN } from "./tuning.mjs";
+import { ARENA, CROWN, DUEL, FIRE, HULLS, MARSHAL, SIM, TANK, WARDEN } from "./tuning.mjs";
 
-export const DUEL_SPECS = Object.freeze({ warden: WARDEN, marshal: MARSHAL });
+export const DUEL_SPECS = Object.freeze({ warden: WARDEN, marshal: MARSHAL, crown: CROWN });
 export const DUEL_ENCOUNTERS = Object.freeze(Object.keys(DUEL_SPECS));
 
 const EPS = 1e-9;

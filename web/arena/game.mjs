@@ -12,7 +12,7 @@ import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
-import { ARENA_VIEW, HULLS, SIM } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, CROWN, HULLS, SIM } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
@@ -45,6 +45,7 @@ import { createStormView } from "./weather-view.mjs";
 import { createDuelLines } from "./duel-lines.mjs";
 import { createMarshalRacks } from "./marshal-racks.mjs";
 import { createShellingMark } from "./shelling.mjs";
+import { createCrownView } from "./crown-view.mjs";
 import { createTelegraphs } from "./telegraph.mjs";
 import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
@@ -245,6 +246,8 @@ async function main() {
   const shelling = createShellingMark(app.scene, { height });
   const duelLines = createDuelLines(app.scene, { height });
   const marshalRacks = createMarshalRacks(app.scene);
+  const crownView = createCrownView(app.scene, { height });
+  const crownShelling = createShellingMark(app.scene, { height, radius: CROWN.barrage.blast, warn: CROWN.barrage.warn });
   const feedback = createCameraFeedback();
   const shots = createShots();
 
@@ -329,6 +332,8 @@ async function main() {
     shelling.clear();
     duelLines.clear();
     marshalRacks.clear();
+    crownView.clear();
+    crownShelling.clear();
     for (const event of session.opening) {
       pending.push(event);
       runEvents.push(event);
@@ -658,6 +663,8 @@ async function main() {
       const duelBoss = state.duel?.boss != null ? state.enemies.find((t) => t.id === state.duel.boss) ?? null : null;
       duelLines.sync(duelBoss, state.time);
       marshalRacks.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, state.time);
+      crownView.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, state.time);
+      crownShelling.sync(duelBoss?.crown?.mark ?? null, state.time);
 
       let threats = 0;
       for (const t of state.enemies) if (Math.hypot(t.x - subject.x, t.y - subject.y) < ARENA_GAME.threatRadius) threats += 1;
@@ -824,6 +831,8 @@ async function main() {
       shelling: shelling.snapshot(),
       duelLines: duelLines.snapshot(),
       marshalRacks: marshalRacks.snapshot(),
+      crownView: crownView.snapshot(),
+      crownShelling: crownShelling.snapshot(),
       duel: state.duel ? { stage: state.duel.stage, phase: state.duel.phase, boss: state.duel.boss } : null,
       hints: { seen: teaching.seen(), visible: hints.visible() },
       screens: screens.snapshot(),

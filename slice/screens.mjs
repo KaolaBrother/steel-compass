@@ -870,9 +870,9 @@ export function arenaHudModel(input, seams) {
   };
 }
 
-export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅" });
+export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠" });
 export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头", racks: "弹架打开 · 打尾部" });
-export const ARENA_DUEL_CALLS = Object.freeze({ volley: "导弹齐射", rackLost: "击落弹架" });
+export const ARENA_DUEL_CALLS = Object.freeze({ volley: "导弹齐射", rackLost: "击落弹架", sweep: "光束横扫", turretLost: "击毁角炮", collar: "护盾落下", core: "核心开启 · 打尾部" });
 
 export function arenaCalloutFor(event) {
   if (event === null || typeof event !== "object" || typeof event.type !== "string") return null;
@@ -904,6 +904,16 @@ export function arenaCalloutFor(event) {
   }
   if (event.type === "marshal-rack-lost") {
     return { icon: "star", tone: "player", text: ARENA_DUEL_CALLS.rackLost };
+  }
+  if (event.type === "duel-commitment-started" && event.kind === "sweep") {
+    return { icon: "warning", tone: "info", text: ARENA_DUEL_CALLS.sweep };
+  }
+  if (event.type === "crown-turret-lost") {
+    return { icon: "star", tone: "player", text: ARENA_DUEL_CALLS.turretLost };
+  }
+  if (event.type === "boss-phase-changed" && event.encounter === "crown") {
+    const text = event.phase === 1 ? ARENA_DUEL_CALLS.collar : event.phase === 2 ? ARENA_DUEL_CALLS.core : undefined;
+    return text === undefined ? null : { icon: "star", tone: "player", text };
   }
   return null;
 }

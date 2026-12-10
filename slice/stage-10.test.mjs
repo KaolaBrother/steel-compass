@@ -38,7 +38,7 @@ test("The Last Siege passes every arena rule with an empty allow-list and keeps 
   for (const [key, limit] of Object.entries(ARENA_BUDGET)) assert.ok(compiled.budget[key] <= limit, `${key} ${compiled.budget[key]} > ${limit}`);
 });
 
-test("The Last Siege is stage 10 of the siege: the beacon inside two rings, five timed wall sections and a boss floor of twelve metres", () => {
+test("The Last Siege is stage 10 of the siege: the beacon inside two rings, five timed wall sections and a boss floor of twelve metres beside its gate", () => {
   assert.equal(STAGE_10.level, 10);
   assert.equal(STAGE_10.biome, "siege");
   assert.equal(STAGE_10.look, "siege");
@@ -47,28 +47,30 @@ test("The Last Siege is stage 10 of the siege: the beacon inside two rings, five
   assert.equal(sections.length, SECTIONS.length);
   assert.deepEqual(sections.map((p) => p.time), SECTIONS.map((s) => s.time));
   for (const p of sections) assert.ok(collapseSlab(p).length > 0, `section ${p.id} leaves rubble`);
-  assert.equal(STAGE_10.boss.gate, "north");
-  assert.ok(compiled.markers.gates.some((g) => g.name === STAGE_10.boss.gate));
+  assert.equal(STAGE_10.boss.gate, "east");
+  const gate = compiled.markers.gates.find((g) => g.name === STAGE_10.boss.gate);
   const floor = STAGE_10.boss.floor;
   assert.ok(2 * floor.circle[2] >= 12, `floor ${2 * floor.circle[2]} m`);
+  assert.ok(Math.hypot(gate.at[0] - floor.circle[0], gate.at[1] - floor.circle[1]) < 2 * floor.circle[2], "the crawler enters the floor straight from its gate");
 });
 
-test("the encounter defends the beacon and then breaches the two siege batteries, its par above stage 9's", () => {
+test("the encounter defends the beacon, breaches the two siege batteries and then duels the Crown, its par above stage 9's", () => {
   const { roster, problems } = validateStage(STAGE_10_ENCOUNTER, compiled);
   assert.deepEqual(problems, []);
   assert.ok(roster >= DIRECTOR.roster[0] && roster <= DIRECTOR.roster[1]);
-  assert.deepEqual(STAGE_10_ENCOUNTER.phases.map((p) => p.objective.kind), ["defend", "breach"]);
+  assert.deepEqual(STAGE_10_ENCOUNTER.phases.map((p) => p.objective.kind), ["defend", "breach", "hunt"]);
+  assert.equal(STAGE_10_ENCOUNTER.phases[2].objective.boss, "crown");
   const points = BREACH.phases[0].objective.points;
   assert.deepEqual(points.map((p) => p.name), BATTERIES.map((b) => b.name));
   assert.ok(points.every((p) => p.form === "battery" && p.sp === BATTERY_SP));
   assert.ok(STAGE_10_ENCOUNTER.par > STAGE_09_ENCOUNTER.par);
 });
 
-test("a breach run holds the beacon, then breaks both batteries, while a wall section falls in play", () => {
+test("a breach run holds the beacon, then breaks both batteries while a wall section falls in play, and meets the Crown", () => {
   const r = play(STAGE_10_ENCOUNTER, createStageBot("breach"), 1);
-  assert.equal(r.sim.state.outcome, "level-complete");
   const settled = r.log.filter((e) => e.type === "objective-progress" && e.status !== "active").map((e) => [e.kind, e.status]);
-  assert.deepEqual(settled, [["defend", "won"], ["breach", "won"]]);
+  assert.deepEqual(settled.slice(0, 2), [["defend", "won"], ["breach", "won"]]);
+  assert.ok(r.log.some((e) => e.type === "boss-incoming" && e.encounter === "crown"));
   const fell = r.log.filter((e) => e.type === "prop-settled" && e.kind === "collapse");
   assert.ok(fell.length >= 2, `${fell.length} sections fell`);
   const breachAt = r.log.find((e) => e.type === "objective-progress" && e.kind === "defend" && e.status === "won").at;
@@ -78,9 +80,11 @@ test("a breach run holds the beacon, then breaks both batteries, while a wall se
   assert.equal(medal(r, "unbroken"), false);
 });
 
-test("on a few seeds the idle bot loses and the breach bot clears both phases", () => {
+test("on a few seeds the idle bot loses, the breach bot reaches the Crown, and one of them clears the stage", () => {
   for (const seed of [1, 2, 3]) assert.equal(runArenaStage({ stage: STAGE_10_ENCOUNTER, bot: "idle", seed }).outcome, "game-over", `idle seed ${seed}`);
-  for (const seed of [1, 2, 3]) assert.equal(runArenaStage({ stage: STAGE_10_ENCOUNTER, bot: "breach", seed }).outcome, "level-complete", `breach seed ${seed}`);
+  const runs = [1, 2, 3].map((seed) => runArenaStage({ stage: STAGE_10_ENCOUNTER, bot: "breach", seed, seconds: 420 }));
+  for (const r of runs) assert.ok(r.duel.some((e) => e.type === "boss-incoming"), `breach seed ${r.seed}`);
+  assert.equal(runs[1].outcome, "level-complete");
 });
 
 test("a tank held under a wall section when it falls is crushed and earns the wall crush", () => {
