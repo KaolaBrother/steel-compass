@@ -1,3 +1,6 @@
+import { pointInShape } from "../../slice/geom.mjs";
+import { currentAt } from "../../slice/kinematics.mjs";
+import { inStorm } from "../../slice/weather.mjs";
 import { pictogram } from "../teaching.mjs";
 
 export const ARENA_HINT_TIMING = Object.freeze({
@@ -7,6 +10,7 @@ export const ARENA_HINT_TIMING = Object.freeze({
   backstepNear: 9,
   backstepFallback: 25,
   armourFallback: 9,
+  watchNear: 24,
 });
 
 export const ARENA_HINTS = Object.freeze({
@@ -14,16 +18,159 @@ export const ARENA_HINTS = Object.freeze({
   aim: Object.freeze({ art: "fire", touch: "右侧点按 · 自动瞄准开火", fine: "鼠标瞄准 · 左键开火" }),
   backstep: Object.freeze({ art: "rail", touch: "反向拖动 · 倒车，正面朝敌", fine: "反向按键 · 倒车，正面朝敌" }),
   armour: Object.freeze({ art: "bulwark", touch: "正面跳弹 · 绕到侧后或推倒钟楼", fine: "正面跳弹 · 绕到侧后或推倒钟楼" }),
+  "unit-basic": Object.freeze({ art: "unit-basic", touch: "普通坦克 · 敌军主力，正面可打", fine: "普通坦克 · 敌军主力，正面可打" }),
+  "unit-fast": Object.freeze({ art: "unit-fast", touch: "快速坦克 · 迅捷，专打你的侧后", fine: "快速坦克 · 迅捷，专打你的侧后" }),
+  "unit-power": Object.freeze({ art: "unit-power", touch: "重炮坦克 · 重炮一发，注意拉开", fine: "重炮坦克 · 重炮一发，注意拉开" }),
+  "unit-mortar": Object.freeze({ art: "unit-mortar", touch: "迫击炮车 · 越过掩体的曲射", fine: "迫击炮车 · 越过掩体的曲射" }),
+  "unit-rail": Object.freeze({ art: "unit-rail", touch: "轨道炮车 · 射程极远的狙击手", fine: "轨道炮车 · 射程极远的狙击手" }),
+  "unit-armor": Object.freeze({ art: "unit-armor", touch: "装甲坦克 · 正面免疫，绕到侧后打", fine: "装甲坦克 · 正面免疫，绕到侧后打" }),
+  "unit-bulwark": Object.freeze({ art: "unit-bulwark", touch: "盾墙坦克 · 超宽正面盾，只有侧后能伤", fine: "盾墙坦克 · 超宽正面盾，只有侧后能伤" }),
+  "unit-sapper": Object.freeze({ art: "unit-sapper", touch: "工兵坦克 · 它在拆你的掩体", fine: "工兵坦克 · 它在拆你的掩体" }),
+  "toy-masonry": Object.freeze({ art: "toy-masonry", touch: "砖墙 · 打几下碎成瓦砾，能开路", fine: "砖墙 · 打几下碎成瓦砾，能开路" }),
+  "toy-barrel": Object.freeze({ art: "toy-barrel", touch: "油桶 · 打中即爆，烈焰会蔓延", fine: "油桶 · 打中即爆，烈焰会蔓延" }),
+  "toy-ammo": Object.freeze({ art: "toy-ammo", touch: "弹药堆 · 两发击毁，余弹四散", fine: "弹药堆 · 两发击毁，余弹四散" }),
+  "toy-topple": Object.freeze({ art: "toy-topple", touch: "可倒物 · 打底座使其倒下变掩体", fine: "可倒物 · 打底座使其倒下变掩体" }),
+  "toy-gate": Object.freeze({ art: "toy-gate", touch: "门闸 · 开关踏板定时控制通路", fine: "门闸 · 开关踏板定时控制通路" }),
+  "toy-sluice": Object.freeze({ art: "toy-sluice", touch: "水闸轮 · 控制水位，改变渡口", fine: "水闸轮 · 控制水位，改变渡口" }),
+  "toy-bridge": Object.freeze({ art: "toy-bridge", touch: "桥 · 打断桥面，封死渡口", fine: "桥 · 打断桥面，封死渡口" }),
+  "toy-gun": Object.freeze({ art: "toy-gun", touch: "炮台 · 固定火力，正面免疫", fine: "炮台 · 固定火力，正面免疫" }),
+  "mech-awning": Object.freeze({ art: "mech-awning", touch: "遮阳棚 · 能藏人，但会被火烧掉", fine: "遮阳棚 · 能藏人，但会被火烧掉" }),
+  "mech-sandstorm": Object.freeze({ art: "mech-sandstorm", touch: "沙尘暴 · 能见度骤降，双方都一样", fine: "沙尘暴 · 能见度骤降，双方都一样" }),
+  "mech-pipeline": Object.freeze({ art: "mech-pipeline", touch: "输油管 · 打中就着火，火沿管走", fine: "输油管 · 打中就着火，火沿管走" }),
+  "mech-current": Object.freeze({ art: "mech-current", touch: "激流 · 会把坦克冲向下游", fine: "激流 · 会把坦克冲向下游" }),
+  "mech-conceal": Object.freeze({ art: "mech-conceal", touch: "林冠雾区 · 双方都能藏身", fine: "林冠雾区 · 双方都能藏身" }),
+  "mech-turntable": Object.freeze({ art: "mech-turntable", touch: "转盘 · 会把站上去的坦克转走", fine: "转盘 · 会把站上去的坦克转走" }),
+  "mech-crucible": Object.freeze({ art: "mech-crucible", touch: "铁水渠 · 定时倾泻，渠内必死", fine: "铁水渠 · 定时倾泻，渠内必死" }),
+  "mech-tide": Object.freeze({ art: "mech-tide", touch: "潮汐 · 按钟点涨落，沙洲会淹", fine: "潮汐 · 按钟点涨落，沙洲会淹" }),
+  "mech-collapse": Object.freeze({ art: "mech-collapse", touch: "城墙断面 · 会按时坍塌，看预警快走", fine: "城墙断面 · 会按时坍塌，看预警快走" }),
 });
 
 export const ARENA_HINT_IDS = Object.freeze(Object.keys(ARENA_HINTS));
+
+const UNIT_HINTS = Object.freeze({
+  basic: "unit-basic",
+  fast: "unit-fast",
+  power: "unit-power",
+  mortar: "unit-mortar",
+  rail: "unit-rail",
+  armor: "unit-armor",
+  bulwark: "unit-bulwark",
+  sapper: "unit-sapper",
+});
+
+const PROP_HINTS = Object.freeze({
+  barrel: "toy-barrel",
+  "ammo-dump": "toy-ammo",
+  topple: "toy-topple",
+  barrier: "toy-gate",
+  sluice: "toy-sluice",
+  bridge: "toy-bridge",
+  emplacement: "toy-gun",
+  pipeline: "mech-pipeline",
+  turntable: "mech-turntable",
+  crucible: "mech-crucible",
+  tide: "mech-tide",
+  collapse: "mech-collapse",
+});
+
+const PROP_WATCH = Object.freeze({
+  "toy-barrel": Object.freeze(["barrel"]),
+  "toy-ammo": Object.freeze(["ammo-dump"]),
+  "toy-topple": Object.freeze(["topple"]),
+  "toy-gate": Object.freeze(["barrier"]),
+  "toy-sluice": Object.freeze(["sluice"]),
+  "toy-bridge": Object.freeze(["bridge"]),
+  "toy-gun": Object.freeze(["emplacement"]),
+  "mech-pipeline": Object.freeze(["pipeline"]),
+  "mech-turntable": Object.freeze(["turntable"]),
+  "mech-crucible": Object.freeze(["crucible"]),
+  "mech-tide": Object.freeze(["tide"]),
+  "mech-collapse": Object.freeze(["collapse"]),
+});
+
+const COVER_WATCH = Object.freeze({
+  "mech-awning": Object.freeze(["awning"]),
+  "mech-conceal": Object.freeze(["canopy", "fog", "smoke-vent"]),
+});
+
+const GONE_PROP_STATES = Object.freeze({
+  barrel: "spent",
+  "ammo-dump": "spent",
+  topple: "fallen",
+  bridge: "destroyed",
+  emplacement: "destroyed",
+  pipeline: "spent",
+  collapse: "fallen",
+});
+
+const MASONRY_HINT = "toy-masonry";
+const AWNING_HINT = "mech-awning";
+const CONCEAL_HINT = "mech-conceal";
 
 export function hintText(id, device) {
   const hint = ARENA_HINTS[id];
   return device === "touch" ? hint.touch : hint.fine;
 }
 
-export function createArenaTeaching({ timing = ARENA_HINT_TIMING } = {}) {
+function propPoints(q) {
+  const out = [];
+  const push = (p) => {
+    if (Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])) out.push([p[0], p[1]]);
+  };
+  if (q === null || typeof q !== "object") return out;
+  push(q.at);
+  push(q.post);
+  const pathPoints = Array.isArray(q.path) ? q.path : q.path?.polyline;
+  if (Array.isArray(pathPoints)) for (const p of pathPoints) push(p);
+  push(q.from);
+  push(q.to);
+  if (Array.isArray(q.deck)) for (const p of q.deck) push(p);
+  if (Array.isArray(q.sections)) for (const s of q.sections) {
+    push(s?.a);
+    push(s?.b);
+  }
+  if (Array.isArray(q.gate)) for (const p of q.gate) push(p);
+  return out;
+}
+
+function coverPoints(shape) {
+  if (!shape || typeof shape !== "object") return [];
+  if (shape.circle) return [[shape.circle[0], shape.circle[1]]];
+  if (shape.capsule) {
+    const [x0, y0, x1, y1] = shape.capsule;
+    return [[x0, y0], [x1, y1], [(x0 + x1) / 2, (y0 + y1) / 2]];
+  }
+  if (Array.isArray(shape.polygon)) return shape.polygon.filter((p) => Array.isArray(p) && p.length >= 2);
+  return [];
+}
+
+function propState(worldState, id) {
+  return worldState?.props?.[id] ?? null;
+}
+
+function coverState(worldState, id) {
+  return worldState?.cover?.[id] ?? null;
+}
+
+function coverAt(arena, worldState, kinds, x, y) {
+  for (const c of arena?.cover ?? []) {
+    if (!kinds.includes(c.kind)) continue;
+    const s = coverState(worldState, c.id);
+    if (s !== null && s.state === "burned") continue;
+    if (pointInShape(c.shape, x, y)) return c;
+  }
+  return null;
+}
+
+function liveEnemies(state) {
+  return (state.enemies ?? []).filter((t) => t.sp > 0);
+}
+
+function spotAnchor(spot) {
+  return { kind: "tank", id: spot.tank.id };
+}
+
+export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null } = {}) {
   const seen = new Set();
   const active = new Map();
   let origin = null;
@@ -33,9 +180,18 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING } = {}) {
   let markedAt = null;
   let markedId = null;
 
-  function open(id, anchor, out) {
-    if (seen.has(id)) return;
+  function hasSeen(id) {
+    return seen.has(id) || records?.seen?.(id) === true;
+  }
+
+  function noteSeen(id) {
     seen.add(id);
+    records?.markSeen?.(id);
+  }
+
+  function open(id, anchor, out) {
+    if (hasSeen(id) || anchor === null || anchor === undefined) return;
+    noteSeen(id);
     active.set(id, { id, anchor, left: timing.seconds });
     out.show.push({ id, anchor });
   }
@@ -44,6 +200,18 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING } = {}) {
     if (!active.has(id)) return;
     active.delete(id);
     out.hide.push(id);
+  }
+
+  function eventAnchor(e, arena, fallbackId) {
+    if (Number.isFinite(e?.x) && Number.isFinite(e?.y)) {
+      return { kind: "world", id: fallbackId ?? "point", x: e.x, y: e.y };
+    }
+    if (arena !== null && e?.prop !== undefined) {
+      const q = arena.props?.[e.prop];
+      const at = propPoints(q)[0];
+      if (at) return { kind: "world", id: `prop:${e.prop}`, x: at[0], y: at[1] };
+    }
+    return null;
   }
 
   function reset() {
@@ -56,7 +224,92 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING } = {}) {
     markedId = null;
   }
 
-  function update(dt, { state, events = [] }) {
+  function watchProps(arena, worldState, onScreen, out) {
+    for (const [id, kinds] of Object.entries(PROP_WATCH)) {
+      if (hasSeen(id) || !onScreen) continue;
+      for (const q of arena?.props ?? []) {
+        if (!kinds.includes(q.kind)) continue;
+        const s = propState(worldState, q.id);
+        if (s !== null && GONE_PROP_STATES[q.kind] !== undefined && s.state === GONE_PROP_STATES[q.kind]) continue;
+        for (const [x, y] of propPoints(q)) {
+          if (!onScreen(x, y)) continue;
+          open(id, { kind: "world", id: `prop:${q.id}`, x, y }, out);
+          break;
+        }
+        if (hasSeen(id)) break;
+      }
+    }
+  }
+
+  function watchCover(arena, worldState, onScreen, out) {
+    for (const [id, kinds] of Object.entries(COVER_WATCH)) {
+      if (hasSeen(id) || !onScreen) continue;
+      for (const c of arena?.cover ?? []) {
+        if (!kinds.includes(c.kind)) continue;
+        const s = coverState(worldState, c.id);
+        if (s !== null && s.state === "burned") continue;
+        for (const [x, y] of coverPoints(c.shape)) {
+          if (!onScreen(x, y)) continue;
+          open(id, { kind: "world", id: `cover:${c.id}`, x, y }, out);
+          break;
+        }
+        if (hasSeen(id)) break;
+      }
+    }
+  }
+
+  function watchChunks(arena, worldState, onScreen, out) {
+    if (hasSeen(MASONRY_HINT) || !onScreen) return;
+    for (const c of arena?.chunks ?? []) {
+      const s = worldState?.chunks?.[c.id];
+      if (s !== undefined && s.state === "cleared") continue;
+      const x = (c.a[0] + c.b[0]) / 2;
+      const y = (c.a[1] + c.b[1]) / 2;
+      if (!onScreen(x, y)) continue;
+      open(MASONRY_HINT, { kind: "world", id: `chunk:${c.id}`, x, y }, out);
+      return;
+    }
+  }
+
+  function watchRegions(state, world, arena, out) {
+    if (!state.alive) return;
+    const worldState = state.world;
+    const p = state.player;
+    const spots = [{ x: p.x, y: p.y, tank: p }];
+    for (const t of liveEnemies(state)) {
+      if (Math.hypot(t.x - p.x, t.y - p.y) > timing.watchNear) continue;
+      spots.push({ x: t.x, y: t.y, tank: t });
+    }
+    if (worldState?.storm !== undefined) {
+      const band = worldState.storm;
+      for (const spot of spots) {
+        if (!inStorm(band, spot.x, spot.y)) continue;
+        open("mech-sandstorm", spotAnchor(spot), out);
+        break;
+      }
+    }
+    if (world !== null && world !== undefined) {
+      for (const spot of spots) {
+        if (currentAt(world, spot.x, spot.y) === null) continue;
+        open("mech-current", spotAnchor(spot), out);
+        break;
+      }
+    }
+    for (const spot of spots) {
+      if (coverAt(arena, worldState, COVER_WATCH[CONCEAL_HINT], spot.x, spot.y) !== null) {
+        open(CONCEAL_HINT, spotAnchor(spot), out);
+        break;
+      }
+    }
+    for (const spot of spots) {
+      if (coverAt(arena, worldState, COVER_WATCH[AWNING_HINT], spot.x, spot.y) !== null) {
+        open(AWNING_HINT, spotAnchor(spot), out);
+        break;
+      }
+    }
+  }
+
+  function update(dt, { state, events = [], arena = null, world = null, onScreen = null }) {
     const out = { show: [], hide: [] };
     const step = dt > 0 ? dt : 0;
     playTime += step;
@@ -81,15 +334,38 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING } = {}) {
         open("armour", { kind: "tank", id: e.target }, out);
       }
       if ((e.type === "tank-hit" || e.type === "armour-hit") && e.target === p.id) open("backstep", { kind: "tank", id: p.id }, out);
-      if (e.type === "enemy-spawned" && e.marked === true) {
-        markedAt = playTime;
-        markedId = e.enemy;
+      if (e.type === "enemy-spawned") {
+        if (e.marked === true) {
+          markedAt = playTime;
+          markedId = e.enemy;
+        }
+        if (e.variant !== "boss") {
+          const id = UNIT_HINTS[e.unit];
+          if (id !== undefined) open(id, { kind: "tank", id: e.enemy }, out);
+        }
+      }
+      if ((e.type === "prop-triggered" || e.type === "prop-settled") && PROP_HINTS[e.kind] !== undefined) {
+        open(PROP_HINTS[e.kind], eventAnchor(e, arena, `prop:${e.prop}`), out);
+      }
+      if ((e.type === "cover-triggered" || e.type === "cover-settled") && e.kind === "awning") {
+        open(AWNING_HINT, eventAnchor(e, arena, `cover:${e.cover}`), out);
+      }
+      if ((e.type === "chunk-cracked" || e.type === "chunk-collapsed" || e.type === "chunk-cleared") && e.state !== "whole") {
+        open(MASONRY_HINT, eventAnchor(e, arena, `chunk:${e.chunk}`), out);
+      }
+      if (e.type === "ghost-hidden") {
+        open(CONCEAL_HINT, { kind: "tank", id: e.enemy }, out);
+      }
+      if (e.type === "shot-fired" && typeof e.owner === "string" && e.owner.startsWith("prop:")) {
+        const q = arena?.props?.[Number(e.owner.slice(5))];
+        const id = q === undefined || q === null ? undefined : PROP_HINTS[q.kind];
+        if (id !== undefined) open(id, eventAnchor(e, arena, e.owner), out);
       }
     }
     if (state.alive && state.playerFc.target !== null && state.playerFc.target !== undefined) {
       open("aim", { kind: "tank", id: state.playerFc.target }, out);
     }
-    if (state.alive && !seen.has("backstep")) {
+    if (state.alive && !seen.has("backstep") && !hasSeen("backstep")) {
       const fx = p.fx;
       const fy = p.fy;
       const near = state.enemies.some((t) => {
@@ -103,6 +379,14 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING } = {}) {
     if (markedAt !== null && playTime - markedAt >= timing.armourFallback && state.enemies.some((t) => t.id === markedId)) {
       open("armour", { kind: "tank", id: markedId }, out);
     }
+    if (arena !== null) {
+      watchRegions(state, world, arena, out);
+      if (typeof onScreen === "function") {
+        watchProps(arena, state.world, onScreen, out);
+        watchCover(arena, state.world, onScreen, out);
+        watchChunks(arena, state.world, onScreen, out);
+      }
+    }
     return out;
   }
 
@@ -112,6 +396,36 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING } = {}) {
     seen: () => [...seen],
     active: () => [...active.values()].map((entry) => ({ ...entry })),
   };
+}
+
+function clamp(value, lo, hi) {
+  return Math.min(hi, Math.max(lo, value));
+}
+
+function rectHits(rect, obstacles, pad) {
+  for (const o of obstacles) {
+    if (rect.x < o.x + o.w + pad && rect.x + rect.w > o.x - pad && rect.y < o.y + o.h + pad && rect.y + rect.h > o.y - pad) return true;
+  }
+  return false;
+}
+
+function chipSpot(point, w, h, level, bounds, obstacles) {
+  const lift = level * (h + 8);
+  const candidates = [
+    { x: point.x, y: point.y - 64 - lift },
+    { x: point.x, y: point.y + 48 + lift },
+    { x: point.x - w / 2 - 14, y: point.y - h / 2 - lift },
+    { x: point.x + w / 2 + 14, y: point.y - h / 2 - lift },
+  ];
+  const spots = candidates.map((c) => ({
+    x: clamp(c.x, bounds.x + w / 2, bounds.x + bounds.w - w / 2),
+    y: clamp(c.y, bounds.y + h / 2, bounds.y + bounds.h - h / 2),
+  }));
+  for (const spot of spots) {
+    const rect = { x: spot.x - w / 2, y: spot.y - h / 2, w, h };
+    if (!rectHits(rect, obstacles, 8)) return spot;
+  }
+  return spots[0];
 }
 
 export function createHintLayer(root, { doc = globalThis.document } = {}) {
@@ -157,21 +471,20 @@ export function createHintLayer(root, { doc = globalThis.document } = {}) {
     clear() {
       for (const id of chips.keys()) this.hide(id);
     },
-    place(resolve, bounds) {
+    place(resolve, bounds, obstacles = []) {
       const stacked = new Map();
       for (const entry of chips.values()) {
         if (entry.anchor === null) continue;
         const point = resolve(entry.anchor);
         if (point === null) continue;
-        const key = `${entry.anchor.kind}:${entry.anchor.id}`;
+        const key = `${entry.anchor.kind}:${entry.anchor.id ?? ""}`;
         const level = stacked.get(key) ?? 0;
         stacked.set(key, level + 1);
         const w = entry.element.offsetWidth || 200;
         const h = entry.element.offsetHeight || 44;
-        const x = Math.min(bounds.x + bounds.w - w / 2, Math.max(bounds.x + w / 2, point.x));
-        const y = Math.min(bounds.y + bounds.h, Math.max(bounds.y, point.y - 64 - level * (h + 8)));
-        entry.element.style.left = `${Math.round(x)}px`;
-        entry.element.style.top = `${Math.round(y)}px`;
+        const spot = chipSpot(point, w, h, level, bounds, obstacles);
+        entry.element.style.left = `${Math.round(spot.x)}px`;
+        entry.element.style.top = `${Math.round(spot.y)}px`;
       }
     },
     visible: () => [...chips].filter(([, entry]) => !entry.element.hidden).map(([id, entry]) => ({ id, text: entry.label.textContent })),

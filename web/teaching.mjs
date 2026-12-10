@@ -94,6 +94,97 @@ const PICTURES = Object.freeze({
     `<path d="M3 2.5 h3.4 v9.6 H3 Z M3 14.4 h3.4 v3.4 H3 Z"/>` +
     `<g transform="translate(9 5.6) scale(0.6)">${iconBody("shell")}</g>`,
   ),
+  "unit-basic": () => svg(iconBody("enemy-tank")),
+  "unit-fast": () => svg(iconBody("enemy-fast")),
+  "unit-power": () => svg(iconBody("enemy-power")),
+  "unit-mortar": () => svg(iconBody("enemy-mortar")),
+  "unit-rail": () => svg(iconBody("enemy-rail")),
+  "unit-armor": () => svg(iconBody("enemy-armor")),
+  "unit-bulwark": () => svg(iconBody("enemy-bulwark")),
+  "unit-sapper": () => svg(
+    `<g opacity="0.85">${iconBody("enemy-tank")}</g>` +
+    `<path d="M18.6 1.4 l1.1 2.3 2.3 1.1 -2.3 1.1 -1.1 2.3 -1.1 -2.3 -2.3 -1.1 2.3 -1.1 Z"/>`,
+  ),
+  "toy-masonry": () => svg(
+    `<rect x="3" y="3.5" width="18" height="17" fill="none" stroke="currentColor" stroke-width="1.7"/>` +
+    `<path d="M3 8.7 h18 M3 14 h18 M3 19.3 h18 M10.5 3.5 v5.2 M15 8.7 v5.3 M10.5 14 v5.3" fill="none" stroke="currentColor" stroke-width="1.3"/>`,
+  ),
+  "toy-barrel": () => svg(
+    `<path d="M7 3 h10 v18 H7 Z" fill="none" stroke="currentColor" stroke-width="1.7"/>` +
+    `<path d="M7 7.2 h10 M7 16.8 h10" fill="none" stroke="currentColor" stroke-width="1.3"/>` +
+    `<circle cx="12" cy="12" r="2.1"/>`,
+  ),
+  "toy-ammo": () => svg(
+    `<path d="M4.5 10.5 h15 v9.5 h-15 Z M4.5 10.5 L8 6 h8 l3.5 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>` +
+    `<path d="M9 6 V3.6 M12 6 V2.8 M15 6 V3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>`,
+  ),
+  "toy-topple": () => svg(
+    `<rect x="9" y="2.5" width="6.5" height="13" rx="1" transform="rotate(15 12.2 12)" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
+    `<path d="M5.5 20.5 h13 M12 15 v4.2 M10 18.2 l2 2.4 2 -2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+  ),
+  "toy-gate": () => svg(
+    `<path d="M4.5 4 v16 M19.5 4 v16 M4.5 8.5 h15 M4.5 15.5 h15" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
+    `<circle cx="17" cy="18.8" r="2.7" fill="none" stroke="currentColor" stroke-width="1.6"/>`,
+  ),
+  "toy-sluice": () => svg(
+    `<circle cx="7.5" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
+    `<path d="M7.5 7.2 v9.6 M3.3 12 h8.4" fill="none" stroke="currentColor" stroke-width="1.3"/>` +
+    `<path d="M14.5 8.5 h5.5 v8 h-5.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>`,
+  ),
+  "toy-bridge": () => svg(
+    `<path d="M3 17.5 Q12 5.5 21 17.5" fill="none" stroke="currentColor" stroke-width="2.1"/>` +
+    `<path d="M3 17.5 v3.5 M21 17.5 v3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
+    `<path d="M7.5 14.6 v3 M12 11.9 v5.4 M16.5 14.6 v3" fill="none" stroke="currentColor" stroke-width="1.3"/>`,
+  ),
+  "toy-gun": () => svg(
+    `<path d="M6 20.5 h12 l-1.6 -5.5 h-8.8 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>` +
+    `<path d="M12 15 V8 M12 8 L18.6 5.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>` +
+    `<circle cx="12" cy="15" r="2.3"/>`,
+  ),
+  "mech-awning": () => svg(
+    `<path d="M4 5.5 Q12 0.5 20 5.5 L20 8.5 L4 8.5 Z" fill="currentColor"/>` +
+    `<path d="M5.5 8.5 V20 M9 8.5 V20 M12 8.5 V20 M15 8.5 V20 M18.5 8.5 V20" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>` +
+    `<path d="M4 8.5 h16" fill="none" stroke="currentColor" stroke-width="1.6"/>`,
+  ),
+  "mech-sandstorm": () => svg(
+    `<path d="M3 8 h8.5 a3 3 0 1 0 -3 -3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>` +
+    `<path d="M4 13.5 h12.5 a3.4 3.4 0 1 1 -3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" opacity="0.75"/>` +
+    `<path d="M4 19 h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" opacity="0.5"/>`,
+  ),
+  "mech-pipeline": () => svg(
+    `<path d="M12 1.6 C14.2 5.8 16.6 7.8 16.6 11.2 a4.6 4.6 0 0 1 -9.2 0 C7.4 7.8 10 5.8 12 1.6 Z" fill="currentColor"/>` +
+    `<path d="M3 14 h18 v5 H3 Z" fill="none" stroke="currentColor" stroke-width="1.9"/>` +
+    `<path d="M7 14 v5 M12 14 v5 M17 14 v5" fill="none" stroke="currentColor" stroke-width="1.2"/>`,
+  ),
+  "mech-current": () => svg(
+    `<path d="M3 8 q4.5 -3.2 9 0 t9 0" fill="none" stroke="currentColor" stroke-width="1.9"/>` +
+    `<path d="M3 14 q4.5 -3.2 9 0 t9 0" fill="none" stroke="currentColor" stroke-width="1.9" opacity="0.7"/>` +
+    `<path d="M14.5 3.6 L19.5 8 L14.5 12.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`,
+  ),
+  "mech-conceal": () => svg(
+    `<circle cx="12" cy="9" r="6.2" fill="currentColor"/>` +
+    `<path d="M12 15.2 V21 M12 18.2 l-4.2 -2.4 M12 20.4 l4.2 -2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
+  ),
+  "mech-turntable": () => svg(
+    `<path d="M12 3.6 a8.4 8.4 0 1 1 -8.2 6.4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>` +
+    `<path d="M3.4 8.8 L4 13.4 L8 9.9 Z" fill="currentColor"/>` +
+    `<circle cx="12" cy="12" r="2.6" fill="currentColor"/>`,
+  ),
+  "mech-crucible": () => svg(
+    `<path d="M6.5 9 L10 20.5 h4 L17.5 9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>` +
+    `<path d="M10.6 12.8 h2.8 M10.9 20.5 v2.2 M13.1 20.5 v2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>` +
+    `<path d="M12 3.4 v3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
+  ),
+  "mech-tide": () => svg(
+    `<path d="M3 9 q3 -3.6 6 0 t6 0 t6 0" fill="none" stroke="currentColor" stroke-width="1.9"/>` +
+    `<path d="M3 15 q3 -3.6 6 0 t6 0 t6 0" fill="none" stroke="currentColor" stroke-width="1.9" opacity="0.65"/>` +
+    `<path d="M17.6 2.6 a5.6 5.6 0 1 0 3.6 10 A7.2 7.2 0 0 1 17.6 2.6 Z" fill="currentColor" opacity="0.9"/>`,
+  ),
+  "mech-collapse": () => svg(
+    `<rect x="3" y="12.5" width="18" height="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
+    `<path d="M7 12.5 V6.5 l4.5 3 -2 3.4 4 2.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>` +
+    `<path d="M14.5 9.5 l2 2.4 M16.5 9.5 l-2 2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
+  ),
 });
 
 export function pictogram(id) {

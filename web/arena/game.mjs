@@ -253,7 +253,7 @@ async function main() {
 
   const hud = createArenaHud(hudRoot);
   const flow = createArenaFlow({ introSeconds: Infinity });
-  const teaching = createArenaTeaching();
+  const teaching = createArenaTeaching({ records });
   const hints = createHintLayer(teachingRoot);
   const audio = createAudio();
   const bgm = createBgm();
@@ -703,7 +703,11 @@ async function main() {
       telegraphs.tick(seconds);
 
       if (flow.running()) {
-        const out = teaching.update(seconds, { state, events });
+        const onScreen = (x, y) => {
+          const s = worldToScreen(basis, x, y, height(x, y), viewport);
+          return s.x >= 0 && s.x <= viewport.w && s.y >= 0 && s.y <= viewport.h;
+        };
+        const out = teaching.update(seconds, { state, events, arena: session.sim.ctx.arena, world: session.sim.ctx.world, onScreen });
         const device = document.body.dataset.touch === "true" || coarse ? "touch" : "fine";
         for (const shown of out.show) {
           hints.show(shown.id, shown.anchor, device);
@@ -713,10 +717,25 @@ async function main() {
       } else if (screen !== "paused") {
         hints.clear();
       }
+      const hintObstacles = [];
+      if (state.alive) {
+        const sp = worldToScreen(basis, state.player.x, state.player.y, state.player.h, viewport);
+        hintObstacles.push({ x: sp.x - 44, y: sp.y - 82, w: 88, h: 96 });
+      }
+      for (const el of hudRoot.querySelectorAll(".ahud-fire, .ahud-button")) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) hintObstacles.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+      }
+      const stickRect = stickEl.getBoundingClientRect();
+      if (stickRect.width > 0 && stickRect.height > 0) hintObstacles.push({ x: stickRect.left, y: stickRect.top, w: stickRect.width, h: stickRect.height });
       hints.place((anchor) => {
+        if (anchor.kind === "world") {
+          if (!Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
+          return worldToScreen(basis, anchor.x, anchor.y, height(anchor.x, anchor.y), viewport);
+        }
         const tank = anchor.id === state.player.id ? (state.alive ? state.player : null) : state.enemies.find((t) => t.id === anchor.id);
         return tank ? worldToScreen(basis, tank.x, tank.y, tank.h, viewport) : null;
-      }, protectedRect(hud, viewport));
+      }, protectedRect(hud, viewport), hintObstacles);
 
       if (screen === "pick" && !pick.state().open && state.upgrades.drop?.phase === "offer") pick.offer(offeredCards(state.upgrades.drop));
       if (screen !== "pick" && pick.state().open) pick.hide();
@@ -857,6 +876,8 @@ async function main() {
     pick,
     card,
     records,
+    teaching,
+    hints,
     begin,
     restart: (seed) => start(seed ?? seedFromParams()),
     pin: (point) => follow.pin(point),
