@@ -9,7 +9,7 @@ import { ARENA_BOTS, createStageBot, formatArenaStageTable, runArenaSeedSet, run
 import { STAKES } from "./stakes.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { threatAhead } from "./fire-control.mjs";
-import { DRIVE, HULLS, SIM, STAGE, SUPPORT } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, HULLS, SIM, STAGE, SUPPORT } from "./tuning.mjs";
 
 const DT = SIM.dt;
 const LIMIT = Math.round(300 / DT);
@@ -124,6 +124,29 @@ test("a hunt target left alone runs for its gate and the stage is lost", () => {
   const begun = log.findLast((e) => e.type === "phase-changed");
   const escape = PROVING_STAGE.phases[1].objective.escape;
   assert.ok(Math.abs(run.at - begun.at - escape.after) <= 2 * DT, "the run starts at the authored time after the target spawns");
+});
+
+test("the view marks the front queue's gates during the warning before a spawn", () => {
+  const sim = createArenaSlice(PROVING_STAGE, { seed: 2 });
+  const bot = createStageBot("idle");
+  let warnedAt = null;
+  let secondSpawn = null;
+  let warningGates = null;
+  for (let k = 0; k < Math.round(6 / DT) && secondSpawn === null; k += 1) {
+    const gates = arenaView(sim).gates.filter((g) => g.state === "warning").map((g) => g.name);
+    if (gates.length > 0 && warnedAt === null) {
+      warnedAt = sim.state.time;
+      warningGates = gates;
+    }
+    const events = stepArenaSlice(sim, bot(sim));
+    if (events.filter((e) => e.type === "enemy-spawned").length > 0 && sim.state.director.spawned === 2) secondSpawn = sim.state.time;
+  }
+  assert.ok(warnedAt !== null, "a gate warning appears");
+  assert.ok(secondSpawn !== null, "the queued enemy then spawns");
+  assert.deepEqual(warningGates.sort(), [...PROVING_STAGE.phases[0].beats[0].gates].sort());
+  const lead = secondSpawn - warnedAt;
+  assert.ok(lead <= DIRECTOR.gateWarning + DT + 1e-9, `warning lead ${lead}`);
+  assert.ok(lead >= DIRECTOR.gateWarning - 2 * DT - 1e-9, `warning lead ${lead}`);
 });
 
 test("the director keeps each phase's cap and refills an empty field at once on the scripted stage", () => {

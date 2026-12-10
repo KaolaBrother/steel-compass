@@ -6,8 +6,10 @@ import { createBattleScars } from "./battle-scars.mjs";
 import { createCombatFx } from "./combat-fx.mjs";
 import { createDestructionFx } from "./destruction-fx.mjs";
 import { createShellFx } from "./shell-fx.mjs";
+import { createCoverViews } from "./arena/covers.mjs";
 import { createDemolition, demolitionTargets } from "./arena/demolition.mjs";
 import { CHUNK_STATES } from "./arena/masonry.mjs";
+import { createMarkerViews, markerGeometry } from "./arena/markers.mjs";
 import { buildScene } from "./arena/scenes.mjs";
 import { meshGroups } from "./arena/readout.mjs";
 import { createPoseScript } from "./arena/script.mjs";
@@ -178,6 +180,8 @@ test("a three-minute demolition draws every world event and keeps the effect poo
     assert.ok(snap.fires.peak <= ARENA_VIEW.world.fires);
     assert.ok(snap.fires.pool <= ARENA_VIEW.world.fires);
     assert.ok(w.lightPool.pulses.some((p) => p.priority === ARENA_VIEW.world.firePulse.priority), "fires pulse a light");
+    assert.ok(snap.covers.states.some((c) => c.state === "burned"), "an awning reaches its end state");
+    assert.ok(snap.covers.shown < snap.covers.covers, "the burned awning cloth is out of the scene");
     for (const [name, cap] of Object.entries(snap.shellFx.caps)) assert.ok(snap.shellFx.pools[name] <= cap, `shell ${name}`);
     for (const [name, size] of Object.entries(snap.destructionFx.pool)) assert.ok(size <= snap.destructionFx.cap[name], `destruction ${name}`);
     assert.ok(snap.combatFx.spawned > 0, "blocked armour hits drawn");
@@ -263,6 +267,67 @@ test("each toy kind poses its states: fuse glow, crates scorched, gate sinks, dr
   assert.equal(gun.material, "charred");
   assert.ok(gun.mesh.scale.y < 0.5);
   assert.ok(toys.fixtures, "switch posts, plates and capture pads share one fixture mesh");
+});
+
+test("the shared marker models show beacon SP and gate warning states", () => {
+  const scene = buildScene("budget");
+  const markers = createMarkerViews(scene.compiled);
+  const byName = new Map(markers.entries.map((entry) => [entry.name, entry]));
+  assert.ok(byName.has("arena:marker:start"));
+  assert.ok(byName.has("arena:marker:beacon"));
+  assert.ok(byName.has("arena:marker:gate:north"));
+  assert.ok(byName.has("arena:marker:gate:south"));
+  for (const kind of ["start", "beacon", "gate"]) {
+    const geometry = markerGeometry(kind);
+    assert.equal(geometry, markerGeometry(kind), `${kind} geometry is built once`);
+    assert.ok(geometry.getAttribute("position").count > 80, `${kind} is a procedural model`);
+    assert.ok(geometry.getAttribute("uv2"), `${kind} keeps the WK layout`);
+  }
+
+  const cue = { beacon: { sp: 12, spMax: 12 }, gates: [{ name: "north", state: "warning" }] };
+  markers.sync(cue, 0.125);
+  assert.equal(byName.get("arena:marker:beacon").material, "marker");
+  assert.equal(byName.get("arena:marker:gate:north").material, "warning");
+  assert.ok(byName.get("arena:marker:gate:north").mesh.scale.x > 1.02, "the warning gate pulses");
+  assert.equal(byName.get("arena:marker:gate:south").material, "marker");
+  cue.beacon.sp = 7;
+  markers.sync(cue, 0.5);
+  assert.equal(byName.get("arena:marker:beacon").material, "worn");
+  cue.beacon.sp = 3;
+  markers.sync(cue, 0.5);
+  assert.equal(byName.get("arena:marker:beacon").material, "critical");
+  cue.beacon.sp = 0;
+  cue.gates[0].state = "idle";
+  markers.sync(cue, 0.5);
+  assert.equal(byName.get("arena:marker:beacon").material, "charred");
+  assert.equal(byName.get("arena:marker:gate:north").mesh.scale.x, 1);
+});
+
+test("an awning cloth burns by transform and material, leaves the scene at its end state and resets whole", () => {
+  const restore = withCanvas();
+  try {
+    const scene = buildScene("budget");
+    const root = new Scene();
+    const covers = createCoverViews(root, scene.compiled);
+    assert.equal(covers.entries.length, 2);
+    for (const mesh of covers.meshes) root.add(mesh);
+    const entry = covers.entries[0];
+    const geometry = entry.mesh.geometry;
+    covers.sync([{ id: entry.cover.id, state: "burning", t: 0.4 }], 0.5);
+    assert.equal(entry.material, "burning");
+    assert.ok(entry.mesh.scale.y < 1 && entry.mesh.scale.y > 0.2, `burning scale ${entry.mesh.scale.y}`);
+    assert.equal(entry.mesh.parent, root);
+    covers.sync([{ id: entry.cover.id, state: "burned", t: 1 }], 1);
+    assert.equal(entry.material, "charred");
+    assert.equal(entry.mesh.parent, null, "the burned cloth leaves the scene");
+    assert.equal(entry.mesh.geometry, geometry, "the cloth keeps its geometry");
+    covers.reset();
+    assert.equal(entry.mesh.parent, root);
+    assert.equal(entry.material, "awning");
+    assert.deepEqual([entry.mesh.scale.x, entry.mesh.scale.y, entry.mesh.scale.z], [1, 1, 1]);
+  } finally {
+    restore();
+  }
 });
 
 test("water moves as one mesh on its vertical axis", () => {
@@ -390,7 +455,8 @@ test("the budget scene with tank views stays inside 220 meshes apart from transi
     const groups = meshGroups(w.root);
     assert.equal(groups.other, 0);
     assert.equal(groups.tanks, B.tanks * B.tankMeshes);
-    assert.equal(groups.world, w.view.meshes.length);
+    const parkedCovers = w.view.covers.entries.filter((entry) => !entry.mesh.parent).length;
+    assert.equal(groups.world, w.view.meshes.length - parkedCovers);
     assert.ok(groups.world + groups.tanks <= B.sceneMeshes, `${groups.world + groups.tanks} meshes`);
     assert.ok(groups.world + groups.tanks + groups.scars <= B.sceneMeshes, `${groups.world + groups.tanks + groups.scars} meshes with scars`);
   } finally {

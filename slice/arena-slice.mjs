@@ -481,6 +481,22 @@ export function stepArenaSlice(sim, input = null) {
   return events;
 }
 
+function gateMarkers(sim) {
+  const { state, ctx } = sim;
+  const front = state.director.queue[0] ?? null;
+  const active = state.enemies.length;
+  const opening = front !== null
+    && state.intermission === null
+    && active < state.director.cap
+    && (active === 0 || state.director.timer <= DIRECTOR.gateWarning + EPS);
+  const soon = new Set(opening ? front.gates : []);
+  return ctx.compiled.markers.gates.map((gate) => ({ name: gate.name, state: soon.has(gate.name) ? "warning" : "idle" }));
+}
+
+export function arenaMarkers(sim) {
+  return { beacon: sim.state.beacon, gates: gateMarkers(sim) };
+}
+
 export function arenaView(sim) {
   const { state } = sim;
   const tanks = liveTanks(state);
@@ -496,8 +512,11 @@ export function arenaView(sim) {
     shells: state.shells.shells.map((s) => ({ id: s.id, x: s.x, y: s.y, h: s.h, dx: s.dx, dy: s.dy, faction: s.faction })),
     chunks: state.world.chunks.map((c) => ({ id: c.id, state: c.state })),
     props: state.world.props.map((q) => ({ id: q.id, kind: q.kind, state: q.state, t: q.t })),
+    cover: state.world.cover.map((c) => ({ id: c.id, kind: c.kind, state: c.state, t: c.t })),
     objective: { kind: state.objective.kind, status: state.objective.status, progress: state.objective.progress, markers: state.objective.markers },
+    gates: gateMarkers(sim),
     worldRevision: state.world.worldRevision,
+    sightRevision: state.world.sightRevision,
     supply: state.upgrades.drop,
   };
 }
