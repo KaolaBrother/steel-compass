@@ -8,7 +8,7 @@ import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { STAGE_05, STAGE_05_ENCOUNTER, STAGE_05_MEDALS } from "./arenas/stage-05.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
-import { ARENA_BUDGET, DIRECTOR } from "./tuning.mjs";
+import { ARENA_BUDGET, DIRECTOR, SIM } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_05);
 
@@ -146,4 +146,14 @@ test("scripted runs earn each medal with real events", () => {
   }
   const medals = evaluateMedals(log, {}, STAGE_05_MEDALS);
   assert.deepEqual(medals.map((m) => [m.id, m.earned]), [["open-sluice", true], ["refilled", true], ["rear-post", true]]);
+});
+
+test("an idle run earns no stage-5 medal", () => {
+  const sim = createArenaSlice(STAGE_05_ENCOUNTER, { seed: 3 });
+  const idle = createStageBot("idle");
+  const log = [...sim.events];
+  for (let k = 0; k < Math.round(60 / SIM.dt) && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, idle(sim)));
+  assert.equal(sim.state.outcome, "game-over");
+  assert.equal(log.some((e) => e.type === "prop-triggered" && e.kind === "sluice"), false);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_05_MEDALS).map((m) => m.earned), [false, false, false]);
 });
