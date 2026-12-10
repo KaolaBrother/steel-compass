@@ -3,6 +3,8 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
+import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
+import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
 import { ARENA_VIEW, SIM } from "../../slice/tuning.mjs";
@@ -53,9 +55,15 @@ const ARENA_KITS = Object.freeze({
 
 const params = new URLSearchParams(window.location.search);
 
+const PROVING_STAGES = Object.freeze(Object.fromEntries(
+  [PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING].map((stage) => [stage.id, stage]),
+));
+
 function chosenStage() {
   const kit = ARENA_KITS[params.get("kit")] ?? null;
   if (!kit) {
+    const proving = PROVING_STAGES[params.get("stage")] ?? null;
+    if (proving) return { stage: proving, number: null, level: proving.level, title: proving.name, hour: "sun", next: null, last: false };
     const route = routeStage(window.location.search);
     if (route.entry === null) return { refused: route };
     const { entry } = route;

@@ -1,6 +1,12 @@
 import { ARENA_BOTS, formatArenaStageSweep, formatArenaStageTable, runArenaSeedSet, runArenaStageSweep } from "./sim-harness.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
+import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "./arenas/proving-objectives.mjs";
 import { ARENA_REGISTRY, registeredStage } from "./arenas/registry.mjs";
+
+const TABLE_REGISTRY = Object.freeze([
+  ...ARENA_REGISTRY,
+  ...[ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING].map((stage) => Object.freeze({ number: stage.id, stage })),
+]);
 
 function arg(name) {
   const i = process.argv.indexOf(name);
@@ -10,8 +16,8 @@ function arg(name) {
 const number = (name) => (arg(name) === undefined ? undefined : Number(arg(name)));
 const bots = arg("--bots") === undefined ? ARENA_BOTS : arg("--bots").split(",");
 const asked = arg("--stage");
-const stage = asked === undefined || asked === PROVING_STAGE.id ? PROVING_STAGE : registeredStage(asked)?.stage;
-if (!stage) throw new Error(`unknown stage ${asked}; one of ${[PROVING_STAGE.id, ...ARENA_REGISTRY.map((e) => `${e.number} (${e.stage.id})`)].join(", ")}`);
+const stage = asked === undefined || asked === PROVING_STAGE.id ? PROVING_STAGE : registeredStage(asked, TABLE_REGISTRY)?.stage;
+if (!stage) throw new Error(`unknown stage ${asked}; one of ${[PROVING_STAGE.id, ...TABLE_REGISTRY.map((e) => `${e.number} (${e.stage.id})`)].join(", ")}`);
 const options = { stage, seeds: number("--seeds"), seconds: number("--seconds"), seedBase: number("--seed-base"), bots };
 const table = process.argv.includes("--sweep") ? formatArenaStageSweep(runArenaStageSweep(options)) : formatArenaStageTable(runArenaSeedSet(options));
 process.stdout.write(`${table}\n`);

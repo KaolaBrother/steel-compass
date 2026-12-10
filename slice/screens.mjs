@@ -588,11 +588,15 @@ function normalizeArenaObjective(input) {
   if (input.label !== undefined && input.label !== null && typeof input.label !== "string") {
     throw new TypeError("invalid objective.label");
   }
+  if (input.note !== undefined && input.note !== null && typeof input.note !== "string") {
+    throw new TypeError("invalid objective.note");
+  }
   return {
     kind: input.kind,
     label: input.label ?? ARENA_OBJECTIVE_LABELS[input.kind],
     phase,
     phaseLabel: phase === null ? "" : `阶段 ${phase.index}/${phase.count}`,
+    note: input.note ?? "",
     progress,
     pips,
   };

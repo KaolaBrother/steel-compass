@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
+import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "./arenas/proving-objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
 import { arenaView, createArenaSlice, normalizeAction, stepArenaSlice } from "./arena-slice.mjs";
 import { ARENA_BOTS, createStageBot, formatArenaStageTable, runArenaSeedSet, runArenaStage } from "./sim-harness.mjs";
@@ -145,6 +146,17 @@ test("the same seed and action stream give the same state hash; another seed doe
   assert.match(a.hash, /^[0-9a-f]{16}$/);
 });
 
+test("each objective stage keeps the same hash for the same seed and action stream", () => {
+  for (const [stage, bot] of [[ESCORT_PROVING, "escort"], [BREACH_PROVING, "breach"], [HOLD_PROVING, "hold"]]) {
+    const a = runArenaStage({ stage, bot, seed: 3, seconds: 60 });
+    const b = runArenaStage({ stage, bot, seed: 3, seconds: 60 });
+    const c = runArenaStage({ stage, bot, seed: 4, seconds: 60 });
+    assert.equal(a.hash, b.hash, `${stage.id} is deterministic`);
+    assert.notEqual(a.hash, c.hash, `${stage.id} varies with the seed`);
+    assert.equal(a.outcome, "level-complete", `${stage.id}: the ${bot} bot finishes the stage`);
+  }
+});
+
 test("an open supply offer pauses the world until the pick", () => {
   const hunter = createStageBot("hunter");
   const fresh = createArenaSlice(PROVING_STAGE, { seed: 7 });
@@ -233,6 +245,23 @@ test("actions are quantised at the boundary to what the step applies", () => {
   });
   assert.deepEqual(normalizeAction(null).move, { x: 0, y: 0 });
   assert.equal(normalizeAction(null).aim, null);
+});
+
+test("each objective proving stage is lost by the idle bot and cleared by its bot", () => {
+  const cases = [
+    [ESCORT_PROVING, "escort", "convoy"],
+    [BREACH_PROVING, "breach", "lives"],
+    [HOLD_PROVING, "hold", "lives"],
+  ];
+  for (const [stage, bot, cause] of cases) {
+    const loss = runArenaStage({ stage, bot: "idle", seed: 2, seconds: 120 });
+    assert.equal(loss.outcome, "game-over", `${stage.id} idle`);
+    assert.equal(loss.cause, cause, `${stage.id} idle cause`);
+    for (const seed of [1, 2, 3]) {
+      const r = runArenaStage({ stage, bot, seed, seconds: 180 });
+      assert.equal(r.outcome, "level-complete", `${stage.id} ${bot} seed ${seed}`);
+    }
+  }
 });
 
 test("the bot table prints, and prints the same twice", () => {

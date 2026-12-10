@@ -1,8 +1,9 @@
 import { rayTankHitbox, tankHullDistance } from "./ballistics.mjs";
-import { tierAt, updateTier } from "./kinematics.mjs";
-import { OBJECTIVES, SPECIALS } from "./tuning.mjs";
+import { circleContact, queryCircle } from "./geom.mjs";
+import { createTank, tierAt, updateTier } from "./kinematics.mjs";
+import { OBJECTIVES, SPECIALS, TANK } from "./tuning.mjs";
 
-export const OBJECTIVE_KINDS = Object.freeze(["defend", "hunt"]);
+export const OBJECTIVE_KINDS = Object.freeze(["defend", "hunt", "escort", "breach", "hold"]);
 
 const EPS = 1e-9;
 const ray = { s: 0, nx: 0, ny: 0 };
@@ -45,8 +46,111 @@ export function createObjective(arena, spec) {
     if (!at) throw new Error("a defend objective needs a beacon marker");
     return { kind: "defend", status: "active", progress: 0, markers: [at], cause: null, warned: [] };
   }
+  if (spec.kind === "escort") return escortObjective(arena, spec);
+  if (spec.kind === "breach") return breachObjective(arena, spec);
+  if (spec.kind === "hold") return holdObjective(arena, spec);
   const escape = spec.escape ? { at: gateAt(arena, spec.escape.gate), after: spec.escape.after } : null;
   return { kind: "hunt", status: "active", progress: 0, markers: [], cause: null, target: null, escape, escapeAt: null, sp: 0, spMax: 0 };
+}
+
+function escortObjective(arena, spec) {
+  const src = spec.path ?? arena.markers.convoy;
+  if (!Array.isArray(src) || src.length < 2) throw new Error("an escort objective needs a convoy path");
+  const path = src.map((p) => [p[0], p[1]]);
+  const cum = [0];
+  for (let i = 0; i + 1 < path.length; i += 1) {
+    cum.push(cum[i] + Math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]));
+  }
+  const total = cum[cum.length - 1];
+  if (!(total > 0)) throw new Error("an escort objective needs a non-empty convoy path");
+  return {
+    kind: "escort",
+    status: "active",
+    progress: 0,
+    markers: [path[0], path[path.length - 1]],
+    cause: null,
+    path,
+    cum,
+    total,
+    leg: 0,
+    distance: 0,
+    waiting: false,
+    blockedAt: null,
+  };
+}
+
+function unitFacing(arena, at, facing) {
+  if (facing) {
+    const l = Math.hypot(facing[0], facing[1]);
+    if (l > EPS) return [facing[0] / l, facing[1] / l];
+  }
+  const dx = arena.markers.start[0] - at[0];
+  const dy = arena.markers.start[1] - at[1];
+  const d = Math.hypot(dx, dy);
+  return d > EPS ? [dx / d, dy / d] : [0, -1];
+}
+
+function breachObjective(arena, spec) {
+  const src = spec.points ?? arena.markers.objectives;
+  if (!Array.isArray(src) || src.length === 0) throw new Error("a breach objective needs strongpoint markers");
+  const points = src.map((p, i) => ({
+    name: p.name ?? `point-${i}`,
+    at: [p.at[0], p.at[1]],
+    facing: unitFacing(arena, p.at, p.facing),
+    armor: p.armor ?? OBJECTIVES.strongpoint.armor,
+    sp: p.sp ?? OBJECTIVES.strongpoint.sp,
+  }));
+  return {
+    kind: "breach",
+    status: "active",
+    progress: 0,
+    markers: points.map((p) => p.at),
+    cause: null,
+    points,
+    total: points.length,
+    destroyed: 0,
+    sp: points.reduce((n, p) => n + p.sp, 0),
+    spMax: points.reduce((n, p) => n + p.sp, 0),
+  };
+}
+
+function holdObjective(arena, spec) {
+  const src = spec.zones ?? arena.markers.objectives;
+  if (!Array.isArray(src) || src.length === 0) throw new Error("a hold objective needs zone markers");
+  const zones = src.map((z, i) => ({
+    name: z.name ?? `zone-${i}`,
+    at: [z.at[0], z.at[1]],
+    radius: z.radius ?? OBJECTIVES.hold.radius,
+    seconds: z.seconds ?? OBJECTIVES.hold.seconds,
+    fill: 0,
+  }));
+  return { kind: "hold", status: "active", progress: 0, markers: [zones[0].at], cause: null, zones, index: 0, contested: false };
+}
+
+export function createConvoy(world, path, { id = -2, sp = OBJECTIVES.escort.sp } = {}) {
+  const [x, y] = path[0];
+  const convoy = createTank(world, { id, faction: "player", hull: OBJECTIVES.escort.hull, x, y, fx: path[1][0] - x, fy: path[1][1] - y });
+  convoy.unit = "convoy";
+  convoy.armor = OBJECTIVES.escort.armor;
+  convoy.gun = null;
+  convoy.convoy = true;
+  convoy.sp = sp;
+  convoy.spMax = sp;
+  return convoy;
+}
+
+export function createStrongpoint(world, point, { id }) {
+  const t = createTank(world, { id, faction: "enemy", hull: OBJECTIVES.strongpoint.hull, x: point.at[0], y: point.at[1], fx: point.facing[0], fy: point.facing[1] });
+  t.unit = "strongpoint";
+  t.armor = point.armor;
+  t.gun = null;
+  t.strongpoint = true;
+  t.name = point.name;
+  t.hx = t.x;
+  t.hy = t.y;
+  t.sp = point.sp;
+  t.spMax = point.sp;
+  return t;
 }
 
 export function markTarget(objective, tank, time) {
@@ -138,6 +242,9 @@ export function stepObjective(objective, view, events) {
     warnBeacon(objective, beacon, view.shells, view.tanks, events, at);
     return objective.status;
   }
+  if (objective.kind === "escort") return stepEscort(objective, view, events, at);
+  if (objective.kind === "breach") return stepBreach(objective, view, events, at);
+  if (objective.kind === "hold") return stepHold(objective, view, events, at);
   if (objective.target === null) return objective.status;
   for (const e of view.events) {
     if (e.type === "tank-destroyed" && e.target === objective.target) {
@@ -166,4 +273,148 @@ export function stepObjective(objective, view, events) {
 
 export function huntEscaping(objective, time) {
   return objective.kind === "hunt" && objective.status === "active" && objective.escape !== null && objective.escapeAt !== null && time >= objective.escapeAt - EPS;
+}
+
+const roadContact = { x: 0, y: 0, nx: 0, ny: 0 };
+
+function roadBlocked(objective, view, convoy, x, y) {
+  const world = view.world;
+  if (!world) return false;
+  const r = TANK.radius + OBJECTIVES.escort.blockGap;
+  const bit = 1 << convoy.tier;
+  const list = world.candidates;
+  queryCircle(world.hash, x, y, r, list);
+  for (const i of list) {
+    if ((world.masks[i] & bit) === 0) continue;
+    if (view.active && !view.active(i)) continue;
+    if (circleContact(roadContact, world.shapes[i], x, y, r) > 0) return true;
+  }
+  for (const t of view.tanks ?? []) {
+    if (t === convoy || !(t.sp > 0)) continue;
+    const dx = t.x - x;
+    const dy = t.y - y;
+    if (dx * dx + dy * dy < 4 * TANK.radius * TANK.radius) return true;
+  }
+  return false;
+}
+
+function stepEscort(objective, view, events, at) {
+  const convoy = view.convoy;
+  if (!convoy || !(convoy.sp > 0)) {
+    settle(objective, "lost", "convoy", events, at);
+    return objective.status;
+  }
+  for (const e of view.events) {
+    if (e.type !== "tank-hit" || e.target !== convoy.id || !(e.damage > 0)) continue;
+    events.push({ type: "objective-progress", at, kind: "escort", status: "active", progress: objective.progress, cause: e.cause, sp: convoy.sp, spMax: convoy.spMax });
+  }
+  const path = objective.path;
+  const next = path[objective.leg + 1];
+  const dx = next[0] - convoy.x;
+  const dy = next[1] - convoy.y;
+  const d = Math.hypot(dx, dy);
+  let blocked = false;
+  if (d <= OBJECTIVES.escort.waypointReach) {
+    objective.leg += 1;
+    if (objective.leg >= path.length - 1) {
+      objective.progress = 1;
+      objective.distance = objective.total;
+      objective.markers = [[convoy.x, convoy.y]];
+      settle(objective, "won", "arrived", events, at);
+      return objective.status;
+    }
+  } else {
+    const ux = dx / d;
+    const uy = dy / d;
+    const ahead = Math.min(OBJECTIVES.escort.lookAhead, d);
+    const px = convoy.x + ux * ahead;
+    const py = convoy.y + uy * ahead;
+    blocked = roadBlocked(objective, view, convoy, px, py);
+    if (blocked) objective.blockedAt = [px, py];
+    else {
+      const move = Math.min(OBJECTIVES.escort.speed * view.dt, d);
+      convoy.x += ux * move;
+      convoy.y += uy * move;
+      convoy.fx = ux;
+      convoy.fy = uy;
+      convoy.tx = ux;
+      convoy.ty = uy;
+      updateTier(view.world, convoy);
+      const leg = objective.leg;
+      objective.distance = objective.cum[leg] + Math.hypot(convoy.x - path[leg][0], convoy.y - path[leg][1]);
+      objective.progress = Math.min(1, objective.distance / objective.total);
+    }
+  }
+  if (blocked !== objective.waiting) {
+    objective.waiting = blocked;
+    events.push({ type: "objective-progress", at, kind: "escort", status: "active", progress: objective.progress, cause: blocked ? "blocked" : "resumed" });
+  }
+  if (!blocked) objective.blockedAt = null;
+  objective.markers = [[convoy.x, convoy.y], path[path.length - 1]];
+  return objective.status;
+}
+
+function stepBreach(objective, view, events, at) {
+  const strongpoints = view.strongpoints ?? [];
+  for (const s of strongpoints) {
+    s.x = s.hx;
+    s.y = s.hy;
+  }
+  let sp = 0;
+  for (const s of strongpoints) sp += Math.max(0, s.sp);
+  if (sp !== objective.sp) {
+    objective.sp = sp;
+    events.push({ type: "objective-progress", at, kind: "breach", status: "active", progress: objective.progress, cause: "hit", sp, spMax: objective.spMax });
+  }
+  for (const e of view.events) {
+    if (e.type !== "tank-destroyed" || !strongpoints.some((s) => s.id === e.target)) continue;
+    objective.destroyed += 1;
+    objective.progress = objective.destroyed / objective.total;
+    objective.markers = strongpoints.filter((s) => s.sp > 0).map((s) => [s.x, s.y]);
+    events.push({ type: "objective-progress", at, kind: "breach", status: "active", progress: objective.progress, cause: "destroyed", destroyed: objective.destroyed, total: objective.total });
+  }
+  if (objective.destroyed >= objective.total) {
+    objective.progress = 1;
+    settle(objective, "won", "destroyed", events, at);
+  }
+  return objective.status;
+}
+
+function stepHold(objective, view, events, at) {
+  const zones = objective.zones;
+  const zone = zones[objective.index];
+  const p = view.player;
+  const playerIn = p !== null && p !== undefined && p.sp > 0 && within(p.x, p.y, zone);
+  let enemyIn = false;
+  for (const t of view.tanks ?? []) {
+    if (t.faction !== "enemy" || t.strongpoint === true || !(t.sp > 0)) continue;
+    if (within(t.x, t.y, zone)) {
+      enemyIn = true;
+      break;
+    }
+  }
+  objective.contested = enemyIn;
+  if (playerIn && !enemyIn) zone.fill = Math.min(zone.seconds, zone.fill + view.dt);
+  if (zone.fill >= zone.seconds - EPS) {
+    zone.fill = zone.seconds;
+    objective.index += 1;
+    objective.progress = objective.index / zones.length;
+    if (objective.index >= zones.length) {
+      objective.markers = [zone.at];
+      settle(objective, "won", "captured", events, at);
+      return objective.status;
+    }
+    events.push({ type: "objective-progress", at, kind: "hold", status: "active", progress: objective.progress, cause: "captured", zone: zone.name, index: objective.index });
+    objective.markers = [zones[objective.index].at];
+    return objective.status;
+  }
+  objective.progress = (objective.index + zone.fill / zone.seconds) / zones.length;
+  objective.markers = [zone.at];
+  return objective.status;
+}
+
+function within(x, y, zone) {
+  const dx = x - zone.at[0];
+  const dy = y - zone.at[1];
+  return dx * dx + dy * dy <= zone.radius * zone.radius;
 }
