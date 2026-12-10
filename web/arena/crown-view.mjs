@@ -6,17 +6,17 @@ import { createBuilder, toGeometry } from "./mesh-builder.mjs";
 import { crownCorners, facingYaw } from "./tank-view.mjs";
 
 export const CROWN_LOOK = Object.freeze({
-  collar: Object.freeze({ radius: 3.75, thick: 0.18, base: 0.32, top: 1.5, segments: 40, post: 0.34, color: Object.freeze([0.42, 0.36, 0.3]), band: Object.freeze([0.79, 0.64, 0.16]), drop: 0.9, sink: 1.6 }),
+  collar: Object.freeze({ radius: 3.0, thick: 0.16, base: 1.0, top: 1.9, segments: 40, post: 0.34, color: Object.freeze([0.42, 0.36, 0.3]), band: Object.freeze([0.79, 0.64, 0.16]), drop: 0.9, sink: 1.6 }),
   turret: Object.freeze({ y: 1.22, radius: 0.42, height: 0.36, barrel: 0.9, color: Object.freeze([0.3, 0.26, 0.23]), dark: Object.freeze([0.08, 0.08, 0.09]) }),
   core: Object.freeze({ y: 1.34, z: 1.66, w: 1.3, h: 0.48 }),
-  beam: Object.freeze({ width: 0.34, height: CROWN.sweep.height, color: Object.freeze([1, 0.24, 0.1]) }),
+  beam: Object.freeze({ width: Object.freeze({ warn: 0.22, burn: 0.6 }), height: CROWN.sweep.height, color: Object.freeze([1, 0.3, 0.12]) }),
   idle: Object.freeze({ emissive: 0x000000, glow: 0 }),
   exposed: Object.freeze({ emissive: 0xffc21f, glow: 1.6 }),
   aiming: Object.freeze({ emissive: 0xff3a12, glow: Object.freeze([1, 3.4]) }),
   shut: Object.freeze({ emissive: 0x5a1208, glow: 0.35 }),
   open: Object.freeze({ emissive: 0xffa020, glow: Object.freeze([2, 4.6]) }),
-  warn: Object.freeze({ emissive: 0xff5a1a, glow: Object.freeze([0.8, 2.6]), opacity: Object.freeze([0.35, 0.75]) }),
-  burn: Object.freeze({ emissive: 0xff2a10, glow: 5, opacity: 0.95 }),
+  warn: Object.freeze({ emissive: 0xff3a12, glow: Object.freeze([0.8, 2.6]), opacity: Object.freeze([0.35, 0.75]) }),
+  burn: Object.freeze({ emissive: 0xfff0b0, glow: 6, opacity: 0.95 }),
   pulse: 12,
 });
 
@@ -180,7 +180,7 @@ export function createCrownView(scene, { height = () => 0, L = CROWN_LOOK } = {}
     const uy = Math.sin(b.angle);
     beam.position.set(boss.x, height(boss.x, boss.y) + L.beam.height, boss.y);
     beam.rotation.y = Math.atan2(ux, uy);
-    beam.scale.set(L.beam.width, 1, Math.max(0.01, b.length));
+    beam.scale.set(L.beam.width[b.mode], 1, Math.max(0.01, b.length));
     enter(scene, beam);
     if (b.mode !== beamMode) {
       if (b.mode === "warn") stats.warns += 1;
