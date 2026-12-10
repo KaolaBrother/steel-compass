@@ -1,7 +1,7 @@
 export const MATERIALS = Object.freeze(["masonry", "steel", "rock", "timber", "sandbag"]);
 export const HEIGHTS = Object.freeze(["low", "full"]);
 export const WATER_DEPTHS = Object.freeze(["deep", "ford"]);
-export const COVER_KINDS = Object.freeze(["canopy", "awning", "smoke-vent"]);
+export const COVER_KINDS = Object.freeze(["canopy", "awning", "smoke-vent", "fog"]);
 export const TOPPLE_FORMS = Object.freeze(["tower", "chimney", "crane", "tree"]);
 export const TOPPLE_RESULTS = Object.freeze(["low-cover", "wall", "bridge"]);
 export const TRIGGERS = Object.freeze(["switch", "plate", "timer"]);
@@ -71,8 +71,19 @@ export function ramp({ from, to, quad }) {
   return { terrain: "ramp", from, to, quad: points(quad, 4, "ramp quad").slice(0, 4) };
 }
 
-export function water({ shape, depth, flow = [0, 0] }) {
-  return { terrain: "water", depth: oneOf(depth, WATER_DEPTHS, "water depth"), flow: point(flow, "water flow"), shape };
+function named(name, what) {
+  if (name === undefined || name === null) return {};
+  if (typeof name !== "string" || name.length === 0) throw new Error(`${what} name must be a non-empty string`);
+  return { name };
+}
+
+export function water({ shape, depth, flow = [0, 0], name }) {
+  return { terrain: "water", depth: oneOf(depth, WATER_DEPTHS, "water depth"), flow: point(flow, "water flow"), shape, ...named(name, "water") };
+}
+
+export function ravine({ shape, name }) {
+  if (!shape?.polygon && !shape?.circle) throw new Error("ravine shape must be a polygon or a circle");
+  return { terrain: "ravine", shape, ...named(name, "ravine") };
 }
 
 export function surface({ kind, shape }) {
@@ -138,6 +149,22 @@ export function bridge({ from, to, width, drawbridge = false }) {
   return { prop: "bridge", from: point(from, "bridge"), to: point(to, "bridge"), width, drawbridge: Boolean(drawbridge) };
 }
 
+function names(list, what) {
+  if (!Array.isArray(list) || list.some((n) => typeof n !== "string" || n.length === 0)) throw new Error(`${what} must be a list of water names`);
+  return [...list];
+}
+
+export function sluice({ at, drains, floods = [], gate }) {
+  if (!gate?.polyline) throw new Error("sluice gate must be a polyline");
+  const drained = names(drains, "sluice drains");
+  if (drained.length === 0) throw new Error("a sluice drains at least one water body");
+  return { prop: "sluice", at: point(at, "sluice wheel"), drains: drained, floods: names(floods, "sluice floods"), gate };
+}
+
+export function tree(options) {
+  return topple({ ...options, form: "tree" });
+}
+
 export function emplacement({ at, facing, arc: sweep = 120, capture = false }) {
   return { prop: "emplacement", at: point(at, "emplacement"), facing: point(facing, "emplacement facing"), arc: sweep, capture: Boolean(capture) };
 }
@@ -173,6 +200,10 @@ export function awning(shape) {
 
 export function smokeVent(shape) {
   return concealment("smoke-vent", shape);
+}
+
+export function fogBank(shape) {
+  return concealment("fog", shape);
 }
 
 export function gate(name, at) {
@@ -214,5 +245,6 @@ export function arena(spec) {
       convoy: (markers.convoy ?? []).map((p) => point(p, "convoy")),
     },
     boss: spec.boss ? { gate: spec.boss.gate, floor: spec.boss.floor } : null,
+    ...(spec.look ? { look: spec.look } : {}),
   });
 }

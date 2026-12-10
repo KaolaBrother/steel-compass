@@ -67,6 +67,7 @@ export function createWorld(arena) {
     ramps: (arena.ramps ?? []).map(prepareRamp),
     tiers: arena.tiers ?? [],
     surfaces: arena.surfaces ?? [],
+    currents: (arena.water ?? []).filter((w) => w.flow && (w.flow[0] !== 0 || w.flow[1] !== 0)),
     candidates: [],
   };
 }
@@ -117,6 +118,14 @@ export function surfaceAt(world, x, y) {
     if (pointInShape(s.shape, x, y)) return s.kind;
   }
   return TERRAIN.defaultSurface;
+}
+
+export function currentAt(world, x, y) {
+  for (let i = 0; i < world.currents.length; i += 1) {
+    const w = world.currents[i];
+    if (w.depth === "ford" && pointInShape(w.shape, x, y)) return w.flow;
+  }
+  return null;
 }
 
 export function createTank(world, spec) {
@@ -220,6 +229,11 @@ export function driveTank(world, tank, action) {
   tank.vy = u * tank.fy + lateral * tank.fx;
   tank.x += tank.vx * dt;
   tank.y += tank.vy * dt;
+  const flow = currentAt(world, tank.x, tank.y);
+  if (flow) {
+    tank.x += flow[0] * dt;
+    tank.y += flow[1] * dt;
+  }
 
   const aim = action?.aim;
   if (aim) slewTurret(tank, aim.x, aim.y);

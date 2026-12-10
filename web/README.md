@@ -388,6 +388,7 @@ browser storage, so v9's keys are never written.
 | Query | Effect |
 |---|---|
 | `stage=N` | the registered stage to play (1 by default; an unknown stage is refused) |
+| `kit=desert`, `kit=river` with `theme=N` | a biome kit's proving arena under stage N's theme instead of a registered stage (desert 3–4; river 5 in the fort look, 6 in the forest look) |
 | `seed=N` | the run's seed (otherwise taken from the clock) |
 | `quality=…` | as in `index.html` |
 
@@ -396,6 +397,19 @@ fires with smart aim, Shift or the right button is the ability, Q the
 support strike, Esc or P pauses, M mutes. Touch: the left half is the
 floating stick, the right half aims (tap fires at the smart-aim target,
 drag aims by hand).
+
+The world view takes the arena's `look` (else its `biome`). `courtyard`
+dresses the plaza; `fort` (star fort at dusk: furrowed turf, stone-kerbed
+water, ramparts and bastion points beyond the outline, braziers) and
+`forest` (blue hour: clearings and trails, rocks along a ravine's rim, pines
+beyond the outline, lanterns) are the river looks of `arena/river.mjs`. Each
+adds vertices to the existing layers, never a mesh. Up to eight authored
+lamps (`lamps` of the arena) stand in the look; the four nearest the view
+are live (`arena/lamps.mjs`). A fog bank (`fogBank` cover) conceals in the
+sim and in the view thickens the theme's fog by `set_fog_density` and
+`set_fog_color` as the player's tank nears it, to the density that hazes the
+view's focus by `haze` at the camera's distance, so the fog reads the same on
+every viewport (`arena/weather.mjs`, `ARENA_VIEW.weather`); it has no mesh.
 
 `window.__arena` exposes `state` (`ready`, `refused` or `error`), `stage`, `snapshot()`, `sim()`, `flow`, `input`, `pick`,
 `project(x, y)`, `unproject(sx, sy)` and `restart(seed)` for harnesses.
@@ -424,12 +438,18 @@ enters the scene.
   as low cover.
 - Toys (`arena/toys.mjs`): one mesh per toy, pivoted so that a barrel
   flattens, a tower falls along its authored line, a gate sinks, a
-  drawbridge rises and an emplacement aims. Switch posts, pressure plates
-  and capture pads share one static fixture mesh.
+  drawbridge rises, an emplacement aims and a sluice gate rises out of its
+  channel. A marked tree (`form: "tree"`) is a trunk with a crown and a
+  painted band. Switch posts, pressure plates, capture pads and sluice
+  wheels share one static fixture mesh.
 - Fire patches (`arena/fires.mjs`): pooled cards that leave the scene when
   they burn out, each with a light pulse from the light pool.
 - Water: the merged water mesh moves on its vertical axis
-  (`setWaterLevel`).
+  (`setWaterLevel`). Each sluice draws the bodies it drains and the bodies
+  it floods on two meshes of their own, set every frame to
+  `waterLevels(arena, state)` of `slice/world-props.mjs`; a flooded ford
+  swaps to the deep-water material in the step its banks close. A ravine is
+  drawn as a dark gully with no water surface.
 - Effects: `shell-fx`, `combat-fx`, `destruction-fx` and `battle-scars`
   take heading vectors, arena materials, armour zones and chunk ids; the
   view adds the breaching shell's heading to `chunk-collapsed` and the fall

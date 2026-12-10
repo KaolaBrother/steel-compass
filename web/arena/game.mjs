@@ -3,6 +3,7 @@ import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
 import { arenaHudModel } from "../../slice/screens.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
+import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
@@ -36,6 +37,9 @@ import { createTankPool, createTankView } from "./tank-view.mjs";
 import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
 import { createWorldView } from "./world-view.mjs";
+import { nearestLamps } from "./lamps.mjs";
+import { RIVER_LOOKS } from "./river.mjs";
+import { createFogWeather } from "./weather.mjs";
 
 export const ARENA_GAME = Object.freeze({
   maxPixelRatio: 2,
@@ -51,6 +55,7 @@ export const ARENA_GAME = Object.freeze({
 
 const ARENA_KITS = Object.freeze({
   desert: Object.freeze({ stage: DESERT_PROVING_STAGE, title: "沙丘试车场", hours: Object.freeze({ 3: "sun", 4: "sunset" }) }),
+  river: Object.freeze({ stage: RIVER_PROVING_STAGE, title: "河湾试车场", hours: Object.freeze({ 5: "sunset", 6: "moon" }), looks: Object.freeze({ 5: "fort", 6: "forest" }) }),
 });
 
 const params = new URLSearchParams(window.location.search);
@@ -72,7 +77,7 @@ function chosenStage() {
   const levels = Object.keys(kit.hours).map(Number);
   const asked = Number(params.get("theme"));
   const level = levels.includes(asked) ? asked : levels[0];
-  return { stage: kit.stage, number: null, level, title: kit.title, hour: kit.hours[level], next: null, last: false };
+  return { stage: kit.stage, number: null, level, title: kit.title, hour: kit.hours[level], look: kit.looks?.[level], next: null, last: false };
 }
 const passCounter = installPassCounter(window);
 const log = [];
@@ -92,13 +97,6 @@ function seedFromParams() {
 function hudEvent(event) {
   if (event.type === "phase-changed") return { ...event, phase: event.phase + 1 };
   return event;
-}
-
-function lampsNear(lamps, x, y) {
-  return lamps
-    .map(([lx, ly]) => ({ lx, ly, d: (lx - x) * (lx - x) + (ly - y) * (ly - y) }))
-    .sort((a, b) => a.d - b.d)
-    .map(({ lx, ly }) => ({ x: lx, y: ARENA_GAME.lamp.height, z: ly, color: [...ARENA_GAME.lamp.color], intensity: ARENA_GAME.lamp.intensity, range: ARENA_GAME.lamp.range }));
 }
 
 function protectedRect(hud, viewport) {
@@ -186,7 +184,10 @@ async function main() {
   let session = createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout() });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
-  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look: stage.arena.biome });
+  const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
+  const lampStyle = RIVER_LOOKS[look]?.lamp ?? ARENA_GAME.lamp;
+  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look });
+  const weather = createFogWeather(engine, { arena, base: theme.fog });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
   const pool = createTankPool({ scene: app.scene, height });
   const playerViews = new Map();
@@ -425,7 +426,7 @@ async function main() {
   function refreshLamps(x, y) {
     if (lampAnchor && Math.hypot(lampAnchor.x - x, lampAnchor.y - y) < ARENA_GAME.lampRefreshMeters) return;
     lampAnchor = { x, y };
-    lightPool.setLamps(lampsNear(arena.view.lamps, x, y));
+    lightPool.setLamps(nearestLamps(arena.view.lamps, x, y, lampStyle));
   }
 
   start(session.seed);
@@ -441,6 +442,7 @@ async function main() {
     requestAnimationFrame(wait);
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
+  weather.reset(theme.fog);
   shadow.frame();
   stormView.invalidate();
   applyCamera();
@@ -550,6 +552,7 @@ async function main() {
       pose = follow.step(seconds, subject, { zoom: threats >= ARENA_GAME.threatCount });
       applyCamera();
       refreshLamps(pose.focus.x, pose.focus.y);
+      weather.update(subject.x, subject.y, seconds, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
       const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
@@ -607,6 +610,7 @@ async function main() {
 
       if (quality.update(frameMs)) {
         lighting = applyStageTheme(engine, theme, quality.preset);
+        weather.reset(theme.fog);
         stormView.invalidate();
         lightPool.setQuality(quality.preset);
         shadow.frame();
@@ -671,6 +675,7 @@ async function main() {
       commitErrors: log.filter((entry) => entry.type === "commit-error").length,
       tickErrors: log.filter((entry) => entry.type === "tick-error").length,
       world: worldView.snapshot(),
+      weather: weather.snapshot(),
       storm: state.world.storm === undefined ? null : { band: state.world.storm, view: stormView.snapshot() },
       crate: crate.shown,
       pick: pick.state(),

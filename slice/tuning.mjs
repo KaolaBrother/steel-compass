@@ -317,6 +317,7 @@ export const PROPS = Object.freeze({
   }),
   barrier: Object.freeze({ radius: 0.3, height: "full", switchRadius: 0.35, plate: 1.2, period: 8 }),
   bridge: Object.freeze({ railRadius: 0.15, height: "low", sp: 16, travel: 1.5, leafRadius: 0.3 }),
+  sluice: Object.freeze({ radius: 0.6, height: "full", gateRadius: 0.3, travel: 2, hold: 20, drop: 0.3, rise: 0.25 }),
   emplacement: Object.freeze({
     radius: 1.1,
     height: "full",
@@ -413,6 +414,7 @@ export const ARENA_VIEW = Object.freeze({
   storm: Object.freeze({ veil: 0.72, color: Object.freeze([0.78, 0.6, 0.38]), edge: 6, step: 0.001 }),
   shadow: Object.freeze({ half: 17, near: 1, far: 60, mapSize: 1024 }),
   heights: Object.freeze({ full: 2, low: 0.9 }),
+  weather: Object.freeze({ fog: Object.freeze({ haze: 0.55, margin: 5, rate: 1.5, color: Object.freeze([0.62, 0.66, 0.7]), mix: 0.6 }) }),
   budget: Object.freeze({ staticMeshes: 16, sceneMeshes: 220, tankMeshes: 4, tanks: 7, runMeshes: 3, masonryMeshes: 3, toyMeshes: 24, fixtureMeshes: 1 }),
   world: Object.freeze({
     rubble: Object.freeze({ height: 0.6, spread: 1.7 }),
