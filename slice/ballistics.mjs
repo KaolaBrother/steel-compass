@@ -460,8 +460,33 @@ function armourKey(tank, zone, shell) {
   return ARMOUR_ORDER[Math.max(0, i - shell.frontShift)] ?? armor;
 }
 
+function collarHit(shell, tank, zone, events, at) {
+  events.push({ type: "armour-hit", at, shell: shell.id, x: shell.x, y: shell.y, target: tank.id, zone, multiplier: 0, damage: 0, ricochet: false, collar: true, heading: { x: shell.dx, y: shell.dy }, source: shell.faction, owner: shell.owner });
+  return false;
+}
+
+export function inGap(tank, x, y) {
+  const g = tank.gap;
+  const bx = x - tank.x;
+  const by = y - tank.y;
+  return bx * g.x + by * g.y >= g.cos * Math.sqrt(bx * bx + by * by);
+}
+
 function hitTank(shell, tank, nx, ny, events, at) {
   const zone = armourZone(tank, shell.dx, shell.dy);
+  if (tank.gap !== undefined) {
+    if (!inGap(tank, shell.x, shell.y)) return collarHit(shell, tank, zone, events, at);
+    const damage = shell.damage * tank.gap.multiplier;
+    const bounce = damage === 0 && shell.bounces > 0;
+    events.push({ type: "armour-hit", at, shell: shell.id, x: shell.x, y: shell.y, target: tank.id, zone, multiplier: tank.gap.multiplier, damage, ricochet: bounce, collar: false, heading: { x: shell.dx, y: shell.dy }, source: shell.faction, owner: shell.owner });
+    if (bounce) {
+      ricochet(shell, nx, ny);
+      events.push({ type: "shell-ricochet", at, shell: shell.id, x: shell.x, y: shell.y, heading: { x: shell.dx, y: shell.dy }, speed: shell.speed, surface: "armour", target: tank.id, solid: null });
+      return true;
+    }
+    if (damage > 0) applyDamage(tank, damage, events, { at, x: shell.x, y: shell.y, cause: "shell", zone, shell: shell.id, bounced: shell.bounced, originTier: shell.originTier, source: shell.faction, owner: shell.owner });
+    return false;
+  }
   const effZone = zone === "side" && tank.mods?.sideAsFront ? "front" : zone;
   const damageZone = shell.pierceFront === true && effZone === "front" ? "side" : effZone;
   const grille = damageZone === "rear" && tank.grille !== undefined && shell.dx * tank.fx + shell.dy * tank.fy >= tank.grille.cos;

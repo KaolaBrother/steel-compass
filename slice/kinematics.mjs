@@ -293,11 +293,11 @@ function deepestContact(world, x, y, r, bit) {
 }
 
 export function staticPenetration(world, tank) {
-  return Math.max(0, deepestContact(world, tank.x, tank.y, TANK.radius, 1 << tank.tier));
+  return Math.max(0, deepestContact(world, tank.x, tank.y, tank.body ?? TANK.radius, 1 << tank.tier));
 }
 
 export function resolveStatic(world, tank, safeX, safeY) {
-  const r = TANK.radius;
+  const r = tank.body ?? TANK.radius;
   const bit = 1 << tank.tier;
   for (let pass = 0; pass <= COLLISION.staticPasses; pass += 1) {
     const depth = deepestContact(world, tank.x, tank.y, r, bit);
@@ -321,11 +321,11 @@ export function resolveStatic(world, tank, safeX, safeY) {
 }
 
 export function separateTanks(tanks, order) {
-  const r2 = 2 * TANK.radius;
   for (let p = 0; p < order.length; p += 1) {
     const a = tanks[order[p]];
     for (let q = p + 1; q < order.length; q += 1) {
       const b = tanks[order[q]];
+      const r2 = (a.body ?? TANK.radius) + (b.body ?? TANK.radius);
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d2 = dx * dx + dy * dy;
