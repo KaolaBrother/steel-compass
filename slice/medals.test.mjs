@@ -143,6 +143,8 @@ function barrelScriptFactory() {
 }
 
 test("a scripted run earns each stage-1 medal", () => {
+  assert.equal(STAGE.arena.props.filter((p) => p.prop === "topple").map((p) => p.form).join(), "tower");
+  assert.match(STAGE.medals.find((m) => m.id === "bell-toll").desc, /钟楼/);
   const tower = runScript({ seed: 4, script: towerScriptFactory() });
   assert.equal(earned(tower, "bell-toll"), true);
   const barrel = runScript({ seed: 6, script: barrelScriptFactory() });

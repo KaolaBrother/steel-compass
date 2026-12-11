@@ -16,7 +16,7 @@
       "name": "河畔星堡 · Star Fort",
       "revision": "bfcab5da9750a436"
     },
-    "revision": "58b677da295f9a0e",
+    "revision": "5c6c7009f599db3d",
     "score": 100,
     "lives": 3,
     "seed": 105,
@@ -198,7 +198,8 @@
             "gun": "light",
             "sp": 4,
             "spMax": 4,
-            "invincible": 0
+            "invincible": 0,
+            "carrier": "heavy-shell"
           }
         ],
         "brains": [

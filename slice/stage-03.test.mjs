@@ -137,6 +137,9 @@ function botRun(seed) {
 
 test("a scripted run earns each stage-3 medal, and the same runs on other seeds do not", () => {
   assert.equal(STAGE_03_ENCOUNTER.medals.length, 3);
+  assert.ok(STAGE_03_ENCOUNTER.arena.props.some((p) => p.prop === "pipeline"));
+  assert.equal(STAGE_03_ENCOUNTER.arena.props.some((p) => p.prop === "ammo-dump"), false);
+  assert.match(STAGE_03_ENCOUNTER.medals.find((m) => m.id === "fire-line").desc, /输油管/);
   const bank = play(bankShot(), { until: (sim) => !(westBunker(sim).sp > 0) });
   assert.equal(earned(bank.log, bank.sim, "rear-door"), true);
   const front = play(frontShot(), { seconds: 20 });

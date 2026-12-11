@@ -67,7 +67,7 @@ export function marshalRackState(boss) {
   if (a?.kind === "volley") {
     if (a.stage === "warn") {
       mode = "warn";
-      k = Math.min(1, a.t / MARSHAL.volley.warn);
+      k = Math.min(1, a.t / a.aim);
     } else if (a.stage === "launch") {
       mode = "launch";
       k = 1;

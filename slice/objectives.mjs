@@ -411,6 +411,8 @@ function stepEscort(objective, view, events, at) {
     if (e.type !== "tank-hit" || e.target !== convoy.id || !(e.damage > 0)) continue;
     events.push({ type: "objective-progress", at, kind: "escort", status: "active", progress: objective.progress, cause: e.cause, sp: convoy.sp, spMax: convoy.spMax });
   }
+  convoy.x = objective.markers[0][0];
+  convoy.y = objective.markers[0][1];
   const path = objective.path;
   const next = path[objective.leg + 1];
   const dx = next[0] - convoy.x;

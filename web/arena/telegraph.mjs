@@ -9,7 +9,7 @@ export function createTelegraphs({ glint = FIRE.glint } = {}) {
         if (event?.type !== "barrel-glint" || !Number.isFinite(event.owner)) continue;
         stats.events += 1;
         stats.glints += 1;
-        active.set(event.owner, glint);
+        active.set(event.owner, event.lead > 0 ? event.lead : glint);
       }
     },
     tick(dt) {

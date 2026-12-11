@@ -10,9 +10,9 @@ import { createArenaMissileContext, createMissileState, finishMissile, stepArena
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
 import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
-import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
+import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
-import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
+import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
 import { DIRECTOR, DRIVE, DUEL, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
@@ -343,6 +343,8 @@ function stepDuelArrival(sim, events) {
   const id = state.nextId;
   state.nextId += 1;
   const boss = bossKind(duel.encounter).create(ctx.world, duel.gate, { id, heading: [duel.floor[0] - gx, duel.floor[1] - gy] });
+  const pace = difficultyPace(state.difficulty);
+  if (pace) boss.pace = { speed: pace.speed, turret: pace.turret, glint: pace.glint, reload: pace.reload };
   state.enemies.push(boss);
   duel.boss = id;
   duel.stage = "entrance";
@@ -645,7 +647,7 @@ function advancePhase(sim, events) {
     finish(sim, "level-complete", objective.cause, events);
     return;
   }
-  landSupply(ctx.upgrades, state.upgrades, events, state.time);
+  landSupply(ctx.upgrades, state.upgrades, events, state.time, state.player.gun);
   state.intermission = { until: state.time + DIRECTOR.intermission };
 }
 
@@ -809,6 +811,7 @@ export function stepArenaSlice(sim, input = null) {
     stepPickupEffects(state.pickups, p, state.enemies, events, { at });
   }
   stepUpgrades(ctx.upgrades, state.upgrades, all, state.shells, events, { action: playerAction, player: state.alive ? p : null });
+  if (drawSupportCharge(state.upgrades.momentum, state.pickups.supportCharges < PICKUP.supportChargeMax)) grantSupportCharge(state.pickups, events, { at, source: "momentum" });
   playerReload(state);
 
   reap(sim, from, events);

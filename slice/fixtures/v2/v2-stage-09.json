@@ -14,9 +14,9 @@
     "mutators": [],
     "arena": {
       "name": "月下港湾 · Moonlit Harbour",
-      "revision": "e4a7832f0fcf740d"
+      "revision": "0be61a7e5bbba068"
     },
-    "revision": "fe4a91cb709183a5",
+    "revision": "e819eb86fd07eac8",
     "score": 700,
     "lives": 3,
     "seed": 109,
@@ -538,7 +538,7 @@
               "kind": "tide",
               "t": 7.999999999999977,
               "state": "high",
-              "next": 34
+              "next": 20
             },
             {
               "id": 1,

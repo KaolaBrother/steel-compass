@@ -860,6 +860,7 @@ export function createTankView({ kind, id, height = () => 0, look = null }) {
   let lastV = null;
   let glintNode = null;
   let glintClock = 0;
+  let glintTime = GLINT_TIME;
 
   function ensureGlint() {
     if (!glintNode) {
@@ -962,8 +963,9 @@ export function createTankView({ kind, id, height = () => 0, look = null }) {
     recoil() {
       recoilClock = RECOIL_TIME;
     },
-    glint() {
-      glintClock = GLINT_TIME;
+    glint(lead = GLINT_TIME) {
+      glintTime = lead > 0 ? lead : GLINT_TIME;
+      glintClock = glintTime;
       ensureGlint();
     },
     kick(dx, dy) {
@@ -980,7 +982,7 @@ export function createTankView({ kind, id, height = () => 0, look = null }) {
       if (kickClock > 0) kickClock = Math.max(0, kickClock - dt);
       if (glintClock > 0) {
         glintClock = Math.max(0, glintClock - dt);
-        const k = 1 - glintClock / GLINT_TIME;
+        const k = 1 - glintClock / glintTime;
         glintNode?.scale.setScalar(GLINT_SCALE_MIN + (GLINT_SCALE_MAX - GLINT_SCALE_MIN) * k);
         if (glintClock === 0 && glintNode) {
           glintNode.parent?.remove(glintNode);

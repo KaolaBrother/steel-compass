@@ -8,7 +8,8 @@ import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { STAGE_06, STAGE_06_ENCOUNTER, STAGE_06_MEDALS } from "./arenas/stage-06.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
-import { ARENA_BUDGET, DIRECTOR, SIM } from "./tuning.mjs";
+import { currentAt } from "./kinematics.mjs";
+import { ARENA_BUDGET, DIRECTOR, OBJECTIVES, SIM } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_06);
 
@@ -71,6 +72,32 @@ test("the escort bot walks the convoy across the timber bridge and into the hunt
   assert.ok(seen.some((e) => e.type === "objective-progress" && e.kind === "escort" && e.status === "won" && e.cause === "arrived"));
 });
 
+test("a convoy held up inside the flowing east ford stays on its road and arrives once the way is clear", () => {
+  const escort = STAGE_06_ENCOUNTER.phases[0];
+  const sim = createArenaSlice({ ...STAGE_06_ENCOUNTER, phases: [{ objective: escort.objective, cap: 1, beats: [] }] }, { seed: 1 });
+  const s = sim.state;
+  const home = [s.player.x, s.player.y];
+  let held = 0;
+  let inFord = false;
+  for (let k = 0; k < Math.round(150 / SIM.dt) && s.objective.status === "active"; k += 1) {
+    const flowing = currentAt(sim.ctx.world, s.convoy.x, s.convoy.y) !== null;
+    if (s.objective.progress > 0.92 && flowing && held < Math.round(5 / SIM.dt)) {
+      const next = s.objective.path[s.objective.leg + 1];
+      const d = Math.hypot(next[0] - s.convoy.x, next[1] - s.convoy.y);
+      s.player.x = s.convoy.x + ((next[0] - s.convoy.x) / d) * OBJECTIVES.escort.lookAhead;
+      s.player.y = s.convoy.y + ((next[1] - s.convoy.y) / d) * OBJECTIVES.escort.lookAhead;
+      held += 1;
+      inFord = true;
+      if (held === Math.round(5 / SIM.dt)) [s.player.x, s.player.y] = home;
+    }
+    stepArenaSlice(sim, {});
+  }
+  assert.ok(inFord, "the convoy was stopped inside the ford");
+  assert.equal(held, Math.round(5 / SIM.dt), "it was held for five seconds");
+  assert.equal(s.objective.status, "won");
+  assert.equal(s.objective.cause, "arrived");
+});
+
 test("the ghost conceals, leaves tracks while shifting nests and fires its rail", () => {
   const huntOnly = { ...STAGE_06_ENCOUNTER, phases: [STAGE_06_ENCOUNTER.phases[1]] };
   const sim = createArenaSlice(huntOnly, { seed: 5 });
@@ -90,7 +117,7 @@ test("the ghost conceals, leaves tracks while shifting nests and fires its rail"
 });
 
 test("a run lands its one supply drop when the convoy arrives", () => {
-  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 1 });
+  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 2 });
   const bot = createStageBot("escort");
   const seen = [];
   for (let k = 0; k < 24000 && sim.state.outcome === null; k += 1) {

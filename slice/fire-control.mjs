@@ -255,6 +255,7 @@ export function stepEnemyGun(fc, tank, order, view = {}) {
     y: tank.y,
     heading: { x: tank.tx, y: tank.ty },
     target: order.target ? order.target.id : null,
+    lead: fc.glint * SIM.dt,
   });
   return false;
 }

@@ -228,6 +228,7 @@ export const FIRE = Object.freeze({
 
 export const PERCEPTION = Object.freeze({
   memory: 3,
+  search: 12,
 });
 
 export const STEERING = Object.freeze({
@@ -308,6 +309,10 @@ export function difficultyKey(value) {
 
 export function difficultyPace(key) {
   return key === undefined || key === null || key === DIFFICULTY.default ? null : DIFFICULTY.levels[difficultyKey(key)];
+}
+
+export function paceOf(tank, key) {
+  return tank?.pace?.[key] ?? 1;
 }
 
 export const SPLASH = Object.freeze({
@@ -565,6 +570,7 @@ export const UPGRADES = Object.freeze({
 export const MOMENTUM = Object.freeze({
   styleStep: 1,
   chargePerStep: 1,
+  supportCost: 10,
   overdrive: Object.freeze({ seconds: 6, reload: 0.6 }),
 });
 

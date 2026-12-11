@@ -57,7 +57,7 @@ export const STAGE_09 = arena({
     wall({ material: "sandbag", height: "low", path: polyline([[3, -9], [5.5, -10]]) }),
   ],
   props: [
-    tide({ at: [19.5, -19], bars: ["sandbar"], first: 34 }),
+    tide({ at: [19.5, -19], bars: ["sandbar"], first: 20 }),
     bridge({ from: [...DRAWBRIDGE.from], to: [...DRAWBRIDGE.to], width: DRAWBRIDGE.width, drawbridge: true }),
     ...COASTAL_GUNS.map((g) => emplacement({ at: [...g.at], facing: [...g.facing], crew: true })),
     barrel(-12, -2),

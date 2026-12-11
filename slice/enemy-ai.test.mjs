@@ -22,10 +22,10 @@ import { compileArena } from "./arena/compile.mjs";
 import { arena, barrel, block, box, polygon, polyline, wall } from "./arena/spec.mjs";
 import { armTank } from "./ballistics.mjs";
 import { createSeededRng } from "./bomber-pass.mjs";
-import { createTank } from "./kinematics.mjs";
+import { createTank, stepTanks } from "./kinematics.mjs";
 import { createPlanner } from "./nav.mjs";
 import { ARENA_SIM, formatArenaSweep, runArenaRound, runArenaSweep } from "./sim-harness.mjs";
-import { FIRE, HULLS, PERCEPTION, PROPS, SIM, STALL, TOKENS, UNITS } from "./tuning.mjs";
+import { FIRE, HULLS, PERCEPTION, PROPS, ROLES, SIM, STALL, TOKENS, UNITS } from "./tuning.mjs";
 
 function yard(extra = {}) {
   return compileArena(
@@ -88,6 +88,52 @@ test("perception keeps a last known position for 3 s after sight breaks", () => 
   player.y = 6;
   perceive(p, planner, enemy, player, 10, rng);
   assert.equal(p.sightAt, 10);
+});
+
+test("a squad out of contact for the search time closes on the player instead of waiting at a stale point", () => {
+  const a = yard({ solids: [wall({ material: "steel", height: "full", path: polyline([[-12, 0], [12, 0]]) })] });
+  const planner = createPlanner(a);
+  const player = tankIn(planner, 0, "player", "player", 0, 8);
+  const hunter = tankIn(planner, 1, "enemy", "basic", 14, -9);
+  const gunner = tankIn(planner, 2, "enemy", "mortar", -14, -9);
+  const tanks = [player, hunter, gunner];
+  const squad = createSquad(a, planner, { intel: { x: 14, y: -6, fx: 0, fy: 1 } });
+  const brains = [createBrain(hunter, "hunter", createSeededRng(1)), createBrain(gunner, "artillery", createSeededRng(2))];
+  thinkSquad(squad, brains, tanks, player, PERCEPTION.search, 0, []);
+  assert.equal(brains[0].perception.sees, false, "the wall hides the player");
+  assert.deepEqual([squad.known.x, squad.known.y], [14, -6], "within the search time the squad holds its last fix");
+  assert.equal(brains[0].goal.radius, ROLES.hunter.near);
+  thinkSquad(squad, brains, tanks, player, PERCEPTION.search + SIM.dt, 1, []);
+  assert.deepEqual([squad.known.x, squad.known.y, squad.known.at], [player.x, player.y, 0], "the squad learns where the player is, and the fix stays old");
+  assert.deepEqual(brains[0].goal.at, [player.x, player.y]);
+  assert.equal(brains[0].goal.radius, 0, "a hunter out of contact closes until it sees the player");
+  assert.equal(brains[1].special, null, "an old fix calls no barrage");
+  player.x = 6;
+  thinkSquad(squad, brains, tanks, player, PERCEPTION.search + 2 * SIM.dt, 2, []);
+  assert.deepEqual(brains[0].goal.at, [6, 8], "the hunt point follows the player while contact is lost");
+});
+
+test("a hunter out of contact a few metres from the player behind a wall drives round it instead of stopping there", () => {
+  const a = yard({ solids: [wall({ material: "steel", height: "full", path: polyline([[-12, 0], [12, 0]]) })] });
+  const planner = createPlanner(a);
+  const player = tankIn(planner, 0, "player", "player", 0, 1.45);
+  const hunter = tankIn(planner, 1, "enemy", "basic", 0, -1.45);
+  const tanks = [player, hunter];
+  const squad = createSquad(a, planner, { intel: { x: 0, y: 1.45, fx: 0, fy: 1 } });
+  const brains = [createBrain(hunter, "hunter", createSeededRng(1))];
+  assert.ok(Math.hypot(player.x - hunter.x, player.y - hunter.y) < ROLES.assault.arrive);
+  const held = thinkSquad(squad, brains, tanks, player, PERCEPTION.search, 0, []).get(1).move;
+  assert.equal(brains[0].perception.sees, false, "the wall hides the player");
+  assert.deepEqual(held, { x: 0, y: 0 }, "inside its hunt radius it holds while the fix is young");
+  const move = thinkSquad(squad, brains, tanks, player, PERCEPTION.search + SIM.dt, 1, []).get(1).move;
+  assert.ok(Math.hypot(move.x, move.y) > 0, "out of contact it drives on");
+  let saw = false;
+  for (let k = 2; k < 40 / SIM.dt && !saw; k += 1) {
+    const act = thinkSquad(squad, brains, tanks, player, PERCEPTION.search + k * SIM.dt, k, []).get(1);
+    stepTanks(planner.world, tanks, [null, act]);
+    saw = brains[0].perception.sees;
+  }
+  assert.equal(saw, true, "it comes round the wall into sight");
 });
 
 test("no enemy fires before its sight delay and its 0.3 s glint have run", () => {

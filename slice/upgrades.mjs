@@ -1,14 +1,15 @@
 import { fireShell, splash } from "./ballistics.mjs";
+import { firesShells } from "./loadout.mjs";
 import { classifyKill, createMomentum, momentumHit, momentumKill, stepMomentum } from "./stakes.mjs";
 import { MOMENTUM, SIM, UPGRADES } from "./tuning.mjs";
 
 const EPS = 1e-9;
 
 export const CARDS = Object.freeze([
-  Object.freeze({ id: "ap-core", family: "firepower", name: "穿甲弹芯", en: "AP core", text: "every front multiplier improves one class: a Heavy's front takes ×0.5 instead of bouncing", desc: "正面伤害各提升一级：重坦正面受 ×0.5，不再跳弹" }),
-  Object.freeze({ id: "he-shells", family: "firepower", name: "高爆弹", en: "HE shells", text: "2 m splash; a masonry chunk breaks in one hit", desc: "2 米溅射；一发击碎一块砖石" }),
-  Object.freeze({ id: "double-tap", family: "firepower", name: "双发装填", en: "Double tap", text: "two-round burst; reload +25 %", desc: "两发连射；装填 +25%" }),
-  Object.freeze({ id: "bank-shot", family: "firepower", name: "跳弹大师", en: "Bank shot", text: "one more bounce; a bounced shell deals ×1.5", desc: "多弹跳一次；跳弹伤害 ×1.5" }),
+  Object.freeze({ id: "ap-core", family: "firepower", shells: true, name: "穿甲弹芯", en: "AP core", text: "every front multiplier improves one class: a Heavy's front takes ×0.5 instead of bouncing", desc: "正面伤害各提升一级：重坦正面受 ×0.5，不再跳弹" }),
+  Object.freeze({ id: "he-shells", family: "firepower", shells: true, name: "高爆弹", en: "HE shells", text: "2 m splash; a masonry chunk breaks in one hit", desc: "2 米溅射；一发击碎一块砖石" }),
+  Object.freeze({ id: "double-tap", family: "firepower", shells: true, name: "双发装填", en: "Double tap", text: "two-round burst; reload +25 %", desc: "两发连射；装填 +25%" }),
+  Object.freeze({ id: "bank-shot", family: "firepower", shells: true, name: "跳弹大师", en: "Bank shot", text: "one more bounce; a bounced shell deals ×1.5", desc: "多弹跳一次；跳弹伤害 ×1.5" }),
   Object.freeze({ id: "tuned-engine", family: "mobility", name: "强化引擎", en: "Tuned engine", text: "+15 % speed; the back-step runs at full speed", desc: "速度 +15%；倒车也全速" }),
   Object.freeze({ id: "wide-tracks", family: "mobility", name: "稳定履带", en: "Wide tracks", text: "ignores grip and slope penalties", desc: "无视抓地与坡度减速" }),
   Object.freeze({ id: "fast-traverse", family: "mobility", name: "快速炮塔", en: "Fast traverse", text: "+50 % turret speed; reload −15 %", desc: "炮塔转速 +50%；装填 −15%" }),
@@ -62,8 +63,12 @@ export function createUpgradeState(ctx, { seed = 1, drops = 1 } = {}) {
   return state;
 }
 
-export function landSupply(ctx, state, events, at = null) {
-  if (state.dropsLeft <= 0 || state.drop !== null || state.deck.length === 0) return false;
+export function cardFits(card, gun) {
+  return card.shells !== true || firesShells(gun);
+}
+
+export function landSupply(ctx, state, events, at = null, gun = null) {
+  if (state.dropsLeft <= 0 || state.drop !== null || !state.deck.some((i) => cardFits(CARDS[i], gun))) return false;
   const points = ctx.compiled.markers?.supply ?? [];
   if (points.length === 0) return false;
   const i = Math.floor(random(state) * points.length) % points.length;
@@ -234,10 +239,12 @@ function scanEvents(ctx, state, tanks, player, events, at) {
   }
 }
 
-function openOffer(state, events, at) {
+function openOffer(state, gun, events, at) {
   const drop = state.drop;
-  const n = Math.min(UPGRADES.offer, state.deck.length);
-  const cards = state.deck.splice(0, n);
+  const cards = [];
+  const rest = [];
+  for (const i of state.deck) (cards.length < UPGRADES.offer && cardFits(CARDS[i], gun) ? cards : rest).push(i);
+  state.deck = rest;
   drop.cards = cards;
   drop.phase = "offer";
   events.push({ type: "upgrade-offered", at, drop: drop.id, cards: cards.map((i) => CARDS[i].id) });
@@ -274,7 +281,7 @@ export function stepUpgrades(ctx, state, tanks, shells, events, { action = null,
   if (drop && drop.phase === "ground" && player && player.sp > 0) {
     const dx = player.x - drop.x;
     const dy = player.y - drop.y;
-    if (dx * dx + dy * dy <= UPGRADES.supplyTake * UPGRADES.supplyTake) openOffer(state, events, at);
+    if (dx * dx + dy * dy <= UPGRADES.supplyTake * UPGRADES.supplyTake) openOffer(state, player.gun, events, at);
   }
 
   if (!player || player.sp <= 0) {

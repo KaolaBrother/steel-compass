@@ -2,6 +2,7 @@ import { raisedArmour, splash } from "./ballistics.mjs";
 import { arenaBomberBounds, createArenaBomberPass, isBomberPassComplete, stepArenaBomberPass } from "./bomber-pass.mjs";
 import { heightAt } from "./kinematics.mjs";
 import { launchHomingMissile } from "./missiles.mjs";
+import { drawHeavyShell } from "./pickups.mjs";
 import { fireRailBeam } from "./special-attacks.mjs";
 import { FIRE, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNLOCKS } from "./tuning.mjs";
 import { deploySmoke, fortifyChunks } from "./world-props.mjs";
@@ -198,6 +199,7 @@ function stepLobs(sim, targets, events, at) {
       owner: lob.owner,
       spare: lob.faction,
       active: ctx.isActive,
+      from: [lob.x0, lob.y0],
     });
     events.push({ type: "mortar-impact", at, enemy: null, owner: lob.owner, gun: "howitzer", shell: lob.id, x: lob.x1, y: lob.y1, hits, blast: lob.blast, damage: lob.damage, source: lob.faction });
   }
@@ -232,6 +234,7 @@ function stepCharge(sim, targets, events, at) {
     active: ctx.isActive,
     pierce: GUNS.railgun.pierce,
     damage: GUNS.railgun.damage,
+    pierceFront: drawHeavyShell(state.pickups),
   });
 }
 

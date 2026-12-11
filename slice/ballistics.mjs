@@ -472,6 +472,16 @@ export function inGap(tank, x, y) {
   return bx * g.x + by * g.y >= g.cos * Math.sqrt(bx * bx + by * by);
 }
 
+export function grilleHit(tank, zone, ux, uy) {
+  return zone === "rear" && tank.grille !== undefined && ux * tank.fx + uy * tank.fy >= tank.grille.cos;
+}
+
+export function weakPointMultiplier(tank, zone, ux, uy, x, y) {
+  if (tank.gap !== undefined) return inGap(tank, x, y) ? tank.gap.multiplier : 0;
+  if (grilleHit(tank, zone, ux, uy)) return tank.grille.multiplier;
+  return zoneMultiplier(tank, armourClassOf(tank, zone), zone);
+}
+
 function hitTank(shell, tank, nx, ny, events, at) {
   const zone = armourZone(tank, shell.dx, shell.dy);
   if (tank.gap !== undefined) {
@@ -489,7 +499,7 @@ function hitTank(shell, tank, nx, ny, events, at) {
   }
   const effZone = zone === "side" && tank.mods?.sideAsFront ? "front" : zone;
   const damageZone = shell.pierceFront === true && effZone === "front" ? "side" : effZone;
-  const grille = damageZone === "rear" && tank.grille !== undefined && shell.dx * tank.fx + shell.dy * tank.fy >= tank.grille.cos;
+  const grille = grilleHit(tank, damageZone, shell.dx, shell.dy);
   const multiplier = grille ? tank.grille.multiplier : zoneMultiplier(tank, armourKey(tank, damageZone, shell), damageZone);
   const damage = shell.damage * multiplier;
   const bounce = multiplier === 0 && shell.bounces > 0;
@@ -579,6 +589,7 @@ function advance(ctx, shell, tanks, events, at, active) {
           at,
           source: shell.faction,
           owner: shell.owner,
+          spare: shell.faction,
           exclude: best.tank?.id ?? null,
           active,
         });
@@ -702,16 +713,35 @@ export function splashShare(ctx, x, y, tx, ty, distance, blast, active = null) {
   return distance <= blast * SPLASH.innerShare ? 1 : SPLASH.outer;
 }
 
+function plungingHit(tank, from, damage, events, info) {
+  const dx = tank.x - from[0];
+  const dy = tank.y - from[1];
+  const d = Math.sqrt(dx * dx + dy * dy);
+  const ux = d > 0 ? dx / d : tank.fx;
+  const uy = d > 0 ? dy / d : tank.fy;
+  const x = tank.x - ux * TANK.radius;
+  const y = tank.y - uy * TANK.radius;
+  const zone = armourZone(tank, ux, uy);
+  const multiplier = weakPointMultiplier(tank, zone, ux, uy, x, y);
+  const dealt = damage * multiplier;
+  events.push({ type: "armour-hit", at: info.at, shell: null, x, y, target: tank.id, zone, multiplier, damage: dealt, ricochet: false, lob: true, heading: { x: ux, y: uy }, source: info.source, owner: info.owner });
+  if (dealt > 0) applyDamage(tank, dealt, events, { ...info, x, y, cause: "splash", zone, shell: null });
+}
+
 export function splash(ctx, tanks, x, y, blast, damage, events, opts = {}) {
-  const { at = null, source = null, owner = null, spare = null, exclude = null, by = null, active = null } = opts;
+  const { at = null, source = null, owner = null, spare = null, exclude = null, by = null, active = null, from = null } = opts;
   let hits = 0;
   for (let i = 0; i < tanks.length; i += 1) {
     const tank = tanks[i];
     if (!(tank.sp > 0) || tank.id === exclude || (spare !== null && tank.faction === spare)) continue;
     const share = splashShare(ctx, x, y, tank.x, tank.y, hullDistance(tank, x, y), blast, active);
     if (share === 0) continue;
-    const dealt = damage * share * ARMOUR.classes[tank.armor].side;
     hits += 1;
+    if (from !== null && tank.weak !== undefined) {
+      plungingHit(tank, from, damage * share, events, { at, source, owner, by });
+      continue;
+    }
+    const dealt = damage * share * ARMOUR.classes[tank.armor].side;
     if (dealt > 0) applyDamage(tank, dealt, events, { at, x, y, cause: "splash", zone: null, shell: null, source, owner, by });
   }
   return hits;

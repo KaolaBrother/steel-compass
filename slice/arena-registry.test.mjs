@@ -9,6 +9,7 @@ import { ARENA_STAGES } from "./arena-snapshot.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { ARENA_REGISTRY, nextRegisteredStage, registeredStage } from "./arenas/registry.mjs";
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
+import { PICKUP_TYPES, canonicalPickupType } from "./pickups.mjs";
 
 test("every registered stage compiles, passes the arena rules and the director's check, under a unique number", () => {
   assert.ok(ARENA_REGISTRY.length >= 1);
@@ -55,6 +56,20 @@ test("the page, the map, the gauntlet and the snapshot read the registry and imp
   for (const text of tools) assert.match(text, /from "\.\/arenas\/registry\.mjs"/);
   for (const text of [...page, ...tools]) assert.doesNotMatch(text, /arenas\/stage-\d+\.mjs/);
   for (const entry of ARENA_REGISTRY) assert.ok(ARENA_STAGES.includes(entry.stage), `snapshots hydrate stage ${entry.number}`);
+});
+
+test("every pickup type is carried somewhere in the campaign, and each stage drops a support charge and at most three pickups", () => {
+  const carried = new Set();
+  for (const entry of ARENA_REGISTRY) {
+    const types = entry.stage.phases.flatMap((phase) => phase.beats.flatMap((beat) => beat.units.map((u) => u.carrier ?? null).filter((c) => c !== null)));
+    assert.ok(types.includes("support-charge"), `stage ${entry.number} drops no support charge`);
+    assert.ok(types.length <= 3, `stage ${entry.number} drops ${types.length} pickups`);
+    for (const type of types) {
+      assert.equal(canonicalPickupType(type), type, `stage ${entry.number} carries unknown pickup ${type}`);
+      carried.add(type);
+    }
+  }
+  assert.deepEqual([...carried].sort(), [...PICKUP_TYPES].sort());
 });
 
 test("pars rise from stage 1 to the last stage", () => {

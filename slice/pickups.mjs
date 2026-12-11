@@ -163,6 +163,13 @@ export function applyPickupEffect(state, type, player, tanks = [], events = [], 
   return events;
 }
 
+export function grantSupportCharge(state, events = [], opts = {}) {
+  if (state.supportCharges >= PICKUP.supportChargeMax) return false;
+  state.supportCharges += 1;
+  events.push({ type: "bonus-effect-applied", at: clock(opts.at)(), bonusType: "support-charge", effect: "support-charge", count: state.supportCharges, full: false, source: opts.source ?? null });
+  return true;
+}
+
 export function stepPickups(state, player, tanks, events = [], opts = {}) {
   const dt = opts.dt ?? SIM.dt;
   const at = clock(opts.at);
@@ -216,11 +223,15 @@ export function stepPickupEffects(state, player, tanks = [], events = [], opts =
   return events;
 }
 
+export function drawHeavyShell(state) {
+  if (!(state.heavyShell > 0)) return false;
+  state.heavyShell -= 1;
+  return true;
+}
+
 export function firePickupShell(state, shellState, tank, events = [], opts = {}) {
-  const heavy = state.heavyShell > 0;
-  const shell = fireShell(shellState, tank, events, { ...opts, pierceFront: heavy || opts.pierceFront === true });
-  if (heavy) state.heavyShell -= 1;
-  return shell;
+  const heavy = drawHeavyShell(state);
+  return fireShell(shellState, tank, events, { ...opts, pierceFront: heavy || opts.pierceFront === true });
 }
 
 export function absorbBeaconHit(state, events = [], opts = {}) {

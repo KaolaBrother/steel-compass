@@ -77,6 +77,33 @@ to 1.6 × the bar's nominal length may run at most one unit ahead of it (`DIRECT
 kills never empty the field halfway through the bar (#183). Defend, breach and hunt
 phases are not paced.
 
+Three rules keep a phase from waiting on nothing (#184). The escort objective keeps the convoy on
+its road: a ford current or a push from another tank no longer moves it, so a convoy held up in
+Stage 6's east ford resumes when the way clears. A squad that has not seen the player for
+`PERCEPTION.search` seconds closes on where the player is — hunters drive on until they see the
+player, so a wall between them is driven round — instead of waiting at its last known point; the
+fix stays old, so no artillery fires on it. Stage
+9's first ebb comes at 20 s, so an unhindered convoy waits about 12 s at the sandbar while its
+first waves are still on the field.
+
+Every pickup type has a carrier in the campaign: each stage drops one support charge and at most
+three pickups, and stages 3, 5 and 6 carry the beacon ward, heavy shell, freeze, rapid fire and
+extra life. The momentum meter also pays the support ability: every `MOMENTUM.supportCost` chain
+steps grant one support charge, up to `PICKUP.supportChargeMax`.
+
+Every gun meets a boss's plate by one rule, `weakPointMultiplier` in
+[`slice/ballistics.mjs`](../slice/ballistics.mjs): the Crown's collar gap, then the Warden's
+grille, then the weak multiplier of the zone struck. A shell and the Railgun's beam are judged
+where they strike; a Howitzer shell that lands on a boss is judged as a hit from the side its
+shooter stands on, so it is turned by the front and counts on a track, a rack or a corner turret
+like any other hit. Other blasts (barrels, mines, bombs) still do nothing to fortress plate. A
+heavy-shell pickup also lets the next three Railgun beams read side armour on a front hit.
+
+A supply offer holds only cards the equipped gun can use: the four firepower cards act on direct
+shells, so they are never offered to the Howitzer or the Railgun (`cardFits` in
+[`slice/upgrades.mjs`](../slice/upgrades.mjs)). An HE shell's blast spares the player's own side,
+as a direct shell does.
+
 ## Surfaces and their signatures
 
 An arena is a polygon authored with the spec helpers in
@@ -213,7 +240,12 @@ simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
   the values are `DIFFICULTY` in [`slice/tuning.mjs`](../slice/tuning.mjs). Easy starts a
   stage with 2 more lives, slows enemy reloads ×1.6, lengthens the barrel glint ×1.8, slows
   enemy driving to 0.8 and turret slew to 0.7, and lets one enemy hold a fire token at a time
-  with twice the token cooldown. Standard changes nothing. The Gauntlet is always Standard.
+  with twice the token cooldown. The three bosses take the same pace: their hulls, turrets,
+  missiles and the Crown's beam sweep slow by those factors, every committed warning (the lock
+  before a shot or a charge, the missile, beam and shelling warnings) lasts ×1.8, and the pause
+  and recovery between attacks last ×1.6. The barrel glint and the off-screen arrow pulse last
+  as long as the wind-up they announce. Standard changes nothing. The Gauntlet is always
+  Standard.
 - **Score.** Kills pay their unit value; a kill within four seconds of the previous kill
   raises a multiplier from ×1 up to ×5, and the bosses pay 2,000–5,000. Only the surplus
   above the base value is banked in `chainBonus`.

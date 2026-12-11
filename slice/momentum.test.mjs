@@ -6,8 +6,10 @@ import { arena, polygon } from "./arena/spec.mjs";
 import { armTank, applyDamage, createShellState } from "./ballistics.mjs";
 import { createTank } from "./kinematics.mjs";
 import { ARENA_STYLE_KILLS } from "./screens.mjs";
-import { classifyKill, createMomentum, momentumKill, STYLE_KINDS } from "./stakes.mjs";
-import { MOMENTUM, SIM, UNITS } from "./tuning.mjs";
+import { classifyKill, createMomentum, drawSupportCharge, momentumKill, STYLE_KINDS } from "./stakes.mjs";
+import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
+import { MOMENTUM, PICKUP, SIM, UNITS } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
@@ -160,6 +162,35 @@ test("the chain charges the support ability", () => {
   assert.equal(m.support, 1 * MOMENTUM.chargePerStep);
   killAt(w, addTank(w, { id: 2, unit: "basic", x: 12, y: 0 }), { zone: "rear" });
   assert.equal(m.support, (1 + 1 + MOMENTUM.styleStep) * MOMENTUM.chargePerStep, "styled kills charge double");
+});
+
+test("a full support meter pays one support charge, and holds one charge's worth while the slots are full", () => {
+  const m = createMomentum();
+  m.support = MOMENTUM.supportCost - 1;
+  assert.equal(drawSupportCharge(m, true), false);
+  assert.equal(m.support, MOMENTUM.supportCost - 1);
+  m.support = MOMENTUM.supportCost + 3;
+  assert.equal(drawSupportCharge(m, false), false);
+  assert.equal(m.support, MOMENTUM.supportCost, "no room: the meter keeps one charge ready");
+  m.support += 2;
+  assert.equal(drawSupportCharge(m, true), true);
+  assert.equal(m.support, 2);
+
+  const sim = createArenaSlice(ARENA_REGISTRY[0].stage, { seed: 1 });
+  const s = sim.state;
+  s.player.invincible = Infinity;
+  s.player.invincibleSource = null;
+  assert.equal(s.pickups.supportCharges, 0);
+  s.upgrades.momentum.support = MOMENTUM.supportCost;
+  const granted = stepArenaSlice(sim, {}).filter((e) => e.type === "bonus-effect-applied");
+  assert.deepEqual(granted.map((e) => [e.effect, e.count, e.source]), [["support-charge", 1, "momentum"]]);
+  assert.equal(s.pickups.supportCharges, 1);
+  assert.equal(s.upgrades.momentum.support, 0);
+  s.pickups.supportCharges = PICKUP.supportChargeMax;
+  s.upgrades.momentum.support = MOMENTUM.supportCost + 4;
+  assert.equal(stepArenaSlice(sim, {}).filter((e) => e.type === "bonus-effect-applied").length, 0);
+  assert.equal(s.pickups.supportCharges, PICKUP.supportChargeMax);
+  assert.equal(s.upgrades.momentum.support, MOMENTUM.supportCost);
 });
 
 test("an absorbed hit still resets momentum but an invincible block does not", () => {
