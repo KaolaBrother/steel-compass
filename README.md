@@ -6,8 +6,10 @@ A 3D tank game shipped as one browser build on the vrpai WebGPU/WASM engine. Ten
 hand-made arenas carry one day of battle from a sunlit market square to a siege at
 night; every stage is a polygon world of destructible masonry, steel, sandbag and rock
 with its own objective, roster and signature moment. The engine-independent simulation
-lives in `slice/`; the WebGPU renderer, input and screens live in `web/`. Every tank,
-wall, prop and effect is procedural code; the repository imports no 3D models.
+lives in `slice/`; the WebGPU renderer, input and screens live in `web/`. Walls, props
+and effects are procedural code; the tanks, bosses and objective units are authored as
+Forma sources in `web/models/src/` and baked into one local `web/models/units.glb`,
+with their procedural builds kept as the fallback.
 
 The [design record](docs/design.md) is the one-page reference for changing the game.
 The [capture book](docs/capture-book-v2/README.md) holds real-input frames of every
@@ -51,7 +53,7 @@ A bare URL boots the campaign map. Query parameters:
 | `?phase=N` | starts a stage at phase N |
 | `?seed=N` | fixes the run seed |
 | `?kit=<name>` | opens a proving-kit stage, `?theme=N` choosing its look |
-| `?quality=lite` or `?quality=full` | forces the quality preset |
+| `?quality=high` or `?quality=low` | forces the quality tier (`full` and `lite` still work as aliases) |
 | `?unlock=all` | opens every stage for testing |
 | `?save=0` (or `?autosave=off`) | disables the checkpoint autosave |
 
@@ -113,14 +115,16 @@ that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
 - A campaign map, stage and loadout cards, pause, results, records and game-over
   screens in one Chinese interface, with a HUD for lives, structure points, score,
   enemies and the objective's danger state.
-- Ten stage themes on one day arc, up to eight dynamic lights, and `full`/`lite`
-  quality presets with a one-way automatic drop. All models, textures, effects and
-  music cues are procedural or local; nothing is fetched from a CDN.
+- Ten stage themes on one day arc, up to eight dynamic lights, and `high`/`low`
+  quality tiers: chosen per device, stepped down automatically when frames run slow,
+  or set by the player (画质: 自动 / 高 / 低) on the campaign map and in the pause
+  card. All models, textures, effects and music cues are procedural or local; nothing
+  is fetched from a CDN.
 - Checkpoints: an autosave resumes a run mid-stage, and records survive a browser
   restart. Storage keys keep the `3dbattlecity:` prefix
   (`3dbattlecity:checkpoint:v2`, `3dbattlecity:records:v2`,
-  `3dbattlecity:gauntlet:run`); a v9 profile's version-1 saves are read once and
-  migrated, never written.
+  `3dbattlecity:gauntlet:run`, `3dbattlecity:quality:session`); a v9 profile's
+  version-1 saves are read once and migrated, never written.
 
 The exact rules, tables and code links are in the [design record](docs/design.md).
 
@@ -135,7 +139,11 @@ uncaught errors; mid-stage saves resumed with no differences; and the two #126 p
 profiles held the frame budgets — p95 16.7 ms on the phone profile (440×956 at 3×,
 CPU throttled 4×) and 33.3 ms on the tablet profile (1280×800, CPU throttled 6×),
 with the automatic quality drop engaging `lite` on the heaviest stages. The physical
-iPhone/iPad run is the Owner's post-release step. The vrpai delivery route, the
+iPhone/iPad run is the Owner's post-release step. That run found newer iPhones smooth
+and the iPad mini and older tablets choppy;
+[#185](https://github.com/KaolaBrother/3dbattlecity/issues/185) measured the GPU frame
+and replaced the `full`/`lite` presets with the `high`/`low` device tiers described in
+the design record. The vrpai delivery route, the
 emulation profiles and the low-end tablet analysis are in
 [`docs/reference/vrpai-delivery-route.md`](docs/reference/vrpai-delivery-route.md).
 

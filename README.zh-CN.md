@@ -5,8 +5,9 @@
 一款以单一浏览器构建形式发布的 3D 坦克游戏，运行在 vrpai WebGPU/WASM 引擎上。十张
 手工设计的战场承载从清晨集市广场到夜间围城的一整天战斗；每一关都是由可破坏的砖石、
 钢铁、沙袋与岩石构成的多边形世界，拥有自己的目标、敌方编制与标志性场面。与引擎无关的
-模拟逻辑位于 `slice/`，WebGPU 渲染、输入与界面位于 `web/`；所有坦克、墙体、道具与特效
-均由代码程序化生成，仓库不导入任何 3D 模型。
+模拟逻辑位于 `slice/`，WebGPU 渲染、输入与界面位于 `web/`；墙体、道具与特效由代码
+程序化生成，坦克、首领与目标单位以 Forma 源文件（`web/models/src/`）编写并烘焙为本地的
+`web/models/units.glb`，同时保留程序化构建作为回退。
 
 [设计记录](docs/design.md)是改动游戏前应读的一页参考。
 [截图册](docs/capture-book-v2/README.md)收录了全部十关、三个首领与各界面的真实输入
@@ -47,7 +48,7 @@ import map 直接运行随附的 ES 模块，且所有模块都按相对 URL 解
 | `?phase=N` | 从第 N 阶段开始一关 |
 | `?seed=N` | 固定本局种子 |
 | `?kit=<name>` | 打开试验场套件，`?theme=N` 选择其外观 |
-| `?quality=lite` 或 `?quality=full` | 强制画质预设 |
+| `?quality=high` 或 `?quality=low` | 强制画质档位（`full` 与 `lite` 仍可作为别名使用） |
 | `?unlock=all` | 解锁全部关卡（测试用） |
 | `?save=0`（或 `?autosave=off`） | 关闭自动存档 |
 
@@ -102,12 +103,14 @@ import map 直接运行随附的 ES 模块，且所有模块都按相对 URL 解
   通关第 N 关解锁第 N+1 关。
 - 战役地图、关卡卡、配装卡、暂停、结算、战绩与失败界面，全部为中文界面；
   HUD 显示生命、结构点、得分、敌军与目标的危险状态。
-- 十个关卡主题沿同一天的时间弧展开，最多八盏动态灯，`full`/`lite` 两档画质
-  预设并带单向自动降级。所有模型、贴图、特效与音乐提示均为程序化或本地资源，
+- 十个关卡主题沿同一天的时间弧展开，最多八盏动态灯，`high`/`low` 两档画质：
+  按设备自动选择、帧变慢时自动降档，也可由玩家在战役地图与暂停卡上设置
+  （画质：自动 / 高 / 低）。所有模型、贴图、特效与音乐提示均为程序化或本地资源，
   不从 CDN 拉取任何内容。
 - 存档：自动存档可在关卡中途继续，战绩在浏览器重启后保留。存储键保留
   `3dbattlecity:` 前缀（`3dbattlecity:checkpoint:v2`、
-  `3dbattlecity:records:v2`、`3dbattlecity:gauntlet:run`）；旧版（v9）档案的
+  `3dbattlecity:records:v2`、`3dbattlecity:gauntlet:run`、
+  `3dbattlecity:quality:session`）；旧版（v9）档案的
   v1 存档只读取一次并迁移，永不回写。
 
 确切的规则、表与代码链接见[设计记录](docs/design.md)。
@@ -121,7 +124,9 @@ import map 直接运行随附的 ES 模块，且所有模块都按相对 URL 解
 WebGPU 验证消息为零、未捕获错误为零；关卡中途的存档可无差异恢复；两个 #126 代理
 档位守住帧预算——手机档（440×956 @3×，CPU 4× 降速）p95 16.7 ms，平板档
 （1280×800，CPU 6× 降速）33.3 ms，最重关卡会自动降到 `lite`。实体 iPhone/iPad
-运行是 Owner 的发布后步骤。vrpai 投递路线、模拟档位与低端平板分析见
+运行是 Owner 的发布后步骤。该次实机运行发现新款 iPhone 流畅，而 iPad mini 与较旧的
+平板卡顿；[#185](https://github.com/KaolaBrother/3dbattlecity/issues/185) 测量了 GPU
+帧开销，并以设计记录中的 `high`/`low` 设备档位取代了 `full`/`lite` 预设。vrpai 投递路线、模拟档位与低端平板分析见
 [`docs/reference/vrpai-delivery-route.md`](docs/reference/vrpai-delivery-route.md)。
 
 ## 项目结构
