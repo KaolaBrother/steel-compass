@@ -213,7 +213,7 @@ test("what the quality monitor learns lives in session storage and never in the 
   const session = memoryStorage();
   const { qualityMemory } = createArenaRecords({ storage, session });
   assert.equal(qualityMemory.read(), null);
-  const learned = { tier: "low", step: 1, settled: false, trail: [{ tier: "high", step: 0, mean: 33.3 }, { tier: "low", step: 0, mean: 33.4 }] };
+  const learned = { tier: "low", step: 1, settled: false, trail: [{ tier: "high", step: 0, pace: 33.3 }, { tier: "low", step: 0, pace: 33.4 }] };
   assert.equal(qualityMemory.write(learned), true);
   assert.deepEqual(session.writes, [ARENA_RECORDS.qualityKey]);
   assert.deepEqual(storage.writes.filter((key) => key === ARENA_RECORDS.qualityKey), []);

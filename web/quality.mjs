@@ -7,7 +7,7 @@ export const QUALITY_SETTINGS = Object.freeze(["auto", "high", "low"]);
 
 export const QUALITY_PIXEL_STEPS = Object.freeze([1, 0.7, 0.5]);
 
-export const QUALITY_MONITOR = Object.freeze({ window: 120, slowMs: 22, slowShare: 0.2, gain: 0.1 });
+export const QUALITY_MONITOR = Object.freeze({ window: 120, slowMs: 22, slowShare: 0.2, gain: 0.1, trim: 0.1 });
 
 export const QUALITY_DEVICE = Object.freeze({ tabletShortSide: 600, smallPadShortSide: 810 });
 
@@ -45,9 +45,9 @@ function qualityState(value) {
 export function rememberedQuality(value) {
   if (!qualityState(value)) return null;
   const trail = (Array.isArray(value.trail) ? value.trail : [])
-    .filter((entry) => qualityState(entry) && Number.isFinite(entry.mean) && entry.mean > 0)
+    .filter((entry) => qualityState(entry) && Number.isFinite(entry.pace) && entry.pace > 0)
     .slice(0, QUALITY_PIXEL_STEPS.length + 1)
-    .map(({ tier, step, mean }) => ({ tier, step, mean }));
+    .map(({ tier, step, pace }) => ({ tier, step, pace }));
   return { tier: value.tier, step: value.step, settled: value.settled === true, trail };
 }
 
@@ -61,7 +61,7 @@ export function renderSize({ cssWidth, cssHeight, devicePixelRatio = 1 }, preset
   return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)), ratio };
 }
 
-export function createQuality({ search = "", setting = "auto", device = null, memory = null, window = QUALITY_MONITOR.window, slowMs = QUALITY_MONITOR.slowMs, slowShare = QUALITY_MONITOR.slowShare, gain = QUALITY_MONITOR.gain } = {}) {
+export function createQuality({ search = "", setting = "auto", device = null, memory = null, window = QUALITY_MONITOR.window, slowMs = QUALITY_MONITOR.slowMs, slowShare = QUALITY_MONITOR.slowShare, gain = QUALITY_MONITOR.gain, trim = QUALITY_MONITOR.trim } = {}) {
   const forced = qualityFromSearch(search);
   const prior = deviceTier(device ?? {});
   const last = QUALITY_PIXEL_STEPS.length - 1;
@@ -72,13 +72,16 @@ export function createQuality({ search = "", setting = "auto", device = null, me
   let trail = [];
   let drops = 0;
   let slow = 0;
-  let total = 0;
   const samples = [];
 
   function clear() {
     samples.length = 0;
     slow = 0;
-    total = 0;
+  }
+
+  function pace() {
+    const fastest = [...samples].sort((a, b) => a - b).slice(0, Math.max(1, Math.ceil(samples.length * (1 - trim))));
+    return fastest.reduce((sum, ms) => sum + ms, 0) / fastest.length;
   }
 
   function resolve() {
@@ -116,13 +119,8 @@ export function createQuality({ search = "", setting = "auto", device = null, me
     update(frameMs) {
       if (forced || choice !== "auto" || settled || !(frameMs > 0)) return false;
       samples.push(frameMs);
-      total += frameMs;
       if (frameMs > slowMs) slow += 1;
-      if (samples.length > window) {
-        const gone = samples.shift();
-        total -= gone;
-        if (gone > slowMs) slow -= 1;
-      }
+      if (samples.length > window && samples.shift() > slowMs) slow -= 1;
       if (samples.length < window) return false;
       if (slow <= window * slowShare) {
         if (trail.length > 0) {
@@ -132,10 +130,10 @@ export function createQuality({ search = "", setting = "auto", device = null, me
         return false;
       }
       const before = `${tier}:${step}`;
-      trail = [...trail, { tier, step, mean: total / window }];
+      trail = [...trail, { tier, step, pace: pace() }];
       if (tier === "low" && step >= last) {
-        const best = Math.min(...trail.map((entry) => entry.mean));
-        ({ tier, step } = trail.find((entry) => entry.mean <= best * (1 + gain)));
+        const best = Math.min(...trail.map((entry) => entry.pace));
+        ({ tier, step } = trail.find((entry) => entry.pace <= best * (1 + gain)));
         settled = true;
       } else if (tier === "high") {
         tier = "low";

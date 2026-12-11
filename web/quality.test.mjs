@@ -132,9 +132,9 @@ test("rememberedQuality keeps only a valid state and a clean trail", () => {
   assert.deepEqual(rememberedQuality({ tier: "low", step: 2 }), { tier: "low", step: 2, settled: false, trail: [] });
   assert.deepEqual(rememberedQuality({ tier: "high", step: 0, settled: true, extra: 1 }), { tier: "high", step: 0, settled: true, trail: [] });
   assert.deepEqual(rememberedQuality({ tier: "low", step: 1, settled: "yes", trail: "none" }), { tier: "low", step: 1, settled: false, trail: [] });
-  const trail = [{ tier: "high", step: 0, mean: 33.3, more: true }, { tier: "low", step: 0, mean: 0 }, { tier: "low", step: 9, mean: 20 }, null, { tier: "low", step: 0, mean: 33.4 }, { tier: "low", step: 1, mean: Infinity }];
-  assert.deepEqual(rememberedQuality({ tier: "low", step: 1, trail }).trail, [{ tier: "high", step: 0, mean: 33.3 }, { tier: "low", step: 0, mean: 33.4 }]);
-  const long = Array.from({ length: 9 }, () => ({ tier: "low", step: 0, mean: 30 }));
+  const trail = [{ tier: "high", step: 0, pace: 33.3, more: true }, { tier: "low", step: 0, pace: 0 }, { tier: "low", step: 9, pace: 20 }, null, { tier: "low", step: 0, pace: 33.4 }, { tier: "low", step: 1, pace: Infinity }];
+  assert.deepEqual(rememberedQuality({ tier: "low", step: 1, trail }).trail, [{ tier: "high", step: 0, pace: 33.3 }, { tier: "low", step: 0, pace: 33.4 }]);
+  const long = Array.from({ length: 9 }, () => ({ tier: "low", step: 0, pace: 30 }));
   assert.equal(rememberedQuality({ tier: "low", step: 0, trail: long }).trail.length, QUALITY_PIXEL_STEPS.length + 1);
 });
 
@@ -157,7 +157,7 @@ test("a slow window drops high to low once, and a good window after it keeps low
   assert.equal(quality.update(40), true);
   assert.equal(quality.preset.name, "low");
   assert.equal(quality.pixelScale, 1);
-  assert.deepEqual(memory.writes, [{ tier: "low", step: 0, settled: false, trail: [{ tier: "high", step: 0, mean: 40 }] }]);
+  assert.deepEqual(memory.writes, [{ tier: "low", step: 0, settled: false, trail: [{ tier: "high", step: 0, pace: 40 }] }]);
 
   assert.equal(feed(quality, 16.7), 0);
   assert.deepEqual(memory.writes[memory.writes.length - 1], { tier: "low", step: 0, settled: false, trail: [] });
@@ -209,6 +209,21 @@ test("a frame-rate cap is not taken for a slow device: every step that brings no
   assert.equal(quality.preset.name, "high");
   const resumed = createQuality({ device: IPHONE, memory });
   assert.deepEqual([resumed.preset.name, resumed.pixelScale, resumed.snapshot().settled], ["high", 1, true]);
+});
+
+test("hitches in a window do not hide a frame-rate cap", () => {
+  const quality = createQuality({ device: IPHONE });
+  const seen = [];
+  for (let round = 0; round < 4; round += 1) {
+    let changes = 0;
+    for (let index = 0; index < QUALITY_MONITOR.window; index += 1) {
+      if (quality.update(round === 0 && index % 12 === 0 ? 250 : 33.3)) changes += 1;
+    }
+    assert.equal(changes, 1);
+    seen.push(`${quality.preset.name}:${quality.pixelScale}`);
+  }
+  assert.deepEqual(seen, ["low:1", "low:0.7", "low:0.5", "high:1"]);
+  assert.equal(quality.snapshot().settled, true);
 });
 
 test("a step that helps is kept, and a later slow window on the floor ends the search there", () => {
