@@ -7,6 +7,7 @@ import { FORECOURT_LOOK } from "./citadel.mjs";
 import { COURTYARD_LOOK } from "./courtyard.mjs";
 import { DESERT_LOOK } from "./desert.mjs";
 import { HARBOUR_LOOK, SIEGE_LOOK } from "./siege.mjs";
+import { UNIT_ROLE_COLORS, unitGeometry, unitModel } from "./unit-models.mjs";
 
 const GOLD = [0.48, 0.33, 0.07];
 const TEAL = [0.08, 0.5, 0.44];
@@ -791,11 +792,32 @@ function trackGeometry(t) {
   return parts;
 }
 
+function modelParts(model, c) {
+  const colorOf = (role, authored) => c[role] ?? UNIT_ROLE_COLORS[role] ?? authored;
+  const cache = `model:${model.name}`;
+  const e = model.extras;
+  return {
+    hull: kindGeometry(cache, "hull", () => unitGeometry(model, "hull", colorOf)),
+    turret: kindGeometry(cache, "turret", () => unitGeometry(model, "turret", colorOf)),
+    track: kindGeometry(cache, "track", () => unitGeometry(model, "track", colorOf)),
+    trackRight: kindGeometry(cache, "track-right", () => unitGeometry(model, "track", colorOf, { mirror: true })),
+    trackX: e.track.x,
+    trackY: e.track.y,
+    turretY: e.turret[1],
+    turretZ: e.turret[2],
+    muzzle: { x: e.muzzle[0], y: e.muzzle[1], z: e.muzzle[2] },
+    wheelbase: e.track.length / 2 - 0.3,
+    trackSpan: e.track.x,
+  };
+}
+
 function kindParts(kind, look = null) {
   const info = KIND_INFO[kind];
   if (!info) throw new Error(`unknown tank view kind: ${kind}`);
   const c = { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent, blade: info.blade ?? info.accent };
   const variant = kind === "convoy" ? (look === "courtyard" ? "courtyard" : "harbour") : null;
+  const model = unitModel(variant ? `${kind}-${variant}` : kind);
+  if (model) return modelParts(model, c);
   const built = BUILDS[kind](c, variant);
   const cache = variant ? `${kind}:${variant}` : kind;
   const scale = info.scale;
@@ -870,7 +892,7 @@ export function createTankView({ kind, id, height = () => 0, look = null }) {
     for (const mesh of meshes) slope.remove(mesh);
     const hull = new Mesh(parts.hull, material);
     const trackLeft = new Mesh(parts.track, material);
-    const trackRight = new Mesh(parts.track, material);
+    const trackRight = new Mesh(parts.trackRight ?? parts.track, material);
     turretMesh = new Mesh(parts.turret, material);
     meshes = [hull, trackLeft, trackRight, turretMesh];
     for (const mesh of meshes) {

@@ -213,11 +213,34 @@
 
 .amap-wordmark {
   order: -1;
-  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
   color: #e8eef5;
-  font-size: var(--ui-text-lg, 22px);
-  font-weight: 700;
+  font-size: var(--ui-text-xl, 28px);
+  font-weight: 800;
   letter-spacing: 0.28em;
+}
+
+.amap-wordmark-text {
+  margin-right: -0.28em;
+}
+
+.amap-emblem {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
+.amap-tagline {
+  order: -1;
+  margin: 2px 0 10px;
+  color: var(--ui-steel);
+  font-size: var(--ui-text-xs);
+  letter-spacing: 0.22em;
   text-align: center;
 }
 
@@ -320,7 +343,21 @@
   aspect-ratio: 1;
   border-radius: 6px;
   background: #0d131b;
-  image-rendering: pixelated;
+}
+
+.map-node-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ui-paper);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#screens .map-node.is-locked .map-node-name {
+  color: #8696a7;
 }
 
 .amap-gauntlet-icon {

@@ -8,6 +8,8 @@ import { stageTheme } from "../stage-themes.mjs";
 
 export const MAP_LABELS = Object.freeze({
   title: "战役地图",
+  tagline: "十道战场 · 自清晨至围城之夜",
+  emblem: "./emblem.svg",
   hours: Object.freeze({ sunrise: "清晨", sun: "正午", sunset: "黄昏", moon: "夜晚", cloud: "阴天", flame: "战火" }),
 });
 
@@ -23,6 +25,7 @@ export const GAUNTLET_MAP_LABELS = Object.freeze({
 });
 
 const THUMB = 6;
+const THUMB_PIXELS = 192;
 const SHAKE_SECONDS = 0.45;
 const MARKER_COLORS = Object.freeze({ beacon: "#ffc83d", start: "#6ee7a8", gate: "#ff6b5a", supply: "#e8eef5" });
 const LANDMARK_PROPS = new Set(["tower", "topple", "turntable", "collapse", "crucible", "emplacement", "sluice", "drawbridge", "ammo-dump", "bunker", "mortar", "radar", "gatehouse"]);
@@ -116,6 +119,7 @@ export function paintArenaThumb(context, compiled, palette, size = 96, pad = 2) 
   const offX = (size - (maxX - minX) * scale) / 2;
   const offY = (size - (maxY - minY) * scale) / 2;
   const map = (x, y) => [offX + (x - minX) * scale, offY + (y - minY) * scale];
+  const k = size / 96;
 
   context.fillStyle = "#0d131b";
   context.fillRect(0, 0, size, size);
@@ -150,7 +154,7 @@ export function paintArenaThumb(context, compiled, palette, size = 96, pad = 2) 
       const radius = solid?.shape?.capsule?.[4] ?? 0.4;
       const [ax, ay] = map(chunk.a[0], chunk.a[1]);
       const [bx, by] = map(chunk.b[0], chunk.b[1]);
-      context.lineWidth = Math.max(1.5, radius * 2 * scale);
+      context.lineWidth = Math.max(1.5 * k, radius * 2 * scale);
       context.beginPath();
       context.moveTo(ax, ay);
       context.lineTo(bx, by);
@@ -168,14 +172,14 @@ export function paintArenaThumb(context, compiled, palette, size = 96, pad = 2) 
     if (!LANDMARK_PROPS.has(prop.kind) || !Array.isArray(prop.at)) continue;
     const [px, py] = map(prop.at[0], prop.at[1]);
     context.beginPath();
-    context.arc(px, py, 1.6, 0, Math.PI * 2);
+    context.arc(px, py, 1.6 * k, 0, Math.PI * 2);
     context.fill();
   }
   const dot = (point, color, r = 1.8) => {
     const [px, py] = map(point[0], point[1]);
     context.fillStyle = color;
     context.beginPath();
-    context.arc(px, py, r, 0, Math.PI * 2);
+    context.arc(px, py, r * k, 0, Math.PI * 2);
     context.fill();
   };
   for (const gate of compiled.markers.gates) dot(gate.at, MARKER_COLORS.gate);
@@ -301,22 +305,22 @@ export function createArenaCampaignMap(host, options = {}) {
       number.textContent = String(level).padStart(2, "0");
       const canvas = document.createElement("canvas");
       canvas.className = "map-canvas";
-      canvas.width = 96;
-      canvas.height = 96;
+      canvas.width = THUMB_PIXELS;
+      canvas.height = THUMB_PIXELS;
       canvas.setAttribute("aria-hidden", "true");
       const context = canvas.getContext?.("2d") ?? null;
       if (context) {
-        if ("imageSmoothingEnabled" in context) context.imageSmoothingEnabled = false;
         const compiled = compiledOf(level);
-        if (compiled) paintArenaThumb(context, compiled, stageTheme(level).palette);
+        if (compiled) paintArenaThumb(context, compiled, stageTheme(level).palette, THUMB_PIXELS);
       }
+      const name = element(document, "span", "map-node-name", String(entry.title ?? "").split(" · ").pop());
       const stars = makeStarRow("map-node-stars", 14);
       const medals = makeMedalRow("amap-medals", 11, entry.stage.medals?.length ?? 0);
       const lock = element(document, "span", "map-lock");
       lock.innerHTML = iconSvg("lock", 18);
       lock.setAttribute("aria-hidden", "true");
       lock.hidden = true;
-      button.append(number, canvas, stars.row, medals.row, lock);
+      button.append(number, canvas, name, stars.row, medals.row, lock);
       button.addEventListener("click", () => choose(level));
       list.append(button);
       views.set(level, { button, stars, medals, lock });
@@ -363,8 +367,14 @@ export function createArenaCampaignMap(host, options = {}) {
   host.append(card);
 
   const wordmark = element(document, "h1", "amap-wordmark");
-  wordmark.textContent = LABELS.title;
+  const emblem = document.createElement("img");
+  emblem.className = "amap-emblem";
+  emblem.src = MAP_LABELS.emblem;
+  emblem.alt = "";
+  emblem.setAttribute("aria-hidden", "true");
+  wordmark.append(emblem, element(document, "span", "amap-wordmark-text", LABELS.title));
   host.append(wordmark);
+  host.append(element(document, "p", "amap-tagline", MAP_LABELS.tagline));
 
   const eyebrow = element(document, "p", "campaign-card-eyebrow");
   const heading = element(document, "div", "campaign-card-head");

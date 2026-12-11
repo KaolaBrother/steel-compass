@@ -71,6 +71,18 @@ The arena page modules live in `arena/`:
   `arena/desert.mjs`, `arena/river.mjs`, `arena/citadel.mjs`, `arena/siege.mjs` —
   batched world geometry: surface, bed, water, ramp, decal and apron layers, so a
   stage is a handful of draw calls.
+- `arena/world-detail.mjs`, `arena/detail-patterns.mjs` — the surface detail of
+  those layers: one 128 px procedural tile per material (paving, cobble, sand,
+  turf, earth, slab, plate, crag, plank, sack, masonry) mapped in world metres,
+  and the contact shade baked into the ground and wall-foot vertex colours.
+  `arena/masonry.mjs` gives the destructible chunks the same brick tile.
+- `arena/look-pass.mjs` — the one post-process pass of the `full` preset, a WGSL
+  `ShaderPass` on the engine's `EffectComposer` chain: depth-edge ink outline,
+  drifting cloud shadows, split-tone, curve, saturation and grain. A storm fades
+  the outline and the cloud shadows in four steps; `lite` installs no pass.
+- `arena/unit-models.mjs` — loads `models/units.glb` once at boot and hands
+  `arena/tank-view.mjs` the hull, turret and track geometry of each unit kind;
+  a missing or failed load leaves the procedural builds in place.
 - `arena/scenes.mjs`, `arena/script.mjs`, `arena/demolition.mjs` — the scripted
   stage-play harness the tests and capture book drive.
 - `arena/camera.mjs` — the free camera fit (`frameView`), `arena/session.mjs`
@@ -92,20 +104,47 @@ The shared modules in `web/` serve that page:
   automatic drop.
 - `tank-models.mjs`, `elite-tank-models.mjs`, `tank-geometry.mjs` — the
   procedural tank meshes, boss shapes, damage states and carrier badges.
+- `models/` — the unit models: one Forma source per unit in `models/src/` (plus
+  the shared `models/src/kit.forma`), `models/bake.mjs`, and the baked
+  `models/units.glb` (twenty units, quantised attributes, baked occlusion in the
+  vertex colours). `glb-geometry.mjs` is the dependency-free GLB reader the page
+  and the bake share.
 - `combat-fx.mjs`, `destruction-fx.mjs`, `pickup-fx.mjs`, `shell-fx.mjs`,
   `blast-fx.mjs`, `battle-scars.mjs`, `bomber-pass-view.mjs`, `fx-cards.mjs`,
   `fx-park.mjs` — the pooled effect layers; `fx-cards.mjs` holds the shared
   UV2-safe geometry the WebKit WebGPU draw needs.
 - `camera-feedback.mjs`, `feel.mjs` — hit-stop, shake and the light/medium/heavy
   response tiers keyed by sim event.
-- `audio.mjs`, `bgm.mjs`, `audio/` — the procedural cue mixer (at most eight
-  voices) and the local MP3 loops; M toggles mute everywhere.
+- `audio.mjs`, `bgm.mjs`, `audio/` — the cue mixer (at most eight voices) and
+  the local MP3 loops; M toggles mute everywhere. A cue is one to three buffer
+  layers: the decoded stem from `audio/sfx/` when it is ready, the seeded
+  procedural recipe of `audio/sfx-synth.mjs` otherwise. Effects and music share
+  one dry bus, one convolution reverb, one compressor and a soft ceiling.
 - `icons.mjs`, `pickup-symbols.mjs` — the SVG pictograms and pickup glyphs.
 - `checkpoint.mjs` — the shared guarded checkpoint saver the arena checkpoint
   drives; it still reads the v1 key `3dbattlecity:checkpoint:v1` for migration.
 - `event-guards.mjs` — the input-event guards, `serve.mjs` the HTTPS dev
   server, `ui-tokens.css`/`ui-kit.css`/`screens.css`/`teaching.css`/
   `arena/game.css`/`arena/hud.css` the styles.
+
+## Unit models
+
+The tanks, bosses and objective units are authored in Forma, the modelling
+language of the vrpai toolchain, and baked ahead of time; the page never runs
+Forma. To change a model, edit its `models/src/<name>.forma` and re-bake:
+
+```sh
+npm install --prefix <scratch> forma-3d
+FORMA_LIB=<scratch>/node_modules/forma-3d/lib/index.mjs node web/models/bake.mjs
+```
+
+`forma-3d` is a build-time tool under its own licence and is not vendored or
+shipped. A part's name prefix sets its slot (`hull_`, `turret_`, `track_`; a
+`mark_pivot` and a `mark_muzzle` are required), its material name sets its paint
+role, and only the left track is authored. The bake refuses a model over its
+triangle budget and stamps the digest of the sources into the file;
+`node --test web/unit-models.test.mjs` fails when `units.glb` is older than a
+source.
 
 ## Simulation contract
 

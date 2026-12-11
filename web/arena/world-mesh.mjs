@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, RepeatWrapping } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, TERRAIN } from "../../slice/tuning.mjs";
 import { sluiceWaters, tideWaters } from "../../slice/world-props.mjs";
@@ -7,7 +7,9 @@ import { COURTYARD_LOOK, dressCourtyard } from "./courtyard.mjs";
 import { DESERT_LOOK, dressDesert } from "./desert.mjs";
 import { RIVER_LOOKS, dressRiver } from "./river.mjs";
 import { SIEGE_LOOKS, dressSiegeKit } from "./siege.mjs";
-import { createBuilder, shapeCentre, shapeRing, toGeometry } from "./mesh-builder.mjs";
+import { DETAIL_SIZE, detailMean, detailPixels } from "./detail-patterns.mjs";
+import { createBuilder, shapeCentre, shapeRing } from "./mesh-builder.mjs";
+import { WORLD_DETAIL, footShade, layerDetail, refineGround, solidField, worldUv } from "./world-detail.mjs";
 
 export const WORLD_PALETTE = Object.freeze({
   ground: Object.freeze([0.44, 0.39, 0.31]),
@@ -45,6 +47,7 @@ export const WORLD_LAYERS = Object.freeze({ surface: 0.012, bed: 0.02, water: 0.
 
 const WORLD_MATERIALS = Object.freeze({
   ground: { roughness: 0.95, metalness: 0 },
+  apron: { roughness: 0.95, metalness: 0 },
   backdrop: { roughness: 0.95, metalness: 0 },
   cliffs: { roughness: 0.92, metalness: 0 },
   water: { roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.82 },
@@ -58,6 +61,7 @@ const WORLD_MATERIALS = Object.freeze({
 
 const SHADOW = Object.freeze({
   ground: [false, true],
+  apron: [false, true],
   backdrop: [false, true],
   cliffs: [true, true],
   water: [false, true],
@@ -166,7 +170,7 @@ function groundLayer(arena, world, b, P) {
   return g;
 }
 
-function backdropLayer(arena, b, P) {
+function apronLayer(arena, b, P) {
   const g = createBuilder();
   const pad = ARENA_VIEW.camera.outlineMargin + 14;
   const apron = [[b.minX - pad, b.minY - pad], [b.maxX + pad, b.minY - pad], [b.maxX + pad, b.maxY + pad], [b.minX - pad, b.maxY + pad]];
@@ -270,7 +274,8 @@ export function buildWorldLayers(arena, { look = null } = {}) {
   const tidal = tidalWater(arena);
   const layers = new Map([
     ["ground", groundLayer(arena, world, b, P)],
-    ["backdrop", backdropLayer(arena, b, P)],
+    ["apron", apronLayer(arena, b, P)],
+    ["backdrop", createBuilder()],
     ["cliffs", cliffLayer(arena, world, P)],
     ["water", waterLayer(arena, world, (water) => !sluiced.has(water.id) && !tidal.has(water.id), P)],
     ["steel", createBuilder()],
@@ -300,23 +305,70 @@ export function buildWorldLayers(arena, { look = null } = {}) {
 }
 
 const materials = new Map();
+const textures = new Map();
 
 function baseKey(key) {
   return key.startsWith("water-") ? "water" : key;
 }
 
-export function worldMaterial(key, def = baseKey(key)) {
-  const id = `${key}:${def}`;
+export function detailTexture(kind) {
+  if (!textures.has(kind)) {
+    const texture = new DataTexture(detailPixels(kind), DETAIL_SIZE, DETAIL_SIZE);
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    textures.set(kind, texture);
+  }
+  return textures.get(kind);
+}
+
+export function worldMaterial(key, def = baseKey(key), detail = null) {
+  const id = `${key}:${def}:${detail ?? ""}`;
   if (!materials.has(id)) {
-    materials.set(id, new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, ...WORLD_MATERIALS[def] }));
+    const options = { color: 0xffffff, vertexColors: true, ...WORLD_MATERIALS[def] };
+    if (detail) options.map = detailTexture(detail);
+    materials.set(id, new MeshStandardMaterial(options));
   }
   return materials.get(id);
 }
 
+function geometryOf({ position, normal, color, index }, detail) {
+  const count = position.length / 3;
+  const positions = Float32Array.from(position);
+  const normals = Float32Array.from(normal);
+  const colors = Float32Array.from(color);
+  if (detail) {
+    const gain = 1 / detailMean(detail);
+    for (let i = 0; i < colors.length; i += 1) colors[i] *= gain;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new BufferAttribute(detail ? worldUv(positions, normals, WORLD_DETAIL.metres[detail]) : new Float32Array(count * 2), 2));
+  geometry.setAttribute("uv2", new BufferAttribute(new Float32Array(count * 2), 2));
+  geometry.setAttribute("color", new BufferAttribute(colors, 3));
+  const indices = count > 65535 ? new Uint32Array(index.length) : new Uint16Array(index.length);
+  indices.set(index);
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  return geometry;
+}
+
+export function layerGeometry(key, builder, { world, field, look = null }) {
+  const arrays = builder.arrays();
+  const detail = layerDetail(key, look);
+  if (key === "ground") return geometryOf(refineGround(arrays, { field }), detail);
+  if (key === "apron") return geometryOf(refineGround(arrays, { field: () => Infinity, coarse: WORLD_DETAIL.apron }), detail);
+  if (!key.startsWith("water")) footShade(arrays, world);
+  const count = arrays.positions.length / 3;
+  const index = new Array(count);
+  for (let i = 0; i < count; i += 1) index[i] = i;
+  return geometryOf({ position: arrays.positions, normal: arrays.normals, color: arrays.colors, index }, detail);
+}
+
 export function createWorldMeshes(arena, options = {}) {
   const meshes = [];
+  const context = { world: createWorld(arena), field: solidField(arena), look: options.look ?? null };
   for (const [key, builder] of buildWorldLayers(arena, options)) {
-    const mesh = new Mesh(toGeometry(builder), worldMaterial(key));
+    const mesh = new Mesh(layerGeometry(key, builder, context), worldMaterial(key, baseKey(key), layerDetail(key, context.look)));
     mesh.name = `arena:${key}`;
     const [cast, receive] = SHADOW[baseKey(key)];
     mesh.castShadow = cast;

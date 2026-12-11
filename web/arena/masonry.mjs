@@ -1,8 +1,10 @@
-import { InstancedMesh, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { BufferAttribute, BufferGeometry, InstancedMesh, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA, ARENA_VIEW } from "../../slice/tuning.mjs";
-import { uv2BoxGeometry } from "../fx-cards.mjs";
+import { detailMean } from "./detail-patterns.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
+import { worldUv } from "./world-detail.mjs";
+import { detailTexture } from "./world-mesh.mjs";
 
 export const CHUNK_STATES = Object.freeze(["whole", "cracked", "rubble"]);
 
@@ -12,6 +14,12 @@ export const MASONRY_LOOK = Object.freeze({
   rubble: Object.freeze({ color: Object.freeze([0.42, 0.33, 0.27]), height: 0.25 }),
   overlap: 0.06,
   park: -60,
+  detail: "masonry",
+  tile: 2,
+  length: 2,
+  cap: 1.16,
+  foot: 0.56,
+  footHeight: 1.2,
 });
 
 export function chunkBoxes(arena) {
@@ -63,13 +71,9 @@ export function parkedMatrix(out = new Array(16)) {
 
 const materials = new Map();
 
-function masonryMaterial(state, vertexColors) {
-  const key = `${state}:${vertexColors}`;
-  if (!materials.has(key)) {
-    const [r, g, b] = MASONRY_LOOK[state].color;
-    const color = vertexColors ? 0xffffff : (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
-    materials.set(key, new MeshStandardMaterial({ color, vertexColors, roughness: 0.88, metalness: 0 }));
-  }
+function runMaterial(state) {
+  const key = `${state}:run`;
+  if (!materials.has(key)) materials.set(key, new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88, metalness: 0 }));
   return materials.get(key);
 }
 
@@ -86,7 +90,7 @@ export function runMeshes(arena, states) {
         g.box(box.x, box.base, box.y, box.length, h, box.width, box.yaw, MASONRY_LOOK[state].color);
       }
       if (g.vertexCount === 0) continue;
-      const mesh = new Mesh(toGeometry(g), masonryMaterial(state, true));
+      const mesh = new Mesh(toGeometry(g), runMaterial(state));
       mesh.name = `arena:run:${run.run}:${state}`;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -97,6 +101,7 @@ export function runMeshes(arena, states) {
 }
 
 const UNIT_PIECES = Object.freeze({
+  whole: Object.freeze([[-0.5, -0.5, -0.5, 1, 1, 1, 0]]),
   cracked: Object.freeze([
     [-0.5, -0.5, -0.5, 0.47, 1, 1, 0],
     [-0.01, -0.5, -0.5, 0.51, 0.84, 1, 0],
@@ -112,12 +117,57 @@ const UNIT_PIECES = Object.freeze({
   ]),
 });
 
-function chunkGeometry(state) {
-  const pieces = UNIT_PIECES[state];
-  if (!pieces) return uv2BoxGeometry(1, 1, 1);
+export function chunkMetres(state) {
+  const rubble = state === "rubble";
+  return [
+    MASONRY_LOOK.length,
+    rubble ? ARENA_VIEW.heights.low * ARENA_VIEW.world.rubble.height : ARENA_VIEW.heights.full * MASONRY_LOOK[state].height,
+    ARENA.wallRadius.masonry * 2 * (rubble ? ARENA_VIEW.world.rubble.spread : 1),
+  ];
+}
+
+export function chunkGeometry(state) {
   const g = createBuilder();
-  for (const [x, y, z, sx, sy, sz, yaw] of pieces) g.box(x + sx / 2, y, z + sz / 2, sx, sy, sz, yaw, [1, 1, 1]);
-  return toGeometry(g, { vertexColors: false });
+  for (const [x, y, z, sx, sy, sz, yaw] of UNIT_PIECES[state]) g.box(x + sx / 2, y, z + sz / 2, sx, sy, sz, yaw, [1, 1, 1]);
+  const { positions, normals } = g.arrays();
+  const count = positions.length / 3;
+  const [length, height, width] = chunkMetres(state);
+  const metres = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const gain = 1 / detailMean(MASONRY_LOOK.detail);
+  const rise = Math.min(MASONRY_LOOK.footHeight, height);
+  for (let i = 0; i < count; i += 1) {
+    const up = (positions[i * 3 + 1] + 0.5) * height;
+    metres[i * 3] = positions[i * 3] * length;
+    metres[i * 3 + 1] = up;
+    metres[i * 3 + 2] = positions[i * 3 + 2] * width;
+    const t = Math.min(1, Math.max(0, up / rise));
+    const side = MASONRY_LOOK.foot + (1 - MASONRY_LOOK.foot) * t * t * (3 - 2 * t);
+    const shade = (normals[i * 3 + 1] >= 0.6 ? MASONRY_LOOK.cap : side) * gain;
+    colors[i * 3] = shade;
+    colors[i * 3 + 1] = shade;
+    colors[i * 3 + 2] = shade;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  geometry.setAttribute("uv", new BufferAttribute(worldUv(metres, normals, MASONRY_LOOK.tile), 2));
+  geometry.setAttribute("uv2", new BufferAttribute(new Float32Array(count * 2), 2));
+  geometry.setAttribute("color", new BufferAttribute(colors, 3));
+  const indices = new Uint16Array(count);
+  for (let i = 0; i < count; i += 1) indices[i] = i;
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  return geometry;
+}
+
+function chunkMaterial(state) {
+  const key = `${state}:brick`;
+  if (!materials.has(key)) {
+    const [r, g, b] = MASONRY_LOOK[state].color;
+    const color = (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+    materials.set(key, new MeshStandardMaterial({ color, vertexColors: true, map: detailTexture(MASONRY_LOOK.detail), roughness: 0.88, metalness: 0 }));
+  }
+  return materials.get(key);
 }
 
 export function createInstancedMasonry(arena, states) {
@@ -125,7 +175,7 @@ export function createInstancedMasonry(arena, states) {
   const count = boxes.length;
   const scratch = new Array(16);
   const meshes = CHUNK_STATES.map((state) => {
-    const mesh = new InstancedMesh(chunkGeometry(state), masonryMaterial(state, false), count);
+    const mesh = new InstancedMesh(chunkGeometry(state), chunkMaterial(state), count);
     mesh.name = `arena:masonry:${state}`;
     mesh.castShadow = true;
     mesh.receiveShadow = true;

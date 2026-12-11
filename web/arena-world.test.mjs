@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ARENA_BUDGET, ARENA_VIEW } from "../slice/tuning.mjs";
-import { CHUNK_STATES, chunkBoxes, chunkMatrix, createInstancedMasonry, runMeshes } from "./arena/masonry.mjs";
+import { CHUNK_STATES, MASONRY_LOOK, chunkBoxes, chunkGeometry, chunkMatrix, chunkMetres, createInstancedMasonry, runMeshes } from "./arena/masonry.mjs";
+import { detailMean } from "./arena/detail-patterns.mjs";
 import { triangulate } from "./arena/mesh-builder.mjs";
 import { BUDGET_ARENA, buildScene } from "./arena/scenes.mjs";
 import { createRoute } from "./arena/script.mjs";
@@ -146,5 +147,38 @@ test("the shadow target snaps to whole texels in light space and holds still und
     const moved = anchor.map((v, i) => v + (basis.r[i] * dr + basis.u[i] * du) * texel);
     const again = snapShadowTarget(moved, basis, texel);
     assert.ok(Math.hypot(again[0] - anchor[0], again[1] - anchor[1], again[2] - anchor[2]) < 1e-9);
+  }
+});
+
+test("masonry chunks carry brick texture coordinates in metres and a shaded foot under a lit cap", () => {
+  const gain = 1 / detailMean(MASONRY_LOOK.detail);
+  for (const state of CHUNK_STATES) {
+    const geometry = chunkGeometry(state);
+    assertLayout(geometry, `masonry ${state}`);
+    const [length, height, width] = chunkMetres(state);
+    const position = geometry.getAttribute("position").array;
+    const normal = geometry.getAttribute("normal").array;
+    const uv = geometry.getAttribute("uv").array;
+    const color = geometry.getAttribute("color").array;
+    let cap = 0;
+    let foot = Infinity;
+    for (let i = 0; i < position.length / 3; i += 1) {
+      const up = (position[i * 3 + 1] + 0.5) * height;
+      const shade = color[i * 3] / gain;
+      assert.ok(Math.abs(uv[i * 2]) <= Math.max(length, width) / MASONRY_LOOK.tile + 1e-6, `${state} u stays inside the chunk`);
+      if (normal[i * 3 + 1] >= 0.6) cap = Math.max(cap, shade);
+      else if (normal[i * 3 + 1] > -0.6) {
+        assert.ok(Math.abs(uv[i * 2 + 1] - up / MASONRY_LOOK.tile) < 1e-6, `${state} course height follows the wall height`);
+        if (up < 1e-6) foot = Math.min(foot, shade);
+      }
+    }
+    assert.ok(Math.abs(cap - MASONRY_LOOK.cap) < 1e-6);
+    assert.ok(Math.abs(foot - MASONRY_LOOK.foot) < 1e-6);
+  }
+  assert.equal(chunkMetres("whole")[0] / MASONRY_LOOK.tile, 1, "a chunk spans a whole tile so the bond continues across neighbours");
+  const masonry = createInstancedMasonry(sceneMeshes("budget").scene.compiled, []);
+  for (const mesh of masonry.meshes) {
+    assert.equal(mesh.material.vertexColors, true);
+    assert.ok(mesh.material.map, `${mesh.name} has the brick map`);
   }
 });

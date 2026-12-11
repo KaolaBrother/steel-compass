@@ -1,21 +1,32 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   CUE_BUS_GAIN,
+  CUE_LAYERS,
+  CUE_PRIORITY,
   ENGINE_IDLE_HZ,
   ENGINE_MOVE_GAIN,
+  ENGINE_STEM,
+  ENGINE_STEM_LOOP,
   ENGINE_TOP_HZ,
   EVENT_CUES,
+  OUTPUT_CEILING,
+  SFX_STEMS,
   SILENT_EVENT_TYPES,
   TOTAL_VOICE_CAP,
+  ceilingCurve,
   createAudio,
   cueForEvent,
+  cueLayers,
   ducksBgm,
+  layerSynth,
+  sfxStemPath,
 } from "./audio.mjs";
 import { createOfflineAudioContext, peakDbfs, spectralCentroid } from "./audio-offline.mjs";
-import { BGM_VOLUME } from "./bgm.mjs";
+import { SYNTH_RATE, bakeLoop, hasSynth, renderImpulse, renderSynth, synthLoops, synthNames } from "./audio/sfx-synth.mjs";
+import { BGM_VOLUME, createBgm } from "./bgm.mjs";
 import { COMBAT_FX_EVENT_TYPES } from "./combat-fx.mjs";
 import { PICKUP_FX_EVENT_TYPES } from "./pickup-fx.mjs";
 import { CAMERA_FEEDBACK_EVENT_TYPES, impactStrengthForEvent } from "./camera-feedback.mjs";
@@ -32,6 +43,11 @@ class FakeParam {
 
   setValueAtTime(value, at) {
     this.calls.push(["set", value, at]);
+    this.value = value;
+  }
+
+  linearRampToValueAtTime(value, at) {
+    this.calls.push(["linear", value, at]);
     this.value = value;
   }
 
@@ -119,6 +135,28 @@ class FakeDynamicsCompressor extends FakeNode {
   }
 }
 
+class FakeConvolver extends FakeNode {
+  constructor() {
+    super();
+    this.buffer = null;
+    this.normalize = true;
+  }
+}
+
+class FakeWaveShaper extends FakeNode {
+  constructor() {
+    super();
+    this.curve = null;
+  }
+}
+
+class FakePanner extends FakeNode {
+  constructor() {
+    super();
+    this.pan = new FakeParam(0);
+  }
+}
+
 class FakeAudioContext {
   static instances = [];
 
@@ -170,9 +208,113 @@ class FakeAudioContext {
   }
 }
 
-function makeAudio() {
+function makeAudio(options = {}) {
   FakeAudioContext.instances = [];
-  return createAudio({ AudioContext: FakeAudioContext });
+  return createAudio({ AudioContext: FakeAudioContext, ...options });
+}
+
+class RichAudioContext extends FakeAudioContext {
+  constructor() {
+    super();
+    this.convolvers = [];
+    this.shapers = [];
+    this.panners = [];
+    this.gains = [];
+    this.decoded = [];
+  }
+
+  createGain() {
+    const node = super.createGain();
+    this.gains.push(node);
+    return node;
+  }
+
+  createConvolver() {
+    const node = new FakeConvolver();
+    this.convolvers.push(node);
+    return node;
+  }
+
+  createWaveShaper() {
+    const node = new FakeWaveShaper();
+    this.shapers.push(node);
+    return node;
+  }
+
+  createStereoPanner() {
+    const node = new FakePanner();
+    this.panners.push(node);
+    return node;
+  }
+
+  decodeAudioData(bytes) {
+    this.decoded.push(bytes);
+    return Promise.resolve(stemBuffer(bytes.name));
+  }
+}
+
+function stemBuffer(name, seconds = 3, sampleRate = 8000) {
+  const length = Math.floor(seconds * sampleRate);
+  const data = new Float32Array(length);
+  for (let i = 0; i < length; i += 1) data[i] = 0.5 * Math.sin((2 * Math.PI * 86 * i) / sampleRate);
+  return { name, length, sampleRate, numberOfChannels: 1, duration: seconds, getChannelData: () => data };
+}
+
+function addWaveShaper(context) {
+  context.createWaveShaper = () => {
+    const node = {
+      context,
+      inputs: [],
+      curve: null,
+      connect(target) {
+        target.inputs.push(node);
+        return target;
+      },
+      disconnect() {},
+      render(sample, time, channel = 0) {
+        let sum = 0;
+        for (const input of node.inputs) sum += input.render(sample, time, channel);
+        if (node.curve === null) return sum;
+        const position = (Math.min(1, Math.max(-1, sum)) + 1) * 0.5 * (node.curve.length - 1);
+        const index = Math.min(node.curve.length - 2, Math.floor(position));
+        return node.curve[index] + (node.curve[index + 1] - node.curve[index]) * (position - index);
+      },
+    };
+    context.nodes.push(node);
+    return node;
+  };
+  return context;
+}
+
+function attackSeconds(samples, sampleRate = 44100) {
+  let peak = 0;
+  for (let i = 0; i < samples.length; i += 1) peak = Math.max(peak, Math.abs(samples[i]));
+  let onset = -1;
+  for (let i = 0; i < samples.length; i += 1) {
+    const value = Math.abs(samples[i]);
+    if (onset < 0 && value > peak * 0.01) onset = i;
+    if (onset >= 0 && value >= peak * 0.708) return (i - onset) / sampleRate;
+  }
+  return Infinity;
+}
+
+function energyOf(samples) {
+  let total = 0;
+  for (let i = 0; i < samples.length; i += 1) total += samples[i] * samples[i];
+  return total;
+}
+
+function lowShare(samples, sampleRate = 44100, cutoff = 250) {
+  const k = 1 - Math.exp((-2 * Math.PI * cutoff) / sampleRate);
+  let first = 0;
+  let second = 0;
+  let low = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    first += k * (samples[i] - first);
+    second += k * (first - second);
+    low += second * second;
+  }
+  return low / energyOf(samples);
 }
 
 function liveContext() {
@@ -203,6 +345,19 @@ const NON_EVENT_TYPE_LITERALS = new Set([
 ]);
 
 const WEB_SYNTHETIC_EVENT_TYPES = new Set(["reload-ready"]);
+
+const COMPUTED_EVENT_TYPES = new Set(["enemy-shot-fired"]);
+
+function sliceSourceMentions(literal) {
+  for (const dir of ["../slice/", "../slice/ai/"]) {
+    const sliceDir = fileURLToPath(new URL(dir, import.meta.url));
+    for (const file of readdirSync(sliceDir)) {
+      if (!file.endsWith(".mjs") || file.endsWith(".test.mjs")) continue;
+      if (readFileSync(new URL(`${dir}${file}`, import.meta.url), "utf8").includes(`"${literal}"`)) return true;
+    }
+  }
+  return false;
+}
 
 function emittedGameplayEventTypes() {
   const emitted = new Set();
@@ -378,7 +533,15 @@ test("every gameplay event type emitted by the slice resolves to a cue and a voi
 test("every mapped event type is emitted by the slice or the web shell", () => {
   const emitted = emittedGameplayEventTypes();
   for (const type of Object.keys(EVENT_CUES)) {
-    assert.ok(emitted.has(type) || WEB_SYNTHETIC_EVENT_TYPES.has(type), `${type} is emitted`);
+    assert.ok(emitted.has(type) || WEB_SYNTHETIC_EVENT_TYPES.has(type) || COMPUTED_EVENT_TYPES.has(type), `${type} is emitted`);
+  }
+  for (const type of COMPUTED_EVENT_TYPES) {
+    assert.ok(sliceSourceMentions(type), `${type} is still built by the slice`);
+    const cue = cueForEvent({ type });
+    assert.equal(typeof cue, "string", `${type} resolves a cue`);
+    const audio = makeAudio();
+    audio.unlock();
+    assert.deepEqual(audio.playEvents([{ type }]), [cue], `${type} builds voice ${cue}`);
   }
   for (const type of SILENT_EVENT_TYPES) assert.equal(EVENT_CUES[type], undefined);
 });
@@ -626,7 +789,7 @@ test("voices detach when their sources end", () => {
   audio.playEvents([{ type: "bonus-collected", bonusType: "shield" }]);
   assert.equal(audio.snapshot().voices, 1);
   for (const source of liveContext().sources) {
-    if (source.buffer !== null) continue;
+    if (source.loop === true) continue;
     if (source.started === null || source.started.when < 0.01) continue;
     source.onended?.();
   }
@@ -781,3 +944,445 @@ test("the engine hum gains a scrub layer while the hull turns", async () => {
   const turning = await render(1);
   assert.ok(rmsBetween(turning, 0.3, 0.9) > rmsBetween(straight, 0.3, 0.9) * 1.5, "turn scrub adds audible energy");
 });
+
+const HEAVY_BURST = Object.freeze([
+  { type: "boss-destroyed" },
+  { type: "bomb-exploded" },
+  { type: "prop-triggered", kind: "ammo-dump", state: "spent", blast: 5 },
+  { type: "tank-destroyed", target: { variant: "basic" } },
+  { type: "mortar-impact" },
+  { type: "shot-fired", special: "rail" },
+  { type: "prop-triggered", kind: "barrel", state: "spent", blast: 3 },
+  { type: "mine-detonated" },
+]);
+
+test("every adopted stem ships under web/audio/sfx and resolves by a relative URL", () => {
+  assert.equal(SFX_STEMS.length, 14);
+  let bytes = 0;
+  for (const name of SFX_STEMS) {
+    const path = sfxStemPath(name);
+    assert.ok(path.startsWith("./audio/sfx/") && path.endsWith(".mp3"), `${name} path ${path}`);
+    assert.equal(new URL(path, "file:///srv/games/tank/index.html").pathname, `/srv/games/tank/audio/sfx/${name}.mp3`);
+    const file = new URL(path, new URL("./index.html", import.meta.url));
+    assert.ok(existsSync(file), `${name} is shipped`);
+    bytes += statSync(file).size;
+  }
+  assert.ok(bytes > 0 && bytes < 400000, `stems weigh ${bytes} bytes`);
+  const shipped = readdirSync(new URL("./audio/sfx/", import.meta.url))
+    .filter((file) => file.endsWith(".mp3"))
+    .map((file) => file.slice(0, -4))
+    .sort();
+  assert.deepEqual(shipped, [...SFX_STEMS].sort());
+});
+
+test("every cue has layers and every layer has a procedural fallback", () => {
+  assert.deepEqual(Object.keys(CUE_LAYERS).sort(), Object.keys(CUE_PRIORITY).sort());
+  const used = new Set([ENGINE_STEM]);
+  for (const cue of Object.keys(CUE_LAYERS)) {
+    const variants = typeof CUE_LAYERS[cue].layers === "function"
+      ? ["crush", "chain", "ricochet", "kill", undefined].map((kind) => cueLayers(cue, { kind }))
+      : [cueLayers(cue, {})];
+    for (const layers of variants) {
+      assert.ok(layers.length >= 1 && layers.length <= 3, `${cue} uses ${layers.length} layers`);
+      for (const layer of layers) {
+        assert.ok(hasSynth(layerSynth(layer)), `${cue} falls back to synth ${layerSynth(layer)}`);
+        assert.ok(layer.gain > 0, `${cue} layer gain`);
+        if (layer.loop === true) assert.ok(synthLoops(layerSynth(layer)), `${cue} loops ${layerSynth(layer)}`);
+        if (layer.stem === undefined) continue;
+        assert.ok(SFX_STEMS.includes(layer.stem), `${cue} stem ${layer.stem} is adopted`);
+        used.add(layer.stem);
+      }
+    }
+  }
+  assert.equal(cueLayers("no-such-cue", {}), null);
+  assert.ok(hasSynth(ENGINE_STEM) && synthLoops(ENGINE_STEM), "engine loop has a procedural fallback");
+  assert.ok(hasSynth("tread") && synthLoops("tread"), "turn scrub loop exists");
+  assert.deepEqual([...used].sort(), [...SFX_STEMS].sort());
+});
+
+test("stems load after the first gesture and replace the procedural layer once decoded", async () => {
+  const requested = [];
+  const pending = [];
+  const audio = makeAudio({
+    loadStem(path) {
+      requested.push(path);
+      return new Promise((resolve) => pending.push(() => resolve(stemBuffer(path))));
+    },
+  });
+  assert.equal(requested.length, 0);
+  audio.unlock();
+  await Promise.resolve();
+  assert.deepEqual(requested, SFX_STEMS.map(sfxStemPath));
+  assert.deepEqual(audio.snapshot().stems, { total: 14, ready: 0, failed: 0 });
+  assert.equal(audio.snapshot().engine.active, false);
+  assert.deepEqual(audio.playEvents([{ type: "tank-destroyed", target: { variant: "basic" } }]), ["tank-destroy"]);
+  const early = liveContext().sources.at(-1);
+  assert.notEqual(early.buffer, null);
+  assert.equal(early.buffer.name, undefined);
+  for (const release of pending) release();
+  await audio.ready();
+  assert.deepEqual(audio.snapshot().stems, { total: 14, ready: 14, failed: 0 });
+  assert.equal(audio.snapshot().engine.active, true);
+  assert.equal(audio.snapshot().engine.source, "stem");
+  const before = liveContext().sources.length;
+  assert.deepEqual(audio.playEvents([{ type: "boss-destroyed" }]), ["boss-destroy"]);
+  const late = liveContext().sources.slice(before);
+  assert.deepEqual(
+    late.map((source) => source.buffer.name),
+    cueLayers("boss-destroy", {}).map((layer) => sfxStemPath(layer.stem)),
+  );
+  assert.equal(late[0].buffer.name, sfxStemPath("boss-destroy"));
+  assert.equal(late[0].started.offset, 0);
+  audio.playEvents([{ type: "reload-ready" }]);
+  assert.ok(liveContext().sources.at(-1).started.offset > 0.1, "the reload stem skips its lead-in");
+});
+
+test("a stem that fails to load keeps its cue on the procedural layer", async () => {
+  const audio = makeAudio({
+    loadStem(path) {
+      if (path.includes("tank-destroy") || path.includes(ENGINE_STEM)) return Promise.reject(new Error("offline"));
+      return Promise.resolve(stemBuffer(path));
+    },
+  });
+  audio.unlock();
+  await audio.ready();
+  const snapshot = audio.snapshot();
+  assert.deepEqual(snapshot.stems, { total: 14, ready: 12, failed: 2 });
+  assert.equal(snapshot.lastError, "offline");
+  assert.equal(snapshot.engine.active, true);
+  assert.equal(snapshot.engine.source, "synth");
+  assert.deepEqual(audio.playEvents([{ type: "tank-destroyed", target: { variant: "basic" } }]), ["tank-destroy"]);
+  assert.equal(liveContext().sources.at(-1).buffer.name, undefined);
+});
+
+test("the default loader fetches each stem by its relative URL and decodes it", async () => {
+  FakeAudioContext.instances = [];
+  const fetched = [];
+  const audio = createAudio({
+    AudioContext: RichAudioContext,
+    fetch(path) {
+      fetched.push(path);
+      if (path.includes("weak-hit")) return Promise.resolve({ ok: false, status: 404 });
+      return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve({ name: path }) });
+    },
+  });
+  audio.unlock();
+  await audio.ready();
+  assert.deepEqual(fetched, SFX_STEMS.map(sfxStemPath));
+  assert.deepEqual(audio.snapshot().stems, { total: 14, ready: 13, failed: 1 });
+  assert.equal(audio.snapshot().lastError, "SFX fetch failed with 404");
+  assert.equal(liveContext().decoded.length, 13);
+
+  FakeAudioContext.instances = [];
+  let calls = 0;
+  const procedural = createAudio({
+    AudioContext: RichAudioContext,
+    stems: false,
+    fetch() {
+      calls += 1;
+      return Promise.reject(new Error("unused"));
+    },
+  });
+  procedural.unlock();
+  await procedural.ready();
+  assert.equal(calls, 0);
+  assert.deepEqual(procedural.snapshot().stems, { total: 14, ready: 0, failed: 14 });
+  assert.equal(procedural.snapshot().lastError, null);
+  assert.deepEqual(procedural.playEvents([{ type: "shot-fired" }]), ["player-shot"]);
+});
+
+test("cue voices feed one reverb send and the bus ends in a soft ceiling", () => {
+  FakeAudioContext.instances = [];
+  const audio = createAudio({ AudioContext: RichAudioContext, stems: false });
+  assert.equal(audio.mixBus(), null);
+  audio.unlock();
+  const context = liveContext();
+  const snapshot = audio.snapshot();
+  assert.equal(snapshot.reverb, true);
+  assert.equal(snapshot.ceiling, true);
+  assert.equal(context.convolvers.length, 1);
+  assert.equal(context.convolvers[0].normalize, false);
+  const ceiling = context.shapers.find((node) => node.connections.includes(context.destination));
+  assert.ok(ceiling, "a wave shaper is the last node before the destination");
+  assert.equal(ceiling.curve.length, ceilingCurve().length);
+  const mix = audio.mixBus();
+  assert.equal(mix.context, context);
+  assert.equal(mix.input.connections[0].connections[0], ceiling);
+  audio.playEvents([{ type: "shot-fired", x: 1, y: 1 }], () => ({ pan: -0.5, level: 0.8 }));
+  assert.equal(context.panners.length, 1);
+  assert.equal(context.panners[0].pan.value, -0.5);
+  const sends = context.gains.filter((node) => node.connections.includes(context.convolvers[0]));
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0].gain.value, CUE_LAYERS["player-shot"].send);
+  audio.playEvents([{ type: "boss-destroyed" }]);
+  assert.equal(context.gains.filter((node) => node.connections.includes(context.convolvers[0])).length, 2);
+  assert.equal(context.convolvers.length, 1);
+});
+
+test("the output ceiling is transparent below its knee and never passes its limit", () => {
+  const curve = ceilingCurve();
+  const shaped = (level) => {
+    const position = (Math.min(1, Math.max(-1, level / 2)) + 1) * 0.5 * (curve.length - 1);
+    const index = Math.min(curve.length - 2, Math.floor(position));
+    return curve[index] + (curve[index + 1] - curve[index]) * (position - index);
+  };
+  for (const level of [0, 0.05, 0.3, 0.635, 0.69]) {
+    assert.ok(Math.abs(shaped(level) - level) < 1e-4, `level ${level} passes unchanged (${shaped(level)})`);
+    assert.ok(Math.abs(shaped(-level) + level) < 1e-4, `level -${level} passes unchanged`);
+  }
+  let previous = -Infinity;
+  for (const value of curve) {
+    assert.ok(value >= previous, "the curve never folds back");
+    assert.ok(Math.abs(value) <= OUTPUT_CEILING + 1e-6, `curve value ${value}`);
+    previous = value;
+  }
+  assert.ok(shaped(1) > 0.8 && shaped(1) < OUTPUT_CEILING);
+  assert.ok(shaped(3) > 0.88 && shaped(3) <= OUTPUT_CEILING + 1e-6);
+  assert.ok(20 * Math.log10(OUTPUT_CEILING) <= -1, "the ceiling sits at or below -1 dBFS");
+});
+
+test("a pile-up of the heaviest cues over a loud bed stays under the ceiling", async () => {
+  const render = async (limited) => {
+    const plain = createOfflineAudioContext({ sampleRate: 44100, seconds: 1.2 });
+    const context = limited ? addWaveShaper(plain) : plain;
+    const audio = createAudio({ context, engine: true, random: () => 1 });
+    audio.unlock();
+    const bed = context.createOscillator();
+    bed.frequency.setValueAtTime(220, 0);
+    const level = context.createGain();
+    level.gain.setValueAtTime(0.6, 0);
+    bed.connect(level);
+    level.connect(audio.mixBus().input);
+    bed.start(0);
+    audio.setEngine(1, 1);
+    assert.equal(audio.playEvents(HEAVY_BURST).length, TOTAL_VOICE_CAP);
+    const buffer = await context.startRendering();
+    assert.equal(audio.snapshot().ceiling, limited);
+    return Math.max(peakDbfs(buffer.getChannelData(0)), peakDbfs(buffer.getChannelData(1)));
+  };
+  const open = await render(false);
+  const limited = await render(true);
+  assert.ok(open > 0, `without the ceiling the sum would clip (${open.toFixed(2)} dBFS)`);
+  assert.ok(limited <= -1, `with the ceiling the sum peaks at ${limited.toFixed(2)} dBFS`);
+});
+
+test("the music joins the cue bus on one context through the shared mix input", async () => {
+  const context = addWaveShaper(createOfflineAudioContext({ sampleRate: 44100, seconds: 0.2 }));
+  const audio = createAudio({ context, engine: false });
+  assert.equal(audio.mixBus(), null);
+  audio.unlock();
+  const mix = audio.mixBus();
+  assert.equal(mix.context, context);
+  const before = mix.input.inputs.length;
+  const bgm = createBgm({ createElement: () => ({ play: () => Promise.resolve(), pause() {} }), context, mix: () => audio.mixBus() });
+  bgm.unlock();
+  assert.equal(bgm.context(), context);
+  assert.equal(bgm.snapshot().mixed, true);
+  assert.equal(mix.input.inputs.length, before + 1);
+  assert.equal(context.destination.inputs.length, 1);
+});
+
+test("recipes render in slices before any gesture, and the gesture renders none of them again", () => {
+  const queue = [];
+  const gaps = [];
+  let now = 0;
+  const audio = makeAudio({
+    schedule: (task, gap) => {
+      queue.push(task);
+      gaps.push(gap);
+    },
+    now: () => {
+      now += 1;
+      return now;
+    },
+    loadStem: () => new Promise(() => {}),
+  });
+  assert.equal(audio.warming(), false);
+  audio.prepare();
+  audio.prepare();
+  const queued = audio.snapshot().warm.pending;
+  assert.ok(queued > 40, `prepare queued ${queued} renders`);
+  assert.equal(queue.length, 1);
+  assert.equal(audio.warming(), true);
+  while (queue.length > 0) queue.shift()();
+  assert.equal(audio.warming(), false);
+  const rendered = audio.snapshot().warm.rendered;
+  assert.ok(rendered > 40 && rendered <= queued, `${rendered} recipes rendered`);
+  assert.equal(audio.snapshot().contextState, "none");
+  assert.equal(FakeAudioContext.instances.length, 0);
+  assert.ok(gaps.every((gap) => gap === 0), "no frame is on screen yet, so the slices run back to back");
+  gaps.length = 0;
+  audio.unlock();
+  assert.equal(audio.warming(), true);
+  while (queue.length > 0) queue.shift()();
+  assert.equal(audio.warming(), false);
+  assert.ok(gaps.length > 0 && gaps.every((gap) => gap > 0), "after the gesture each slice leaves the frame a gap");
+  assert.equal(audio.snapshot().warm.rendered, rendered);
+  assert.equal(audio.snapshot().lastError, null);
+  assert.deepEqual(audio.playEvents([{ type: "shot-fired" }]), ["player-shot"]);
+});
+
+test("procedural buffers warm up in short slices after the gesture and cues never wait for them", () => {
+  const queue = [];
+  let now = 0;
+  const audio = makeAudio({
+    schedule: (task) => queue.push(task),
+    now: () => {
+      now += 1;
+      return now;
+    },
+  });
+  audio.unlock();
+  const queued = audio.snapshot().warm.pending;
+  assert.ok(queued > 40, `warm-up queued ${queued} renders`);
+  assert.equal(queue.length, 1);
+  assert.equal(audio.snapshot().engine.active, false);
+  assert.deepEqual(audio.playEvents([{ type: "shot-fired" }]), ["player-shot"]);
+  let pumps = 0;
+  while (queue.length > 0 && pumps < 500) {
+    const before = audio.snapshot().warm.done;
+    const task = queue.shift();
+    task();
+    pumps += 1;
+    const done = audio.snapshot().warm.done;
+    assert.ok(done > before && done - before <= 2, `one slice ran ${done - before} renders`);
+    assert.ok(queue.length <= 1, "one slice is pending at a time");
+  }
+  assert.ok(pumps >= queued / 2, `${queued} renders spread over ${pumps} slices`);
+  assert.equal(audio.snapshot().warm.pending, 0);
+  assert.equal(audio.snapshot().warm.done, queued);
+  assert.equal(audio.snapshot().engine.active, true);
+  assert.equal(audio.snapshot().lastError, null);
+});
+
+test("the baked engine loop wraps without a step and the stem loop points are whole cycles", () => {
+  const rate = 44100;
+  const hz = 200 / (ENGINE_STEM_LOOP.to - ENGINE_STEM_LOOP.from);
+  const source = new Float32Array(3 * rate);
+  for (let i = 0; i < source.length; i += 1) source[i] = 0.6 * Math.sin((2 * Math.PI * hz * i) / rate) * (0.8 + 0.2 * Math.sin(i / 9000));
+  const loop = bakeLoop(source, rate, ENGINE_STEM_LOOP.from, ENGINE_STEM_LOOP.to, ENGINE_STEM_LOOP.fade);
+  assert.equal(loop.length, Math.round((ENGINE_STEM_LOOP.to - ENGINE_STEM_LOOP.from) * rate));
+  let inner = 0;
+  for (let i = 1; i < loop.length; i += 1) inner = Math.max(inner, Math.abs(loop[i] - loop[i - 1]));
+  const seam = Math.abs(loop[0] - loop[loop.length - 1]);
+  assert.ok(seam <= inner * 1.05, `seam step ${seam} against the largest inner step ${inner}`);
+  assert.ok(hz > 80 && hz < 92, `loop length holds 200 cycles of ${hz.toFixed(2)} Hz`);
+  const short = bakeLoop(new Float32Array(1000).fill(0.25), 1000, 0.2, 2.5, 0.05);
+  assert.ok(short.length > 0 && short.length <= 800);
+  for (const value of short) assert.ok(Math.abs(value - 0.25) < 1e-6);
+});
+
+test("procedural recipes are deterministic, bounded and cached", () => {
+  const names = synthNames();
+  assert.ok(names.length >= 60, `${names.length} recipes`);
+  assert.equal(SYNTH_RATE, 44100);
+  for (const name of names) {
+    const samples = renderSynth(name);
+    assert.ok(samples instanceof Float32Array && samples.length > 0, `${name} renders`);
+    assert.equal(renderSynth(name), samples, `${name} is cached`);
+    let peak = 0;
+    for (let i = 0; i < samples.length; i += 1) {
+      assert.ok(Number.isFinite(samples[i]), `${name} sample ${i}`);
+      peak = Math.max(peak, Math.abs(samples[i]));
+    }
+    assert.ok(peak > 0.2 && peak <= 0.95, `${name} peak ${peak}`);
+    if (!synthLoops(name)) continue;
+    let inner = 0;
+    for (let i = 1; i < samples.length; i += 1) inner = Math.max(inner, Math.abs(samples[i] - samples[i - 1]));
+    assert.ok(Math.abs(samples[0] - samples[samples.length - 1]) <= inner * 1.05, `${name} loops without a step`);
+  }
+  assert.equal(renderSynth("no-such-recipe"), null);
+});
+
+test("the reverb impulse is a decaying decorrelated stereo tail", () => {
+  const [left, right] = renderImpulse(44100);
+  assert.equal(left.length, right.length);
+  assert.ok(left.length > 44100, "longer than a second");
+  assert.equal(renderImpulse(44100)[0], left);
+  const head = energyOf(left.subarray(0, 22050));
+  const tail = energyOf(left.subarray(left.length - 22050));
+  assert.ok(head > tail * 100, `tail energy ${tail} against head ${head}`);
+  assert.ok(energyOf(left) > 0.05 && energyOf(left) < 1, `impulse energy ${energyOf(left)}`);
+  let cross = 0;
+  for (let i = 0; i < left.length; i += 1) cross += left[i] * right[i];
+  assert.ok(Math.abs(cross) / Math.sqrt(energyOf(left) * energyOf(right)) < 0.2, "channels are decorrelated");
+  assert.equal(left[0], 0);
+});
+
+test("guns, armour hits and enemy rail fire choose cues by their event fields", () => {
+  assert.equal(cueForEvent({ type: "shot-fired", source: "player", lob: true }), "heavy-shot");
+  assert.equal(cueForEvent({ type: "shot-fired", source: "enemy", heavy: true }), "enemy-shot");
+  assert.equal(cueForEvent({ type: "enemy-shot-fired", special: "rail", source: "enemy" }), "rail-crack");
+  assert.equal(cueForEvent({ type: "enemy-shot-fired" }), "enemy-shot");
+  assert.equal(cueForEvent({ type: "armour-hit", multiplier: 1, damage: 2, ricochet: false }), "armour-pierce");
+  assert.equal(cueForEvent({ type: "armour-hit", multiplier: 1.5, damage: 3, ricochet: false }), "weak-hit");
+  assert.equal(cueForEvent({ type: "armour-hit", multiplier: 0, damage: 0, ricochet: false, collar: true }), "tank-clank");
+  assert.equal(cueForEvent({ type: "armour-hit", multiplier: 0, damage: 0, ricochet: true }), null);
+  assert.equal(cueForEvent({ type: "armour-hit" }), "tank-clank");
+  assert.equal(cueForEvent({ type: "tank-hit", cause: "shell", damage: 2, blocked: false }), null);
+  assert.equal(cueForEvent({ type: "tank-hit", cause: "shell", damage: 0, blocked: true }), "tank-clank");
+  assert.equal(cueForEvent({ type: "tank-hit", cause: "beam", damage: 3, blocked: false }), "armour-pierce");
+  assert.equal(cueForEvent({ type: "tank-hit", cause: "splash", damage: 1, blocked: false }), "tank-clank");
+  assert.equal(cueForEvent({ type: "tank-hit", weak: true }), "weak-hit");
+  assert.equal(cueForEvent({ type: "tank-hit" }), "tank-clank");
+  const audio = makeAudio();
+  audio.unlock();
+  assert.deepEqual(
+    audio.playEvents([
+      { type: "armour-hit", multiplier: 0, damage: 0, ricochet: true },
+      { type: "shell-ricochet", speed: 20 },
+    ]),
+    ["ricochet-ping"],
+  );
+  assert.deepEqual(
+    audio.playEvents([
+      { type: "armour-hit", multiplier: 1, damage: 2, ricochet: false },
+      { type: "tank-hit", cause: "shell", damage: 2, blocked: false },
+    ]),
+    ["armour-pierce"],
+  );
+  assert.ok(CUE_PRIORITY["armour-pierce"] > CUE_PRIORITY["tank-clank"]);
+  assert.ok(CUE_PRIORITY["armour-pierce"] < CUE_PRIORITY["weak-hit"]);
+});
+
+test("cannon fire hits within five milliseconds, carries low end and scales with the gun", async () => {
+  const options = { seconds: 1.4, random: () => 0.5 };
+  const player = (await renderEvents([{ type: "shot-fired" }], options)).buffer.getChannelData(0);
+  const heavy = (await renderEvents([{ type: "shot-fired", lob: true }], options)).buffer.getChannelData(0);
+  const enemy = (await renderEvents([{ type: "shot-fired", source: "enemy" }], options)).buffer.getChannelData(0);
+  const rail = (await renderEvents([{ type: "shot-fired", special: "rail" }], options)).buffer.getChannelData(0);
+  for (const [name, samples] of [["player", player], ["heavy", heavy], ["enemy", enemy], ["rail", rail]]) {
+    assert.ok(attackSeconds(samples) <= 0.005, `${name} shot attack ${attackSeconds(samples)}`);
+    assert.ok(lowShare(samples) > 0.4, `${name} shot low-end share ${lowShare(samples)}`);
+  }
+  assert.ok(energyOf(heavy) > energyOf(player) * 2, "the heavy gun outweighs the main gun");
+  assert.ok(energyOf(player) > energyOf(enemy) * 1.5, "the main gun outweighs enemy fire");
+  assert.ok(rmsBetween(heavy, 0.3, 0.5) > rmsBetween(player, 0.3, 0.5) * 2, "the heavy gun rings longer");
+  assert.ok(spectralCentroid(rail, 44100, { offset: 441 }) > spectralCentroid(heavy, 44100, { offset: 441 }) * 1.5, "the rail shot is brighter");
+});
+
+test("a ricochet rings high while a penetration lands low", async () => {
+  const options = { seconds: 0.9, random: () => 0.5 };
+  const ricochet = (await renderEvents([{ type: "shell-ricochet", speed: 16 }], options)).buffer.getChannelData(0);
+  const pierce = (await renderEvents([{ type: "armour-hit", multiplier: 1, damage: 2, ricochet: false }], options)).buffer.getChannelData(0);
+  const ricochetCentroid = spectralCentroid(ricochet, 44100, { offset: 441 });
+  const pierceCentroid = spectralCentroid(pierce, 44100, { offset: 441 });
+  assert.ok(ricochetCentroid > pierceCentroid * 3, `ricochet ${ricochetCentroid} against penetration ${pierceCentroid}`);
+  assert.ok(lowShare(ricochet) < 0.05, `ricochet low-end share ${lowShare(ricochet)}`);
+  assert.ok(lowShare(pierce) > 0.3, `penetration low-end share ${lowShare(pierce)}`);
+});
+
+test("explosions scale from a mine to a tank to a boss", async () => {
+  const options = { seconds: 2.4, random: () => 0.5 };
+  const mine = (await renderEvents([{ type: "mine-detonated" }], options)).buffer.getChannelData(0);
+  const barrel = (await renderEvents([{ type: "prop-triggered", kind: "barrel", state: "spent", blast: 3 }], options)).buffer.getChannelData(0);
+  const tank = (await renderEvents([{ type: "tank-destroyed", target: { variant: "basic" } }], options)).buffer.getChannelData(0);
+  const dump = (await renderEvents([{ type: "prop-triggered", kind: "ammo-dump", state: "spent", blast: 5 }], options)).buffer.getChannelData(0);
+  const boss = (await renderEvents([{ type: "boss-destroyed" }], options)).buffer.getChannelData(0);
+  assert.ok(energyOf(tank) > energyOf(mine) * 1.3, "a tank kill outweighs a mine");
+  assert.ok(energyOf(dump) > energyOf(barrel) * 1.3, "an ammo dump outweighs a barrel");
+  assert.ok(energyOf(boss) > energyOf(tank) * 2, "a boss kill outweighs a tank kill");
+  assert.ok(rmsBetween(boss, 1, 1.5) > rmsBetween(tank, 1, 1.5) * 3, "the boss blast rolls on longer");
+  for (const samples of [mine, barrel, tank, dump, boss]) assert.ok(lowShare(samples) > 0.5, "blasts are low-heavy");
+});
+

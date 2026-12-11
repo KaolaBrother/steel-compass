@@ -99,10 +99,10 @@ test("the table holds ten stage themes and a menu theme with every field", () =>
 test("the campaign walks five biomes, two stages each, along one day", () => {
   const biomes = ARENA_REGISTRY.map((entry) => stageTheme(entry.number).biome);
   assert.deepEqual(biomes, ["courtyard", "courtyard", "desert", "desert", "river", "river", "citadel", "citadel", "siege", "siege"]);
-  assert.deepEqual(STAGE_THEMES[1].sun, { azimuthDeg: 35, elevationDeg: 48, intensity: 3.4, color: [1, 0.95, 0.84] });
+  assert.deepEqual(STAGE_THEMES[1].sun, { azimuthDeg: 35, elevationDeg: 48, intensity: 2.6, color: [1, 0.95, 0.84] });
   assert.equal(STAGE_THEMES[2].hour, "late morning");
-  assert.deepEqual(STAGE_THEMES[2].sun, { azimuthDeg: 20, elevationDeg: 58, intensity: 3.5, color: [1, 0.97, 0.9] });
-  assert.deepEqual(STAGE_THEMES[4].sun, { azimuthDeg: 65, elevationDeg: 20, intensity: 3.6, color: [1, 0.56, 0.26] });
+  assert.deepEqual(STAGE_THEMES[2].sun, { azimuthDeg: 20, elevationDeg: 58, intensity: 2.7, color: [1, 0.97, 0.9] });
+  assert.deepEqual(STAGE_THEMES[4].sun, { azimuthDeg: 65, elevationDeg: 20, intensity: 3.3, color: [1, 0.6, 0.3] });
   assert.deepEqual(STAGE_THEMES[9].sun, { azimuthDeg: 300, elevationDeg: 52, intensity: 0.9, color: [0.5, 0.62, 1] });
   assert.deepEqual(STAGE_THEMES[9].clear, [0.012, 0.016, 0.035]);
   assert.equal(stageTheme(99), STAGE_THEMES.menu);
@@ -137,13 +137,13 @@ test("applyStageTheme sets clear colour, grade, vignette, fog colour and quality
   const full = applyStageTheme(engine, theme, QUALITY_PRESETS.full);
   assert.equal(full.biome, "desert");
   assert.deepEqual(engine.globals.get("set_clear_color"), [...theme.clear, 1]);
-  assert.deepEqual(engine.globals.get("set_temperature"), [0.15]);
+  assert.deepEqual(engine.globals.get("set_temperature"), [0.1]);
   assert.deepEqual(engine.globals.get("set_vignette"), [0.3, 0.75]);
   assert.deepEqual(engine.globals.get("set_vignette_enabled"), [true]);
   assert.deepEqual(engine.globals.get("set_antialias"), ["fxaa"]);
   assert.deepEqual(engine.globals.get("set_bloom_intensity"), [0.35]);
   assert.deepEqual(engine.globals.get("set_resolution_scale"), [1]);
-  assert.deepEqual(engine.globals.get("set_sun_direction"), [65, 20, 3.6]);
+  assert.deepEqual(engine.globals.get("set_sun_direction"), [65, 20, 3.3]);
   assert.deepEqual(engine.globals.get("set_fog_density"), [0]);
 
   applyStageTheme(engine, theme, QUALITY_PRESETS.lite);

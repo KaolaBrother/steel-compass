@@ -123,6 +123,7 @@ export function createBgm(options = {}) {
   const fetcher = options.fetch ?? (typeof fetch === "function" ? fetch.bind(globalThis) : null);
   const suppliedTrackLoader = typeof options.loadTrack === "function" ? options.loadTrack : null;
   const loopOptions = options.loop ?? {};
+  const sharedMix = typeof options.mix === "function" ? options.mix : null;
   let ctx = null;
   let master = null;
   let compressor = null;
@@ -132,6 +133,7 @@ export function createBgm(options = {}) {
   const decks = [];
   const loopTracks = new Map();
   let routed = false;
+  let mixed = false;
   let mediaBroken = false;
   let buffered = false;
   let bufferBroken = false;
@@ -189,8 +191,11 @@ export function createBgm(options = {}) {
 
   function ensureGraph() {
     if (ctx !== null) return true;
+    const shared = sharedMix === null ? null : sharedMix() ?? null;
     if (suppliedContext !== null) {
       ctx = suppliedContext;
+    } else if (shared !== null) {
+      ctx = shared.context;
     } else if (AudioContextCtor !== null) {
       try {
         ctx = new AudioContextCtor();
@@ -219,7 +224,8 @@ export function createBgm(options = {}) {
     sceneGain.connect(duckGain);
     duckGain.connect(master);
     master.connect(compressor);
-    compressor.connect(ctx.destination);
+    mixed = shared !== null && shared.context === ctx;
+    compressor.connect(mixed ? shared.input : ctx.destination);
     return true;
   }
 
@@ -743,6 +749,7 @@ export function createBgm(options = {}) {
       routed,
       buffered,
       plain: ctx !== null && !routed && !buffered,
+      mixed,
       contextState: ctx === null ? "none" : ctx.state,
       renderMode: renderMode(),
       gestureSeen,
