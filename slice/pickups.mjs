@@ -228,7 +228,7 @@ export function absorbBeaconHit(state, events = [], opts = {}) {
   state.beaconWard = false;
   const at = clock(opts.at);
   events.push({
-    type: "eagle-ward-absorbed",
+    type: "beacon-ward-absorbed",
     at: at(),
     x: opts.x ?? null,
     y: opts.y ?? null,

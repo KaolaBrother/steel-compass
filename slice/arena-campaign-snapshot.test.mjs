@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import {
   ARENA_CAMPAIGN_KIND,
   ARENA_SNAPSHOT_VERSION,
@@ -14,9 +14,7 @@ import {
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
 import { STAGE_02_ENCOUNTER } from "./arenas/stage-02.mjs";
-import { createCampaign } from "./campaign.mjs";
 import { SnapshotError } from "./campaign-snapshot.mjs";
-import { ACTIONS } from "./screens.mjs";
 import { STAKES } from "./stakes.mjs";
 import { createStageBot } from "./sim-harness.mjs";
 import { MUTATOR_ORDER, applyMutators } from "./mutators.mjs";
@@ -80,10 +78,13 @@ test("every committed v1 fixture reads as an arena stage restart with its saved 
 });
 
 test("a v1 stage-2 save maps to the registered second arena stage, not the proving stage", () => {
-  const campaign = createCampaign({ enemySeed: 22 });
-  campaign.action({ type: ACTIONS.selectLevel, level: 2 });
-  for (let k = 0; k < 20; k += 1) campaign.step({ direction: "up", fire: k % 7 === 0 }, 1 / 30);
-  const hydrated = hydrateArenaCampaignSnapshot(JSON.parse(JSON.stringify(campaign.capture())));
+  const v1 = {
+    version: 1,
+    screen: "playing",
+    level: 2,
+    slice: { score: 640, lives: 3, rng: { type: "mulberry32", state: 22 } },
+  };
+  const hydrated = hydrateArenaCampaignSnapshot(JSON.parse(JSON.stringify(v1)));
   assert.equal(hydrated.arena.stage, STAGE_02_ENCOUNTER);
   assert.equal(hydrated.level, 2);
 });

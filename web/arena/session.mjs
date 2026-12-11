@@ -1,4 +1,4 @@
-import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/arena-slice.mjs";
+import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/game-slice.mjs";
 import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { queryCircle } from "../../slice/geom.mjs";

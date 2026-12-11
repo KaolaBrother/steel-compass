@@ -4,9 +4,9 @@
 Before project work, read the current project context at `kaola-workflow/context.md`. Read it again when resuming work or before using a component after its settings or installed version change. Follow the linked native Skill for detailed use.
 <!-- kpm:section-end owner: kernel id: context-link -->
 
-# 3D Battle City
+# Steel Compass · 钢铁罗盘
 
-A 3D remake of *Battle City* shipped as one browser build on the vrpai WebGPU/WASM engine: `slice/` holds the engine-independent simulation and `web/` holds the WebGPU renderer, input and screens. Every tank, wall, prop and effect is procedural code; no 3D model files are imported. The Godot 4.4 project was retired in #7 (last working Godot commit: `6851309373bef27f97ce7b3b9e4a8c2073305904`).
+A 3D tank game shipped as one browser build on the vrpai WebGPU/WASM engine: `slice/` holds the engine-independent simulation and `web/` holds the WebGPU renderer, input and screens. Every tank, wall, prop and effect is procedural code; no 3D model files are imported. The Godot 4.4 project was retired in #7 (last working Godot commit: `6851309373bef27f97ce7b3b9e4a8c2073305904`), and the grid browser build that followed it was retired by the #180 cutover.
 
 ## Engineering rules
 
@@ -18,8 +18,8 @@ A 3D remake of *Battle City* shipped as one browser build on the vrpai WebGPU/WA
 
 ## Repository layout
 
-- `slice/` — engine-independent simulation and its tests: `slice/game-slice.mjs`, `slice/campaign.mjs`, `slice/encounters.mjs`, `slice/enemy-intent.mjs`, `slice/stage-layouts.mjs`, `slice/stage-rules.mjs`, `slice/stakes.mjs`, `slice/campaign-snapshot.mjs`, `slice/campaign-map.mjs`, `slice/sim-harness.mjs`, `slice/replay.mjs`, `slice/bomber-pass.mjs`, `slice/screens.mjs` and `slice/fixtures/`; the rest of the `*.mjs` modules and their tests sit beside them.
-- `web/` — WebGPU renderer, input and interface: `web/main.js`, `web/input.mjs`, `web/screens.mjs`, `web/hud.mjs`, `web/stage-flow.mjs`, `web/stage-panels.mjs`, `web/campaign-map.mjs`, `web/menu-diorama.mjs`, `web/touch-controls.mjs`, `web/stage-plan.mjs`, `web/stage-scene.mjs`, `web/stage-themes.mjs`, `web/lighting.mjs`, `web/light-pool.mjs`, `web/quality.mjs`, the tile, effect and tank modules, `web/biomes/`, `web/audio/`, the HTTPS dev server `web/serve.mjs`, and the pinned vrpai packages under `web/vendor/`.
+- `slice/` — engine-independent simulation and its tests: `slice/game-slice.mjs` (the arena slice), `slice/ballistics.mjs`, `slice/kinematics.mjs`, `slice/geom.mjs`, `slice/tuning.mjs`, `slice/pickups.mjs`, `slice/upgrades.mjs`, `slice/mutators.mjs`, `slice/objectives.mjs`, `slice/world-props.mjs`, `slice/loadout.mjs`, `slice/medals.mjs`, `slice/crown.mjs`, `slice/duel.mjs`, `slice/marshal.mjs`, `slice/bosses.mjs`, `slice/missiles.mjs`, `slice/special-attacks.mjs`, `slice/bomber-pass.mjs`, `slice/stakes.mjs`, `slice/weather.mjs`, `slice/nav.mjs`, `slice/fire-control.mjs`, `slice/arena-map.mjs`, `slice/gauntlet.mjs`, `slice/arena-snapshot.mjs`, `slice/campaign-snapshot.mjs`, `slice/screens.mjs`, `slice/sim-harness.mjs`, `slice/replay.mjs`, the arena compiler and rules under `slice/arena/`, the stage registry and encounters under `slice/arenas/`, the AI directors under `slice/ai/`, and `slice/fixtures/`; the rest of the `*.mjs` modules and their tests sit beside them.
+- `web/` — WebGPU renderer, input and interface: `web/index.html` boots `web/arena/game.mjs`; `web/arena/` holds the page's camera, HUD, input, screens, world mesh, tank and prop views, and stage routing; `web/` holds the shared effect modules (`web/combat-fx.mjs`, `web/destruction-fx.mjs`, `web/pickup-fx.mjs`, `web/shell-fx.mjs`, `web/blast-fx.mjs`, `web/battle-scars.mjs`, `web/bomber-pass-view.mjs`, `web/fx-cards.mjs`, `web/fx-park.mjs`, `web/camera-feedback.mjs`, `web/feel.mjs`, `web/event-guards.mjs`, `web/icons.mjs`, `web/pickup-symbols.mjs`), `web/stage-flow.mjs`, `web/stage-panels.mjs`, `web/stage-themes.mjs`, `web/tank-models.mjs`, `web/tank-geometry.mjs`, `web/elite-tank-models.mjs`, `web/audio.mjs`, `web/bgm.mjs`, `web/audio/`, `web/lighting.mjs`, `web/light-pool.mjs`, `web/quality.mjs`, `web/checkpoint.mjs`, the HTTPS dev server `web/serve.mjs`, and the pinned vrpai packages under `web/vendor/`.
 - `docs/` — `docs/README.md` index, `docs/design.md`, `docs/save-format.md`, the `docs/redesign-captures/` book and the historical records under `docs/reference/`.
 - `kaola-workflow/` — KPM workflow configuration, composition and generated `kaola-workflow/context.md`.
 

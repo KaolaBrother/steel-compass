@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { validateStage } from "./ai/director.mjs";
 import { compileArena } from "./arena/compile.mjs";
 import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { CRESCENT_HOLD_ZONES, CRESCENT_TERRACE, STAGE_02, STAGE_02_ENCOUNTER } from "./arenas/stage-02.mjs";
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
 import { STAGE_03_ENCOUNTER } from "./arenas/stage-03.mjs";

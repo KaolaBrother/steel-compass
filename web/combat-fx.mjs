@@ -5,11 +5,8 @@ export const COMBAT_FX_CAP = Object.freeze({ box: 32, card: 16 });
 
 export const COMBAT_FX_EVENT_TYPES = Object.freeze([
   "shot-fired",
-  "enemy-shot-fired",
   "shot-expired",
-  "brick-hit",
   "wall-hit",
-  "wall-destroyed",
   "tank-hit",
   "shots-collided",
   "armour-hit",

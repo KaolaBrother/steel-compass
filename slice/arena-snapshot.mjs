@@ -1,5 +1,5 @@
 import { buildField } from "./nav.mjs";
-import { createArenaContext, createArenaSlice, stageRevision } from "./arena-slice.mjs";
+import { createArenaContext, createArenaSlice, stageRevision } from "./game-slice.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { SnapshotError, hydrateCampaignSnapshot } from "./campaign-snapshot.mjs";

@@ -1,21 +1,17 @@
-# 3D 坦克大战
+# 钢铁罗盘 · Steel Compass
 
 **[English](README.md) | [简体中文](README.zh-CN.md)**
 
-经典游戏《坦克大战》（Battle City）的 3D 重制版，以单一浏览器构建的形式发布，运行在
-vrpai WebGPU/WASM 引擎上。十张手工设计的关卡承载从阳光下的砖墙庭院到夜间围城的一整天
-战斗。与引擎无关的模拟逻辑位于 `slice/`，WebGPU 渲染、输入与界面位于 `web/`；所有坦克、
-墙体、道具与特效均由代码程序化生成，仓库不导入任何 3D 模型。
+一款以单一浏览器构建形式发布的 3D 坦克游戏，运行在 vrpai WebGPU/WASM 引擎上。十张
+手工设计的战场承载从清晨集市广场到夜间围城的一整天战斗；每一关都是由可破坏的砖石、
+钢铁、沙袋与岩石构成的多边形世界，拥有自己的目标、敌方编制与标志性场面。与引擎无关的
+模拟逻辑位于 `slice/`，WebGPU 渲染、输入与界面位于 `web/`；所有坦克、墙体、道具与特效
+均由代码程序化生成，仓库不导入任何 3D 模型。
 
-本页描述
-[`ec1d46d`](https://github.com/KaolaBrother/3dbattlecity/commit/ec1d46d2ecf58202f8b8037930ff9e5a5b4cb1c8)
-（#115 验证合入版本）的构建。此后的文档提交不改变游戏。改版前后的
-[截图册](docs/redesign-captures/README.md)与改游戏前应读的
-[设计记录](docs/design.md)分别记录视觉与规则。
-
-旧版 Godot 4.4 工程（`project.godot`、`scenes/`、`scripts/`）已在完成对齐与干净检出验证后，于
-[#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) 中移除。最后可用的版本记录见下文
-「Godot 基线（历史复现）」。
+[设计记录](docs/design.md)是改动游戏前应读的一页参考。
+[截图册](docs/capture-book-v2/README.md)收录了全部十关、三个首领与各界面的真实输入
+运行截图；先前网格构建的截图册保留在
+[docs/redesign-captures/](docs/redesign-captures/README.md) 供参考。
 
 ## 运行浏览器版本
 
@@ -33,140 +29,155 @@ npm install
 npm run serve
 ```
 
-打开 <https://localhost:8443> 并接受自签名证书提示。首次运行 `npm run serve` 会把证书写入
-`web/.certs/`（已被 gitignore）。`PORT=<端口> npm run serve` 可更换端口。`?stage=N`
-（或 `?level=N`）直接打开第 N 关；不带参数时进入战役菜单。`?quality=lite` 或
-`?quality=full` 可强制画质档位，`?unlock=all` 为测试打开全部关卡。
+打开 <https://localhost:8443> 并接受自签名证书提示。首次 `npm run serve` 会把证书写入
+`web/.certs/`（已 gitignore）。`PORT=<port> npm run serve` 更换端口。
 
-安装只会解包 `web/vendor/` 中两个固定版本的 vrpai 压缩包，没有其他构建步骤。
+安装会解包 `web/vendor/` 中两个固定的 vrpai tarball，没有其它构建步骤——页面通过
+import map 直接运行随附的 ES 模块，且所有模块都按相对 URL 解析，因此在静态主机的
+嵌套路径下同样可以游玩。
+
+裸 URL 打开战役地图。查询参数：
+
+| 参数 | 作用 |
+| --- | --- |
+| `?stage=N` | 直接进入第 N 关 |
+| `?run=gauntlet` | 进入远征——通关第十关后解锁的十关连打，共用生命、改装延续 |
+| `?day=YYYY-MM-DD` | 选择远征的日期种子与今日变异 |
+| `?mut=<id>+<id>` | 为关卡添加突变 |
+| `?phase=N` | 从第 N 阶段开始一关 |
+| `?seed=N` | 固定本局种子 |
+| `?kit=<name>` | 打开试验场套件，`?theme=N` 选择其外观 |
+| `?quality=lite` 或 `?quality=full` | 强制画质预设 |
+| `?unlock=all` | 解锁全部关卡（测试用） |
+| `?save=0`（或 `?autosave=off`） | 关闭自动存档 |
 
 ## 操作
 
-| 操作 | 键盘 | 触屏 | 手柄 |
+| 动作 | 键鼠 | 触屏 | 手柄 |
 | --- | --- | --- | --- |
-| 移动 | 方向键或 WASD | 屏幕方向键 | 十字键或左摇杆（0.5 死区） |
-| 开火 | 空格或回车 | FIRE 按钮 | 按钮 0（A/Cross） |
-| 导弹打击 | M | 导弹按钮 | — |
-| 空中支援 | N | 轰炸机按钮 | — |
-| 暂停 | Escape 或 P | `暂停` 按钮 | Start |
-| 菜单 | Tab 或方向键切换焦点，回车确认 | 点击 | 十字键/摇杆切换焦点，A 确认 |
+| 驾驶 | 方向键或 WASD | 屏幕摇杆 | 左摇杆 |
+| 瞄准 | 鼠标 | 瞄准区 | 右摇杆 |
+| 开火 | 空格或鼠标左键 | 开火按钮 | 按键 7 |
+| 技能 | Shift 或鼠标右键 | 技能按钮 | 按键 6 |
+| 支援 | Q | 支援按钮 | 按键 2 |
+| 暂停 | Escape 或 P | 暂停按钮 | Start |
+| 静音 | M | 声音开关 | — |
+| 继续存档 | 菜单上按 C | 「继续」操作 | — |
 
-导弹打击与空中支援是充能能力：每拾取一个导弹打击或空中支援加成箱增加一格，最多两格，未
-充能时按钮不可用。触屏的两个能力按钮以两个充能点显示当前格数，位于 FIRE 旁。声音开关在
-菜单页脚、游戏 HUD 和暂停面板中都是同一个按钮。暂停面板提供 `继续`、`重新开始`、`地图`
-和声音开关。任意按键、点击或手柄按键会跳过开场卡或结算计数，该次输入不会触发其他动作。
+触屏控件仅在指针为粗糙指针或首次触摸后出现。开火跟随瞄准：点击或手柄扳机会朝
+瞄准点射击。
 
-## 十个关卡、五个生物群系、一天
+## 十关、五种外观、一整天
 
-| 关卡 | 生物群系 | 一天的时段 | 首领 |
-| --- | --- | --- | --- |
-| 1–2 · 砖墙庭院 · 老城小巷 | 砖墙庭院 | 清晨 → 上午 | — |
-| 3–4 · 沙漠碉堡线 · 运河大桥 | 沙漠前哨 | 正午 → 黄金时刻 | 桥头守卫（第 4 关） |
-| 5–6 · 河畔要塞 · 暮色森林 | 河畔要塞 | 黄昏 → 蓝调时刻 | — |
-| 7–8 · 钢铁城门 · 铸造厂火线 | 钢铁城堡 | 阴云傍晚 → 夜晚 | 导弹元帅（第 7 关） |
-| 9–10 · 月下港湾 · 最后的围城 | 夜间围城 | 月光 → 火光与警报 | 城堡王冠（第 10 关） |
+| 关卡 | 标题 | 外观 | 时刻 | 首领 |
+| --- | --- | --- | --- | --- |
+| 1 | 集市广场 | 庭院 | 日出 | — |
+| 2 | 老城弯街 | 庭院 | 日出 | — |
+| 3 | 碉堡弧线 | 沙漠 | 烈日 | — |
+| 4 | 运河大桥 | 沙漠 | 黄昏 | 桥头守卫 |
+| 5 | 河畔星堡 | 河岸 | 黄昏 | — |
+| 6 | 暮色林地 | 河岸 | 月夜 | — |
+| 7 | 钢铁城门 | 堡垒 | 阴云 | 导弹元帅 |
+| 8 | 铸造厂 | 堡垒 | 月夜 | — |
+| 9 | 月下港湾 | 围城 | 月夜 | — |
+| 10 | 最后的围城 | 围城 | 火光 | 城堡王冠 |
 
-三场首领决斗分别在第 4、7、10 关。每关都是手工设计的 13×13 棋盘，拥有自己的地标、战术
-主题、敌方编成和标准时间（par）。
+每一关都是手工制作的多边形战场，含一到三个阶段；每个阶段声明一个目标——
+`defend`（守卫）、`hunt`（猎歼）、`escort`（护送）、`breach`（破城）或
+`hold`（坚守）——并以节拍点控制敌军的入场与触发。三场首领战在第 4、7、10 关。
 
-以下四张 440×956 手机截图取自 #115 的截图册：
+## 构建内容
 
-| 第 1 关 · 砖墙庭院 | 第 4 关 · 沙漠前哨，首场决斗 |
-| --- | --- |
-| ![第 1 关 440×956](docs/redesign-captures/after/stage01-440x956.jpg) | ![第 4 关 440×956](docs/redesign-captures/after/stage04-440x956.jpg) |
-| **第 7 关 · 钢铁城堡，第二场决斗** | **第 10 关 · 夜间围城，最终决斗** |
-| ![第 7 关 440×956](docs/redesign-captures/after/stage07-440x956.jpg) | ![第 10 关 440×956](docs/redesign-captures/after/stage10-440x956.jpg) |
+- 每关开战前选择配装：三种车体（先锋、轻骑、堡垒）、四门火炮（主炮、速射炮、
+  榴弹炮、磁轨炮）与四种支援（导弹齐射、空袭、工事、烟幕）；后续选项用获得的
+  星星解锁。
+- 八种由标记敌军携带的补给：护盾、速射、冰冻、重型炮弹、信标守护、维修、
+  额外生命，以及共享的支援充能。
+- 可分阶段开裂、坍塌的砖石与沙袋掩体，不可破坏的钢铁与岩石，能挡坦克而炮弹
+  可以越过的水面，以及会反击的道具——油桶、雨棚、哨塔与可推倒的掩体。
+- 五种改变关卡规则的突变——镜像、精英、铁雨、夜战、急行——与远征：通关第十关后解锁的十关连打，
+  共用生命、改装延续，按日期种子给出一组今日变异。
+- 每局三条生命，四秒窗口内的连杀成倍加分；无损通关与低于标准时间另有奖励；
+  通关得一星，无损或限时达成可得更多。每关记录最佳得分、最佳用时与星级，
+  通关第 N 关解锁第 N+1 关。
+- 战役地图、关卡卡、配装卡、暂停、结算、战绩与失败界面，全部为中文界面；
+  HUD 显示生命、结构点、得分、敌军与目标的危险状态。
+- 十个关卡主题沿同一天的时间弧展开，最多八盏动态灯，`full`/`lite` 两档画质
+  预设并带单向自动降级。所有模型、贴图、特效与音乐提示均为程序化或本地资源，
+  不从 CDN 拉取任何内容。
+- 存档：自动存档可在关卡中途继续，战绩在浏览器重启后保留。存储键保留
+  `3dbattlecity:` 前缀（`3dbattlecity:checkpoint:v2`、
+  `3dbattlecity:records:v2`、`3dbattlecity:gauntlet:run`）；旧版（v9）档案的
+  v1 存档只读取一次并迁移，永不回写。
 
-[截图册](docs/redesign-captures/README.md)还包含十关的 1280×720 截图、主菜单、战役地图、
-结算画面和一场首领决斗，每项都有同一确定性运行下的改版前后对照。
+确切的规则、表与代码链接见[设计记录](docs/design.md)。
 
-## 游戏内容
+## 验证
 
-- 十张 13×13 关卡、五个生物群系；每关有 15–22 个单位的编成，最多同时四个在场。七种敌人
-  （普通、快速、重炮、装甲、迫击炮、轨道炮、盾墙）以游荡、追猎或突袭意图进入；三个首领
-  以决斗形式登场，有入场、承受双倍伤害的弱点窗口、阶段转换和终场。
-- 可摧毁的砖墙、不可摧毁的钢墙、阻挡坦克但允许炮弹穿越的水面，以及坦克与炮弹都能通过、
-  但会遮蔽其下单位的树冠。老鹰基地被摧毁即结束本局。
-- 八种加成箱：无敌（6 秒）、连发（8 秒）、冰冻敌军（4 秒）、重型炮弹（三发，伤害 +1）、
-  老鹰护盾（12 秒钢墙环，结束后恢复为砖墙）、额外生命、导弹打击充能和空中支援充能。
-- 每局三条命，额外生命最多九条，无损通关最多五条。四秒内连续击杀可把倍率提升到 ×5；
-  每关对无损、限时达标和围墙完好分别给分。通关得一星，无损再加一星，限时达标得第三星。
-  每关记录最佳得分、最佳用时和星级，通关第 N 关解锁第 N+1 关。
-- 主菜单立体场景、战役地图、关卡开场、暂停、结算和游戏结束界面采用统一中文界面，HUD
-  显示生命、生命值、得分、连击、剩余敌人和首领血条。
-- 十套关卡主题沿一天推进，最多八盏动态灯，`full`/`lite` 两档画质并可单向自动降档。所有
-  模型、贴图、特效和音乐都在本地程序化生成或内置，不从 CDN 获取。
-
-确切的规则、表格与对应代码见[设计记录](docs/design.md)。
-
-## 支持的设备与验证
-
-十关整合版本已在
-[#115](https://github.com/KaolaBrother/3dbattlecity/issues/115) 中验证：从菜单通关全部十关，
-包括第 4、7、10 关的决斗，WebGPU 验证消息和未捕获错误均为零；macOS WKWebView 夹具能加载并
-绘制每一关；各生物群系和每场决斗的中途存档都能无差异恢复。验证使用代理配置，不是物理设备：
-
-- 手机档：440×956、3 倍像素比、CPU 降速 4 倍。`full` 的 p95 为 9.5–14.0 ms，预算 16.7 ms。
-- 平板档：1280×800、CPU 降速 6 倍。`full` 的 p95 为 13.8–34.3 ms，预算 33.3 ms；第 6 关
-  有一次在机器高负载下测得 34.3 ms，最重的关卡会自动降档到 `lite`。
-
-物理 iPhone/iPad 运行是 Owner 在发布后按 #115 记录的步骤。vrpai 交付路线、模拟配置与低端
-平板分析见 [`docs/reference/vrpai-delivery-route.md`](docs/reference/vrpai-delivery-route.md)。
+整合后的十关构建已在
+[#179](https://github.com/KaolaBrother/3dbattlecity/issues/179) 中验证，随后于
+[#180](https://github.com/KaolaBrother/3dbattlecity/issues/180) 完成切换：全部十关
+由发送真实按键、鼠标与触摸事件的真实输入驱动程序通关，包括第 4、7、10 关的首领战，
+WebGPU 验证消息为零、未捕获错误为零；关卡中途的存档可无差异恢复；两个 #126 代理
+档位守住帧预算——手机档（440×956 @3×，CPU 4× 降速）p95 16.7 ms，平板档
+（1280×800，CPU 6× 降速）33.3 ms，最重关卡会自动降到 `lite`。实体 iPhone/iPad
+运行是 Owner 的发布后步骤。vrpai 投递路线、模拟档位与低端平板分析见
+[`docs/reference/vrpai-delivery-route.md`](docs/reference/vrpai-delivery-route.md)。
 
 ## 项目结构
 
-- `slice/` — 与引擎无关的模拟及测试：`game-slice.mjs`、`campaign.mjs`、`encounters.mjs`、
-  `enemy-intent.mjs`、`stage-layouts.mjs`、`stage-rules.mjs`、`stakes.mjs`、
-  `campaign-snapshot.mjs`、`campaign-map.mjs`、`sim-harness.mjs`、`replay.mjs`、
-  `bomber-pass.mjs`、`screens.mjs` 与 `fixtures/`；其余模块与测试位于同一目录。
-- `web/` — WebGPU 渲染、输入与界面：`main.js`、`input.mjs`、`screens.mjs`、`hud.mjs`、
-  `stage-flow.mjs`、`stage-panels.mjs`、`campaign-map.mjs`、`menu-diorama.mjs`、
-  `touch-controls.mjs`、`stage-plan.mjs`、`stage-scene.mjs`、`stage-themes.mjs`、
-  `lighting.mjs`、`light-pool.mjs`、`quality.mjs`、瓦片/特效/坦克模块、`biomes/`、
-  `audio/`、HTTPS 开发服务器 `serve.mjs`，以及 `vendor/` 中固定版本的 vrpai 包。
-- `docs/` — [文档索引](docs/README.md)、设计记录、存档格式规则、改版截图册与历史玩法参考记录。
-- `kaola-workflow/` — KPM 工作流配置与生成的上下文（`context.md`）。
+- `slice/`——与引擎无关的模拟与测试：`slice/game-slice.mjs`（战场模拟入口）、
+  `slice/arena/`（spec、compile、rules）、`slice/arenas/`（十个手工关卡与注册表）、
+  `slice/ai/`（敌方指挥）、`slice/objectives.mjs`、`slice/loadout.mjs`、
+  `slice/pickups.mjs`、`slice/stakes.mjs`、`slice/duel.mjs`、`slice/marshal.mjs`、
+  `slice/crown.mjs`、`slice/arena-snapshot.mjs`、`slice/campaign-snapshot.mjs`
+  （v1 读取器）、`slice/arena-map.mjs`、`slice/gauntlet.mjs`、`slice/mutators.mjs`、
+  `slice/upgrades.mjs`、`slice/medals.mjs`、`slice/sim-harness.mjs`、
+  `slice/replay.mjs`、`slice/screens.mjs` 与 `slice/fixtures/`；其余测试与模块
+  并列其中。
+- `web/`——WebGPU 构建：`web/index.html` 加载 `web/arena/game.mjs`；战场视图、
+  界面与输入模块位于 `web/arena/`；共用的特效、模型、音频与主题模块并列于
+  `web/`；HTTPS 开发服务器为 `web/serve.mjs`，固定的 vrpai 包位于 `web/vendor/`。
+- `docs/`——[文档索引](docs/README.md)、设计记录、存档格式规则、两套截图册与
+  历史参考记录。
+- `kaola-workflow/`——KPM 工作流配置与生成的 `context.md`。
 
 ## 开发
 
 ```sh
-node --test slice/*.test.mjs
-node --test web/*.test.mjs
-node web/stage-report.mjs
+node --test slice/*.test.mjs web/*.test.mjs
 ```
 
-slice 是不依赖 DOM、引擎或渲染器的纯 ES 模块，浏览器端在 `/slice/` 处加载它。引擎与 SDK
-固定在 `web/vendor/vrpai-pin.json`，不会在此重新构建。关卡设计检查随 slice 测试运行；设计
-记录说明了这些检查强制执行的规则。
+slice 是纯 ES 模块，不引入 DOM、引擎或渲染器；浏览器构建以 `/slice/` 引用它。
+引擎与 SDK 固定于 `web/vendor/vrpai-pin.json`，永不在此重建。关卡设计检查随
+slice 套件一起运行；设计记录解释它们执行的规则。
 
-## Godot 基线（历史复现）
+## 历史
 
-Godot 4.4 工程曾作为浏览器版本的对齐参考，已由
-[#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) 移除。移植对它的唯一游戏性改动是
-#22 的同时触控（`scenes/game.tscn`、`scripts/touch_controls.gd`）。
+本仓库最初是一个经典坦克游戏的 Godot 4.4 重制；Godot 工程在完成对齐与干净检出
+验证后于 [#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) 中移除，接替它的
+网格浏览器构建又在 [#180](https://github.com/KaolaBrother/3dbattlecity/issues/180)
+中让位于战场构建。这段历史解释了 `3dbattlecity` 的仓库名与存档保留的
+`3dbattlecity:` 前缀。
 
-- **最后可用的 Godot 版本：** `6851309373bef27f97ce7b3b9e4a8c2073305904`（#13 版本）。
-  Godot `4.4.stable.official.4c311cbee` 可在该版本无头启动游戏，并运行
-  `docs/reference/tile_probe.gd` 直至 `TILE-PROBE-END`，无脚本错误；从该版本到 `5becbb9`
-  （#7 之前的最后一个提交）之间 Godot 目录未再变化，因此该区间内任意版本均可复现。
-- **未改动的前移植基线：** `ecedce501a15d0558e0e035ee00749e08614936f`；#11 与 #12 的探针
-  已验证其可无头启动并运行。
+- **最后可用的 Godot 版本：** `6851309373bef27f97ce7b3b9e4a8c2073305904`（#13 的
+  修订）。Godot `4.4.stable.official.4c311cbee` 可在该版本无头启动游戏；
+  直到 #7 之前的最后一个提交 `5becbb9` 之间的任意版本均可复现。
+- **未改动的移植前基线：** `ecedce501a15d0558e0e035ee00749e08614936f`。
 
-从 git 历史复现步骤：
+从 git 历史复现：
 
 ```sh
 git worktree add /tmp/3dbattlecity-godot-6851309 6851309373bef27f97ce7b3b9e4a8c2073305904
-Godot --headless --path /tmp/3dbattlecity-godot-6851309 --import   # 首次运行，建立类缓存
+Godot --headless --path /tmp/3dbattlecity-godot-6851309 --import   # 一次，构建类缓存
 Godot --path /tmp/3dbattlecity-godot-6851309                       # 然后按 F5 游玩
 ```
 
-在该历史检出中运行 `Godot --headless --path /tmp/3dbattlecity-godot-6851309 -s docs/reference/tile_probe.gd` 可重新运行瓦片探针。该基线已退役，不属于发布产物。
-
 ## 许可证
 
-本项目采用 MIT 许可证（沿用本 README 历史版本中的声明）。注意：仓库当前没有独立的
-`LICENSE` 文件。
+[PolyForm Noncommercial License 1.0.0](LICENSE)——允许任何非商业用途；商业用途
+不在授权范围内。版权归项目贡献者所有。
 
 ## 贡献
 
-欢迎提交问题和改进建议！
+欢迎提交 Issue 与改进建议！

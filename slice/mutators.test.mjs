@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { evaluateArena } from "./arena/rules.mjs";
 import { raisedArmour } from "./ballistics.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import {
   MUTATOR_ORDER,
   applyMutators,

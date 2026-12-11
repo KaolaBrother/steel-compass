@@ -1,4 +1,4 @@
-import { createArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice } from "./game-slice.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { MUTATOR_ORDER, applyMutators } from "./mutators.mjs";
 import { STAKES } from "./stakes.mjs";

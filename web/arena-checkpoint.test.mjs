@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { createArenaSlice, stepArenaSlice } from "../slice/arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "../slice/game-slice.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
 import { applyMutators } from "../slice/mutators.mjs";
 import { ARENA_CHECKPOINT, arenaCheckpointSummary, createArenaCheckpoint, sameArenaCheckpointMutators } from "./arena/checkpoint.mjs";

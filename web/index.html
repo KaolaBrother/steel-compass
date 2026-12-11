@@ -1,61 +1,35 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>3D Battle City — vrpai web slice</title>
-<style>
-  html, body { margin: 0; padding: 0; background: #101418; color: #d7dee6; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
-  #scene { display: block; width: 100vw; height: 100vh; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-  #hud { position: fixed; top: 10px; left: 12px; margin: 0; padding: 10px 12px; background: rgba(10, 14, 18, 0.78); border: 1px solid #2c3a47; border-radius: 6px; white-space: pre-wrap; max-width: 46em; }
-  #hud .ok { color: #8fd18f; }
-  #hud .err { color: #e08080; }
-</style>
-<link rel="stylesheet" href="/ui-tokens.css">
-<link rel="stylesheet" href="/screens.css">
-<link rel="stylesheet" href="/hud.css">
-<link rel="stylesheet" href="/teaching.css">
+<title>钢铁罗盘</title>
+<link rel="stylesheet" href="./ui-tokens.css">
+<link rel="stylesheet" href="./ui-kit.css">
+<link rel="stylesheet" href="./screens.css">
+<link rel="stylesheet" href="./teaching.css">
+<link rel="stylesheet" href="./arena/hud.css">
+<link rel="stylesheet" href="./arena/game.css">
 <script type="importmap">
 {
   "imports": {
-    "@vrpai/sdk": "/node_modules/@vrpai/sdk/dist/index.browser.js",
-    "@vrpai/sdk/webgpu": "/node_modules/@vrpai/sdk/dist/webgpu/index.browser.js",
-    "@vrpai/web-engine": "/node_modules/@vrpai/web-engine/vrpai_web.js"
+    "@vrpai/sdk": "./node_modules/@vrpai/sdk/dist/index.browser.js",
+    "@vrpai/sdk/webgpu": "./node_modules/@vrpai/sdk/dist/webgpu/index.browser.js",
+    "@vrpai/web-engine": "./node_modules/@vrpai/web-engine/vrpai_web.js"
   }
 }
 </script>
 </head>
 <body>
 <canvas id="scene"></canvas>
-<div id="teaching" aria-hidden="true"></div>
+<div id="stick-zone" data-active="false"></div>
+<div id="aim-zone" data-active="false" data-aiming="false"></div>
+<div id="stick" aria-hidden="true"><span class="stick-base"><span class="stick-nub"></span></span></div>
+<section id="arena-hud" class="ahud ui-root"></section>
+<div id="teaching"></div>
+<div id="pick" class="ui-root"></div>
 <div id="screens"></div>
-<pre id="hud">booting the vrpai web engine…</pre>
-<div id="pad-zone">
-  <div id="pad" role="group" aria-label="drive joystick" data-active="false" data-heading="">
-    <span class="pad-base" aria-hidden="true">
-      <span class="pad-arc"></span>
-      <i class="pad-chevron" data-chevron="up"></i>
-      <i class="pad-chevron" data-chevron="left"></i>
-      <i class="pad-chevron" data-chevron="right"></i>
-      <i class="pad-chevron" data-chevron="down"></i>
-      <span class="pad-nub"></span>
-    </span>
-  </div>
-</div>
-<button id="fire" aria-label="fire">
-  <span class="control-icon" data-icon="shell" aria-hidden="true"></span>
-  <span class="reload" aria-hidden="true"></span>
-</button>
-<div id="special" aria-label="special actions">
-  <button data-action="air-support" aria-label="air support" data-charges="0" disabled>
-    <span class="control-icon" data-icon="bomber" aria-hidden="true"></span>
-    <span class="charges" aria-hidden="true"><i></i><i></i></span>
-  </button>
-  <button data-action="missile-strike" aria-label="missile strike" data-charges="0" disabled>
-    <span class="control-icon" data-icon="missile" aria-hidden="true"></span>
-    <span class="charges" aria-hidden="true"><i></i><i></i></span>
-  </button>
-</div>
-<script type="module" src="/main.js"></script>
+<pre id="boot-error" hidden></pre>
+<script type="module" src="./arena/game.mjs"></script>
 </body>
 </html>

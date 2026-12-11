@@ -5,7 +5,7 @@ import { compileArena } from "./arena/compile.mjs";
 import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { twinsTogether } from "./ai/roles.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_07_ENCOUNTER } from "./arenas/stage-07.mjs";
 import { BARRELS, CRUCIBLE, HUB, POST, RELAYS, STAGE_08, STAGE_08_ENCOUNTER } from "./arenas/stage-08.mjs";
 import { evaluateMedals } from "./medals.mjs";

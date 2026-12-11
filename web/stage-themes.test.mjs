@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STAGES } from "../slice/stage-layouts.mjs";
+import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { BIOMES, MAX_STAGE_LAMPS, STAGE_THEMES, stageTheme } from "./stage-themes.mjs";
 import { applyStageTheme } from "./lighting.mjs";
 import { createLightPool, LIGHT_POOL } from "./light-pool.mjs";
@@ -70,7 +70,7 @@ function engineState(engine) {
 }
 
 test("the table holds ten stage themes and a menu theme with every field", () => {
-  assert.equal(STAGES.length, 10);
+  assert.equal(ARENA_REGISTRY.length, 10);
   const keys = Object.keys(STAGE_THEMES);
   assert.deepEqual(keys.sort(), ["1", "10", "2", "3", "4", "5", "6", "7", "8", "9", "menu"].sort());
   for (const key of keys) {
@@ -97,7 +97,7 @@ test("the table holds ten stage themes and a menu theme with every field", () =>
 });
 
 test("the campaign walks five biomes, two stages each, along one day", () => {
-  const biomes = STAGES.map((stage) => stageTheme(stage.level).biome);
+  const biomes = ARENA_REGISTRY.map((entry) => stageTheme(entry.number).biome);
   assert.deepEqual(biomes, ["courtyard", "courtyard", "desert", "desert", "river", "river", "citadel", "citadel", "siege", "siege"]);
   assert.deepEqual(STAGE_THEMES[1].sun, { azimuthDeg: 35, elevationDeg: 48, intensity: 3.4, color: [1, 0.95, 0.84] });
   assert.equal(STAGE_THEMES[2].hour, "late morning");
@@ -106,12 +106,12 @@ test("the campaign walks five biomes, two stages each, along one day", () => {
   assert.deepEqual(STAGE_THEMES[9].sun, { azimuthDeg: 300, elevationDeg: 52, intensity: 0.9, color: [0.5, 0.62, 1] });
   assert.deepEqual(STAGE_THEMES[9].clear, [0.012, 0.016, 0.035]);
   assert.equal(stageTheme(99), STAGE_THEMES.menu);
-  const intensities = STAGES.map((stage) => stageTheme(stage.level).sun.intensity);
+  const intensities = ARENA_REGISTRY.map((entry) => stageTheme(entry.number).sun.intensity);
   assert.ok(intensities[0] > intensities[9] * 2);
 });
 
 test("applying theme A and then theme B leaves the same engine state as applying B alone", () => {
-  const order = ["menu", ...STAGES.map((stage) => stage.level)];
+  const order = ["menu", ...ARENA_REGISTRY.map((entry) => entry.number)];
   for (const quality of Object.values(QUALITY_PRESETS)) {
     for (let index = 0; index + 1 < order.length; index += 1) {
       for (const [a, b] of [[order[index], order[index + 1]], [order[index + 1], order[index]]]) {

@@ -1,26 +1,5 @@
 import { iconSvg } from "./icons.mjs";
 
-const CONTROL_HINTS = Object.freeze({
-  touch: Object.freeze([
-    { inputs: [{ icon: "joystick" }], action: "tank" },
-    { inputs: [{ button: "shell" }], action: "shell" },
-    { inputs: [{ button: "missile" }], action: "missile" },
-    { inputs: [{ button: "bomber" }], action: "bomber" },
-  ]),
-  keyboard: Object.freeze([
-    { inputs: [{ key: "W" }, { key: "A" }, { key: "S" }, { key: "D" }], action: "tank" },
-    { inputs: [{ key: "Space" }], action: "shell" },
-    { inputs: [{ key: "M" }], action: "missile" },
-    { inputs: [{ key: "N" }], action: "bomber" },
-    { inputs: [{ key: "Esc" }], action: "pause" },
-  ]),
-  gamepad: Object.freeze([
-    { inputs: [{ icon: "dpad" }], action: "tank" },
-    { inputs: [{ key: "A" }], action: "shell" },
-    { inputs: [{ key: "Start" }], action: "pause" },
-  ]),
-});
-
 function node(parent, className, tag = "div", text) {
   const element = document.createElement(tag);
   element.className = className;
@@ -34,43 +13,6 @@ function icon(parent, name, size = 24, className = "stage-icon") {
   element.innerHTML = iconSvg(name, size);
   element.setAttribute("aria-hidden", "true");
   return element;
-}
-
-export function createIntroCard(root, { labels }) {
-  const overlay = node(root, "intro-card", "section");
-  overlay.hidden = true;
-  overlay.setAttribute("role", "status");
-  const band = node(overlay, "intro-band");
-
-  function show(model) {
-    band.textContent = "";
-    const heading = node(band, "intro-heading");
-    icon(heading, model.hour, 32, "stage-icon intro-hour");
-    node(heading, "intro-title", "h2", model.title);
-    const roster = node(band, "intro-roster", "ul");
-    for (const unit of model.roster) {
-      const item = node(roster, "intro-unit", "li");
-      item.dataset.boss = String(unit.boss);
-      item.setAttribute("aria-label", `${unit.name} ×${unit.count}`);
-      icon(item, unit.icon, 36, "stage-icon intro-enemy");
-      node(item, "intro-count", "span", `×${unit.count}`);
-      if (unit.isNew) {
-        node(item, "intro-new", "span", labels.newType);
-        icon(item, unit.does, 20, "stage-icon intro-does");
-      }
-    }
-    const goal = node(band, "intro-goal");
-    icon(goal, "eagle", 28);
-    node(goal, "intro-goal-text", "span", labels.defendBase);
-    overlay.hidden = false;
-  }
-
-  return {
-    show,
-    hide() {
-      overlay.hidden = true;
-    },
-  };
 }
 
 export function createTallyView(host, { labels }) {
@@ -119,27 +61,4 @@ export function createTallyView(host, { labels }) {
 
   scoreBadge.hidden = true;
   return { show, paint };
-}
-
-export function createControlHints(parent, { labels }) {
-  const host = node(parent, "control-hints", "ul");
-  host.setAttribute("aria-label", labels.controls);
-
-  function setDevice(device) {
-    host.dataset.device = device;
-    host.textContent = "";
-    for (const hint of CONTROL_HINTS[device]) {
-      const item = node(host, "control-hint", "li");
-      const inputs = node(item, "control-inputs", "span");
-      for (const input of hint.inputs) {
-        if (input.key) node(inputs, "control-key", "kbd", input.key);
-        else if (input.button) icon(inputs, input.button, 18, "stage-icon control-button");
-        else icon(inputs, input.icon, 26);
-      }
-      icon(item, "arrow", 14, "stage-icon control-arrow");
-      icon(item, hint.action, 22);
-    }
-  }
-
-  return { setDevice };
 }

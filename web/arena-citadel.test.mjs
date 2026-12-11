@@ -6,7 +6,7 @@ import { compileArena } from "../slice/arena/compile.mjs";
 import { CITADEL_PROVING, CITADEL_PROVING_STAGE } from "../slice/arenas/citadel-proving.mjs";
 import { STAGE_07_ENCOUNTER } from "../slice/arenas/stage-07.mjs";
 import { RELAYS, STAGE_08_ENCOUNTER } from "../slice/arenas/stage-08.mjs";
-import { arenaMarkers } from "../slice/arena-slice.mjs";
+import { arenaMarkers } from "../slice/game-slice.mjs";
 import { armTank, createShellState } from "../slice/ballistics.mjs";
 import { createTank, heightAt, stepTanks } from "../slice/kinematics.mjs";
 import { arenaHudModel } from "../slice/screens.mjs";

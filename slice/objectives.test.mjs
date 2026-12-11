@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { compileArena } from "./arena/compile.mjs";
 import { arena, gate, polygon, polyline, wall } from "./arena/spec.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { armTank, createBallistics, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createTank, createWorld } from "./kinematics.mjs";
 import { createBeacon, createConvoy, createObjective, createStrongpoint, hitWarned, huntEscaping, markTarget, stepObjective, warnBeacon } from "./objectives.mjs";
@@ -64,7 +64,7 @@ test("defend: every shell that reaches the beacon is announced first, and the be
   assert.equal(beacon.sp, 0);
   const hits = log.filter((e) => e.type === "tank-hit" && e.target === beacon.id && e.damage > 0);
   assert.equal(hits.length, OBJECTIVES.beacon.sp / GUNS.light.damage);
-  const warnings = log.filter((e) => e.type === "eagle-threatened");
+  const warnings = log.filter((e) => e.type === "beacon-threatened");
   for (const hit of hits) {
     assert.ok(hitWarned(hit, warnings), `hit at ${hit.at} by shell ${hit.shell} was announced in an earlier step`);
     const warning = warnings.find((w) => w.shells.includes(hit.shell));
@@ -87,7 +87,7 @@ test("defend: a shell flying past the beacon raises no warning, and spent waves 
   const log = [];
   fireShell(w.shells, shooter, log, { at: 0 });
   for (let k = 0; k < 120; k += 1) log.push(...step(w, objective, beacon, [shooter], { step: k }));
-  assert.equal(log.filter((e) => e.type === "eagle-threatened").length, 0);
+  assert.equal(log.filter((e) => e.type === "beacon-threatened").length, 0);
   assert.equal(beacon.sp, beacon.spMax);
   const events = step(w, objective, beacon, [shooter], { step: 121, spent: true });
   assert.equal(objective.status, "won");
@@ -103,8 +103,8 @@ test("defend: a mortar wind-up aimed at the beacon warns once for the whole wind
   assert.ok(startSpecialAttack([mortar, beacon], mortar, "mortar", { x: beacon.x + 1, y: beacon.y }, events, { at: 0 }));
   assert.equal(warnBeacon(objective, beacon, [], [mortar], events, 0), true);
   assert.equal(warnBeacon(objective, beacon, [], [mortar], events, DT), false);
-  assert.equal(events.filter((e) => e.type === "eagle-threatened").length, 1);
-  const warning = events.find((e) => e.type === "eagle-threatened");
+  assert.equal(events.filter((e) => e.type === "beacon-threatened").length, 1);
+  const warning = events.find((e) => e.type === "beacon-threatened");
   assert.equal(warning.source, "mortar");
   assert.deepEqual(warning.enemies, [mortar.id]);
   assert.equal(hitWarned({ at: 2, shell: null, owner: mortar.id }, [warning]), true);

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { arc, arena, gate, polygon, polyline, wall } from "./arena/spec.mjs";
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { armTank, fireShell } from "./ballistics.mjs";
 import { createTank } from "./kinematics.mjs";
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, fortifyTargets, isUnlocked, lobPose, loadoutUnlocks, normalizeLoadout } from "./loadout.mjs";

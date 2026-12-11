@@ -1,7 +1,6 @@
 import { FEEL_TIERS, feelForEvent, prefersReducedMotion } from "./feel.mjs";
 
 export const HEAVY_IMPACT_STRENGTH = Object.freeze({
-  "eagle-destroyed": 0.42,
   "bomb-exploded": 0.34,
   "player-destroyed": 0.34,
   "missile-impact": 0.28,
@@ -12,7 +11,6 @@ export const HEAVY_IMPACT_STRENGTH = Object.freeze({
 
 export const CAMERA_FEEDBACK_EVENT_TYPES = Object.freeze([
   "wall-hit",
-  "wall-destroyed",
   "tank-hit",
   "bomb-exploded",
   "player-destroyed",

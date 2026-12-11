@@ -173,7 +173,7 @@ function pickupView(state) {
     time: state.time,
     bonuses: state.pickups.pickups.map((q) => ({ id: q.id, x: q.x, y: q.y, type: q.type, bonusType: q.type, age: q.age, lifetime: q.lifetime })),
     player: state.alive ? { x: p.x, y: p.y, invincible: p.invincible > 0 ? p.invincible : 0, invincibleSource: p.invincibleSource ?? null } : null,
-    enemies: state.enemies.map((t) => ({ id: t.id, x: t.x, y: t.y, carrier: t.carrier ?? null, frozen: t.frozen === true })),
+    enemies: state.enemies.map((t) => ({ id: t.id, x: t.x, y: t.y, alive: true, direction: { x: t.fx, y: t.fy }, carrier: t.carrier ?? null, frozen: t.frozen === true })),
   };
 }
 

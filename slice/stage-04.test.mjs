@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { compileArena } from "./arena/compile.mjs";
 import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_03_ENCOUNTER } from "./arenas/stage-03.mjs";
 import { CANAL_BRIDGE, CANAL_CRANE, CANAL_FORD, HOLD_ZONES, STAGE_04, STAGE_04_ENCOUNTER } from "./arenas/stage-04.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";

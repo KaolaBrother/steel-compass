@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PICKUPS } from "../slice/encounters.mjs";
-import { BONUS_VISUALS } from "../slice/game-slice.mjs";
+import { PICKUP_TYPES } from "../slice/pickups.mjs";
+import { PICKUP_VISUALS } from "./pickup-symbols.mjs";
 import { ICON_NAMES, PICKUP_ICONS, iconPath, iconSvg } from "./icons.mjs";
 
 const REQUIRED = [
   "heart",
   "tank",
   "enemy-tank",
-  "eagle",
   "shield",
   "rapid-fire",
   "snowflake",
@@ -80,13 +79,13 @@ test("iconSvg emits a viewBox-24 svg sized by its argument", () => {
 });
 
 test("every pickup type maps to an icon that exists", () => {
-  for (const type of PICKUPS) {
+  for (const type of PICKUP_TYPES) {
     const name = PICKUP_ICONS[type];
     assert.ok(name, `${type} has no icon`);
     assert.ok(iconPath(name), `${type} maps to missing icon ${name}`);
-    assert.equal(BONUS_VISUALS[type] !== undefined, true);
+    assert.equal(PICKUP_VISUALS[type] !== undefined, true);
   }
-  assert.deepEqual(Object.keys(PICKUP_ICONS).sort(), [...PICKUPS].sort());
+  assert.deepEqual(Object.keys(PICKUP_ICONS).sort(), [...PICKUP_TYPES].sort());
 });
 
 test("unknown names answer with empty results", () => {

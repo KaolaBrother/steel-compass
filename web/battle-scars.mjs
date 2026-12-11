@@ -7,9 +7,29 @@ import {
 } from "@vrpai/sdk";
 import { GHOST } from "../slice/tuning.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
-import { SCENERY, colorHex, mulberry32 } from "./stage-plan.mjs";
 
-const SPAWN_PAD_TOP = SCENERY.spawnMarker.lift + SCENERY.spawnMarker.height / 2;
+const SPAWN_MARKER = Object.freeze({ radius: 0.5, height: 0.02, lift: 0.02 });
+
+function colorHex(color) {
+  const channel = (value) => {
+    const byte = Math.max(0, Math.min(255, Math.round(value * 255)));
+    return byte.toString(16).padStart(2, "0");
+  };
+  return `#${channel(color.r)}${channel(color.g)}${channel(color.b)}`;
+}
+
+function mulberry32(seed) {
+  let state = seed >>> 0;
+  return function next() {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const SPAWN_PAD_TOP = SPAWN_MARKER.lift + SPAWN_MARKER.height / 2;
 
 export const SCAR_LAYERS = Object.freeze([
   Object.freeze({ name: "ground", y: 0 }),

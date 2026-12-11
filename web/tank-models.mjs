@@ -10,7 +10,7 @@ import {
   MeshStandardMaterial,
   SphereGeometry,
 } from "@vrpai/sdk";
-import { PICKUPS } from "../slice/encounters.mjs";
+import { canonicalPickupType } from "../slice/pickups.mjs";
 import { uv2BoxGeometry } from "./fx-cards.mjs";
 import { createPickupGlyph } from "./pickup-symbols.mjs";
 import { BOSS_MODEL_SCALE, attachEliteParts, eliteDesignFor } from "./elite-tank-models.mjs";
@@ -1426,7 +1426,7 @@ export function createTankModel(kind) {
   }
 
   function setCarrier(type) {
-    const next = typeof type === "string" && PICKUPS.includes(type) ? type : null;
+    const next = typeof type === "string" ? canonicalPickupType(type) : null;
     if (next === carrierType) return false;
     carrierType = next;
     setSubtreeVisible(carrierBadge, next !== null);

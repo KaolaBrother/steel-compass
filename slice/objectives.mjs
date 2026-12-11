@@ -294,7 +294,7 @@ export function warnBeacon(objective, beacon, shells, tanks, events, at) {
   }
   objective.warned = seen;
   if (fresh.source === null) return false;
-  events.push({ type: "eagle-threatened", at, side: null, source: fresh.source, x: fresh.x, y: fresh.y, beacon: beacon.id, shells: fresh.shells, enemies: fresh.enemies });
+  events.push({ type: "beacon-threatened", at, side: null, source: fresh.source, x: fresh.x, y: fresh.y, beacon: beacon.id, shells: fresh.shells, enemies: fresh.enemies });
   return true;
 }
 

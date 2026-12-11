@@ -362,6 +362,10 @@ export function createArenaCampaignMap(host, options = {}) {
   card.append(body);
   host.append(card);
 
+  const wordmark = element(document, "h1", "amap-wordmark");
+  wordmark.textContent = LABELS.title;
+  host.append(wordmark);
+
   const eyebrow = element(document, "p", "campaign-card-eyebrow");
   const heading = element(document, "div", "campaign-card-head");
   const hour = element(document, "span", "campaign-card-hour");

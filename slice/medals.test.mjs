@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { createStageBot } from "./sim-harness.mjs";
 import { evaluateCheck, evaluateMedals, matchEvent, medalEventMatches } from "./medals.mjs";
 import { SIM } from "./tuning.mjs";

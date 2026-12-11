@@ -363,7 +363,7 @@ between phases a supply drop lands and the player picks one of three field upgra
 
 | Objective | Won when | Lost when |
 |---|---|---|
-| Defend | the phase's waves are spent | the beacon's SP reach 0 (it has pips, it is not one-hit, and a threat warning precedes every hit, as v9's `eagle-threatened`) |
+| Defend | the phase's waves are spent | the beacon's SP reach 0 (it has pips, it is not one-hit, and a threat warning precedes every hit, as v9's `beacon-threatened`) |
 | Escort | the convoy reaches the end of its authored path | the convoy is destroyed |
 | Breach | every strongpoint is destroyed | — (time pressure comes from par and reinforcements) |
 | Hold | the capture meter fills; it rises while the player is in the zone with no enemy in it | — |
@@ -1781,18 +1781,18 @@ document first.
    `missile-strike` or `air-support` → `support-charge`. Collection is circle overlap of the
    pickup radius and tank radius. `firePickupShell` consumes `heavyShell`; a heavy shell whose hit
    zone is front uses the target's side multiplier instead. `absorbBeaconHit` is the objective
-   seam for the one-hit ward and emits v9's `eagle-ward-absorbed` because the ward meaning is
+   seam for the one-hit ward and emits v9's `beacon-ward-absorbed` because the ward meaning is
    unchanged. Timed pickup effects keep v9's `bonus-effect-applied` and `bonus-effect-expired`.
    C0 (`slice/arena-slice.mjs`, `slice/objectives.mjs`, `slice/ai/director.mjs`) adds
    `phase-changed { at, phase, phases, objective }`; `objective-progress { at, kind, status,
    progress, cause, sp?, spMax? }`, whose `cause` on a settled objective is `spent`,
    `destroyed`, `beacon` or `escaped`; `beat-started { at, phase, beat, units }`; and
    `target-escaping { at, enemy, x, y }`. v9's names keep their meaning:
-   `eagle-threatened { at, source, x, y, beacon, shells, enemies }` precedes every hit on the
+   `beacon-threatened { at, source, x, y, beacon, shells, enemies }` precedes every hit on the
    beacon and names the threats; `enemy-spawned { at, enemy, unit, variant, role, x, y,
    heading, carrier, marked, phase }`; `enemy-spawn-blocked`; `player-destroyed`;
    `player-respawned`; `missile-strike-started`, `missile-launched`,
-   `missile-strike-complete` for the support strike; `eagle-ward-absorbed`;
+   `missile-strike-complete` for the support strike; `beacon-ward-absorbed`;
    `level-complete` with v9's stars; and `game-over { cause }` with `beacon`, `escaped` or
    `lives`.
    E1 adds the loadout's events. The Howitzer's shot is `shot-fired` with `lob: true`, `to` and

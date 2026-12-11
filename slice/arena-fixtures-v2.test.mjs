@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-import { createArenaSlice, stageRevision, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stageRevision, stepArenaSlice } from "./game-slice.mjs";
 import { arenaHash, hydrateArenaCampaignSnapshot } from "./arena-snapshot.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { createStageBot } from "./sim-harness.mjs";

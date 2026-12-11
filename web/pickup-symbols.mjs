@@ -6,7 +6,16 @@ import {
   MeshStandardMaterial,
   SphereGeometry,
 } from "@vrpai/sdk";
-import { BONUS_VISUALS } from "../slice/game-slice.mjs";
+export const PICKUP_VISUALS = Object.freeze({
+  shield: Object.freeze({ symbol: "shield", color: 0xffcc00 }),
+  "rapid-fire": Object.freeze({ symbol: "rapid-fire", color: 0x8080ff }),
+  "support-charge": Object.freeze({ symbol: "missile", color: 0xff0000 }),
+  freeze: Object.freeze({ symbol: "snowflake", color: 0x00ccff }),
+  "extra-life": Object.freeze({ symbol: "heart", color: 0x00ff00 }),
+  "heavy-shell": Object.freeze({ symbol: "stacked-shells", color: 0xffaa33 }),
+  "beacon-ward": Object.freeze({ symbol: "beacon-battlement", color: 0x66ffcc }),
+  repair: Object.freeze({ symbol: "fortify", color: 0x7fd4ff }),
+});
 
 const geometries = new Map();
 const materials = new Map();
@@ -24,7 +33,7 @@ function cachedGeometry(key, create) {
 function symbolMaterial(type) {
   let material = materials.get(type);
   if (!material) {
-    const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
+    const color = PICKUP_VISUALS[type]?.color ?? 0xffffff;
     material = new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.2, roughness: 0.25 });
     materials.set(type, material);
   }
@@ -34,7 +43,7 @@ function symbolMaterial(type) {
 function coreMaterial(type) {
   let material = cores.get(type);
   if (!material) {
-    const color = BONUS_VISUALS[type]?.color ?? 0xffffff;
+    const color = PICKUP_VISUALS[type]?.color ?? 0xffffff;
     material = new MeshStandardMaterial({
       color: 0xd0d4da,
       emissive: color,
@@ -61,7 +70,7 @@ export function createPickupGlyph(type, key = "") {
     group.add(mesh);
   };
   switch (type) {
-    case "invincibility":
+    case "shield":
       add(cachedGeometry("glyph:inv:outer", () => new SphereGeometry(0.3, 16, 12)));
       add(cachedGeometry("glyph:inv:inner", () => new SphereGeometry(0.25, 16, 12)), 0, 0, -0.1, 0, coreMaterial(type));
       break;
@@ -72,7 +81,7 @@ export function createPickupGlyph(type, key = "") {
       add(stroke, -0.04, -0.13, 0, -Math.PI / 5);
       break;
     }
-    case "missile-strike": {
+    case "support-charge": {
       const fin = cachedGeometry("glyph:strike:fin", () => new BoxGeometry(0.2, 0.1, 0.05));
       add(cachedGeometry("glyph:strike:body", () => new CylinderGeometry(0.1, 0.1, 0.5, 12)));
       add(cachedGeometry("glyph:strike:head", () => new SphereGeometry(0.1, 12, 8)), 0, 0.25, 0);
@@ -80,7 +89,7 @@ export function createPickupGlyph(type, key = "") {
       add(fin, -0.1, -0.15, 0);
       break;
     }
-    case "freeze-enemies": {
+    case "freeze": {
       const bar = cachedGeometry("glyph:freeze:bar", () => new BoxGeometry(0.5, 0.05, 0.05));
       add(cachedGeometry("glyph:freeze:core", () => new SphereGeometry(0.05, 10, 8)));
       add(bar);
@@ -95,13 +104,12 @@ export function createPickupGlyph(type, key = "") {
       add(cachedGeometry("glyph:life:base", () => new BoxGeometry(0.4, 0.4, 0.1)), 0, -0.1, 0, Math.PI / 4);
       break;
     }
-    case "air-support": {
-      const dot = cachedGeometry("glyph:air:dot", () => new SphereGeometry(0.05, 8, 6));
-      add(cachedGeometry("glyph:air:body", () => new BoxGeometry(0.35, 0.08, 0.15)), 0, 0.05, 0);
-      add(cachedGeometry("glyph:air:wing", () => new BoxGeometry(0.1, 0.02, 0.4)), 0, 0.1, 0);
-      add(dot, 0, -0.1, 0);
-      add(dot, 0.15, -0.15, 0);
-      add(dot, -0.15, -0.15, 0);
+    case "repair": {
+      const bar = cachedGeometry("glyph:repair:bar", () => new BoxGeometry(0.12, 0.5, 0.08));
+      const jaw = cachedGeometry("glyph:repair:jaw", () => new CylinderGeometry(0.16, 0.16, 0.08, 10));
+      add(bar);
+      add(jaw, 0, 0.28, 0);
+      add(jaw, 0, -0.28, 0);
       break;
     }
     case "heavy-shell": {
@@ -111,7 +119,7 @@ export function createPickupGlyph(type, key = "") {
       add(casing, 0, 0.18, 0);
       break;
     }
-    case "eagle-ward": {
+    case "beacon-ward": {
       add(cachedGeometry("glyph:ward:base", () => new BoxGeometry(0.56, 0.14, 0.12)), 0, -0.19, 0);
       const merlon = cachedGeometry("glyph:ward:merlon", () => new BoxGeometry(0.14, 0.22, 0.12));
       add(merlon, -0.19, 0.03, 0);

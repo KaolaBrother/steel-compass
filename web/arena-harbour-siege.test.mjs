@@ -4,7 +4,7 @@ import { Group } from "@vrpai/sdk";
 import { ARENA_VIEW, OBJECTIVES } from "../slice/tuning.mjs";
 import { STAGE_09_ENCOUNTER } from "../slice/arenas/stage-09.mjs";
 import { STAGE_10_ENCOUNTER } from "../slice/arenas/stage-10.mjs";
-import { stepArenaSlice } from "../slice/arena-slice.mjs";
+import { stepArenaSlice } from "../slice/game-slice.mjs";
 import { capturePoses, createArenaSession, hudInput } from "./arena/session.mjs";
 import { HARBOUR_LOOK, SIEGE_LOOK } from "./arena/siege.mjs";
 import { SHELLING_LOOK, createShellingMark } from "./arena/shelling.mjs";

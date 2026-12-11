@@ -47,11 +47,11 @@ test("the next stage follows registry order and the last stage has none", () => 
   assert.equal(nextRegisteredStage(99, two), null);
 });
 
-test("the page, the bot table, the sweep and the snapshot read the registry and import no stage of their own", () => {
+test("the page, the map, the gauntlet and the snapshot read the registry and import no stage of their own", () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-  const page = [read("../web/arena/game.mjs"), read("../web/arena/stage-route.mjs")];
-  const tools = [read("./arena-table.mjs"), read("./arena-sweep.mjs"), read("./arena-snapshot.mjs")];
-  assert.match(page[1], /from "\.\.\/\.\.\/slice\/arenas\/registry\.mjs"/);
+  const page = [read("../web/arena/game.mjs"), read("../web/arena/stage-route.mjs"), read("../web/arena/checkpoint.mjs"), read("../web/arena/campaign-map.mjs")];
+  const tools = [read("./arena-map.mjs"), read("./gauntlet.mjs"), read("./arena-snapshot.mjs")];
+  for (const text of page.slice(1)) assert.match(text, /from "\.\.\/\.\.\/slice\/arenas\/registry\.mjs"/);
   for (const text of tools) assert.match(text, /from "\.\/arenas\/registry\.mjs"/);
   for (const text of [...page, ...tools]) assert.doesNotMatch(text, /arenas\/stage-\d+\.mjs/);
   for (const entry of ARENA_REGISTRY) assert.ok(ARENA_STAGES.includes(entry.stage), `snapshots hydrate stage ${entry.number}`);

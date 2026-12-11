@@ -1,9 +1,12 @@
 import { CanvasTexture, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { BONUS, BONUS_PRESENTATION, BONUS_VISUALS } from "../slice/game-slice.mjs";
+import { PICKUP_VISUALS } from "./pickup-symbols.mjs";
 import { PICKUP_ICONS, iconPath } from "./icons.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2PlaneGeometry } from "./fx-cards.mjs";
 import { facingYaw } from "./tank-models.mjs";
 import { removeSubtree } from "./bomber-pass-view.mjs";
+
+const PICKUP_LIFETIME = 15;
+const BLINK_BELOW = 5;
 
 export const PICKUP_FX_CAPS = Object.freeze({
   beacons: 8,
@@ -29,14 +32,14 @@ const PLATE_TILT = (25 * Math.PI) / 180;
 const SPARK_ANGLES = Object.freeze([Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]);
 
 const PICKUP_CATEGORIES = Object.freeze({
-  invincibility: "defence",
-  "eagle-ward": "defence",
+  shield: "defence",
+  "beacon-ward": "defence",
+  repair: "defence",
   "extra-life": "defence",
   "rapid-fire": "firepower",
   "heavy-shell": "firepower",
-  "freeze-enemies": "firepower",
-  "missile-strike": "ability",
-  "air-support": "ability",
+  freeze: "firepower",
+  "support-charge": "ability",
 });
 
 const PLATE_SHAPES = Object.freeze({
@@ -211,7 +214,7 @@ function setMaterialAppearance(material, state, color, emissive, emissiveIntensi
 }
 
 export function bonusColor(type) {
-  return BONUS_VISUALS[type]?.color ?? 0xffffff;
+  return PICKUP_VISUALS[type]?.color ?? 0xffffff;
 }
 
 function pickupIconName(type) {
@@ -774,10 +777,10 @@ export function createPickupFx(scene, options = {}) {
       const spin = bonus.spin ?? 0;
       const visible = bonus.visible !== false;
       const pulse = Math.sin(age * 5.0);
-      const lifetime = bonus.lifetime ?? BONUS.lifetime;
-      const timerScale = lifetime >= BONUS_PRESENTATION.blinkBelow
+      const lifetime = bonus.lifetime ?? PICKUP_LIFETIME;
+      const timerScale = lifetime >= BLINK_BELOW
         ? 1
-        : Math.max(0, Math.min(1, lifetime / BONUS_PRESENTATION.blinkBelow));
+        : Math.max(0, Math.min(1, lifetime / BLINK_BELOW));
       const ringScale = Math.max(0.001, timerScale * (0.92 + 0.18 * pulse));
       const ringOpacity = 0.5 + 0.12 * pulse;
       const spireScaleY = 0.9 + 0.2 * pulse;

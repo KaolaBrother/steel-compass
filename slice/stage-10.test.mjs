@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { collapseSlab, compileArena, inFall } from "./arena/compile.mjs";
 import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_09_ENCOUNTER } from "./arenas/stage-09.mjs";
 import { BATTERIES, BATTERY_SP, HUB, SECTIONS, STAGE_10, STAGE_10_ENCOUNTER } from "./arenas/stage-10.mjs";
 import { evaluateMedals } from "./medals.mjs";

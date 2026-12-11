@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
-import { arenaView, createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { arenaView, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { CANAL_BRIDGE, CANAL_CRANE, CANAL_PYLONS, STAGE_04_ENCOUNTER } from "./arenas/stage-04.mjs";
 import { fireShell } from "./ballistics.mjs";
 import { chargeLine } from "./duel.mjs";

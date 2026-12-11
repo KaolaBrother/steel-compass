@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
-import { arenaView, createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { arenaView, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { COLONNADE, GALLERIES, PILLAR_RADIUS, STAGE_07_ENCOUNTER } from "./arenas/stage-07.mjs";
 import { navCellIndex } from "./arena/compile.mjs";
 import { createNavigator, navigate } from "./ai/steering.mjs";

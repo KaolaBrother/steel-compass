@@ -265,3 +265,10 @@ export function queryCircle(hash, x, y, r, out) {
   }
   return out.length;
 }
+
+export const DIRECTIONS = Object.freeze({
+  up: Object.freeze({ x: 0, y: -1 }),
+  down: Object.freeze({ x: 0, y: 1 }),
+  left: Object.freeze({ x: -1, y: 0 }),
+  right: Object.freeze({ x: 1, y: 0 }),
+});

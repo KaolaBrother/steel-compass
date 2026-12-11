@@ -1,9 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GRID, STAGES } from "../slice/stage-layouts.mjs";
-import { frameView, planStage } from "./stage-plan.mjs";
+import { frameView } from "./arena/camera.mjs";
+import { buildScene } from "./arena/scenes.mjs";
 import { HEAVY_IMPACT_STRENGTH, PEAK_OFFSET, createCameraFeedback, impactStrengthForEvent } from "./camera-feedback.mjs";
 import { FEEL_TIERS } from "./feel.mjs";
+
+function stagePlan() {
+  const { compiled } = buildScene("proving-ground");
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of compiled.outline) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  return { bounds: { x: minX, y: minY, w: maxX - minX, h: maxY - minY } };
+}
 
 function makeStubCamera() {
   return {
@@ -30,33 +45,32 @@ function makeStubCamera() {
 
 test("impact strength follows the feel tiers: light 0, medium 0.12, heavy keeps existing strengths", () => {
   assert.equal(impactStrengthForEvent({ type: "boss-destroyed" }), 0);
-  assert.equal(impactStrengthForEvent({ type: "wall-destroyed", element: "eagle" }), HEAVY_IMPACT_STRENGTH["eagle-destroyed"]);
   assert.equal(impactStrengthForEvent({ type: "bomb-exploded" }), HEAVY_IMPACT_STRENGTH["bomb-exploded"]);
   assert.equal(impactStrengthForEvent({ type: "player-destroyed" }), HEAVY_IMPACT_STRENGTH["player-destroyed"]);
   assert.equal(impactStrengthForEvent({ type: "missile-impact" }), HEAVY_IMPACT_STRENGTH["missile-impact"]);
   assert.equal(impactStrengthForEvent({ type: "missile-wall-impact" }), HEAVY_IMPACT_STRENGTH["missile-wall-impact"]);
   assert.equal(impactStrengthForEvent({ type: "missile-ground-impact" }), HEAVY_IMPACT_STRENGTH["missile-ground-impact"]);
-  assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "player", damage: 2, blocked: false }), HEAVY_IMPACT_STRENGTH["heavy-tank-hit"]);
+  assert.equal(impactStrengthForEvent({ type: "tank-hit", faction: "player", damage: 2, blocked: false }), HEAVY_IMPACT_STRENGTH["heavy-tank-hit"]);
   assert.equal(impactStrengthForEvent({ type: "boss-phase-changed", enemy: "boss" }), 0);
 
   assert.equal(impactStrengthForEvent({ type: "shot-fired", source: "player", direction: "up" }), 0);
-  assert.equal(impactStrengthForEvent({ type: "brick-hit" }), 0);
-  assert.equal(impactStrengthForEvent({ type: "wall-hit", element: "brick", damaged: true, source: "player" }), 0);
-  assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "enemy-3", damage: 1, blocked: false, destroyed: false }), 0);
+  assert.equal(impactStrengthForEvent({ type: "wall-hit", material: "masonry", source: "player" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "wall-hit", material: "sandbag", source: "player" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "tank-hit", faction: "enemy", damage: 1, blocked: false, destroyed: false }), 0);
   assert.equal(FEEL_TIERS.light.shake, 0);
 
-  assert.equal(impactStrengthForEvent({ type: "enemy-destroyed", enemy: "enemy-3" }), 0);
-  assert.equal(impactStrengthForEvent({ type: "tank-hit", target: "player", damage: 1, blocked: false }), FEEL_TIERS.medium.shake);
-  assert.equal(impactStrengthForEvent({ type: "wall-hit", element: "steel", source: "player" }), FEEL_TIERS.medium.shake);
+  assert.equal(impactStrengthForEvent({ type: "tank-destroyed", target: 3 }), 0);
+  assert.equal(impactStrengthForEvent({ type: "tank-hit", faction: "player", damage: 1, blocked: false }), FEEL_TIERS.medium.shake);
+  assert.equal(impactStrengthForEvent({ type: "wall-hit", material: "steel", source: "player" }), FEEL_TIERS.medium.shake);
   assert.equal(FEEL_TIERS.medium.shake, 0.12);
 
   assert.equal(impactStrengthForEvent({ type: "shot-fired" }), 0);
   assert.equal(impactStrengthForEvent({ type: "shot-fired", source: "enemy" }), 0);
-  assert.equal(impactStrengthForEvent({ type: "enemy-shot-fired", enemy: "enemy-3" }), 0);
-  assert.equal(impactStrengthForEvent({ type: "wall-hit", element: "steel", source: "enemy" }), 0);
-  assert.equal(impactStrengthForEvent({ type: "wall-destroyed", element: "brick" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "enemy-spawned" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "wall-hit", material: "steel", source: "enemy" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "shots-collided" }), 0);
   assert.equal(impactStrengthForEvent({ type: "tank-hit", damage: 4, blocked: true }), 0);
-  assert.equal(impactStrengthForEvent({ type: "tank-destroyed", target: "enemy-3" }), 0);
+  assert.equal(impactStrengthForEvent({ type: "tank-destroyed", target: 3 }), 0);
   assert.equal(impactStrengthForEvent({ type: "unknown-event" }), 0);
   assert.equal(impactStrengthForEvent(null), 0);
 });
@@ -66,18 +80,18 @@ test("cannon fire and its routine hits leave the camera still on every frame", (
     for (const direction of ["up", "down", "left", "right"]) {
       const feedback = createCameraFeedback({ isReducedMotion: () => false });
       const camera = makeStubCamera();
-      const baseView = frameView(planStage(STAGES[0], GRID), 16 / 9);
+      const baseView = frameView(stagePlan(), 16 / 9);
       for (let frame = 0; frame < 30; frame += 1) {
         const events = [
           ...(frame % 6 === 0 ? [{ type: "shot-fired", source, direction }] : []),
           ...(frame % 6 === 3 ? [
-            { type: "brick-hit" },
+            { type: "wall-hit", material: "masonry", source: "player" },
             { type: "wall-hit", element: "brick", damaged: true, source },
-            { type: "enemy-destroyed", enemy: "enemy-4" },
+            { type: "tank-destroyed", target: 4 },
             { type: "boss-destroyed", enemy: "boss" },
             { type: "missile-impact", faction: "enemy" },
             { type: "bomb-exploded", hitTargetIds: ["enemy-3"] },
-            { type: "tank-hit", target: "enemy-3", damage: 2, blocked: false, destroyed: false },
+            { type: "tank-hit", faction: "enemy", damage: 2, blocked: false, destroyed: false },
           ] : []),
         ];
         assert.equal(feedback.triggerEvents(events), false, `${source} ${direction} fire cycle moves no camera`);
@@ -100,7 +114,7 @@ test("cannon fire and its routine hits leave the camera still on every frame", (
 test("heavy-impact camera offset is damped, bounded, settles to exact zero, and preserves framing", () => {
   const feedback = createCameraFeedback({ isReducedMotion: () => false });
   const camera = makeStubCamera();
-  const plan = planStage(STAGES[0], GRID);
+  const plan = stagePlan();
   const baseView = frameView(plan, 440 / 956);
   const originalPos = { ...baseView.position };
   const originalTarget = { ...baseView.target };

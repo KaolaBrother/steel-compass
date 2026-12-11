@@ -59,5 +59,5 @@ test("the next stage's address keeps the page options and drops the proving kit"
   assert.equal(stageHref("?stage=1&seed=7&quality=full", 2), "?stage=2&seed=7&quality=full");
   assert.equal(stageHref("", 2), "?stage=2");
   assert.equal(stageHref("?kit=desert&theme=4&seed=3", 1), "?seed=3&stage=1");
-  assert.equal(stagePageTitle("第一关 · 集市广场"), "竞技场 · 第一关 · 集市广场");
+  assert.equal(stagePageTitle("第一关 · 集市广场"), "钢铁罗盘 · 第一关 · 集市广场");
 });

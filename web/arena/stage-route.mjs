@@ -47,5 +47,5 @@ export function mapHref(search) {
 }
 
 export function stagePageTitle(title) {
-  return `竞技场 · ${title}`;
+  return `钢铁罗盘 · ${title}`;
 }

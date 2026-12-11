@@ -11,7 +11,6 @@ export const DESTRUCTION_FX_CAP = Object.freeze({
   embers: 12,
   rings: 6,
   turrets: 4,
-  cracks: 4,
   beams: 2,
 });
 
@@ -20,7 +19,6 @@ export const DESTRUCTION_TIMING = Object.freeze({
   fireballEnd: 0.4,
   tankEnd: 1.6,
   bossSecondariesEnd: 1.2,
-  eagleEnd: 1.6,
   reducedEnd: 0.3,
 });
 
@@ -164,7 +162,6 @@ export function applyDestructionCamera(camera, baseView, cue, shake = { x: 0, y:
 export function createDestructionFx(scene, options = {}) {
   const groundTop = options.groundTop ?? 0;
   const lightPool = options.lightPool ?? null;
-  const eagleHq = options.eagleHq ?? null;
   const onWreck = typeof options.onWreck === "function" ? options.onWreck : () => {};
   const isReducedMotion = typeof options.isReducedMotion === "function" ? options.isReducedMotion : prefersReducedMotion;
   const stats = { spawned: 0, dropped: 0, reclaimed: 0, started: 0, wrecks: 0, pulses: 0 };
@@ -241,11 +238,6 @@ export function createDestructionFx(scene, options = {}) {
     emissiveIntensity: 2.4,
     opacity: 0.66,
     side: "double",
-  });
-  const cracks = makePool("crack", DESTRUCTION_FX_CAP.cracks, BOX_GEOMETRY, {
-    color: 0x090807,
-    opacity: 0.92,
-    depthWrite: true,
   });
   const beams = makePool("beam", DESTRUCTION_FX_CAP.beams, BOX_GEOMETRY, {
     color: GOLD,
@@ -578,33 +570,6 @@ export function createDestructionFx(scene, options = {}) {
     });
   }
 
-  function spawnCrack(x, z, index) {
-    const offsets = [
-      [-0.34, 0.95, 0.94, -0.45],
-      [0.12, 1.22, 0.96, 0.32],
-      [0.38, 0.72, 0.95, -0.2],
-      [-0.05, 1.48, 0.9, 0.55],
-    ];
-    const [dx, y, dz, rz] = offsets[index % offsets.length];
-    spawn(cracks, {
-      kind: "eagle-crack",
-      priority: 7,
-      x: x + dx,
-      y: groundTop + y,
-      z: z + dz,
-      life: 0.48,
-      sx: 0.045,
-      sy: 0.62,
-      sz: 0.035,
-      s0: 0.15,
-      s1: 1,
-      rz,
-      opacity: 0.94,
-      fadeAt: 0.78,
-      color: 0x090807,
-    });
-  }
-
   function smallBlast(x, z, palette, scale, seedBase) {
     spawnFireball(x, z, scale, 6);
     spawnRing(x, z, scale * 0.65, 5);
@@ -677,45 +642,13 @@ export function createDestructionFx(scene, options = {}) {
     return steps;
   }
 
-  function eagleSteps(seq) {
-    if (seq.reduced) {
-      return [
-        { at: 0, run: () => {
-          spawnFlash(seq.x, seq.z, 1.25, 8);
-          spawnSmoke(seq.x, seq.z, 1.1, 3, seq.seed, 0.3);
-          eagleHq?.setState?.("destroyed", 0);
-        } },
-      ];
-    }
-    return [
-      { at: 0, run: () => {
-        eagleHq?.setState?.("threatened", 1);
-        spawnFlash(seq.x, seq.z, 1.05, 8);
-        pulse(seq.x, seq.z, 0xffc34d, 30, 7, 0.3, 8);
-      } },
-      { at: 0.12, run: () => spawnCrack(seq.x, seq.z, 0) },
-      { at: 0.25, run: () => spawnCrack(seq.x, seq.z, 1) },
-      { at: 0.38, run: () => spawnCrack(seq.x, seq.z, 2) },
-      { at: 0.55, run: () => {
-        eagleHq?.setState?.("destroyed", 0);
-        spawnFireball(seq.x, seq.z, 1.3, 8);
-        spawnRing(seq.x, seq.z, 1.35, 8);
-        spawnDebris(seq.x, seq.z, { hull: 0xd7d0bd, turret: GOLD, track: 0x696457, accent: GOLD }, 1.1, 6, 8, seq.seed);
-      } },
-      { at: 0.66, run: () => {
-        spawnSmoke(seq.x, seq.z, 1.25, 4, seq.seed);
-        spawnEmbers(seq.x, seq.z, 1.1, seq.seed);
-      } },
-    ];
-  }
-
   function addSequence(type, x, z, kind) {
     if (sequences.length >= DESTRUCTION_FX_CAP.sequences) {
       sequences.shift();
       stats.dropped += 1;
     }
     seed += 1;
-    const scale = type === "boss" ? 1.35 : type === "eagle" ? 1.25 : 1;
+    const scale = type === "boss" ? 1.35 : 1;
     const seq = {
       type,
       x,
@@ -725,13 +658,13 @@ export function createDestructionFx(scene, options = {}) {
       seed,
       age: 0,
       reduced: isReducedMotion(),
-      palette: type === "eagle" ? null : paletteFor(kind),
+      palette: paletteFor(kind),
       steps: [],
       stepIndex: 0,
       wrecked: false,
     };
     seq.duration = seq.reduced ? DESTRUCTION_TIMING.reducedEnd : type === "boss" ? 1.55 : DESTRUCTION_TIMING.tankEnd;
-    seq.steps = type === "boss" ? bossSteps(seq) : type === "eagle" ? eagleSteps(seq) : tankSteps(seq);
+    seq.steps = type === "boss" ? bossSteps(seq) : tankSteps(seq);
     sequences.push(seq);
     stats.started += 1;
     runSteps(seq);
@@ -803,10 +736,6 @@ export function createDestructionFx(scene, options = {}) {
           addSequence("boss", event.x, event.y, event.encounter ?? "boss");
         }
         pendingFinaleBoss = true;
-        dirty = true;
-      }
-      if (event?.type === "wall-destroyed" && event.element === "eagle" && !sequences.some((seq) => seq.type === "eagle")) {
-        addSequence("eagle", event.x, event.y, "eagle");
         dirty = true;
       }
       if (event?.type === "player-respawned") {
@@ -887,7 +816,7 @@ export function createDestructionFx(scene, options = {}) {
       seq.age += dt;
       if (runSteps(seq)) dirty = true;
       if (seq.age >= seq.duration) {
-        if (!seq.wrecked && seq.type !== "eagle") {
+        if (!seq.wrecked) {
           seq.wrecked = true;
           stats.wrecks += 1;
           onWreck(seq.x, seq.z, seq.kind);
@@ -896,7 +825,7 @@ export function createDestructionFx(scene, options = {}) {
         dirty = true;
       }
     }
-    for (const pool of [spheres, debris, embers, rings, cracks, beams]) {
+    for (const pool of [spheres, debris, embers, rings, beams]) {
       for (const slot of pool) if (slot.active && updateLeaf(slot, dt)) dirty = true;
     }
     for (const slot of turrets) if (slot.active && updateTurret(slot, dt)) dirty = true;
@@ -906,26 +835,11 @@ export function createDestructionFx(scene, options = {}) {
   function bind() {
     sequences.length = 0;
     pendingFinaleBoss = false;
-    for (const pool of [spheres, debris, embers, rings, cracks, beams]) {
+    for (const pool of [spheres, debris, embers, rings, beams]) {
       for (const slot of pool) releaseLeaf(slot);
     }
     for (const slot of turrets) releaseTurret(slot);
     return true;
-  }
-
-  function holdsGameOver() {
-    return sequences.some((seq) => seq.type === "eagle" && seq.age < seq.duration);
-  }
-
-  function cameraCue() {
-    const seq = sequences.find((entry) => entry.type === "eagle");
-    if (!seq || seq.reduced) return null;
-    return {
-      x: seq.x,
-      y: groundTop + 1.05,
-      z: seq.z,
-      amount: easeOut(clamp01(seq.age / 0.52)),
-    };
   }
 
   function countActive(pool) {
@@ -941,7 +855,6 @@ export function createDestructionFx(scene, options = {}) {
         debris: countActive(debris),
         embers: countActive(embers),
         rings: countActive(rings),
-        cracks: countActive(cracks),
         beams: countActive(beams),
         turrets: turrets.filter((slot) => slot.active).length,
       },
@@ -950,14 +863,12 @@ export function createDestructionFx(scene, options = {}) {
         debris: debris.length,
         embers: embers.length,
         rings: rings.length,
-        cracks: cracks.length,
         beams: beams.length,
         turrets: turrets.length,
       },
-      holdingGameOver: holdsGameOver(),
       ...stats,
     };
   }
 
-  return { handleEvents, update, bind, holdsGameOver, cameraCue, snapshot, clear: bind };
+  return { handleEvents, update, bind, snapshot, clear: bind };
 }

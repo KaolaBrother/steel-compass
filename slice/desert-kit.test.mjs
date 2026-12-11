@@ -5,7 +5,7 @@ import { compileArena, navCellIndex } from "./arena/compile.mjs";
 import { evaluateArena } from "./arena/rules.mjs";
 import { arena, emplacement, pipeline, polygon, polyline, sandstorm } from "./arena/spec.mjs";
 import { DESERT_PROVING, DESERT_PROVING_STAGE } from "./arenas/desert-proving.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { canSee, createPerception, perceive } from "./ai/perception.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { candidatesFor, createFireControl, stepFireControl } from "./fire-control.mjs";
