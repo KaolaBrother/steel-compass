@@ -35,22 +35,25 @@ test("the composer carries one named shader pass and no texture or external refe
   assert.doesNotMatch(LOOK_WGSL, /https?:/);
 });
 
-test("full quality installs the look pass and lite clears the chain", () => {
+test("both tiers install the look pass and a preset without one clears the chain", () => {
   const engine = recordingEngine();
-  const full = applyLook(engine, QUALITY_PRESETS.full, { cloud: [0.045, 0.02, 0] });
-  assert.equal(full.ok, true);
-  assert.equal(full.look, true);
+  const high = applyLook(engine, QUALITY_PRESETS.high, { cloud: [0.045, 0.02, 0] });
+  assert.equal(high.ok, true);
+  assert.equal(high.look, true);
   assert.equal(engine.calls[0].passes[0].name, "look");
   assert.deepEqual(engine.calls[0].passes[0].uniforms.cloud.value, [0.045, 0.02, 0, 0]);
-  const lite = applyLook(engine, QUALITY_PRESETS.lite);
-  assert.equal(lite.look, false);
-  assert.deepEqual(engine.calls[1], { passes: [], textures: {} });
+  const low = applyLook(engine, QUALITY_PRESETS.low, { cloud: [0.045, 0.02, 0] });
+  assert.equal(low.look, true);
+  assert.deepEqual(engine.calls[1].passes, engine.calls[0].passes);
+  const bare = applyLook(engine, { ...QUALITY_PRESETS.low, look: false });
+  assert.equal(bare.look, false);
+  assert.deepEqual(engine.calls[2], { passes: [], textures: {} });
 });
 
 test("a missing or failing composer leaves the game running without the look", () => {
-  assert.equal(applyLook({}, QUALITY_PRESETS.full), null);
-  assert.equal(applyLook(null, QUALITY_PRESETS.full), null);
-  const failed = applyLook(recordingEngine(new Error("no composer")), QUALITY_PRESETS.full);
+  assert.equal(applyLook({}, QUALITY_PRESETS.high), null);
+  assert.equal(applyLook(null, QUALITY_PRESETS.high), null);
+  const failed = applyLook(recordingEngine(new Error("no composer")), QUALITY_PRESETS.high);
   assert.equal(failed.ok, false);
   assert.match(failed.error, /no composer/);
 });

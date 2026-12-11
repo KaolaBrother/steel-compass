@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BATTLEFIELD_LIGHTING, TONE_MAPPING, applyBattlefieldLighting, readEngineLightingState } from "./lighting.mjs";
+import { BATTLEFIELD_LIGHTING, DRAW_ROUTE, TONE_MAPPING, applyBattlefieldLighting, readEngineLightingState, requestDrawRoute } from "./lighting.mjs";
 import { TANK_KINDS, createTankModel } from "./tank-models.mjs";
 
 function makeFakeEngine() {
@@ -180,4 +180,15 @@ test("tanks enable shadows only on primary silhouette leaves and keep pads and s
       assert.equal(mesh.receiveShadow, false);
     }
   }
+});
+
+test("requestDrawRoute asks for the direct draw route and survives an engine without it", () => {
+  const calls = [];
+  assert.equal(DRAW_ROUTE, "force_original");
+  assert.equal(requestDrawRoute({ set_meshlet_route_mode: (mode) => calls.push(mode) }), DRAW_ROUTE);
+  assert.equal(requestDrawRoute({ set_meshlet_route_mode: (mode) => calls.push(mode) }, "auto"), "auto");
+  assert.deepEqual(calls, ["force_original", "auto"]);
+  assert.equal(requestDrawRoute({}), null);
+  assert.equal(requestDrawRoute(null), null);
+  assert.equal(requestDrawRoute({ set_meshlet_route_mode() { throw new Error("no route"); } }), null);
 });

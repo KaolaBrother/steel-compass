@@ -235,7 +235,7 @@ function lightEngine() {
 test("of the eight authored lamps, the four nearest the view are live", () => {
   assert.equal(arena.view.lamps.length, 8);
   const engine = lightEngine();
-  const pool = createLightPool(engine, QUALITY_PRESETS.full);
+  const pool = createLightPool(engine, QUALITY_PRESETS.high);
   for (const focus of [[-18, -12], [10, 14], [0, 0]]) {
     pool.setLamps(nearestLamps(arena.view.lamps, focus[0], focus[1], FORT_LOOK.lamp));
     const live = engine.lights.slice(0, LIGHT_POOL.lamps).filter((l) => l.enabled).map((l) => [l.position[0], l.position[2]]);

@@ -187,3 +187,49 @@ test("the chosen difficulty is kept in v2; saves without it read as standard", (
   assert.equal(createArenaRecords({ storage: memoryStorage() }).difficulty(), "normal");
   assert.equal(createArenaRecords({ storage: null }).setDifficulty("easy"), "easy");
 });
+
+test("the chosen quality is kept in v2; saves without it read as auto", () => {
+  const legacy = JSON.stringify({ v: 2, unlockedThrough: 3, stages: {}, seen: {}, loadout: LOADOUT.start, difficulty: "easy", gauntlet: null, seeded: null });
+  assert.equal(parseArenaRecords(legacy).quality, "auto");
+  const storage = memoryStorage({ [ARENA_RECORDS.key]: legacy });
+  const records = createArenaRecords({ storage });
+  assert.equal(records.quality(), "auto");
+  assert.equal(records.setQuality("low"), "low");
+  assert.equal(JSON.parse(storage.map.get(ARENA_RECORDS.key)).quality, "low");
+  assert.equal(JSON.parse(storage.map.get(ARENA_RECORDS.key)).difficulty, "easy");
+  assert.equal(createArenaRecords({ storage }).quality(), "low");
+  assert.equal(records.snapshot().quality, "low");
+  assert.equal(records.setQuality("ultra"), "low", "an unknown choice changes nothing");
+  assert.equal(records.setQuality("high"), "high");
+  assert.equal(createArenaRecords({ storage }).quality(), "high");
+  const damaged = JSON.parse(legacy);
+  damaged.quality = "lite";
+  assert.equal(parseArenaRecords(JSON.stringify(damaged)).quality, "auto");
+  assert.equal(createArenaRecords({ storage: null }).setQuality("low"), "low");
+});
+
+test("what the quality monitor learns lives in session storage and never in the v2 record", () => {
+  const storage = memoryStorage();
+  const session = memoryStorage();
+  const { qualityMemory } = createArenaRecords({ storage, session });
+  assert.equal(qualityMemory.read(), null);
+  const learned = { tier: "low", step: 1, settled: false, trail: [{ tier: "high", step: 0, mean: 33.3 }, { tier: "low", step: 0, mean: 33.4 }] };
+  assert.equal(qualityMemory.write(learned), true);
+  assert.deepEqual(session.writes, [ARENA_RECORDS.qualityKey]);
+  assert.deepEqual(storage.writes.filter((key) => key === ARENA_RECORDS.qualityKey), []);
+  assert.deepEqual(qualityMemory.read(), learned);
+  assert.deepEqual(createArenaRecords({ storage, session }).qualityMemory.read(), learned);
+  assert.equal(qualityMemory.write({ tier: "ultra", step: 0 }), false);
+  assert.deepEqual(qualityMemory.read(), learned);
+  session.map.set(ARENA_RECORDS.qualityKey, "{broken");
+  assert.equal(qualityMemory.read(), null);
+  session.map.set(ARENA_RECORDS.qualityKey, JSON.stringify({ tier: "low", step: 7 }));
+  assert.equal(qualityMemory.read(), null);
+  const silent = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); }, removeItem() { throw new Error("denied"); } };
+  const denied = createArenaRecords({ storage: memoryStorage(), session: silent }).qualityMemory;
+  assert.equal(denied.read(), null);
+  assert.equal(denied.write(learned), false);
+  const none = createArenaRecords({ storage: memoryStorage(), session: null }).qualityMemory;
+  assert.equal(none.read(), null);
+  assert.equal(none.write(learned), false);
+});

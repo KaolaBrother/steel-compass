@@ -215,6 +215,18 @@ export function requestShadowMapSize(engineModule, size = STAGE_SHADOW_MAP_SIZE)
   }
 }
 
+export const DRAW_ROUTE = "force_original";
+
+export function requestDrawRoute(engineModule, mode = DRAW_ROUTE) {
+  if (typeof engineModule?.set_meshlet_route_mode !== "function") return null;
+  try {
+    engineModule.set_meshlet_route_mode(mode);
+    return mode;
+  } catch {
+    return null;
+  }
+}
+
 export function applyStageTheme(engineModule, theme, quality, fogScale = 1) {
   const base = applyBattlefieldLighting(engineModule, {
     sun: theme.sun,

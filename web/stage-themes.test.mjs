@@ -134,8 +134,8 @@ test("applying theme A and then theme B leaves the same engine state as applying
 test("applyStageTheme sets clear colour, grade, vignette, fog colour and quality switches", () => {
   const engine = makeRecordingEngine();
   const theme = STAGE_THEMES[4];
-  const full = applyStageTheme(engine, theme, QUALITY_PRESETS.full);
-  assert.equal(full.biome, "desert");
+  const high = applyStageTheme(engine, theme, QUALITY_PRESETS.high);
+  assert.equal(high.biome, "desert");
   assert.deepEqual(engine.globals.get("set_clear_color"), [...theme.clear, 1]);
   assert.deepEqual(engine.globals.get("set_temperature"), [0.1]);
   assert.deepEqual(engine.globals.get("set_vignette"), [0.3, 0.75]);
@@ -146,17 +146,17 @@ test("applyStageTheme sets clear colour, grade, vignette, fog colour and quality
   assert.deepEqual(engine.globals.get("set_sun_direction"), [65, 20, 3.3]);
   assert.deepEqual(engine.globals.get("set_fog_density"), [0]);
 
-  applyStageTheme(engine, theme, QUALITY_PRESETS.lite);
+  applyStageTheme(engine, theme, QUALITY_PRESETS.low);
   assert.deepEqual(engine.globals.get("set_bloom_intensity"), [0]);
-  assert.deepEqual(engine.globals.get("set_resolution_scale"), [0.85]);
+  assert.deepEqual(engine.globals.get("set_resolution_scale"), [1]);
   assert.deepEqual(engine.globals.get("set_fog_color"), [...theme.fog.color]);
 });
 
 test("applyStageTheme scales the theme fog density by the view's fog scale", () => {
   const engine = makeRecordingEngine();
   const theme = STAGE_THEMES[5];
-  applyStageTheme(engine, theme, QUALITY_PRESETS.full);
+  applyStageTheme(engine, theme, QUALITY_PRESETS.high);
   assert.deepEqual(engine.globals.get("set_fog_density"), [theme.fog.density]);
-  applyStageTheme(engine, theme, QUALITY_PRESETS.full, 0.5);
+  applyStageTheme(engine, theme, QUALITY_PRESETS.high, 0.5);
   assert.deepEqual(engine.globals.get("set_fog_density"), [theme.fog.density * 0.5]);
 });

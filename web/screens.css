@@ -244,7 +244,8 @@
   text-align: center;
 }
 
-.amap-difficulty {
+.amap-difficulty,
+.quality-row {
   order: -1;
   display: flex;
   align-self: center;
@@ -257,18 +258,21 @@
   background: rgba(10, 13, 19, 0.72);
 }
 
-.amap-difficulty[hidden] {
+.amap-difficulty[hidden],
+.quality-row[hidden] {
   display: none;
 }
 
-.amap-difficulty-label {
+.amap-difficulty-label,
+.quality-row-label {
   padding: 0 6px 0 10px;
   color: var(--ui-steel);
   font-size: var(--ui-text-xs);
   letter-spacing: 0.18em;
 }
 
-.amap-difficulty-option {
+.amap-difficulty-option,
+.quality-row-option {
   min-width: 76px;
   min-height: 44px;
   padding: 0 18px;
@@ -284,15 +288,26 @@
   touch-action: manipulation;
 }
 
-.amap-difficulty-option[data-selected="true"] {
+.amap-difficulty-option[data-selected="true"],
+.quality-row-option[data-selected="true"] {
   border-color: var(--ui-player);
   background: rgba(255, 200, 61, 0.16);
   color: var(--ui-player);
 }
 
-.amap-difficulty-option:focus-visible {
+.amap-difficulty-option:focus-visible,
+.quality-row-option:focus-visible {
   outline: 2px solid var(--ui-player);
   outline-offset: 2px;
+}
+
+.quality-row-option {
+  min-width: 64px;
+}
+
+.arena-paused .quality-row {
+  order: 0;
+  margin: 14px 0 0;
 }
 
 .campaign-route {

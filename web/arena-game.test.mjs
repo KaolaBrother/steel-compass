@@ -456,8 +456,8 @@ test("the arena page reaches browser storage only through its records and checkp
     assert.ok(!/3dbattlecity:/.test(text), `${file} names a storage key`);
   }
   const records = readFileSync(new URL("./arena/records.mjs", import.meta.url), "utf8");
-  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:gauntlet:run", "3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
-  assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]).sort(), ["ARENA_RECORDS.key", "ARENA_RECORDS.runKey"]);
+  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:gauntlet:run", "3dbattlecity:quality:session", "3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
+  assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]).sort(), ["ARENA_RECORDS.key", "ARENA_RECORDS.qualityKey", "ARENA_RECORDS.runKey"]);
   const checkpoint = readFileSync(new URL("./arena/checkpoint.mjs", import.meta.url), "utf8");
   assert.deepEqual([...checkpoint.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:checkpoint:v1", "3dbattlecity:checkpoint:v2"]);
   const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -524,6 +524,25 @@ test("the sound warm-up starts at boot and its frames stay out of the quality mo
   const prepared = game.indexOf("audio.prepare()");
   assert.ok(prepared > 0 && prepared < game.indexOf("await engine.default()"));
   assert.match(game, /!audio\.warming\(\) && quality\.update\(frameMs\)/);
+});
+
+test("the page resolves its tier before the renderer starts, sizes the canvas from it and takes the direct draw route", () => {
+  const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
+  const created = game.indexOf("const quality = createQuality({ search: window.location.search, setting: records.quality(), device: readDevice(window), memory: records.qualityMemory })");
+  assert.ok(created > 0 && created < game.indexOf("await engine.default()"));
+  assert.match(game, /const shadowMapSize = Math\.min\([^;]+quality\.preset\.shadowMapSize,\s*\);/);
+  const routed = game.indexOf("requestDrawRoute(engine)");
+  assert.ok(routed > game.indexOf("await renderer.init()") && routed < game.indexOf("new App({ renderer })"));
+  assert.match(game, /renderSize\(\{ cssWidth, cssHeight, devicePixelRatio: window\.devicePixelRatio \|\| 1 \}, quality\.preset, quality\.pixelScale\)/);
+  assert.ok(!/maxRenderPixels|maxPixelRatio/.test(game));
+  assert.match(game, /dofAt && quality\.preset\.dof/);
+  assert.match(game, /quality\.update\(frameMs\)\) applyQuality\("quality-step"\)/);
+  assert.match(game, /const kept = records\.setQuality\(key\);\s*if \(quality\.choose\(kept\)\) applyQuality\("quality-choice"\)/);
+  assert.match(game, /quality: \{ value: quality\.setting, onChange: \(key\) => chooseQuality\(key\) \}/);
+  const screens = readFileSync(new URL("./arena/screens.mjs", import.meta.url), "utf8");
+  assert.match(screens, /createQualityControl\(document, \{ value: quality\.value, onChange: quality\.onChange \}\)/);
+  const applied = game.slice(game.indexOf("function applyQuality(reason)"), game.indexOf("function chooseQuality(key)"));
+  for (const call of ["applyStageTheme(engine, theme, quality.preset)", "applyLook(engine, quality.preset, theme.look)", "lightPool.setQuality(quality.preset)", "applyViewport()"]) assert.ok(applied.includes(call), call);
 });
 
 test("the intro hides the HUD band and the callouts from the first paint", () => {

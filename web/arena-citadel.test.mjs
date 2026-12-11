@@ -179,7 +179,7 @@ test("the crucible's metal is crust when cool, hot under its warning, molten and
     const ctx = createWorldProps(arena);
     const state = createWorldPropsState(ctx, { seed: 1 });
     const engine = lightEngine();
-    const lightPool = createLightPool(engine, QUALITY_PRESETS.full);
+    const lightPool = createLightPool(engine, QUALITY_PRESETS.high);
     const view = createWorldView({ scene: new Scene(), arena, lightPool, look: "foundry" });
     const toy = view.toys.toys.find((t) => t.prop.kind === "crucible");
     const rows = [];
@@ -237,7 +237,7 @@ test("of the eight authored lamps, the four nearest the view are live", () => {
   assert.equal(arena.view.lamps.length, 8);
   for (const look of ["forecourt", "foundry"]) {
     const engine = lightEngine();
-    const pool = createLightPool(engine, QUALITY_PRESETS.full);
+    const pool = createLightPool(engine, QUALITY_PRESETS.high);
     for (const focus of [[-20, 12], [12, 4], [0, -15]]) {
       pool.setLamps(nearestLamps(arena.view.lamps, focus[0], focus[1], CITADEL_LOOKS[look].lamp));
       const live = engine.lights.slice(0, LIGHT_POOL.lamps).filter((l) => l.enabled).map((l) => [l.position[0], l.position[2]]);

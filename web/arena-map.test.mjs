@@ -7,6 +7,7 @@ import { compileArena } from "../slice/arena/compile.mjs";
 import { gauntletDay } from "../slice/gauntlet.mjs";
 import { GAUNTLET_MAP_LABELS, MAP_LABELS, arenaMapGroups, createArenaCampaignMap, paintArenaThumb } from "./arena/campaign-map.mjs";
 import { STAGE_01_ENCOUNTER, STAGE_01_MEDALS } from "../slice/arenas/stage-01.mjs";
+import { QUALITY_LABELS, createQualityControl } from "./arena/quality-control.mjs";
 import { stageTheme } from "./stage-themes.mjs";
 
 function fakeContext() {
@@ -313,4 +314,56 @@ test("the map offers an easy / standard toggle after the existing children and k
   const { m: plain } = map(bare, fakeRecords({}, 2));
   assert.equal(bare.children[4].hidden, true);
   assert.equal(plain.state().difficulty, "normal");
+});
+
+test("the map offers the auto / high / low quality choice after the difficulty row and keeps it in the records", () => {
+  let chosen = "auto";
+  const asked = [];
+  const records = { ...fakeRecords({}, 2), quality: () => chosen, setQuality: (key) => { asked.push(key); chosen = key; return chosen; } };
+  const host = fakeElement();
+  const { m } = map(host, records);
+  assert.equal(host.children[4].classList.contains("amap-difficulty"), true);
+  const row = host.children[5];
+  assert.equal(row.classList.contains("quality-row"), true);
+  assert.equal(row.attributes.role, "radiogroup");
+  assert.equal(row.attributes["aria-label"], QUALITY_LABELS.title);
+  assert.equal(row.hidden, false);
+  const [label, auto, high, low] = row.children;
+  assert.equal(label.textContent, "画质");
+  assert.deepEqual([auto.textContent, high.textContent, low.textContent], ["自动", "高", "低"]);
+  assert.deepEqual([auto.dataset.control, high.dataset.control, low.dataset.control], ["quality-auto", "quality-high", "quality-low"]);
+  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["true", "false", "false"]);
+  assert.equal(m.state().quality, "auto");
+  low.click();
+  assert.deepEqual(asked, ["low"]);
+  assert.equal(m.state().quality, "low");
+  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true"]);
+  assert.deepEqual([auto, high, low].map((b) => b.dataset.selected), ["false", "false", "true"]);
+  high.click();
+  assert.equal(chosen, "high");
+  assert.equal(row.dataset.quality, "high");
+  const bare = fakeElement();
+  const { m: plain } = map(bare, fakeRecords({}, 2));
+  assert.equal(bare.children[5].hidden, true);
+  assert.equal(plain.state().quality, null);
+});
+
+test("the quality control paints what its owner kept, not what was tapped", () => {
+  const asked = [];
+  const control = createQualityControl(doc, { value: "low", onChange: (key) => { asked.push(key); return key === "high" ? "low" : key; } });
+  const [, auto, high, low] = control.row.children;
+  assert.deepEqual([auto, high, low].map((b) => b.attributes.role), ["radio", "radio", "radio"]);
+  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true"]);
+  high.click();
+  assert.deepEqual(asked, ["high"]);
+  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true"]);
+  auto.click();
+  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["true", "false", "false"]);
+  assert.equal(control.paint("ultra"), "auto");
+  assert.equal(control.paint("high"), "high");
+  assert.equal(high.dataset.selected, "true");
+  const plain = createQualityControl(doc);
+  assert.equal(plain.row.dataset.quality, "auto");
+  plain.row.children[3].click();
+  assert.equal(plain.row.dataset.quality, "low");
 });
