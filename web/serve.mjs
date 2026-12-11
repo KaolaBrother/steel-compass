@@ -38,6 +38,7 @@ const mimeTypes = new Map([
   [".png", "image/png"],
   [".svg", "image/svg+xml"],
   [".ico", "image/x-icon"],
+  [".glb", "model/gltf-binary"],
 ]);
 
 const port = Number(process.env.PORT ?? process.argv[2] ?? 8443);

@@ -96,12 +96,53 @@ decal and apron — so a stage is a handful of draw calls, not a mesh per cell. 
 [`slice/world-props.mjs`](../slice/world-props.mjs) and draw through the arena's own view
 modules.
 
+Every layer carries one procedural 128 px detail tile, mapped in world metres so the grain
+keeps one scale across a stage: [`web/arena/world-detail.mjs`](../web/arena/world-detail.mjs)
+names the tile of each look's ground and of each material, and
+[`web/arena/detail-patterns.mjs`](../web/arena/detail-patterns.mjs) paints them. The same
+module bakes the contact shade into vertex colours — the ground darkens within 1.4 m of a
+solid and a wall darkens toward its foot — on a ground mesh refined to half a metre only
+near solids, so no screen-space occlusion pass runs. The destructible chunks of
+[`web/arena/masonry.mjs`](../web/arena/masonry.mjs) wear the brick tile with the same foot
+shade.
+
+## Units, the look pass and sound
+
+The tanks, the three bosses and the objective units are modelled in Forma, one source per
+unit under [`web/models/src/`](../web/models/src/), and baked by
+[`web/models/bake.mjs`](../web/models/bake.mjs) into one file,
+[`web/models/units.glb`](../web/models/units.glb): quantised attributes, occlusion baked into
+the vertex colours, and each unit's turret pivot, muzzle and track measurements in its node
+extras. [`web/arena/unit-models.mjs`](../web/arena/unit-models.mjs) reads it with
+[`web/glb-geometry.mjs`](../web/glb-geometry.mjs) and
+[`web/arena/tank-view.mjs`](../web/arena/tank-view.mjs) draws each unit as the same four
+meshes as before — hull, turret, two tracks — so the mesh budget is unchanged. A material
+name is a paint role: `hull`, `turret` and `accent` take the faction's colours, the rest keep
+their authored colour. When the file is missing the procedural builds draw instead.
+
+The `full` preset installs one post-process pass,
+[`web/arena/look-pass.mjs`](../web/arena/look-pass.mjs), on the engine's composer chain: an
+ink outline from the depth gap to the four neighbours, cloud shadows that drift in world
+space, a cool-shadow and warm-light split tone, a contrast curve, saturation and grain. A
+theme entry may carry a `look` override and a `lampGain`; a storm fades the outline and the
+cloud shadows so the whiteout stays a whiteout. `lite` installs no pass.
+
+A sound cue is one to three layers in [`web/audio.mjs`](../web/audio.mjs): a recorded stem
+from [`web/audio/sfx/`](../web/audio/sfx/) when it has decoded, the seeded recipe of
+[`web/audio/sfx-synth.mjs`](../web/audio/sfx-synth.mjs) otherwise. Effects and the music of
+[`web/bgm.mjs`](../web/bgm.mjs) meet on one bus with a shared reverb, a compressor and a
+ceiling below full scale, and a heavy cue ducks the music for a moment. The recipes render in
+short slices from page load, before the first gesture creates the audio context, and
+[`web/quality.mjs`](../web/quality.mjs) is not fed the frames those slices stretch, so the
+warm-up cannot cost a phone its `full` preset.
+
 ## The theme table and how to add or tune a stage
 
 [`web/stage-themes.mjs`](../web/stage-themes.mjs) is the one table of the look: ten frozen
 entries keyed by level plus one `menu` entry. Each entry carries `biome`, `hour`, `sun`,
 `ambient`, `hemisphere`, `clear`, `fog`, `bloom`, `grade` (exposure, contrast, saturation,
-temperature, tint), `vignette`, up to four `lamps` and a `palette`.
+temperature, tint), `vignette`, up to four `lamps`, a `palette`, and optionally a `lampGain`
+and a `look` override for the look pass.
 [`web/lighting.mjs`](../web/lighting.mjs) applies the whole entry
 on every stage bind, and a test proves that applying theme A then theme B leaves the same
 engine state as applying B alone.
@@ -135,10 +176,10 @@ decays quadratically, frees its slot, and a higher-priority pulse replaces the w
 
 [`web/quality.mjs`](../web/quality.mjs) defines two presets:
 
-| Preset | Lamps | Pulses | Bloom | Antialias | Resolution |
-|---|---|---|---|---|---|
-| `full` | 4 | yes | yes | FXAA | 1.0 |
-| `lite` | 2 | no | no | FXAA | 0.85 |
+| Preset | Lamps | Pulses | Bloom | Look pass | Antialias | Resolution |
+|---|---|---|---|---|---|---|
+| `full` | 4 | yes | yes | yes | FXAA | 1.0 |
+| `lite` | 2 | no | no | no | FXAA | 0.85 |
 
 While playing, a rolling p95 over 120 frame intervals above 22 ms drops `full` to `lite` once
 and never back up in the same session. `?quality=full` or `?quality=lite` forces a preset and

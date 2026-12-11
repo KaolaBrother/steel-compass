@@ -136,7 +136,7 @@ Three findings shaped this blueprint more than the rest:
 | Effects | `web/destruction-fx.mjs`, `web/combat-fx.mjs`, `web/shell-fx.mjs`, `web/feel.mjs`, `web/camera-feedback.mjs`, `web/telegraph-fx.mjs`, `web/duel-fx.mjs`, `web/pickup-fx.mjs`, `web/missile-trail.mjs`, `web/bomber-pass-view.mjs`, `web/battle-scars.mjs` | already take world positions; rubble is re-keyed from cells to chunks |
 | Tanks | `web/tank-models.mjs`, `web/elite-tank-models.mjs`, `web/tank-geometry.mjs` (`facingYaw` takes any angle) | mesh count cut to four; the turret driven |
 | Interface | the UI kit, the HUD band, screens, stage flow, records, checkpoint and continue flow, `web/event-guards.mjs`, `web/touch-controls.mjs`, gamepad polling | new HUD elements (§5.4) |
-| Audio | `web/audio.mjs` (all cues synthesised, eight voices), `web/bgm.mjs` (ten gapless tracks), `web/flow-score.mjs` | new cues, stereo placement (§5.5) |
+| Audio | `web/audio.mjs` (all cues synthesised, eight voices; since #181 each cue plays a recorded stem with the synthesised recipe as fallback, §12), `web/bgm.mjs` (ten gapless tracks), `web/flow-score.mjs` | new cues, stereo placement (§5.5) |
 | Method | the proxy perf profiles (#126), the real-touch driver (#133, #114), the readability audit (#124), the capture book (#115) | reused as the acceptance checks of the DAG |
 
 ### 1.4 Removed at cutover (issue F5)
@@ -1589,6 +1589,151 @@ The touch-feel rows of §0 and §8 now record the Owner's waiver of the hands-on
 (#154) and the real-touch clears that stand in its place.
 
 No defect larger than these was found; F4 files no new issue.
+
+## 12. Release polish (F6, #181)
+
+F6 played the build `main` shipped at `f151340` end to end by real input, fixed what it found,
+raised the look, the units and the sound under the Owner's directive of 2026-12-11, and verified
+the result. The report on #181 carries every number below with its command; the evidence files
+are under `.kaola/qa/issue-181/`, and the before and after captures are
+[release-captures/README.md](release-captures/README.md). `slice/` is unchanged: every stage,
+rule and number of §10 stands.
+
+### 12.1 What the playthrough found
+
+The shipped build cleared all ten stages by touch at 440×956 and by keyboard at 1280×720 with no
+`commit-error`, tick error or page error, at most 170 meshes and 7 lights; the loadout change,
+pause, Continue after a reload, the map and the Gauntlet entry all worked. What it showed:
+
+- **Two teaching chips on neighbouring anchors covered each other.** `chipSpot`
+  (`web/arena/teaching.mjs`) placed each chip against the protected rectangles only; it now also
+  avoids the chips already placed in the frame and tries three rings of spots.
+- **The supply cards carried an English subtitle** under each Chinese name; it is removed.
+- **Every load asked for `/favicon.ico` and got a 404** (the eight stray requests of §11.1). The
+  page now links `web/emblem.svg`, the compass mark the map also wears.
+- **The map was a bare grid of numbered tiles.** It now opens with the emblem, the name, the
+  line 「十道战场 · 自清晨至围城之夜」 and each stage's name under its tile.
+- **A boss's or objective's name label sat on the unit it named.** The label now sits above the
+  marker arrow, and the HUD band draws over any marker that slides under it.
+- **The HUD band and the phase chips showed over the scene behind the loadout card.** They are
+  hidden while the intro is up, from the first paint.
+- **A blown ammunition dump left a near-black block** that read as a hole in the ground; its
+  char colour is lifted to a burnt grey.
+- **The world read as flat colour** — ground, road, water and walls of one tone each — and the
+  units as box builds. That is the look work of §12.2.
+
+Stage length is left as shipped: the clears of §12.3 run 33–209 s against pars of 55–175 s.
+
+### 12.2 What landed
+
+- **Surfaces.** Every world layer carries one procedural 128 px detail tile mapped in world
+  metres (`web/arena/detail-patterns.mjs`, `web/arena/world-detail.mjs`): paving, cobble,
+  sand, turf, earth, slab, plate, crag, plank, sack and masonry. The contact shade is baked into vertex colours on a ground mesh
+  refined to half a metre only near solids, so no occlusion pass runs. Destructible masonry
+  wears the brick tile with a shaded foot (`web/arena/masonry.mjs`). The world keeps its mesh
+  count but for one apron mesh.
+- **Units.** The player hulls, the enemy tanks, the three bosses and the objective units
+  (batteries, winch houses, strongpoints, the two convoys and the gunboat) are modelled in
+  Forma, one source each under `web/models/src/`, and baked by
+  `web/models/bake.mjs` into one file, `web/models/units.glb`: 20 models, 32,582 triangles
+  (856–3,576 a unit), 1,387,716 bytes, loaded once by relative URL. `web/glb-geometry.mjs`
+  reads it and `web/arena/tank-view.mjs` draws each unit as the same four meshes as before, so
+  the mesh budget is unchanged; a failed fetch leaves the procedural builds in place. Forma's
+  JavaScript package is a build-time tool only (GPL-3.0-or-later); nothing of it ships.
+- **Look pass.** One WGSL pass on the engine's composer chain (`web/arena/look-pass.mjs`), on
+  the `full` preset only: an ink outline from the depth gap to the four neighbours, cloud
+  shadows drifting in world space, a split tone, a contrast curve, saturation and grain. A
+  storm fades the outline and the clouds in four steps, so the whiteout stays a whiteout.
+- **Sound.** Each cue is one to three layers: one of 14 recorded stems (`web/audio/sfx/`,
+  359 KB in all) when it has decoded, the seeded recipe of `web/audio/sfx-synth.mjs` otherwise.
+  Effects and music meet on one bus with a shared reverb, a compressor and a ceiling. Measured
+  offline: effects alone rose from −27.8 to −16.1 LUFS; the worst-case mix peaks at −1.07 dBFS
+  with no full-scale sample, where the old mix reached +1.54 dBFS without ducking.
+- **Screens.** The map header and stage names, the label and intro fixes of §12.1, and the
+  emblem as the page icon.
+
+Three defects of this work itself were found and fixed before release:
+
+- **The game could not clear the look pass.** The engine rejects an empty composer chain whose
+  `textures` is a list; a drop to `lite` therefore kept the pass. The empty chain now carries a
+  map.
+- **The outline turned a sandstorm into a wireframe view** of everything inside it; the storm
+  veil above is the fix.
+- **The sound warm-up ran inside the first seconds of play.** The first tap queued 59 recipe
+  renders on the main thread: 318 ms in all and 56 ms at worst on the phone proxy, in frames
+  the quality monitor of `web/quality.mjs` was sampling. The recipes now render from page load,
+  back to back while no frame is on screen yet, and the monitor is not fed a frame a warm-up
+  slice stretched. All 72 recipes are ready before the first tap in the proxy runs, and the
+  warm-up work left after the tap fell from 318 ms to 49 ms on the phone proxy (§12.3).
+
+### 12.3 Verification
+
+The Owner scoped the last round on 2026-12-11 (two directives on #181): after the last three
+edits — the sound warm-up, the screen tag at boot and the band's place over the markers — only
+what those edits touch was verified again, and the frame-time comparison stopped at one
+interleaved pass instead of three. The table says which tree each check ran on: "sweep tree" is
+the candidate before those three edits, "final tree" the candidate as committed.
+
+| Check | Result |
+|---|---|
+| Tests, final tree | `node --test slice/*.test.mjs web/*.test.mjs`: 927 of 927 pass |
+| Real input, Chromium, sweep tree | every stage cleared by touch at 440×956 and by keyboard at 1280×720 (table below); 26 runs with no `commit-error`, tick error or page error; at most 177 meshes against 220 and 7 lights against 8 |
+| Real input, Chromium, final tree | stages 5, 9 and 10 cleared by touch and by keyboard in the six frame-time runs (player held invincible), and stage 1 by both under the static-host check; no `commit-error`, tick error or page error |
+| Real input, WKWebView, sweep tree | stages 5, 9 and 10 cleared by touch at 440×956 and at 1280×800 on WebGPU; 8 runs with no `commit-error`, tick error or page error; at most 178 meshes and 7 lights; the look pass installed (`ok`), 20 unit models and 14 of 14 stems loaded |
+| Real input, WKWebView, final tree | stage 5 at 440×956 cleared on seeds 1 and 3 of three (123.5 and 121.8 s), the shipped build run in turn clearing seeds 1 and 2 of three; stage 10 at 1280×800 cleared on seed 2 (240.7 s); 10 candidate runs with no `commit-error`, tick error or page error, the look pass installed, 20 models and 14 stems loaded, frames at p50 17 ms and p95 19 ms. A first attempt at stage 5, run beside the static-host check, lost four seeds before clearing the fifth |
+| Frame time, one interleaved pass, final tree | phone proxy p95 10.7–12.4 ms against 16.7; tablet proxy 18.3–21.2 ms against 33.3; the shipped build beside it 10.3–11.3 and 17.5–22.5 ms (table below) |
+| Opening seconds, final tree | all 72 recipes rendered before the first tap; warm-up work after the tap 49 ms on the phone proxy and 87 ms on the tablet proxy, against 318 ms before the fix; first five seconds of stage 5 at p95 13.2 and at most 14.5 ms on the phone proxy in two runs (15.1 and 18.8 before), 27.7 and 39.6 ms on the tablet proxy (32.3 and 33.1 before), where the load decides more than the change |
+| Automatic quality, final tree | at 60 Hz with the phone proxy's 4× CPU, candidate and shipped build each kept `full` in 2 of 4 runs and dropped to `lite` in the 2 that ran under a load average of 37–51 |
+| Screens by touch, sweep tree | map → stage card → stage → a loadout change → pause and resume → reload → Continue → pause → map → Gauntlet entry, at 440×956 and at 1280×720, with no `commit-error`, tick error or console message |
+| Mutators and Gauntlet, sweep tree | stage 1 played with `elite` and `rush` on (lost at 129.7 s, no error); the Gauntlet's first stage cleared twice by touch under the day's 铁雨 and 急行 |
+| Static hosting, final tree | from `/games/3dbc/web/index.html` beside `/games/3dbc/slice/`, stage 1 cleared by touch in 35.0 s and by keyboard in 28.8 s, and the screens flow passed; all 2,786 requests were files under `/games/3dbc/` and none failed, `models/units.glb` and the 14 stems among them |
+
+`clear.sh` as in §11.3, a stage counting as cleared on the first seed that clears it:
+
+| Stage | Touch: cleared on | Time s | Keyboard: cleared on | Time s |
+|---|---|---|---|---|
+| 1 | seed 1 | 32.7 | seed 1 | 34.6 |
+| 2 | seed 1 | 83.5 | seed 2 | 71.8 |
+| 3 | seed 1 | 76.1 | seed 1 | 76.9 |
+| 4 | seed 1 | 140.7 | seed 1 | 148.1 |
+| 5 | seed 1 | 115.8 | seed 1 | 120.4 |
+| 6 | seed 1 | 90.0 | seed 2 | 91.2 |
+| 7 | seed 1 | 136.8 | seed 1 | 153.3 |
+| 8 | seed 2 | 128.4 | seed 1 | 105.5 |
+| 9 | seed 1 | 119.7 | seed 1 | 109.2 |
+| 10 | seed 3 | 153.0 | seed 2 | 208.7 |
+
+On the shipped build the same sweep took up to five seeds by touch (stages 8 and 10) and
+cleared in 29.6–180.3 s; the six lost runs here are the stage bot's variance, since `slice/` is
+unchanged.
+
+Frame time, `perf-ab.sh`: the method of §11.2, candidate and shipped build run in turn on the
+three heaviest stages under a load average of 25–144.
+
+| Stage | Phone p95 ms, candidate | shipped | Tablet p95 ms, candidate | shipped | Meshes, candidate | Lights |
+|---|---|---|---|---|---|---|
+| 5 | 10.7 | 10.7 | 20.7 | 22.5 | 169 | 7 |
+| 9 | 12.4 | 10.3 | 18.3 | 17.7 | 141 | 6 |
+| 10 | 11.6 | 11.3 | 21.2 | 17.5 | 184 | 7 |
+
+The median frame costs the candidate 7.3–7.9 ms on the phone proxy against 6.5–8.2 for the
+shipped build, and 11.8–13.6 ms on the tablet proxy against 11.3–14.0. The worst five-second
+window reached 19.3 ms on the phone proxy and 39.6 ms on the tablet proxy for the candidate,
+15.6 and 33.0 ms for the shipped build. An earlier smoke pass of the sweep tree gave phone
+11.6 and 14.0 ms and tablet 21.4 and 22.0 ms on stages 5 and 10.
+
+### 12.4 Limits
+
+- **No real device.** Phone and tablet numbers are the CPU-throttled Chromium proxies of §11.2
+  and the WKWebView host on a Mac. The sound was measured, not auditioned by ear, and no
+  hardware Safari run was made.
+- **The quality monitor is unchanged.** On the automatic path it still drops a device to `lite`
+  for the page when 7 of 120 frames pass 22 ms, and `lite` has no look pass and no bloom. Under
+  a machine load average above 40 the proxy dropped the shipped build and the candidate alike;
+  with the load under 36 both held `full` (§12.3).
+- **The vrpai GLB reader is not merged upstream.** `web/glb-geometry.mjs` is offered to
+  `KaolaBrother/vrpai-cli` as pull request 2769 (issue 2768); the game keeps its own copy until
+  a pinned SDK carries it.
 
 ## Appendix: interfaces the wave-0 issues share
 

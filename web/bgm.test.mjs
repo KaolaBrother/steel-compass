@@ -481,3 +481,37 @@ test("the shared bus exposes the context and master node for flow cues", () => {
   assert.notEqual(bgm.bus(), null);
   assert.equal(bgm.renderMode(), true);
 });
+
+test("a shared mix routes the music into the supplied input on the cue context", () => {
+  const context = createOfflineAudioContext({ seconds: 0.1 });
+  const input = context.createGain();
+  input.connect(context.destination);
+  const { bgm } = makeBgm({ extra: { mix: () => ({ context, input }) } });
+  assert.equal(bgm.context(), null);
+  bgm.unlock();
+  assert.equal(bgm.context(), context);
+  assert.equal(bgm.renderMode(), false);
+  assert.equal(bgm.snapshot().mixed, true);
+  assert.equal(input.inputs.length, 1);
+  assert.equal(context.destination.inputs.length, 1);
+  assert.equal(context.destination.inputs[0], input);
+});
+
+test("without a matching shared mix the music keeps its own output", () => {
+  const waiting = createOfflineAudioContext({ seconds: 0.1 });
+  const early = makeBgm({ context: waiting, extra: { mix: () => null } });
+  early.bgm.unlock();
+  assert.equal(early.bgm.snapshot().mixed, false);
+  assert.equal(waiting.destination.inputs.length, 1);
+
+  const own = createOfflineAudioContext({ seconds: 0.1 });
+  const other = createOfflineAudioContext({ seconds: 0.1 });
+  const input = other.createGain();
+  const foreign = makeBgm({ context: own, extra: { mix: () => ({ context: other, input }) } });
+  foreign.bgm.unlock();
+  assert.equal(foreign.bgm.context(), own);
+  assert.equal(foreign.bgm.snapshot().mixed, false);
+  assert.equal(input.inputs.length, 0);
+  assert.equal(own.destination.inputs.length, 1);
+});
+

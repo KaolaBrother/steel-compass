@@ -19,7 +19,7 @@ import { ARENA_FLOW, createArenaFlow } from "./arena/flow.mjs";
 import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
 import { arenaIntroModel, arenaResultsModel } from "./arena/screens.mjs";
 import { aimStop, cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./arena/session.mjs";
-import { ARENA_HINT_IDS, ARENA_HINTS, anchorTank, createArenaTeaching, hintText } from "./arena/teaching.mjs";
+import { ARENA_HINT_IDS, ARENA_HINTS, anchorTank, createArenaTeaching, createHintLayer, hintText } from "./arena/teaching.mjs";
 import { createArenaRecords } from "./arena/records.mjs";
 
 const VIEWPORT = { w: 1280, h: 720 };
@@ -517,4 +517,51 @@ test("each registered stage plays the music track of its number", () => {
   assert.match(game, /bgm\.setStage\(chosen\.level\)/);
   const tracks = readdirSync(new URL("./audio/bgm/", import.meta.url));
   for (const entry of ARENA_REGISTRY) assert.ok(tracks.includes(`stage-${String(entry.number).padStart(2, "0")}.mp3`), `stage ${entry.number} has its track`);
+});
+
+test("the sound warm-up starts at boot and its frames stay out of the quality monitor", () => {
+  const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
+  const prepared = game.indexOf("audio.prepare()");
+  assert.ok(prepared > 0 && prepared < game.indexOf("await engine.default()"));
+  assert.match(game, /!audio\.warming\(\) && quality\.update\(frameMs\)/);
+});
+
+test("the intro hides the HUD band and the callouts from the first paint", () => {
+  const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
+  const tagged = game.indexOf("document.body.dataset.screen = flow.screen");
+  assert.ok(tagged > 0 && tagged < game.indexOf("await app.commit()"));
+  const css = readFileSync(new URL("./arena/hud.css", import.meta.url), "utf8");
+  assert.match(css, /body\[data-screen="intro"\] \.ahud-band,\s*body\[data-screen="intro"\] \.ahud-callouts\s*\{\s*visibility: hidden;/);
+});
+
+function hintDocument() {
+  const node = () => ({ className: "", dataset: {}, style: {}, hidden: false, innerHTML: "", textContent: "", offsetWidth: 200, offsetHeight: 44, children: [], setAttribute() {}, append(...kids) { this.children.push(...kids); } });
+  return { createElement: node, root: node() };
+}
+
+function chipRects(doc) {
+  return doc.root.children.filter((el) => !el.hidden).map((el) => ({ x: parseFloat(el.style.left) - 100, y: parseFloat(el.style.top) - 22, w: 200, h: 44 }));
+}
+
+function overlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+test("teaching chips on neighbouring anchors never cover each other or a protected rectangle", () => {
+  const doc = hintDocument();
+  const layer = createHintLayer(doc.root, { doc });
+  const ids = ARENA_HINT_IDS.slice(0, 3);
+  const points = [{ x: 400, y: 300 }, { x: 430, y: 310 }, { x: 410, y: 280 }];
+  ids.forEach((id, k) => layer.show(id, { kind: "world", id: k, x: k, y: 0 }, "fine"));
+  const guard = { x: 300, y: 214, w: 200, h: 44 };
+  layer.place((anchor) => points[anchor.x], { x: 0, y: 0, w: 1280, h: 720 }, [guard]);
+  const rects = chipRects(doc);
+  assert.equal(rects.length, 3);
+  for (let a = 0; a < rects.length; a += 1) {
+    assert.ok(!overlap(rects[a], guard), `chip ${a} clears the protected rectangle`);
+    for (let b = a + 1; b < rects.length; b += 1) assert.ok(!overlap(rects[a], rects[b]), `chips ${a} and ${b} overlap`);
+  }
+  layer.hide(ids[1]);
+  layer.place((anchor) => points[anchor.x], { x: 0, y: 0, w: 1280, h: 720 }, [guard]);
+  assert.equal(chipRects(doc).length, 2);
 });

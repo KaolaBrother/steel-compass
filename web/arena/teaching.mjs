@@ -547,17 +547,20 @@ function rectHits(rect, obstacles, pad) {
 }
 
 function chipSpot(point, w, h, level, bounds, obstacles) {
-  const lift = level * (h + 8);
-  const candidates = [
-    { x: point.x, y: point.y - 64 - lift },
-    { x: point.x, y: point.y + 48 + lift },
-    { x: point.x - w / 2 - 14, y: point.y - h / 2 - lift },
-    { x: point.x + w / 2 + 14, y: point.y - h / 2 - lift },
-  ];
-  const spots = candidates.map((c) => ({
-    x: clamp(c.x, bounds.x + w / 2, bounds.x + bounds.w - w / 2),
-    y: clamp(c.y, bounds.y + h / 2, bounds.y + bounds.h - h / 2),
-  }));
+  const spots = [];
+  for (let k = level; k < level + 3; k += 1) {
+    const lift = k * (h + 8);
+    spots.push(
+      { x: point.x, y: point.y - 64 - lift },
+      { x: point.x, y: point.y + 48 + lift },
+      { x: point.x - w / 2 - 14, y: point.y - h / 2 - lift },
+      { x: point.x + w / 2 + 14, y: point.y - h / 2 - lift },
+    );
+  }
+  for (const spot of spots) {
+    spot.x = clamp(spot.x, bounds.x + w / 2, bounds.x + bounds.w - w / 2);
+    spot.y = clamp(spot.y, bounds.y + h / 2, bounds.y + bounds.h - h / 2);
+  }
   for (const spot of spots) {
     const rect = { x: spot.x - w / 2, y: spot.y - h / 2, w, h };
     if (!rectHits(rect, obstacles, 8)) return spot;
@@ -615,6 +618,7 @@ export function createHintLayer(root, { doc = globalThis.document } = {}) {
     },
     place(resolve, bounds, obstacles = []) {
       const stacked = new Map();
+      const taken = [...obstacles];
       for (const entry of chips.values()) {
         if (entry.anchor === null) continue;
         const point = resolve(entry.anchor);
@@ -624,7 +628,8 @@ export function createHintLayer(root, { doc = globalThis.document } = {}) {
         stacked.set(key, level + 1);
         const w = entry.element.offsetWidth || 200;
         const h = entry.element.offsetHeight || 44;
-        const spot = chipSpot(point, w, h, level, bounds, obstacles);
+        const spot = chipSpot(point, w, h, level, bounds, taken);
+        taken.push({ x: spot.x - w / 2, y: spot.y - h / 2, w, h });
         entry.element.style.left = `${Math.round(spot.x)}px`;
         entry.element.style.top = `${Math.round(spot.y)}px`;
       }

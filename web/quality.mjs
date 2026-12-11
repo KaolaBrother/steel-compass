@@ -1,6 +1,6 @@
 export const QUALITY_PRESETS = Object.freeze({
-  full: Object.freeze({ name: "full", bloom: true, pulses: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa" }),
-  lite: Object.freeze({ name: "lite", bloom: false, pulses: false, maxLamps: 2, resolutionScale: 0.85, antialias: "fxaa" }),
+  full: Object.freeze({ name: "full", bloom: true, pulses: true, look: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa" }),
+  lite: Object.freeze({ name: "lite", bloom: false, pulses: false, look: false, maxLamps: 2, resolutionScale: 0.85, antialias: "fxaa" }),
 });
 
 export const QUALITY_MONITOR = Object.freeze({ window: 120, p95LimitMs: 22 });

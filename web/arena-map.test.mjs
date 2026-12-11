@@ -163,9 +163,11 @@ test("the map paints a node per stage with hour groups, thumbnails, stars and me
   const node = nodeOf(host, 1);
   assert.equal(node.dataset.locked, "false");
   assert.equal(node.classList.contains("is-current"), false);
-  const stars = node.children[2].children;
+  assert.equal(node.children[2].textContent, "集市广场");
+  assert.equal(nodeOf(host, 10).children[2].textContent, "最后的围城");
+  const stars = node.children[3].children;
   assert.deepEqual(stars.map((s) => s.dataset.earned), ["true", "true", "false"]);
-  const medals = node.children[3].children;
+  const medals = node.children[4].children;
   assert.deepEqual(medals.map((s) => s.dataset.earned), ["true", "false", "false"]);
   const second = nodeOf(host, 2);
   assert.equal(second.classList.contains("is-current"), true);

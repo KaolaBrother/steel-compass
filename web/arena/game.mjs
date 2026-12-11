@@ -22,6 +22,7 @@ import { enter, leave } from "../fx-park.mjs";
 import { uv2BoxGeometry } from "../fx-cards.mjs";
 import { createLightPool } from "../light-pool.mjs";
 import { applyStageTheme, requestShadowMapSize } from "../lighting.mjs";
+import { applyLook, veilLevel, veiledLook } from "./look-pass.mjs";
 import { createPickupFx } from "../pickup-fx.mjs";
 import { createQuality } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
@@ -43,6 +44,7 @@ import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
 import { DAY_PARAM, RUN_PARAM, mapHref, routeStage, runHref, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
+import { loadUnitModels } from "./unit-models.mjs";
 import { anchorTank, createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
 import { createDuelLines } from "./duel-lines.mjs";
@@ -241,6 +243,9 @@ async function main() {
       ? ARENA_VIEW.shadow.large.mapSize
       : ARENA_VIEW.shadow.mapSize;
   };
+  const audio = createAudio();
+  audio.prepare();
+  const unitModels = loadUnitModels();
   await engine.default();
   const shadowMap = requestShadowMapSize(engine, shadowMapSize());
   const renderer = new WebGPURenderer({ canvas, engine });
@@ -255,6 +260,8 @@ async function main() {
   const theme = { ...stageTheme(chosen.level), lamps: [] };
   const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize() });
   let lighting = applyStageTheme(engine, theme, quality.preset);
+  let lookPass = applyLook(engine, quality.preset, theme.look);
+  let lookVeil = 0;
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
 
@@ -267,11 +274,13 @@ async function main() {
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
-  const lampStyle = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look] ?? SIEGE_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
+  const lampLook = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look] ?? SIEGE_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
+  const lampStyle = { ...lampLook, intensity: lampLook.intensity * theme.lampGain };
   const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look });
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
+  await unitModels;
   const pool = createTankPool({ scene: app.scene, height, look });
   const playerViews = new Map();
   const playerViewFor = (kind) => {
@@ -294,8 +303,7 @@ async function main() {
   const flow = createArenaFlow({ introSeconds: Infinity });
   const teaching = createArenaTeaching({ records });
   const hints = createHintLayer(teachingRoot);
-  const audio = createAudio();
-  const bgm = createBgm();
+  const bgm = createBgm({ mix: () => audio.mixBus() });
   bgm.setStage(chosen.level);
   bgm.setScene("stage");
 
@@ -641,6 +649,7 @@ async function main() {
   }
 
   start(session.seed);
+  document.body.dataset.screen = flow.screen;
   applyViewport();
   window.addEventListener("resize", scheduleViewport);
   window.addEventListener("orientationchange", scheduleViewport);
@@ -653,6 +662,8 @@ async function main() {
     requestAnimationFrame(wait);
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
+  lookPass = applyLook(engine, quality.preset, theme.look);
+  lookVeil = 0;
   weather.reset(theme.fog);
   alarm.reset(theme.grade);
   shadow.frame();
@@ -799,7 +810,13 @@ async function main() {
 
       worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...airShots(state.air), ...missileShots(state.missiles.missiles)], events, markers: session.markers() });
       loadoutFx.frame({ time: state.time, world: state.world, air: state.air, events });
-      if (state.world.storm !== undefined) stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z));
+      if (state.world.storm !== undefined) {
+        const veil = veilLevel(stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z)).k);
+        if (veil !== lookVeil && quality.preset.look) {
+          lookVeil = veil;
+          lookPass = applyLook(engine, quality.preset, veiledLook(theme.look, veil));
+        }
+      }
       pickupFx.sync(pickupView(state), seconds);
       pickupFx.triggerEvents(events);
       crate.sync(state.upgrades.drop, height, state.time);
@@ -910,8 +927,10 @@ async function main() {
       screens.update(seconds);
       syncInputVisuals();
 
-      if (quality.update(frameMs)) {
+      if (!audio.warming() && quality.update(frameMs)) {
         lighting = applyStageTheme(engine, theme, quality.preset);
+        lookPass = applyLook(engine, quality.preset, theme.look);
+        lookVeil = 0;
         weather.reset(theme.fog);
         alarm.reset(theme.grade);
         stormView.invalidate();
@@ -978,6 +997,7 @@ async function main() {
       viewport,
       quality: quality.snapshot(),
       lighting: lighting?.readback ?? null,
+      look: lookPass ? { ...lookPass, veil: lookVeil } : null,
       shadowMap,
       shadow: shadow.snapshot(),
       lights: lightPool.snapshot(),

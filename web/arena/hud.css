@@ -37,6 +37,7 @@
   border-bottom: 1px solid var(--ui-plate-line);
   background: linear-gradient(180deg, rgba(20, 26, 36, 0.96), rgba(10, 13, 19, 0.92));
   line-height: 1;
+  z-index: 2;
 }
 
 .ahud-group {
@@ -132,6 +133,11 @@
 
 .ahud-centre {
   justify-content: center;
+}
+
+body[data-screen="intro"] .ahud-band,
+body[data-screen="intro"] .ahud-callouts {
+  visibility: hidden;
 }
 
 .ahud-objective {
@@ -421,8 +427,13 @@
 }
 
 .ahud-marker-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  width: max-content;
   max-width: 120px;
-  margin-top: 2px;
+  margin-bottom: 2px;
+  transform: translateX(-50%);
   padding: 1px 6px;
   overflow: hidden;
   border-radius: var(--ui-radius-sm);

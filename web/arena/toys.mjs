@@ -100,7 +100,7 @@ const MATERIAL_DEFS = Object.freeze({
   toy: { color: 0xffffff, roughness: 0.8, metalness: 0.05 },
   hot: { color: 0xffffff, emissive: 0xff5a1a, emissiveIntensity: 1.4, roughness: 0.6, metalness: 0.05 },
   scorched: { color: 0x9a8a7a, roughness: 0.9, metalness: 0 },
-  charred: { color: 0x3a3632, roughness: 0.95, metalness: 0 },
+  charred: { color: 0x6e6259, roughness: 0.95, metalness: 0 },
   ally: { color: 0x9cf0dc, emissive: 0x0b4a40, emissiveIntensity: 0.6, roughness: 0.7, metalness: 0.1 },
   molten: { color: 0x5a2a10, emissive: 0xff5010, emissiveIntensity: 1.5, roughness: 0.4, metalness: 0.1 },
   crust: { color: 0x4a4440, roughness: 0.95, metalness: 0.1 },

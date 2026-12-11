@@ -146,7 +146,6 @@ body {
   font-weight: 800;
 }
 
-.apick-option-en,
 .apick-option-family {
   font-size: var(--ui-text-xs);
   opacity: 0.75;
