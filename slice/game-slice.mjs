@@ -1,6 +1,6 @@
 import { arenaRevision, compileArena, navCellCentre, navCellIndex } from "./arena/compile.mjs";
 import { canSee } from "./ai/perception.mjs";
-import { createDirector, phaseMarks, phaseSpent, startPhase, stepDirector } from "./ai/director.mjs";
+import { createDirector, phaseMarks, phaseSpent, progressPaced, startPhase, stepDirector } from "./ai/director.mjs";
 import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad, twinsApart, twinsTogether } from "./ai/roles.mjs";
 import { armTank, createShellState, fireShell, splash, stepShells } from "./ballistics.mjs";
 import { concealedAt } from "./nav.mjs";
@@ -9,7 +9,7 @@ import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayer
 import { createArenaMissileContext, createMissileState, finishMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
-import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, stepGunboat, stepObjective } from "./objectives.mjs";
+import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
@@ -695,6 +695,7 @@ export function stepArenaSlice(sim, input = null) {
       dt: SIM.dt,
       active: state.enemies.length,
       progress: state.objective.progress,
+      span: objectiveSpan(state.objective),
       place: (entry) => placeEnemy(sim, entry),
     };
     for (const { entry, tank } of stepDirector(state.director, stage, view, events)) spawnEnemy(sim, entry, tank, events);
@@ -823,6 +824,7 @@ function gateMarkers(sim) {
   const active = state.enemies.length;
   const opening = front !== null
     && state.intermission === null
+    && !progressPaced(state.director, sim.stage, { progress: state.objective.progress, time: state.time, span: objectiveSpan(state.objective) })
     && active < state.director.cap
     && (active === 0 || state.director.timer <= DIRECTOR.gateWarning + EPS);
   const soon = new Set(opening ? front.gates : []);

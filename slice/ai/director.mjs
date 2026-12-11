@@ -3,6 +3,7 @@ import { ROLE_NAMES } from "./roles.mjs";
 
 const EPS = 1e-9;
 const TRIGGERS = Object.freeze(["at", "left", "progress"]);
+const PACED = Object.freeze(["hold", "escort"]);
 
 export function phaseMarks(phase) {
   let n = 0;
@@ -14,9 +15,31 @@ export function phaseCap(phase, index) {
   return phase.cap ?? DIRECTOR.caps[Math.min(index, DIRECTOR.caps.length - 1)];
 }
 
+function phaseRoster(phase) {
+  let n = 0;
+  for (const beat of phase.beats) n += beat.units.length;
+  return n;
+}
+
+export function progressPaced(director, stage, view) {
+  const phase = stage.phases[director.phase];
+  if (!phase || !PACED.includes(phase.objective.kind) || director.queue.length === 0) return false;
+  const roster = phaseRoster(phase);
+  let released = roster - director.queue.length;
+  phase.beats.forEach((beat, b) => {
+    if (!director.fired[b]) released -= beat.units.length;
+  });
+  const head = Math.min(roster, director.cap);
+  const share = (along) => head + Math.floor((roster - head) * Math.min(1, along / DIRECTOR.paced.end) + EPS);
+  const byBar = share(view.progress);
+  const byTime = share((view.time - director.phaseAt) / (view.span * DIRECTOR.paced.slack));
+  const allowed = Math.max(byBar, Math.min(byBar + DIRECTOR.paced.ahead, byTime));
+  return released >= allowed;
+}
+
 export function stageRoster(stage) {
   let n = 0;
-  for (const phase of stage.phases) for (const beat of phase.beats) n += beat.units.length;
+  for (const phase of stage.phases) n += phaseRoster(phase);
   return n;
 }
 
@@ -112,7 +135,7 @@ export function stepDirector(director, stage, view, events) {
   if (empty && director.emptySince === null) director.emptySince = at;
   const spawned = [];
   let active = view.active;
-  while (director.queue.length > 0 && active < director.cap && (director.timer <= EPS || active === 0)) {
+  while (director.queue.length > 0 && active < director.cap && (director.timer <= EPS || active === 0) && !progressPaced(director, stage, view)) {
     const entry = director.queue[0];
     const placed = view.place(entry);
     if (!placed) {
