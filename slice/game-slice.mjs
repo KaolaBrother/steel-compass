@@ -14,7 +14,7 @@ import { absorbBeaconHit, createPickupState, firePickupShell, spawnPickup, stepP
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, DUEL, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, DUEL, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
@@ -112,7 +112,10 @@ export function createArenaContext(stage) {
   };
 }
 
-export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, score = 0, loadout = null, phase = 0 } = {}) {
+export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loadout = null, phase = 0, difficulty = null } = {}) {
+  const key = difficultyKey(difficulty);
+  const pace = difficultyPace(key);
+  const startLives = lives ?? Math.min(STAKES.maxLives, STAKES.startLives + (pace?.lives ?? 0));
   const state = { rng: seed >>> 0 };
   const ctx = createArenaContext(stage);
   ctx.bind(state);
@@ -158,7 +161,7 @@ export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, s
     shells: createShellState(),
     world: createWorldPropsState(ctx.props, { seed: mix(seed, 0x51ed270b) }),
     missiles: createMissileState(),
-    pickups: createPickupState({ lives }),
+    pickups: createPickupState({ lives: startLives }),
     upgrades: createUpgradeState(ctx.upgrades, { seed: mix(seed, 0x2c1b3c6d), drops: stage.phases.length - 1 }),
     phase: 0,
     objective: null,
@@ -168,7 +171,8 @@ export function createArenaSlice(stage, { seed = 1, lives = STAKES.startLives, s
     mutators: stage.mutators ?? null,
     rain: stage.mutators?.ironRain ? { mark: null, next: stage.mutators.ironRain.first } : null,
   });
-  state.squad = createSquad(ctx.arena, ctx.planner, { level: stage.level ?? 1, intel: player, target: beacon });
+  if (pace) state.difficulty = key;
+  state.squad = createSquad(ctx.arena, ctx.planner, { level: stage.level ?? 1, intel: player, target: beacon, difficulty: pace ? key : null });
   const events = [];
   const start = Number.isInteger(phase) && phase > 0 && phase < stage.phases.length ? phase : 0;
   beginPhase({ stage, ctx, state }, start, events);
@@ -281,6 +285,8 @@ function spawnEnemy(sim, entry, [x, y], events) {
     tank.spMax = entry.sp;
   }
   if (entry.carrier) tank.carrier = entry.carrier;
+  const pace = difficultyPace(state.difficulty);
+  if (pace) tank.pace = { speed: pace.speed, turret: pace.turret };
   if (entry.mark) tank.marked = true;
   if (entry.escort) tank.escort = true;
   const role = entry.role ?? roleOf(entry.unit, Math.floor(ctx.random() * rolesOf(entry.unit).length));

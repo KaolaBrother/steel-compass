@@ -3,7 +3,7 @@ import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
 import { pointInShape } from "../geom.mjs";
 import { tierAt } from "../kinematics.mjs";
 import { concealedAt, fieldNext, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
-import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS } from "../tuning.mjs";
+import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS, difficultyPace } from "../tuning.mjs";
 import { createPerception, perceive, sightReady } from "./perception.mjs";
 import { createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
 
@@ -37,12 +37,14 @@ export function roleOf(unit, pick = 0) {
   return roles[pick % roles.length];
 }
 
-export function tokenCap(level) {
-  return level >= TOKENS.lateLevel ? TOKENS.lateCap : TOKENS.cap;
+export function tokenCap(level, difficulty = null) {
+  const cap = level >= TOKENS.lateLevel ? TOKENS.lateCap : TOKENS.cap;
+  const limit = difficultyPace(difficulty)?.tokens ?? null;
+  return limit === null ? cap : Math.min(cap, limit);
 }
 
-export function createSquad(arena, planner, { level = 1, objective = null, intel = null, target = null } = {}) {
-  return {
+export function createSquad(arena, planner, { level = 1, objective = null, intel = null, target = null, difficulty = null } = {}) {
+  const squad = {
     target,
     arena,
     planner,
@@ -56,6 +58,11 @@ export function createSquad(arena, planner, { level = 1, objective = null, intel
     objective: objective ?? arena.markers.beacon ?? arena.markers.objectives[0]?.at ?? arena.markers.start,
     known: intel ? { x: intel.x, y: intel.y, fx: intel.fx, fy: intel.fy, at: 0 } : null,
   };
+  if (difficultyPace(difficulty)) {
+    squad.difficulty = difficulty;
+    squad.cap = tokenCap(level, difficulty);
+  }
+  return squad;
 }
 
 export function createBrain(tank, role, rng) {
@@ -101,7 +108,7 @@ export function requestToken(squad, id, time) {
 
 export function releaseToken(squad, id, time) {
   if (!squad.tokens.delete(id)) return;
-  squad.cooldown.set(id, time + TOKENS.cooldown);
+  squad.cooldown.set(id, time + TOKENS.cooldown * (difficultyPace(squad.difficulty)?.tokenCooldown ?? 1));
 }
 
 export function requestSpecial(squad, id, time) {
@@ -453,7 +460,7 @@ function artillery(squad, brain, tank, player, time, ctx) {
     const slot = requestSpecial(squad, brain.id, time);
     if (slot === "started") {
       brain.special = { kind: "barrage", at: [k.x, k.y] };
-      brain.fc.reload = A.interval;
+      brain.fc.reload = A.interval * (difficultyPace(squad.difficulty)?.reload ?? 1);
     }
   }
   if (!k) brain.goal = { at: squad.objective, key: "objective", radius: ROLES.assault.arrive };
@@ -891,10 +898,11 @@ export function thinkSquad(squad, brains, tanks, player, time, step, events) {
 
 export function fireSquad(squad, brains, tanks, player, time, events) {
   const shooters = [];
+  const pace = difficultyPace(squad.difficulty);
   for (const brain of brains) {
     const tank = tanks.find((t) => t.id === brain.id);
     if (!tank || !(tank.sp > 0)) continue;
-    if (stepEnemyGun(brain.fc, tank, brain.order, { events, at: time })) {
+    if (stepEnemyGun(brain.fc, tank, brain.order, { events, at: time, pace })) {
       shooters.push(tank);
       if (brain.order.target === player) brain.shots += 1;
     }

@@ -99,9 +99,9 @@ export function sessionFromSim(sim) {
   };
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, sim: restored = null } = {}) {
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, difficulty = null, sim: restored = null } = {}) {
   if (restored !== null && !sameSessionStage(restored.stage, stage)) throw new Error("restored arena session belongs to another stage");
-  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase }));
+  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase, difficulty }));
 }
 
 const hit = { s: 0, nx: 0, ny: 0 };

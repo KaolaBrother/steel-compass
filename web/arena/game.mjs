@@ -14,7 +14,7 @@ import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas
 import { heightAt } from "../../slice/kinematics.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
 import { hydrateArenaCampaignSnapshot } from "../../slice/arena-snapshot.mjs";
-import { ARENA_VIEW, CROWN, HULLS, SIM } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, CROWN, HULLS, SIM, difficultyKey } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
@@ -120,6 +120,11 @@ function phaseFromParams(stage) {
 function seedFromParams() {
   const value = Number(params.get("seed"));
   return Number.isInteger(value) && value > 0 ? value : ((Date.now() % 100000) + 1);
+}
+
+function difficultyFromParams(records) {
+  const asked = params.get("difficulty");
+  return asked !== null && difficultyKey(asked) === asked ? asked : records.difficulty();
 }
 
 function autosaveEnabled() {
@@ -280,7 +285,7 @@ async function main() {
   const stage = mutators.length === 0 ? chosen.stage : applyMutators(chosen.stage, mutators);
   let session = gauntlet
     ? sessionFromSim(gauntlet.begin({ loadout: records.loadout() }))
-    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage) });
+    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
@@ -449,7 +454,7 @@ async function main() {
       session = restore === null
         ? gauntlet
           ? sessionFromSim(gauntlet.begin({ loadout: records.loadout() }))
-          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage) })
+          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) })
         : createArenaSession(stage, { sim: restore.arena });
       worldView.reset();
       pickupFx.clear();
@@ -503,7 +508,7 @@ async function main() {
     if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support) {
       session = gauntlet
         ? sessionFromSim(gauntlet.begin({ loadout: kit }))
-        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage) });
+        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) });
       settleSession();
     }
     checkpoint.clear();
@@ -977,6 +982,7 @@ async function main() {
         cause: state.cause,
         score: state.score,
         lives: state.pickups.lives,
+        difficulty: difficultyKey(state.difficulty),
         alive: state.alive,
         enemies: state.enemies.map((t) => ({ id: t.id, unit: t.unit, x: t.x, y: t.y, sp: t.sp, marked: t.marked === true })),
         player: { x: state.player.x, y: state.player.y, fx: state.player.fx, fy: state.player.fy, sp: state.player.sp, spMax: state.player.spMax, hull: state.player.hull, gun: state.player.gun },

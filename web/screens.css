@@ -244,6 +244,57 @@
   text-align: center;
 }
 
+.amap-difficulty {
+  order: -1;
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 4px;
+  border: 1px solid var(--ui-plate-line);
+  border-radius: 999px;
+  background: rgba(10, 13, 19, 0.72);
+}
+
+.amap-difficulty[hidden] {
+  display: none;
+}
+
+.amap-difficulty-label {
+  padding: 0 6px 0 10px;
+  color: var(--ui-steel);
+  font-size: var(--ui-text-xs);
+  letter-spacing: 0.18em;
+}
+
+.amap-difficulty-option {
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-paper);
+  font: inherit;
+  font-size: var(--ui-text-md, 16px);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.amap-difficulty-option[data-selected="true"] {
+  border-color: var(--ui-player);
+  background: rgba(255, 200, 61, 0.16);
+  color: var(--ui-player);
+}
+
+.amap-difficulty-option:focus-visible {
+  outline: 2px solid var(--ui-player);
+  outline-offset: 2px;
+}
+
 .campaign-route {
   display: flex;
   flex: 1 1 auto;

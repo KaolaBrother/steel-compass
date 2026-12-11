@@ -294,6 +294,22 @@ export const TOKENS = Object.freeze({
   windup: 1.2,
 });
 
+export const DIFFICULTY = Object.freeze({
+  default: "normal",
+  levels: Object.freeze({
+    easy: Object.freeze({ reload: 1.6, glint: 1.8, speed: 0.8, turret: 0.7, tokens: 1, tokenCooldown: 2, lives: 2 }),
+    normal: Object.freeze({ reload: 1, glint: 1, speed: 1, turret: 1, tokens: null, tokenCooldown: 1, lives: 0 }),
+  }),
+});
+
+export function difficultyKey(value) {
+  return typeof value === "string" && Object.hasOwn(DIFFICULTY.levels, value) ? value : DIFFICULTY.default;
+}
+
+export function difficultyPace(key) {
+  return key === undefined || key === null || key === DIFFICULTY.default ? null : DIFFICULTY.levels[difficultyKey(key)];
+}
+
 export const SPLASH = Object.freeze({
   innerShare: 0.5,
   outer: 0.5,
