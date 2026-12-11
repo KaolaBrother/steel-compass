@@ -11,7 +11,14 @@ export function groundWidth(aspect, shortSide) {
   return aspect >= 1 ? table.landscape : table.portrait;
 }
 
-export function fitFollowView({ aspect, shortSide = null, viewport = null, obstacles = null, insets = null }) {
+function playWindow(aspect, play) {
+  if (!(aspect < 1) || !play) return null;
+  const top = Math.min(0.45, Math.max(0, Number(play.top) || 0));
+  const bottom = Math.min(0.45, Math.max(0, Number(play.bottom) || 0));
+  return top > 0 || bottom > 0 ? { top, bottom } : null;
+}
+
+export function fitFollowView({ aspect, shortSide = null, viewport = null, obstacles = null, insets = null, play = null }) {
   const width = groundWidth(aspect, shortSide);
   const plan = { bounds: { x: -width / 2, y: 0, w: width, h: 0 } };
   const options = { fov: C.fov, elevation: C.elevation, margin: 0, height: 0, near: C.near, far: C.far };
@@ -28,6 +35,7 @@ export function fitFollowView({ aspect, shortSide = null, viewport = null, obsta
     tanY: view.tanY,
     look: { ...view.target },
     eye: { ...view.position },
+    play: playWindow(aspect, play),
   };
 }
 
@@ -50,28 +58,53 @@ function basis(eye, look) {
   return { f: [fx, fy, fz], r: [rx, 0, rz], u: [ux, uy, uz] };
 }
 
-export function viewFootprint(fit, dolly = 1, ground = 0) {
-  const eye = {
+function dollyEye(fit, dolly) {
+  return {
     x: fit.look.x + (fit.eye.x - fit.look.x) * dolly,
     y: fit.look.y + (fit.eye.y - fit.look.y) * dolly,
     z: fit.look.z + (fit.eye.z - fit.look.z) * dolly,
   };
-  const { f, r, u } = basis(eye, fit.look);
+}
+
+function groundPoint(fit, eye, frame, sx, sy, ground) {
+  const { f, r, u } = frame;
+  const dx = f[0] + r[0] * sx * fit.tanX + u[0] * sy * fit.tanY;
+  const dy = f[1] + r[1] * sx * fit.tanX + u[1] * sy * fit.tanY;
+  const dz = f[2] + r[2] * sx * fit.tanX + u[2] * sy * fit.tanY;
+  if (!(dy < -1e-6)) throw new Error("the view does not meet the ground");
+  const t = (ground - eye.y) / dy;
+  return { x: eye.x + dx * t, z: eye.z + dz * t };
+}
+
+export function viewFootprint(fit, dolly = 1, ground = 0) {
+  const eye = dollyEye(fit, dolly);
+  const frame = basis(eye, fit.look);
   const rect = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    const dx = f[0] + r[0] * sx * fit.tanX + u[0] * sy * fit.tanY;
-    const dy = f[1] + r[1] * sx * fit.tanX + u[1] * sy * fit.tanY;
-    const dz = f[2] + r[2] * sx * fit.tanX + u[2] * sy * fit.tanY;
-    if (!(dy < -1e-6)) throw new Error("the view does not meet the ground");
-    const t = (ground - eye.y) / dy;
-    const x = eye.x + dx * t;
-    const z = eye.z + dz * t;
+    const { x, z } = groundPoint(fit, eye, frame, sx, sy, ground);
     if (x < rect.minX) rect.minX = x;
     if (x > rect.maxX) rect.maxX = x;
     if (z < rect.minZ) rect.minZ = z;
     if (z > rect.maxZ) rect.maxZ = z;
   }
   return rect;
+}
+
+export function playFootprint(fit, dolly = 1, ground = 0) {
+  if (!fit.play) return viewFootprint(fit, dolly, ground);
+  const eye = dollyEye(fit, dolly);
+  const frame = basis(eye, fit.look);
+  const topRow = 1 - 2 * fit.play.top;
+  const bottomRow = -1 + 2 * fit.play.bottom;
+  const left = groundPoint(fit, eye, frame, -1, bottomRow, ground);
+  const right = groundPoint(fit, eye, frame, 1, bottomRow, ground);
+  const top = groundPoint(fit, eye, frame, 0, topRow, ground);
+  return {
+    minX: Math.min(left.x, right.x),
+    maxX: Math.max(left.x, right.x),
+    minZ: Math.min(top.z, left.z),
+    maxZ: Math.max(top.z, left.z),
+  };
 }
 
 export function outlineLimits(outline, margin = C.outlineMargin) {
@@ -148,7 +181,8 @@ export function createFollowCamera({ outline, fit, start }) {
   let view = fit;
   let progress = 0;
   let footprint = viewFootprint(view, dollyAt(progress));
-  const focus = clampFocus({ x: start.x, y: start.y }, footprint, limits);
+  let bounds = playFootprint(view, dollyAt(progress));
+  const focus = clampFocus({ x: start.x, y: start.y }, bounds, limits);
   const velocity = { x: 0, y: 0 };
   let pinned = null;
   function pose() {
@@ -162,7 +196,8 @@ export function createFollowCamera({ outline, fit, start }) {
     refit(next) {
       view = next;
       footprint = viewFootprint(view, dollyAt(progress));
-      Object.assign(focus, clampFocus(focus, footprint, limits));
+      bounds = playFootprint(view, dollyAt(progress));
+      Object.assign(focus, clampFocus(focus, bounds, limits));
       return pose();
     },
     pin(point) {
@@ -170,7 +205,7 @@ export function createFollowCamera({ outline, fit, start }) {
     },
     snap(subject) {
       const goal = pinned ?? followTarget(subject);
-      Object.assign(focus, clampFocus(goal, footprint, limits));
+      Object.assign(focus, clampFocus(goal, bounds, limits));
       velocity.x = 0;
       velocity.y = 0;
       return pose();
@@ -179,10 +214,11 @@ export function createFollowCamera({ outline, fit, start }) {
       progress += (zoom ? dt : -dt) / C.dolly.time;
       progress = Math.min(1, Math.max(0, progress));
       footprint = viewFootprint(view, dollyAt(progress));
+      bounds = playFootprint(view, dollyAt(progress));
       const goal = pinned ?? followTarget(subject);
       const [x, vx] = springStep(focus.x, velocity.x, goal.x, C.spring, dt);
       const [y, vy] = springStep(focus.y, velocity.y, goal.y, C.spring, dt);
-      const clamped = clampFocus({ x, y }, footprint, limits);
+      const clamped = clampFocus({ x, y }, bounds, limits);
       velocity.x = clamped.x === x ? vx : 0;
       velocity.y = clamped.y === y ? vy : 0;
       focus.x = clamped.x;

@@ -26,7 +26,7 @@ import { applyLook, veilLevel, veiledLook } from "./look-pass.mjs";
 import { createPickupFx } from "../pickup-fx.mjs";
 import { createQuality } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
-import { clampFocus, createFollowCamera, fitFollowView, poseFor, viewClass, viewFootprint } from "./camera.mjs";
+import { clampFocus, createFollowCamera, fitFollowView, playFootprint, poseFor, viewClass, viewFootprint } from "./camera.mjs";
 import { createArenaFlow } from "./flow.mjs";
 import { createArenaCheckpoint, sameArenaCheckpointMutators } from "./checkpoint.mjs";
 import { createArenaHud } from "./hud.mjs";
@@ -135,6 +135,16 @@ function dayFromParams() {
 function hudEvent(event) {
   if (event.type === "phase-changed") return { ...event, phase: event.phase + 1 };
   return event;
+}
+
+function playInsets(hud, stick, viewport) {
+  const top = hud.band.getBoundingClientRect().bottom;
+  let edge = viewport.h;
+  for (const element of [stick, hud.fire]) {
+    const rect = element?.getBoundingClientRect();
+    if (rect && rect.height > 0 && rect.top < edge) edge = rect.top;
+  }
+  return { top: top / viewport.h, bottom: (viewport.h - edge) / viewport.h };
 }
 
 function protectedRect(hud, viewport) {
@@ -308,7 +318,7 @@ async function main() {
   bgm.setScene("stage");
 
   let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
-  let fit = fitFollowView({ aspect: viewport.w / viewport.h, shortSide: Math.min(viewport.w, viewport.h) });
+  let fit = fitFollowView({ aspect: viewport.w / viewport.h, shortSide: Math.min(viewport.w, viewport.h), play: playInsets(hud, stickEl, viewport) });
   let follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
   let pose = follow.snap(session.sim.state.player);
   let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
@@ -625,7 +635,7 @@ async function main() {
     if (area > ARENA_GAME.maxRenderPixels) ratio *= Math.sqrt(ARENA_GAME.maxRenderPixels / area);
     renderer.setSize(Math.max(1, Math.round(cssWidth * ratio)), Math.max(1, Math.round(cssHeight * ratio)));
     viewport = { w: cssWidth, h: cssHeight };
-    fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight) });
+    fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight), play: playInsets(hud, stickEl, viewport) });
     pose = follow.refit(fit);
     shadow.reframe(shadowSpec(fit.class).half);
     applyCamera();
@@ -835,7 +845,7 @@ async function main() {
       const shotPose = shots.step(seconds, pose, inputBusy(input.state()));
       if (shotPose) {
         const fp = viewFootprint(fit, shotPose.dolly);
-        pose = poseFor(fit, clampFocus(shotPose.focus, fp, follow.limits), shotPose.dolly, fp);
+        pose = poseFor(fit, clampFocus(shotPose.focus, playFootprint(fit, shotPose.dolly), follow.limits), shotPose.dolly, fp);
       }
       applyCamera();
       const dofAt = shots.dof();
