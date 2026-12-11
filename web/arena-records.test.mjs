@@ -165,3 +165,25 @@ test("a gauntlet in flight lives in session storage and a finished or damaged ru
   assert.equal(denied.saveRun(run), false);
   assert.equal(denied.clearRun(), false);
 });
+
+test("the chosen difficulty is kept in v2; saves without it read as standard", () => {
+  const legacy = JSON.stringify({ v: 2, unlockedThrough: 3, stages: { 1: { stars: 2, bestScore: 10, bestTime: 20, medals: [] } }, seen: {}, loadout: LOADOUT.start, gauntlet: null, seeded: null });
+  assert.equal(parseArenaRecords(legacy).difficulty, "normal");
+  const storage = memoryStorage({ [ARENA_RECORDS.key]: legacy });
+  const records = createArenaRecords({ storage });
+  assert.equal(records.difficulty(), "normal");
+  assert.equal(records.unlockedThrough, 3);
+  assert.deepEqual(records.stage(1), { stars: 2, bestScore: 10, bestTime: 20, medals: [] });
+  assert.equal(records.setDifficulty("easy"), "easy");
+  assert.equal(JSON.parse(storage.map.get(ARENA_RECORDS.key)).difficulty, "easy");
+  assert.equal(createArenaRecords({ storage }).difficulty(), "easy");
+  assert.equal(records.snapshot().difficulty, "easy");
+  assert.equal(records.setDifficulty("hard"), "easy", "an unknown choice changes nothing");
+  assert.equal(records.setDifficulty("normal"), "normal");
+  assert.equal(createArenaRecords({ storage }).difficulty(), "normal");
+  const damaged = JSON.parse(legacy);
+  damaged.difficulty = "nightmare";
+  assert.equal(parseArenaRecords(JSON.stringify(damaged)).difficulty, "normal");
+  assert.equal(createArenaRecords({ storage: memoryStorage() }).difficulty(), "normal");
+  assert.equal(createArenaRecords({ storage: null }).setDifficulty("easy"), "easy");
+});

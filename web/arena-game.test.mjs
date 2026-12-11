@@ -565,3 +565,12 @@ test("teaching chips on neighbouring anchors never cover each other or a protect
   layer.place((anchor) => points[anchor.x], { x: 0, y: 0, w: 1280, h: 720 }, [guard]);
   assert.equal(chipRects(doc).length, 2);
 });
+
+test("an arena session starts in the chosen difficulty and standard by default", () => {
+  const easy = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4, difficulty: "easy" });
+  assert.equal(easy.sim.state.difficulty, "easy");
+  assert.equal(easy.sim.state.squad.cap, 1);
+  assert.ok(hudInput(easy.sim, { stageLabel: "x", level: 1 }).lives > hudInput(createArenaSession(STAGE_01_ENCOUNTER, { seed: 4 }).sim, { stageLabel: "x", level: 1 }).lives);
+  const normal = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4, difficulty: "normal" });
+  assert.equal("difficulty" in normal.sim.state, false);
+});

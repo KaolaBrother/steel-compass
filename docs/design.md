@@ -204,6 +204,11 @@ simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
 - **Lives.** A new campaign starts with 3. An extra life raises the count to at most 9; a
   clear without losing a life raises it to at most 5. Game over offers a retry of the
   current stage with the score it had at stage entry and 3 lives; campaign progress is kept.
+- **Difficulty.** The campaign map toggles 简单 (Easy) and 标准 (Standard, the default);
+  the values are `DIFFICULTY` in [`slice/tuning.mjs`](../slice/tuning.mjs). Easy starts a
+  stage with 2 more lives, slows enemy reloads ×1.6, lengthens the barrel glint ×1.8, slows
+  enemy driving to 0.8 and turret slew to 0.7, and lets one enemy hold a fire token at a time
+  with twice the token cooldown. Standard changes nothing. The Gauntlet is always Standard.
 - **Score.** Kills pay their unit value; a kill within four seconds of the previous kill
   raises a multiplier from ×1 up to ×5, and the bosses pay 2,000–5,000. Only the surplus
   above the base value is banked in `chainBonus`.

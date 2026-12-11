@@ -3,6 +3,7 @@ import { ARENA_REGISTRY } from "../../slice/arenas/registry.mjs";
 import { compileArena } from "../../slice/arena/compile.mjs";
 import { mutatorChoice } from "../../slice/mutators.mjs";
 import { LABELS, formatDuration } from "../../slice/screens.mjs";
+import { DIFFICULTY, difficultyKey } from "../../slice/tuning.mjs";
 import { iconSvg } from "../icons.mjs";
 import { stageTheme } from "../stage-themes.mjs";
 
@@ -11,6 +12,8 @@ export const MAP_LABELS = Object.freeze({
   tagline: "十道战场 · 自清晨至围城之夜",
   emblem: "./emblem.svg",
   hours: Object.freeze({ sunrise: "清晨", sun: "正午", sunset: "黄昏", moon: "夜晚", cloud: "阴天", flame: "战火" }),
+  difficulty: "难度",
+  difficulties: Object.freeze({ easy: "简单", normal: "标准" }),
 });
 
 export const GAUNTLET_MAP_LABELS = Object.freeze({
@@ -376,6 +379,47 @@ export function createArenaCampaignMap(host, options = {}) {
   host.append(wordmark);
   host.append(element(document, "p", "amap-tagline", MAP_LABELS.tagline));
 
+  const canChooseDifficulty = typeof records?.difficulty === "function" && typeof records?.setDifficulty === "function";
+  const difficultyRow = element(document, "div", "amap-difficulty");
+  difficultyRow.setAttribute("role", "radiogroup");
+  labelled(difficultyRow, MAP_LABELS.difficulty);
+  difficultyRow.hidden = !canChooseDifficulty;
+  difficultyRow.append(element(document, "span", "amap-difficulty-label", MAP_LABELS.difficulty));
+  const difficultyButtons = new Map();
+  for (const key of Object.keys(MAP_LABELS.difficulties)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "amap-difficulty-option";
+    button.dataset.control = `difficulty-${key}`;
+    button.dataset.difficulty = key;
+    button.setAttribute("role", "radio");
+    button.textContent = MAP_LABELS.difficulties[key];
+    button.addEventListener("click", () => setDifficulty(key));
+    difficultyRow.append(button);
+    difficultyButtons.set(key, button);
+  }
+  host.append(difficultyRow);
+
+  function currentDifficulty() {
+    return canChooseDifficulty ? difficultyKey(records.difficulty()) : DIFFICULTY.default;
+  }
+
+  function paintDifficulty() {
+    const current = currentDifficulty();
+    difficultyRow.dataset.difficulty = current;
+    for (const [key, button] of difficultyButtons) {
+      button.setAttribute("aria-checked", String(key === current));
+      button.dataset.selected = String(key === current);
+    }
+  }
+
+  function setDifficulty(key) {
+    if (!canChooseDifficulty || difficultyKey(key) !== key) return currentDifficulty();
+    records.setDifficulty(key);
+    paintDifficulty();
+    return currentDifficulty();
+  }
+
   const eyebrow = element(document, "p", "campaign-card-eyebrow");
   const heading = element(document, "div", "campaign-card-head");
   const hour = element(document, "span", "campaign-card-hour");
@@ -594,6 +638,7 @@ export function createArenaCampaignMap(host, options = {}) {
   }
 
   function render() {
+    paintDifficulty();
     const list = arenaMapNodes({ unlockedThrough: records?.unlockedThrough ?? 1, entries: readStages(), registry });
     for (const node of list) {
       nodes.set(node.level, node);
@@ -678,6 +723,7 @@ export function createArenaCampaignMap(host, options = {}) {
     start,
     choose,
     chooseGauntlet,
+    setDifficulty,
     press: choose,
     closeCard: close,
     state: () => ({
@@ -685,6 +731,7 @@ export function createArenaCampaignMap(host, options = {}) {
       card: card.hidden || card.dataset.gauntlet === "true" ? null : Number(card.dataset.level),
       gauntletCard: !card.hidden && card.dataset.gauntlet === "true",
       gauntlet: gauntletInfo(),
+      difficulty: currentDifficulty(),
       shaking: shakeLevel,
       nodes: [...nodes.values()].map((node) => ({ ...node })),
     }),

@@ -233,6 +233,7 @@ export function stepEnemyGun(fc, tank, order, view = {}) {
   tickReload(fc);
   const solved = aimAt(fc, tank, order);
   const wants = order.fire === true && solved;
+  const pace = view.pace ?? null;
   if (fc.glint > 0) {
     if (!wants) {
       fc.glint = 0;
@@ -240,10 +241,12 @@ export function stepEnemyGun(fc, tank, order, view = {}) {
     }
     fc.glint -= 1;
     if (fc.glint > 0) return false;
-    return shoot(fc, tank);
+    shoot(fc, tank);
+    if (pace) fc.reload *= pace.reload;
+    return true;
   }
   if (!wants || order.ready === false || fc.reload > 0 || !aligned(tank, fc.sx, fc.sy)) return false;
-  fc.glint = GLINT_STEPS;
+  fc.glint = pace ? Math.round((FIRE.glint * pace.glint) / SIM.dt) : GLINT_STEPS;
   view.events?.push({
     type: "barrel-glint",
     at: view.at ?? null,

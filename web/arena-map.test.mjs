@@ -284,3 +284,33 @@ test("paintArenaThumb draws every view descriptor layer", () => {
   assert.ok(strokes >= chunks, `strokes ${strokes} vs run chunks ${chunks}`);
   assert.ok(arcs >= compiled.markers.gates.length + 2, `marker arcs ${arcs}`);
 });
+
+test("the map offers an easy / standard toggle after the existing children and keeps the choice in the records", () => {
+  let chosen = "normal";
+  const records = { ...fakeRecords({}, 2), difficulty: () => chosen, setDifficulty: (key) => (chosen = key) };
+  const host = fakeElement();
+  const { m } = map(host, records);
+  assert.equal(host.children[2].classList.contains("amap-wordmark"), true);
+  assert.equal(host.children[3].classList.contains("amap-tagline"), true);
+  const row = host.children[4];
+  assert.equal(row.classList.contains("amap-difficulty"), true);
+  assert.equal(row.attributes.role, "radiogroup");
+  assert.equal(row.hidden, false);
+  const [label, easy, normal] = row.children;
+  assert.equal(label.textContent, MAP_LABELS.difficulty);
+  assert.deepEqual([easy.textContent, normal.textContent], ["简单", "标准"]);
+  assert.deepEqual([easy.dataset.control, normal.dataset.control], ["difficulty-easy", "difficulty-normal"]);
+  assert.deepEqual([easy.attributes["aria-checked"], normal.attributes["aria-checked"]], ["false", "true"]);
+  assert.equal(m.state().difficulty, "normal");
+  easy.click();
+  assert.equal(chosen, "easy");
+  assert.equal(m.state().difficulty, "easy");
+  assert.deepEqual([easy.attributes["aria-checked"], normal.attributes["aria-checked"]], ["true", "false"]);
+  assert.equal(m.setDifficulty("hard"), "easy");
+  normal.click();
+  assert.equal(chosen, "normal");
+  const bare = fakeElement();
+  const { m: plain } = map(bare, fakeRecords({}, 2));
+  assert.equal(bare.children[4].hidden, true);
+  assert.equal(plain.state().difficulty, "normal");
+});

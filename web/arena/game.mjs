@@ -14,7 +14,7 @@ import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas
 import { heightAt } from "../../slice/kinematics.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
 import { hydrateArenaCampaignSnapshot } from "../../slice/arena-snapshot.mjs";
-import { ARENA_VIEW, CROWN, HULLS, SIM } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, CROWN, HULLS, SIM, difficultyKey } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
@@ -26,7 +26,7 @@ import { applyLook, veilLevel, veiledLook } from "./look-pass.mjs";
 import { createPickupFx } from "../pickup-fx.mjs";
 import { createQuality } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
-import { clampFocus, createFollowCamera, fitFollowView, poseFor, viewClass, viewFootprint } from "./camera.mjs";
+import { clampFocus, createFollowCamera, fitFollowView, playFootprint, poseFor, viewClass, viewFootprint } from "./camera.mjs";
 import { createArenaFlow } from "./flow.mjs";
 import { createArenaCheckpoint, sameArenaCheckpointMutators } from "./checkpoint.mjs";
 import { createArenaHud } from "./hud.mjs";
@@ -122,6 +122,11 @@ function seedFromParams() {
   return Number.isInteger(value) && value > 0 ? value : ((Date.now() % 100000) + 1);
 }
 
+function difficultyFromParams(records) {
+  const asked = params.get("difficulty");
+  return asked !== null && difficultyKey(asked) === asked ? asked : records.difficulty();
+}
+
 function autosaveEnabled() {
   const value = params.get("save") ?? params.get("autosave");
   return value !== "0" && value !== "off" && value !== "false";
@@ -135,6 +140,16 @@ function dayFromParams() {
 function hudEvent(event) {
   if (event.type === "phase-changed") return { ...event, phase: event.phase + 1 };
   return event;
+}
+
+function playInsets(hud, stick, viewport) {
+  const top = hud.band.getBoundingClientRect().bottom;
+  let edge = viewport.h;
+  for (const element of [stick, hud.fire]) {
+    const rect = element?.getBoundingClientRect();
+    if (rect && rect.height > 0 && rect.top < edge) edge = rect.top;
+  }
+  return { top: top / viewport.h, bottom: (viewport.h - edge) / viewport.h };
 }
 
 function protectedRect(hud, viewport) {
@@ -270,7 +285,7 @@ async function main() {
   const stage = mutators.length === 0 ? chosen.stage : applyMutators(chosen.stage, mutators);
   let session = gauntlet
     ? sessionFromSim(gauntlet.begin({ loadout: records.loadout() }))
-    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage) });
+    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
@@ -308,7 +323,7 @@ async function main() {
   bgm.setScene("stage");
 
   let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
-  let fit = fitFollowView({ aspect: viewport.w / viewport.h, shortSide: Math.min(viewport.w, viewport.h) });
+  let fit = fitFollowView({ aspect: viewport.w / viewport.h, shortSide: Math.min(viewport.w, viewport.h), play: playInsets(hud, stickEl, viewport) });
   let follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
   let pose = follow.snap(session.sim.state.player);
   let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
@@ -439,7 +454,7 @@ async function main() {
       session = restore === null
         ? gauntlet
           ? sessionFromSim(gauntlet.begin({ loadout: records.loadout() }))
-          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage) })
+          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) })
         : createArenaSession(stage, { sim: restore.arena });
       worldView.reset();
       pickupFx.clear();
@@ -493,7 +508,7 @@ async function main() {
     if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support) {
       session = gauntlet
         ? sessionFromSim(gauntlet.begin({ loadout: kit }))
-        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage) });
+        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) });
       settleSession();
     }
     checkpoint.clear();
@@ -625,7 +640,7 @@ async function main() {
     if (area > ARENA_GAME.maxRenderPixels) ratio *= Math.sqrt(ARENA_GAME.maxRenderPixels / area);
     renderer.setSize(Math.max(1, Math.round(cssWidth * ratio)), Math.max(1, Math.round(cssHeight * ratio)));
     viewport = { w: cssWidth, h: cssHeight };
-    fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight) });
+    fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight), play: playInsets(hud, stickEl, viewport) });
     pose = follow.refit(fit);
     shadow.reframe(shadowSpec(fit.class).half);
     applyCamera();
@@ -835,7 +850,7 @@ async function main() {
       const shotPose = shots.step(seconds, pose, inputBusy(input.state()));
       if (shotPose) {
         const fp = viewFootprint(fit, shotPose.dolly);
-        pose = poseFor(fit, clampFocus(shotPose.focus, fp, follow.limits), shotPose.dolly, fp);
+        pose = poseFor(fit, clampFocus(shotPose.focus, playFootprint(fit, shotPose.dolly), follow.limits), shotPose.dolly, fp);
       }
       applyCamera();
       const dofAt = shots.dof();
@@ -967,6 +982,7 @@ async function main() {
         cause: state.cause,
         score: state.score,
         lives: state.pickups.lives,
+        difficulty: difficultyKey(state.difficulty),
         alive: state.alive,
         enemies: state.enemies.map((t) => ({ id: t.id, unit: t.unit, x: t.x, y: t.y, sp: t.sp, marked: t.marked === true })),
         player: { x: state.player.x, y: state.player.y, fx: state.player.fx, fy: state.player.fy, sp: state.player.sp, spMax: state.player.spMax, hull: state.player.hull, gun: state.player.gun },

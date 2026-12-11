@@ -1,6 +1,6 @@
 import { normalizeLoadout } from "../../slice/loadout.mjs";
 import { parseGauntlet, serializeGauntlet } from "../../slice/gauntlet.mjs";
-import { LOADOUT } from "../../slice/tuning.mjs";
+import { DIFFICULTY, LOADOUT, difficultyKey } from "../../slice/tuning.mjs";
 
 export const ARENA_RECORDS = Object.freeze({
   key: "3dbattlecity:records:v2",
@@ -39,7 +39,7 @@ function isAmount(value) {
 }
 
 function emptyRecords() {
-  return { v: ARENA_RECORDS.version, unlockedThrough: 1, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, gauntlet: null, seeded: null };
+  return { v: ARENA_RECORDS.version, unlockedThrough: 1, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, gauntlet: null, seeded: null };
 }
 
 function stageEntry(stars, bestScore = null, bestTime = null, medals = []) {
@@ -117,6 +117,7 @@ export function parseArenaRecords(raw) {
     stages,
     seen,
     loadout: normalizeLoadout(value.loadout),
+    difficulty: difficultyKey(value.difficulty),
     gauntlet: isGauntletRun(value.gauntlet) ? gauntletEntry(value.gauntlet) : null,
     seeded: value.seeded === "v1" ? "v1" : null,
   };
@@ -173,6 +174,18 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
   function setLoadout(next) {
     const clean = normalizeLoadout(next, { stars: stars() });
     data.loadout = clean;
+    write();
+    return clean;
+  }
+
+  function difficulty() {
+    return difficultyKey(data.difficulty);
+  }
+
+  function setDifficulty(next) {
+    const clean = difficultyKey(next);
+    if (clean !== next) return difficulty();
+    data.difficulty = clean;
     write();
     return clean;
   }
@@ -264,6 +277,8 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     medals,
     loadout,
     setLoadout,
+    difficulty,
+    setDifficulty,
     stage,
     seen,
     markSeen,
@@ -282,6 +297,7 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
       unlockedThrough: data.unlockedThrough,
       stars: starTotal(data.stages),
       loadout: { ...data.loadout },
+      difficulty: difficulty(),
       stages: Object.fromEntries(Object.keys(data.stages).map((level) => [level, stage(level)])),
       gauntlet: data.gauntlet ? { ...data.gauntlet, mutators: [...data.gauntlet.mutators] } : null,
     }),
