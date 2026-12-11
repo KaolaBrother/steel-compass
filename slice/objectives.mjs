@@ -362,6 +362,12 @@ export function stepObjective(objective, view, events) {
   return objective.status;
 }
 
+export function objectiveSpan(objective) {
+  if (objective.kind === "hold") return objective.zones.reduce((sum, z) => sum + z.seconds, 0);
+  if (objective.kind === "escort") return objective.total / objective.speed;
+  return null;
+}
+
 export function huntEscaping(objective, time) {
   return objective.kind === "hunt" && objective.status === "active" && objective.escape !== null && objective.escapeAt !== null && time >= objective.escapeAt - EPS;
 }

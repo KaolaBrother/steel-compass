@@ -3,7 +3,8 @@ import test from "node:test";
 
 import { createDirector, phaseCap, phaseSpent, stageRoster, startPhase, stepDirector, validateStage } from "./ai/director.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
-import { compiledArena } from "./game-slice.mjs";
+import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { compiledArena, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { ARENA_SIM, formatArenaStageSweep, runArenaStageSweep } from "./sim-harness.mjs";
 import { DIRECTOR, SIM } from "./tuning.mjs";
 
@@ -17,7 +18,7 @@ function unitList(n, unit = "basic") {
   return Array.from({ length: n }, () => ({ unit }));
 }
 
-function drive(st, { seconds, kill = () => false, progress = () => 0, blocked = () => false }) {
+function drive(st, { seconds, kill = () => false, progress = () => 0, blocked = () => false, span = 1 }) {
   const d = createDirector();
   startPhase(d, st, 0, 0);
   const alive = [];
@@ -27,7 +28,7 @@ function drive(st, { seconds, kill = () => false, progress = () => 0, blocked = 
   for (let k = 0; k < Math.round(seconds / DT); k += 1) {
     const time = k * DT;
     const events = [];
-    const view = { time, dt: DT, active: alive.length, progress: progress(time), place: (entry) => (blocked(time, entry) ? null : [0, 0]) };
+    const view = { time, dt: DT, active: alive.length, progress: progress(time), span, place: (entry) => (blocked(time, entry) ? null : [0, 0]) };
     for (const { entry } of stepDirector(d, st, view, events)) {
       id += 1;
       alive.push({ id, entry, at: time });
@@ -135,6 +136,86 @@ test("an empty field with beats left fires the next beat at once, and a blocked 
   const blockedEvents = log.filter((e) => e.type === "enemy-spawn-blocked");
   assert.ok(blockedEvents.length > 0);
   assert.equal(d.spawned, 2, "the blocked spawn lands once the gate clears");
+});
+
+function pacedStage(kind) {
+  return stage([
+    {
+      objective: kind === "hold" ? { kind, zones: [{ name: "z", at: [0, 0], radius: 3, seconds: 24 }] } : { kind },
+      cap: 2,
+      beats: [
+        { id: "open", gates: ["north"], trigger: { at: 0 }, units: unitList(3) },
+        { id: "mid", gates: ["north"], trigger: { progress: 0.35 }, units: unitList(4) },
+        { id: "late", gates: ["north"], trigger: { progress: 0.7 }, units: unitList(4) },
+      ],
+    },
+  ]);
+}
+
+function arrivals(samples) {
+  const at = [];
+  for (let k = 1; k < samples.length; k += 1) if (samples[k].queue < samples[k - 1].queue || samples[k].active > samples[k - 1].active) at.push(samples[k].time);
+  return at;
+}
+
+test("a hold or escort phase releases its roster along the progress bar, so instant kills never empty it halfway", () => {
+  const span = 24;
+  const progress = (time) => Math.min(1, time / span);
+  for (const kind of ["hold", "escort"]) {
+    const { d, samples } = drive(pacedStage(kind), { seconds: span, span, kill: (u, time) => time - u.at >= 0.2, progress });
+    const at = arrivals(samples);
+    assert.equal(d.spawned, 11, `${kind}: the whole roster arrives before the bar fills`);
+    const byHalf = at.filter((t) => progress(t) < 0.5).length;
+    assert.ok(byHalf <= 7, `${kind}: ${byHalf} of 11 spawned before half the bar`);
+    assert.ok(progress(at.at(-1)) >= 0.8, `${kind}: the last unit arrives at progress ${progress(at.at(-1))}`);
+    const gaps = at.slice(1).map((t, k) => t - at[k]);
+    assert.ok(Math.max(...gaps) <= (span * DIRECTOR.paced.end) / 9 + DT, `${kind}: the longest wait between arrivals is ${Math.max(...gaps)} s`);
+  }
+});
+
+test("a stalled progress bar lets time release one unit ahead of it, and defend, breach and hunt phases are not paced", () => {
+  const span = 24;
+  const kill = (u, time) => time - u.at >= 0.2;
+  const ahead = DIRECTOR.paced.ahead;
+  assert.equal(drive(pacedStage("hold"), { seconds: 2, span, kill }).d.spawned, 2, "the cap's worth arrives at once");
+  assert.equal(drive(pacedStage("hold"), { seconds: span * DIRECTOR.paced.slack, span, kill }).d.spawned, 2 + ahead, "a bar stuck at zero holds the rest back");
+  assert.equal(drive(pacedStage("escort"), { seconds: span * DIRECTOR.paced.slack, span, kill, progress: () => 0.5 }).d.spawned, 2 + Math.floor((9 * 0.5) / DIRECTOR.paced.end) + ahead);
+  for (const kind of ["defend", "breach", "hunt"]) assert.equal(drive(pacedStage(kind), { seconds: 10, span, kill }).d.spawned, 11, `${kind} is not paced`);
+});
+
+function fastRun(st, phase) {
+  const sim = createArenaSlice(st, { seed: 1, phase });
+  sim.state.player.invincible = Infinity;
+  const born = new Map();
+  const spawns = [];
+  const kind = st.phases[phase].objective.kind;
+  while (sim.state.outcome === null && sim.state.phase === phase && sim.state.objective.kind === kind && sim.state.objective.status === "active") {
+    const o = sim.state.objective;
+    if (kind === "hold") Object.assign(sim.state.player, { x: o.zones[o.index].at[0], y: o.zones[o.index].at[1], vx: 0, vy: 0 });
+    for (const e of stepArenaSlice(sim, { move: { x: 0, y: 0 } })) if (e.type === "enemy-spawned") spawns.push(sim.state.objective.progress);
+    for (const t of sim.state.enemies) if (!born.has(t.id)) born.set(t.id, sim.state.time);
+    const dead = new Set(sim.state.enemies.filter((t) => sim.state.time - born.get(t.id) >= 0.5).map((t) => t.id));
+    sim.state.enemies = sim.state.enemies.filter((t) => !dead.has(t.id));
+    sim.state.brains = sim.state.brains.filter((b) => !dead.has(b.id));
+  }
+  return spawns;
+}
+
+test("every campaign hold and escort phase keeps sending enemies across its progress bar when the player kills them at once", () => {
+  const runs = [];
+  for (const { number, stage: st } of ARENA_REGISTRY) {
+    st.phases.forEach((phase, index) => {
+      if (phase.objective.kind === "hold" || phase.objective.kind === "escort") runs.push({ name: `S${number} P${index + 1} ${phase.objective.kind}`, st, index, roster: phase.beats.reduce((n, b) => n + b.units.length, 0) });
+    });
+  }
+  assert.deepEqual(runs.map((r) => r.name), ["S2 P1 escort", "S2 P2 hold", "S4 P1 hold", "S5 P2 hold", "S6 P1 escort", "S8 P1 hold", "S9 P1 escort"]);
+  for (const { name, st, index, roster } of runs) {
+    const spawns = fastRun(st, index);
+    assert.equal(spawns.length, roster, `${name}: the whole roster arrives`);
+    const late = spawns.filter((p) => p >= 0.5).length;
+    assert.ok(late >= roster / 4, `${name}: only ${late} of ${roster} arrive in the second half of the bar`);
+    assert.ok(spawns.at(-1) >= 0.75, `${name}: the last arrival is at progress ${spawns.at(-1)}`);
+  }
 });
 
 test("the B3 sweep holds with the director spawning and units dying", () => {

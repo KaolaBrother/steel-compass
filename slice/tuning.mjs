@@ -655,6 +655,7 @@ export const DIRECTOR = Object.freeze({
   spawnGap: 2.4,
   spawnTries: 24,
   gateWarning: 0.8,
+  paced: Object.freeze({ end: 0.85, slack: 1.6, ahead: 1 }),
 });
 
 export const STAGE = Object.freeze({

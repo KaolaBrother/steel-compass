@@ -70,7 +70,12 @@ The three duels are stages 4, 7 and 10, entered through the gate each stage decl
 `slice/arenas/stage-*.mjs` file as one to three phases; every phase names an objective kind
 and a list of beats — `{ id, gates, trigger, units }` — whose units carry role, carrier,
 mark and structure points. [`slice/ai/director.mjs`](../slice/ai/director.mjs) validates
-each roster and phase shape.
+each roster and phase shape. In a `hold` or `escort` phase the director releases the phase roster
+along the progress bar: the cap's worth at once, the rest evenly until 85 % of the bar. When the
+bar stalls (the player leaves the zone, the convoy waits for the tide), a time schedule stretched
+to 1.6 × the bar's nominal length may run at most one unit ahead of it (`DIRECTOR.paced`), so fast
+kills never empty the field halfway through the bar (#183). Defend, breach and hunt
+phases are not paced.
 
 ## Surfaces and their signatures
 

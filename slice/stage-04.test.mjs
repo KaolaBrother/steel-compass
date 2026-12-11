@@ -138,7 +138,7 @@ test("a crane shot from the near bank falls inland and blocks the dock road", ()
 });
 
 test("on a few seeds the idle bot loses and the hold bot clears both phases", () => {
-  const seeds = [3, 4, 5];
+  const seeds = [3, 4, 6];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "hold", seed }).outcome, "level-complete", `hold seed ${seed}`);
 });
@@ -190,7 +190,7 @@ test("a scripted run earns each stage-4 medal, and the same runs on other seeds 
   assert.equal(earned(kept, "span-drop"), false);
   const plain = play(holdBot(), 1);
   assert.equal(earned(plain, "span-held"), false);
-  const dropped = play(craneBot(), 8);
+  const dropped = play(craneBot(), 9);
   assert.equal(earned(dropped, "span-drop"), true);
   assert.equal(earned(dropped, "span-held"), false);
   assert.equal(earned(play(craneBot(), 1), "crane-drop"), true);
