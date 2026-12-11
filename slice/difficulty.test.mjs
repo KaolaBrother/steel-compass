@@ -8,7 +8,7 @@ import { createSquad, releaseToken, requestToken, tokenCap } from "./ai/roles.mj
 import { createFireControl, stepEnemyGun } from "./fire-control.mjs";
 import { createTank, slewTurret, stepTanks } from "./kinematics.mjs";
 import { STAKES } from "./stakes.mjs";
-import { DIFFICULTY, DRIVE, FIRE, GUNS, SIM, TOKENS, difficultyKey, difficultyPace } from "./tuning.mjs";
+import { CROWN, DIFFICULTY, DRIVE, FIRE, GUNS, MARSHAL, SIM, TOKENS, WARDEN, difficultyKey, difficultyPace, paceOf } from "./tuning.mjs";
 
 const EASY = DIFFICULTY.levels.easy;
 const STAGE_ONE = ARENA_REGISTRY[0].stage;
@@ -86,7 +86,7 @@ test("easy lengthens the barrel glint and the reload after an enemy shot", () =>
     const events = [];
     let steps = 0;
     while (!stepEnemyGun(fc, tank, order, { events, at: 0, pace })) steps += 1;
-    return { steps, reload: fc.reload, glint: events.filter((e) => e.type === "barrel-glint").length };
+    return { steps, reload: fc.reload, glint: events.filter((e) => e.type === "barrel-glint").length, lead: events.find((e) => e.type === "barrel-glint").lead };
   }
   const normal = fire(null);
   const easy = fire(EASY);
@@ -94,8 +94,52 @@ test("easy lengthens the barrel glint and the reload after an enemy shot", () =>
   assert.equal(easy.glint, 1);
   assert.equal(normal.steps, Math.round(FIRE.glint / SIM.dt));
   assert.equal(easy.steps, Math.round((FIRE.glint * EASY.glint) / SIM.dt));
+  assert.ok(Math.abs(normal.lead - FIRE.glint) < 1e-9, "the glint event carries its own lead");
+  assert.ok(Math.abs(easy.lead - easy.steps * SIM.dt) < 1e-9);
   assert.ok(Math.abs(normal.reload - GUNS.cannon.reload) < 1e-9);
   assert.ok(Math.abs(easy.reload - GUNS.cannon.reload * EASY.reload) < 1e-9);
+});
+
+function duel(level, difficulty, seconds = 60) {
+  const stage = ARENA_REGISTRY[level - 1].stage;
+  const sim = invincible(createArenaSlice(stage, { seed: 2, phase: stage.phases.length - 1, difficulty }));
+  const log = [];
+  const missiles = new Map();
+  for (let k = 0; k < Math.round(seconds / SIM.dt) && sim.state.outcome === null; k += 1) {
+    log.push(...stepArenaSlice(sim, {}));
+    for (const m of sim.state.missiles.missiles) if (m.source?.faction === "enemy") missiles.set(m.id, m.speed);
+  }
+  const boss = sim.state.enemies.find((t) => t.id === sim.state.duel.boss);
+  const commits = log.filter((e) => e.type === "duel-commitment-started");
+  const durations = new Map(commits.map((e) => [e.kind, e.duration]));
+  const leads = log.filter((e) => e.type === "barrel-glint" && e.owner === boss.id).map((e) => e.lead);
+  return { boss, commits, durations, leads, missiles: [...missiles.values()] };
+}
+
+test("easy paces the three bosses: longer warnings, longer rests, slower hulls and missiles", () => {
+  const table = [
+    [4, { shot: WARDEN.shot.aim }, { shot: WARDEN.shot.aim }],
+    [7, { shot: MARSHAL.shot.aim, volley: MARSHAL.volley.warn }, { shot: MARSHAL.shot.aim, volley: MARSHAL.volley.warn * EASY.glint }],
+    [10, { barrage: CROWN.barrage.warn }, { barrage: CROWN.barrage.warn * EASY.glint }],
+  ];
+  for (const [level, standard, eased] of table) {
+    const normal = duel(level, null);
+    const easy = duel(level, "easy");
+    assert.equal(normal.boss.pace, undefined, `stage ${level}: a standard boss carries no pace`);
+    assert.deepEqual(easy.boss.pace, { speed: EASY.speed, turret: EASY.turret, glint: EASY.glint, reload: EASY.reload }, `stage ${level}`);
+    assert.equal(paceOf(normal.boss, "reload"), 1);
+    assert.equal(paceOf(easy.boss, "reload"), EASY.reload);
+    for (const [kind, seconds] of Object.entries(standard)) assert.ok(Math.abs(normal.durations.get(kind) - seconds) < 1e-9, `stage ${level}: standard ${kind}`);
+    for (const [kind, seconds] of Object.entries(eased)) assert.ok(Math.abs(easy.durations.get(kind) - seconds) < 1e-9, `stage ${level}: easy ${kind}`);
+    if (level !== 10) assert.ok(normal.leads.length > 0 && easy.leads.length > 0, `stage ${level}: both bosses fired`);
+    for (const lead of normal.leads) assert.ok(Math.abs(lead - FIRE.glint) < 1e-9, `stage ${level}: standard glint`);
+    for (const lead of easy.leads) assert.ok(Math.abs(lead - FIRE.glint * EASY.glint) < 1e-9, `stage ${level}: easy glint`);
+    assert.ok(easy.commits.length < normal.commits.length, `stage ${level}: easy ${easy.commits.length} attacks, standard ${normal.commits.length}`);
+  }
+  const marshal = duel(7, "easy");
+  assert.ok(marshal.missiles.length > 0, "the marshal launched");
+  for (const speed of marshal.missiles) assert.ok(Math.abs(speed - MARSHAL.missile.speed * EASY.speed) < 1e-9);
+  for (const speed of duel(7, null).missiles) assert.equal(speed, MARSHAL.missile.speed);
 });
 
 test("easy holds a released fire token back longer", () => {

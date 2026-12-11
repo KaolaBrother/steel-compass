@@ -4,7 +4,7 @@ import { armTank, fireShell } from "./ballistics.mjs";
 import { faceStick, unit } from "./duel.mjs";
 import { createTank } from "./kinematics.mjs";
 import { launchHomingMissile } from "./missiles.mjs";
-import { DUEL, FIRE, MARSHAL, SIM } from "./tuning.mjs";
+import { DUEL, FIRE, MARSHAL, SIM, paceOf } from "./tuning.mjs";
 
 const EPS = 1e-9;
 const DEG = Math.PI / 180;
@@ -101,8 +101,9 @@ function startAttack(ctx, duel, t, tanks, events, at) {
   if (kind === "volley") {
     const racks = liveRacks(t).map((r) => r.side);
     const count = MARSHAL.volley.perRack * racks.length;
-    m.attack = { kind, stage: "warn", t: 0, aim: MARSHAL.volley.warn, count, launched: 0, racks };
-    events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: MARSHAL.volley.warn, heading: { x: t.fx, y: t.fy }, count, racks });
+    const warn = MARSHAL.volley.warn * paceOf(t, "glint");
+    m.attack = { kind, stage: "warn", t: 0, aim: warn, count, launched: 0, racks };
+    events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: warn, heading: { x: t.fx, y: t.fy }, count, racks });
     return;
   }
   const spec = MARSHAL[kind];
@@ -139,7 +140,7 @@ function think(ctx, duel, t, view, events) {
   const seen = sees(view, t, p);
   if (seen) duel.seen = [p.x, p.y];
   if (m.attack === null) {
-    m.pause = Math.max(0, m.pause - SIM.dt);
+    m.pause = Math.max(0, m.pause - SIM.dt / paceOf(t, "reload"));
     if (seen && m.pause <= EPS) startAttack(ctx, duel, t, view.tanks, events, at);
   }
   const a = m.attack;
@@ -174,7 +175,7 @@ function launch(state, t, side, target, events, at) {
     heading: { x: ux, y: uy, altitude: S.climb },
     target,
     source: t,
-    speed: S.speed,
+    speed: S.speed * paceOf(t, "speed"),
     damage: S.damage,
     lifetime: S.lifetime,
     guidance: { turnRate: S.turn * DEG, window: S.guidance },
@@ -201,7 +202,7 @@ export function marshalFire(ctx, state, duel, t, view, events) {
   }
   if (a.kind === "volley") {
     if (a.stage === "warn") {
-      if (a.t < MARSHAL.volley.warn - EPS) return;
+      if (a.t < a.aim - EPS) return;
       a.stage = "launch";
       a.t = 0;
     }
@@ -227,12 +228,13 @@ export function marshalFire(ctx, state, duel, t, view, events) {
   }
   const spec = MARSHAL[a.kind];
   if (a.stage === "recover") {
-    if (a.t >= spec.recover - EPS) endAttack(ctx, t);
+    if (a.t >= spec.recover * paceOf(t, "reload") - EPS) endAttack(ctx, t);
     return;
   }
-  while (a.glints < a.shots.length && a.t >= a.aim + a.shots[a.glints] - FIRE.glint - EPS) {
+  const lead = FIRE.glint * paceOf(t, "glint");
+  while (a.glints < a.shots.length && a.t >= a.aim + a.shots[a.glints] - lead - EPS) {
     if (a.lock === null) a.lock = [t.tx, t.ty];
-    events.push({ type: "barrel-glint", at, owner: t.id, x: t.x, y: t.y, heading: { x: t.tx, y: t.ty }, target: null });
+    events.push({ type: "barrel-glint", at, owner: t.id, x: t.x, y: t.y, heading: { x: t.tx, y: t.ty }, target: null, lead });
     a.glints += 1;
   }
   while (a.fired < a.shots.length && a.t >= a.aim + a.shots[a.fired] - EPS) {

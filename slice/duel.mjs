@@ -3,7 +3,7 @@ import { applyDamage, armTank, fireShell, rayShape } from "./ballistics.mjs";
 import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank } from "./kinematics.mjs";
 import { flattenChunks } from "./world-props.mjs";
-import { ARENA, CROWN, DUEL, FIRE, HULLS, MARSHAL, SIM, TANK, WARDEN } from "./tuning.mjs";
+import { ARENA, CROWN, DUEL, FIRE, HULLS, MARSHAL, SIM, TANK, WARDEN, paceOf } from "./tuning.mjs";
 
 export const DUEL_SPECS = Object.freeze({ warden: WARDEN, marshal: MARSHAL, crown: CROWN });
 export const DUEL_ENCOUNTERS = Object.freeze(Object.keys(DUEL_SPECS));
@@ -125,8 +125,9 @@ export function chargeLine(ctx, t, length) {
 function startAttack(duel, t, view, events, at) {
   const kind = nextKind(duel, t, view);
   const spec = attackSpec(kind);
-  t.warden.attack = { kind, stage: "aim", t: 0, aim: spec.aim, shots: kind === "charge" ? [] : [...spec.shots], fired: 0, glints: 0, lock: null, line: null, run: null };
-  events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: spec.aim, heading: { x: t.tx, y: t.ty } });
+  const aim = kind === "charge" ? spec.aim + spec.lock * (paceOf(t, "glint") - 1) : spec.aim;
+  t.warden.attack = { kind, stage: "aim", t: 0, aim, shots: kind === "charge" ? [] : [...spec.shots], fired: 0, glints: 0, lock: null, line: null, run: null };
+  events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: aim, heading: { x: t.tx, y: t.ty } });
 }
 
 function endAttack(ctx, t) {
@@ -164,7 +165,7 @@ function think(ctx, duel, t, view, events) {
     return { move: { x: Math.round(ux * 127), y: Math.round(uy * 127) }, aim: { x: ux, y: uy } };
   }
   if (a === null) {
-    w.pause = Math.max(0, w.pause - SIM.dt);
+    w.pause = Math.max(0, w.pause - SIM.dt / paceOf(t, "reload"));
     if (seen && w.pause <= EPS) startAttack(duel, t, view, events, at);
   }
   const atk = w.attack;
@@ -290,15 +291,15 @@ export function wardenCharge(ctx, state, t, view, events) {
     endCharge(ctx, state, t, a.line.solid === null || !ctx.isActive(a.line.solid) ? "spent" : endCause(ctx, state, a.line.solid), events, at);
     return;
   }
-  run.slow = moved < WARDEN.charge.speed * SIM.dt * WARDEN.charge.stall ? run.slow + 1 : 0;
+  run.slow = moved < WARDEN.charge.speed * paceOf(t, "speed") * SIM.dt * WARDEN.charge.stall ? run.slow + 1 : 0;
   run.left -= SIM.dt;
   if (run.slow < WARDEN.charge.stallSteps && run.left > 0) return;
   const solid = blockingSolid(ctx, t, ux, uy);
   endCharge(ctx, state, t, solid === null ? "blocked" : endCause(ctx, state, solid), events, at);
 }
 
-function glint(t, events, at) {
-  events.push({ type: "barrel-glint", at, owner: t.id, x: t.x, y: t.y, heading: { x: t.tx, y: t.ty }, target: null });
+function glint(t, events, at, lead) {
+  events.push({ type: "barrel-glint", at, owner: t.id, x: t.x, y: t.y, heading: { x: t.tx, y: t.ty }, target: null, lead });
 }
 
 export function wardenFire(ctx, state, duel, t, view, events) {
@@ -323,7 +324,7 @@ export function wardenFire(ctx, state, duel, t, view, events) {
   if (!a || t.frozen === true) return;
   a.t += SIM.dt;
   if (a.stage === "recover") {
-    if (a.t >= (a.recover ?? attackSpec(a.kind).recover) - EPS) endAttack(ctx, t);
+    if (a.t >= (a.recover ?? attackSpec(a.kind).recover) * paceOf(t, "reload") - EPS) endAttack(ctx, t);
     return;
   }
   if (a.stage === "run") return;
@@ -332,21 +333,22 @@ export function wardenFire(ctx, state, duel, t, view, events) {
     const p = view.player;
     const reach = p && p.sp > 0 ? Math.min(spec.length, Math.hypot(p.x - t.x, p.y - t.y) + spec.overshoot) : spec.length;
     if (a.lock === null) a.line = chargeLine(ctx, t, reach);
-    if (a.lock === null && a.t >= spec.aim - spec.lock - EPS) a.lock = [t.fx, t.fy];
-    if (a.t < spec.aim - EPS) return;
+    if (a.lock === null && a.t >= a.aim - spec.lock * paceOf(t, "glint") - EPS) a.lock = [t.fx, t.fy];
+    if (a.t < a.aim - EPS) return;
+    const speed = spec.speed * paceOf(t, "speed");
     a.line = chargeLine(ctx, t, a.line.length);
     a.stage = "run";
     a.t = 0;
-    a.run = { dir: [t.fx, t.fy], x: t.x, y: t.y, length: a.line.length, travelled: 0, slow: 0, left: a.line.length / spec.speed + 0.5 };
+    a.run = { dir: [t.fx, t.fy], x: t.x, y: t.y, length: a.line.length, travelled: 0, slow: 0, left: a.line.length / speed + 0.5 };
     t.mods = { speed: spec.speed / HULLS.casemate.topSpeed };
-    t.drive = spec.speed;
+    t.drive = speed;
     events.push({ type: "warden-charge", at, enemy: t.id, x: t.x, y: t.y, to: { x: a.line.x1, y: a.line.y1 }, heading: { x: t.fx, y: t.fy } });
     return;
   }
-  const lead = FIRE.glint;
+  const lead = FIRE.glint * paceOf(t, "glint");
   while (a.glints < a.shots.length && a.t >= a.aim + a.shots[a.glints] - lead - EPS) {
     if (a.lock === null) a.lock = [t.tx, t.ty];
-    glint(t, events, at);
+    glint(t, events, at, lead);
     a.glints += 1;
   }
   while (a.fired < a.shots.length && a.t >= a.aim + a.shots[a.fired] - EPS) {

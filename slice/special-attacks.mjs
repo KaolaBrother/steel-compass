@@ -2,11 +2,12 @@ import {
   applyTankDamage,
   armourClassOf,
   armourZone,
-  zoneMultiplier,
   createBallistics,
+  inGap,
   rayShape,
   rayTankHitbox,
   splash,
+  weakPointMultiplier,
 } from "./ballistics.mjs";
 import { queryCircle } from "./geom.mjs";
 import { createWorld, heightAt } from "./kinematics.mjs";
@@ -247,7 +248,8 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
     const hx = attacker.x + ux * hit.s;
     const hy = attacker.y + uy * hit.s;
     const zone = armourZone(tank, ux, uy);
-    const multiplier = ARMOUR.classes[armourClassOf(tank, zone)] ? zoneMultiplier(tank, armourClassOf(tank, zone), zone) : 1;
+    const struck = opts.pierceFront === true && zone === "front" ? "side" : zone;
+    const multiplier = ARMOUR.classes[armourClassOf(tank, struck)] ? weakPointMultiplier(tank, struck, ux, uy, hx, hy) : 1;
     const dealt = damage * multiplier;
     events.push({
       type: "armour-hit",
@@ -261,6 +263,7 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
       damage: dealt,
       ricochet: false,
       beam: true,
+      ...(tank.gap !== undefined ? { collar: !inGap(tank, hx, hy) } : {}),
       heading: { x: ux, y: uy },
       source: attacker.faction,
       owner: attacker.id,

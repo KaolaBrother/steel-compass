@@ -141,7 +141,7 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
         { id: "pursuit", gates: ["west"], trigger: { at: 5 }, units: [{ unit: "fast", role: "flanker" }, { unit: "basic", role: "assault" }] },
         { id: "roadblock", gates: ["north", "east"], trigger: { at: 14 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
         { id: "ambush", gates: ["south", "west"], trigger: { left: 2 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic" }] },
-        { id: "gully-watch", gates: ["east"], trigger: { progress: 0.45 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "hunter" }] },
+        { id: "gully-watch", gates: ["east"], trigger: { progress: 0.45 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "hunter", carrier: "rapid-fire" }] },
         { id: "last-mile", gates: ["north", "south"], trigger: { left: 1 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "assault" }] },
       ],
     },
@@ -150,7 +150,7 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
       cap: 2,
       beats: [
         { id: "the-ghost", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "rail", role: "ghost", mark: true, sp: 64 }] },
-        { id: "beaters", gates: ["west", "south"], trigger: { at: 12 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }] },
+        { id: "beaters", gates: ["west", "south"], trigger: { at: 12 }, units: [{ unit: "basic", role: "hunter", carrier: "extra-life" }, { unit: "fast" }] },
         { id: "flush", gates: ["north"], trigger: { at: 40 }, units: [{ unit: "basic", role: "hunter" }] },
       ],
     },

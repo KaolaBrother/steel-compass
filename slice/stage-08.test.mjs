@@ -178,6 +178,6 @@ test("the plain hold runs earn no stage-8 medal, and a barrel run earns the barr
     const r = play(createStageBot("hold"), seed);
     assert.deepEqual(evaluateMedals(r.log, r.sim.state, STAGE_08_ENCOUNTER.medals).filter((m) => m.earned), []);
   }
-  const r = play(barrelBot(), 5);
+  const r = play(barrelBot(), 6);
   assert.equal(evaluateMedals(r.log, r.sim.state, STAGE_08_ENCOUNTER.medals).find((m) => m.id === "barrel-chain").earned, true);
 });

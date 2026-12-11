@@ -77,7 +77,7 @@ export function crownViewState(boss) {
   if (a?.kind === "sweep") {
     const angle = a.stage === "warn" ? a.from : a.angle;
     const length = a.stage === "sweep" && a.end ? Math.hypot(a.end[0] - boss.x, a.end[1] - boss.y) : CROWN.sweep.range;
-    beam = { mode: a.stage === "warn" ? "warn" : "burn", angle, length, k: a.stage === "warn" ? Math.min(1, a.t / CROWN.sweep.warn) : 1 };
+    beam = { mode: a.stage === "warn" ? "warn" : "burn", angle, length, k: a.stage === "warn" ? Math.min(1, a.t / a.aim) : 1 };
   }
   const aiming = a?.kind === "salvo" && a.stage === "aim" ? a.shots.map((s) => s.turret) : [];
   const gap = boss.gap;

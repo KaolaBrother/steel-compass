@@ -197,6 +197,10 @@ function huntGoal(squad, radius) {
   return { at: knownPoint(squad), key: "player", radius };
 }
 
+function contactLost(squad, time) {
+  return squad.known !== null && time - squad.known.at > PERCEPTION.search + EPS;
+}
+
 function towardPlayer(tank, player) {
   return [player.x - tank.x, player.y - tank.y];
 }
@@ -299,7 +303,7 @@ function hunter(squad, brain, tank, player, time, ctx) {
     brain.face = towardPlayer(tank, player);
     return;
   }
-  brain.goal = huntGoal(squad, ROLES.hunter.near);
+  brain.goal = huntGoal(squad, contactLost(squad, time) ? 0 : ROLES.hunter.near);
 }
 
 function bulwark(squad, brain, tank, player, time) {
@@ -863,6 +867,13 @@ export function thinkSquad(squad, brains, tanks, player, time, step, events) {
     if (perceive(brain.perception, squad.planner, tank, player, time, brain.rng)) {
       squad.known = { x: player.x, y: player.y, fx: player.fx, fy: player.fy, at: time };
     }
+  }
+  if (contactLost(squad, time) && player && player.sp > 0) {
+    const k = squad.known;
+    k.x = player.x;
+    k.y = player.y;
+    k.fx = player.fx;
+    k.fy = player.fy;
   }
   if (squad.special && time >= squad.special.until - EPS) squad.special = null;
   const ctx = { brains, tanks };

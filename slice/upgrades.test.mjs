@@ -158,6 +158,33 @@ test("driving onto the drop pauses the sim and opens the seeded offer", () => {
   assert.equal(a.up.drop.cards.length, UPGRADES.offer);
 });
 
+test("an offer holds only cards the equipped gun can use: a gun that fires no shell is never offered a shell card", () => {
+  const shellCards = CARDS.filter((c) => c.shells === true).map((c) => c.id);
+  assert.deepEqual(shellCards, ["ap-core", "he-shells", "double-tap", "bank-shot"]);
+  const offer = (gun, deck) => {
+    const w = setup(yard());
+    const player = addTank(w, { id: 0, faction: "player", unit: "player", x: -20, y: -10 });
+    player.gun = gun;
+    w.up.deck = deck.map((id) => CARDS.findIndex((c) => c.id === id));
+    if (!landSupply(w.uctx, w.up, w.log, null, gun)) return { w, cards: null };
+    player.x = w.up.drop.x;
+    player.y = w.up.drop.y;
+    until(w, (events) => events.some((e) => e.type === "upgrade-offered"), 2);
+    return { w, player, cards: w.up.drop.cards.map((i) => CARDS[i].id) };
+  };
+  const deck = ["double-tap", "tuned-engine", "ap-core", "bank-shot", "mines", "he-shells", "side-skirts", "wide-tracks"];
+  for (const gun of ["cannon", "autocannon"]) assert.deepEqual(offer(gun, deck).cards, ["double-tap", "tuned-engine", "ap-core"], `${gun} takes the deck as it lies`);
+  for (const gun of ["howitzer", "railgun"]) {
+    const o = offer(gun, deck);
+    assert.deepEqual(o.cards, ["tuned-engine", "mines", "side-skirts"], `${gun} skips the shell cards`);
+    assert.deepEqual(o.w.up.deck.map((i) => CARDS[i].id), ["double-tap", "ap-core", "bank-shot", "he-shells", "wide-tracks"], "the skipped cards stay in the deck in order");
+    step(o.w, [{ pick: 0 }]);
+    assert.equal(o.player.mods.reloadCard, 1, "no reload penalty reaches a gun that cannot fire the burst");
+    assert.equal(offer(gun, shellCards).cards, null, `no supply lands for a ${gun} when only shell cards are left`);
+    assert.deepEqual(offer(gun, ["bank-shot", "repair-drone", "he-shells"]).cards, ["repair-drone"], "a short deck offers what fits");
+  }
+});
+
 test("a pick applies the card, closes the offer and resumes the sim", () => {
   const w = setup(yard());
   const player = addTank(w, { id: 0, faction: "player", unit: "player", x: -20, y: -10 });
@@ -236,6 +263,28 @@ test("HE shells splash two metres and break a masonry chunk in one hit", () => {
   assert.ok(a.sp < hp[0], "the shell lands on the target");
   assert.ok(b.sp < hp[1], "the neighbour takes the 2 m splash");
   assert.ok(events2.every((e) => !(e.type === "tank-hit" && e.target === a.id && e.cause === "splash")), "the direct target is not splashed twice");
+});
+
+test("an HE shell that bursts beside its own side hurts neither the player nor the convoy", () => {
+  const w = setup(
+    yard({
+      solids: [wall({ material: "steel", height: "full", path: polyline([[-10, -4], [-10, 4]]) })],
+    }),
+  );
+  const player = addTank(w, { id: 0, faction: "player", unit: "player", x: -14, y: 0, fx: 1, fy: 0, tx: 1, ty: 0 });
+  give(w, ["he-shells"], { at: [-11.6, 0, 1, 0] });
+  const convoy = addTank(w, { id: 1, faction: "player", unit: "power", x: -11.4, y: 1.9 });
+  const enemy = addTank(w, { id: 2, unit: "basic", x: -11.4, y: -1.9 });
+  const sp = [player.sp, convoy.sp, enemy.sp];
+  const events = until(w, (e) => e.some((ev) => ev.type === "wall-hit"), 3, null, (evs) => {
+    if (w.shells.shells.length === 0) fireShell(w.shells, player, evs, { dx: 1, dy: 0 });
+  });
+  const burst = events.find((e) => e.type === "wall-hit");
+  assert.ok(Math.hypot(burst.x - player.x, burst.y - player.y) < UPGRADES.heShells.splash, "the shell bursts within its own blast of the player");
+  assert.equal(player.sp, sp[0], "the owner is spared");
+  assert.equal(convoy.sp, sp[1], "the convoy is spared");
+  assert.ok(enemy.sp < sp[2], "an enemy in the same blast is hit");
+  assert.equal(events.some((e) => e.type === "tank-hit" && e.faction === "player"), false);
 });
 
 test("double tap pairs every shot with a second round after the burst gap", () => {

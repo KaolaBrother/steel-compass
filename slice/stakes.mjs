@@ -84,6 +84,16 @@ export function createMomentum() {
   };
 }
 
+export function drawSupportCharge(m, room) {
+  if (m.support < MOMENTUM.supportCost) return false;
+  if (!room) {
+    m.support = MOMENTUM.supportCost;
+    return false;
+  }
+  m.support -= MOMENTUM.supportCost;
+  return true;
+}
+
 export function momentumKill(m, at, kind, events, { target = null, x = null, y = null } = {}) {
   const styled = kind !== null;
   const step = 1 + (styled ? MOMENTUM.styleStep : 0);

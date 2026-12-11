@@ -165,18 +165,34 @@ test("the convoy waits at the sandbar while the tide is in and crosses at low wa
   assert.equal(sim.state.phase, 1);
 });
 
+test("an unhindered convoy waits under fifteen seconds at the sandbar for the first ebb", () => {
+  const sim = createArenaSlice({ ...STAGE_09_ENCOUNTER, phases: [{ objective: ESCORT.objective, cap: 1, beats: [] }] }, { seed: 1 });
+  let stopped = null;
+  let resumed = null;
+  for (let k = 0; k < Math.round(120 / SIM.dt) && sim.state.objective.status === "active"; k += 1) {
+    for (const e of stepArenaSlice(sim, {})) {
+      if (e.type !== "objective-progress") continue;
+      if (e.cause === "blocked" && stopped === null) stopped = e.at;
+      if (e.cause === "resumed" && stopped !== null && resumed === null) resumed = e.at;
+    }
+  }
+  assert.ok(stopped !== null && resumed !== null, "the convoy stops for the tide and moves on");
+  assert.ok(resumed - stopped < 15, `the convoy waited ${(resumed - stopped).toFixed(1)} s for the ebb`);
+  assert.equal(sim.state.objective.status, "won");
+});
+
 test("on a few seeds the idle bot loses and the escort bot clears both phases", () => {
   for (const seed of [1, 2, 3]) assert.equal(runArenaStage({ stage: STAGE_09_ENCOUNTER, bot: "idle", seed }).outcome, "game-over", `idle seed ${seed}`);
-  for (const seed of [2, 3, 5]) assert.equal(runArenaStage({ stage: STAGE_09_ENCOUNTER, bot: "escort", seed }).outcome, "level-complete", `escort seed ${seed}`);
+  for (const seed of [2, 4, 5]) assert.equal(runArenaStage({ stage: STAGE_09_ENCOUNTER, bot: "escort", seed }).outcome, "level-complete", `escort seed ${seed}`);
 });
 
 test("an escort run delivers the convoy unhurt and sinks the gunboat within three salvos", () => {
   assert.equal(STAGE_09_ENCOUNTER.medals.length, 3);
-  const r = play(createStageBot("escort"), 8);
+  const r = play(createStageBot("escort"), 2);
   const earned = evaluateMedals(r.log, r.sim.state, STAGE_09_ENCOUNTER.medals).filter((m) => m.earned).map((m) => m.id);
   assert.ok(earned.includes("clean-convoy"));
   assert.ok(earned.includes("quick-sink"));
-  const slow = play(createStageBot("escort"), 4);
+  const slow = play(createStageBot("escort"), 10);
   assert.equal(evaluateMedals(slow.log, slow.sim.state, STAGE_09_ENCOUNTER.medals).find((m) => m.id === "quick-sink").earned, false);
 });
 

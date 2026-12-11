@@ -308,6 +308,24 @@ test("escort: the convoy waits while rubble or a tank blocks the road and resume
   assert.deepEqual(waits.map((e) => e.cause), ["blocked", "resumed", "blocked", "resumed"]);
 });
 
+test("escort: a convoy carried or pushed off its road is set back on it and still arrives", () => {
+  const w = yard();
+  const path = [[-20, 0], [0, 0], [0, 14]];
+  const objective = createObjective(w.compiled, { kind: "escort", path });
+  const convoy = createConvoy(w.world, path);
+  const offRoad = (x, y) => Math.min(Math.hypot(x - Math.max(-20, Math.min(0, x)), y), Math.hypot(x, y - Math.max(0, Math.min(14, y))));
+  let k = 0;
+  while (objective.status === "active" && k < 60 * 60) {
+    convoy.x += 0.4 * DT;
+    convoy.y += 0.3 * DT;
+    stepObj(w, objective, { convoy, tanks: [convoy], step: k });
+    assert.ok(offRoad(convoy.x, convoy.y) <= OBJECTIVES.escort.waypointReach + 1e-9, `step ${k}: the convoy left its road at ${convoy.x}, ${convoy.y}`);
+    k += 1;
+  }
+  assert.equal(objective.status, "won");
+  assert.equal(objective.cause, "arrived");
+});
+
 test("escort: the stage is lost when the convoy is destroyed", () => {
   const w = yard();
   const path = [[-20, 0], [20, 0]];

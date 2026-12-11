@@ -3,6 +3,8 @@ import test from "node:test";
 
 import { arc, arena, gate, polygon, polyline, wall } from "./arena/spec.mjs";
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
+import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { gapHeading } from "./crown.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { armTank, fireShell } from "./ballistics.mjs";
 import { createTank } from "./kinematics.mjs";
@@ -229,6 +231,75 @@ test("a trigger while the Railgun charges does not restart the charge, so a relo
     const charge = charges.find((c) => c.shot === beam.shell);
     assert.ok(charge && Math.abs((beam.step - charge.step) * DT - GUNS.railgun.charge) < 1.5 * DT);
   }
+});
+
+function bossFight(level, gun) {
+  const stage = ARENA_REGISTRY.find((e) => e.number === level).stage;
+  const s = createArenaSlice(stage, { seed: 1, phase: stage.phases.length - 1, loadout: { ...LOADOUT.start, gun } });
+  s.state.player.invincible = Infinity;
+  s.state.player.invincibleSource = null;
+  for (let k = 0; k < steps(30) && s.state.duel.stage !== "fight"; k += 1) stepArenaSlice(s, {});
+  assert.equal(s.state.duel.stage, "fight", `stage ${level}: the duel starts`);
+  return s;
+}
+
+function bombard(s, bearing, seconds) {
+  const { state } = s;
+  const boss = state.enemies.find((t) => t.id === state.duel.boss);
+  const p = state.player;
+  const out = { dealt: 0, plate: 0, events: [] };
+  for (let k = 0; k < steps(seconds) && state.outcome === null; k += 1) {
+    const [ux, uy] = bearing(boss);
+    Object.assign(p, { x: boss.x + ux * 7, y: boss.y + uy * 7, vx: 0, vy: 0, drive: 0, tx: -ux, ty: -uy });
+    const aim = { x: Math.round(-ux * 127), y: Math.round(-uy * 127) };
+    for (const e of stepArenaSlice(s, { move: { x: 0, y: 0 }, aim, aimPoint: { x: boss.x, y: boss.y }, assist: false, fire: true })) {
+      if (e.target !== boss.id || e.owner !== p.id) continue;
+      if (e.type === "tank-hit") out.dealt += e.damage;
+      if (e.type === "armour-hit" && e.damage === 0) out.plate += 1;
+      out.events.push(e);
+    }
+  }
+  return out;
+}
+
+test("every gun is turned by a boss's plate and hurts it through its weak point: the Warden's grille, the Marshal's stern, the Crown's gap", () => {
+  const front = (boss) => [boss.fx, boss.fy];
+  const stern = (boss) => [-boss.fx, -boss.fy];
+  const closed = (boss) => gapHeading(boss).map((v) => -v);
+  const table = [
+    [4, front, stern],
+    [7, front, stern],
+    [10, closed, gapHeading],
+  ];
+  for (const [level, plate, weak] of table) {
+    for (const gun of LOADOUT.guns) {
+      const s = bossFight(level, gun);
+      const boss = s.state.enemies.find((t) => t.id === s.state.duel.boss);
+      const sp = boss.sp;
+      const turned = bombard(s, plate, 5);
+      assert.equal(turned.dealt, 0, `stage ${level}: the ${gun} does nothing to the plate`);
+      assert.ok(turned.plate > 0, `stage ${level}: the ${gun} reached the plate`);
+      assert.equal(boss.sp, sp);
+      const hurt = bombard(s, weak, 5);
+      assert.ok(hurt.dealt > 0, `stage ${level}: the ${gun} hurts the weak point`);
+      assert.ok(boss.sp < sp, `stage ${level}: the ${gun} took ${sp - boss.sp} SP`);
+      if (level === 10) assert.ok(boss.crown.turrets.some((q) => q.sp < q.max), `the ${gun} reached a corner turret`);
+    }
+  }
+});
+
+test("a heavy-shell pickup lets the Railgun's beam through front armour and is spent shot by shot", () => {
+  const s = sim(OPEN, { hull: "vanguard", gun: "railgun", support: "missiles" });
+  const p = s.state.player;
+  face(p, 1, 0);
+  const heavy = dummy(s, "armor", p.x + 10, p.y, -1, 0);
+  const shot = () => run(s, (k) => ({ move: { x: 0, y: 0 }, aim: { x: 127, y: 0 }, assist: false, fire: k === 0 }), steps(GUNS.railgun.charge + GUNS.railgun.reload) + 2).filter((e) => e.type === "armour-hit" && e.target === heavy.id);
+  const plain = shot();
+  assert.deepEqual(plain.map((e) => [e.zone, e.damage]), [["front", 0]], "a Heavy's front turns the beam");
+  s.state.pickups.heavyShell = PICKUP.heavyShellCount;
+  const pierced = shot();
+  assert.deepEqual(pierced.map((e) => [e.zone, e.multiplier]), [["front", 0.75]], "a heavy shell reads the side plate");
+  assert.equal(s.state.pickups.heavyShell, PICKUP.heavyShellCount - 1);
 });
 
 test("Smoke conceals for 8 s: no sight line crosses the cloud until it clears", () => {

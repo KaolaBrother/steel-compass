@@ -5,7 +5,7 @@ import { queryCircle } from "./geom.mjs";
 import { createTank } from "./kinematics.mjs";
 import { launchHomingMissile } from "./missiles.mjs";
 import { flattenChunks } from "./world-props.mjs";
-import { CROWN, DRIVE, FIRE, SIM } from "./tuning.mjs";
+import { CROWN, DRIVE, FIRE, SIM, paceOf } from "./tuning.mjs";
 
 const EPS = 1e-9;
 const DEG = Math.PI / 180;
@@ -162,18 +162,21 @@ function startAttack(ctx, duel, t, view, events, at) {
     const start = Math.atan2(u ? u[1] : t.ty, u ? u[0] : t.tx);
     const turn = ctx.random() < 0.5 ? 1 : -1;
     const from = start - turn * (90 + 90 * ctx.random()) * DEG;
-    c.attack = { kind, stage: "warn", t: 0, aim: CROWN.sweep.warn, from, angle: from, turn, swept: 0, hit: [], burning: [], walls: 0 };
-    events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: CROWN.sweep.warn, heading: { x: Math.cos(from), y: Math.sin(from) }, turn, range: CROWN.sweep.range });
+    const warn = CROWN.sweep.warn * paceOf(t, "glint");
+    c.attack = { kind, stage: "warn", t: 0, aim: warn, from, angle: from, turn, swept: 0, hit: [], burning: [], walls: 0 };
+    events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: warn, heading: { x: Math.cos(from), y: Math.sin(from) }, turn, range: CROWN.sweep.range });
     return;
   }
   if (kind === "barrage") {
-    c.attack = { kind, stage: "mark", t: 0, aim: CROWN.barrage.warn, placed: 0 };
-    events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: CROWN.barrage.warn, heading: { x: t.tx, y: t.ty }, marks: CROWN.barrage.marks });
+    const warn = CROWN.barrage.warn * paceOf(t, "glint");
+    c.attack = { kind, stage: "mark", t: 0, aim: warn, placed: 0 };
+    events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: warn, heading: { x: t.tx, y: t.ty }, marks: CROWN.barrage.marks });
     placeMark(t, p, events, at);
     return;
   }
-  c.attack = { kind, stage: "warn", t: 0, aim: CROWN.volley.warn, count: CROWN.volley.count, launched: 0 };
-  events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: CROWN.volley.warn, heading: { x: t.fx, y: t.fy }, count: CROWN.volley.count });
+  const warn = CROWN.volley.warn * paceOf(t, "glint");
+  c.attack = { kind, stage: "warn", t: 0, aim: warn, count: CROWN.volley.count, launched: 0 };
+  events.push({ type: "duel-commitment-started", at, enemy: t.id, kind, x: t.x, y: t.y, phase: duel.phase, duration: warn, heading: { x: t.fx, y: t.fy }, count: CROWN.volley.count });
 }
 
 function endAttack(ctx, t) {
@@ -193,7 +196,7 @@ function placeMark(t, p, events, at) {
   }
   c.marks += 1;
   a.placed += 1;
-  c.mark = { x: p.x, y: p.y, until: at + CROWN.barrage.warn, salvo: c.marks, radius: CROWN.barrage.blast };
+  c.mark = { x: p.x, y: p.y, until: at + a.aim, salvo: c.marks, radius: CROWN.barrage.blast };
   events.push({ type: "crown-shelling-marked", at, enemy: t.id, x: p.x, y: p.y, radius: CROWN.barrage.blast, until: c.mark.until, salvo: c.marks });
 }
 
@@ -215,7 +218,7 @@ export function beamTrace(ctx, t, ux, uy, length = CROWN.sweep.range) {
 
 function sweepStep(ctx, state, t, tanks, events, at) {
   const a = t.crown.attack;
-  const step = CROWN.sweep.turn * DEG * SIM.dt;
+  const step = CROWN.sweep.turn * paceOf(t, "turret") * DEG * SIM.dt;
   a.angle += a.turn * step;
   a.swept += step;
   const ux = Math.cos(a.angle);
@@ -264,7 +267,7 @@ function launch(state, t, k, target, events, at) {
     heading: { x: ux, y: uy, altitude: S.climb },
     target,
     source: t,
-    speed: S.speed,
+    speed: S.speed * paceOf(t, "speed"),
     damage: S.damage,
     lifetime: S.lifetime,
     guidance: { turnRate: S.turn * DEG, window: S.guidance },
@@ -291,7 +294,7 @@ export function crownFire(ctx, state, duel, t, view, events) {
   }
   if (t.frozen === true) return;
   if (c.attack === null) {
-    c.pause = Math.max(0, c.pause - SIM.dt);
+    c.pause = Math.max(0, c.pause - SIM.dt / paceOf(t, "reload"));
     if (c.pause <= EPS) startAttack(ctx, duel, t, view, events, at);
     return;
   }
@@ -300,17 +303,18 @@ export function crownFire(ctx, state, duel, t, view, events) {
   const p = view.player;
   if (a.kind === "salvo") {
     if (a.stage === "recover") {
-      if (a.t >= CROWN.salvo.recover - EPS) endAttack(ctx, t);
+      if (a.t >= CROWN.salvo.recover * paceOf(t, "reload") - EPS) endAttack(ctx, t);
       return;
     }
-    while (a.glints < a.shots.length && a.t >= a.aim + a.shots[a.glints].at - FIRE.glint - EPS) {
+    const lead = FIRE.glint * paceOf(t, "glint");
+    while (a.glints < a.shots.length && a.t >= a.aim + a.shots[a.glints].at - lead - EPS) {
       const s = a.shots[a.glints];
       a.glints += 1;
       if (c.turrets[s.turret].lost) continue;
       const [x, y] = turretPoint(t, s.turret);
       const u = p && p.sp > 0 ? unit(p.x - x, p.y - y) : null;
       s.lock = u ? [u[0], u[1]] : [t.fx, t.fy];
-      events.push({ type: "barrel-glint", at, owner: t.id, x, y, heading: { x: s.lock[0], y: s.lock[1] }, target: null, turret: s.turret });
+      events.push({ type: "barrel-glint", at, owner: t.id, x, y, heading: { x: s.lock[0], y: s.lock[1] }, target: null, turret: s.turret, lead });
     }
     while (a.fired < a.shots.length && a.t >= a.aim + a.shots[a.fired].at - EPS) {
       const s = a.shots[a.fired];
@@ -329,10 +333,10 @@ export function crownFire(ctx, state, duel, t, view, events) {
     if (a.stage === "warn") {
       t.tx = Math.cos(a.from);
       t.ty = Math.sin(a.from);
-      if (a.t < CROWN.sweep.warn - EPS) return;
+      if (a.t < a.aim - EPS) return;
       a.stage = "sweep";
       a.t = 0;
-      events.push({ type: "crown-sweep-started", at, enemy: t.id, x: t.x, y: t.y, heading: { x: t.tx, y: t.ty }, turn: a.turn, range: CROWN.sweep.range, duration: 360 / CROWN.sweep.turn });
+      events.push({ type: "crown-sweep-started", at, enemy: t.id, x: t.x, y: t.y, heading: { x: t.tx, y: t.ty }, turn: a.turn, range: CROWN.sweep.range, duration: 360 / (CROWN.sweep.turn * paceOf(t, "turret")) });
     }
     return;
   }
@@ -346,7 +350,7 @@ export function crownFire(ctx, state, duel, t, view, events) {
     return;
   }
   if (a.stage === "warn") {
-    if (a.t < CROWN.volley.warn - EPS) return;
+    if (a.t < a.aim - EPS) return;
     a.stage = "launch";
     a.t = 0;
   }

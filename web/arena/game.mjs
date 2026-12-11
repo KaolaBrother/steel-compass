@@ -718,7 +718,7 @@ async function main() {
         view?.recoil();
       } else if (e.type === "barrel-glint") {
         const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
-        view?.glint();
+        view?.glint(e.lead);
       }
     }
     playerView.update(seconds);

@@ -76,3 +76,21 @@ test("every barrel-glint on a seeded stage arms one muzzle glint and pulses off-
     assert.equal(view.meshes.length, 4);
   }
 });
+
+test("a glint's own lead sets how long the arrow pulse and the muzzle glint last", () => {
+  const long = FIRE.glint * 1.8;
+  const telegraphs = createTelegraphs();
+  telegraphs.note([{ type: "barrel-glint", owner: 5, lead: long }, { type: "barrel-glint", owner: 6 }]);
+  telegraphs.tick(FIRE.glint + 0.01);
+  assert.equal(telegraphs.has(5), true, "a longer wind-up keeps its pulse past the standard glint");
+  assert.equal(telegraphs.has(6), false, "a glint without a lead lasts the standard time");
+  telegraphs.tick(long - FIRE.glint);
+  assert.equal(telegraphs.has(5), false);
+
+  const view = createTankView({ kind: TANK_VIEW_KINDS[0], id: 9 });
+  view.glint(long);
+  view.update(FIRE.glint + 0.01);
+  assert.ok(view.glintMesh !== null, "the muzzle glint lasts the whole wind-up");
+  view.update(long - FIRE.glint);
+  assert.equal(view.glintMesh, null);
+});
