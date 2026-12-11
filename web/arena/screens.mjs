@@ -1,6 +1,7 @@
 import { iconSvg } from "../icons.mjs";
 import { ENEMY_LOOKS, resultsModel, tallyDuration, tallyFrame } from "../stage-flow.mjs";
 import { createTallyView } from "../stage-panels.mjs";
+import { createQualityControl } from "./quality-control.mjs";
 
 export const ARENA_SCREEN_LABELS = Object.freeze({
   stageScore: "本关得分",
@@ -130,7 +131,7 @@ export function showStageRefusal(root, model) {
   return panel;
 }
 
-export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {}, onMap = () => {} }) {
+export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {}, onMap = () => {}, quality = null }) {
   const L = ARENA_SCREEN_LABELS;
   root.classList.add("screens");
 
@@ -156,6 +157,8 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   button(pauseCard, L.resume, "button-primary", onResume);
   button(pauseCard, L.restart, "", onRestart);
   button(pauseCard, L.map, "", onMap);
+  const qualityControl = quality ? createQualityControl(document, { value: quality.value, onChange: quality.onChange }) : null;
+  if (qualityControl) pauseCard.append(qualityControl.row);
 
   const over = node(root, "panel panel-game-over arena-over", "section");
   over.hidden = true;

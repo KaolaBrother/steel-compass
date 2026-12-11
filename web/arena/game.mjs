@@ -21,10 +21,10 @@ import { createCameraFeedback } from "../camera-feedback.mjs";
 import { enter, leave } from "../fx-park.mjs";
 import { uv2BoxGeometry } from "../fx-cards.mjs";
 import { createLightPool } from "../light-pool.mjs";
-import { applyStageTheme, requestShadowMapSize } from "../lighting.mjs";
+import { applyStageTheme, requestDrawRoute, requestShadowMapSize } from "../lighting.mjs";
 import { applyLook, veilLevel, veiledLook } from "./look-pass.mjs";
 import { createPickupFx } from "../pickup-fx.mjs";
-import { createQuality } from "../quality.mjs";
+import { createQuality, readDevice, renderSize } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
 import { clampFocus, createFollowCamera, fitFollowView, playFootprint, poseFor, viewClass, viewFootprint } from "./camera.mjs";
 import { createArenaFlow } from "./flow.mjs";
@@ -60,8 +60,6 @@ import { SIEGE_LOOKS, createAlarm } from "./siege.mjs";
 import { createFogWeather } from "./weather.mjs";
 
 export const ARENA_GAME = Object.freeze({
-  maxPixelRatio: 2,
-  maxRenderPixels: 2073600,
   maxFrameSeconds: 0.25,
   lamp: Object.freeze({ height: 2.2, color: Object.freeze([1, 0.72, 0.4]), intensity: 34, range: 9 }),
   lampRefreshMeters: 4,
@@ -251,36 +249,36 @@ async function main() {
   const stickBase = stickEl.querySelector(".stick-base");
   const stickNub = stickEl.querySelector(".stick-nub");
 
+  records = records ?? createArenaRecords({ search: window.location.search });
+  const quality = createQuality({ search: window.location.search, setting: records.quality(), device: readDevice(window), memory: records.qualityMemory });
   const viewShortSide = () => Math.min(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
-  const shadowMapSize = () => {
-    const screenShort = Math.min(window.screen?.availWidth ?? 0, window.screen?.availHeight ?? 0);
-    return Math.max(screenShort, viewShortSide()) >= ARENA_VIEW.camera.largeScreen.minShortSide
-      ? ARENA_VIEW.shadow.large.mapSize
-      : ARENA_VIEW.shadow.mapSize;
-  };
+  const screenShort = Math.min(window.screen?.availWidth ?? 0, window.screen?.availHeight ?? 0);
+  const shadowMapSize = Math.min(
+    Math.max(screenShort, viewShortSide()) >= ARENA_VIEW.camera.largeScreen.minShortSide ? ARENA_VIEW.shadow.large.mapSize : ARENA_VIEW.shadow.mapSize,
+    quality.preset.shadowMapSize,
+  );
   const audio = createAudio();
   audio.prepare();
   const unitModels = loadUnitModels();
   await engine.default();
-  const shadowMap = requestShadowMapSize(engine, shadowMapSize());
+  const shadowMap = requestShadowMapSize(engine, shadowMapSize);
   const renderer = new WebGPURenderer({ canvas, engine });
   await renderer.init();
   engine.set_keyboard_input_enabled(false);
+  const drawRoute = requestDrawRoute(engine);
   const app = new App({ renderer });
   const camera = new PerspectiveCamera(ARENA_VIEW.camera.fov, 1, ARENA_VIEW.camera.near, ARENA_VIEW.camera.far);
   app.setCamera(camera);
 
-  const quality = createQuality({ search: window.location.search });
   const lightPool = createLightPool(engine, quality.preset);
   const theme = { ...stageTheme(chosen.level), lamps: [] };
-  const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize() });
+  const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize });
   let lighting = applyStageTheme(engine, theme, quality.preset);
   let lookPass = applyLook(engine, quality.preset, theme.look);
   let lookVeil = 0;
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
 
-  records = records ?? createArenaRecords({ search: window.location.search });
   const mutators = gauntlet ? [] : normalizeMutators(params.get("mut") ?? "", { medals: records.medals() });
   const stage = mutators.length === 0 ? chosen.stage : applyMutators(chosen.stage, mutators);
   let session = gauntlet
@@ -547,6 +545,7 @@ async function main() {
       start(seedFromParams() + Math.floor(Math.random() * 1000), { fresh: true });
     },
     onMap: () => window.location.assign(mapHref(window.location.search)),
+    quality: { value: quality.setting, onChange: (key) => chooseQuality(key) },
     onNext: () => {
       if (gauntlet) {
         note("next-stage", { run: "gauntlet", index: gauntlet.index + 1 });
@@ -635,10 +634,8 @@ async function main() {
   function applyViewport() {
     const cssWidth = Math.max(1, canvas.clientWidth);
     const cssHeight = Math.max(1, canvas.clientHeight);
-    let ratio = Math.min(window.devicePixelRatio || 1, ARENA_GAME.maxPixelRatio);
-    const area = cssWidth * cssHeight * ratio * ratio;
-    if (area > ARENA_GAME.maxRenderPixels) ratio *= Math.sqrt(ARENA_GAME.maxRenderPixels / area);
-    renderer.setSize(Math.max(1, Math.round(cssWidth * ratio)), Math.max(1, Math.round(cssHeight * ratio)));
+    const size = renderSize({ cssWidth, cssHeight, devicePixelRatio: window.devicePixelRatio || 1 }, quality.preset, quality.pixelScale);
+    renderer.setSize(size.width, size.height);
     viewport = { w: cssWidth, h: cssHeight };
     fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight), play: playInsets(hud, stickEl, viewport) });
     pose = follow.refit(fit);
@@ -654,6 +651,26 @@ async function main() {
       viewportScheduled = false;
       applyViewport();
     });
+  }
+
+  function applyQuality(reason) {
+    lighting = applyStageTheme(engine, theme, quality.preset);
+    lookPass = applyLook(engine, quality.preset, theme.look);
+    lookVeil = 0;
+    weather.reset(theme.fog);
+    alarm.reset(theme.grade);
+    stormView.invalidate();
+    lightPool.setQuality(quality.preset);
+    shadow.frame();
+    lampAnchor = null;
+    applyViewport();
+    note(reason, quality.snapshot());
+  }
+
+  function chooseQuality(key) {
+    const kept = records.setQuality(key);
+    if (quality.choose(kept)) applyQuality("quality-choice");
+    return kept;
   }
 
   function refreshLamps(x, y) {
@@ -854,7 +871,7 @@ async function main() {
       }
       applyCamera();
       const dofAt = shots.dof();
-      if (dofAt) {
+      if (dofAt && quality.preset.dof) {
         engine.set_dof_enabled(true);
         engine.set_dof_focus_distance(Math.hypot(pose.position.x - dofAt.x, pose.position.y - height(dofAt.x, dofAt.y), pose.position.z - dofAt.y));
         engine.set_dof_focal_length(ARENA_VIEW.shots.dof.focalLength);
@@ -942,18 +959,7 @@ async function main() {
       screens.update(seconds);
       syncInputVisuals();
 
-      if (!audio.warming() && quality.update(frameMs)) {
-        lighting = applyStageTheme(engine, theme, quality.preset);
-        lookPass = applyLook(engine, quality.preset, theme.look);
-        lookVeil = 0;
-        weather.reset(theme.fog);
-        alarm.reset(theme.grade);
-        stormView.invalidate();
-        lightPool.setQuality(quality.preset);
-        shadow.frame();
-        lampAnchor = null;
-        note("quality-drop", quality.snapshot());
-      }
+      if (!audio.warming() && quality.update(frameMs)) applyQuality("quality-step");
       lightPool.update(seconds);
       checkpoint.update();
       flush();
@@ -1012,6 +1018,8 @@ async function main() {
       dof: dofOn,
       viewport,
       quality: quality.snapshot(),
+      canvas: { width: canvas.width, height: canvas.height },
+      drawRoute,
       lighting: lighting?.readback ?? null,
       look: lookPass ? { ...lookPass, veil: lookVeil } : null,
       shadowMap,
@@ -1065,6 +1073,7 @@ async function main() {
     hints,
     begin,
     restart: (seed) => start(seed ?? seedFromParams()),
+    chooseQuality,
     pin: (point) => follow.pin(point),
     shots,
     direct: (kind, point) => shots.start(kind, point, pose),

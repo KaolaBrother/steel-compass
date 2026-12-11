@@ -1,55 +1,295 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { QUALITY_MONITOR, QUALITY_PRESETS, createQuality, qualityFromSearch } from "./quality.mjs";
+import { QUALITY_DEVICE, QUALITY_MONITOR, QUALITY_PIXEL_STEPS, QUALITY_PRESETS, QUALITY_SETTINGS, createQuality, deviceTier, qualityFromSearch, qualitySetting, readDevice, rememberedQuality, renderSize } from "./quality.mjs";
 
-test("lite drops bloom and pulses, keeps two lamps and renders at 0.85", () => {
-  assert.equal(QUALITY_PRESETS.full.antialias, "fxaa");
-  assert.equal(QUALITY_PRESETS.full.bloom, true);
-  assert.equal(QUALITY_PRESETS.full.maxLamps, 4);
-  assert.equal(QUALITY_PRESETS.lite.bloom, false);
-  assert.equal(QUALITY_PRESETS.lite.pulses, false);
-  assert.equal(QUALITY_PRESETS.lite.maxLamps, 2);
-  assert.equal(QUALITY_PRESETS.lite.resolutionScale, 0.85);
+const IPHONE = { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", touchPoints: 5, shortSide: 402 };
+const IPAD_MINI = { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15", touchPoints: 5, shortSide: 744 };
+const IPAD_PRO = { ...IPAD_MINI, shortSide: 1024 };
+const ANDROID_TABLET = { userAgent: "Mozilla/5.0 (Linux; Android 12; BAH4-W09) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0 Safari/537.36", touchPoints: 5, shortSide: 800 };
+const HARMONY_TABLET = { userAgent: "Mozilla/5.0 (Tablet; OpenHarmony 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0 Safari/537.36 ArkWeb/4.1", touchPoints: 5, shortSide: 800 };
+const ANDROID_PHONE = { ...ANDROID_TABLET, shortSide: 412 };
+const MAC = { ...IPAD_MINI, touchPoints: 0, shortSide: 1080 };
+const TOUCH_LAPTOP = { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36", touchPoints: 10, shortSide: 1080 };
+
+function makeMemory(kept = null) {
+  const writes = [];
+  let reads = 0;
+  return {
+    writes,
+    get reads() {
+      return reads;
+    },
+    read() {
+      reads += 1;
+      return writes.length > 0 ? writes[writes.length - 1] : kept;
+    },
+    write(value) {
+      writes.push(JSON.parse(JSON.stringify(value)));
+    },
+  };
+}
+
+function feed(quality, frameMs, count = QUALITY_MONITOR.window) {
+  let changes = 0;
+  for (let index = 0; index < count; index += 1) {
+    if (quality.update(frameMs)) changes += 1;
+  }
+  return changes;
+}
+
+test("low drops bloom, pulses and depth of field, keeps the look and two lamps, and halves the pixel budget", () => {
+  assert.deepEqual(Object.keys(QUALITY_PRESETS), ["high", "low"]);
+  assert.deepEqual(QUALITY_PRESETS.high, { name: "high", bloom: true, pulses: true, look: true, dof: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 2, maxRenderPixels: 2073600, shadowMapSize: 2048 });
+  assert.deepEqual(QUALITY_PRESETS.low, { name: "low", bloom: false, pulses: false, look: true, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 1.5, maxRenderPixels: 1000000, shadowMapSize: 1024 });
+  assert.deepEqual(QUALITY_SETTINGS, ["auto", "high", "low"]);
+  assert.deepEqual(QUALITY_PIXEL_STEPS, [1, 0.7, 0.5]);
+  assert.equal(qualitySetting("low"), "low");
+  assert.equal(qualitySetting("ultra"), "auto");
+  assert.equal(qualitySetting(undefined), "auto");
 });
 
-test("?quality=lite forces lite and never changes", () => {
-  assert.equal(qualityFromSearch("?quality=lite"), "lite");
-  assert.equal(qualityFromSearch("?stage=3&quality=full"), "full");
+test("?quality= forces a tier, keeps the old names as aliases and never changes", () => {
+  assert.equal(qualityFromSearch("?quality=low"), "low");
+  assert.equal(qualityFromSearch("?stage=3&quality=high"), "high");
+  assert.equal(qualityFromSearch("?quality=lite"), "low");
+  assert.equal(qualityFromSearch("?stage=3&quality=full"), "high");
   assert.equal(qualityFromSearch("?quality=ultra"), null);
-  const forced = createQuality({ search: "?quality=lite" });
-  assert.equal(forced.preset.name, "lite");
-  for (let index = 0; index < 500; index += 1) assert.equal(forced.update(5), false);
-  assert.equal(forced.preset.name, "lite");
+  assert.equal(qualityFromSearch("?quality=toString"), null);
+  assert.equal(qualityFromSearch(""), null);
+
+  const memory = makeMemory({ tier: "low", step: 2, settled: true, trail: [] });
+  const forced = createQuality({ search: "?quality=high", setting: "low", device: IPAD_MINI, memory });
+  assert.equal(forced.preset.name, "high");
+  assert.equal(forced.pixelScale, 1);
+  assert.equal(feed(forced, 50, 500), 0);
+  assert.equal(forced.choose("low"), false);
+  assert.equal(forced.preset.name, "high");
+  assert.equal(forced.snapshot().forced, "high");
+  assert.equal(memory.reads, 0);
+  assert.deepEqual(memory.writes, []);
+
+  const low = createQuality({ search: "?quality=lite" });
+  assert.equal(low.preset.name, "low");
+  assert.equal(feed(low, 50, 500), 0);
+  assert.equal(low.pixelScale, 1);
 });
 
-test("a rolling p95 over 120 frames drops full to lite once and never back", () => {
-  const quality = createQuality();
-  assert.equal(quality.preset.name, "full");
-  for (let index = 0; index < 1000; index += 1) {
-    assert.equal(quality.update(index % 20 === 0 ? 40 : 16.7), false);
-  }
-  assert.equal(quality.preset.name, "full");
+test("the device prior starts small pads and Android or Harmony tablets on low and leaves phones and desktops on high", () => {
+  assert.equal(deviceTier(IPHONE), "high");
+  assert.equal(deviceTier(ANDROID_PHONE), "high");
+  assert.equal(deviceTier(MAC), "high");
+  assert.equal(deviceTier(TOUCH_LAPTOP), "high");
+  assert.equal(deviceTier(IPAD_PRO), "high");
+  assert.equal(deviceTier({ ...IPAD_MINI, shortSide: QUALITY_DEVICE.smallPadShortSide + 10 }), "high");
+  assert.equal(deviceTier(IPAD_MINI), "low");
+  assert.equal(deviceTier({ ...IPAD_MINI, userAgent: "Mozilla/5.0 (iPad; CPU OS 17_7 like Mac OS X) AppleWebKit/605.1.15", shortSide: 768 }), "low");
+  assert.equal(deviceTier({ ...IPAD_MINI, shortSide: QUALITY_DEVICE.smallPadShortSide }), "low");
+  assert.equal(deviceTier(ANDROID_TABLET), "low");
+  assert.equal(deviceTier(HARMONY_TABLET), "low");
+  assert.equal(deviceTier({ ...ANDROID_TABLET, userAgent: "Mozilla/5.0 (Linux; HarmonyOS; MRX-W09) AppleWebKit/537.36" }), "low");
+  assert.equal(deviceTier(), "high");
+  assert.equal(deviceTier({}), "high");
 
-  quality.reset();
-  let drops = 0;
-  for (let index = 0; index < QUALITY_MONITOR.window - 1; index += 1) {
-    if (quality.update(40)) drops += 1;
+  assert.equal(createQuality({ device: IPAD_MINI }).preset.name, "low");
+  assert.equal(createQuality({ device: IPAD_MINI }).snapshot().prior, "low");
+  assert.equal(createQuality({ device: IPHONE }).preset.name, "high");
+  assert.equal(createQuality().preset.name, "high");
+});
+
+test("readDevice reads the agent, the touch points and the screen's short side", () => {
+  const scope = { navigator: { userAgent: IPAD_MINI.userAgent, maxTouchPoints: 5 }, screen: { width: 744, height: 1133 } };
+  assert.deepEqual(readDevice(scope), IPAD_MINI);
+  assert.deepEqual(readDevice({ ...scope, screen: { width: 1133, height: 744 } }), IPAD_MINI);
+  assert.deepEqual(readDevice({}), { userAgent: "", touchPoints: 0, shortSide: 0 });
+});
+
+test("renderSize caps the pixel ratio and the pixel budget of the tier", () => {
+  const phone = renderSize({ cssWidth: 402, cssHeight: 874, devicePixelRatio: 3 });
+  assert.deepEqual([phone.width, phone.height, phone.ratio], [804, 1748, 2]);
+  const desktop = renderSize({ cssWidth: 1920, cssHeight: 1080, devicePixelRatio: 1 }, QUALITY_PRESETS.high);
+  assert.deepEqual([desktop.width, desktop.height, desktop.ratio], [1920, 1080, 1]);
+  const pad = { cssWidth: 1133, cssHeight: 744, devicePixelRatio: 2 };
+  const high = renderSize(pad, QUALITY_PRESETS.high);
+  assert.deepEqual([high.width, high.height], [1777, 1167]);
+  const low = renderSize(pad, QUALITY_PRESETS.low);
+  assert.deepEqual([low.width, low.height], [1234, 810]);
+  for (const scale of QUALITY_PIXEL_STEPS) {
+    const size = renderSize(pad, QUALITY_PRESETS.low, scale);
+    assert.ok(size.width * size.height <= QUALITY_PRESETS.low.maxRenderPixels * scale * 1.002, `scale ${scale}`);
+    assert.ok(size.width * size.height >= QUALITY_PRESETS.low.maxRenderPixels * scale * 0.998, `scale ${scale}`);
+    assert.ok(Math.abs(size.width / size.height - pad.cssWidth / pad.cssHeight) < 0.005);
   }
-  assert.equal(drops, 0);
+  const lowPhone = renderSize({ cssWidth: 402, cssHeight: 874, devicePixelRatio: 3 }, QUALITY_PRESETS.low);
+  assert.deepEqual([lowPhone.width, lowPhone.height, lowPhone.ratio], [603, 1311, 1.5]);
+  const small = renderSize({ cssWidth: 0, cssHeight: 0, devicePixelRatio: 0 }, QUALITY_PRESETS.low);
+  assert.deepEqual([small.width, small.height, small.ratio], [1, 1, 1]);
+});
+
+test("rememberedQuality keeps only a valid state and a clean trail", () => {
+  for (const junk of [null, undefined, "low", 3, {}, { tier: "ultra", step: 0 }, { tier: "high", step: 1 }, { tier: "low", step: 3 }, { tier: "low", step: -1 }, { tier: "low", step: 0.5 }, { tier: "low" }]) {
+    assert.equal(rememberedQuality(junk), null);
+  }
+  assert.deepEqual(rememberedQuality({ tier: "low", step: 2 }), { tier: "low", step: 2, settled: false, trail: [] });
+  assert.deepEqual(rememberedQuality({ tier: "high", step: 0, settled: true, extra: 1 }), { tier: "high", step: 0, settled: true, trail: [] });
+  assert.deepEqual(rememberedQuality({ tier: "low", step: 1, settled: "yes", trail: "none" }), { tier: "low", step: 1, settled: false, trail: [] });
+  const trail = [{ tier: "high", step: 0, pace: 33.3, more: true }, { tier: "low", step: 0, pace: 0 }, { tier: "low", step: 9, pace: 20 }, null, { tier: "low", step: 0, pace: 33.4 }, { tier: "low", step: 1, pace: Infinity }];
+  assert.deepEqual(rememberedQuality({ tier: "low", step: 1, trail }).trail, [{ tier: "high", step: 0, pace: 33.3 }, { tier: "low", step: 0, pace: 33.4 }]);
+  const long = Array.from({ length: 9 }, () => ({ tier: "low", step: 0, pace: 30 }));
+  assert.equal(rememberedQuality({ tier: "low", step: 0, trail: long }).trail.length, QUALITY_PIXEL_STEPS.length + 1);
+});
+
+test("occasional hitches never move auto off high", () => {
+  const quality = createQuality();
+  assert.equal(quality.preset.name, "high");
+  for (let index = 0; index < 1000; index += 1) assert.equal(quality.update(index % 20 === 0 ? 40 : 16.7), false);
+  for (let index = 0; index < 1000; index += 1) assert.equal(quality.update(index % 5 === 0 ? 40 : 16.7), false);
+  assert.equal(quality.preset.name, "high");
+  assert.equal(quality.snapshot().dropped, false);
+  assert.equal(quality.update(0), false);
+  assert.equal(quality.update(NaN), false);
+});
+
+test("a slow window drops high to low once, and a good window after it keeps low for the session", () => {
+  const memory = makeMemory();
+  const quality = createQuality({ memory });
+  assert.equal(feed(quality, 40, QUALITY_MONITOR.window - 1), 0);
+  assert.equal(quality.preset.name, "high");
   assert.equal(quality.update(40), true);
-  assert.equal(quality.preset.name, "lite");
-  for (let index = 0; index < 1000; index += 1) {
-    if (quality.update(index % 2 ? 40 : 5)) drops += 1;
+  assert.equal(quality.preset.name, "low");
+  assert.equal(quality.pixelScale, 1);
+  assert.deepEqual(memory.writes, [{ tier: "low", step: 0, settled: false, trail: [{ tier: "high", step: 0, pace: 40 }] }]);
+
+  assert.equal(feed(quality, 16.7), 0);
+  assert.deepEqual(memory.writes[memory.writes.length - 1], { tier: "low", step: 0, settled: false, trail: [] });
+  const writes = memory.writes.length;
+  for (let index = 0; index < 1000; index += 1) assert.equal(quality.update(index % 20 === 0 ? 40 : 5), false);
+  assert.equal(memory.writes.length, writes);
+  assert.equal(quality.preset.name, "low");
+  assert.deepEqual({ dropped: quality.snapshot().dropped, drops: quality.snapshot().drops, settled: quality.snapshot().settled }, { dropped: true, drops: 1, settled: false });
+
+  const resumed = createQuality({ memory });
+  assert.equal(resumed.preset.name, "low");
+  assert.equal(resumed.pixelScale, 1);
+});
+
+test("low that stays slow steps the pixel budget down and settles on the sharpest state as fast as the best", () => {
+  const memory = makeMemory();
+  const quality = createQuality({ memory });
+  assert.equal(feed(quality, 50), 1);
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 1]);
+  assert.equal(feed(quality, 33.3), 1);
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 0.7]);
+  assert.equal(feed(quality, 33.3), 1);
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 0.5]);
+  assert.equal(feed(quality, 33.3), 1);
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 1]);
+  assert.equal(quality.snapshot().settled, true);
+  assert.equal(quality.snapshot().drops, 3);
+  assert.equal(feed(quality, 80, 1000), 0);
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 1]);
+  const kept = memory.writes[memory.writes.length - 1];
+  assert.deepEqual({ tier: kept.tier, step: kept.step, settled: kept.settled }, { tier: "low", step: 0, settled: true });
+
+  const resumed = createQuality({ memory });
+  assert.deepEqual([resumed.preset.name, resumed.pixelScale, resumed.snapshot().settled], ["low", 1, true]);
+  assert.equal(feed(resumed, 80, 1000), 0);
+});
+
+test("a frame-rate cap is not taken for a slow device: every step that brings nothing is undone", () => {
+  const memory = makeMemory();
+  const quality = createQuality({ device: IPHONE, memory });
+  const seen = [];
+  for (let round = 0; round < 4; round += 1) {
+    assert.equal(feed(quality, 33.3), 1);
+    seen.push(`${quality.preset.name}:${quality.pixelScale}`);
   }
-  assert.equal(drops, 0);
-  assert.equal(quality.preset.name, "lite");
-  assert.equal(quality.snapshot().dropped, true);
+  assert.deepEqual(seen, ["low:1", "low:0.7", "low:0.5", "high:1"]);
+  assert.equal(quality.snapshot().settled, true);
+  assert.equal(feed(quality, 33.3, 2000), 0);
+  assert.equal(quality.preset.name, "high");
+  const resumed = createQuality({ device: IPHONE, memory });
+  assert.deepEqual([resumed.preset.name, resumed.pixelScale, resumed.snapshot().settled], ["high", 1, true]);
+});
+
+test("hitches in a window do not hide a frame-rate cap", () => {
+  const quality = createQuality({ device: IPHONE });
+  const seen = [];
+  for (let round = 0; round < 4; round += 1) {
+    let changes = 0;
+    for (let index = 0; index < QUALITY_MONITOR.window; index += 1) {
+      if (quality.update(round === 0 && index % 12 === 0 ? 250 : 33.3)) changes += 1;
+    }
+    assert.equal(changes, 1);
+    seen.push(`${quality.preset.name}:${quality.pixelScale}`);
+  }
+  assert.deepEqual(seen, ["low:1", "low:0.7", "low:0.5", "high:1"]);
+  assert.equal(quality.snapshot().settled, true);
+});
+
+test("a step that helps is kept, and a later slow window on the floor ends the search there", () => {
+  const memory = makeMemory();
+  const quality = createQuality({ device: ANDROID_TABLET, memory });
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 1]);
+  assert.equal(feed(quality, 40), 1);
+  assert.equal(feed(quality, 36), 1);
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 0.5]);
+  assert.equal(feed(quality, 16.7), 0);
+  assert.deepEqual(memory.writes[memory.writes.length - 1], { tier: "low", step: 2, settled: false, trail: [] });
+  assert.equal(feed(quality, 33.3), 0);
+  assert.deepEqual([quality.preset.name, quality.pixelScale, quality.snapshot().settled], ["low", 0.5, true]);
+  assert.equal(feed(quality, 80, 1000), 0);
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 0.5]);
+});
+
+test("the ladder resumes mid-way from the session memory with its trail", () => {
+  const memory = makeMemory();
+  const first = createQuality({ memory });
+  assert.equal(feed(first, 33.3), 1);
+  assert.equal(feed(first, 33.3), 1);
+  const second = createQuality({ memory });
+  assert.deepEqual([second.preset.name, second.pixelScale], ["low", 0.7]);
+  assert.equal(feed(second, 33.3), 1);
+  assert.equal(feed(second, 33.3), 1);
+  assert.deepEqual([second.preset.name, second.pixelScale, second.snapshot().settled], ["high", 1, true]);
+});
+
+test("a chosen tier is pinned, and choosing auto again resolves from the session memory or the device", () => {
+  const memory = makeMemory({ tier: "low", step: 1, settled: false, trail: [] });
+  const high = createQuality({ setting: "high", device: IPAD_MINI, memory });
+  assert.equal(high.preset.name, "high");
+  assert.equal(high.setting, "high");
+  assert.equal(feed(high, 50, 500), 0);
+  assert.equal(high.preset.name, "high");
+
+  const low = createQuality({ setting: "low", device: IPHONE, memory });
+  assert.deepEqual([low.preset.name, low.pixelScale], ["low", 1]);
+  assert.equal(feed(low, 50, 500), 0);
+  assert.deepEqual([low.preset.name, low.pixelScale], ["low", 1]);
+  assert.equal(memory.reads, 0);
+  assert.deepEqual(memory.writes, []);
+
+  const quality = createQuality({ setting: "auto", device: IPHONE, memory });
+  assert.deepEqual([quality.preset.name, quality.pixelScale], ["low", 0.7]);
+  assert.equal(quality.choose("high"), true);
+  assert.deepEqual([quality.preset.name, quality.pixelScale, quality.setting], ["high", 1, "high"]);
+  assert.equal(quality.choose("high"), false);
+  assert.equal(quality.choose("low"), true);
+  assert.deepEqual([quality.preset.name, quality.pixelScale, quality.setting], ["low", 1, "low"]);
+  assert.equal(quality.choose("auto"), true);
+  assert.deepEqual([quality.preset.name, quality.pixelScale, quality.setting], ["low", 0.7, "auto"]);
+  assert.equal(quality.choose("ultra"), false);
+  assert.equal(quality.setting, "auto");
+
+  const fresh = createQuality({ setting: "high", device: IPAD_MINI });
+  assert.equal(fresh.choose("auto"), true);
+  assert.equal(fresh.preset.name, "low");
 });
 
 test("a stage bind resets the window so a load hitch never counts", () => {
   const quality = createQuality();
-  for (let index = 0; index < QUALITY_MONITOR.window - 1; index += 1) quality.update(40);
+  feed(quality, 40, QUALITY_MONITOR.window - 1);
   quality.reset();
-  for (let index = 0; index < QUALITY_MONITOR.window - 1; index += 1) assert.equal(quality.update(16), false);
-  assert.equal(quality.preset.name, "full");
+  assert.equal(feed(quality, 16, QUALITY_MONITOR.window - 1), 0);
+  assert.equal(quality.preset.name, "high");
+  assert.equal(quality.snapshot().samples, QUALITY_MONITOR.window - 1);
 });

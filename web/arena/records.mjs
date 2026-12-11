@@ -1,11 +1,13 @@
 import { normalizeLoadout } from "../../slice/loadout.mjs";
 import { parseGauntlet, serializeGauntlet } from "../../slice/gauntlet.mjs";
 import { DIFFICULTY, LOADOUT, difficultyKey } from "../../slice/tuning.mjs";
+import { QUALITY_SETTINGS, qualitySetting, rememberedQuality } from "../quality.mjs";
 
 export const ARENA_RECORDS = Object.freeze({
   key: "3dbattlecity:records:v2",
   v1Key: "3dbattlecity:records:v1",
   runKey: "3dbattlecity:gauntlet:run",
+  qualityKey: "3dbattlecity:quality:session",
   version: 2,
   stages: 10,
 });
@@ -39,7 +41,7 @@ function isAmount(value) {
 }
 
 function emptyRecords() {
-  return { v: ARENA_RECORDS.version, unlockedThrough: 1, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, gauntlet: null, seeded: null };
+  return { v: ARENA_RECORDS.version, unlockedThrough: 1, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], gauntlet: null, seeded: null };
 }
 
 function stageEntry(stars, bestScore = null, bestTime = null, medals = []) {
@@ -118,6 +120,7 @@ export function parseArenaRecords(raw) {
     seen,
     loadout: normalizeLoadout(value.loadout),
     difficulty: difficultyKey(value.difficulty),
+    quality: qualitySetting(value.quality),
     gauntlet: isGauntletRun(value.gauntlet) ? gauntletEntry(value.gauntlet) : null,
     seeded: value.seeded === "v1" ? "v1" : null,
   };
@@ -189,6 +192,37 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     write();
     return clean;
   }
+
+  function quality() {
+    return qualitySetting(data.quality);
+  }
+
+  function setQuality(next) {
+    if (qualitySetting(next) !== next) return quality();
+    data.quality = next;
+    write();
+    return next;
+  }
+
+  const qualityMemory = {
+    read() {
+      try {
+        return rememberedQuality(JSON.parse(session?.getItem(ARENA_RECORDS.qualityKey) ?? "null"));
+      } catch {
+        return null;
+      }
+    },
+    write(value) {
+      try {
+        const clean = rememberedQuality(value);
+        if (!session || clean === null) return false;
+        session.setItem(ARENA_RECORDS.qualityKey, JSON.stringify(clean));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
 
   function stage(level) {
     const entry = data.stages[level];
@@ -279,6 +313,9 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     setLoadout,
     difficulty,
     setDifficulty,
+    quality,
+    setQuality,
+    qualityMemory,
     stage,
     seen,
     markSeen,
@@ -298,6 +335,7 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
       stars: starTotal(data.stages),
       loadout: { ...data.loadout },
       difficulty: difficulty(),
+      quality: quality(),
       stages: Object.fromEntries(Object.keys(data.stages).map((level) => [level, stage(level)])),
       gauntlet: data.gauntlet ? { ...data.gauntlet, mutators: [...data.gauntlet.mutators] } : null,
     }),

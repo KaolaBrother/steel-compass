@@ -6,6 +6,7 @@ import { LABELS, formatDuration } from "../../slice/screens.mjs";
 import { DIFFICULTY, difficultyKey } from "../../slice/tuning.mjs";
 import { iconSvg } from "../icons.mjs";
 import { stageTheme } from "../stage-themes.mjs";
+import { createQualityControl } from "./quality-control.mjs";
 
 export const MAP_LABELS = Object.freeze({
   title: "战役地图",
@@ -420,6 +421,14 @@ export function createArenaCampaignMap(host, options = {}) {
     return currentDifficulty();
   }
 
+  const canChooseQuality = typeof records?.quality === "function" && typeof records?.setQuality === "function";
+  const qualityControl = createQualityControl(document, {
+    value: canChooseQuality ? records.quality() : undefined,
+    onChange: (key) => (canChooseQuality ? records.setQuality(key) : key),
+  });
+  qualityControl.row.hidden = !canChooseQuality;
+  host.append(qualityControl.row);
+
   const eyebrow = element(document, "p", "campaign-card-eyebrow");
   const heading = element(document, "div", "campaign-card-head");
   const hour = element(document, "span", "campaign-card-hour");
@@ -732,6 +741,7 @@ export function createArenaCampaignMap(host, options = {}) {
       gauntletCard: !card.hidden && card.dataset.gauntlet === "true",
       gauntlet: gauntletInfo(),
       difficulty: currentDifficulty(),
+      quality: canChooseQuality ? records.quality() : null,
       shaking: shakeLevel,
       nodes: [...nodes.values()].map((node) => ({ ...node })),
     }),

@@ -103,9 +103,9 @@ test("a higher priority pulse replaces the weakest one and a lower one is refuse
   assert.deepEqual(weakestOfEqualPriority, [2, 5, 3]);
 });
 
-test("lite keeps two lamps and refuses pulses", () => {
+test("low keeps two lamps and refuses pulses", () => {
   const engine = makeEngine();
-  const pool = createLightPool(engine, QUALITY_PRESETS.lite);
+  const pool = createLightPool(engine, QUALITY_PRESETS.low);
   pool.setLamps([lamp(-6), lamp(6), lamp(0), lamp(3)]);
   assert.equal(pool.snapshot().lamps, 2);
   assert.equal(pool.pulse(flash(9)), null);
@@ -113,7 +113,7 @@ test("lite keeps two lamps and refuses pulses", () => {
   const full = createLightPool(makeEngine());
   full.setLamps([lamp(-6), lamp(6), lamp(0), lamp(3)]);
   full.pulse(flash(1));
-  full.setQuality(QUALITY_PRESETS.lite);
+  full.setQuality(QUALITY_PRESETS.low);
   const snap = full.snapshot();
   assert.equal(snap.lamps, 2);
   assert.deepEqual(snap.pulses, [null, null, null]);
@@ -185,9 +185,9 @@ test("a nearest-four reorder keeps the same lamps in their slots", () => {
   assert.deepEqual(engine.lights.slice(0, 4).map((light) => light.position[0]), [-6, 6, 9, 3]);
 });
 
-test("lite crossfades only its two live lamps and setLamps stays immediate", () => {
+test("low crossfades only its two live lamps and setLamps stays immediate", () => {
   const engine = makeEngine();
-  const pool = createLightPool(engine, QUALITY_PRESETS.lite);
+  const pool = createLightPool(engine, QUALITY_PRESETS.low);
   pool.crossfadeLamps([lamp(-6), lamp(6), lamp(0), lamp(3)], 0.5);
   pool.update(0.5);
   assert.deepEqual(engine.lights.slice(0, 4).map((light) => light.enabled), [true, true, false, false]);
@@ -217,6 +217,6 @@ test("a moving lamp aims its slot and parks when the light is off or quality dro
   assert.equal(pool.snapshot().lamps, 3);
   assert.equal(pool.parkLamp(3), false);
 
-  pool.setQuality(QUALITY_PRESETS.lite);
+  pool.setQuality(QUALITY_PRESETS.low);
   assert.equal(pool.aimLamp(3, lamp(5, 40)), false);
 });

@@ -152,12 +152,12 @@ meshes as before — hull, turret, two tracks — so the mesh budget is unchange
 name is a paint role: `hull`, `turret` and `accent` take the faction's colours, the rest keep
 their authored colour. When the file is missing the procedural builds draw instead.
 
-The `full` preset installs one post-process pass,
+Both quality tiers install one post-process pass,
 [`web/arena/look-pass.mjs`](../web/arena/look-pass.mjs), on the engine's composer chain: an
 ink outline from the depth gap to the four neighbours, cloud shadows that drift in world
 space, a cool-shadow and warm-light split tone, a contrast curve, saturation and grain. A
 theme entry may carry a `look` override and a `lampGain`; a storm fades the outline and the
-cloud shadows so the whiteout stays a whiteout. `lite` installs no pass.
+cloud shadows so the whiteout stays a whiteout.
 
 A sound cue is one to three layers in [`web/audio.mjs`](../web/audio.mjs): a recorded stem
 from [`web/audio/sfx/`](../web/audio/sfx/) when it has decoded, the seeded recipe of
@@ -166,7 +166,7 @@ from [`web/audio/sfx/`](../web/audio/sfx/) when it has decoded, the seeded recip
 ceiling below full scale, and a heavy cue ducks the music for a moment. The recipes render in
 short slices from page load, before the first gesture creates the audio context, and
 [`web/quality.mjs`](../web/quality.mjs) is not fed the frames those slices stretch, so the
-warm-up cannot cost a phone its `full` preset.
+warm-up cannot cost a phone its `high` tier.
 
 ## The theme table and how to add or tune a stage
 
@@ -199,23 +199,60 @@ To tune a stage, edit its one theme entry or its look constants and recapture; d
 hard-code a place colour in a mesh or effect. `node --test web/stage-themes.test.mjs`
 checks the table's completeness, the mid-value ground and the no-leak property.
 
-## The light budget and the quality presets
+## The light budget and the quality tiers
 
 There are eight dynamic lights, owned by one pool in
 [`web/light-pool.mjs`](../web/light-pool.mjs): slots 0–3 are stage lamps, 4–6 are effect
 pulses and 7 is the reserve. A theme declares at most four lamps (`MAX_STAGE_LAMPS`). A pulse
 decays quadratically, frees its slot, and a higher-priority pulse replaces the weakest one.
 
-[`web/quality.mjs`](../web/quality.mjs) defines two presets:
+[`web/quality.mjs`](../web/quality.mjs) defines two tiers:
 
-| Preset | Lamps | Pulses | Bloom | Look pass | Antialias | Resolution |
-|---|---|---|---|---|---|---|
-| `full` | 4 | yes | yes | yes | FXAA | 1.0 |
-| `lite` | 2 | no | no | no | FXAA | 0.85 |
+| Tier | Lamps | Pulses | Bloom | Depth of field | Look pass | Antialias | Pixel ratio | Canvas pixels | Shadow map |
+|---|---|---|---|---|---|---|---|---|---|
+| `high` | 4 | yes | yes | yes | yes | FXAA | at most 2 | at most 2 073 600 | at most 2048 |
+| `low` | 2 | no | no | no | yes | FXAA | at most 1.5 | at most 1 000 000 | at most 1024 |
 
-While playing, a rolling p95 over 120 frame intervals above 22 ms drops `full` to `lite` once
-and never back up in the same session. `?quality=full` or `?quality=lite` forces a preset and
-disables the drop. `window.__vrpaiLighting` reads the current theme, preset and lights.
+`high` is the picture the game is authored for. `low` keeps the grade, the shadows and the
+composition and gives up the glow, two of the four lamps and about half the pixels. The
+frame's cost is mostly the main pass, which scales with the pixels (#185), so the tier sizes
+the canvas itself (`renderSize`: the device pixel ratio capped by the tier, then shrunk to
+the tier's pixel budget) and the engine's resolution scale stays 1, because FXAA and the look
+pass run at canvas size. The shadow map is sized once at boot, the smaller of the view
+class's size and the tier's cap; the engine reads it only when the renderer starts, so a tier
+change in play keeps the page's shadow map until the next page load.
+
+Both tiers draw through the engine's direct route (`requestDrawRoute` in
+[`web/lighting.mjs`](../web/lighting.mjs)). The engine's default meshlet route spent a fixed
+quarter of a tablet's GPU frame and half of the engine's CPU time on per-mesh cull
+dispatches, a depth pyramid and a probe blend that a scene of about seventy meshes gains
+nothing from; the picture is the same within frame-to-frame noise.
+
+The tier is chosen in this order:
+
+1. `?quality=high` or `?quality=low` (`full` and `lite` still work as aliases) forces a tier
+   and stops the monitor.
+2. The player's 画质 setting — 自动, 高 or 低 — is kept in the records and offered on the
+   campaign map and in the pause card
+   ([`web/arena/quality-control.mjs`](../web/arena/quality-control.mjs)). 高 and 低 pin the
+   tier.
+3. On 自动 the tier is what the monitor learned earlier in this browser session, else the
+   device prior (`deviceTier`): a touch device whose screen's short side is at least 600 CSS
+   px starts on `low` when it is an Android or HarmonyOS tablet, or an iPad whose short side
+   is at most 810 px (the iPad mini and the older 9.7 to 10.2 inch iPads). Phones, larger
+   iPads and desktops start on `high`.
+
+On 自动 the monitor counts, while playing, the frame intervals over 22 ms in a rolling window
+of 120. When more than a fifth of the window is slow it steps down — `high` to `low`, then
+`low`'s pixel budget to 0.7 and to 0.5 of itself — and never back up on its own. When the
+last step is still slow, it settles on the sharpest state whose frame pace is within 10 % of
+the best one measured on the way down, and stops; the pace is the mean of the fastest nine
+tenths of the window, so a hitch does not count. A step that bought nothing is undone, so a
+browser frame-rate cap (a phone in Low Power Mode runs the page at 30 Hz) ends back on
+`high` instead of blurring the picture. A window that is not slow ends the
+comparison and keeps the state. What the monitor learned lives in session storage, so the
+per-stage page loads resume from it. `window.__vrpaiLighting` reads the current theme,
+preset and lights.
 
 ## Stage design rules and how to run them
 

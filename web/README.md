@@ -39,7 +39,7 @@ so the page also plays from a nested path on a static host.
 the URL carries no stage query. `?stage=N` opens campaign stage N, `?run=gauntlet`
 the 远征 endless run, `?day=YYYY-MM-DD` its day seed, `?phase=N` a mid-stage start,
 `?seed=N` a fixed seed, `?mut=<id>+<id>` mutators, `?kit=<name>` a proving-kit
-stage with `?theme=N` its look, `?quality=lite|full` a quality preset,
+stage with `?theme=N` its look, `?quality=high|low` a quality tier,
 `?unlock=all` every stage, and `?save=0` disables the checkpoint autosave.
 
 `window.__arena` exposes the boot report and `snapshot()` — seed, stage, screen,
@@ -59,7 +59,8 @@ The arena page modules live in `arena/`:
 - `arena/screens.mjs`, `arena/hud.mjs`, `arena/loadout-card.mjs`,
   `arena/pick-screen.mjs`, `arena/teaching.mjs` — the DOM surfaces: stage intro
   and results, the playing HUD, the pre-stage loadout card, the upgrade pick
-  screen and the first-run teaching overlay. `../stage-flow.mjs` builds the
+  screen and the first-run teaching overlay. `arena/quality-control.mjs` is the
+  画质 row (自动 / 高 / 低) the campaign map and the pause card share. `../stage-flow.mjs` builds the
   results tally model and `../stage-panels.mjs` draws it.
 - `arena/input.mjs` — keyboard/mouse, touch joystick and aim zone, and the
   standard gamepad (left stick drives, right stick aims, buttons 7/6/2 are
@@ -76,10 +77,10 @@ The arena page modules live in `arena/`:
   turf, earth, slab, plate, crag, plank, sack, masonry) mapped in world metres,
   and the contact shade baked into the ground and wall-foot vertex colours.
   `arena/masonry.mjs` gives the destructible chunks the same brick tile.
-- `arena/look-pass.mjs` — the one post-process pass of the `full` preset, a WGSL
+- `arena/look-pass.mjs` — the one post-process pass, on both quality tiers, a WGSL
   `ShaderPass` on the engine's `EffectComposer` chain: depth-edge ink outline,
   drifting cloud shadows, split-tone, curve, saturation and grain. A storm fades
-  the outline and the cloud shadows in four steps; `lite` installs no pass.
+  the outline and the cloud shadows in four steps.
 - `arena/unit-models.mjs` — loads `models/units.glb` once at boot and hands
   `arena/tank-view.mjs` the hull, turret and track geometry of each unit kind;
   a missing or failed load leaves the procedural builds in place.
@@ -100,8 +101,8 @@ The shared modules in `web/` serve that page:
   `lighting.mjs` `applyStageTheme(engine, theme, quality)` applies the whole
   entry on every stage bind so no stage inherits the one before it.
 - `light-pool.mjs` — all eight dynamic lights: stage lamps, effect pulses and a
-  reserve; `quality.mjs` holds the `full`/`lite` presets and the one-way p95
-  automatic drop.
+  reserve; `quality.mjs` holds the `high`/`low` tiers, the device prior, the
+  canvas pixel budget and the one-way automatic step-down.
 - `tank-models.mjs`, `elite-tank-models.mjs`, `tank-geometry.mjs` — the
   procedural tank meshes, boss shapes, damage states and carrier badges.
 - `models/` — the unit models: one Forma source per unit in `models/src/` (plus
