@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import { arenaHudModel } from "../slice/screens.mjs";
+import { createArenaSlice } from "../slice/arena-slice.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
 import { STAGE_06_ENCOUNTER } from "../slice/arenas/stage-06.mjs";
 import { PROVING_GROUND } from "../slice/arenas/proving-ground.mjs";
@@ -18,7 +19,7 @@ import { ARENA_FLOW, createArenaFlow } from "./arena/flow.mjs";
 import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
 import { arenaIntroModel, arenaResultsModel } from "./arena/screens.mjs";
 import { aimStop, cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./arena/session.mjs";
-import { ARENA_HINT_IDS, ARENA_HINTS, createArenaTeaching, hintText } from "./arena/teaching.mjs";
+import { ARENA_HINT_IDS, ARENA_HINTS, anchorTank, createArenaTeaching, hintText } from "./arena/teaching.mjs";
 import { createArenaRecords } from "./arena/records.mjs";
 
 const VIEWPORT = { w: 1280, h: 720 };
@@ -250,6 +251,16 @@ test("the armour beat also opens for a Heavy that is never hit on its front", ()
   ids.push(...teaching.update(0.1, { state, events: [{ type: "enemy-spawned", enemy: 9, marked: true }] }).show.map((s) => s.id));
   for (let k = 0; k < 30; k += 1) ids.push(...teaching.update(0.5, { state, events: [] }).show.map((s) => s.id));
   assert.ok(ids.includes("armour"));
+});
+
+test("a hint anchors to a strongpoint as well as to a tank, and the armour hint names no stage's prop", () => {
+  const sim = createArenaSlice(ARENA_REGISTRY.find((entry) => entry.number === 3).stage, { seed: 1 });
+  const { state } = sim;
+  const bunker = state.strongpoints[0];
+  assert.equal(anchorTank(state, bunker.id), bunker);
+  assert.equal(anchorTank(state, state.player.id), state.player);
+  assert.equal(anchorTank(state, 999), null);
+  for (const device of ["touch", "fine"]) assert.doesNotMatch(hintText("armour", device), /钟楼/);
 });
 
 const TEACHING_ARENA = Object.freeze({

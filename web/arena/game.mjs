@@ -43,7 +43,7 @@ import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
 import { DAY_PARAM, RUN_PARAM, mapHref, routeStage, runHref, stageHref, stagePageTitle } from "./stage-route.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
-import { createArenaTeaching, createHintLayer } from "./teaching.mjs";
+import { anchorTank, createArenaTeaching, createHintLayer } from "./teaching.mjs";
 import { createStormView } from "./weather-view.mjs";
 import { createDuelLines } from "./duel-lines.mjs";
 import { createMarshalRacks } from "./marshal-racks.mjs";
@@ -877,7 +877,7 @@ async function main() {
           if (!Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
           return worldToScreen(basis, anchor.x, anchor.y, height(anchor.x, anchor.y), viewport);
         }
-        const tank = anchor.id === state.player.id ? (state.alive ? state.player : null) : state.enemies.find((t) => t.id === anchor.id);
+        const tank = anchorTank(state, anchor.id);
         return tank ? worldToScreen(basis, tank.x, tank.y, tank.h, viewport) : null;
       }, protectedRect(hud, viewport), hintObstacles);
 
