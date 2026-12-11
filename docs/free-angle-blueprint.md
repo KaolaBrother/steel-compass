@@ -1451,6 +1451,145 @@ left to the Owner as an open point on #178.
   pour-apart, barrel-chain and wall-crush. Each is earned by a scripted run in its stage's tests
   (`slice/medals.test.mjs` for stage 1, `slice/stage-NN.test.mjs` for the rest).
 
+## 11. Integrated verification (F4, #179)
+
+F4 ran on `main` @ `020492e` (F3 merged) and on its own candidate, which fixes the three defects
+of §11.4. The result comment on #179 carries every number below with the command that
+reproduces it; the evidence files are under `.kaola/qa/issue-179/`. The three frame-time passes ran
+on the candidate's HUD commit `5c256d9` and were confirmed on the final candidate `4ab1667`
+(§11.2); every other check ran on `4ab1667`, whose last change is the teaching chip's anchor and
+text (§11.4). The capture book v2 is
+[capture-book-v2/README.md](capture-book-v2/README.md).
+
+### 11.1 Verification
+
+| Check | Result on the candidate |
+|---|---|
+| Tests | `node --test slice/*.test.mjs web/*.test.mjs`: 1605 of 1605 pass |
+| Frame time, three interleaved passes, all ten stages | phone proxy p95 7.8–10.1 ms against 16.7, worst 5 s window 14.2 ms; tablet proxy p95 14.1–17.6 ms on stages 1–9 and 16.0–28.4 ms on stage 10 against 33.3, worst window 45.3 ms (§11.2) |
+| Scene | at most 175 meshes against 220 and 7 lights against 8 in the 60 runs (192 meshes in a stage-10 rerun); no `commit-error`, tick error or page error |
+| Real input, Chromium | every stage cleared by touch on the phone proxy and by keyboard on the tablet proxy, through `Input.dispatchTouchEvent` and key events (§11.3) |
+| Real input, WKWebView | every stage, each boss with it, cleared by touch at 440×956 and at 1280×800 on WebGPU; no `commit-error`, tick error or page error in 34 runs; at most 185 meshes and 7 lights; frames at the display's 60 Hz (§11.3) |
+| Screens by touch | map → stage card → stage → a loadout change on the card → pause and resume → reload → Continue → pause → map → Gauntlet entry, at 440×956 and at 1280×720, with no `commit-error`, tick error or console message |
+| Static hosting | from `/games/3dbc/web/arena.html` beside `/games/3dbc/slice/`, stage 1 cleared by touch in 34.4 s and by keyboard in 31.9 s, and the screens flow passed; of 2,722 requests, 2,714 were files under `/games/3dbc/` and 8 were the browser's own `/favicon.ico` |
+
+### 11.2 Frame time
+
+`.tmp/issue-179/harness/perf.sh` plays each stage with the stage bot of §10.1 held invincible,
+so that every run reaches the stage's last phase: touch on the phone proxy (440×956, DPR 3, CPU
+4× slower), then keyboard on the tablet proxy (1280×800, CPU 6× slower), stage 1 to 10, three
+times over. p95 is the present interval of the frames the page submits.
+
+| Stage | Phone p95 ms | Phone worst window | Tablet p95 ms | Tablet worst window | Meshes | Lights |
+|---|---|---|---|---|---|---|
+| 1 | 8.7–9.6 | 13.7 | 15.1–15.4 | 23.9 | 114 | 7 |
+| 2 | 9.3–10.1 | 13.0 | 16.6–17.5 | 23.1 | 122 | 7 |
+| 3 | 9.4–10.1 | 14.0 | 15.8–17.1 | 22.3 | 129 | 7 |
+| 4 | 9.0–9.5 | 12.4 | 15.2–15.7 | 24.3 | 130 | 7 |
+| 5 | 9.7–9.8 | 13.3 | 16.7–17.0 | 25.6 | 167 | 7 |
+| 6 | 8.9–9.8 | 14.2 | 15.5–17.6 | 26.3 | 126 | 7 |
+| 7 | 8.5–9.7 | 14.0 | 14.1–15.9 | 21.4 | 133 | 6 |
+| 8 | 7.8–9.5 | 11.1 | 14.5–16.0 | 21.3 | 130 | 7 |
+| 9 | 8.8–9.4 | 13.4 | 14.5–16.0 | 23.8 | 135 | 7 |
+| 10 | 9.5–10.1 | 13.1 | 16.0–28.4 | 45.3 | 175 | 7 |
+
+The machine was shared with other projects' builds (load average 18–62). Stage 10's 28.4 ms
+pass ran under that load with a p50 of 16.6 ms; two reruns of it gave 21.9 and 16.6 ms. On the
+phone proxy, stage 8's first pass ran to the 300 s cap without clearing: the invincible bot
+stalled in the last phase, and the frame numbers of the run stand.
+
+These passes ran on the candidate's HUD commit `5c256d9`. After its last change (`4ab1667`, the
+teaching chip's anchor) one more pass ran on the final candidate, under a load average of 21–58:
+tablet p95 16.8–22.7 ms on all ten stages and phone 9.7–13.0 ms on stages 3–10, but phone 30.2
+and 31.6 ms on stages 1 and 2, with the median frame at 7.6 and 9.0 ms. Three interleaved A/B
+runs of those two stages on the phone proxy then gave 9.4–13.4 ms on `4ab1667` and 8.8–13.5 ms
+on `5c256d9`: the two spikes were the machine's load, not the change.
+
+What it shows:
+
+- **The budget holds on every stage.** The heaviest stage, 10, peaks at 175 meshes against
+  220; the phone proxy stays at most 10.1 ms against 16.7, as on the slice (§9.1). The tablet
+  proxy, at 6× CPU, is where the margin is smallest: 17.6 ms on stages 1–9 against 33.3.
+- **Content did not cost frame time on the phone.** Stage 1 measured 7.0–9.1 ms at C2 with
+  124 meshes; stage 10, with its boss and strongpoints, measures 9.5–10.1 ms.
+
+### 11.3 Real input
+
+`clear.sh <stage> <mode>` plays the stage bot's decisions through real input with every other
+rule of the page in force (the player can die and the stage is lost with its lives): touch is the left
+stick and the right fire thumb on the phone proxy, keyboard is WASD with Space, which fires along
+the aim that fire control leads. A stage counts as cleared on the first seed that clears it.
+
+| Stage | Touch: cleared on | Time s | Keyboard: cleared on | Time s |
+|---|---|---|---|---|
+| 1 | seed 1 | 29.3 | seed 1 | 30.9 |
+| 2 | seed 1 | 70.7 | seed 1 | 84.1 |
+| 3 | seed 1 | 81.3 | seed 2 | 67.2 |
+| 4 | seed 1 | 138.5 | seed 1 | 129.3 |
+| 5 | seed 2 | 121.6 | seed 1 | 103.5 |
+| 6 | seed 1 | 95.6 | seed 1 | 89.6 |
+| 7 | seed 6 | 127.5 | seed 2 | 132.7 |
+| 8 | seed 4 | 114.2 | seed 1 | 112.0 |
+| 9 | seed 1 | 120.0 | seed 1 | 113.5 |
+| 10 | seed 2 | 142.8 | seed 2 | 184.2 |
+
+Every run, lost or won, had no `commit-error`, tick error or page error. Stage 9's touch run
+logged one Chromium warning from the pinned SDK's `CanvasTexture` (a `getImageData` readback
+without `willReadFrequently`); it is a performance hint, not an error.
+
+The bosses of stages 4 (the Warden), 7 (the Marshal) and 10 (the Crown) fall in each of these
+clears, since a boss stage ends only with its boss. Touch took six seeds on stage 7 and four on
+stage 8, where the keyboard took at most two: all five lost touch runs of stage 7 fell in the
+Marshal's duel, and stage 8's three in its first two phases. The stage bot is tuned to clear
+56–86 % of runs on stages 7–9 (§10.1), so a few lost seeds are inside its band; whether a
+person playing by touch meets the same wall at the Marshal is a playtest question, not one these
+runs answer.
+
+`wk.sh <size> "<stages>"` drives the same page in WKWebView (`WKArena`, a Swift host), with the
+stage bot's decisions sent as synthetic touch pointer events: a tap on the loadout card's start,
+the stick, the fire thumb with an aim drag, the support button and the supply pick.
+
+| Stage | 440×956: cleared on | Time s | 1280×800: cleared on | Time s |
+|---|---|---|---|---|
+| 1 | seed 1 | 29.8 | seed 1 | 29.8 |
+| 2 | seed 1 | 66.6 | seed 1 | 73.9 |
+| 3 | seed 1 | 69.0 | seed 1 | 70.2 |
+| 4 | seed 1 | 132.3 | seed 1 | 130.6 |
+| 5 | seed 1 | 115.3 | seed 1 | 131.9 |
+| 6 | seed 1 | 112.3 | seed 1 | 92.9 |
+| 7 | seed 2 | 126.0 | seed 1 | 127.4 |
+| 8 | seed 5 | 108.4 | seed 4 | 130.7 |
+| 9 | seed 1 | 123.8 | seed 1 | 119.5 |
+| 10 | seed 5 | 185.0 | seed 2 | 225.0 |
+
+The present interval's median is 17 ms in every run and its p95 19 ms, except stage 10's
+winning run at 1280×800 at 32 ms. Stage 8 again takes the most seeds; its lost runs fall in its
+first two phases, as in Chromium.
+
+
+### 11.4 What F4 found and fixed
+
+- **The HUD band overlapped on phone portrait.** The band is three columns: the stage and lives,
+  the objective, the enemy count and score. At 440 px wide the objective column had 32 px with
+  the momentum badge showing and 0 px at 390 px, so the objective's title and pips ran over
+  both sides; without the badge it still overlapped by 6, 31 and 46 px at 440, 390 and 360 px,
+  against the 120 px the objective needs. Up to 559 px in portrait, the objective now has its
+  own 40 px second row, the momentum badge sits at that row's right end and the pause button
+  moves down with the band. Landscape and tablet keep one row. No overlap remains at 360, 375,
+  390 or 440 px portrait, or at 768×1024, 956×440 and 1280×800.
+- **The band named the momentum multiplier twice.** A `×N` label beside the score repeated the
+  momentum badge's multiplier and was drawn over the badge at every width; it is removed.
+- **A teaching chip anchored to a strongpoint drew at the page's top-left corner.** A shell
+  that glances off a bunker, battery or winch house opens the armour hint at that strongpoint,
+  but the page resolved hint anchors among the enemies only, so the chip was never placed.
+  `anchorTank` (`web/arena/teaching.mjs`) now resolves the player, the enemies and the
+  strongpoints, and the armour hint no longer names stage 1's bell tower on every stage.
+
+The touch-feel rows of §0 and §8 now record the Owner's waiver of the hands-on C2 playtest
+(#154) and the real-touch clears that stand in its place.
+
+No defect larger than these was found; F4 files no new issue.
+
 ## Appendix: interfaces the wave-0 issues share
 
 These four shapes let A1–A5 start in parallel. A change to one of them is a change to this
