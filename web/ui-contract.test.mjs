@@ -109,20 +109,15 @@ test("the new foundation files carry no http resource reference", () => {
   const files = [
     "ui-tokens.css",
     "ui-kit.css",
-    "ui-kit.mjs",
-    "ui-kit.test.mjs",
     "icons.mjs",
     "icons.test.mjs",
-    "ui-gallery.html",
-    "ui-gallery.js",
     "ui-contract.test.mjs",
-    "hud.mjs",
-    "hud.css",
-    "teaching.mjs",
-    "teaching.css",
-    "stage-flow.mjs",
-    "stage-panels.mjs",
-    "screens.css",
+    "arena/hud.mjs",
+    "arena/hud.css",
+    "arena/teaching.mjs",
+    "arena/game.css",
+    "arena/screens.mjs",
+    "arena/pick-screen.mjs",
   ];
   const pattern = /https?:\/\//u;
   for (const file of files) {

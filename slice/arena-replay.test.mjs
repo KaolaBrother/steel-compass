@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
-import { createArenaSlice, normalizeAction, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, normalizeAction, stepArenaSlice } from "./game-slice.mjs";
 import { packActions, recordArenaRun, replayArena } from "./replay.mjs";
 import { runArenaStage } from "./sim-harness.mjs";
 

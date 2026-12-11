@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { createDirector, phaseCap, phaseSpent, stageRoster, startPhase, stepDirector, validateStage } from "./ai/director.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
-import { compiledArena } from "./arena-slice.mjs";
+import { compiledArena } from "./game-slice.mjs";
 import { ARENA_SIM, formatArenaStageSweep, runArenaStageSweep } from "./sim-harness.mjs";
 import { DIRECTOR, SIM } from "./tuning.mjs";
 

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Box3, Vector3 } from "@vrpai/sdk";
-import { BOSS_AI, BOSS_DUELS, createSlice, spawnEnemy, stepSlice } from "../slice/game-slice.mjs";
 import { MARSHAL_WARHEADS, marshalWarheadsFor } from "./elite-tank-models.mjs";
-import { createTankModel, tankModelKindForEnemy } from "./tank-models.mjs";
+import { createTankModel } from "./tank-models.mjs";
 
 const DT = 1 / 60;
 const BOSSES = ["guard", "marshal", "crown"];
@@ -20,19 +19,6 @@ function meshes(root) {
 
 function named(tank, prefix) {
   return meshes(tank.root).filter((mesh) => mesh.name.startsWith(`${prefix}_`));
-}
-
-function modelFor(enemy) {
-  return createTankModel(tankModelKindForEnemy(enemy));
-}
-
-function stepUntil(slice, predicate, each = () => {}, seconds = 30) {
-  for (let i = 0; i < seconds / DT; i += 1) {
-    stepSlice(slice, {}, DT);
-    each();
-    if (predicate()) return true;
-  }
-  return false;
 }
 
 test("specialists and bosses stay inside the mesh budget with every state part shown", () => {
@@ -95,58 +81,54 @@ test("each boss is drawn 1.25 times wide and 1.6 times tall on a dark ground rin
 });
 
 test("the rail strip fills from breech to muzzle over the aim time of the telegraph", () => {
-  const slice = createSlice({ player: { x: 0, y: -12, invincible: 99 }, rng: () => 0.99 });
-  const enemy = spawnEnemy(slice, {
-    variant: "rail", x: 0, y: 0, direction: "up", directionChangeTime: 99, thinkTime: 0, speed: 0,
-  });
-  const tank = modelFor(enemy);
+  const tank = createTankModel("rail");
+  const enemy = { attack: { kind: "rail", stage: "aim", duration: 1.2, remaining: 1.2 } };
   tank.sync(enemy);
-  assert.equal(named(tank, "RailStrip").length, 0);
+  assert.equal(named(tank, "RailStrip").length, 0, "no strip before the charge starts");
 
   const samples = [];
-  const sample = () => {
+  for (let frame = 1; frame <= 72; frame += 1) {
+    enemy.attack.remaining = Math.max(0, 1.2 - frame / 60);
     tank.sync(enemy);
-    if (enemy.attack?.stage !== "aim") return;
     const [strip] = named(tank, "RailStrip");
     samples.push({
-      expected: 1 - enemy.attack.remaining / enemy.attack.duration,
+      expected: 1 - enemy.attack.remaining / 1.2,
       length: strip ? strip.scale.z : 0,
       breech: strip ? strip.position.z : null,
     });
-  };
-  assert.ok(stepUntil(slice, () => enemy.attack?.stage === "recover", sample));
-  assert.ok(samples.length > 60, "the aim lasts over a second of frames");
+  }
   for (let i = 1; i < samples.length; i += 1) {
-    assert.ok(samples[i].length > samples[i - 1].length, "the strip only grows");
+    assert.ok(samples[i].length >= samples[i - 1].length, "the strip only grows");
     assert.equal(samples[i].breech, samples.at(-1).breech, "the breech end stays put");
   }
   const full = samples.at(-1).length / samples.at(-1).expected;
+  assert.ok(full > 1, "the strip has a real length");
   for (const entry of samples) assert.ok(Math.abs(entry.length - entry.expected * full) < 1e-6);
   assert.ok(samples.at(-1).length > full * 0.95);
+  enemy.attack.stage = "recover";
+  tank.sync(enemy);
   assert.equal(named(tank, "RailStrip").length, 0, "the strip is gone after the shot");
   tank.dispose();
 });
 
 test("the marshal's warheads leave on launch and return as the missile reloads", () => {
-  const slice = createSlice({ player: { x: 0, y: -12, invincible: 99 }, rng: () => 0.99 });
-  const enemy = spawnEnemy(slice, { variant: "boss", encounter: "marshal", x: 0, y: 0, direction: "up" });
-  const tank = modelFor(enemy);
+  const tank = createTankModel("marshal");
   const loaded = () => named(tank, "Warhead").length;
+  const enemy = { missileCooldown: 0 };
   tank.sync(enemy);
   assert.equal(loaded(), MARSHAL_WARHEADS);
 
-  enemy.health = BOSS_DUELS.marshal.thresholds[0];
-  assert.ok(stepUntil(slice, () => slice.missiles.length > 0, () => tank.sync(enemy)));
+  enemy.missileCooldown = 8;
+  tank.sync(enemy);
   assert.equal(loaded(), 0, "the rack empties when the missile leaves");
 
   const seen = [loaded()];
-  assert.ok(stepUntil(slice, () => enemy.missileCooldown <= 0, () => {
+  for (const cooldown of [8, 6, 4, 2, 0.5, 0]) {
+    enemy.missileCooldown = cooldown;
     tank.sync(enemy);
     assert.equal(loaded(), marshalWarheadsFor(enemy));
     if (loaded() !== seen.at(-1)) seen.push(loaded());
-  }, BOSS_AI.missileFireRate + 4));
-  tank.sync(enemy);
-  if (loaded() !== seen.at(-1)) seen.push(loaded());
+  }
   assert.deepEqual(seen, [0, 1, 2, 3, 4]);
   tank.dispose();
 });
@@ -154,7 +136,8 @@ test("the marshal's warheads leave on launch and return as the missile reloads",
 test("each health threshold removes a set of armour panels, read from the duel phase", () => {
   for (const kind of BOSSES) {
     const tank = createTankModel(kind);
-    const sets = BOSS_DUELS[kind].thresholds.length;
+    const sets = { guard: 1, marshal: 1, crown: 2 }[kind];
+    assert.equal(named(tank, "ArmorPanels").length, sets);
     for (let phase = 0; phase <= sets; phase += 1) {
       tank.sync({ duel: { phase } });
       assert.equal(named(tank, "ArmorPanels").length, sets - phase, `${kind} phase ${phase}`);

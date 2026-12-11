@@ -3,7 +3,6 @@ const ICONS = Object.freeze({
   tank: "M4 4 h4 v16 H4 Z M16 4 h4 v16 h-4 Z M8.5 6 h7 v12 h-7 Z M10 9.5 h4 v5 h-4 Z M10.7 1 h2.6 V6 h-2.6 Z",
   "enemy-tank":
     "M4.5 16.5 h15 v1 a2.6 2.6 0 0 1 -2.6 2.6 H7.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M4 12.5 h13 v4 H4 Z M8.5 12.5 v-1.8 a3.5 3.5 0 0 1 7 0 v1.8 Z M15.5 10.4 h5.8 v1.8 h-5.8 Z",
-  eagle: "M12 3 L15.6 6.8 L21 5.5 L18.2 9.4 L21 12 L14.8 12 L13.2 15 L13.2 19.5 L12 21.5 L10.8 19.5 L10.8 15 L9.2 12 L3 12 L5.8 9.4 L3 5.5 L8.4 6.8 Z",
   shield: "M12 2 L20 5.2 V11 C20 16.4 16.7 20.3 12 22 C7.3 20.3 4 16.4 4 11 V5.2 Z",
   "rapid-fire": "M13.5 2 L5.5 13.8 h4.6 l-1.3 8.2 L18.5 10.2 h-4.8 Z",
   snowflake:
@@ -57,14 +56,14 @@ const ICONS = Object.freeze({
 });
 
 export const PICKUP_ICONS = Object.freeze({
-  invincibility: "shield",
+  shield: "shield",
   "rapid-fire": "rapid-fire",
-  "missile-strike": "missile",
-  "freeze-enemies": "snowflake",
+  "support-charge": "missile",
+  freeze: "snowflake",
   "extra-life": "heart",
-  "air-support": "bomber",
+  repair: "fortify",
   "heavy-shell": "heavy-shell",
-  "eagle-ward": "fortify",
+  "beacon-ward": "fortify",
 });
 
 export const ICON_NAMES = Object.freeze(Object.keys(ICONS));

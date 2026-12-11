@@ -1,6 +1,8 @@
 {
-  "name": "3dbattlecity-web",
+  "name": "steel-compass-web",
   "version": "0.1.0",
+  "description": "Steel Compass 《钢铁罗盘》 — browser build on the vrpai WebGPU/WASM engine",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "private": true,
   "type": "module",
   "scripts": {

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import { arenaHudModel } from "../slice/screens.mjs";
-import { createArenaSlice } from "../slice/arena-slice.mjs";
+import { createArenaSlice } from "../slice/game-slice.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
 import { STAGE_06_ENCOUNTER } from "../slice/arenas/stage-06.mjs";
 import { PROVING_GROUND } from "../slice/arenas/proving-ground.mjs";
@@ -441,7 +441,7 @@ test("a Gauntlet stage neither writes nor offers the single-stage checkpoint", (
   assert.match(docs, /version-2 checkpoint is neither written nor offered there/);
 });
 
-test("the arena page reaches browser storage only through its records and checkpoint modules, which write only v2 keys, and v9 keeps its page", () => {
+test("the arena page reaches browser storage only through its records and checkpoint modules, which write only v2 keys", () => {
   const files = readdirSync(new URL("./arena/", import.meta.url)).filter((f) => f.endsWith(".mjs"));
   assert.ok(files.includes("records.mjs"));
   assert.ok(files.includes("checkpoint.mjs"));
@@ -460,15 +460,12 @@ test("the arena page reaches browser storage only through its records and checkp
   assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]).sort(), ["ARENA_RECORDS.key", "ARENA_RECORDS.runKey"]);
   const checkpoint = readFileSync(new URL("./arena/checkpoint.mjs", import.meta.url), "utf8");
   assert.deepEqual([...checkpoint.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:checkpoint:v1", "3dbattlecity:checkpoint:v2"]);
-  const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");
-  assert.match(page, /\/arena\/game\.mjs/);
-  const v9 = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(v9, /main\.js/);
-  assert.doesNotMatch(v9, /arena/);
+  const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(page, /\.\/arena\/game\.mjs/);
 });
 
 test("the arena page and every module it loads resolve by relative URL", () => {
-  const page = readFileSync(new URL("./arena.html", import.meta.url), "utf8");
+  const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const urls = [...page.matchAll(/(?:href|src)="([^"]+)"/g), ...page.matchAll(/":\s*"([^"]+\.js)"/g)].map((m) => m[1]);
   assert.ok(urls.length >= 10);
   for (const url of urls) assert.ok(url.startsWith("./"), `${url} is not relative`);

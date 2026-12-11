@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { compileArena } from "./arena/compile.mjs";
 import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_01, STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
 import { staticPenetration } from "./kinematics.mjs";

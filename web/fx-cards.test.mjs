@@ -1,43 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Scene } from "@vrpai/sdk";
-import { GRID, STAGES } from "../slice/stage-layouts.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
-import { buildStageScene } from "./stage-scene.mjs";
-
-function installCanvasStub() {
-  const previous = globalThis.document;
-  const noopContext = {
-    fillStyle: "",
-    strokeStyle: "",
-    lineWidth: 0,
-    fillRect() {},
-    strokeRect() {},
-    clearRect() {},
-    beginPath() {},
-    moveTo() {},
-    lineTo() {},
-    arc() {},
-    fill() {},
-    stroke() {},
-  };
-  globalThis.document = {
-    createElement(tag) {
-      if (tag !== "canvas") throw new Error(`unexpected tag: ${tag}`);
-      return {
-        width: 0,
-        height: 0,
-        getContext() {
-          return noopContext;
-        },
-      };
-    },
-  };
-  return () => {
-    if (previous === undefined) delete globalThis.document;
-    else globalThis.document = previous;
-  };
-}
 
 test("flatCardGeometry carries the WKWebView-safe position/normal/uv/uv2/index layout", () => {
   const card = flatCardGeometry(1.4, 2.2);
@@ -152,21 +116,8 @@ test("uv2SphereGeometry carries the WKWebView-safe sphere layout and shares inst
   assert.notEqual(uv2SphereGeometry(1, 12, 8), sphere);
 });
 
-test("water tiles emit no per-cell meshes and the flat card stays distinct from shared uv2 boxes", () => {
-  const restore = installCanvasStub();
-  try {
-    const app = { scene: new Scene() };
-    const built = buildStageScene(STAGES[0], GRID, app);
-    const waterTile = built.plan.tiles.find((tile) => tile.kind === "water");
-    assert.ok(waterTile);
-    const part = waterTile.parts[0];
-    const shared = uv2BoxGeometry(part.width, part.height, part.depth);
-    const waterEntries = [...built.cells.values()].filter((entry) => entry.tile.kind === "water");
-    assert.equal(waterEntries.length, 0);
-    assert.equal(built.objects.some((obj) => obj.name.startsWith("water:")), false);
-    assert.notEqual(flatCardGeometry(part.width, part.depth), shared);
-    built.dispose();
-  } finally {
-    restore();
-  }
+test("the flat card stays distinct from the shared uv2 boxes and spheres", () => {
+  assert.notEqual(flatCardGeometry(1.8, 1.8), uv2BoxGeometry(1.8, 0.5, 1.8));
+  assert.notEqual(flatCardGeometry(1, 1), uv2BoxGeometry(1, 0.2, 1));
+  assert.notEqual(flatCardGeometry(1, 1), uv2SphereGeometry(1, 16, 12));
 });

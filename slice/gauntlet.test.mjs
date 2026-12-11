@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { stepArenaSlice } from "./arena-slice.mjs";
+import { stepArenaSlice } from "./game-slice.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { createGauntlet, gauntletDay, gauntletDayKey, gauntletStageSeed, parseGauntlet, serializeGauntlet } from "./gauntlet.mjs";
 import { MUTATOR_ORDER } from "./mutators.mjs";

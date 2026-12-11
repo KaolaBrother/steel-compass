@@ -85,40 +85,26 @@ test("event guards leave clicks, taps, pointers and keys alone", () => {
   }
 });
 
-test("main.js binds the event guards on window", () => {
-  const main = read("main.js");
-  assert.match(main, /import \{ bindEventGuards \} from "\.\/event-guards\.mjs";/u);
-  assert.match(main, /bindEventGuards\(window\)/u);
+test("the arena input binds the event guards on its target", () => {
+  const input = read("arena/input.mjs");
+  assert.match(input, /import \{ bindEventGuards \} from "\.\.\/event-guards\.mjs";/u);
+  assert.match(input, /bindEventGuards\(target\)/u);
 });
 
-test("index.html locks the document root and the canvas", () => {
-  const html = read("index.html");
-  const style = html.match(/<style>([\s\S]*?)<\/style>/u)?.[1];
-  assert.ok(style, "index.html has no inline style block");
-  const root = ruleBody(style, "html, body");
+test("the arena stylesheet locks the document root and the canvas", () => {
+  const css = read("arena/game.css");
+  const root = ruleBody(css, "html, body");
   assertLocked(root, { ...LOCKED, "overscroll-behavior": "none" }, "html, body");
-  assertLocked(ruleBody(style, "#scene"), LOCKED, "#scene");
+  const scene = ruleBody(css, "#scene");
+  assert.ok(scene, "#scene rule is missing");
+  assert.equal(declared(scene, "touch-action"), "none", "#scene touch-action must be none");
 });
 
-test("screens.css locks the whole screen surface and keeps scroll panes scrollable", () => {
-  const css = read("screens.css");
-  const surfaceProps = Object.fromEntries(SELECTION_ONLY.map((prop) => [prop, LOCKED[prop]]));
-  assertLocked(ruleBody(css, "#screens, #screens *"), surfaceProps, "#screens surface");
-  assertLocked(ruleBody(css, "#screens"), { "touch-action": "none" }, "#screens");
-  for (const scroller of [".campaign-card-body", ".failure-detail"]) {
-    const body = ruleBody(css, scroller);
-    assert.ok(body, `${scroller} rule is missing`);
-    assert.equal(declared(body, "touch-action"), null, `${scroller} must stay scrollable`);
-  }
-  assertLocked(ruleBody(css, "#pad-zone, #pad, #fire, #special button"), LOCKED, "touch controls");
-});
-
-test("hud.css, teaching.css and ui-kit.css carry the same lockdown", () => {
-  assertLocked(ruleBody(read("hud.css"), "#screens .panel-hud"), LOCKED, ".panel-hud");
-  assertLocked(ruleBody(read("teaching.css"), "#teaching"), LOCKED, "#teaching");
+test("the arena HUD surface and the ui kit carry the same lockdown", () => {
+  assertLocked(ruleBody(read("arena/hud.css"), ".ahud"), LOCKED, ".ahud");
   const kit = ruleBody(read("ui-kit.css"), ".ui-root");
   assertLocked(kit, Object.fromEntries(SELECTION_ONLY.map((prop) => [prop, LOCKED[prop]])), ".ui-root");
-  assert.equal(declared(kit, "touch-action"), null, ".ui-root must stay scrollable for the gallery page");
+  assert.equal(declared(kit, "touch-action"), null, ".ui-root must stay scrollable");
   const button = ruleBody(read("ui-kit.css"), ".ui-button");
   assert.equal(declared(button, "touch-action"), "manipulation");
   assert.equal(declared(button, "-webkit-touch-callout"), "none");

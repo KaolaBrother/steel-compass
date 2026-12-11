@@ -207,7 +207,18 @@
 .campaign-map {
   display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 0;
+}
+
+.amap-wordmark {
+  order: -1;
+  margin: 0 0 4px;
+  color: #e8eef5;
+  font-size: var(--ui-text-lg, 22px);
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-align: center;
 }
 
 .campaign-route {

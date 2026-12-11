@@ -13,7 +13,7 @@ import {
   hydrateArenaSnapshot,
   readSnapshot,
 } from "./arena-snapshot.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { createSeededRng } from "./bomber-pass.mjs";
 import { SNAPSHOT_VERSION, SnapshotError, hydrateCampaignSnapshot } from "./campaign-snapshot.mjs";
 import { runArenaStage } from "./sim-harness.mjs";

@@ -17,7 +17,6 @@ Group.prototype._setPendingGroupOp = function rejectGroupOp(key) {
 
 test("every view module that builds an SDK Group has a scenario test run under the Group-op guard", () => {
   assert.ok(groupViewModules.includes("pickup-fx.mjs"));
-  assert.ok(groupViewModules.includes("duel-fx.mjs"));
   for (const file of groupViewModules) {
     assert.ok(fs.existsSync(new URL(file.replace(/\.mjs$/, ".test.mjs"), webDir)), `${file} has no test file`);
   }

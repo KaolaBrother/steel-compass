@@ -185,7 +185,7 @@ test("beacon ward absorbs one hit through the objective seam", () => {
   assert.equal(absorbBeaconHit(state, events, { x: 1, y: 2, source: "enemy" }), true);
   assert.equal(state.beaconWard, false);
   assert.equal(events.length, 1);
-  assert.equal(events[0].type, "eagle-ward-absorbed");
+  assert.equal(events[0].type, "beacon-ward-absorbed");
   assert.equal(absorbBeaconHit(state, events), false);
   assert.equal(events.length, 1);
   applyPickupEffect(state, "beacon-ward", null, [], []);

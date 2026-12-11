@@ -9,7 +9,6 @@ export const PLACEMENT_ROLLOFF = 0.5;
 export const BGM_DUCK_PRIORITY = 60;
 export const SILENT_EVENT_TYPES = Object.freeze([
   "missile-cleanup",
-  "enemy-cleanup",
   "explosion-cleaned",
   "enemy-stalled",
   "fire-ended",
@@ -39,9 +38,7 @@ const CUE_LIMITS = Object.freeze({
   "stage-start": 1,
   "stage-clear": 1,
   "game-over": 1,
-  "ui-click": 3,
   "ui-confirm": 3,
-  "ui-denied": 2,
   spawn: 3,
   "spawn-block": 1,
   "ward-absorb": 3,
@@ -49,8 +46,6 @@ const CUE_LIMITS = Object.freeze({
   "bonus-fade": 2,
   "bonus-apply": 2,
   "ability-complete": 1,
-  "chain-up": 2,
-  "chain-drop": 2,
   "player-respawn": 2,
   fortify: 2,
   "fortify-off": 1,
@@ -89,27 +84,26 @@ const CUE_LIMITS = Object.freeze({
 });
 
 const WALL_CUES = Object.freeze({
-  brick: Object.freeze(["brick-hit", "brick-break"]),
-  trees: Object.freeze(["brick-hit", "brick-break"]),
-  steel: Object.freeze(["steel-ping", "steel-break"]),
-  eagle: Object.freeze(["tank-clank", "eagle-destroy"]),
-  boundary: Object.freeze(["shell-pop", "shell-pop"]),
+  masonry: "brick-hit",
+  sandbag: "brick-hit",
+  steel: "steel-ping",
+  rock: "tank-clank",
+  boundary: "shell-pop",
 });
 
 const BONUS_CUES = Object.freeze({
-  invincibility: "pickup-defensive",
+  shield: "pickup-defensive",
   "rapid-fire": "pickup-offensive",
-  "eagle-ward": "pickup-defensive",
-  "freeze-enemies": "pickup-defensive",
+  "beacon-ward": "pickup-defensive",
+  freeze: "pickup-defensive",
   "heavy-shell": "pickup-offensive",
-  "missile-strike": "pickup-ability",
-  "air-support": "pickup-ability",
+  "support-charge": "pickup-ability",
   "extra-life": "pickup-life",
+  repair: "pickup-defensive",
 });
 
 function wallCue(event) {
-  const pair = WALL_CUES[event.element] ?? WALL_CUES.boundary;
-  return event.destroyed === true ? pair[1] : pair[0];
+  return WALL_CUES[event.material] ?? WALL_CUES.boundary;
 }
 
 function bonusCue(event) {
@@ -120,10 +114,6 @@ function specialCue(event) {
   if (event.kind === "rail") return "rail-charge";
   if (event.kind === "mortar") return "mortar-launch";
   return "special-warning";
-}
-
-function chainCue(event) {
-  return event.cause === "kill" ? "chain-up" : "chain-drop";
 }
 
 function propTriggerCue(event) {
@@ -173,11 +163,10 @@ export const EVENT_CUES = Object.freeze({
   "smoke-deployed": "shell-pop",
   "fortify-started": "fortify",
   "chunk-raised": "fortify",
-  "enemy-shot-fired": (event) => (event.special === "rail" ? "rail-crack" : "enemy-shot"),
+  "beat-started": "warning",
   "barrel-glint": "turret-servo",
   "reload-ready": "reload-click",
   "storm-front": "sandstorm",
-  "beat-started": "warning",
   "special-windup-started": specialCue,
   "special-windup-cancelled": "windup-cancel",
   "mortar-impact": "mortar-blast",
@@ -185,13 +174,10 @@ export const EVENT_CUES = Object.freeze({
   "gunboat-shelled": "mortar-blast",
   "iron-rain-mark": "warning",
   "iron-rain-shell": "mortar-blast",
-  "brick-hit": "brick-break",
-  "brick-removed": "brick-break",
   "wall-hit": wallCue,
-  "wall-destroyed": wallCue,
   "wall-kind-changed": fortifyCue,
-  "eagle-ward-absorbed": "ward-absorb",
-  "eagle-threatened": "threat",
+  "beacon-ward-absorbed": "ward-absorb",
+  "beacon-threatened": "threat",
   "tank-hit": (event) => (event.weak === true ? "weak-hit" : "tank-clank"),
   "armour-hit": "tank-clank",
   "shell-ricochet": "ricochet-ping",
@@ -204,7 +190,6 @@ export const EVENT_CUES = Object.freeze({
   "cover-settled": "masonry-crack",
   "fire-started": fireCue,
   "tank-destroyed": (event) => (event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy"),
-  "enemy-destroyed": (event) => (event.variant === "boss" ? "boss-destroy" : "tank-destroy"),
   "player-destroyed": "tank-destroy",
   "player-respawned": "player-respawn",
   "boss-destroyed": "boss-destroy",
@@ -217,15 +202,11 @@ export const EVENT_CUES = Object.freeze({
   "bonus-effect-expired": "bonus-fade",
   "enemy-spawned": "spawn",
   "enemy-spawn-blocked": "spawn-block",
-  "chain-changed": chainCue,
   "missile-launched": "launch",
   "missile-strike-started": "launch",
   "missile-strike-complete": "ability-complete",
   "air-support-called": "launch",
   "air-support-complete": "ability-complete",
-  "ability-request-denied": "ui-denied",
-  "missile-warning-started": "warning",
-  "missile-warning-cancelled": "windup-cancel",
   "boss-incoming": "siren",
   "missile-impact": "destroy",
   "missile-wall-impact": "destroy",
@@ -276,11 +257,8 @@ export const EVENT_CUES = Object.freeze({
   "level-complete": "stage-clear",
   "game-over": "game-over",
   "phase-changed": "stage-start",
-  "objective-progress": (event) => (event.status === "lost" ? "eagle-destroy" : event.status === "won" ? "ability-complete" : "warning"),
+  "objective-progress": (event) => (event.status === "lost" ? "beacon-destroy" : event.status === "won" ? "ability-complete" : "warning"),
   "target-escaping": "siren",
-  "stage-started": "stage-start",
-  "ui-click": "ui-click",
-  "ui-confirm": "ui-confirm",
 });
 
 export function cueForEvent(event) {
@@ -297,7 +275,7 @@ export function ducksBgm(cues) {
 }
 
 export const CUE_PRIORITY = Object.freeze({
-  "eagle-destroy": 100,
+  "beacon-destroy": 100,
   "boss-destroy": 95,
   "game-over": 93,
   "stage-clear": 92,
@@ -326,7 +304,6 @@ export const CUE_PRIORITY = Object.freeze({
   "pickup-ability": 48,
   "duel-commit": 48,
   "pickup-offensive": 46,
-  "chain-up": 46,
   threat: 45,
   "pickup-defensive": 44,
   "tank-clank": 40,
@@ -346,14 +323,10 @@ export const CUE_PRIORITY = Object.freeze({
   "fortify-off": 30,
   "player-shot": 28,
   "enemy-shot": 28,
-  "ui-denied": 26,
   "target-lock": 24,
   "ability-complete": 22,
-  "chain-drop": 20,
   "bonus-fade": 18,
   "ui-confirm": 12,
-  "spawn-block": 12,
-  "ui-click": 10,
   "dump-blast": 88,
   "barrel-blast": 74,
   "bridge-break": 68,
@@ -367,6 +340,7 @@ export const CUE_PRIORITY = Object.freeze({
   "topple-creak": 42,
   "masonry-crack": 41,
   "ricochet-ping": 38,
+  "spawn-block": 12,
   gate: 36,
   "fire-ignite": 35,
   "pour-hiss": 34,
@@ -627,7 +601,7 @@ export function createAudio(options = {}) {
         noiseBurst({ at: at + 0.78, dur: 0.06, peak: 0.08, filter: "bandpass", freq: 1200, q: 1.2 }),
       ];
     },
-    "eagle-destroy"(at) {
+    "beacon-destroy"(at) {
       return [
         tone({ type: "sine", from: 160, to: 36, at, dur: 1.0, peak: 0.42, attack: 0.005 }),
         tone({ type: "sine", from: 440, to: 110, at: at + 0.04, dur: 0.9, peak: 0.18 }),
@@ -704,19 +678,10 @@ export function createAudio(options = {}) {
         tone({ type: "sine", from: 65, to: 44, at: at + 0.6, dur: 0.7, peak: 0.18 }),
       ];
     },
-    "ui-click"(at) {
-      return [tone({ type: "square", from: 2200, to: 1700, at, dur: 0.03, peak: 0.06 })];
-    },
     "ui-confirm"(at) {
       return [
         tone({ type: "sine", from: 660, at, dur: 0.06, peak: 0.1 }),
         tone({ type: "sine", from: 990, at: at + 0.05, dur: 0.09, peak: 0.1 }),
-      ];
-    },
-    "ui-denied"(at) {
-      return [
-        tone({ type: "square", from: 160, at, dur: 0.09, peak: 0.1 }),
-        tone({ type: "square", from: 140, at: at + 0.1, dur: 0.14, peak: 0.1 }),
       ];
     },
     spawn(at) {
@@ -761,15 +726,6 @@ export function createAudio(options = {}) {
         tone({ type: "sine", from: 520, to: 340, at, dur: 0.14, peak: 0.06 }),
         tone({ type: "sine", from: 340, to: 260, at: at + 0.1, dur: 0.16, peak: 0.05 }),
       ];
-    },
-    "chain-up"(at) {
-      return [
-        tone({ type: "square", from: 760, at, dur: 0.05, peak: 0.07 }),
-        tone({ type: "square", from: 1140, at: at + 0.05, dur: 0.07, peak: 0.07 }),
-      ];
-    },
-    "chain-drop"(at) {
-      return [tone({ type: "square", from: 640, to: 400, at, dur: 0.09, peak: 0.06 })];
     },
     "player-respawn"(at) {
       return [

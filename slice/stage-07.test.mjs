@@ -5,7 +5,7 @@ import { compileArena } from "./arena/compile.mjs";
 import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createNavigator, navigate } from "./ai/steering.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_04_ENCOUNTER } from "./arenas/stage-04.mjs";
 import { COLONNADE, GALLERIES, PILLAR_RADIUS, STAGE_07, STAGE_07_ENCOUNTER, WINCH_HOUSES } from "./arenas/stage-07.mjs";
 import { createTank } from "./kinematics.mjs";

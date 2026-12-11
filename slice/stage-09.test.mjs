@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { compileArena } from "./arena/compile.mjs";
 import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
-import { createArenaSlice, stepArenaSlice } from "./arena-slice.mjs";
+import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_08_ENCOUNTER } from "./arenas/stage-08.mjs";
 import { CONVOY, COASTAL_GUNS, DRAWBRIDGE, GUNBOAT, LIGHTHOUSE, STAGE_09, STAGE_09_ENCOUNTER } from "./arenas/stage-09.mjs";
 import { evaluateMedals } from "./medals.mjs";

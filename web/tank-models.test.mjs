@@ -29,12 +29,12 @@ test("every tank kind carries a hidden badge that arms only for valid rewards", 
     assert.equal(badgeShown(badge), false);
     assert.equal(tank.hasCarrier(), false);
 
-    assert.equal(tank.setCarrier("eagle-ward"), true);
+    assert.equal(tank.setCarrier("beacon-ward"), true);
     assert.equal(badgeShown(badge), true);
     assert.equal(tank.hasCarrier(), true);
     assert.ok(glyphOf(tank).children.length > 0, "the reward glyph is attached");
 
-    assert.equal(tank.setCarrier("eagle-ward"), false, "same reward is a no-op");
+    assert.equal(tank.setCarrier("beacon-ward"), false, "same reward is a no-op");
     assert.equal(tank.setCarrier("heavy-shell"), true, "a new reward swaps the glyph");
     assert.equal(tank.setCarrier(null), true);
     assert.equal(badgeShown(badge), false);
@@ -47,7 +47,7 @@ test("every tank kind carries a hidden badge that arms only for valid rewards", 
 
 test("the carrier glyph spins and bobs while armed and freezes when cleared", () => {
   const tank = createTankModel("basic");
-  tank.setCarrier("eagle-ward");
+  tank.setCarrier("beacon-ward");
   const glyph = glyphOf(tank);
   const spinBefore = glyph.rotation.y;
   const bobBefore = glyph.position.y;

@@ -2,18 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { Scene } from "@vrpai/sdk";
-import {
-  BONUS,
-  BONUS_PRESENTATION,
-  BONUS_TYPES,
-  BONUS_VISUALS,
-  applyBonusEffect,
-  createSlice,
-  spawnEnemy,
-  stepSlice,
-} from "../slice/game-slice.mjs";
+import { PICKUP_TYPES } from "../slice/pickups.mjs";
 import { PICKUP_FX_CAPS, bonusColor, createPickupFx } from "./pickup-fx.mjs";
 import { TANK_KINDS, createTankModel } from "./tank-models.mjs";
+
+function pickupView({ bonuses = [], player = null, enemies = [] } = {}) {
+  return { time: 0, bonuses, player, enemies };
+}
 
 function collectMeshes(node, out = []) {
   if (node._type === "Mesh") out.push(node);
@@ -80,9 +75,8 @@ function installIconDom() {
 }
 
 test("bonus rendering uses emissive materials with zero runtime PointLight entities", () => {
-  const source = fs.readFileSync(new URL("./main.js", import.meta.url), "utf8");
+  const source = fs.readFileSync(new URL("./pickup-fx.mjs", import.meta.url), "utf8");
   assert.equal(source.includes("PointLight"), false);
-  assert.equal(source.includes('new CustomEvent("pickup-collected"'), true);
   assert.equal(source.includes('event.type === "bonus-collected"'), true);
   const scene = new Scene();
   const fx = createPickupFx(scene);
@@ -94,20 +88,20 @@ test("pickup beacons present category icon plates, rings, pillars, magnet, timer
   try {
     const scene = new Scene();
     const fx = createPickupFx(scene, { groundTop: -0.55 });
-    const slice = createSlice({ player: { x: 0, y: 0, invincible: 0 } });
+    const slice = pickupView({ player: { x: 0, y: 0, invincible: 0 } });
     const types = [
-      "invincibility",
-      "eagle-ward",
+      "shield",
+      "beacon-ward",
       "extra-life",
       "rapid-fire",
       "rapid-fire",
-      "freeze-enemies",
-      "missile-strike",
-      "air-support",
+      "freeze",
+      "support-charge",
+      "repair",
     ];
     const categoryFor = (type) => {
-      if (type === "invincibility" || type === "eagle-ward" || type === "extra-life") return "defence";
-      if (type === "missile-strike" || type === "air-support") return "ability";
+      if (type === "shield" || type === "beacon-ward" || type === "extra-life" || type === "repair") return "defence";
+      if (type === "support-charge") return "ability";
       return "firepower";
     };
     const contourFor = { defence: 36, firepower: 6, ability: 4 };
@@ -118,7 +112,7 @@ test("pickup beacons present category icon plates, rings, pillars, magnet, timer
         x: -14 + i * 4,
         y: -4,
         type: types[i],
-        lifetime: BONUS.lifetime,
+        lifetime: 15,
         age: 0.4,
         spin: 0.5,
         bob: 0.1,
@@ -163,7 +157,7 @@ test("pickup beacons present category icon plates, rings, pillars, magnet, timer
       assert.equal(meshes.find((mesh) => mesh.name === `fx:pickup:beacon:${suffix}`).visible, false);
     }
 
-    slice.bonuses[1].lifetime = BONUS_PRESENTATION.blinkBelow * 0.5;
+    slice.bonuses[1].lifetime = 2.5;
     slice.bonuses[1].visible = true;
     slice.player.x = slice.bonuses[1].x + 1;
     slice.player.y = slice.bonuses[1].y;
@@ -192,8 +186,8 @@ test("pickup beacons present category icon plates, rings, pillars, magnet, timer
       id: "bonus-reused",
       x: 5,
       y: 5,
-      type: "missile-strike",
-      lifetime: BONUS.lifetime,
+      type: "support-charge",
+      lifetime: 15,
       age: 0.2,
       spin: 0,
       bob: 0,
@@ -215,16 +209,16 @@ test("pickup beacons present category icon plates, rings, pillars, magnet, timer
 test("collect burst pool triggers on bonus-collected only, caps slots, pauses at dt=0 and expires cleanly", () => {
   const scene = new Scene();
   const fx = createPickupFx(scene, { groundTop: -0.55 });
-  const slice = createSlice({ player: { x: 0, y: 0, invincible: 0 } });
+  const slice = pickupView({ player: { x: 0, y: 0, invincible: 0 } });
 
   assert.equal(
-    fx.triggerEvents([{ type: "bonus-expired", id: "b1", x: 1, y: 2, bonusType: "invincibility" }]),
+    fx.triggerEvents([{ type: "bonus-expired", id: "b1", x: 1, y: 2, bonusType: "shield" }]),
     false,
   );
   assert.equal(fx.snapshot().live.bursts, 0);
 
-  for (let i = 0; i < BONUS_TYPES.length; i += 1) {
-    fx.triggerEvents([{ type: "bonus-collected", id: `b-${i}`, x: i * 2, y: 0, bonusType: BONUS_TYPES[i] }]);
+  for (let i = 0; i < PICKUP_TYPES.length; i += 1) {
+    fx.triggerEvents([{ type: "bonus-collected", id: `b-${i}`, x: i * 2, y: 0, bonusType: PICKUP_TYPES[i] }]);
   }
   const capped = fx.snapshot();
   assert.equal(capped.allocated.bursts, PICKUP_FX_CAPS.bursts);
@@ -250,10 +244,10 @@ test("collect burst pool triggers on bonus-collected only, caps slots, pauses at
 test("carrier rings track only live pickup-carrying enemies", () => {
   const scene = new Scene();
   const fx = createPickupFx(scene, { groundTop: -0.55 });
-  const slice = createSlice({
+  const slice = pickupView({
     enemies: [
-      { variant: "basic", x: 1, y: 2, direction: "right", directionChangeTime: 99, carrier: "invincibility" },
-      { variant: "fast", x: -2, y: 0, direction: "left", directionChangeTime: 99 },
+      { id: "enemy-1", x: 1, y: 2, alive: true, direction: { x: 1, y: 0 }, carrier: "shield" },
+      { id: "enemy-2", x: -2, y: 0, alive: true, direction: { x: -1, y: 0 } },
     ],
     player: { x: 0, y: 0, invincible: 0 },
   });
@@ -265,7 +259,7 @@ test("carrier rings track only live pickup-carrying enemies", () => {
   const mesh = collectMeshes(scene).find((entry) => entry.name === "fx:pickup:carrier:0");
   assert.ok(mesh);
   assert.equal(mesh.visible, true);
-  assert.equal(mesh.material.color, bonusColor("invincibility"));
+  assert.equal(mesh.material.color, bonusColor("shield"));
   assertUv2Safe(mesh);
 
   slice.enemies[0].carrier = null;
@@ -280,7 +274,7 @@ test("carrier rings track only live pickup-carrying enemies", () => {
 test("player protection aura distinguishes vulnerable, spawn immunity, hit grace and pickup immunity", () => {
   const scene = new Scene();
   const fx = createPickupFx(scene, { groundTop: -0.55 });
-  const slice = createSlice({ player: { x: 2, y: 4 } });
+  const slice = pickupView({ player: { x: 2, y: 4, invincible: 3, invincibleSource: "spawn" } });
 
   fx.sync(slice, 0);
   assert.equal(fx.snapshot().protectionMode, "spawn");
@@ -306,7 +300,8 @@ test("player protection aura distinguishes vulnerable, spawn immunity, hit grace
   assert.equal(fx.snapshot().protectionMode, "hit");
   assert.equal(arcs.filter((mesh) => mesh.visible).length, 0);
 
-  applyBonusEffect(slice, "invincibility");
+  slice.player.invincible = 6;
+  slice.player.invincibleSource = "pickup";
   fx.sync(slice, 1 / 60);
   assert.equal(fx.snapshot().protectionMode, "pickup");
   assert.equal(halo.visible, true);
@@ -323,16 +318,16 @@ test("player protection aura distinguishes vulnerable, spawn immunity, hit grace
 test("frost overlay tracks only frozen enemies, spares late spawns and clears on thaw or clear", () => {
   const scene = new Scene();
   const fx = createPickupFx(scene, { groundTop: -0.55 });
-  const slice = createSlice({
+  const slice = pickupView({
     enemies: [
-      { variant: "power", x: -4, y: -2, direction: "right", directionChangeTime: 99 },
-      { variant: "boss", x: 4, y: -2, direction: "left", directionChangeTime: 99 },
+      { id: "enemy-1", x: -4, y: -2, alive: true, direction: { x: 1, y: 0 }, frozen: true },
+      { id: "enemy-2", x: 4, y: -2, alive: true, direction: { x: -1, y: 0 }, frozen: true },
     ],
     player: { x: 0, y: 0, invincible: 0 },
   });
 
-  applyBonusEffect(slice, "freeze-enemies");
-  const late = spawnEnemy(slice, { variant: "fast", x: 0, y: -8, direction: "down", directionChangeTime: 99 });
+  const late = { id: "enemy-3", x: 0, y: -8, alive: true, direction: { x: 0, y: 1 }, frozen: false };
+  slice.enemies.push(late);
   fx.sync(slice, 1 / 60);
 
   const snap = fx.snapshot();
@@ -341,15 +336,11 @@ test("frost overlay tracks only frozen enemies, spares late spawns and clears on
   assert.equal(snap.frozenEnemies.some((entry) => entry.id === late.id), false);
   for (const mesh of collectMeshes(scene)) assertUv2Safe(mesh);
 
-  for (let i = 0; i < 620; i += 1) {
-    stepSlice(slice, {}, 1 / 60);
-  }
+  for (const enemy of slice.enemies) enemy.frozen = false;
   fx.sync(slice, 1 / 60);
   assert.equal(fx.snapshot().live.frost, 0);
-  assert.equal(slice.enemies[0].frozen, false);
-  assert.equal(slice.enemies[1].frozen, false);
 
-  applyBonusEffect(slice, "freeze-enemies");
+  for (const enemy of slice.enemies) enemy.frozen = true;
   fx.sync(slice, 1 / 60);
   assert.ok(fx.snapshot().live.frost > 0);
   fx.clear();

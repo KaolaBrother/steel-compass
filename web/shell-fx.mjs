@@ -6,7 +6,7 @@ import {
   TorusGeometry,
   Vector3,
 } from "@vrpai/sdk";
-import { DIRECTIONS } from "../slice/game-slice.mjs";
+import { DIRECTIONS } from "../slice/geom.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 import { enter, leave } from "./fx-park.mjs";
 

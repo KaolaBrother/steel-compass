@@ -1,5 +1,4 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { BOSS_AI } from "../slice/game-slice.mjs";
 import {
   ATLAS_HULL_UV,
   ATLAS_TURRET_UV,
@@ -12,6 +11,8 @@ import {
 
 export const MARSHAL_WARHEADS = 4;
 export const BOSS_MODEL_SCALE = 1.25;
+const MISSILE_RELOAD = 8;
+
 export const BOSS_RING_RADII = Object.freeze([1.76, 2.14]);
 
 const RAIL_STRIP_LENGTH = 3.0;
@@ -26,7 +27,7 @@ export function railChargeFor(enemy) {
 export function marshalWarheadsFor(enemy) {
   const cooldown = enemy?.missileCooldown ?? 0;
   if (!(cooldown > 0)) return MARSHAL_WARHEADS;
-  const reloaded = Math.floor((1 - cooldown / BOSS_AI.missileFireRate) * MARSHAL_WARHEADS);
+  const reloaded = Math.floor((1 - cooldown / MISSILE_RELOAD) * MARSHAL_WARHEADS);
   return Math.max(0, Math.min(MARSHAL_WARHEADS - 1, reloaded));
 }
 

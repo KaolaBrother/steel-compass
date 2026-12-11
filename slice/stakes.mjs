@@ -23,11 +23,9 @@ export const STAKES = Object.freeze({
   chainMax: 5,
   noDeathBonus: 1000,
   parBonus: 500,
-  fortressBonus: 500,
 });
 
 const TIME_EPSILON = 1e-9;
-const FORTRESS_ELEMENTS = new Set(["brick", "steel"]);
 
 export function enemyScore(variant, encounter = null) {
   return STAKES.score[encounter] ?? STAKES.score[variant] ?? STAKES.score.basic;
@@ -137,29 +135,14 @@ export function recordKill(tally, kind, value, multiplier) {
   tally.bestChain = Math.max(tally.bestChain, multiplier);
 }
 
-export function fortressIntact(stage) {
-  if (!stage) return false;
-  const walls = [...stage.walls.values()];
-  const eagle = walls.find((wall) => wall.element === "eagle");
-  if (!eagle) return false;
-  const guard = walls.filter(
-    (wall) => FORTRESS_ELEMENTS.has(wall.element)
-      && Math.abs(wall.column - eagle.column) <= 1
-      && Math.abs(wall.row - eagle.row) <= 1,
-  );
-  return guard.length > 0 && guard.every((wall) => wall.alive);
-}
-
-export function settleStage({ time, par, livesLost, lives, stage }) {
+export function settleStage({ time, par, livesLost, lives }) {
   const timeSeconds = Math.round(time * 1000) / 1000;
   const bonuses = {
     noDeath: livesLost === 0,
     underPar: par !== null && timeSeconds < par,
-    fortress: fortressIntact(stage),
   };
   const bonusScore = (bonuses.noDeath ? STAKES.noDeathBonus : 0)
-    + (bonuses.underPar ? STAKES.parBonus : 0)
-    + (bonuses.fortress ? STAKES.fortressBonus : 0);
+    + (bonuses.underPar ? STAKES.parBonus : 0);
   const stars = bonuses.noDeath ? (bonuses.underPar ? 3 : 2) : 1;
   return {
     timeSeconds,

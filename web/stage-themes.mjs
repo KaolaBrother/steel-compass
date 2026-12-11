@@ -1,6 +1,3 @@
-import { STAGES, cellCenter } from "../slice/stage-layouts.mjs";
-import { CITADEL_PALETTE, CITADEL_STAGE_THEMES } from "./biomes/citadel.mjs";
-
 export const BIOMES = Object.freeze(["courtyard", "desert", "river", "citadel", "siege"]);
 
 export const MAX_STAGE_LAMPS = 4;
@@ -14,6 +11,22 @@ function deepFreeze(value) {
 }
 
 const rgb = (r, g, b) => ({ r, g, b });
+
+const SODIUM = Object.freeze([1, 0.56, 0.22]);
+const SEARCHLIGHT_COLOR = Object.freeze([1, 0.9, 0.72]);
+const MAST = Object.freeze({ x: 0, z: -16.5 });
+const SEARCHLIGHT_HEIGHT = 6.2;
+
+const CITADEL_PALETTE = {
+  ground: rgb(0.46, 0.46, 0.49),
+  groundAccent: rgb(0.36, 0.36, 0.39),
+  brick: rgb(0.58, 0.53, 0.47),
+  mortar: rgb(0.24, 0.24, 0.25),
+  steel: rgb(0.58, 0.62, 0.72),
+  water: rgb(0.09, 0.15, 0.24),
+  canopy: rgb(0.2, 0.3, 0.2),
+  perimeter: rgb(0.36, 0.38, 0.42),
+};
 
 const PALETTES = {
   courtyard: {
@@ -63,13 +76,6 @@ const NEUTRAL_GRADE = { exposure: 1, contrast: 1, saturation: 1, temperature: 0,
 const NO_FOG = { density: 0, color: [0, 0, 0] };
 
 const lamp = (x, y, z, color, intensity, range) => ({ x, y, z, color, intensity, range });
-
-function clearingLamps(level) {
-  return STAGES.find((stage) => stage.level === level).clearings.map(([column, row]) => {
-    const centre = cellCenter(column, row);
-    return lamp(centre.x, 2.2, centre.y, [1, 0.68, 0.32], 46, 9.5);
-  });
-}
 
 function theme(level, biome, entry) {
   return {
@@ -155,10 +161,47 @@ const LEVELS = [
     bloom: { intensity: 0.55, threshold: 0.85, radius: 0.65 },
     grade: { exposure: 1.25, contrast: 1.02, temperature: -0.14, tint: -0.06 },
     vignette: { strength: 0.38, radius: 0.7 },
-    lamps: clearingLamps(6),
+    lamps: [
+      lamp(-4, 2.2, -6, [1, 0.68, 0.32], 46, 9.5),
+      lamp(4, 2.2, 0, [1, 0.68, 0.32], 46, 9.5),
+      lamp(-6, 2.2, 4, [1, 0.68, 0.32], 46, 9.5),
+      lamp(4, 2.2, 6, [1, 0.68, 0.32], 46, 9.5),
+    ],
   }),
-  theme(7, "citadel", CITADEL_STAGE_THEMES[7]),
-  theme(8, "citadel", CITADEL_STAGE_THEMES[8]),
+  theme(7, "citadel", {
+    hour: "overcast evening",
+    sun: { azimuthDeg: 248, elevationDeg: 34, intensity: 0.85, color: [0.88, 0.88, 0.92] },
+    ambient: [0.56, 0.57, 0.61],
+    hemisphere: { sky: [0.64, 0.67, 0.73], ground: [0.25, 0.25, 0.26], intensity: 1.25 },
+    clear: [0.18, 0.19, 0.22],
+    fog: { density: 0.006, color: [0.18, 0.19, 0.22] },
+    bloom: { intensity: 0.4, threshold: 1, radius: 0.5 },
+    grade: { contrast: 1.06, saturation: 0.8, temperature: -0.01, exposure: 1.2 },
+    vignette: { strength: 0.32, radius: 0.76 },
+    lamps: [
+      lamp(-9.5, 3, 9.5, SODIUM, 34, 11),
+      lamp(9.5, 3, 9.5, SODIUM, 34, 11),
+      lamp(-9.5, 3, -9.5, SODIUM, 34, 11),
+      lamp(9.5, 3, -9.5, SODIUM, 34, 11),
+    ],
+  }),
+  theme(8, "citadel", {
+    hour: "night",
+    sun: { azimuthDeg: 286, elevationDeg: 40, intensity: 0.65, color: [0.55, 0.66, 1] },
+    ambient: [0.3, 0.32, 0.38],
+    hemisphere: { sky: [0.3, 0.34, 0.46], ground: [0.13, 0.11, 0.1], intensity: 1.1 },
+    clear: [0.035, 0.04, 0.055],
+    fog: { density: 0.0025, color: [0.06, 0.065, 0.08] },
+    bloom: { intensity: 0.6, threshold: 0.92, radius: 0.65 },
+    grade: { exposure: 1.4, contrast: 1.08, saturation: 0.8, temperature: 0.02 },
+    vignette: { strength: 0.42, radius: 0.7 },
+    lamps: [
+      lamp(-9, 3, 7, SODIUM, 42, 12),
+      lamp(9, 3, 7, SODIUM, 42, 12),
+      lamp(0, 3, -9, SODIUM, 38, 12),
+      lamp(MAST.x, SEARCHLIGHT_HEIGHT, MAST.z, SEARCHLIGHT_COLOR, 22, 10),
+    ],
+  }),
   theme(9, "siege", {
     hour: "moonlight",
     sun: { azimuthDeg: 300, elevationDeg: 52, intensity: 0.9, color: [0.5, 0.62, 1] },

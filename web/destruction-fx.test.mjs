@@ -13,7 +13,6 @@ function makeFx(options = {}) {
     lightPool: { pulse: (spec) => pulses.push(spec) ?? 4 },
     onWreck: (x, z, kind) => wrecks.push({ x, z, kind }),
     isReducedMotion: () => options.reduced === true,
-    eagleHq: options.eagleHq ?? null,
     ...options,
   });
   return { scene, fx, wrecks, pulses };
@@ -137,34 +136,6 @@ test("boss death fires five secondaries followed by a local fireball and debris"
   assert.ok(fx.snapshot().spawned > before.spawned);
   assert.ok(fx.snapshot().active.debris >= 6);
   assert.equal(overlay.style.opacity, "0");
-});
-
-test("the eagle sequence locks the headquarters, cracks it, destroys it and holds the panel", () => {
-  const states = [];
-  const eagleHq = { setState: (state, level) => states.push([state, level]) };
-  const { fx } = makeFx({ eagleHq });
-  fx.handleEvents([{ type: "wall-destroyed", element: "eagle", x: 0, y: 12, column: 6, row: 12 }]);
-  assert.equal(fx.holdsGameOver(), true);
-  assert.deepEqual(states, [["threatened", 1]]);
-  step(fx, 0.42);
-  assert.ok(fx.snapshot().active.cracks >= 3);
-  assert.ok(fx.cameraCue().amount > 0.75);
-  step(fx, 0.2);
-  assert.deepEqual(states.at(-1), ["destroyed", 0]);
-  step(fx, 1.0);
-  assert.equal(fx.holdsGameOver(), false);
-  assert.equal(fx.cameraCue(), null);
-});
-
-test("reduced motion holds the eagle panel for three hundred milliseconds", () => {
-  const states = [];
-  const { fx } = makeFx({ reduced: true, eagleHq: { setState: (state, level) => states.push([state, level]) } });
-  fx.handleEvents([{ type: "wall-destroyed", element: "eagle", x: 0, y: 12 }]);
-  assert.deepEqual(states, [["destroyed", 0]]);
-  fx.update(0.28);
-  assert.equal(fx.holdsGameOver(), true);
-  fx.update(0.02);
-  assert.equal(fx.holdsGameOver(), false);
 });
 
 test("player respawn creates a gold beam inside the beam pool", () => {
