@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, RepeatWrapping } from "@vrpai/sdk";
+import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBToLinear } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, BIG_GUN, TERRAIN } from "../../slice/tuning.mjs";
 import { sluiceWaters, tideWaters } from "../../slice/world-props.mjs";
@@ -9,7 +9,7 @@ import { RIVER_LOOKS, dressRiver } from "./river.mjs";
 import { SIEGE_LOOKS, dressSiegeKit } from "./siege.mjs";
 import { DETAIL_SIZE, detailMean, detailPixels } from "./detail-patterns.mjs";
 import { createBuilder, shapeCentre, shapeRing } from "./mesh-builder.mjs";
-import { WORLD_DETAIL, footShade, layerDetail, refineGround, solidField, worldUv } from "./world-detail.mjs";
+import { BRICK, WORLD_DETAIL, footShade, layerDetail, refineGround, solidField, worldUv } from "./world-detail.mjs";
 
 export const WORLD_PALETTE = Object.freeze({
   ground: Object.freeze([0.44, 0.39, 0.31]),
@@ -32,7 +32,7 @@ export const WORLD_PALETTE = Object.freeze({
   kerb: Object.freeze([0.46, 0.45, 0.5]),
   steel: Object.freeze([0.55, 0.57, 0.66]),
   rock: Object.freeze([0.47, 0.45, 0.42]),
-  masonry: Object.freeze([0.72, 0.34, 0.22]),
+  masonry: Object.freeze(BRICK.color.map(SRGBToLinear)),
   timber: Object.freeze([0.5, 0.34, 0.2]),
   sandbag: Object.freeze([0.62, 0.55, 0.4]),
   canopy: Object.freeze([0.24, 0.52, 0.22]),
@@ -241,7 +241,7 @@ function solidPrism(arena, world, g, id, group, P) {
   const base = heightAt(world, cx, cy);
   const ring = shapeRing(shape, group.material === "rock" ? 9 : 12);
   const top = base + (group.material === "rock" ? tall * 0.85 : tall);
-  g.prism(ring, base - 0.02, top, color, shade(color, 1.08));
+  g.prism(ring, base - 0.02, top, color, shade(color, key === "masonry" ? BRICK.cap : 1.08));
 }
 
 function solidLayers(arena, world, layers, P) {
@@ -375,7 +375,7 @@ export function worldMaterial(key, def = baseKey(key), detail = null) {
   return materials.get(id);
 }
 
-function geometryOf({ position, normal, color, index }, detail) {
+function geometryOf({ position, normal, color, index }, detail, tile = WORLD_DETAIL.metres[detail]) {
   const count = position.length / 3;
   const positions = Float32Array.from(position);
   const normals = Float32Array.from(normal);
@@ -387,7 +387,7 @@ function geometryOf({ position, normal, color, index }, detail) {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(normals, 3));
-  geometry.setAttribute("uv", new BufferAttribute(detail ? worldUv(positions, normals, WORLD_DETAIL.metres[detail]) : new Float32Array(count * 2), 2));
+  geometry.setAttribute("uv", new BufferAttribute(detail ? worldUv(positions, normals, tile) : new Float32Array(count * 2), 2));
   geometry.setAttribute("uv2", new BufferAttribute(new Float32Array(count * 2), 2));
   geometry.setAttribute("color", new BufferAttribute(colors, 3));
   const indices = count > 65535 ? new Uint32Array(index.length) : new Uint16Array(index.length);
@@ -405,7 +405,7 @@ export function layerGeometry(key, builder, { world, field, look = null }) {
   const count = arrays.positions.length / 3;
   const index = new Array(count);
   for (let i = 0; i < count; i += 1) index[i] = i;
-  return geometryOf({ position: arrays.positions, normal: arrays.normals, color: arrays.colors, index }, detail);
+  return geometryOf({ position: arrays.positions, normal: arrays.normals, color: arrays.colors, index }, detail, key === "masonry" ? BRICK.tile : undefined);
 }
 
 export function createWorldMeshes(arena, options = {}) {

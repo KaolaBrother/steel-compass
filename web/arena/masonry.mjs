@@ -3,21 +3,21 @@ import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA, ARENA_VIEW } from "../../slice/tuning.mjs";
 import { detailMean } from "./detail-patterns.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
-import { worldUv } from "./world-detail.mjs";
-import { WORLD_PALETTE, detailTexture } from "./world-mesh.mjs";
+import { BRICK, worldUv } from "./world-detail.mjs";
+import { detailTexture } from "./world-mesh.mjs";
 
 export const CHUNK_STATES = Object.freeze(["whole", "cracked", "rubble"]);
 
 export const MASONRY_LOOK = Object.freeze({
-  whole: Object.freeze({ color: WORLD_PALETTE.masonry, height: 1 }),
+  whole: Object.freeze({ color: BRICK.color, height: 1 }),
   cracked: Object.freeze({ color: Object.freeze([0.56, 0.28, 0.2]), height: 0.8 }),
   rubble: Object.freeze({ color: Object.freeze([0.42, 0.33, 0.27]), height: 0.25 }),
   overlap: 0.06,
   park: -60,
   detail: "masonry",
-  tile: 2,
+  tile: BRICK.tile,
   length: 2,
-  cap: 1.16,
+  cap: BRICK.cap,
   foot: 0.56,
   footHeight: 1.2,
 });
