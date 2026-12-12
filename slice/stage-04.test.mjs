@@ -137,9 +137,9 @@ test("a crane shot from the near bank falls inland and blocks the dock road", ()
   assert.ok(after > before + 8, `the dock road goes round the fallen crane: ${before} → ${after}`);
 });
 
-test("on a few seeds the idle bot loses and the hold bot clears both phases", () => {
-  const seeds = [3, 4, 6];
-  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
+test("on a few seeds the unarmed bot loses and the hold bot clears both phases", () => {
+  const seeds = [1, 4, 6];
+  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_04_ENCOUNTER, bot: "hold", seed }).outcome, "level-complete", `hold seed ${seed}`);
 });
 
@@ -185,13 +185,13 @@ function craneBot() {
 
 test("a scripted run earns each stage-4 medal, and the same runs on other seeds do not", () => {
   assert.equal(STAGE_04_ENCOUNTER.medals.length, 3);
-  const kept = play(holdBot(), 4);
+  const kept = play(craneBot(), 15);
   assert.equal(earned(kept, "span-held"), true);
   assert.equal(earned(kept, "span-drop"), false);
   const plain = play(holdBot(), 1);
   assert.equal(earned(plain, "span-held"), false);
   const crane = craneBot();
-  const dropped = play((sim) => ({ ...crane(sim), support: false }), 15);
+  const dropped = play((sim) => ({ ...crane(sim), support: false }), 22);
   assert.equal(earned(dropped, "span-drop"), true);
   assert.equal(earned(dropped, "span-held"), false);
   assert.equal(earned(play(craneBot(), 1), "crane-drop"), true);

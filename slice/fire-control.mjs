@@ -1,5 +1,5 @@
 import { slewTurret } from "./kinematics.mjs";
-import { ARMOUR, FIRE, GUNS, HULLS, SIM } from "./tuning.mjs";
+import { ARMOUR, FIRE, GUNS, SIM } from "./tuning.mjs";
 
 const DEG = Math.PI / 180;
 const FRONT_COS = Math.cos(ARMOUR.frontArc * DEG);
@@ -54,9 +54,6 @@ export function createFireControl() {
     solved: false,
     exact: false,
     reload: 0,
-    manualX: 0,
-    manualY: 0,
-    manualAge: Infinity,
     glint: 0,
   };
 }
@@ -71,41 +68,17 @@ function solve(out, tank, target) {
   return intercept(out, tank.x, tank.y, target.x, target.y, target.vx ?? 0, target.vy ?? 0, gunOf(tank).speed);
 }
 
-function priorityOf(target) {
-  let p = 1 + (target.priority ?? 0);
-  if (target.windup > 0) p += FIRE.priority.windup;
-  if (target.spMax > 0 && target.sp <= target.spMax * FIRE.priority.weakShare) p += FIRE.priority.weak;
-  return p;
-}
-
-export function targetScore(fc, tank, target) {
-  if (!solve(probe, tank, target)) return 0;
+function inRange(tank, target, range) {
   const dx = target.x - tank.x;
   const dy = target.y - tank.y;
-  const d = Math.sqrt(dx * dx + dy * dy);
-  const ref = fc.manualAge <= FIRE.manualMemory;
-  const rx = ref ? fc.manualX : tank.fx;
-  const ry = ref ? fc.manualY : tank.fy;
-  const cb = rx * probe.x + ry * probe.y;
-  const ct = tank.tx * probe.x + tank.ty * probe.y;
-  const chord = Math.sqrt(ct < 1 ? 2 * (1 - ct) : 0);
-  const travel = chord / (HULLS[tank.hull].turretRate * DEG);
-  const w = FIRE.weights;
-  const cost = (w.distance * d) / FIRE.range + w.bow * (1 - cb) + w.travel * travel;
-  return priorityOf(target) / (1 + cost);
+  return dx * dx + dy * dy <= range * range;
 }
 
-function inRange(tank, target) {
-  const dx = target.x - tank.x;
-  const dy = target.y - tank.y;
-  return dx * dx + dy * dy <= FIRE.range * FIRE.range;
-}
-
-export function candidatesFor(tank, tanks, visible) {
+export function candidatesFor(tank, tanks, visible, range = FIRE.range) {
   const out = [];
   for (const t of tanks) {
     if (t === tank || t.faction === tank.faction || !(t.sp > 0)) continue;
-    if (!inRange(tank, t)) continue;
+    if (!inRange(tank, t, range)) continue;
     if (visible && !visible(tank, t)) continue;
     out.push(t);
   }
@@ -128,14 +101,19 @@ export function threatAhead(tank, tanks, visible) {
 }
 
 export function selectTarget(fc, tank, candidates) {
+  const units = candidates.some((c) => c.strongpoint !== true);
+  const keep = (1 + FIRE.lockBonus) * (1 + FIRE.lockBonus);
   let best = null;
-  let bestScore = 0;
+  let bestD = Infinity;
   for (const c of candidates) {
-    let s = targetScore(fc, tank, c);
-    if (c.id === fc.target) s *= 1 + FIRE.lockBonus;
-    if (s > bestScore || (s === bestScore && best !== null && c.id < best.id)) {
+    if (units && c.strongpoint === true) continue;
+    if (!solve(probe, tank, c)) continue;
+    const dx = c.x - tank.x;
+    const dy = c.y - tank.y;
+    const d = c.id === fc.target ? (dx * dx + dy * dy) / keep : dx * dx + dy * dy;
+    if (d < bestD || (d === bestD && best !== null && c.id < best.id)) {
       best = c;
-      bestScore = s;
+      bestD = d;
     }
   }
   fc.target = best ? best.id : null;
@@ -173,37 +151,31 @@ export function aligned(tank, x, y) {
 
 export function stepFireControl(fc, tank, action, view = {}) {
   tickReload(fc);
+  const candidates = candidatesFor(tank, view.tanks ?? [], view.visible);
   const aim = action?.aim;
   const al = aim ? Math.sqrt(aim.x * aim.x + aim.y * aim.y) : 0;
-  if (action?.manual) {
-    fc.target = null;
-    fc.solved = false;
-    if (al > 0) slewTurret(tank, aim.x, aim.y);
-    return action.fire === true && fc.reload === 0 ? shoot(fc, tank) : false;
-  }
-  const candidates = candidatesFor(tank, view.tanks ?? [], view.visible);
   if (al > 0) {
     const ax = aim.x / al;
     const ay = aim.y / al;
-    fc.manualX = ax;
-    fc.manualY = ay;
-    fc.manualAge = 0;
     fc.target = null;
-    fc.solved = false;
-    if (action.assist && assistSnap(tank, candidates, ax, ay)) slewTurret(tank, solution.x, solution.y);
-    else slewTurret(tank, ax, ay);
-    return action.fire === true && fc.reload === 0 ? shoot(fc, tank) : false;
+    fc.solved = action.assist === true && assistSnap(tank, candidates, ax, ay);
+    if (fc.solved) {
+      fc.sx = solution.x;
+      fc.sy = solution.y;
+      fc.exact = true;
+      slewTurret(tank, solution.x, solution.y);
+    } else slewTurret(tank, ax, ay);
+  } else {
+    const target = selectTarget(fc, tank, candidates);
+    fc.solved = target !== null && solve(solution, tank, target);
+    if (fc.solved) {
+      fc.sx = solution.x;
+      fc.sy = solution.y;
+      fc.exact = solution.exact;
+      slewTurret(tank, solution.x, solution.y);
+    }
   }
-  fc.manualAge += SIM.dt;
-  const target = selectTarget(fc, tank, candidates);
-  fc.solved = target !== null && solve(solution, tank, target);
-  if (fc.solved) {
-    fc.sx = solution.x;
-    fc.sy = solution.y;
-    fc.exact = solution.exact;
-    slewTurret(tank, solution.x, solution.y);
-  }
-  if (action?.fire !== true || fc.reload > 0) return false;
+  if (action?.fire !== true || view.big === false || fc.reload > 0) return false;
   if (fc.solved && !aligned(tank, fc.sx, fc.sy)) return false;
   return shoot(fc, tank);
 }

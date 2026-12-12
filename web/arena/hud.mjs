@@ -4,6 +4,7 @@ import { ARENA_HUD, ARENA_HUD_LABELS, arenaCalloutFor } from "../../slice/screen
 export const ARENA_HUD_POOL = Object.freeze({ arrows: ARENA_HUD.maxArrows, markers: 8, callouts: 3 });
 const LIFE_ICON_LIMIT = 3;
 const ANNOUNCE_SECONDS = 2;
+const EMPTY_SECONDS = 0.8;
 
 const PIP_CLASS = Object.freeze({ 0: "", 0.5: " is-half", 1: " is-filled" });
 
@@ -117,18 +118,15 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     return { element, icon: markerIcon, label: markerLabel };
   });
 
-  const aim = node(parent, "ahud-aim", "div");
-  aim.setAttribute("aria-hidden", "true");
-  const reticle = node(aim, "ahud-reticle");
-  icon(reticle, "shell", "ahud-icon ahud-reticle-icon");
-  show(reticle, false);
-
   const controls = node(parent, "ahud-controls", "div");
   const fire = node(controls, "ahud-fire", "span");
   fire.setAttribute("role", "img");
   fire.setAttribute("aria-label", ARENA_HUD_LABELS.fire);
   const fireRing = node(fire, "ahud-fire-ring");
   icon(fireRing, "shell", "ahud-icon ahud-fire-icon");
+  const fireCount = node(fireRing, "ahud-fire-count ui-num");
+  const firePips = node(fire, "ahud-charges ahud-fire-pips");
+  const firePipList = [];
   const buttonChips = new Map();
 
   const live = node(parent, "ahud-live", "div");
@@ -139,6 +137,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   let shownScore = 0;
   let lastChain = 0;
   let announceLeft = 0;
+  let emptyLeft = 0;
   const queue = [];
 
   function announce(message) {
@@ -244,20 +243,24 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     }
   }
 
-  function renderAim(model) {
-    show(reticle, model.reticle !== null);
-    if (model.reticle !== null) {
-      transform(reticle, `translate(${model.reticle.x - 18}px, ${model.reticle.y - 18}px)`);
-    }
+  function renderBig(model) {
+    const big = model.big;
+    css(fire, "--ratio", String(Math.round(big.ratio * 100) / 100));
+    attr(fire, "data-ready", big.ready);
+    text(fireCount, big.charges);
+    while (firePipList.length < big.max) firePipList.push(node(firePips, "ahud-pip"));
+    firePipList.forEach((pip, index) => {
+      show(pip, index < big.max);
+      attr(pip, "data-filled", index < big.charges);
+    });
+    attr(fire, "aria-label", `${ARENA_HUD_LABELS.fire} ${big.charges}/${big.max}`);
   }
 
-  function renderReload(model) {
-    const ratio = String(Math.round(model.reload.ratio * 100) / 100);
-    css(fireRing, "--ratio", ratio);
-    css(reticle, "--ratio", ratio);
-    attr(fire, "data-ready", model.reload.ready);
-    attr(reticle, "data-ready", model.reload.ready);
-    attr(fire, "aria-label", model.reload.ready ? `${ARENA_HUD_LABELS.fire}${ARENA_HUD_LABELS.ready}` : ARENA_HUD_LABELS.fire);
+  function empty() {
+    if (emptyLeft > 0) return;
+    emptyLeft = EMPTY_SECONDS;
+    attr(fire, "data-empty", true);
+    pushCallout({ icon: "shell", tone: "info", text: ARENA_HUD_LABELS.empty });
   }
 
   function renderButtons(model) {
@@ -315,8 +318,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     targetScore = model.band.score;
     if (targetScore < shownScore) shownScore = targetScore;
     text(score, shownScore);
-    renderReload(model);
-    renderAim(model);
+    renderBig(model);
     renderArrows(model);
     renderMarkers(model);
     renderButtons(model);
@@ -338,6 +340,10 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
       expired = true;
     }
     if (expired) drawCallouts();
+    if (emptyLeft > 0) {
+      emptyLeft -= dt;
+      if (emptyLeft <= 0) attr(fire, "data-empty", false);
+    }
     if (announceLeft > 0) {
       announceLeft -= dt;
       if (announceLeft <= 0) text(live, "");
@@ -364,5 +370,5 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   show(objective, false);
   show(clock, false);
 
-  return { band, fire, buttons: buttonChips, render, update, bind };
+  return { band, fire, buttons: buttonChips, render, update, bind, empty };
 }

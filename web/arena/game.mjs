@@ -38,6 +38,7 @@ import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-c
 import { createLoadoutFx } from "./loadout-fx.mjs";
 import { loadOrdnanceModels } from "./ordnance-models.mjs";
 import { createOrdnanceView } from "./ordnance-view.mjs";
+import { createDroneView } from "./drone-view.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
@@ -308,6 +309,7 @@ async function main() {
   let playerView = playerViewFor(playerKind);
   const loadoutFx = createLoadoutFx(app.scene, { height });
   const ordnance = createOrdnanceView(app.scene, { height, quality, lightPool });
+  const droneView = createDroneView(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
   const shelling = createShellingMark(app.scene, { height });
   const duelLines = createDuelLines(app.scene, { height });
@@ -333,7 +335,7 @@ async function main() {
   let basis = cameraBasis({ position: pose.position, target: pose.target, fov: fit.fov, aspect: fit.aspect });
   let lastPlayer = { x: session.sim.state.player.x, y: session.sim.state.player.y, h: session.sim.state.player.h };
   let lastHeading = null;
-  let lastReload = 0;
+  let lastCharges = null;
 
   const firstModel = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level }), {
     project: (x, y) => worldToScreen(basis, x, y, height(x, y), viewport),
@@ -353,10 +355,9 @@ async function main() {
         const point = screenToGround(basis, x, y, viewport, lastPlayer.h);
         return point && screenToGround(basis, x, y, viewport, height(point.x, point.y));
       },
+      onEmpty: () => hud.empty(),
     }),
-    controls: { field: canvas, move: stickZone, aim: hud.fire, support: hud.buttons.get("support")?.element ?? null, ability: hud.buttons.get("ability")?.element ?? null },
-    project: (cx, cy) => screenToGround(basis, cx, cy, viewport, lastPlayer.h),
-    playerPosition: () => lastPlayer,
+    controls: { field: canvas, move: stickZone, fire: hud.fire, support: hud.buttons.get("support")?.element ?? null, ability: hud.buttons.get("ability")?.element ?? null },
   });
 
   const pick = createPickScreen(pickRoot, {
@@ -398,6 +399,7 @@ async function main() {
   function releaseAll() {
     for (const view of [...pool.active.values()]) pool.release(view);
     playerView.park();
+    droneView.park();
   }
 
   function settleSession() {
@@ -484,7 +486,7 @@ async function main() {
     outcomeShown = null;
     outcomeShot = false;
     lastHeading = null;
-    lastReload = 0;
+    lastCharges = null;
     if (restore !== null) {
       medalEvents.length = 0;
       medalEvents.push(...restore.medalEvents);
@@ -746,7 +748,7 @@ async function main() {
     if (!live.has(playerView.id) && playerView.inScene) playerView.park();
     for (const [id, view] of [...pool.active]) if (!live.has(id)) pool.release(view);
     for (const e of events) {
-      if (e.type === "shot-fired") {
+      if (e.type === "shot-fired" && e.kind !== "drone") {
         const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
         view?.recoil();
       } else if (e.type === "barrel-glint") {
@@ -860,6 +862,7 @@ async function main() {
       worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose)], events, markers });
       loadoutFx.frame({ time: state.time, world: state.world, events });
       ordnance.frame({ dt: seconds, missiles: state.missiles.missiles, air: state.air, events });
+      droneView.frame({ drones: state.alive ? state.drones : null, player, time: state.time - (1 - result.alpha) * SIM.dt, targets: state.enemies });
       if (state.world.storm !== undefined) {
         const veil = veilLevel(stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z)).k);
         if (veil !== lookVeil && quality.preset.look) {
@@ -956,10 +959,11 @@ async function main() {
       if (screen === "intro") card.poll();
 
       const p = state.player;
-      const audioEvents = state.alive && flow.running() && lastReload > 0 && state.playerFc?.reload === 0
+      const charges = state.bigGun.charges;
+      const audioEvents = state.alive && flow.running() && lastCharges !== null && charges > lastCharges
         ? [...events, { type: "reload-ready", at: state.time }]
         : events;
-      lastReload = state.playerFc?.reload ?? 0;
+      lastCharges = charges;
       const hear = (x, y) => {
         const s = project(x, y);
         const nx = (s.x / Math.max(1, viewport.w)) * 2 - 1;

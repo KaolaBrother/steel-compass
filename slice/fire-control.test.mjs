@@ -8,7 +8,6 @@ import {
   selectTarget,
   stepEnemyGun,
   stepFireControl,
-  targetScore,
   threatAhead,
 } from "./fire-control.mjs";
 import { createTank, createWorld } from "./kinematics.mjs";
@@ -80,50 +79,39 @@ test("a smart-aim shot hits a target crossing at constant speed at 6, 12 and 18 
   }
 });
 
-test("the lock holds between two targets whose scores differ by less than 15 %", () => {
+test("auto-aim picks the nearest enemy unit and holds the lock until another is 15 % closer", () => {
   const world = createWorld(OPEN);
   const shooter = tank(world, 1, "player", "player", 0, 0);
-  const a = tank(world, 2, "enemy", "basic", -3, 10);
-  const b = tank(world, 3, "enemy", "basic", 3, 10);
+  const near = tank(world, 2, "enemy", "basic", -3, 10);
+  const far = tank(world, 3, "enemy", "basic", 8, 14);
   const fc = createFireControl();
-  const both = [a, b];
-  assert.ok(Math.abs(targetScore(fc, shooter, a) - targetScore(fc, shooter, b)) < 1e-12);
-
-  for (const [current, other] of [[a, b], [b, a]]) {
-    for (const [extra, switches] of [[0.1, false], [0.14, false], [0.16, true], [0.3, true]]) {
-      current.priority = 0;
-      other.priority = extra;
-      fc.target = current.id;
-      const ratio = targetScore(fc, shooter, other) / targetScore(fc, shooter, current);
-      assert.ok(Math.abs(ratio - (1 + extra)) < 1e-12);
-      const chosen = selectTarget(fc, shooter, both);
-      assert.equal(chosen.id, switches ? other.id : current.id, `ratio ${ratio.toFixed(2)} from ${current.id}`);
-    }
+  assert.equal(selectTarget(fc, shooter, [far, near]).id, near.id);
+  const d = Math.hypot(near.x, near.y);
+  for (const [share, switches] of [[0.9, false], [0.87, false], [0.86, true], [0.7, true]]) {
+    fc.target = near.id;
+    const l = Math.hypot(far.x, far.y);
+    far.x *= (d * share) / l;
+    far.y *= (d * share) / l;
+    assert.equal(selectTarget(fc, shooter, [near, far]).id, switches ? far.id : near.id, `${share} of the locked distance`);
+    far.x = 8;
+    far.y = 14;
   }
 });
 
-test("the bow, or the last manual aim for 1.5 s, steers the score", () => {
+test("a bunker is never locked while an enemy unit is in range, and is the fallback when none is", () => {
   const world = createWorld(OPEN);
-  const shooter = tank(world, 1, "player", "player", 0, 0, 0, 1);
-  const ahead = tank(world, 2, "enemy", "basic", 0, 10);
-  const left = tank(world, 3, "enemy", "basic", -10, 0);
-  const tanks = [shooter, ahead, left];
+  const shooter = tank(world, 1, "player", "player", 0, 0);
+  const bunker = tank(world, 2, "enemy", "basic", 0, 4);
+  bunker.strongpoint = true;
+  const enemy = tank(world, 3, "enemy", "basic", 0, -20);
   const fc = createFireControl();
-  stepFireControl(fc, shooter, { aim: null }, { tanks });
-  assert.equal(fc.target, ahead.id);
-  stepFireControl(fc, shooter, { aim: { x: -127, y: 0 } }, { tanks });
-  let steps = 0;
-  while (fc.manualAge + SIM.dt <= FIRE.manualMemory) {
-    stepFireControl(fc, shooter, { aim: null }, { tanks });
-    assert.equal(fc.target, left.id, `memory at ${steps}`);
-    steps += 1;
-  }
-  shooter.tx = 0;
-  shooter.ty = 1;
-  stepFireControl(fc, shooter, { aim: null }, { tanks });
-  stepFireControl(fc, shooter, { aim: null }, { tanks });
-  assert.equal(fc.target, ahead.id);
-  assert.ok(Math.abs(steps * SIM.dt - FIRE.manualMemory) <= SIM.dt);
+  stepFireControl(fc, shooter, { aim: null }, { tanks: [shooter, bunker, enemy] });
+  assert.equal(fc.target, enemy.id, "the far tank wins over the near bunker");
+  stepFireControl(fc, shooter, { aim: null }, { tanks: [shooter, bunker, enemy], visible: (a, b) => b !== enemy });
+  assert.equal(fc.target, bunker.id, "an unseen tank leaves the bunker as the target");
+  enemy.y = -(FIRE.range + 1);
+  stepFireControl(fc, shooter, { aim: null }, { tanks: [shooter, bunker, enemy] });
+  assert.equal(fc.target, bunker.id, "a tank out of range leaves the bunker as the target");
 });
 
 test("held fire waits until the barrel is within 4° of the solution", () => {
@@ -163,6 +151,19 @@ test("fire shoots along the barrel, never along the manual input", () => {
   assert.ok(angleBetween(shell.dx, shell.dy, 1, 0) > 80);
   assert.equal(fc.reload, GUNS.cannon.reload);
   assert.equal(stepFireControl(fc, shooter, { aim: { x: 127, y: 0 }, fire: true }, { tanks: [shooter] }), false);
+});
+
+test("a fire request without a big-cannon charge does not shoot, and no request never shoots", () => {
+  const world = createWorld(OPEN);
+  const shooter = tank(world, 1, "player", "player", 0, 0, 0, 1);
+  const target = tank(world, 2, "enemy", "basic", 0, 12);
+  const fc = createFireControl();
+  for (let step = 0; step < 60; step += 1) {
+    assert.equal(stepFireControl(fc, shooter, { aim: null, fire: true }, { tanks: [shooter, target], big: false }), false);
+    assert.equal(stepFireControl(fc, shooter, { aim: null }, { tanks: [shooter, target], big: true }), false);
+  }
+  assert.equal(fc.target, target.id);
+  assert.equal(stepFireControl(fc, shooter, { aim: null, fire: true }, { tanks: [shooter, target], big: true }), true);
 });
 
 test("a manual aim snaps to an intercept within 6° only when assist is set", () => {

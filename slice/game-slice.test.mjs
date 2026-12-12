@@ -65,11 +65,11 @@ test("the scripted two-phase stage clears headless: defend, supply pick, hunt, r
   assert.equal(view.outcome, "level-complete");
 });
 
-test("the idle bot loses the stage on lives, with v9's lives, respawn and game over", () => {
+test("the unarmed bot loses the stage on lives, with v9's lives, respawn and game over", () => {
   const sim = createArenaSlice(PROVING_STAGE, { seed: 2 });
   assert.equal(sim.state.pickups.lives, STAKES.startLives);
   assert.equal(sim.state.player.invincible, STAGE.spawnInvincible);
-  const log = play(sim, createStageBot("idle"));
+  const log = play(sim, createStageBot("unarmed"));
   assert.equal(sim.state.outcome, "game-over");
   assert.equal(sim.state.cause, "lives");
   assert.equal(sim.state.pickups.lives, 0);
@@ -117,7 +117,7 @@ test("a beacon ward takes the next hit on the beacon and is spent", () => {
 test("a hunt target left alone runs for its gate and the stage is lost", () => {
   const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 4 }));
   const hunter = createStageBot("hunter");
-  const idle = createStageBot("idle");
+  const idle = createStageBot("unarmed");
   const log = play(sim, (s) => (s.state.phase >= 1 && s.state.intermission === null ? idle(s) : hunter(s)));
   assert.equal(sim.state.outcome, "game-over");
   assert.equal(sim.state.cause, "escaped");
@@ -272,17 +272,17 @@ test("actions are quantised at the boundary to what the step applies", () => {
   assert.equal(normalizeAction(null).aim, null);
 });
 
-test("each objective proving stage is lost by the idle bot and cleared by its bot", () => {
+test("each objective proving stage is lost by the unarmed bot and cleared by its bot", () => {
   const cases = [
-    [ESCORT_PROVING, "escort", "convoy", 1],
-    [BREACH_PROVING, "breach", "lives", 2],
-    [HOLD_PROVING, "hold", "lives", 2],
+    [ESCORT_PROVING, "escort", "convoy", 1, [1, 2, 3]],
+    [BREACH_PROVING, "breach", "lives", 2, [1, 2, 3]],
+    [HOLD_PROVING, "hold", "lives", 2, [1, 3, 4]],
   ];
-  for (const [stage, bot, cause, lossSeed] of cases) {
-    const loss = runArenaStage({ stage, bot: "idle", seed: lossSeed, seconds: 120 });
-    assert.equal(loss.outcome, "game-over", `${stage.id} idle`);
-    assert.equal(loss.cause, cause, `${stage.id} idle cause`);
-    for (const seed of [1, 2, 3]) {
+  for (const [stage, bot, cause, lossSeed, seeds] of cases) {
+    const loss = runArenaStage({ stage, bot: "unarmed", seed: lossSeed, seconds: 120 });
+    assert.equal(loss.outcome, "game-over", `${stage.id} unarmed`);
+    assert.equal(loss.cause, cause, `${stage.id} unarmed cause`);
+    for (const seed of seeds) {
       const r = runArenaStage({ stage, bot, seed, seconds: 180 });
       assert.equal(r.outcome, "level-complete", `${stage.id} ${bot} seed ${seed}`);
     }

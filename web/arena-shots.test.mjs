@@ -5,7 +5,7 @@ import { createShots, inputBusy } from "./arena/shots.mjs";
 
 const S = ARENA_VIEW.shots;
 const PLAY = { focus: { x: 0, y: 0 }, dolly: 1 };
-const IDLE = { keys: [], fireHeld: [], stick: null, aimPad: null, pad: { move: { x: 0, y: 0 }, aim: null, fire: false, ability: false, support: false }, mouse: {} };
+const IDLE = { keys: [], fireButton: null, stick: null, pad: { move: { x: 0, y: 0 }, aim: null, fire: false, ability: false, support: false }, mouse: {} };
 
 function run(shots, seconds, held = false, step = 0.05) {
   const poses = [];
@@ -20,9 +20,8 @@ function run(shots, seconds, held = false, step = 0.05) {
 test("inputBusy sees stick, aim pad, keys, fire and pad input, and an idle state", () => {
   assert.equal(inputBusy(IDLE), false);
   assert.equal(inputBusy({ ...IDLE, stick: { ox: 1, oy: 1 } }), true);
-  assert.equal(inputBusy({ ...IDLE, aimPad: {} }), true);
   assert.equal(inputBusy({ ...IDLE, keys: ["KeyW"] }), true);
-  assert.equal(inputBusy({ ...IDLE, fireHeld: [1] }), true);
+  assert.equal(inputBusy({ ...IDLE, fireButton: 1 }), true);
   assert.equal(inputBusy({ ...IDLE, space: true }), true);
   assert.equal(inputBusy({ ...IDLE, touchAbility: true }), true);
   assert.equal(inputBusy({ ...IDLE, mouse: { ability: true } }), true);

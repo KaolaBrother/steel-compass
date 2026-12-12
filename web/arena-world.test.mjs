@@ -9,7 +9,7 @@ import { createRoute } from "./arena/script.mjs";
 import { shadowTexel, snapShadowTarget, sunBasis } from "./arena/shadow-follow.mjs";
 import { createTankView } from "./arena/tank-view.mjs";
 import { createToyViews } from "./arena/toys.mjs";
-import { createWorldMeshes } from "./arena/world-mesh.mjs";
+import { breakableSolids, createBreakableMeshes, createWorldMeshes } from "./arena/world-mesh.mjs";
 
 const B = ARENA_VIEW.budget;
 
@@ -42,10 +42,24 @@ test("the static world merges into at most 16 meshes, one per material, with the
     assert.equal(new Set(world.map((m) => m.material)).size, world.length);
     assert.equal(new Set(world.map((m) => m.name)).size, world.length);
     for (const mesh of world) assertLayout(mesh.geometry, mesh.name);
-    for (const key of ["ground", "backdrop", "cliffs", "water", "steel", "rock", "timber", "sandbag", "decor"]) {
+    for (const key of ["ground", "backdrop", "cliffs", "water", "steel", "rock", "decor"]) {
       assert.ok(world.some((m) => m.name === `arena:${key}`), `${name} draws ${key}`);
     }
   }
+});
+
+test("each breakable sandbag or timber solid is its own mesh and no static layer draws it", () => {
+  const { scene, world } = sceneMeshes("proving-ground");
+  const ids = breakableSolids(scene.compiled);
+  const materials = new Set(ids.map((id) => scene.compiled.solids[id].material));
+  assert.deepEqual([...materials].sort(), ["sandbag", "timber"]);
+  const pieces = createBreakableMeshes(scene.compiled);
+  assert.deepEqual(pieces.map((p) => p.solid), ids);
+  for (const p of pieces) {
+    assert.equal(p.mesh.name, `arena:breakable:${p.solid}`);
+    assertLayout(p.mesh.geometry, p.mesh.name);
+  }
+  assert.ok(!world.some((m) => m.name === "arena:timber" || m.name === "arena:sandbag"), "the merged layers hold no breakable");
 });
 
 test("every solid, chunk, terrain region and water body of the view descriptors is meshed once", () => {

@@ -37,18 +37,32 @@ function fakeElement() {
   };
 }
 
+function fakeOrders() {
+  const calls = { fire: 0, tap: [], apply: 0, reset: 0 };
+  return {
+    calls,
+    fire: () => (calls.fire += 1),
+    tap: (x, y, touch) => calls.tap.push({ x, y, touch }),
+    apply: () => (calls.apply += 1),
+    reset: () => (calls.reset += 1),
+    busy: () => false,
+  };
+}
+
 function makeInput(over = {}) {
   const target = fakeElement();
   const moveZone = fakeElement();
-  const aimZone = fakeElement();
+  const fireZone = fakeElement();
   const ability = fakeElement();
   const support = fakeElement();
   const root = fakeElement();
+  const orders = fakeOrders();
   let t = 0;
   const input = createArenaInput({
     target,
     root,
-    controls: { move: moveZone, aim: aimZone, ability, support },
+    orders,
+    controls: { move: moveZone, fire: fireZone, ability, support },
     now: () => t,
     ...over,
   });
@@ -56,7 +70,7 @@ function makeInput(over = {}) {
     t += ms;
     return input.action(t);
   };
-  return { input, target, moveZone, aimZone, ability, support, root, tick };
+  return { input, target, moveZone, fireZone, ability, support, root, tick, orders };
 }
 
 const touch = (id, x, y) => ({ pointerId: id, clientX: x, clientY: y, pointerType: "touch" });
@@ -141,65 +155,28 @@ test("a second finger on the stick zone neither steers nor releases the first", 
   assert.deepEqual(tick().move, { x: 0, y: 0 });
 });
 
-test("the fire button holds the current heading and a drag aims manually", () => {
-  const { aimZone, tick } = makeInput();
-  aimZone.dispatch("pointerdown", touch(2, 300, 500));
+test("each fire-button press asks for one big shot and never holds fire or aims", () => {
+  const { input, fireZone, tick, orders } = makeInput();
+  fireZone.dispatch("pointerdown", touch(2, 300, 500));
   let a = tick();
-  assert.equal(a.fire, true);
-  assert.equal(a.aim, null);
-  assert.equal(a.manual, true);
-  aimZone.dispatch("pointermove", touch(2, 360, 500));
-  a = tick();
-  assert.deepEqual(a.aim, { x: 127, y: 0 });
-  assert.equal(a.manual, true);
-  assert.equal(a.fire, true);
-  aimZone.dispatch("pointermove", touch(2, 300, 560));
-  a = tick();
-  assert.deepEqual(a.aim, { x: 0, y: 127 });
-  aimZone.dispatch("pointermove", touch(2, 300, 504));
-  a = tick();
-  assert.equal(a.aim, null);
-  assert.equal(a.manual, true);
-  assert.equal(a.fire, true);
-  aimZone.dispatch("pointerup", touch(2, 300, 504));
-  a = tick();
-  assert.equal(a.aim, null);
+  assert.equal(orders.calls.fire, 1);
   assert.equal(a.fire, false);
-  assert.equal(tick().fire, false);
-});
-
-test("fire-on-release mode holds the shot until the finger lifts", () => {
-  const { aimZone, tick } = makeInput({ fireMode: "release" });
-  aimZone.dispatch("pointerdown", touch(2, 300, 500));
-  assert.equal(tick().fire, false);
-  aimZone.dispatch("pointermove", touch(2, 360, 500));
-  let a = tick();
-  assert.equal(a.fire, false);
-  assert.deepEqual(a.aim, { x: 127, y: 0 });
-  assert.equal(a.manual, true);
-  aimZone.dispatch("pointerup", touch(2, 360, 500));
-  a = tick();
-  assert.equal(a.fire, true);
   assert.equal(a.aim, null);
-  assert.equal(tick().fire, false);
-});
-
-test("a release-mode cancel does not fire", () => {
-  const { aimZone, tick } = makeInput({ fireMode: "release" });
-  aimZone.dispatch("pointerdown", touch(2, 300, 500));
-  aimZone.dispatch("pointermove", touch(2, 360, 500));
-  assert.equal(tick().fire, false);
-  aimZone.dispatch("pointercancel", touch(2, 360, 500));
-  assert.equal(tick().fire, false);
-  assert.equal(tick().fire, false);
-});
-
-test("a sub-frame tap in hold mode still lands one shot", () => {
-  const { aimZone, tick } = makeInput();
-  aimZone.dispatch("pointerdown", touch(2, 300, 500));
-  aimZone.dispatch("pointerup", touch(2, 300, 500));
-  assert.equal(tick().fire, true);
-  assert.equal(tick().fire, false);
+  assert.equal(fireZone.dataset.active, "true");
+  assert.equal(input.state().fireButton, 2);
+  fireZone.dispatch("pointerdown", touch(5, 320, 500));
+  fireZone.dispatch("pointermove", touch(2, 360, 500));
+  a = tick();
+  assert.equal(orders.calls.fire, 1);
+  assert.equal(a.aim, null);
+  fireZone.dispatch("pointerup", touch(2, 360, 500));
+  tick();
+  assert.equal(fireZone.dataset.active, "false");
+  assert.equal(input.state().fireButton, null);
+  fireZone.dispatch("pointerdown", touch(2, 300, 500));
+  fireZone.dispatch("pointerup", touch(2, 300, 500));
+  tick();
+  assert.equal(orders.calls.fire, 2);
 });
 
 test("ability and support buttons hold while pressed and clear on release", () => {
@@ -216,73 +193,54 @@ test("ability and support buttons hold while pressed and clear on release", () =
   assert.equal(b.support, false);
 });
 
-test("stick, aim and fire hold with two thumbs and clear together", () => {
-  const { moveZone, aimZone, tick } = makeInput();
+test("the stick keeps steering while the other thumb presses fire", () => {
+  const { input, moveZone, fireZone, tick, orders } = makeInput();
   moveZone.dispatch("pointerdown", touch(1, 100, 600));
   moveZone.dispatch("pointermove", touch(1, 100, 560));
-  aimZone.dispatch("pointerdown", touch(2, 300, 500));
-  aimZone.dispatch("pointermove", touch(2, 360, 500));
+  fireZone.dispatch("pointerdown", touch(2, 300, 500));
   const a = tick();
   assert.equal(a.move.y, -92);
-  assert.deepEqual(a.aim, { x: 127, y: 0 });
-  assert.equal(a.fire, true);
+  assert.equal(orders.calls.fire, 1);
   moveZone.dispatch("pointerup", touch(1, 100, 560));
-  aimZone.dispatch("pointerup", touch(2, 360, 500));
+  fireZone.dispatch("pointerup", touch(2, 300, 500));
   const b = tick();
   assert.deepEqual(b.move, { x: 0, y: 0 });
-  assert.equal(b.aim, null);
-  assert.equal(b.fire, false);
+  assert.equal(input.state().fireButton, null);
 });
 
 test("pointer cancel and capture loss leave no stuck input", () => {
   for (const ending of ["pointercancel", "lostpointercapture"]) {
-    const { moveZone, aimZone, tick } = makeInput();
+    const { input, moveZone, fireZone, tick, orders } = makeInput();
     moveZone.dispatch("pointerdown", touch(1, 100, 600));
     moveZone.dispatch("pointermove", touch(1, 140, 600));
-    aimZone.dispatch("pointerdown", touch(2, 300, 500));
-    aimZone.dispatch("pointermove", touch(2, 360, 500));
+    fireZone.dispatch("pointerdown", touch(2, 300, 500));
     tick();
     moveZone.dispatch(ending, touch(1, 140, 600));
-    aimZone.dispatch(ending, touch(2, 360, 500));
+    fireZone.dispatch(ending, touch(2, 300, 500));
     const a = tick();
     assert.deepEqual(a.move, { x: 0, y: 0 }, ending);
-    assert.equal(a.aim, null, ending);
-    assert.equal(a.fire, false, ending);
+    assert.equal(input.state().fireButton, null, ending);
+    assert.equal(fireZone.dataset.active, "false", ending);
     moveZone.dispatch("pointermove", touch(1, 180, 600));
-    aimZone.dispatch("pointermove", touch(2, 400, 500));
     const b = tick();
     assert.deepEqual(b.move, { x: 0, y: 0 });
-    assert.equal(b.aim, null);
+    fireZone.dispatch("pointerdown", touch(2, 300, 500));
+    assert.equal(orders.calls.fire, 2, ending);
   }
 });
 
-test("the pointer sets aimPoint and aim through the injected projection", () => {
-  const target = fakeElement();
-  let t = 0;
-  const input = createArenaInput({
-    target,
-    root: fakeElement(),
-    now: () => t,
-    project: (x, y) => ({ x: x / 10, y: y / 10 }),
-    playerPosition: () => ({ x: 5, y: 5 }),
-  });
-  const tick = (ms = 16) => {
-    t += ms;
-    return input.action(t);
-  };
-  target.dispatch("pointermove", mouse(150, 50));
+test("mouse hover never aims and a left click on the field goes to the orders", () => {
+  const field = fakeElement();
+  const { target, tick, orders } = makeInput({ controls: { field } });
+  target.dispatch("pointermove", { ...mouse(150, 50), target: field });
   let a = tick();
-  assert.deepEqual(a.aimPoint, { x: 15, y: 5 });
-  assert.deepEqual(a.aim, { x: 127, y: 0 });
-  assert.equal(a.manual, true);
-  target.dispatch("pointermove", mouse(150, 150));
+  assert.equal(a.aim, null);
+  assert.equal(a.aimPoint, null);
+  target.dispatch("pointerdown", { ...mouse(150, 150), target: field, button: 0 });
   a = tick();
-  assert.deepEqual(a.aimPoint, { x: 15, y: 15 });
-  assert.deepEqual(a.aim, { x: 90, y: 90 });
-  target.dispatch("pointerdown", mouse(150, 150, { button: 0 }));
-  assert.equal(tick().fire, false);
-  target.dispatch("pointerup", mouse(150, 150, { button: 0 }));
-  assert.equal(tick().fire, false);
+  assert.deepEqual(orders.calls.tap, [{ x: 150, y: 150, touch: false }]);
+  assert.equal(a.fire, false);
+  assert.equal(orders.calls.fire, 0);
 });
 
 test("the right button or Shift is the ability and Q is support", () => {
@@ -306,31 +264,17 @@ test("the right button or Shift is the ability and Q is support", () => {
   assert.equal(tick().support, false);
 });
 
-test("Space fires along the manual mouse aim", () => {
-  const target = fakeElement();
-  let t = 0;
-  const input = createArenaInput({
-    target,
-    root: fakeElement(),
-    now: () => t,
-    project: (x, y) => ({ x: x / 10, y: y / 10 }),
-    playerPosition: () => ({ x: 0, y: 0 }),
-  });
-  const tick = (ms = 16) => {
-    t += ms;
-    return input.action(t);
-  };
-  target.dispatch("pointermove", mouse(100, 0));
-  assert.deepEqual(tick().aim, { x: 127, y: 0 });
+test("each Space press asks for one big shot and key repeat adds none", () => {
+  const { target, tick, orders } = makeInput();
   target.dispatch("keydown", { code: "Space" });
-  let a = tick();
-  assert.equal(a.fire, true);
-  assert.deepEqual(a.aim, { x: 127, y: 0 });
-  assert.deepEqual(a.aimPoint, { x: 10, y: 0 });
-  target.dispatch("keyup", { code: "Space" });
-  a = tick();
+  target.dispatch("keydown", { code: "Space", repeat: true });
+  const a = tick();
+  assert.equal(orders.calls.fire, 1);
   assert.equal(a.fire, false);
-  assert.deepEqual(a.aim, { x: 127, y: 0 });
+  target.dispatch("keyup", { code: "Space" });
+  target.dispatch("keydown", { code: "Space" });
+  tick();
+  assert.equal(orders.calls.fire, 2);
 });
 
 test("WASD and arrows ease to the eight-way direction and decay on release", () => {
@@ -383,7 +327,7 @@ test("the gamepad sticks drive move and aim and the triggers map fire and abilit
   const pad = padFixture();
   const restore = usePad(pad);
   try {
-    const { tick } = makeInput();
+    const { tick, orders } = makeInput();
     pad.axes = [1, 0, 0, 0];
     assert.deepEqual(tick().move, { x: 127, y: 0 });
     pad.axes = [0.5, 0.5, 0, 0];
@@ -393,32 +337,41 @@ test("the gamepad sticks drive move and aim and the triggers map fire and abilit
     a = tick();
     assert.deepEqual(a.move, { x: 0, y: 0 });
     assert.deepEqual(a.aim, { x: 0, y: -127 });
-    assert.equal(a.manual, true);
     pad.axes = [0, 0, 0.05, 0.05];
     assert.equal(tick().aim, null);
     setButton(pad, ARENA_INPUT.padButtons.fire, true);
-    assert.equal(tick().fire, true);
+    assert.equal(tick().fire, false);
+    assert.equal(orders.calls.fire, 1);
     setButton(pad, ARENA_INPUT.padButtons.ability, true);
     setButton(pad, ARENA_INPUT.padButtons.support, true);
     a = tick();
     assert.equal(a.ability, true);
     assert.equal(a.support, true);
+    assert.equal(orders.calls.fire, 1);
     setButton(pad, ARENA_INPUT.padButtons.fire, false);
-    assert.equal(tick().fire, false);
+    tick();
+    setButton(pad, ARENA_INPUT.padButtons.fire, true);
+    tick();
+    assert.equal(orders.calls.fire, 2);
   } finally {
     restore();
   }
 });
 
-test("a gamepad disconnect drops held fire", () => {
+test("a gamepad trigger held across a disconnect fires again only on its next press", () => {
   const pad = padFixture();
   const restore = usePad(pad);
   try {
-    const { tick } = makeInput();
+    const { tick, orders } = makeInput();
     setButton(pad, ARENA_INPUT.padButtons.fire, true);
-    assert.equal(tick().fire, true);
+    tick();
     pad.connected = false;
-    assert.equal(tick().fire, false);
+    tick();
+    assert.equal(orders.calls.fire, 1);
+    pad.connected = true;
+    setButton(pad, ARENA_INPUT.padButtons.fire, false);
+    tick();
+    assert.equal(orders.calls.fire, 1);
   } finally {
     restore();
   }
@@ -432,22 +385,23 @@ test("a first touch reveals the controls on the root element", () => {
   assert.equal(root.dataset.touch, "true");
 });
 
-test("window blur clears keys, buttons, sticks and held fire", () => {
-  const { target, moveZone, aimZone, tick } = makeInput();
+test("window blur clears keys, buttons, sticks and queued orders", () => {
+  const { input, target, moveZone, fireZone, tick, orders } = makeInput();
   target.dispatch("keydown", { code: "KeyW" });
   target.dispatch("keydown", { code: "Space" });
   moveZone.dispatch("pointerdown", touch(1, 100, 600));
   moveZone.dispatch("pointermove", touch(1, 140, 600));
-  aimZone.dispatch("pointerdown", touch(2, 300, 500));
-  aimZone.dispatch("pointermove", touch(2, 360, 500));
+  fireZone.dispatch("pointerdown", touch(2, 300, 500));
   target.dispatch("blur", {});
   const a = tick(100);
   assert.deepEqual(a.move, { x: 0, y: 0 });
   assert.equal(a.aim, null);
   assert.equal(a.fire, false);
+  assert.equal(orders.calls.reset, 1);
+  assert.equal(input.state().space, false);
+  assert.equal(input.state().fireButton, null);
   assert.equal(moveZone.dataset.active, "false");
-  assert.equal(aimZone.dataset.active, "false");
-  assert.equal(aimZone.dataset.aiming, "false");
+  assert.equal(fireZone.dataset.active, "false");
 });
 
 test("the pick setter feeds one action and clears", () => {
@@ -467,7 +421,6 @@ test("an idle input returns a zero action", () => {
   assert.deepEqual(tick(), {
     move: { x: 0, y: 0 },
     aim: null,
-    manual: true,
     aimPoint: null,
     fire: false,
     ability: false,
@@ -476,7 +429,9 @@ test("an idle input returns a zero action", () => {
   });
 });
 
-test("Stage 3 mouse clicks still route to ground or fire once at the selected unit", () => {
+const bigShot = (e, id) => e.type === "shot-fired" && e.owner === id && e.kind !== "drone";
+
+test("Stage 3 mouse clicks still route to ground or fire one big shot at the selected unit", () => {
   const sim = createArenaSlice(STAGE_03_ENCOUNTER, { seed: 1 });
   const { state } = sim;
   const project = (x, y) => ({ x: x * 20, y: y * 20 });
@@ -486,7 +441,6 @@ test("Stage 3 mouse clicks still route to ground or fire once at the selected un
   const tap = (x, y) => target.dispatch("pointerdown", { ...mouse(x * 20, y * 20), target: field, button: 0 });
   const step = () => stepArenaSlice(sim, tick());
   for (let i = 0; i < 30; i++) step();
-  assert.equal(state.playerFc.target, null);
   tap(2, 16);
   assert.ok(tick().move.y < 0);
   target.dispatch("keydown", { code: "KeyD" });
@@ -497,16 +451,18 @@ test("Stage 3 mouse clicks still route to ground or fire once at the selected un
   for (const t of [state.enemies[0], state.strongpoints[2]]) {
     tap(t.x + 0.5, t.y);
     const shots = [];
-    for (let i = 0; i < 60; i++) shots.push(...step().filter((e) => e.type === "shot-fired" && e.owner === 0));
+    const before = state.bigGun.charges;
+    for (let i = 0; i < 60; i++) shots.push(...step().filter((e) => bigShot(e, 0)));
     assert.equal(shots.length, 1);
+    assert.equal(shots[0].kind, "big");
+    assert.equal(state.bigGun.charges, before - 1);
     const dx = t.x - state.player.x;
     const dy = t.y - state.player.y;
     assert.ok(shots[0].heading.x * dx + shots[0].heading.y * dy > 0.999 * Math.hypot(dx, dy));
-    assert.equal(state.playerFc.target, null);
   }
 });
 
-test("touch fires once per world point without routing, snapping or dropping the steering finger", () => {
+test("touch fires one big shot per world point without routing, snapping or dropping the steering finger", () => {
   const sim = createArenaSlice(STAGE_03_ENCOUNTER, { seed: 1 });
   const { state } = sim;
   const field = fakeElement();
@@ -528,13 +484,12 @@ test("touch fires once per world point without routing, snapping or dropping the
       const action = tick();
       assert.deepEqual(action.move, { x: steering ? 127 : 0, y: 0 });
       for (const e of stepArenaSlice(sim, action)) {
-        if (e.type !== "shot-fired" || e.owner !== state.player.id) continue;
+        if (!bigShot(e, state.player.id)) continue;
         shots.push(action.aimPoint);
         const dx = action.aimPoint.x - state.player.x;
         const dy = action.aimPoint.y - state.player.y;
         assert.ok(e.heading.x * dx + e.heading.y * dy > 0.999 * Math.hypot(dx, dy));
       }
-      assert.equal(state.playerFc.target, null);
     }
   }
   tap(2, 16);
@@ -554,4 +509,74 @@ test("touch fires once per world point without routing, snapping or dropping the
   advance(30, false);
   assert.deepEqual(shots, [{ x: 2, y: 16 }, offset, { x: -3, y: 12 }]);
   assert.equal(orders.busy(), false);
+});
+
+test("with no big-cannon charge a tap or the fire button is harmless and says so, while a ground click still routes", () => {
+  const sim = createArenaSlice(STAGE_03_ENCOUNTER, { seed: 1 });
+  const { state } = sim;
+  let empties = 0;
+  const orders = createOrders({
+    simulation: () => sim,
+    project: (x, y) => ({ x: x * 20, y: y * 20 }),
+    unproject: (x, y) => ({ x: x / 20, y: y / 20 }),
+    onEmpty: () => (empties += 1),
+  });
+  const field = fakeElement();
+  const fire = fakeElement();
+  const { target, tick } = makeInput({ controls: { field, fire }, orders });
+  for (const d of state.drones) d.reload = Infinity;
+  state.bigGun.charges = 0;
+  const big = [];
+  const step = () => big.push(...stepArenaSlice(sim, tick()).filter((e) => bigShot(e, 0)));
+  target.dispatch("pointerdown", { ...touch(2, 40, 320), target: field, button: 0 });
+  step();
+  assert.equal(empties, 1);
+  assert.equal(orders.busy(), false);
+  fire.dispatch("pointerdown", touch(3, 0, 0));
+  fire.dispatch("pointerup", touch(3, 0, 0));
+  step();
+  assert.equal(empties, 2);
+  const enemy = state.enemies[0];
+  Object.assign(enemy, { x: -3, y: 12, sp: 100, frozen: true });
+  target.dispatch("pointerdown", { ...mouse(enemy.x * 20, enemy.y * 20), target: field, button: 0 });
+  step();
+  assert.equal(empties, 3);
+  for (let i = 0; i < 30; i++) step();
+  assert.deepEqual(big, []);
+  assert.equal(state.player.sp > 0, true);
+  target.dispatch("pointerdown", { ...mouse(2 * 20, 16 * 20), target: field, button: 0 });
+  assert.equal(orders.busy(), true);
+  assert.ok(tick().move.y < 0);
+});
+
+test("the fire button sends the big shot at the turret's auto target", () => {
+  const sim = createArenaSlice(STAGE_03_ENCOUNTER, { seed: 1 });
+  const { state } = sim;
+  const orders = createOrders({
+    simulation: () => sim,
+    project: (x, y) => ({ x: x * 20, y: y * 20 }),
+    unproject: (x, y) => ({ x: x / 20, y: y / 20 }),
+  });
+  const fire = fakeElement();
+  const { tick } = makeInput({ controls: { fire }, orders });
+  for (const d of state.drones) d.reload = Infinity;
+  for (let i = 0; i < 300 && state.enemies.length === 0; i++) stepArenaSlice(sim, tick());
+  const enemy = state.enemies[0];
+  const place = () => Object.assign(enemy, { x: state.player.x + 6, y: state.player.y, vx: 0, vy: 0, sp: 100, frozen: true });
+  place();
+  for (let i = 0; i < 20; i++) {
+    place();
+    stepArenaSlice(sim, tick());
+  }
+  assert.equal(state.playerFc.target, enemy.id);
+  fire.dispatch("pointerdown", touch(3, 0, 0));
+  fire.dispatch("pointerup", touch(3, 0, 0));
+  const shots = [];
+  for (let i = 0; i < 60; i++) {
+    place();
+    shots.push(...stepArenaSlice(sim, tick()).filter((e) => bigShot(e, 0)));
+  }
+  assert.equal(shots.length, 1);
+  assert.ok(shots[0].heading.x > 0.99, JSON.stringify(shots[0].heading));
+  assert.equal(state.bigGun.charges, 4);
 });

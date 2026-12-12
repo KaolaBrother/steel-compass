@@ -58,45 +58,28 @@ export function createArenaInput(options = {}) {
   const root = options.root ?? (typeof document !== "undefined" ? document.body : null);
   const orders = options.orders;
   const controls = options.controls ?? null;
-  const project = options.project ?? ((x, y) => ({ x, y }));
-  const playerPosition = options.playerPosition ?? (() => ({ x: 0, y: 0 }));
-  const fireMode = options.fireMode === "release" ? "release" : "hold";
   const deadzone = options.deadzone ?? ARENA_INPUT.deadzone;
   const stickRadius = options.stickRadius ?? ARENA_INPUT.stickRadius;
   const ease = options.ease ?? ARENA_INPUT.ease;
   const now = options.now ?? (() => (typeof performance !== "undefined" ? performance.now() : Date.now()));
 
-  const aimDeadzone = stickRadius * deadzone;
   const keys = new Set();
   const eased = { x: 0, y: 0 };
-  const mouse = { x: 0, y: 0, seen: false, ability: false };
+  const mouse = { ability: false };
   const pad = { move: { x: 0, y: 0 }, aim: null, fire: false, ability: false, support: false, connected: false };
-  const fireHeld = new Set();
   let space = false;
   let shift = false;
   let supportKey = false;
   let touchAbility = false;
   let touchSupport = false;
-  let firePulses = 0;
+  let fireButton = null;
   let padFireWas = false;
   let stick = null;
-  let aimPad = null;
   let pick = null;
   let lastT = null;
 
-  function fireDown(src) {
-    if (fireHeld.has(src)) return;
-    fireHeld.add(src);
-    if (fireMode === "hold") firePulses += 1;
-  }
-  function fireUp(src, intentional) {
-    if (!fireHeld.has(src)) return;
-    fireHeld.delete(src);
-    if (intentional && fireMode === "release") firePulses += 1;
-  }
   function resetHeld() {
     orders?.reset();
-    mouse.seen = false;
     keys.clear();
     eased.x = 0;
     eased.y = 0;
@@ -107,15 +90,10 @@ export function createArenaInput(options = {}) {
     touchSupport = false;
     mouse.ability = false;
     stick = null;
-    aimPad = null;
-    fireHeld.clear();
-    firePulses = 0;
+    fireButton = null;
     padFireWas = false;
     if (controls?.move) controls.move.dataset.active = "false";
-    if (controls?.aim) {
-      controls.aim.dataset.active = "false";
-      controls.aim.dataset.aiming = "false";
-    }
+    if (controls?.fire) controls.fire.dataset.active = "false";
     for (const b of [controls?.ability, controls?.support]) b?.classList.toggle("pressed", false);
   }
 
@@ -146,7 +124,7 @@ export function createArenaInput(options = {}) {
         event.preventDefault();
         if (!event.repeat) {
           space = true;
-          fireDown("space");
+          orders?.fire();
         }
         return;
       }
@@ -168,7 +146,6 @@ export function createArenaInput(options = {}) {
       }
       if (event.code === "Space") {
         space = false;
-        fireUp("space", true);
         return;
       }
       if (SHIFT_CODES.has(event.code)) {
@@ -181,18 +158,9 @@ export function createArenaInput(options = {}) {
       }
     });
     on(target, "blur", resetHeld);
-    on(target, "pointermove", (event) => {
-      if (event.pointerType !== "mouse") return;
-      mouse.x = event.clientX;
-      mouse.y = event.clientY;
-      mouse.seen = true;
-    });
     on(target, "pointerdown", (event) => {
       if (event.target !== controls?.field) return;
-      if (event.button === 0) {
-        mouse.seen = false;
-        orders?.tap(event.clientX, event.clientY, event.pointerType !== "mouse");
-      }
+      if (event.button === 0) orders?.tap(event.clientX, event.clientY, event.pointerType !== "mouse");
       if (event.pointerType !== "mouse") return;
       if (event.button === 2) mouse.ability = true;
     });
@@ -234,34 +202,21 @@ export function createArenaInput(options = {}) {
     on(zone, "lostpointercapture", drop);
   }
 
-  if (controls?.aim) {
-    const zone = controls.aim;
+  if (controls?.fire) {
+    const zone = controls.fire;
     on(zone, "pointerdown", (event) => {
       event.preventDefault();
-      if (aimPad) return;
-      aimPad = { pointerId: event.pointerId, ox: event.clientX, oy: event.clientY, dx: 0, dy: 0, aiming: false };
+      if (fireButton !== null) return;
+      fireButton = event.pointerId;
       zone.setPointerCapture?.(event.pointerId);
       zone.dataset.active = "true";
-      zone.dataset.aiming = "false";
-      fireDown("aim");
-    });
-    on(zone, "pointermove", (event) => {
-      if (event.pointerId !== aimPad?.pointerId) return;
-      aimPad.dx = event.clientX - aimPad.ox;
-      aimPad.dy = event.clientY - aimPad.oy;
-      const aiming = Math.hypot(aimPad.dx, aimPad.dy) > aimDeadzone;
-      if (aiming !== aimPad.aiming) {
-        aimPad.aiming = aiming;
-        zone.dataset.aiming = String(aiming);
-      }
+      orders?.fire();
     });
     const drop = (event) => {
-      if (event.pointerId !== aimPad?.pointerId) return;
+      if (event.pointerId !== fireButton) return;
       event.preventDefault?.();
-      aimPad = null;
+      fireButton = null;
       zone.dataset.active = "false";
-      zone.dataset.aiming = "false";
-      fireUp("aim", event.type === "pointerup");
     };
     on(zone, "pointerup", drop);
     on(zone, "pointercancel", drop);
@@ -312,11 +267,8 @@ export function createArenaInput(options = {}) {
     const padFire = padButton(gp, ARENA_INPUT.padButtons.fire);
     const padAbility = padButton(gp, ARENA_INPUT.padButtons.ability);
     const padSupport = padButton(gp, ARENA_INPUT.padButtons.support);
-    if (padFire !== padFireWas) {
-      if (padFire) fireDown("pad");
-      else fireUp("pad", gp != null);
-      padFireWas = padFire;
-    }
+    if (padFire && !padFireWas) orders?.fire();
+    padFireWas = padFire;
     pad.move = padMove;
     pad.aim = padAim;
     pad.fire = padFire;
@@ -331,42 +283,20 @@ export function createArenaInput(options = {}) {
         : eased;
     const move = { x: quantize(mv.x), y: quantize(mv.y) };
 
-    const aimPoint = mouse.seen ? project(mouse.x, mouse.y) : null;
-    let aimDir = null;
-    if (aimPad) {
-      if (aimPad.aiming) {
-        const len = Math.hypot(aimPad.dx, aimPad.dy) || 1;
-        aimDir = { x: aimPad.dx / len, y: aimPad.dy / len };
-      }
-    } else if (padAim) {
-      aimDir = padAim;
-    } else if (aimPoint) {
-      const pl = playerPosition();
-      aimDir = aimVector(aimPoint.x - pl.x, aimPoint.y - pl.y, 1e-6);
-    }
-    const aim = aimDir ? { x: quantize(aimDir.x), y: quantize(aimDir.y) } : null;
-
-    let fire;
-    if (firePulses > 0) {
-      fire = true;
-      firePulses -= 1;
-    } else {
-      fire = fireMode === "hold" && fireHeld.size > 0;
-    }
+    const aim = padAim ? { x: quantize(padAim.x), y: quantize(padAim.y) } : null;
 
     const p = pick;
     pick = null;
     const command = {
       move,
       aim,
-      manual: true,
-      aimPoint,
-      fire,
+      aimPoint: null,
+      fire: false,
       ability: touchAbility || mouse.ability || shift || padAbility,
       support: touchSupport || supportKey || padSupport,
       pick: p,
     };
-    orders?.apply(command, stick || keys.size || padMove.x || padMove.y, aimPad || padAim || fire);
+    orders?.apply(command, stick || keys.size || padMove.x || padMove.y, padAim);
     return command;
   }
 
@@ -392,11 +322,9 @@ export function createArenaInput(options = {}) {
         connected: pad.connected,
       },
       stick: stick ? { ...stick } : null,
-      aimPad: aimPad ? { ...aimPad } : null,
+      fireButton,
       touchAbility,
       touchSupport,
-      fireHeld: [...fireHeld],
-      firePulses,
       pick,
     };
   }

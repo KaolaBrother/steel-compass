@@ -305,7 +305,7 @@ test("the dressed siege scene with seven tank views stays inside 220 meshes and 
       root.traverse((node) => {
         if (node.isMesh && !node.name.startsWith("fx:")) meshes += 1;
       });
-      const statics = view.meshes.filter((m) => m.name.startsWith("arena:") && !m.name.startsWith("arena:toy") && !m.name.startsWith("arena:masonry"));
+      const statics = view.meshes.filter((m) => m.name.startsWith("arena:") && !m.name.startsWith("arena:toy") && !m.name.startsWith("arena:masonry") && !m.name.startsWith("arena:breakable"));
       assert.ok(statics.length <= B.staticMeshes, `${look}: ${statics.length} static meshes`);
       assert.ok(meshes <= B.sceneMeshes, `${look}: ${meshes} meshes`);
       assert.ok(view.toys.toys.length <= B.toyMeshes);

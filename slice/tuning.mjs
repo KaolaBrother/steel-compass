@@ -217,13 +217,28 @@ export const FIRE = Object.freeze({
   range: 30,
   leadCap: 1.2,
   lockBonus: 0.15,
-  manualMemory: 1.5,
   holdCone: 4,
   assistCone: 6,
   glint: 0.3,
   sightDelay: Object.freeze([0.35, 0.6]),
-  weights: Object.freeze({ distance: 1, bow: 0.75, travel: 0.5 }),
-  priority: Object.freeze({ windup: 0.5, weak: 0.25, weakShare: 0.5 }),
+});
+
+export const BIG_GUN = Object.freeze({
+  damage: 9,
+  recharge: 3,
+  max: 5,
+  splash: 1.75,
+  breaks: Object.freeze(["masonry", "sandbag", "timber"]),
+});
+
+export const DRONE = Object.freeze({
+  count: 1,
+  damage: 2,
+  reload: 0.6,
+  range: 16,
+  speed: 22,
+  orbit: 2.2,
+  spin: 1.6,
 });
 
 export const PERCEPTION = Object.freeze({
