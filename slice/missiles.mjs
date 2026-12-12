@@ -531,6 +531,7 @@ function resolveArenaMissileWallHit(slice, wall, x, y, z, missile, events, at) {
     source: attribution.source,
     enemy: attribution.enemy,
     owner: missile.source?.id ?? null,
+    ...(missile.kind ? { kind: missile.kind } : {}),
   });
 }
 

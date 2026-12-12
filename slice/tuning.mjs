@@ -149,17 +149,20 @@ export const GUNS = Object.freeze({
   autocannon: Object.freeze({ damage: 1.5, speed: 24, reload: 0.25 }),
   howitzer: Object.freeze({ damage: 5, speed: 16, reload: 2.2, arc: true, blast: 2.5, apex: 4, minRange: 4, reach: 14 }),
   railgun: Object.freeze({ damage: 6, speed: 400, reload: 1.6, charge: 0.8, pierce: 1 }),
+  rocket: Object.freeze({ damage: 6, speed: 12, reload: 0.8, splash: 2.5 }),
+  grenade: Object.freeze({ damage: 6, speed: 14, reload: 0.8, arc: true, blast: 3, apex: 3, minRange: 3, maxRange: 12, reach: 9 }),
 });
 
 export const LOADOUT = Object.freeze({
-  start: Object.freeze({ hull: "vanguard", gun: "cannon", support: "missiles" }),
+  start: Object.freeze({ hull: "vanguard", gun: "cannon", support: "missiles", drone: "gun" }),
   hulls: Object.freeze({
     vanguard: Object.freeze({ sp: 8, armor: "medium", frontUp: 0 }),
     scout: Object.freeze({ sp: 6, armor: "medium", frontUp: 0 }),
     bastion: Object.freeze({ sp: 12, armor: "medium", frontUp: 1 }),
   }),
-  guns: Object.freeze(["cannon", "autocannon", "howitzer", "railgun"]),
+  guns: Object.freeze(["cannon", "autocannon", "howitzer", "railgun", "rocket", "grenade"]),
   supports: Object.freeze(["missiles", "air", "fortify", "smoke"]),
+  drones: Object.freeze(["gun", "laser", "micro"]),
 });
 
 export const UNLOCKS = Object.freeze({
@@ -173,12 +176,19 @@ export const UNLOCKS = Object.freeze({
     autocannon: Object.freeze({ stars: 4 }),
     howitzer: Object.freeze({ stars: 10 }),
     railgun: Object.freeze({ stars: 18 }),
+    rocket: Object.freeze({ stars: 12 }),
+    grenade: Object.freeze({ stars: 24 }),
   }),
   support: Object.freeze({
     missiles: Object.freeze({ stars: 0 }),
     air: Object.freeze({ stars: 0 }),
     fortify: Object.freeze({ stars: 0 }),
     smoke: Object.freeze({ stars: 0 }),
+  }),
+  drone: Object.freeze({
+    gun: Object.freeze({ stars: 0 }),
+    laser: Object.freeze({ stars: 9 }),
+    micro: Object.freeze({ stars: 21 }),
   }),
   mutator: Object.freeze({
     mirror: Object.freeze({ medals: 2 }),
@@ -239,6 +249,7 @@ export const DRONE = Object.freeze({
   speed: 22,
   orbit: 2.2,
   spin: 1.6,
+  altitude: 1.5,
 });
 
 export const PERCEPTION = Object.freeze({
@@ -587,30 +598,25 @@ export const UPGRADES = Object.freeze({
 });
 
 export const ARSENAL = Object.freeze({
-  small: Object.freeze({
+  drone: Object.freeze({
     tiers: Object.freeze([
-      Object.freeze({ stars: 0, damage: 1, reload: 1, range: 0 }),
-      Object.freeze({ stars: 5, damage: 1.25, reload: 0.85, range: 3 }),
-      Object.freeze({ stars: 16, damage: 1.5, reload: 0.7, range: 6 }),
+      Object.freeze({ stars: 0, count: 1, damage: 1, reload: 1, range: 0 }),
+      Object.freeze({ stars: 5, count: 1, damage: 1.25, reload: 0.85, range: 3 }),
+      Object.freeze({ stars: 16, count: 2, damage: 1.25, reload: 0.85, range: 3 }),
     ]),
-    variants: Object.freeze({
-      cannon: Object.freeze({ stars: 0 }),
-      laser: Object.freeze({ stars: 9, damage: 0.6, reload: 0.6 }),
-      micro: Object.freeze({ stars: 21, damage: 0.7, reload: 2.4, count: 3, gap: 0.12, speed: 16, turn: 6, blast: 1 }),
+    weapons: Object.freeze({
+      gun: Object.freeze({ damage: 1, reload: 1 }),
+      laser: Object.freeze({ damage: 0.6, reload: 0.6 }),
+      micro: Object.freeze({ damage: 0.7, reload: 2.4, count: 3, spread: 0.5, speed: 16, turn: 6, lifetime: 4, blast: 0.6, loft: Object.freeze({ apex: 2.2, cruise: 2.5, slope: 0.8, near: 6, turn: 6 }) }),
     }),
   }),
   big: Object.freeze({
     tiers: Object.freeze([
-      Object.freeze({ stars: 0, damage: 1, interval: 0, charges: 0 }),
-      Object.freeze({ stars: 7, damage: 1.25, interval: -0.5, charges: 1 }),
-      Object.freeze({ stars: 19, damage: 1.5, interval: -1, charges: 2 }),
+      Object.freeze({ stars: 0, damage: 1, recharge: 0, max: 0 }),
+      Object.freeze({ stars: 7, damage: 1.25, recharge: -0.5, max: 1 }),
+      Object.freeze({ stars: 19, damage: 1.5, recharge: -1, max: 2 }),
     ]),
-    variants: Object.freeze({
-      cannon: Object.freeze({ stars: 0 }),
-      rocket: Object.freeze({ stars: 12, damage: 1, speed: 0.55, splash: 2.5 }),
-      grenade: Object.freeze({ stars: 24, damage: 1, blast: 3, apex: 4, minRange: 4, speed: 14 }),
-    }),
-    minInterval: 1,
+    minRecharge: 1,
   }),
 });
 

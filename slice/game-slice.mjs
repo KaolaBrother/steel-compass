@@ -7,6 +7,7 @@ import { concealedAt } from "./nav.mjs";
 import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
 import { createBigGun, equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepBigGun, stepPlayerGun, stepSupports } from "./loadout.mjs";
 import { createArenaMissileContext, createMissileState, finishMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
+import { bigWeapon, droneWeapon, levelsOf, normalizeLevels, upgraded } from "./arsenal.mjs";
 import { createDrones, stepDrones } from "./drone.mjs";
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
@@ -15,7 +16,7 @@ import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, difficultyKey, difficultyPace } from "./tuning.mjs";
+import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
@@ -113,7 +114,7 @@ export function createArenaContext(stage) {
   };
 }
 
-export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loadout = null, phase = 0, difficulty = null } = {}) {
+export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loadout = null, phase = 0, difficulty = null, levels = null } = {}) {
   const key = difficultyKey(difficulty);
   const pace = difficultyPace(key);
   const startLives = lives ?? Math.min(STAKES.maxLives, STAKES.startLives + (pace?.lives ?? 0));
@@ -124,6 +125,8 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
   const [sx, sy] = compiled.markers.start;
   const heading = compiled.markers.beacon ? [compiled.markers.beacon[0] - sx, compiled.markers.beacon[1] - sy] : [0, 1];
   const kit = normalizeLoadout(loadout);
+  const lv = normalizeLevels(levels);
+  const { drone, ...plain } = kit;
   const player = equipLoadout(armTank(createTank(world, { id: 0, faction: "player", hull: kit.hull, x: sx, y: sy, fx: heading[0], fy: heading[1] }), "player"), kit);
   player.invincible = STAGE.spawnInvincible;
   player.invincibleSource = "spawn";
@@ -143,10 +146,11 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
     respawnAt: null,
     spawnHeading: [player.fx, player.fy],
     playerFc: createFireControl(),
-    bigGun: createBigGun(),
-    drones: createDrones(),
+    bigGun: createBigGun(bigWeapon(lv.big).max),
+    drones: createDrones(droneWeapon(drone, lv.drone).count),
     supportWas: false,
-    loadout: kit,
+    loadout: drone === LOADOUT.start.drone ? plain : kit,
+    ...(upgraded(lv) ? { levels: lv } : {}),
     strike: null,
     air: null,
     lobs: [],
@@ -745,13 +749,16 @@ export function stepArenaSlice(sim, input = null) {
   syncGhosts(sim, events);
 
   if (state.alive) {
-    stepBigGun(state.bigGun);
+    const lv = levelsOf(state);
+    const big = bigWeapon(lv.big);
+    stepBigGun(state.bigGun, big);
     if (stepFireControl(state.playerFc, p, playerAction, { tanks: all, visible: ctx.visible, big: state.bigGun.charges >= 1 })) {
       const point = playerAction.aimPoint;
       const range = point ? Math.max(1, Math.hypot(point.x - p.x, point.y - p.y)) : undefined;
-      if (firePlayerGun(sim, playerAction, events, at, (damage) => firePickupShell(state.pickups, state.shells, p, events, { at, damage, kind: "big", breach: true, splash: BIG_GUN.splash, range }))) state.bigGun.charges -= 1;
+      const rocket = p.gun === "rocket";
+      if (firePlayerGun(sim, playerAction, events, at, big, (damage) => firePickupShell(state.pickups, state.shells, p, events, { at, damage, kind: rocket ? "rocket" : "big", breach: true, splash: rocket ? GUNS.rocket.splash : BIG_GUN.splash, range }))) state.bigGun.charges -= 1;
     }
-    stepDrones(state.drones, p, state.shells, { tanks: all, visible: ctx.visible, planner: ctx.planner, at }, events);
+    stepDrones(state.drones, p, state.shells, { tanks: all, visible: ctx.visible, planner: ctx.planner, at, weapon: droneWeapon(state.loadout.drone ?? LOADOUT.start.drone, lv.drone), missiles: state.missiles }, events);
     const support = playerAction?.support === true;
     if (support && !state.supportWas) startSupport(sim, events);
     state.supportWas = support;
