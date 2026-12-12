@@ -85,7 +85,7 @@ test("the shipped unit models are baked from the checked-in Forma sources", () =
   assert.deepEqual(unitModelNames().sort(), authored);
   assert.equal(count, authored.length);
   assert.equal(unitModelDigest(), sourceDigest(), "run web/models/bake.mjs after editing a .forma source");
-  for (const file of readdirSync(SOURCES)) assert.doesNotMatch(readFileSync(new URL(file, SOURCES), "utf8"), /^\s*#|https?:/m, `${file} carries no comment or URL`);
+  for (const file of readdirSync(SOURCES).filter((f) => f.endsWith(".forma"))) assert.doesNotMatch(readFileSync(new URL(file, SOURCES), "utf8"), /^\s*#|https?:/m, `${file} carries no comment or URL`);
   assert.ok(readFileSync(UNITS).byteLength <= 1600000, "units.glb stays under 1.6 MB");
 });
 

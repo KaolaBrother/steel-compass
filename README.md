@@ -8,8 +8,9 @@ night; every stage is a polygon world of destructible masonry, steel, sandbag an
 with its own objective, roster and signature moment. The engine-independent simulation
 lives in `slice/`; the WebGPU renderer, input and screens live in `web/`. Walls, props
 and effects are procedural code; the tanks, bosses and objective units are authored as
-Forma sources in `web/models/src/` and baked into one local `web/models/units.glb`,
-with their procedural builds kept as the fallback.
+Forma sources in `web/models/src/` and baked into one local `web/models/units.glb`, and
+the missile, bomb and bomber into `web/models/ordnance.glb`, with their procedural
+builds kept as the fallback.
 
 The [design record](docs/design.md) is the one-page reference for changing the game.
 The [capture book](docs/capture-book-v2/README.md) holds real-input frames of every

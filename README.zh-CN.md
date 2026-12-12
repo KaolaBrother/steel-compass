@@ -7,7 +7,7 @@
 钢铁、沙袋与岩石构成的多边形世界，拥有自己的目标、敌方编制与标志性场面。与引擎无关的
 模拟逻辑位于 `slice/`，WebGPU 渲染、输入与界面位于 `web/`；墙体、道具与特效由代码
 程序化生成，坦克、首领与目标单位以 Forma 源文件（`web/models/src/`）编写并烘焙为本地的
-`web/models/units.glb`，同时保留程序化构建作为回退。
+`web/models/units.glb`，导弹、炸弹与轰炸机烘焙为 `web/models/ordnance.glb`，同时保留程序化构建作为回退。
 
 [设计记录](docs/design.md)是改动游戏前应读的一页参考。
 [截图册](docs/capture-book-v2/README.md)收录了全部十关、三个首领与各界面的真实输入
