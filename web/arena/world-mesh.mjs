@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBToLinear } from "@vrpai/sdk";
+import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, RepeatWrapping } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, BIG_GUN, TERRAIN } from "../../slice/tuning.mjs";
 import { sluiceWaters, tideWaters } from "../../slice/world-props.mjs";
@@ -32,7 +32,7 @@ export const WORLD_PALETTE = Object.freeze({
   kerb: Object.freeze([0.46, 0.45, 0.5]),
   steel: Object.freeze([0.55, 0.57, 0.66]),
   rock: Object.freeze([0.47, 0.45, 0.42]),
-  masonry: Object.freeze(BRICK.color.map(SRGBToLinear)),
+  masonry: Object.freeze([1, 1, 1]),
   timber: Object.freeze([0.5, 0.34, 0.2]),
   sandbag: Object.freeze([0.62, 0.55, 0.4]),
   canopy: Object.freeze([0.24, 0.52, 0.22]),
@@ -365,7 +365,17 @@ export function detailTexture(kind) {
   return textures.get(kind);
 }
 
+export function brickMaterial([r, g, b]) {
+  const color = (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+  const id = `brick:${color}`;
+  if (!materials.has(id)) {
+    materials.set(id, new MeshStandardMaterial({ color, vertexColors: true, map: detailTexture(WORLD_DETAIL.layers.masonry), ...WORLD_MATERIALS.masonry }));
+  }
+  return materials.get(id);
+}
+
 export function worldMaterial(key, def = baseKey(key), detail = null) {
+  if (def === "masonry") return brickMaterial(BRICK.color);
   const id = `${key}:${def}:${detail ?? ""}`;
   if (!materials.has(id)) {
     const options = { color: 0xffffff, vertexColors: true, ...WORLD_MATERIALS[def] };

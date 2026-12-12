@@ -11,7 +11,7 @@ import { createRoute } from "./arena/script.mjs";
 import { shadowTexel, snapShadowTarget, sunBasis } from "./arena/shadow-follow.mjs";
 import { createTankView } from "./arena/tank-view.mjs";
 import { createToyViews } from "./arena/toys.mjs";
-import { breakableSolids, buildWorldLayers, createBreakableMeshes, createWorldMeshes, detailTexture } from "./arena/world-mesh.mjs";
+import { breakableSolids, buildWorldLayers, createBreakableMeshes, createWorldMeshes } from "./arena/world-mesh.mjs";
 
 const B = ARENA_VIEW.budget;
 
@@ -72,7 +72,7 @@ test("every compiled campaign solid has a render layer and each standalone break
         assert.equal(mesh?.name, `arena:breakable:${id}`, label);
         assertLayout(mesh.geometry, label);
         assert.ok(!layers.has(material), label);
-        if (material === "masonry") assert.equal(mesh.material.map, detailTexture(MASONRY_LOOK.detail), label);
+        if (material === "masonry") assert.equal(mesh.material, walls.meshes[0].material, label);
       } else {
         const key = { boundary: "backdrop", cliff: "cliffs" }[material] ?? material;
         assert.ok(layers.has(key), label);
