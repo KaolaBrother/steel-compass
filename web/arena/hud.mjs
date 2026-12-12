@@ -119,10 +119,8 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
 
   const aim = node(parent, "ahud-aim", "div");
   aim.setAttribute("aria-hidden", "true");
-  const aimLine = node(aim, "ahud-aim-line");
   const reticle = node(aim, "ahud-reticle");
   icon(reticle, "shell", "ahud-icon ahud-reticle-icon");
-  show(aimLine, false);
   show(reticle, false);
 
   const controls = node(parent, "ahud-controls", "div");
@@ -247,16 +245,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   }
 
   function renderAim(model) {
-    show(aimLine, model.aim !== null);
     show(reticle, model.reticle !== null);
-    if (model.aim !== null) {
-      const dx = model.aim.x1 - model.aim.x0;
-      const dy = model.aim.y1 - model.aim.y0;
-      const length = Math.round(Math.hypot(dx, dy) * 10) / 10;
-      const angle = Math.round((Math.atan2(dy, dx) * 180) / Math.PI * 10) / 10;
-      transform(aimLine, `translate(${model.aim.x0}px, ${model.aim.y0}px) rotate(${angle}deg)`);
-      css(aimLine, "width", `${length}px`);
-    }
     if (model.reticle !== null) {
       transform(reticle, `translate(${model.reticle.x - 18}px, ${model.reticle.y - 18}px)`);
     }

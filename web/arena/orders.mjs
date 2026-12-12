@@ -6,7 +6,7 @@ function selectable(state, t) {
   return t && t.sp > 0 && !t.hidden && (t.strongpoint || t === state.gunboat || !stormCuts(state.world.storm, p.x, p.y, t.x, t.y));
 }
 
-function tappedEnemy(state, project, x, y, tolerance) {
+function tappedEnemy(state, project, x, y) {
   let nearest = null;
   let best = Infinity;
   for (const t of [...state.enemies, ...state.strongpoints, state.gunboat]) {
@@ -14,7 +14,7 @@ function tappedEnemy(state, project, x, y, tolerance) {
     const centre = project(t.x, t.y, t.h + 0.65);
     const edge = project(t.x + 1.25, t.y, t.h + 0.65);
     const d = Math.hypot(x - centre.x, y - centre.y);
-    if (d < best && d <= Math.max(tolerance, Math.abs(edge.x - centre.x))) {
+    if (d < best && d <= Math.max(14, Math.abs(edge.x - centre.x))) {
       nearest = t;
       best = d;
     }
@@ -25,17 +25,29 @@ function tappedEnemy(state, project, x, y, tolerance) {
 export function createOrders({ simulation, project, unproject }) {
   let route = null;
   let target = null;
+  const taps = [];
 
   function reset() {
     route = null;
     target = null;
+    taps.length = 0;
   }
 
   function tap(x, y, touch) {
     const sim = simulation();
     if (!sim?.state.alive) return;
     const { state, ctx } = sim;
-    target = tappedEnemy(state, project, x, y, touch ? 23 : 14);
+    if (touch) {
+      const point = unproject(x, y);
+      if (point) {
+        route = null;
+        target = null;
+        taps.push(point);
+      }
+      return;
+    }
+    taps.length = 0;
+    target = tappedEnemy(state, project, x, y);
     if (target) return;
     const point = unproject(x, y);
     const p = state.player;
@@ -66,18 +78,21 @@ export function createOrders({ simulation, project, unproject }) {
       route.points.shift();
     }
     if (!route?.points.length) route = null;
+    if (aiming) taps.length = 0;
     if (aiming || !selectable(state, target)) target = null;
-    if (!target) return;
-    const dx = target.x - p.x;
-    const dy = target.y - p.y;
-    const d = Math.hypot(dx, dy) || 1;
-    action.aimPoint = { x: target.x, y: target.y };
-    action.aim = { x: Math.round(127 * dx / d), y: Math.round(127 * dy / d) };
+    const point = taps[0] ?? target;
+    if (!point) return;
+    const dx = point.x - p.x;
+    const dy = point.y - p.y;
+    const d = Math.hypot(dx, dy);
+    action.aimPoint = { x: point.x, y: point.y };
+    if (d > 0) action.aim = { x: Math.round(127 * dx / d), y: Math.round(127 * dy / d) };
     if (state.playerFc.reload === 0 && p.tx * dx + p.ty * dy >= 0.9998 * d) {
       action.fire = true;
+      taps.shift();
       target = null;
     }
   }
 
-  return { tap, apply, reset, busy: () => !!(route || target) };
+  return { tap, apply, reset, busy: () => !!(route || target || taps.length) };
 }

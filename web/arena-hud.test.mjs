@@ -119,10 +119,7 @@ test("the model drives the DOM: band, pips, banner, arrows, aim, buttons and clo
   assert.match(arrow.style.values.get("transform"), /^translate\(3\d\d\.?.*px, 183px\)$/u);
   const arrowIcon = find(arrow, "ahud-arrow-icon")[0];
   assert.equal(arrowIcon.style.values.get("transform"), "rotate(0deg)");
-  const line = one("ahud-aim-line");
-  assert.equal(line.hidden, false);
-  assert.equal(line.style.values.get("width"), "60px");
-  assert.equal(line.style.values.get("transform"), "translate(200px, 200px) rotate(0deg)");
+  assert.equal(all("ahud-aim-line").length, 0);
   const reticle = one("ahud-reticle");
   assert.equal(reticle.style.values.get("transform"), "translate(242px, 182px)");
   assert.equal(reticle.style.values.get("--ratio"), "1");
@@ -137,7 +134,6 @@ test("the model drives the DOM: band, pips, banner, arrows, aim, buttons and clo
   assert.equal(one("ahud-objective").hidden, true);
   assert.equal(one("ahud-clock").hidden, true);
   assert.equal(all("ahud-arrow")[0].hidden, true);
-  assert.equal(one("ahud-aim-line").hidden, true);
   assert.equal(one("ahud-reticle").hidden, true);
 });
 
