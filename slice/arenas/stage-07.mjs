@@ -93,6 +93,9 @@ export const STAGE_07 = arena({
     block({ material: "steel", height: "full", shape: box(9.6, 1, 3.2, 2, -10) }),
     block({ material: "steel", height: "full", shape: box(13.8, 7.8, 3.2, 2.2, 10) }),
     block({ material: "steel", height: "full", shape: box(17.5, 12.5, 3, 2.2, -25) }),
+    block({ material: "timber", height: "full", shape: box(14, 18, 3.5, 1.8, 36) }),
+    block({ material: "timber", height: "full", shape: box(-4, 11, 3.6, 1.6, 31) }),
+    block({ material: "masonry", height: "full", shape: box(7, -9, 4, 1.6, -20) }),
   ],
   props: [
     ammoDump(...WEST.hoist, 40),
@@ -122,7 +125,7 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
   name: "钢铁城门 · 破绞盘 · 导弹元帅",
   arena: STAGE_07,
   level: 7,
-  par: 150,
+  par: 160,
   medals: STAGE_07_MEDALS,
   phases: [
     {
@@ -135,6 +138,11 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
         { id: "mortar-line", gates: ["east-postern"], trigger: { at: 50 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "assault", carrier: "repair" }] },
         { id: "relief", gates: ["north", "west-postern"], trigger: { at: 65 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
         { id: "last-stand", gates: ["north", "sally", "east-postern"], trigger: { at: 80 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "hunter", carrier: "shield" }] },
+        { id: "postern", gates: ["west-postern", "east-postern"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "arcade", gates: ["north", "sally"], trigger: { at: 65 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "crossing", gates: ["sally", "west-postern"], trigger: { at: 75 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "gate-rush", gates: ["east-postern", "north"], trigger: { at: 85 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "reserve", gates: ["sally", "east-postern"], trigger: { at: 95 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {

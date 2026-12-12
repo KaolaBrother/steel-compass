@@ -52,6 +52,11 @@ export const STAGE_06 = arena({
     block({ material: "timber", height: "full", shape: box(20, -16.5, 3.4, 1.2, 10) }),
     block({ material: "rock", height: "full", shape: box(24, -2, 3, 1.4, 75) }),
     block({ material: "rock", height: "full", shape: box(-12, 4, 2.6, 2.0, 15) }),
+    block({ material: "masonry", height: "full", shape: box(-15, -13, 4.2, 2, -24) }),
+    block({ material: "timber", height: "full", shape: box(-8, 4, 4, 1.8, 65) }),
+    block({ material: "timber", height: "full", shape: box(-16, 9, 3, 1.6, -45) }),
+    block({ material: "masonry", height: "full", shape: box(3, 9, 3.6, 1.7, 22) }),
+    block({ material: "timber", height: "full", shape: box(17, -1, 4, 1.6, -12) }),
   ],
   props: [
     bridge({ from: [-1.3, -1.4], to: [7.3, 1.2], width: 7.4 }),
@@ -109,14 +114,14 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
   name: "暮色林地 · 护送车队，猎幽轨",
   arena: STAGE_06,
   level: 6,
-  par: 145,
+  par: 155,
   medals: STAGE_06_MEDALS,
   phases: [
     {
       objective: {
         kind: "escort",
         convoySp: 30,
-        speed: 1.6,
+        speed: 1.2,
         path: [
           [-27, 10],
           [-21, 6],
@@ -143,6 +148,10 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
         { id: "ambush", gates: ["south", "west"], trigger: { left: 2 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic" }] },
         { id: "gully-watch", gates: ["east"], trigger: { progress: 0.45 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "hunter", carrier: "rapid-fire" }] },
         { id: "last-mile", gates: ["north", "south"], trigger: { left: 1 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "assault" }] },
+        { id: "ravine", gates: ["north", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "switchback", gates: ["north", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "ridge-raid", gates: ["west", "south"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "outriders", gates: ["north", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
       ],
     },
     {

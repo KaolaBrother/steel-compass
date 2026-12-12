@@ -43,8 +43,8 @@ const GATE_FACING = [0.5, -0.87];
 
 const BATTERY_W = objective("西炮台", [5.6, -10.3], { facing: GATE_FACING, sp: 12 });
 const BATTERY_E = objective("东炮台", [8.6, -8.4], { facing: GATE_FACING, sp: 12 });
-const KEEP = objective("主堡", [4, -3.8], { radius: 3.4, seconds: 32 });
-const OUTER_WALL = objective("外墙", [8.5, 3], { seconds: 34 });
+const KEEP = objective("主堡", [4, -3.8], { radius: 3.4, seconds: 46 });
+const OUTER_WALL = objective("外墙", [8.5, 3], { seconds: 48 });
 
 export const STAGE_05 = arena({
   level: 5,
@@ -87,6 +87,9 @@ export const STAGE_05 = arena({
     wall({ material: "masonry", height: "full", path: polyline([[9.34, 1.86], [9.62, 4.69]]) }),
     wall({ material: "masonry", height: "full", path: polyline([[4.0, 3.8], [2.64, 7.09]]) }),
     wall({ material: "sandbag", height: "low", path: polyline([[-4, -15], [-1, -16], [2, -15.5]]) }),
+    block({ material: "timber", height: "full", shape: box(-12, -3, 3.5, 1.5, 72) }),
+    block({ material: "masonry", height: "full", shape: box(1, 12, 4, 1.6, 23) }),
+    block({ material: "timber", height: "full", shape: box(-10, 9, 4, 1.6, -62) }),
   ],
   props: [
     sluice({ at: [20.5, -2.5], drains: ["moat", "moat-east"], gate: polyline([[12.9, -0.5], [19.6, -3.0]]) }),
@@ -121,7 +124,7 @@ export const STAGE_05_ENCOUNTER = Object.freeze({
   name: "河畔星堡 · 抽濠破垒",
   arena: STAGE_05,
   level: 5,
-  par: 140,
+  par: 150,
   medals: STAGE_05_MEDALS,
   phases: [
     {
@@ -132,6 +135,7 @@ export const STAGE_05_ENCOUNTER = Object.freeze({
         { id: "sally", gates: ["west", "east"], trigger: { left: 1 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "assault", carrier: "support-charge" }, { unit: "fast" }] },
         { id: "battery-guard", gates: ["east", "south"], trigger: { left: 2 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic", role: "hunter", carrier: "heavy-shell" }, { unit: "mortar", role: "artillery" }] },
         { id: "relief", gates: ["west", "east"], trigger: { left: 2 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }] },
+        { id: "sortie", gates: ["south", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {
@@ -143,6 +147,11 @@ export const STAGE_05_ENCOUNTER = Object.freeze({
         { id: "press-b", gates: ["west"], trigger: { left: 2 }, units: [{ unit: "basic", role: "assault", carrier: "freeze" }, { unit: "fast" }] },
         { id: "last", gates: ["south"], trigger: { left: 2 }, units: [{ unit: "power", role: "hunter" }, { unit: "basic" }] },
         { id: "late", gates: ["east"], trigger: { left: 2 }, units: [{ unit: "basic", role: "assault" }] },
+        { id: "keep-guard", gates: ["west", "south"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "outer-guard", gates: ["east", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "parapet", gates: ["south", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "flank", gates: ["east", "south"], trigger: { left: 1 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "wall-rush", gates: ["west", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
   ],

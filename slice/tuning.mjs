@@ -671,7 +671,7 @@ export const CROWN = Object.freeze({
 });
 
 export const DIRECTOR = Object.freeze({
-  roster: Object.freeze([15, 22]),
+  roster: Object.freeze([15, 44]),
   caps: Object.freeze([3, 5, 6]),
   firstDelay: 1,
   interval: 3,

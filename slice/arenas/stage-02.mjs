@@ -81,7 +81,7 @@ const END_INNER = polar(INNER_RADIUS, END_ANGLE);
 
 export const CRESCENT_TERRACE = Object.freeze({ inner: INNER_RADIUS, outer: OUTER_RADIUS, from: START_ANGLE, to: END_ANGLE });
 export const CRESCENT_HOLD_ZONES = Object.freeze([
-  Object.freeze({ name: "弯街天台", at: Object.freeze(polar(8.5, -30)), radius: 3.2, seconds: 24 }),
+  Object.freeze({ name: "弯街天台", at: Object.freeze(polar(8.5, -30)), radius: 3.2, seconds: 49 }),
 ]);
 
 export const STAGE_02 = arena({
@@ -125,6 +125,10 @@ export const STAGE_02 = arena({
     block({ material: "masonry", height: "full", shape: circle(-16.5, 11.5, 0.9) }),
     block({ material: "masonry", height: "full", shape: circle(-15.5, 12.5, 0.9) }),
     block({ material: "masonry", height: "full", shape: circle(-12.5, 13.5, 0.9) }),
+    block({ material: "timber", height: "full", shape: box(-13, -5, 4, 1.6, -38) }),
+    block({ material: "masonry", height: "full", shape: box(-3, 5, 3.4, 1.6, 24) }),
+    block({ material: "timber", height: "full", shape: box(5, -5, 3.6, 1.4, 72) }),
+    block({ material: "timber", height: "full", shape: box(8, -1, 3.2, 1.4, 30) }),
   ],
   props: [
     barrel(12.6, -4.9),
@@ -167,7 +171,7 @@ export const STAGE_02_ENCOUNTER = Object.freeze({
   name: "老城弯街 · 护车队，守天台",
   arena: STAGE_02,
   level: 2,
-  par: 75,
+  par: 100,
   medals: STAGE_02_MEDALS,
   phases: [
     {
@@ -178,6 +182,7 @@ export const STAGE_02_ENCOUNTER = Object.freeze({
         { id: "alley-tail", gates: ["west", "northwest"], trigger: { at: 15 }, units: [{ unit: "fast" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
         { id: "crescent-block", gates: ["southeast", "east"], trigger: { progress: 0.35 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "assault" }] },
         { id: "rear-scouts", gates: ["west", "northwest"], trigger: { progress: 0.65 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
+        { id: "outer-bend", gates: ["southeast", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {
@@ -188,6 +193,11 @@ export const STAGE_02_ENCOUNTER = Object.freeze({
         { id: "two-stairs", gates: ["west", "southeast"], trigger: { at: 18 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }] },
         { id: "street-capture", gates: ["east", "southeast"], trigger: { progress: 0.35 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
         { id: "last-alleys", gates: ["west", "northwest", "east"], trigger: { progress: 0.7 }, units: [{ unit: "fast" }, { unit: "basic", role: "hunter" }, { unit: "basic", role: "assault", carrier: "shield" }] },
+        { id: "rooftop-watch", gates: ["southeast", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "alley-rush", gates: ["east", "southeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "first-stair", gates: ["east", "northwest"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "terrace-line", gates: ["southeast", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "last-stair", gates: ["east", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
   ],

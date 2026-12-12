@@ -55,6 +55,9 @@ export const STAGE_09 = arena({
     wall({ material: "sandbag", height: "low", path: polyline([[-4, 3], [-1, 5], [-1.5, 8]]) }),
     wall({ material: "rock", height: "low", path: polyline([[23.2, -3.5], [23.2, 8], [23.5, 16.5]]) }),
     wall({ material: "sandbag", height: "low", path: polyline([[3, -9], [5.5, -10]]) }),
+    block({ material: "masonry", height: "full", shape: box(-11, 6, 4, 1.7, 26) }),
+    block({ material: "timber", height: "full", shape: box(-1, -4, 3.5, 1.8, -28) }),
+    block({ material: "timber", height: "full", shape: box(8, -18, 4, 1.8, 12) }),
   ],
   props: [
     tide({ at: [19.5, -19], bars: ["sandbar"], first: 20 }),
@@ -87,11 +90,11 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
   name: "月下港湾 · 护送灯塔，猎杀炮艇",
   arena: STAGE_09,
   level: 9,
-  par: 160,
+  par: 170,
   medals: STAGE_09_MEDALS,
   phases: [
     {
-      objective: { kind: "escort", path: CONVOY.map((p) => [...p]) },
+      objective: { kind: "escort", speed: 1.75, path: CONVOY.map((p) => [...p]) },
       cap: 3,
       beats: [
         { id: "harbour-watch", gates: ["south", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },
@@ -100,6 +103,10 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
         { id: "breakwater", gates: ["mole", "west"], trigger: { progress: 0.3 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }] },
         { id: "relief", gates: ["west", "north"], trigger: { progress: 0.5 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
         { id: "last-leg", gates: ["mole", "south"], trigger: { progress: 0.75 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "assault" }] },
+        { id: "jetty", gates: ["south", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "quay-line", gates: ["north", "south"], trigger: { left: 1 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "channel", gates: ["mole", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "tide-guard", gates: ["south", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {
@@ -109,6 +116,8 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
         { id: "shore-party", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }] },
         { id: "gun-raid", gates: ["south", "mole"], trigger: { at: 15 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "hunter" }] },
         { id: "late-shore", gates: ["west", "north"], trigger: { at: 35 }, units: [{ unit: "sapper" }, { unit: "basic", role: "assault", carrier: "shield" }] },
+        { id: "shore-guard", gates: ["west", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "marines", gates: ["south", "mole"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
       ],
     },
   ],

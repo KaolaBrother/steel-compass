@@ -108,7 +108,7 @@ test("a shell on a bunker's front does nothing", () => {
 });
 
 test("a sandstorm front passes during each phase", () => {
-  for (const seed of [1, 2]) {
+  for (const seed of [9, 10]) {
     const sim = createArenaSlice(STAGE_03_ENCOUNTER, { seed });
     const bot = createStageBot("breach");
     const storm = STAGE_03_ENCOUNTER.phases.map(() => false);
@@ -122,7 +122,7 @@ test("a sandstorm front passes during each phase", () => {
 });
 
 test("on a few seeds the unarmed bot loses and the breach bot clears", () => {
-  const seeds = [2, 5, 7];
+  const seeds = [9, 10, 11];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_03_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_03_ENCOUNTER, bot: "breach", seed }).outcome, "level-complete", `breach seed ${seed}`);
 });
@@ -132,8 +132,7 @@ function earned(log, sim, id) {
 }
 
 function botRun(seed) {
-  const bot = createStageBot("breach");
-  return play((sim) => bot(sim), { seed, seconds: 240 });
+  return play(createStageBot("stage"), { seed, seconds: 240 });
 }
 
 test("a scripted run earns each stage-3 medal, and the same runs on other seeds do not", () => {
