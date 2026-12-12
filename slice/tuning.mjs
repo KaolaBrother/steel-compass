@@ -506,12 +506,16 @@ export const ARENA_BUDGET = Object.freeze({
   navCells: 3000,
 });
 
+const VIEW_SCALE = 1.5;
+
 export const ARENA_VIEW = Object.freeze({
   camera: Object.freeze({
     fov: 36,
     elevation: 58,
-    groundWidth: Object.freeze({ landscape: 34, portrait: 18.5 }),
-    largeScreen: Object.freeze({ minShortSide: 600, groundWidth: Object.freeze({ landscape: 42, portrait: 27 }) }),
+    viewScale: VIEW_SCALE,
+    apronPadding: 48,
+    groundWidth: Object.freeze({ landscape: 34 * VIEW_SCALE, portrait: 18.5 * VIEW_SCALE }),
+    largeScreen: Object.freeze({ minShortSide: 600, groundWidth: Object.freeze({ landscape: 42 * VIEW_SCALE, portrait: 27 * VIEW_SCALE }) }),
     aimLead: 3,
     velocityLead: 0.35,
     spring: 6,
@@ -522,7 +526,7 @@ export const ARENA_VIEW = Object.freeze({
   }),
   loop: Object.freeze({ maxSteps: 3 }),
   storm: Object.freeze({ veil: 0.72, color: Object.freeze([0.78, 0.6, 0.38]), edge: 6, step: 0.001 }),
-  shadow: Object.freeze({ half: 17, near: 1, far: 60, mapSize: 1024, texel: 34 / 1024, large: Object.freeze({ half: 34, mapSize: 2048 }) }),
+  shadow: Object.freeze({ half: 17, near: 1, far: 160, mapSize: 1024, texel: 34 / 1024, large: Object.freeze({ half: 34, mapSize: 2048 }) }),
   shots: Object.freeze({
     blend: 0.3,
     abandon: 1.2,

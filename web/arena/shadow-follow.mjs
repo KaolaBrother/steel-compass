@@ -17,8 +17,10 @@ export function shadowTexel(half = S.half, mapSize = S.mapSize) {
   return (2 * half) / mapSize;
 }
 
-export function shadowSpec(viewClass = "standard") {
-  return viewClass === "large" ? { half: S.large.half, mapSize: S.large.mapSize } : { half: S.half, mapSize: S.mapSize };
+export function shadowSpec(viewClass = "standard", footprint, basis) {
+  const { half, mapSize } = viewClass === "large" ? S.large : S;
+  const needed = footprint ? Math.ceil(shadowHalfNeeded(footprint, basis) + 1) : half;
+  return { half: Math.max(half, needed), mapSize };
 }
 
 export function shadowHalfNeeded(footprint, basis, height = ARENA_VIEW.heights.full) {
