@@ -520,6 +520,54 @@ body[data-screen="intro"] .ahud-callouts {
   color: var(--ui-player);
 }
 
+.ahud-level {
+  padding: 1px 4px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-panel);
+  color: var(--ui-paper);
+  font-size: var(--ui-text-xs);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.ahud-fire .ahud-fire-level {
+  position: absolute;
+  top: 2px;
+  right: -8px;
+  pointer-events: none;
+}
+
+.ahud-drone {
+  position: absolute;
+  right: calc(max(16px, var(--ui-safe-right)) + 10px);
+  bottom: calc(max(16px, var(--ui-safe-bottom)) + 104px);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px 3px 4px;
+  border: 1px solid var(--ui-plate-line);
+  border-radius: 999px;
+  background: var(--ui-panel);
+  color: var(--ui-paper);
+  pointer-events: none;
+}
+
+.ahud-drone .ahud-drone-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--ui-player);
+}
+
+.ahud-drone .ahud-level {
+  padding: 0;
+  background: none;
+}
+
+.ahud-drone-count {
+  font-size: var(--ui-text-xs);
+  font-weight: 800;
+}
+
 .ahud-button {
   position: absolute;
   display: flex;

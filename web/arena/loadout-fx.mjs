@@ -6,6 +6,7 @@ import { facingYaw } from "./tank-view.mjs";
 export const LOADOUT_FX = Object.freeze({
   smoke: Object.freeze({ cap: 3, color: 0xb9bec4, opacity: 0.62, height: 0.55, grow: 0.4, fade: 0.8, floor: 0.2 }),
   beam: Object.freeze({ cap: 2, width: 0.2, life: 0.28, lift: 1.1, color: 0x9fe8ff }),
+  laser: Object.freeze({ cap: 4, width: 0.08, life: 0.12, lift: 1.7, end: 0.9, color: 0xff4a3a }),
   puffs: Object.freeze([
     Object.freeze({ x: 0, y: 0.35, z: 0, s: 0.62 }),
     Object.freeze({ x: 0.45, y: 0.25, z: 0.2, s: 0.48 }),
@@ -25,9 +26,11 @@ export function cloudGeometry() {
 export function createLoadoutFx(scene, { height = () => 0 } = {}) {
   const smokeMaterial = new MeshStandardMaterial({ color: LOADOUT_FX.smoke.color, transparent: true, opacity: LOADOUT_FX.smoke.opacity, depthWrite: false, roughness: 1, metalness: 0 });
   const beamMaterial = new MeshStandardMaterial({ color: LOADOUT_FX.beam.color, emissive: LOADOUT_FX.beam.color, emissiveIntensity: 2.4, roughness: 0.4, metalness: 0 });
+  const laserMaterial = new MeshStandardMaterial({ color: LOADOUT_FX.laser.color, emissive: LOADOUT_FX.laser.color, emissiveIntensity: 3.2, roughness: 0.4, metalness: 0 });
   const clouds = [];
   const beams = [];
-  const stats = { clouds: 0, beams: 0 };
+  const lasers = [];
+  const stats = { clouds: 0, beams: 0, lasers: 0 };
 
   function mesh(geometry, material, name) {
     const m = new Mesh(geometry, material);
@@ -90,15 +93,46 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
     stats.beams += 1;
   }
 
+  function startLaser(event, time) {
+    if (!event.end) return;
+    const L = LOADOUT_FX.laser;
+    let slot = lasers.find((b) => b.until <= time);
+    if (!slot && lasers.length < L.cap) {
+      slot = { mesh: mesh(uv2BoxGeometry(1, 1, 1), laserMaterial, `fx:arena:laser:${lasers.length}`), until: 0 };
+      lasers.push(slot);
+    }
+    if (!slot) return;
+    const dx = event.end.x - event.x;
+    const dy = event.end.y - event.y;
+    const length = Math.hypot(dx, dy);
+    if (!(length > 0)) return;
+    const y0 = height(event.x, event.y) + L.lift;
+    const y1 = height(event.end.x, event.end.y) + L.end;
+    const run = Math.hypot(length, y1 - y0);
+    slot.mesh.position.set((event.x + event.end.x) / 2, (y0 + y1) / 2, (event.y + event.end.y) / 2);
+    slot.mesh.rotation.set(Math.atan2(y1 - y0, length), facingYaw(dx / length, dy / length), 0, "YXZ");
+    slot.mesh.scale.set(L.width, L.width, run);
+    slot.until = time + L.life;
+    enter(scene, slot.mesh);
+    stats.lasers += 1;
+  }
+
   function syncBeams(time) {
     for (const slot of beams) {
+      if (slot.mesh.parent && slot.until <= time) leave(slot.mesh);
+    }
+    for (const slot of lasers) {
       if (slot.mesh.parent && slot.until <= time) leave(slot.mesh);
     }
   }
 
   return {
     frame({ time, world, events }) {
-      for (const e of events) if ((e.type === "shot-fired" || e.type === "enemy-shot-fired") && e.beam === true) startBeam(e, time);
+      for (const e of events) {
+        if ((e.type !== "shot-fired" && e.type !== "enemy-shot-fired") || e.beam !== true) continue;
+        if (e.laser === true) startLaser(e, time);
+        else startBeam(e, time);
+      }
       syncBeams(time);
       syncSmoke(world?.smoke ?? [], time);
     },
@@ -107,7 +141,7 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
         slot.id = null;
         leave(slot.mesh);
       }
-      for (const slot of beams) {
+      for (const slot of [...beams, ...lasers]) {
         slot.until = 0;
         leave(slot.mesh);
       }
@@ -116,7 +150,8 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
       return {
         clouds: clouds.filter((s) => s.id !== null).length,
         beams: beams.filter((s) => s.mesh.parent).length,
-        pool: { clouds: clouds.length, beams: beams.length },
+        lasers: lasers.filter((s) => s.mesh.parent).length,
+        pool: { clouds: clouds.length, beams: beams.length, lasers: lasers.length },
         started: { ...stats },
       };
     },

@@ -12,9 +12,10 @@ import { SIEGE_PROVING_STAGE } from "../../slice/arenas/siege-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
+import { arsenalLevels } from "../../slice/arsenal.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
 import { hydrateArenaCampaignSnapshot } from "../../slice/arena-snapshot.mjs";
-import { ARENA_VIEW, CROWN, HULLS, SIM, difficultyKey } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, CROWN, HULLS, LOADOUT, SIM, difficultyKey } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
@@ -37,7 +38,7 @@ import { MAP_LABELS, createArenaCampaignMap } from "./campaign-map.mjs";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
 import { createLoadoutFx } from "./loadout-fx.mjs";
 import { loadOrdnanceModels } from "./ordnance-models.mjs";
-import { createOrdnanceView } from "./ordnance-view.mjs";
+import { ORDNANCE_VIEW, createOrdnanceView } from "./ordnance-view.mjs";
 import { createDroneView } from "./drone-view.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
@@ -138,6 +139,22 @@ function autosaveEnabled() {
 function dayFromParams() {
   const raw = params.get(DAY_PARAM);
   return typeof raw === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(raw.trim()) ? gauntletDay(raw.trim()) : null;
+}
+
+function ordnanceInFlight(state) {
+  const shells = [];
+  const rockets = [];
+  const grenades = [];
+  for (const shell of state.shells.shells) {
+    if (shell.kind === "rocket") rockets.push({ id: `rocket:${shell.id}`, x: shell.x, y: shell.y, altitude: shell.h + ORDNANCE_VIEW.rocket.lift, dx: shell.dx, dy: shell.dy, dAltitude: 0, scale: ORDNANCE_VIEW.scale.rocket, burst: shell.splash });
+    else shells.push(shell);
+  }
+  for (const lob of state.lobs) {
+    const pose = lobPose(lob);
+    if (pose.kind === "grenade") grenades.push({ id: `grenade:${pose.id}`, position: { x: pose.x, y: pose.h, z: pose.y }, scale: ORDNANCE_VIEW.scale.grenade });
+    else shells.push(pose);
+  }
+  return { shells, rockets, grenades };
 }
 
 function hudEvent(event) {
@@ -284,11 +301,12 @@ async function main() {
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
 
+  const weaponLevels = () => arsenalLevels(records.stars());
   const mutators = gauntlet ? [] : normalizeMutators(params.get("mut") ?? "", { medals: records.medals() });
   const stage = mutators.length === 0 ? chosen.stage : applyMutators(chosen.stage, mutators);
   let session = gauntlet
-    ? sessionFromSim(gauntlet.begin({ loadout: records.loadout() }))
-    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) });
+    ? sessionFromSim(gauntlet.begin({ loadout: records.loadout(), levels: weaponLevels() }))
+    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels() });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
@@ -468,8 +486,8 @@ async function main() {
     if (loop !== null || restore !== null) {
       session = restore === null
         ? gauntlet
-          ? sessionFromSim(gauntlet.begin({ loadout: records.loadout() }))
-          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) })
+          ? sessionFromSim(gauntlet.begin({ loadout: records.loadout(), levels: weaponLevels() }))
+          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels() })
         : createArenaSession(stage, { sim: restore.arena });
       worldView.reset();
       pickupFx.clear();
@@ -521,10 +539,10 @@ async function main() {
     if (flow.screen !== "intro") return false;
     const kit = records.setLoadout(next);
     const current = session.sim.state.loadout;
-    if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support) {
+    if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support || kit.drone !== (current.drone ?? LOADOUT.start.drone)) {
       session = gauntlet
-        ? sessionFromSim(gauntlet.begin({ loadout: kit }))
-        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records) });
+        ? sessionFromSim(gauntlet.begin({ loadout: kit, levels: weaponLevels() }))
+        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels() });
       settleSession();
     }
     checkpoint.clear();
@@ -859,9 +877,10 @@ async function main() {
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
       const markers = session.markers();
-      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose)], events, markers });
+      const flight = ordnanceInFlight(state);
+      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: flight.shells, events, markers });
       loadoutFx.frame({ time: state.time, world: state.world, events });
-      ordnance.frame({ dt: seconds, missiles: state.missiles.missiles, air: state.air, events });
+      ordnance.frame({ dt: seconds, missiles: state.missiles.missiles, rockets: flight.rockets, grenades: flight.grenades, air: state.air, events });
       droneView.frame({ drones: state.alive ? state.drones : null, player, time: state.time - (1 - result.alpha) * SIM.dt, targets: state.enemies });
       if (state.world.storm !== undefined) {
         const veil = veilLevel(stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z)).k);

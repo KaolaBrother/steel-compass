@@ -1,3 +1,4 @@
+import { bigWeapon, levelsOf } from "./arsenal.mjs";
 import { raisedArmour, splash } from "./ballistics.mjs";
 import { arenaBomberBounds, createArenaBomberPass, isBomberPassComplete, stepArenaBomberPass } from "./bomber-pass.mjs";
 import { heightAt } from "./kinematics.mjs";
@@ -9,7 +10,7 @@ import { deploySmoke, fortifyChunks } from "./world-props.mjs";
 
 const EPS = 1e-9;
 
-export const LOADOUT_SLOTS = Object.freeze(["hull", "gun", "support"]);
+export const LOADOUT_SLOTS = Object.freeze(["hull", "gun", "drone", "support"]);
 
 export const LOADOUT_CHOICES = Object.freeze({
   hull: Object.freeze([
@@ -22,6 +23,13 @@ export const LOADOUT_CHOICES = Object.freeze({
     Object.freeze({ id: "autocannon", icon: "rapid-fire", name: "速射炮", en: "Autocannon", desc: "每秒四发 · 单发伤害低" }),
     Object.freeze({ id: "howitzer", icon: "lob", name: "榴弹炮", en: "Howitzer", desc: "越过掩体与高台落到瞄准点 · 溅射 · 装填慢" }),
     Object.freeze({ id: "railgun", icon: "beam", name: "磁轨炮", en: "Railgun", desc: "蓄能 0.8 秒 · 贯穿砖墙与一辆坦克" }),
+    Object.freeze({ id: "rocket", icon: "rocket", name: "火箭炮", en: "Rocket", desc: "飞得慢 · 命中处溅射 2.5 米" }),
+    Object.freeze({ id: "grenade", icon: "grenade", name: "手榴弹", en: "Grenade", desc: "抛到 12 米内的点击处 · 范围 3 米 · 打到掩体后面" }),
+  ]),
+  drone: Object.freeze([
+    Object.freeze({ id: "gun", icon: "drone", name: "机炮", en: "Drone gun", desc: "自动打最近的敌方坦克" }),
+    Object.freeze({ id: "laser", icon: "laser", name: "激光", en: "Laser", desc: "光束瞬间命中 · 间隔短 · 要看得见目标" }),
+    Object.freeze({ id: "micro", icon: "missile", name: "极速小导弹", en: "Micro-missiles", desc: "一次三枚追踪小导弹 · 越过掩体" }),
   ]),
   support: Object.freeze([
     Object.freeze({ id: "missiles", name: "导弹齐射", en: "Missile strike", icon: "missile", desc: "十枚追踪导弹" }),
@@ -35,6 +43,7 @@ const SLOT_IDS = Object.freeze({
   hull: Object.freeze(Object.keys(LOADOUT.hulls)),
   gun: LOADOUT.guns,
   support: LOADOUT.supports,
+  drone: LOADOUT.drones,
 });
 
 export function choiceOf(slot, id) {
@@ -103,7 +112,7 @@ function enemyById(state, id) {
 export function lobAimPoint(sim, action) {
   const { state } = sim;
   const p = state.player;
-  const gun = GUNS.howitzer;
+  const gun = GUNS[p.gun]?.arc ? GUNS[p.gun] : GUNS.howitzer;
   let tx;
   let ty;
   const target = action?.aim ? null : enemyById(state, state.playerFc.target);
@@ -121,14 +130,15 @@ export function lobAimPoint(sim, action) {
   }
   const [ux, uy] = unitVector(tx - p.x, ty - p.y, p.tx, p.ty);
   const raw = Math.sqrt((tx - p.x) * (tx - p.x) + (ty - p.y) * (ty - p.y));
-  const d = raw < gun.minRange ? gun.minRange : raw > FIRE.range ? FIRE.range : raw;
+  const far = gun.maxRange ?? FIRE.range;
+  const d = raw < gun.minRange ? gun.minRange : raw > far ? far : raw;
   return { x: p.x + ux * d, y: p.y + uy * d };
 }
 
-function launchLob(sim, action, events, at) {
+function launchLob(sim, action, events, at, damage) {
   const { ctx, state } = sim;
   const p = state.player;
-  const gun = GUNS.howitzer;
+  const gun = GUNS[p.gun];
   const point = lobAimPoint(sim, action);
   const dx = point.x - p.x;
   const dy = point.y - p.y;
@@ -147,8 +157,9 @@ function launchLob(sim, action, events, at) {
     h1: heightAt(ctx.world, point.x, point.y),
     t: 0,
     duration: d / gun.speed,
-    damage: BIG_GUN.damage,
+    damage,
     blast: gun.blast,
+    ...(p.gun !== "howitzer" ? { gun: p.gun } : {}),
   };
   state.lobs.push(lob);
   events.push({
@@ -163,7 +174,7 @@ function launchLob(sim, action, events, at) {
     lob: true,
     to: { x: point.x, y: point.y },
     flight: lob.duration,
-    kind: "big",
+    kind: p.gun === "howitzer" ? "big" : p.gun,
   });
   return lob;
 }
@@ -177,10 +188,11 @@ export function lobPose(lob) {
     id: lob.id,
     x: lob.x0 + dx * u,
     y: lob.y0 + dy * u,
-    h: lob.h0 + (lob.h1 - lob.h0) * u + 4 * GUNS.howitzer.apex * u * (1 - u),
+    h: lob.h0 + (lob.h1 - lob.h0) * u + 4 * GUNS[lob.gun ?? "howitzer"].apex * u * (1 - u),
     dx: dx / l,
     dy: dy / l,
     faction: lob.faction,
+    ...(lob.gun ? { kind: lob.gun } : {}),
   };
 }
 
@@ -202,7 +214,7 @@ function stepLobs(sim, targets, events, at) {
       active: ctx.isActive,
       from: [lob.x0, lob.y0],
     });
-    events.push({ type: "mortar-impact", at, enemy: null, owner: lob.owner, gun: "howitzer", shell: lob.id, x: lob.x1, y: lob.y1, hits, blast: lob.blast, damage: lob.damage, source: lob.faction });
+    events.push({ type: "mortar-impact", at, enemy: null, owner: lob.owner, gun: lob.gun ?? "howitzer", shell: lob.id, x: lob.x1, y: lob.y1, hits, blast: lob.blast, damage: lob.damage, source: lob.faction });
   }
   state.lobs.length = kept;
 }
@@ -235,33 +247,33 @@ function stepCharge(sim, targets, events, at) {
     originTier: p.tier,
     active: ctx.isActive,
     pierce: GUNS.railgun.pierce,
-    damage: BIG_GUN.damage,
+    damage: bigWeapon(levelsOf(state).big).damage,
     pierceFront: drawHeavyShell(state.pickups),
   });
 }
 
 export function firesShells(gun) {
-  return gun !== "howitzer" && gun !== "railgun";
+  return GUNS[gun]?.arc !== true && gun !== "railgun";
 }
 
-export function firePlayerGun(sim, action, events, at, fireShellFn) {
+export function firePlayerGun(sim, action, events, at, weapon, fireShellFn) {
   const gun = sim.state.player.gun;
-  if (gun === "howitzer") return launchLob(sim, action, events, at);
+  if (GUNS[gun].arc === true) return launchLob(sim, action, events, at, weapon.damage);
   if (gun === "railgun") return sim.state.charge === null ? startCharge(sim, events, at) : null;
-  return fireShellFn(BIG_GUN.damage);
+  return fireShellFn(weapon.damage);
 }
 
-export function createBigGun() {
-  return { charges: BIG_GUN.max, timer: 0 };
+export function createBigGun(max = BIG_GUN.max) {
+  return { charges: max, timer: 0 };
 }
 
-export function stepBigGun(big) {
-  if (big.charges >= BIG_GUN.max) {
+export function stepBigGun(big, weapon = BIG_GUN) {
+  if (big.charges >= weapon.max) {
     big.timer = 0;
     return;
   }
   big.timer += SIM.dt;
-  if (big.timer < BIG_GUN.recharge - EPS) return;
+  if (big.timer < weapon.recharge - EPS) return;
   big.timer = 0;
   big.charges += 1;
 }

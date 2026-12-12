@@ -5,7 +5,9 @@ import { enter, leave } from "../fx-park.mjs";
 import { ordnanceShape } from "./ordnance-models.mjs";
 
 export const ORDNANCE_VIEW = Object.freeze({
-  scale: Object.freeze({ missile: 1.35, bomb: 1.3, bomber: 1.15 }),
+  scale: Object.freeze({ missile: 1.35, bomb: 1.3, bomber: 1.15, micro: 0.6, rocket: 0.95, grenade: 1.1 }),
+  micro: Object.freeze({ blast: 0.7 }),
+  rocket: Object.freeze({ lift: 0.9 }),
   flame: Object.freeze({ length: 0.55, width: 0.13, color: 0xffd27a, emissive: 0xff7a18, intensity: 4.2 }),
   trail: Object.freeze({ spacing: Object.freeze({ high: 0.5, low: 0.7 }), life: Object.freeze({ high: 0.9, low: 0.7 }), size: Object.freeze({ high: Object.freeze([0.3, 0.78]), low: Object.freeze([0.38, 0.88]) }), rise: 0.45, hot: 0xffb347, smoke: 0x9b9893, opacity: 0.72 }),
   launch: Object.freeze({ puffs: Object.freeze({ high: 6, low: 3 }), life: 1.3, size: Object.freeze([0.35, 1.25]), speed: 1.6, color: 0xb9b2a4 }),
@@ -386,12 +388,13 @@ export function createOrdnanceView(scene, { height = () => 0, quality = null, li
         flame.name = `fx:ordnance:flame:${m.id}`;
         flame.castShadow = false;
         flame.receiveShadow = false;
-        view = { ...shape, flame, last: null, age: 0 };
+        view = { ...shape, flame, last: null, age: 0, small: m.kind === "drone", burst: m.burst ?? 0, at: null };
         missiles.set(m.id, view);
         stats.missiles += 1;
       }
       view.age += dt;
-      const s = ORDNANCE_VIEW.scale.missile;
+      view.at = { x: m.x, a: m.altitude, y: m.y };
+      const s = m.scale ?? (view.small ? ORDNANCE_VIEW.scale.micro : ORDNANCE_VIEW.scale.missile);
       const l = Math.hypot(m.dx, m.dy, m.dAltitude) || 1;
       const dx = m.dx / l;
       const dy = m.dy / l;
@@ -425,6 +428,7 @@ export function createOrdnanceView(scene, { height = () => 0, quality = null, li
     }
     for (const [id, view] of missiles) {
       if (live.has(id)) continue;
+      if (view.burst > 0 && view.at) blast(view.at.x, view.at.y, view.at.a, view.burst);
       leave(view.mesh);
       leave(view.flame);
       missiles.delete(id);
@@ -443,7 +447,7 @@ export function createOrdnanceView(scene, { height = () => 0, quality = null, li
         stats.bombs += 1;
       }
       const p = b.position;
-      const s = ORDNANCE_VIEW.scale.bomb;
+      const s = b.scale ?? ORDNANCE_VIEW.scale.bomb;
       view.mesh.position.set(p.x, Math.max(p.y, height(p.x, p.z) + 0.3), p.z);
       view.mesh.scale.set(s, s, s);
       const v = view.last ? { x: p.x - view.last.x, y: p.y - view.last.y, z: p.z - view.last.z } : { x: 0, y: -1, z: 0 };
@@ -476,14 +480,15 @@ export function createOrdnanceView(scene, { height = () => 0, quality = null, li
   }
 
   return {
-    frame({ dt = 0, missiles: list = [], air = null, events = [] }) {
+    frame({ dt = 0, missiles: list = [], rockets = [], grenades = [], air = null, events = [] }) {
       for (const event of events) {
-        if (event.type === "missile-launched") launch(event);
-        else if (BLAST_EVENTS.has(event.type)) blast(event.x, event.y, event.altitude, ORDNANCE_VIEW.blast.missile);
+        if (event.type === "missile-launched" && event.kind !== "drone") launch(event);
+        else if (BLAST_EVENTS.has(event.type)) blast(event.x, event.y, event.altitude, missiles.get(event.id)?.small ? ORDNANCE_VIEW.micro.blast : ORDNANCE_VIEW.blast.missile);
         else if (event.type === "bomb-exploded" && event.position) blast(event.position.x, event.position.z, event.position.y, event.radius ?? 3);
+        else if (event.type === "mortar-impact" && event.gun === "grenade") blast(event.x, event.y, height(event.x, event.y), event.blast);
       }
-      syncMissiles(list, dt);
-      syncBombs(air?.bombs ?? []);
+      syncMissiles(rockets.length > 0 ? [...list, ...rockets] : list, dt);
+      syncBombs(grenades.length > 0 ? [...(air?.bombs ?? []), ...grenades] : air?.bombs ?? []);
       syncBomber(air);
       stepLeaves(dt);
     },

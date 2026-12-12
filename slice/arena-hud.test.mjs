@@ -64,11 +64,16 @@ test("a large structure folds its SP into at most ARENA_HUD.maxPips pips", () =>
 
 test("the big cannon shows its charges and fills toward the next one", () => {
   const empty = model({ big: { charges: 0, max: 5, remaining: 0.875, total: 3.5 } }).big;
-  assert.deepEqual(empty, { charges: 0, max: 5, ratio: 0.75, ready: false });
+  assert.deepEqual(empty, { charges: 0, max: 5, ratio: 0.75, ready: false, icon: "shell", name: "大炮", level: 1 });
   const some = model({ big: { charges: 2, max: 5, remaining: 3.5, total: 3.5 } }).big;
-  assert.deepEqual(some, { charges: 2, max: 5, ratio: 0, ready: true });
+  assert.deepEqual(some, { charges: 2, max: 5, ratio: 0, ready: true, icon: "shell", name: "大炮", level: 1 });
   const full = model({ big: { charges: 5, max: 5, remaining: 3.5, total: 3.5 } }).big;
-  assert.deepEqual(full, { charges: 5, max: 5, ratio: 1, ready: true });
+  assert.deepEqual(full, { charges: 5, max: 5, ratio: 1, ready: true, icon: "shell", name: "大炮", level: 1 });
+  const rocket = model({ big: { charges: 6, max: 7, remaining: 2, total: 2, icon: "rocket", name: "火箭炮", level: 3 } }).big;
+  assert.deepEqual([rocket.icon, rocket.name, rocket.level, rocket.max], ["rocket", "火箭炮", 3, 7]);
+  assert.equal(model({}).drone, null);
+  assert.deepEqual(model({ drone: { icon: "laser", name: "激光", level: 3, count: 2 } }).drone, { icon: "laser", name: "激光", level: 3, count: 2 });
+  assert.throws(() => model({ drone: { level: 0, count: 1 } }), /invalid drone/);
 });
 
 test("a target at each of the eight bearings lands an arrow on the right edge at the right angle", () => {

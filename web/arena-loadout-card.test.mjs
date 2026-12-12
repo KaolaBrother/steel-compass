@@ -69,11 +69,11 @@ function buttonOf(c, slot, id) {
   return row.children[1].children.find((b) => b.dataset.choice === id);
 }
 
-test("the card offers three slots in Chinese; a locked choice shows its price in stars", () => {
+test("the card offers four slots in Chinese; a locked choice shows its price in stars", () => {
   const model = loadoutCardModel({ loadout: LOADOUT.start, stars: 5 });
-  assert.deepEqual(model.rows.map((r) => r.label), ["车体", "火炮", "支援"]);
+  assert.deepEqual(model.rows.map((r) => r.label), ["车体", "大炮", "无人机", "支援"]);
   const gun = model.rows[1].choices;
-  assert.deepEqual(gun.map((c) => [c.id, c.locked, c.price]), [["cannon", false, 0], ["autocannon", false, 4], ["howitzer", true, 10], ["railgun", true, 18]]);
+  assert.deepEqual(gun.map((c) => [c.id, c.locked, c.price]), [["cannon", false, 0], ["autocannon", false, 4], ["howitzer", true, 10], ["railgun", true, 18], ["rocket", true, 12], ["grenade", true, 24]]);
   const { c } = card(5);
   const rail = buttonOf(c, "gun", "railgun");
   assert.equal(rail.dataset.locked, "true");
@@ -98,11 +98,11 @@ test("touch or mouse: a tap selects an unlocked choice, a locked one stays put, 
   assert.deepEqual(changes, []);
   buttonOf(c, "hull", "scout").click();
   buttonOf(c, "support", "smoke").click();
-  assert.deepEqual(changes.at(-1), { hull: "scout", gun: "cannon", support: "smoke" });
+  assert.deepEqual(changes.at(-1), { hull: "scout", gun: "cannon", drone: "gun", support: "smoke" });
   assert.equal(buttonOf(c, "hull", "scout").classList.contains("is-selected"), true);
   assert.equal(c.startButton.textContent, LOADOUT_LABELS.start);
   c.startButton.click();
-  assert.deepEqual(starts, [{ hull: "scout", gun: "cannon", support: "smoke" }]);
+  assert.deepEqual(starts, [{ hull: "scout", gun: "cannon", drone: "gun", support: "smoke" }]);
 });
 
 test("keyboard: ←→ change the focused slot among unlocked choices, ↑↓ move between slots, Enter starts", () => {
@@ -120,7 +120,7 @@ test("keyboard: ←→ change the focused slot among unlocked choices, ↑↓ mo
   assert.equal(c.loadout().hull, "scout");
   assert.equal(c.key({ key: "q", code: "KeyQ" }), false);
   assert.equal(c.key({ key: "Enter", code: "Enter" }), true);
-  assert.deepEqual(starts, [{ hull: "scout", gun: "howitzer", support: "missiles" }]);
+  assert.deepEqual(starts, [{ hull: "scout", gun: "howitzer", drone: "gun", support: "missiles" }]);
   c.close();
   assert.equal(c.key({ key: "Enter", code: "Enter" }), false);
 });
@@ -134,7 +134,7 @@ test("gamepad: the d-pad changes the loadout and A starts", () => {
   c.poll(pad([15]));
   assert.equal(c.loadout().gun, "autocannon", "a held button moves once");
   c.poll(pad([0]));
-  assert.deepEqual(starts, [{ hull: "vanguard", gun: "autocannon", support: "missiles" }]);
+  assert.deepEqual(starts, [{ hull: "vanguard", gun: "autocannon", drone: "gun", support: "missiles" }]);
 });
 
 function cardWithMutators(stars, medals, mutators = [], loadout = LOADOUT.start) {
@@ -147,7 +147,7 @@ function cardWithMutators(stars, medals, mutators = [], loadout = LOADOUT.start)
 
 test("the mutator row appears only when medals are tracked; prices gate each choice", () => {
   const plain = loadoutCardModel({ loadout: LOADOUT.start, stars: 5 });
-  assert.deepEqual(plain.rows.map((r) => r.slot), ["hull", "gun", "support"]);
+  assert.deepEqual(plain.rows.map((r) => r.slot), ["hull", "gun", "drone", "support"]);
   const model = loadoutCardModel({ loadout: LOADOUT.start, stars: 5, medals: 5, mutators: ["mirror"] });
   const row = model.rows.at(-1);
   assert.equal(row.slot, "mutators");
@@ -179,7 +179,7 @@ test("tapping toggles unlocked mutators into the mutators list; locked ones stay
   assert.deepEqual(changes.at(-1).mutators, ["mirror"]);
   assert.equal(buttonOf(c, "mutators", "rush").classList.contains("is-selected"), false);
   c.startButton.click();
-  assert.deepEqual(starts.at(-1), { hull: "vanguard", gun: "cannon", support: "missiles", mutators: ["mirror"] });
+  assert.deepEqual(starts.at(-1), { hull: "vanguard", gun: "cannon", drone: "gun", support: "missiles", mutators: ["mirror"] });
 });
 
 test("keyboard: ←→ move the dashed cursor on the mutator row, Enter toggles the focused mutator", () => {
@@ -187,7 +187,8 @@ test("keyboard: ←→ move the dashed cursor on the mutator row, Enter toggles 
   c.key({ key: "ArrowDown", code: "ArrowDown" });
   c.key({ key: "ArrowDown", code: "ArrowDown" });
   c.key({ key: "ArrowDown", code: "ArrowDown" });
-  assert.equal(c.state().focus, 3);
+  c.key({ key: "ArrowDown", code: "ArrowDown" });
+  assert.equal(c.state().focus, 4);
   c.key({ key: "ArrowRight", code: "ArrowRight" });
   assert.deepEqual(c.loadout().mutators, []);
   c.key({ key: "Enter", code: "Enter" });
@@ -204,6 +205,7 @@ test("keyboard: ←→ move the dashed cursor on the mutator row, Enter toggles 
 
 test("the mutator multiplier label rides on each choice's description", () => {
   const { c } = cardWithMutators(5, 18);
+  c.key({ key: "ArrowDown", code: "ArrowDown" });
   c.key({ key: "ArrowDown", code: "ArrowDown" });
   c.key({ key: "ArrowDown", code: "ArrowDown" });
   c.key({ key: "ArrowDown", code: "ArrowDown" });

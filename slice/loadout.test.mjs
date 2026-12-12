@@ -86,10 +86,10 @@ function run(s, action, n) {
 }
 
 test("the starting loadout is the Vanguard with the cannon and the missile strike, as v9's player", () => {
-  assert.deepEqual(LOADOUT.start, { hull: "vanguard", gun: "cannon", support: "missiles" });
+  assert.deepEqual(LOADOUT.start, { hull: "vanguard", gun: "cannon", support: "missiles", drone: "gun" });
   const s = createArenaSlice(OPEN, { seed: 1 });
   const p = s.state.player;
-  assert.deepEqual(s.state.loadout, LOADOUT.start);
+  assert.deepEqual(s.state.loadout, { hull: "vanguard", gun: "cannon", support: "missiles" });
   assert.equal(p.hull, UNITS.player.hull);
   assert.equal(p.gun, UNITS.player.gun);
   assert.equal(p.sp, UNITS.player.sp);
@@ -394,8 +394,10 @@ test("unlocks are derived from stars through the one table, and a locked choice 
   assert.equal(at5.hull.scout.price, UNLOCKS.hull.scout.stars);
   const cheaper = { ...UNLOCKS, hull: { ...UNLOCKS.hull, scout: { stars: 3 } } };
   assert.equal(loadoutUnlocks(5, cheaper).hull.scout.unlocked, true);
-  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 13 }), { hull: "vanguard", gun: "cannon", support: "smoke" });
-  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 18 }), { hull: "bastion", gun: "railgun", support: "smoke" });
+  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 13 }), { hull: "vanguard", gun: "cannon", drone: "gun", support: "smoke" });
+  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 18 }), { hull: "bastion", gun: "railgun", drone: "gun", support: "smoke" });
+  assert.deepEqual(normalizeLoadout({ drone: "laser" }, { stars: 8 }).drone, "gun");
+  assert.deepEqual(normalizeLoadout({ drone: "laser" }, { stars: 9 }).drone, "laser");
   assert.deepEqual(normalizeLoadout({ hull: "tiger", gun: 7 }), LOADOUT.start);
   const all = loadoutUnlocks(Infinity);
   assert.ok(LOADOUT_SLOTS.every((slot) => Object.values(all[slot]).every((entry) => entry.unlocked)), "the unlock-all view opens every choice");
@@ -403,7 +405,7 @@ test("unlocks are derived from stars through the one table, and a locked choice 
 });
 
 test("a loadout run saves mid-flight, hydrates and replays to the same hash", () => {
-  for (const loadout of [{ gun: "howitzer", support: "air" }, { gun: "railgun", support: "smoke" }, { hull: "bastion", support: "fortify" }]) {
+  for (const loadout of [{ gun: "howitzer", support: "air" }, { gun: "railgun", support: "smoke" }, { hull: "bastion", support: "fortify" }, { gun: "grenade", drone: "micro" }, { gun: "rocket", drone: "laser" }]) {
     const stage = loadout.support === "fortify" ? RINGED : OPEN;
     const make = () => {
       const s = sim(stage, loadout, 9);

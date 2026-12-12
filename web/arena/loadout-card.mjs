@@ -1,11 +1,15 @@
-import { LOADOUT_CHOICES, LOADOUT_SLOTS, loadoutUnlocks } from "../../slice/loadout.mjs";
+import { arsenalLevel } from "../../slice/arsenal.mjs";
+import { LOADOUT_CHOICES, LOADOUT_SLOTS, loadoutUnlocks, normalizeLoadout } from "../../slice/loadout.mjs";
 import { MUTATOR_CHOICES, mutatorUnlocks, normalizeMutators } from "../../slice/mutators.mjs";
 import { UNLOCKS } from "../../slice/tuning.mjs";
 import { iconSvg } from "../icons.mjs";
 
 export const LOADOUT_LABELS = Object.freeze({
   title: "出战配置",
-  slots: Object.freeze({ hull: "车体", gun: "火炮", support: "支援", mutators: "变异" }),
+  slots: Object.freeze({ hull: "车体", gun: "大炮", drone: "无人机", support: "支援", mutators: "变异" }),
+  level: (n) => `${n}级`,
+  next: (n) => `★${n} 升级`,
+  maxed: "满级",
   start: "出击",
   stars: (n) => `★ ${n}`,
   price: (n) => `★${n}`,
@@ -19,11 +23,15 @@ export const LOADOUT_LABELS = Object.freeze({
 const PAD_DEADZONE = 0.5;
 const PAD_BUTTONS = Object.freeze({ 12: "up", 13: "down", 14: "left", 15: "right" });
 
+const SLOT_LINES = Object.freeze({ gun: "big", drone: "drone" });
+
 export function loadoutCardModel({ loadout, stars, medals = null, mutators = [], table = UNLOCKS }) {
   const unlocks = loadoutUnlocks(stars, table);
+  const pick = normalizeLoadout(loadout);
   const rows = LOADOUT_SLOTS.map((slot) => ({
     slot,
     label: LOADOUT_LABELS.slots[slot],
+    ...(SLOT_LINES[slot] ? { level: arsenalLevel(SLOT_LINES[slot], stars) } : {}),
     choices: LOADOUT_CHOICES[slot].map((choice) => ({
       id: choice.id,
       icon: choice.icon,
@@ -32,7 +40,7 @@ export function loadoutCardModel({ loadout, stars, medals = null, mutators = [],
       desc: choice.desc,
       price: unlocks[slot][choice.id].price,
       locked: !unlocks[slot][choice.id].unlocked,
-      selected: loadout[slot] === choice.id,
+      selected: pick[slot] === choice.id,
     })),
   }));
   if (medals !== null && medals !== undefined) {
@@ -147,7 +155,12 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
     rows = model.rows.map((data) => {
       const element = el("div", "aload-row");
       element.dataset.slot = data.slot;
-      element.append(el("span", "aload-slot", data.label));
+      const slotLabel = el("span", "aload-slot", data.label);
+      if (data.level) {
+        slotLabel.append(el("span", "aload-level", LOADOUT_LABELS.level(data.level.level)));
+        slotLabel.append(el("span", "aload-next", data.level.next === null ? LOADOUT_LABELS.maxed : LOADOUT_LABELS.next(data.level.next)));
+      }
+      element.append(slotLabel);
       const list = el("div", "aload-choices");
       const buttons = data.choices.map((choice) => {
         const button = el("button", "ui-button aload-choice");
