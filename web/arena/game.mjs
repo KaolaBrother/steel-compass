@@ -30,10 +30,12 @@ import { clampFocus, createFollowCamera, fitFollowView, playFootprint, poseFor, 
 import { createArenaFlow } from "./flow.mjs";
 import { createArenaCheckpoint, sameArenaCheckpointMutators } from "./checkpoint.mjs";
 import { createArenaHud } from "./hud.mjs";
+import { createMinimap } from "./minimap.mjs";
+import { createOrders } from "./orders.mjs";
 import { createArenaInput } from "./input.mjs";
 import { MAP_LABELS, createArenaCampaignMap } from "./campaign-map.mjs";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
-import { airShots, createLoadoutFx, missileShots } from "./loadout-fx.mjs";
+import { createLoadoutFx, missileShots } from "./loadout-fx.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
@@ -244,7 +246,6 @@ async function main() {
   const teachingRoot = document.getElementById("teaching");
   const pickRoot = document.getElementById("pick");
   const stickZone = document.getElementById("stick-zone");
-  const aimZone = document.getElementById("aim-zone");
   const stickEl = document.getElementById("stick");
   const stickBase = stickEl.querySelector(".stick-base");
   const stickNub = stickEl.querySelector(".stick-nub");
@@ -313,6 +314,7 @@ async function main() {
   const shots = createShots();
 
   const hud = createArenaHud(hudRoot);
+  const minimap = createMinimap(hudRoot, arena, theme.palette);
   const flow = createArenaFlow({ introSeconds: Infinity });
   const teaching = createArenaTeaching({ records });
   const hints = createHintLayer(teachingRoot);
@@ -340,7 +342,15 @@ async function main() {
   const input = createArenaInput({
     target: window,
     root: document.body,
-    controls: { move: stickZone, aim: aimZone, support: hud.buttons.get("support")?.element ?? null, ability: hud.buttons.get("ability")?.element ?? null },
+    orders: createOrders({
+      simulation: () => flow.screen === "play" ? session.sim : null,
+      project: (x, y, h) => worldToScreen(basis, x, y, h, viewport),
+      unproject: (x, y) => {
+        const point = screenToGround(basis, x, y, viewport, lastPlayer.h);
+        return point && screenToGround(basis, x, y, viewport, height(point.x, point.y));
+      },
+    }),
+    controls: { field: canvas, move: stickZone, aim: hud.fire, support: hud.buttons.get("support")?.element ?? null, ability: hud.buttons.get("ability")?.element ?? null },
     project: (cx, cy) => screenToGround(basis, cx, cy, viewport, lastPlayer.h),
     playerPosition: () => lastPlayer,
   });
@@ -355,6 +365,7 @@ async function main() {
   });
 
   const coarse = window.matchMedia?.("(pointer: coarse)").matches === true;
+  if (coarse) document.body.dataset.touch = "true";
   const pending = [];
   const medalEvents = [];
   const telegraphs = createTelegraphs();
@@ -840,8 +851,9 @@ async function main() {
       if (player) lastPlayer = { x: player.x, y: player.y, h: player.h, tx: player.tx, ty: player.ty, vx: player.vx, vy: player.vy };
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
-      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...airShots(state.air), ...missileShots(state.missiles.missiles)], events, markers: session.markers() });
-      loadoutFx.frame({ time: state.time, world: state.world, air: state.air, events });
+      const markers = session.markers();
+      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...missileShots(state.missiles.missiles)], events, markers });
+      loadoutFx.frame({ time: state.time, world: state.world, air: state.air, effects: state.missiles.effects, events });
       if (state.world.storm !== undefined) {
         const veil = veilLevel(stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z)).k);
         if (veil !== lookVeil && quality.preset.look) {
@@ -886,7 +898,9 @@ async function main() {
       alarm.update(state.world, state.time);
 
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
-      const model = arenaHudModel(hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level, glints: telegraphs.ids() }), {
+      const readout = hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level, glints: telegraphs.ids() });
+      if (screen === "play") minimap(state, readout, markers.gates);
+      const model = arenaHudModel(readout, {
         project,
         protectedRect: protectedRect(hud, viewport),
         viewport,
@@ -915,7 +929,7 @@ async function main() {
         const sp = worldToScreen(basis, state.player.x, state.player.y, state.player.h, viewport);
         hintObstacles.push({ x: sp.x - 44, y: sp.y - 82, w: 88, h: 96 });
       }
-      for (const el of hudRoot.querySelectorAll(".ahud-fire, .ahud-button")) {
+      for (const el of hudRoot.querySelectorAll(".ahud-fire, .ahud-button, .ahud-map")) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) hintObstacles.push({ x: r.left, y: r.top, w: r.width, h: r.height });
       }

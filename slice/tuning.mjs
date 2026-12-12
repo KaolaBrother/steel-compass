@@ -510,8 +510,8 @@ export const ARENA_VIEW = Object.freeze({
   camera: Object.freeze({
     fov: 36,
     elevation: 58,
-    groundWidth: Object.freeze({ landscape: 30, portrait: 17 }),
-    largeScreen: Object.freeze({ minShortSide: 600, groundWidth: Object.freeze({ landscape: 38, portrait: 25 }) }),
+    groundWidth: Object.freeze({ landscape: 34, portrait: 18.5 }),
+    largeScreen: Object.freeze({ minShortSide: 600, groundWidth: Object.freeze({ landscape: 42, portrait: 27 }) }),
     aimLead: 3,
     velocityLead: 0.35,
     spring: 6,

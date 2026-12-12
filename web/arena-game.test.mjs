@@ -224,7 +224,6 @@ test("each teaching beat shows once: driving, aiming, the back-step and armour f
   const moved = run(0.1);
   assert.deepEqual(moved.hide, ["drive"]);
   state.enemies = [{ id: 4, x: 0, y: -12 }];
-  state.playerFc.target = 4;
   run(0.1);
   assert.ok(shown.includes("aim"));
   const fired = run(0.1, [{ type: "shot-fired", owner: 0 }]);

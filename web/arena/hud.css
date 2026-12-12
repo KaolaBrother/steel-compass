@@ -25,6 +25,7 @@
 }
 
 .ahud-band {
+  pointer-events: auto;
   position: absolute;
   top: 0;
   right: 0;
@@ -498,6 +499,8 @@ body[data-screen="intro"] .ahud-callouts {
 }
 
 .ahud-fire {
+  pointer-events: auto;
+  touch-action: none;
   --ratio: 1;
   position: absolute;
   right: calc(max(16px, var(--ui-safe-right)) + 10px);
@@ -765,5 +768,34 @@ body[data-screen="intro"] .ahud-callouts {
   .ahud-arrow[data-pulse="true"] {
     animation: none;
     box-shadow: 0 0 0 2px var(--ui-alert), 0 0 14px var(--ui-alert);
+  }
+}
+
+.ahud-map {
+  position: absolute;
+  left: max(12px, var(--ui-safe-left));
+  bottom: max(12px, var(--ui-safe-bottom));
+  width: clamp(92px, 18vmin, 164px);
+  border: 1px solid var(--ui-plate-line);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px #0006;
+}
+
+body:not([data-screen="play"]) .ahud-map {
+  display: none;
+}
+
+body[data-touch] .ahud-map {
+  bottom: auto;
+  top: calc(var(--ahud-height) + 10px);
+}
+
+@media (orientation: portrait) and (max-width: 599px) {
+  body[data-touch] .ahud-map {
+    top: auto;
+    bottom: max(10px, var(--ui-safe-bottom));
+    left: 54%;
+    transform: translateX(-50%);
+    width: min(23vw, 90px);
   }
 }

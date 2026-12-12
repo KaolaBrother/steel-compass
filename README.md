@@ -61,9 +61,9 @@ A bare URL boots the campaign map. Query parameters:
 
 | Action | Keyboard/mouse | Touch | Gamepad |
 | --- | --- | --- | --- |
-| Drive | Arrow keys or WASD | on-screen joystick | left stick |
-| Aim | mouse | aim zone | right stick |
-| Fire | Space | fire button | button 7 |
+| Drive | Click ground, arrows or WASD | tap ground or use the left stick | left stick |
+| Aim | mouse | drag the fire button | right stick |
+| Fire | Click an enemy or press Space | tap an enemy or the fire button | button 7 |
 | Ability | Shift or right mouse button | ability button | button 6 |
 | Support | Q | support button | button 2 |
 | Pause | Escape or P | pause button | Start |
@@ -71,8 +71,8 @@ A bare URL boots the campaign map. Query parameters:
 | Continue a saved run | C on the menu | the Continue action | — |
 
 The touch controls appear only when the pointer is coarse or the first touch has
-arrived. Firing also follows the aim: a click or a gamepad trigger fires toward the
-aim point.
+arrived. Selecting a tank or bunker fires once when the turret lines up. The
+minimap shows your heading, enemies, reinforcement gates and objectives.
 
 ## Ten stages, five looks, one day
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Scene } from "@vrpai/sdk";
 
-import { LOADOUT_FX, airShots, cloudGeometry, createLoadoutFx, missileShots, planeGeometry } from "./arena/loadout-fx.mjs";
+import { LOADOUT_FX, cloudGeometry, createLoadoutFx, missileShots, planeGeometry } from "./arena/loadout-fx.mjs";
 
 function meshesIn(scene) {
   const out = [];
@@ -44,10 +44,27 @@ test("smoke clouds, rail beams and the bomber enter the scene while live and lea
   assert.equal(meshesIn(scene).length, 0);
 });
 
-test("lobs, bombs and missiles are drawn through the shell effect as shots with a height", () => {
-  const bombs = airShots({ bombs: [{ id: 3, position: { x: 1, y: 6, z: -2 } }] });
-  assert.deepEqual(bombs, [{ id: "bomb:3", x: 1, y: -2, h: 6, dx: 0, dy: 1, faction: "player" }]);
-  assert.deepEqual(airShots(null), []);
+test("falling bombs and both blast sources use pooled meshes independent of bloom", () => {
+  const scene = new Scene();
+  const fx = createLoadoutFx(scene, { height: () => 2 });
+  const position = { x: 1, y: 6, z: -2 };
+  const air = { bombs: [{ position, rotationZ: 1 }], explosions: [{ position, age: 0.2, maxRadius: 3 }] };
+  const effects = [{ type: "missile-explosion", x: 3, y: 4, altitude: -0.1, age: 0.1, radius: 1.6 }];
+  const frame = { time: 0, air, effects, events: [] };
+  fx.frame(frame);
+  const meshes = meshesIn(scene);
+  assert.equal(meshes.length, 5);
+  assert.equal(meshes.find((m) => m.name === "fx:arena:bomb:0").position.y, 6);
+  assert.ok(meshes.every((m) => m.position.y > 2 && !m.castShadow));
+  fx.frame({ time: 1, events: [] });
+  assert.equal(meshesIn(scene).length, 0);
+  fx.frame(frame);
+  assert.ok(meshesIn(scene).every((m) => meshes.includes(m)));
+  fx.clear();
+  assert.equal(meshesIn(scene).length, 0);
+});
+
+test("missiles keep their flight height through the shell effect", () => {
   const [m] = missileShots([{ id: "missile-2", x: 4, y: 5, altitude: 2, dx: 0, dy: 0, source: { faction: "player" } }]);
   assert.deepEqual([m.id, m.h, m.dx, m.dy, m.faction], ["missile-2", 2, 0, 1, "player"]);
 });

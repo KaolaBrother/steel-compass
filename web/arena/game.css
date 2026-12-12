@@ -19,33 +19,23 @@ body {
   touch-action: none;
 }
 
-#stick-zone,
-#aim-zone {
-  position: fixed;
-  top: 0;
+#stick-zone {
   z-index: 2;
-  width: 50%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
+  border-radius: 50%;
   touch-action: none;
 }
 
-#stick-zone {
-  left: 0;
-}
-
-#aim-zone {
-  right: 0;
+#stick-zone,
+#stick {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: min(37vw, 144px);
+  height: min(37vw, 144px);
 }
 
 #stick {
-  position: fixed;
   z-index: 3;
-  left: max(16px, env(safe-area-inset-left, 0px));
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  width: 144px;
-  height: 144px;
   pointer-events: none;
 }
 
@@ -348,8 +338,7 @@ body {
 }
 
 body[data-screen="refused"] #stick,
-body[data-screen="refused"] #stick-zone,
-body[data-screen="refused"] #aim-zone {
+body[data-screen="refused"] #stick-zone {
   display: none;
 }
 
@@ -381,7 +370,6 @@ body[data-screen="refused"] #aim-zone {
 
 @media (pointer: fine) {
   body:not([data-touch]) #stick-zone,
-  body:not([data-touch]) #aim-zone,
   body:not([data-touch]) #stick {
     display: none;
   }

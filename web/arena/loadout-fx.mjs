@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { enter, leave } from "../fx-park.mjs";
-import { mergeUv2Geometries, uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
+import { flatRingGeometry, mergeUv2Geometries, uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
 import { facingYaw } from "./tank-view.mjs";
 
 export const LOADOUT_FX = Object.freeze({
@@ -37,6 +37,11 @@ export function planeGeometry() {
 export function createLoadoutFx(scene, { height = () => 0 } = {}) {
   const smokeMaterial = new MeshStandardMaterial({ color: LOADOUT_FX.smoke.color, transparent: true, opacity: LOADOUT_FX.smoke.opacity, depthWrite: false, roughness: 1, metalness: 0 });
   const beamMaterial = new MeshStandardMaterial({ color: LOADOUT_FX.beam.color, emissive: LOADOUT_FX.beam.color, emissiveIntensity: 2.4, roughness: 0.4, metalness: 0 });
+  const bombMaterial = new MeshStandardMaterial({ color: 0x37241b, emissive: 0xfc4908, emissiveIntensity: 0.9 });
+  const flashMaterial = new MeshStandardMaterial({ color: 0xffab25, emissive: 0xff6508, emissiveIntensity: 2.6 });
+  const ringMaterial = new MeshStandardMaterial({ color: 0xffdf75, emissive: 0xff9d20, emissiveIntensity: 2 });
+  const bombs = [];
+  const blasts = [];
   const clouds = [];
   const beams = [];
   let bomber = null;
@@ -110,6 +115,47 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
     }
   }
 
+  function syncOrdnance(air, effects) {
+    let falling = 0;
+    for (const { position: p, rotationZ } of air?.bombs ?? []) {
+      const bomb = bombs[falling] ??= mesh(uv2SphereGeometry(0.38, 10, 6), bombMaterial, `fx:arena:bomb:${falling}`);
+      bomb.position.set(p.x, Math.max(p.y, height(p.x, p.z) + 0.35), p.z);
+      bomb.scale.set(1, 1.7, 1);
+      bomb.rotation.z = rotationZ;
+      enter(scene, bomb);
+      falling += 1;
+    }
+    for (let i = falling; i < bombs.length; i++) leave(bombs[i]);
+
+    let count = 0;
+    function blast(x, y, altitude, age, radius) {
+      if (age >= 0.6) return;
+      const { flash, ring } = blasts[count] ??= {
+        flash: mesh(cloudGeometry(), flashMaterial, `fx:arena:flash:${count}`),
+        ring: mesh(flatRingGeometry(1, 0.9), ringMaterial, `fx:arena:wave:${count}`),
+      };
+      const ground = height(x, y);
+      const size = radius * Math.min(0.7, 0.15 + age * 5, (0.6 - age) * 1.6);
+      const wave = radius * Math.min(1, 0.15 + age * 5);
+      flash.position.set(x, Math.max(altitude, ground + 0.45), y);
+      flash.scale.set(size, size, size);
+      ring.position.set(x, ground + 0.09, y);
+      ring.scale.set(wave, 1, wave);
+      enter(scene, flash);
+      if (age < 0.42) enter(scene, ring);
+      else leave(ring);
+      count += 1;
+    }
+    for (const e of effects) {
+      if (e.type === "missile-explosion" && e.cause !== "cleared") blast(e.x, e.y, e.altitude, e.age, e.radius);
+    }
+    for (const e of air?.explosions ?? []) blast(e.position.x, e.position.z, e.position.y, e.age, e.maxRadius);
+    for (let i = count; i < blasts.length; i++) {
+      leave(blasts[i].flash);
+      leave(blasts[i].ring);
+    }
+  }
+
   function syncBomber(pass) {
     const flying = pass !== null && pass !== undefined && pass.bomber?.active === true;
     if (flying && !bomber) bomber = mesh(planeGeometry(), new MeshStandardMaterial({ color: LOADOUT_FX.bomber.color, roughness: 0.7, metalness: 0.2 }), "fx:arena:bomber");
@@ -127,13 +173,15 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
   }
 
   return {
-    frame({ time, world, air, events }) {
+    frame({ time, world, air, effects = [], events }) {
       for (const e of events) if ((e.type === "shot-fired" || e.type === "enemy-shot-fired") && e.beam === true) startBeam(e, time);
       syncBeams(time);
       syncSmoke(world?.smoke ?? [], time);
       syncBomber(air);
+      syncOrdnance(air, effects);
     },
     clear() {
+      syncOrdnance(null, []);
       for (const slot of clouds) {
         slot.id = null;
         leave(slot.mesh);
@@ -150,16 +198,13 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
         clouds: clouds.filter((s) => s.id !== null).length,
         beams: beams.filter((s) => s.mesh.parent).length,
         bomber: bomberShown,
+        bombs: bombs.filter((m) => m.parent).length,
+        blasts: blasts.filter((b) => b.flash.parent).length,
         pool: { clouds: clouds.length, beams: beams.length, bomber: bomber ? 1 : 0 },
         started: { ...stats },
       };
     },
   };
-}
-
-export function airShots(pass) {
-  if (!pass) return [];
-  return pass.bombs.map((bomb) => ({ id: `bomb:${bomb.id}`, x: bomb.position.x, y: bomb.position.z, h: bomb.position.y, dx: 0, dy: 1, faction: "player" }));
 }
 
 export function missileShots(missiles) {

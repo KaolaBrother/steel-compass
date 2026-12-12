@@ -175,6 +175,12 @@ export function stepFireControl(fc, tank, action, view = {}) {
   tickReload(fc);
   const aim = action?.aim;
   const al = aim ? Math.sqrt(aim.x * aim.x + aim.y * aim.y) : 0;
+  if (action?.manual) {
+    fc.target = null;
+    fc.solved = false;
+    if (al > 0) slewTurret(tank, aim.x, aim.y);
+    return action.fire === true && fc.reload === 0 ? shoot(fc, tank) : false;
+  }
   const candidates = candidatesFor(tank, view.tanks ?? [], view.visible);
   if (al > 0) {
     const ax = aim.x / al;
