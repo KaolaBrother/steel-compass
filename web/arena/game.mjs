@@ -275,6 +275,7 @@ async function main() {
 
   const lightPool = createLightPool(engine, quality.preset);
   const theme = { ...stageTheme(chosen.level), lamps: [] };
+  theme.fog = { ...theme.fog, density: theme.fog.density / ARENA_VIEW.camera.viewScale };
   const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize });
   let lighting = applyStageTheme(engine, theme, quality.preset);
   let lookPass = applyLook(engine, quality.preset, theme.look);
@@ -654,7 +655,7 @@ async function main() {
     viewport = { w: cssWidth, h: cssHeight };
     fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight), play: playInsets(hud, stickEl, viewport) });
     pose = follow.refit(fit);
-    shadow.reframe(shadowSpec(fit.class).half);
+    shadow.reframe(shadowSpec(fit.class, viewFootprint(fit, ARENA_VIEW.shots.flyover.dolly), shadow.basis).half);
     applyCamera();
     flush();
   }

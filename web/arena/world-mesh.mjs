@@ -172,7 +172,7 @@ function groundLayer(arena, world, b, P) {
 
 function apronLayer(arena, b, P) {
   const g = createBuilder();
-  const pad = ARENA_VIEW.camera.outlineMargin + 14;
+  const pad = ARENA_VIEW.camera.apronPadding;
   const apron = [[b.minX - pad, b.minY - pad], [b.maxX + pad, b.minY - pad], [b.maxX + pad, b.maxY + pad], [b.minX - pad, b.maxY + pad]];
   g.fill(apron, () => WORLD_LAYERS.apron, P.apron);
   return g;

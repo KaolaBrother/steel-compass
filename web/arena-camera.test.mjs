@@ -18,7 +18,7 @@ import {
 } from "./arena/camera.mjs";
 import { buildScene } from "./arena/scenes.mjs";
 import { createPoseScript } from "./arena/script.mjs";
-import { createShadowFollow, shadowHalfNeeded, shadowTexel, sunBasis } from "./arena/shadow-follow.mjs";
+import { createShadowFollow, shadowHalfNeeded, shadowSpec, shadowTexel, sunBasis } from "./arena/shadow-follow.mjs";
 import { STAGE_THEMES } from "./stage-themes.mjs";
 
 const C = ARENA_VIEW.camera;
@@ -73,19 +73,44 @@ test("the large-screen class widens the ground view only from the table's short 
   assert.equal(fitFollowView({ aspect: 1280 / 800, shortSide: 500 }).class, "standard");
 });
 
-test("the shadow frustum sized to the large view covers every caster in it, at the stated texel", () => {
+const SCREENS = [[390, 844, 18.5], [844, 390, 34], [768, 1024, 27], [1024, 768, 42], [800, 1280, 27], [1280, 800, 42]];
+
+test("phone and tablet views widen by 50% without changing the follow window", () => {
+  for (const [w, h, previous] of SCREENS) {
+    const fit = fitFollowView({ aspect: w / h, shortSide: Math.min(w, h) });
+    assert.equal(fit.width, previous * 1.5);
+    const distance = Math.hypot(fit.eye.y, fit.eye.z);
+    assert.ok(Math.abs(2 * fit.tanX * distance * 0.98 - previous * 1.5) < EPS);
+    for (const dolly of [C.dolly.near, C.dolly.far, ARENA_VIEW.shots.flyover.dolly]) {
+      const view = viewFootprint(fit, dolly);
+      const play = playFootprint(fit, dolly);
+      for (const key of Object.keys(view)) assert.ok(Math.abs(view[key] - play[key] * 1.5) < EPS);
+      assert.ok(Math.hypot(fit.eye.y * dolly, fit.eye.z * dolly - view.minZ, view.maxX) < fit.far);
+    }
+  }
+});
+
+test("the shadow frustum covers the wide view through the flyover without enlarging the map", () => {
   const S = ARENA_VIEW.shadow;
   for (const [half, mapSize] of [[S.half, S.mapSize], [S.large.half, S.large.mapSize]]) {
     assert.ok(Math.abs(shadowTexel(half, mapSize) - S.texel) < 1e-9, `texel ${shadowTexel(half, mapSize)} != ${S.texel}`);
   }
   assert.ok(shadowTexel(S.half, S.large.mapSize) <= S.texel, "a larger map only refines the texel");
   const suns = Object.values(STAGE_THEMES).map((t) => t.sun);
-  for (const [w, h] of [[1280, 800], [800, 1280]]) {
+  for (const [w, h] of SCREENS) {
     const fit = fitFollowView({ aspect: w / h, shortSide: Math.min(w, h) });
-    const foot = viewFootprint(fit);
+    const widest = viewFootprint(fit, ARENA_VIEW.shots.flyover.dolly);
     for (const sun of suns) {
-      const need = shadowHalfNeeded(foot, sunBasis(sun.azimuthDeg, sun.elevationDeg));
-      assert.ok(need <= S.large.half, `${w}x${h} sun ${sun.azimuthDeg}/${sun.elevationDeg}: needs ${need.toFixed(2)} > ${S.large.half}`);
+      const basis = sunBasis(sun.azimuthDeg, sun.elevationDeg);
+      const { half, mapSize } = shadowSpec(fit.class, widest, basis);
+      assert.equal(mapSize, fit.class === "large" ? S.large.mapSize : S.mapSize);
+      for (const dolly of [C.dolly.near, C.dolly.far, ARENA_VIEW.shots.flyover.dolly]) {
+        const foot = viewFootprint(fit, dolly);
+        const need = shadowHalfNeeded(foot, basis);
+        assert.ok(need + shadowTexel(half, mapSize) <= half, `${w}x${h} sun ${sun.azimuthDeg}/${sun.elevationDeg}`);
+        const depth = Math.abs(basis.d[0]) * (foot.maxX - foot.minX) + Math.abs(basis.d[2]) * (foot.maxZ - foot.minZ);
+        assert.ok(depth + 2 * ARENA_VIEW.heights.full < S.far - S.near);
+      }
     }
   }
 });
@@ -183,10 +208,16 @@ test("the dolly runs 1.0 to 1.15 over the table's time and back", () => {
   assert.equal(pose.dolly, C.dolly.near);
 });
 
-test("the view rectangle stays inside the arena outline plus the margin on every route, aspect and dolly", () => {
+function followRect(fit, pose) {
+  const f = playFootprint(fit, pose.dolly);
+  return { minX: f.minX + pose.focus.x, maxX: f.maxX + pose.focus.x, minZ: f.minZ + pose.focus.y, maxZ: f.maxZ + pose.focus.y };
+}
+
+test("the follow window stays in bounds and the widened view stays on the apron on every route, aspect and dolly", () => {
   for (const name of ["proving-ground", "budget"]) {
     const scene = buildScene(name);
     const limits = outlineLimits(scene.compiled.outline);
+    const apron = outlineLimits(scene.compiled.outline, C.apronPadding);
     for (const aspect of ASPECTS) {
       const fit = fitFollowView({ aspect });
       const script = createPoseScript(scene.compiled, scene.tanks);
@@ -194,7 +225,8 @@ test("the view rectangle stays inside the arena outline plus the margin on every
       for (let k = 0; k < 60 * 40; k += 1) {
         script.step(SIM.dt);
         const pose = camera.step(SIM.dt, script.capture()[0], { zoom: Math.floor(k / 150) % 2 === 1 });
-        assert.ok(centredWhereTooBig(pose.footprint, limits), `${name} aspect ${aspect.toFixed(2)} step ${k}: ${JSON.stringify(pose.footprint)}`);
+        assert.ok(inside(pose.footprint, apron));
+        assert.ok(centredWhereTooBig(followRect(fit, pose), limits), `${name} aspect ${aspect.toFixed(2)} step ${k}: ${JSON.stringify(pose.footprint)}`);
       }
     }
   }
@@ -213,9 +245,10 @@ test("a focus pinned to a corner is held inside the outline plus the margin", ()
   const camera = createFollowCamera({ outline: compiled.outline, fit, start: { x: 0, y: 0 } });
   camera.pin({ x: -100, y: -100 });
   const pose = camera.snap({ x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0 });
-  assert.ok(inside(pose.footprint, limits));
-  assert.ok(Math.abs(pose.footprint.minX - limits.minX) < 1e-9 && Math.abs(pose.footprint.minZ - limits.minZ) < 1e-9, "pressed into the corner");
-  const clamped = clampFocus({ x: 1e3, y: 0 }, viewFootprint(fit), limits);
+  const rect = followRect(fit, pose);
+  assert.ok(inside(rect, limits));
+  assert.ok(Math.abs(rect.minX - limits.minX) < 1e-9 && Math.abs(rect.minZ - limits.minZ) < 1e-9, "pressed into the corner");
+  const clamped = clampFocus({ x: 1e3, y: 0 }, playFootprint(fit), limits);
   assert.ok(clamped.x < 1e3);
 });
 
@@ -261,16 +294,16 @@ function stageOutlines() {
   return ARENA_REGISTRY.map((entry) => ({ number: entry.number, outline: compileArena(entry.stage.arena).outline }));
 }
 
-test("a portrait phone's play window clamps the camera; landscape and desktop keep the full view rectangle", () => {
+test("a portrait phone's play window clamps the camera; landscape and desktop ignore portrait insets", () => {
   for (const phone of PHONES) {
     const fit = phoneFit(phone);
     assert.deepEqual(fit.play, { top: phone.top / phone.h, bottom: phone.bottom / phone.h });
-    for (const dolly of [C.dolly.near, C.dolly.far]) {
+    for (const dolly of [C.dolly.near, C.dolly.far, ARENA_VIEW.shots.flyover.dolly]) {
       const view = viewFootprint(fit, dolly);
       const play = playFootprint(fit, dolly);
       assert.ok(play.minZ > view.minZ && play.maxZ < view.maxZ, "the window sits inside the view rows");
       assert.ok(play.maxX < view.maxX && play.minX > view.minX, "the window takes the narrow lower row's width");
-      assert.ok(view.minZ - play.minZ > -ARENA_VIEW.camera.outlineMargin - 14 && view.maxZ - play.maxZ < ARENA_VIEW.camera.outlineMargin + 14, "the full view stays on the apron");
+      assert.ok(Math.max(play.minZ - view.minZ, view.maxZ - play.maxZ) + C.outlineMargin < C.apronPadding, "the full view stays on the apron");
     }
     const camera = createFollowCamera({ outline: buildScene("proving-ground").compiled.outline, fit, start: { x: 0, y: 0 } });
     const pose = settle(camera, { x: 0, y: -100, tx: 0, ty: -1, vx: 0, vy: 0 }, false);
@@ -282,7 +315,7 @@ test("a portrait phone's play window clamps the camera; landscape and desktop ke
   for (const aspect of [16 / 9, 1280 / 800, 956 / 440]) {
     const fit = fitFollowView({ aspect, play: { top: 0.2, bottom: 0.2 } });
     assert.equal(fit.play, null);
-    assert.deepEqual(playFootprint(fit), viewFootprint(fit));
+    assert.deepEqual(playFootprint(fit), playFootprint(fitFollowView({ aspect })));
   }
   assert.equal(fitFollowView({ aspect: 440 / 956 }).play, null);
 });

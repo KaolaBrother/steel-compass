@@ -91,8 +91,9 @@ export function viewFootprint(fit, dolly = 1, ground = 0) {
 }
 
 export function playFootprint(fit, dolly = 1, ground = 0) {
-  if (!fit.play) return viewFootprint(fit, dolly, ground);
-  const eye = dollyEye(fit, dolly);
+  const followDolly = dolly / C.viewScale;
+  if (!fit.play) return viewFootprint(fit, followDolly, ground);
+  const eye = dollyEye(fit, followDolly);
   const frame = basis(eye, fit.look);
   const topRow = 1 - 2 * fit.play.top;
   const bottomRow = -1 + 2 * fit.play.bottom;
