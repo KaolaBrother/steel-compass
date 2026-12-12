@@ -8,8 +8,8 @@ the engine binary itself is never rebuilt here).
 
 ## Requirements
 
-- Node.js >= 20.19 and `openssl` (macOS ships both)
-- A WebGPU-capable browser (Chrome/Edge on macOS; Safari 18+)
+- Node.js >= 20.19, npm and `openssl`
+- A WebGPU-capable browser
 
 ## Build (clean checkout)
 
@@ -32,12 +32,12 @@ First run generates a self-signed localhost certificate into `.certs/` (gitignor
 The server binds `https://localhost:8443` — open it in your browser and accept
 the certificate prompt. `PORT=<port>` overrides the port. The server maps `/slice/`
 to the repository's `slice/` directory and `/game-revision.txt` reports the
-checkout's HEAD for the page footer; every other path serves a file under `web/`,
+checkout's HEAD at server startup. Other paths serve files under `web/`,
 so the page also plays from a nested path on a static host.
 
-`index.html` loads `arena/game.mjs` as a module and boots the campaign map when
-the URL carries no stage query. `?stage=N` opens campaign stage N, `?run=gauntlet`
-the 远征 endless run, `?day=YYYY-MM-DD` its day seed, `?phase=N` a mid-stage start,
+`index.html` loads `arena/game.mjs` as a module and boots the campaign map
+at the bare URL. `?stage=N` opens campaign stage N, `?run=gauntlet`
+the ten-stage 远征 run, `?day=YYYY-MM-DD` its day seed, `?phase=N` a mid-stage start,
 `?seed=N` a fixed seed, `?mut=<id>+<id>` mutators, `?kit=<name>` a proving-kit
 stage with `?theme=N` its look, `?quality=high|low` a quality tier,
 `?unlock=all` every stage, and `?save=0` disables the checkpoint autosave.
@@ -60,12 +60,16 @@ The arena page modules live in `arena/`:
   `arena/pick-screen.mjs`, `arena/teaching.mjs` — the DOM surfaces: stage intro
   and results, the playing HUD, the pre-stage loadout card, the upgrade pick
   screen and the first-run teaching overlay. `arena/quality-control.mjs` is the
-  画质 row (自动 / 高 / 低) the campaign map and the pause card share. `../stage-flow.mjs` builds the
-  results tally model and `../stage-panels.mjs` draws it.
-- `arena/input.mjs` — battlefield taps, keyboard/mouse, touch joystick and fire button, and the
-  standard gamepad (left stick drives, right stick aims, buttons 7/6/2 are
-  fire/ability/support). Touch controls appear only for a coarse pointer or
-  after the first touch.
+  画质 row (自动 / 高 / 低) the campaign map and the pause card share. `stage-flow.mjs` builds the
+  results tally model and `stage-panels.mjs` draws it.
+- `arena/input.mjs` and `arena/orders.mjs` — mouse clicks route to ground or fire
+  once at a selected enemy. On touch, steer with the left stick and tap anywhere
+  on the battlefield to fire once at that point. Drag the fire button to aim
+  while firing. There is no aim line. Touch controls appear on a coarse pointer
+  or after the first touch. On a gamepad the left stick drives, the right stick
+  aims and buttons 7/6/2 fire, lay a mine and call support.
+- `arena/minimap.mjs` — terrain, player heading, enemies, gates and objectives.
+- `arena/loadout-fx.mjs` — support effects, including missile strikes and bomber passes.
 - `arena/stage-route.mjs` — the `?stage`/`?run`/`?day` URL contract and page
   titles (`钢铁罗盘 · <title>`).
 - `arena/world-mesh.mjs` and the look modules `arena/courtyard.mjs`,
@@ -88,10 +92,9 @@ The arena page modules live in `arena/`:
   stage-play harness the tests and capture book drive.
 - `arena/camera.mjs` — the free camera fit (`frameView`), `arena/session.mjs`
   the per-stage engine session, `arena/checkpoint.mjs`/`arena/records.mjs` the
-  v2 storage (keys `3dbattlecity:checkpoint:v2`, `3dbattlecity:records:v2`,
-  `3dbattlecity:gauntlet:run`; v1 keys are read once and migrated, never
-  written), and the view modules for tanks, props, shots, telegraphs, fires,
-  markers and shadows.
+  campaign saves and records. Records also manage session storage for Gauntlet
+  runs and automatic quality. See the [save rules](../docs/save-format.md) for
+  keys and v1 migration.
 
 The shared modules in `web/` serve that page:
 
@@ -117,7 +120,7 @@ The shared modules in `web/` serve that page:
 - `camera-feedback.mjs`, `feel.mjs` — hit-stop, shake and the light/medium/heavy
   response tiers keyed by sim event.
 - `audio.mjs`, `bgm.mjs`, `audio/` — the cue mixer (at most eight voices) and
-  the local MP3 loops; M toggles mute everywhere. A cue is one to three buffer
+  the local MP3 loops; M toggles mute during play. A cue is one to three buffer
   layers: the decoded stem from `audio/sfx/` when it is ready, the seeded
   procedural recipe of `audio/sfx-synth.mjs` otherwise. Effects and music share
   one dry bus, one convolution reverb, one compressor and a soft ceiling.
@@ -132,7 +135,7 @@ The shared modules in `web/` serve that page:
 
 The tanks, bosses and objective units are authored in Forma, the modelling
 language of the vrpai toolchain, and baked ahead of time; the page never runs
-Forma. To change a model, edit its `models/src/<name>.forma` and re-bake:
+Forma. To change a model, edit its `models/src/<name>.forma` and re-bake from the repository root.
 
 ```sh
 npm install --prefix <scratch> forma-3d

@@ -270,9 +270,10 @@ it is fixed.
 The values are one table, `STAKES` in [`slice/stakes.mjs`](../slice/stakes.mjs); the
 simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
 
-- **Lives.** A new campaign starts with 3. An extra life raises the count to at most 9; a
-  clear without losing a life raises it to at most 5. Game over offers a retry of the
-  current stage with the score it had at stage entry and 3 lives; campaign progress is kept.
+- **Lives.** A fresh campaign stage or retry starts at zero points with 3 lives on
+  Standard or 5 on Easy. Campaign records persist. An extra life raises the count to
+  at most 9. A clear without losing a life adds one if below 5. The Gauntlet carries
+  score and lives between stages and restarts from stage 1 after game over.
 - **Difficulty.** The campaign map toggles 简单 (Easy) and 标准 (Standard, the default);
   the values are `DIFFICULTY` in [`slice/tuning.mjs`](../slice/tuning.mjs). Easy starts a
   stage with 2 more lives, slows enemy reloads ×1.6, lengthens the barrel glint ×1.8, slows
@@ -289,10 +290,10 @@ simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
 - **Clear bonuses.** No life lost 1,000; strictly under the authored par 500.
 - **Stars.** One for clearing, a second for losing no life, a third for also beating par.
 - **Records.** [`web/arena/records.mjs`](../web/arena/records.mjs) keeps
-  `3dbattlecity:records:v2`: per stage the best score, best time, stars, medals and loadout,
-  plus `unlockedThrough` and the best Gauntlet run. Clearing stage N unlocks N+1. A missing
-  v2 key is seeded once from `3dbattlecity:records:v1`; the v1 key is never written. The
-  results and map read this record through [`web/stage-flow.mjs`](../web/stage-flow.mjs)
+  `3dbattlecity:records:v2`: best score, best time, stars and medals per stage,
+  plus the selected loadout, `unlockedThrough` and the best Gauntlet run. Clearing stage N
+  unlocks N+1. Missing or unreadable v2 records are seeded from the read-only
+  `3dbattlecity:records:v1` key. The results and map read this record through [`web/stage-flow.mjs`](../web/stage-flow.mjs)
   and [`web/arena/campaign-map.mjs`](../web/arena/campaign-map.mjs).
 
 ## Saves
@@ -302,10 +303,8 @@ The authoritative wording of the save rules is
 reads the version-1 envelope and [`slice/arena-snapshot.mjs`](../slice/arena-snapshot.mjs)
 owns the version-2 arena checkpoint:
 
-- A version-1 save always loads. A field added later is optional when read and takes its
-  default from `SNAPSHOT_V1_DEFAULTS` beside the validation. The v2 reader still reads v1:
-  with no free-angle arena state to resume, a v1 save restarts at the beginning of the same
-  numbered arena stage with its saved score and lives.
+- A valid version-1 save has no free-angle arena state. The v2 reader restarts the
+  same numbered stage with the saved score and lives, subject to the current lives cap.
 - A version-2 save whose stage content changed resumes at the start of that same stage with
   the saved score, lives and loadout, and the Continue label says 「从本关开头」. Malformed
   envelopes and unknown versions are still rejected.

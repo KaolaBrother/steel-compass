@@ -16,8 +16,8 @@ Design and redesign records:
 - [redesign-captures/README.md](redesign-captures/README.md) — the before (`03eaec3`) and after capture book of the ten-stage redesign: ten stages at 1280×720, four at 440×956, menu, map, results and a boss duel
 - [capture-book-v2/README.md](capture-book-v2/README.md) — the capture book of the arena build before the cutover (F4, #179): each stage's intro, phases and signature moment at 1280×720 and on a phone, the three bosses, and the map, loadout, pause, Continue, results and Gauntlet screens, all from real-input runs
 - [release-captures/README.md](release-captures/README.md) — the before (`f151340`) and after captures of the release polish (F6, #181): the ten stages side by side at 1280×720, the bosses and objective units, real-input moments on desktop and phone, and the map, loadout and pause screens
-- [free-angle-blueprint.md](free-angle-blueprint.md) — the free-angle redesign (#138), adopted by the Owner on 2026-12-09 with every recommended default and now the plan of the arena build: the Owner page with eight decisions, the audit of v9, the simulation, arena, progression and renderer designs, save migration and the 41-issue delivery DAG; it describes no shipped behaviour
+- [free-angle-blueprint.md](free-angle-blueprint.md) — the free-angle redesign (#138), adopted by the Owner on 2026-12-09 with every recommended default and used to plan the arena build: the Owner page with eight decisions, the audit of v9, the simulation, arena, progression and renderer designs, save migration and the 41-issue delivery DAG; see [design.md](design.md) for shipped behaviour
 
 Project rules:
 
-- [save-format.md](save-format.md) — the two version-1 snapshot reading rules (optional-with-default fields; stage-start resume)
+- [save-format.md](save-format.md) — v1 migration, v2 arena checkpoints, campaign records and session storage
