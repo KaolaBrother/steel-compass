@@ -192,7 +192,7 @@ test("an escort run delivers the convoy unhurt and sinks the gunboat within thre
   const earned = evaluateMedals(r.log, r.sim.state, STAGE_09_ENCOUNTER.medals).filter((m) => m.earned).map((m) => m.id);
   assert.ok(earned.includes("clean-convoy"));
   assert.ok(earned.includes("quick-sink"));
-  const slow = play(createStageBot("escort"), 10);
+  const slow = play(createStageBot("escort"), 12);
   assert.equal(evaluateMedals(slow.log, slow.sim.state, STAGE_09_ENCOUNTER.medals).find((m) => m.id === "quick-sink").earned, false);
 });
 

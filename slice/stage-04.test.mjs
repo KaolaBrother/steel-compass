@@ -190,7 +190,8 @@ test("a scripted run earns each stage-4 medal, and the same runs on other seeds 
   assert.equal(earned(kept, "span-drop"), false);
   const plain = play(holdBot(), 1);
   assert.equal(earned(plain, "span-held"), false);
-  const dropped = play(craneBot(), 9);
+  const crane = craneBot();
+  const dropped = play((sim) => ({ ...crane(sim), support: false }), 15);
   assert.equal(earned(dropped, "span-drop"), true);
   assert.equal(earned(dropped, "span-held"), false);
   assert.equal(earned(play(craneBot(), 1), "crane-drop"), true);

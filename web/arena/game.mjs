@@ -35,7 +35,9 @@ import { createOrders } from "./orders.mjs";
 import { createArenaInput } from "./input.mjs";
 import { MAP_LABELS, createArenaCampaignMap } from "./campaign-map.mjs";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
-import { createLoadoutFx, missileShots } from "./loadout-fx.mjs";
+import { createLoadoutFx } from "./loadout-fx.mjs";
+import { loadOrdnanceModels } from "./ordnance-models.mjs";
+import { createOrdnanceView } from "./ordnance-view.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
@@ -260,7 +262,7 @@ async function main() {
   );
   const audio = createAudio();
   audio.prepare();
-  const unitModels = loadUnitModels();
+  const unitModels = Promise.all([loadUnitModels(), loadOrdnanceModels()]);
   await engine.default();
   const shadowMap = requestShadowMapSize(engine, shadowMapSize);
   const renderer = new WebGPURenderer({ canvas, engine });
@@ -304,6 +306,7 @@ async function main() {
   let playerKind = session.sim.state.loadout.hull;
   let playerView = playerViewFor(playerKind);
   const loadoutFx = createLoadoutFx(app.scene, { height });
+  const ordnance = createOrdnanceView(app.scene, { height, quality, lightPool });
   const crate = createSupplyCrate(app.scene);
   const shelling = createShellingMark(app.scene, { height });
   const duelLines = createDuelLines(app.scene, { height });
@@ -468,6 +471,7 @@ async function main() {
       worldView.reset();
       pickupFx.clear();
       loadoutFx.clear();
+      ordnance.clear();
       releaseAll();
       hints.clear();
       teaching.reset();
@@ -852,8 +856,9 @@ async function main() {
       const subject = player ?? { ...lastPlayer, tx: lastPlayer.tx ?? 0, ty: lastPlayer.ty ?? 1, vx: 0, vy: 0 };
 
       const markers = session.markers();
-      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose), ...missileShots(state.missiles.missiles)], events, markers });
-      loadoutFx.frame({ time: state.time, world: state.world, air: state.air, effects: state.missiles.effects, events });
+      worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: [...state.shells.shells, ...state.lobs.map(lobPose)], events, markers });
+      loadoutFx.frame({ time: state.time, world: state.world, events });
+      ordnance.frame({ dt: seconds, missiles: state.missiles.missiles, air: state.air, events });
       if (state.world.storm !== undefined) {
         const veil = veilLevel(stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z)).k);
         if (veil !== lookVeil && quality.preset.look) {
@@ -1053,6 +1058,7 @@ async function main() {
       checkpoint: checkpoint.snapshot(),
       medals: { events: medalEvents.length },
       loadoutFx: loadoutFx.snapshot(),
+      ordnance: ordnance.snapshot(),
       shelling: shelling.snapshot(),
       duelLines: duelLines.snapshot(),
       marshalRacks: marshalRacks.snapshot(),

@@ -88,6 +88,14 @@ The arena page modules live in `arena/`:
 - `arena/unit-models.mjs` — loads `models/units.glb` once at boot and hands
   `arena/tank-view.mjs` the hull, turret and track geometry of each unit kind;
   a missing or failed load leaves the procedural builds in place.
+- `arena/ordnance-models.mjs`, `arena/ordnance-view.mjs` — load
+  `models/ordnance.glb` (missile, bomb, bomber, procedural builds as the
+  fallback) and draw the support ordnance: each missile nose-first along its
+  velocity with a nozzle flame, an exhaust plume and launch backblast; bombs
+  nose-first along their fall; the bomber on its heading; and every missile or
+  bomb impact as a flash, a lobed fireball, rising smoke, a dust dome, thrown
+  debris and a light pulse, timed by `blast-fx.mjs`. Low keeps every layer with
+  smaller pools and fewer debris.
 - `arena/scenes.mjs`, `arena/script.mjs`, `arena/demolition.mjs` — the scripted
   stage-play harness the tests and capture book drive.
 - `arena/camera.mjs` — the free camera fit (`frameView`), `arena/session.mjs`
@@ -111,7 +119,8 @@ The shared modules in `web/` serve that page:
 - `models/` — the unit models: one Forma source per unit in `models/src/` (plus
   the shared `models/src/kit.forma`), `models/bake.mjs`, and the baked
   `models/units.glb` (twenty units, quantised attributes, baked occlusion in the
-  vertex colours). `glb-geometry.mjs` is the dependency-free GLB reader the page
+  vertex colours), plus `models/src/ordnance/` baked into `models/ordnance.glb`
+  (missile, bomb, bomber). `glb-geometry.mjs` is the dependency-free GLB reader the page
   and the bake share.
 - `combat-fx.mjs`, `destruction-fx.mjs`, `pickup-fx.mjs`, `shell-fx.mjs`,
   `blast-fx.mjs`, `battle-scars.mjs`, `bomber-pass-view.mjs`, `fx-cards.mjs`,
@@ -140,6 +149,7 @@ Forma. To change a model, edit its `models/src/<name>.forma` and re-bake from th
 ```sh
 npm install --prefix <scratch> forma-3d
 FORMA_LIB=<scratch>/node_modules/forma-3d/lib/index.mjs node web/models/bake.mjs
+FORMA_LIB=<scratch>/node_modules/forma-3d/lib/index.mjs node web/models/bake.mjs --set ordnance
 ```
 
 `forma-3d` is a build-time tool under its own licence and is not vendored or
@@ -148,7 +158,8 @@ shipped. A part's name prefix sets its slot (`hull_`, `turret_`, `track_`; a
 role, and only the left track is authored. The bake refuses a model over its
 triangle budget and stamps the digest of the sources into the file;
 `node --test web/unit-models.test.mjs` fails when `units.glb` is older than a
-source.
+source. The ordnance set is one `body_` slot per model, shaded without the ground
+term, and `web/arena-ordnance.test.mjs` checks `ordnance.glb` against its sources.
 
 ## Simulation contract
 

@@ -152,6 +152,18 @@ meshes as before — hull, turret, two tracks — so the mesh budget is unchange
 name is a paint role: `hull`, `turret` and `accent` take the faction's colours, the rest keep
 their authored colour. When the file is missing the procedural builds draw instead.
 
+The support ordnance — missile, bomb and bomber — is modelled the same way under
+[`web/models/src/ordnance/`](../web/models/src/ordnance/) and baked with `--set ordnance` into
+[`web/models/ordnance.glb`](../web/models/ordnance.glb), one `body` mesh per model.
+[`web/arena/ordnance-view.mjs`](../web/arena/ordnance-view.mjs) draws every missile
+nose-first along its sim velocity with a nozzle flame and an exhaust plume, bombs nose-first
+along their fall and the bomber on its heading, and turns each missile or bomb impact into a
+flash, a lobed fireball, rising smoke, a low dust dome, thrown debris and a light pulse on the
+timing of [`web/blast-fx.mjs`](../web/blast-fx.mjs); the scorch stays with the battle scars.
+The Low tier keeps every layer with smaller pools. The player's strike missile carries
+`SUPPORT.loft` in the sim: it climbs nose-up, cruises above walls, which it clears while above
+their top, and dives onto its target or, when the target dies, onto the last aim point.
+
 Both quality tiers install one post-process pass,
 [`web/arena/look-pass.mjs`](../web/arena/look-pass.mjs), on the engine's composer chain: an
 ink outline from the depth gap to the four neighbours, cloud shadows that drift in world

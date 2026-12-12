@@ -6,9 +6,14 @@ import { glbPrimitives } from "../glb-geometry.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE_DIR = join(HERE, "src");
-const OUTPUT = join(HERE, "units.glb");
+export const ORDNANCE_DIR = join(SOURCE_DIR, "ordnance");
+const SETS = Object.freeze({
+  units: Object.freeze({ dir: SOURCE_DIR, output: join(HERE, "units.glb"), slots: Object.freeze(["hull", "turret", "track"]) }),
+  ordnance: Object.freeze({ dir: ORDNANCE_DIR, output: join(HERE, "ordnance.glb"), slots: Object.freeze(["body"]) }),
+});
 const KIT = "kit.forma";
 const SLOTS = Object.freeze(["hull", "turret", "track"]);
+const BODY = "body";
 const TRIANGLE_BUDGET = Object.freeze({ default: 4200, warden: 9000, marshal: 9000, crown: 12000 });
 const AO = Object.freeze({ rays: 40, reach: 1.1, floor: 0.42, gamma: 0.85, bias: 0.006, ground: 0.78, groundReach: 0.8 });
 
@@ -188,7 +193,7 @@ function hemisphere(count) {
 
 const SAMPLES = hemisphere(AO.rays);
 
-function bakeOcclusion(primitives, offset, bvh) {
+function bakeOcclusion(primitives, offset, bvh, { grounded = true } = {}) {
   for (const p of primitives) {
     const count = p.position.length / 3;
     p.shade = new Float32Array(count);
@@ -218,12 +223,12 @@ function bakeOcclusion(primitives, offset, bvh) {
         const dz = tz * sx + bz * sy + nz * sz;
         let reach = AO.reach;
         let groundHit = Infinity;
-        if (dy < -1e-4) groundHit = Math.max(0, -oy / dy);
+        if (grounded && dy < -1e-4) groundHit = Math.max(0, -oy / dy);
         const dist = Math.min(occluded(bvh, ox, oy, oz, dx, dy, dz, reach), groundHit < AO.groundReach ? groundHit : Infinity);
         open += dist >= reach ? 1 : (dist / reach) ** 0.6;
       }
       const visibility = open / SAMPLES.length;
-      const lift = Math.min(1, Math.max(0, oy / 0.9));
+      const lift = grounded ? Math.min(1, Math.max(0, oy / 0.9)) : 1;
       const ground = AO.ground + (1 - AO.ground) * lift * lift * (3 - 2 * lift);
       p.shade[i] = (AO.floor + (1 - AO.floor) * visibility ** AO.gamma) * ground;
     }
@@ -232,24 +237,27 @@ function bakeOcclusion(primitives, offset, bvh) {
 
 function slotOf(name) {
   const head = name.split("_")[0];
-  return head === "mark" || SLOTS.includes(head) ? head : null;
+  return head === "mark" || head === BODY || SLOTS.includes(head) ? head : null;
 }
 
-function bakeModel(engine, name, kit) {
+function bakeModel(engine, name, kit, dir = SOURCE_DIR) {
   const session = engine.createSession();
-  const observation = session.eval(`${kit}\n${readFileSync(join(SOURCE_DIR, `${name}.forma`), "utf8")}`, { strict: true });
+  const observation = session.eval(`${kit}\n${readFileSync(join(dir, `${name}.forma`), "utf8")}`, { strict: true });
   if (!observation.ok) throw new Error(`${name}: ${observation.text ?? JSON.stringify(observation).slice(0, 600)}`);
   const primitives = glbPrimitives(session.exportSceneBytes());
   const preview = process.env.PREVIEW ? session.exportScenePngBytes(Number(process.env.PREVIEW_SIZE ?? 900)) : null;
   const slots = { hull: [], turret: [], track: [] };
+  const body = [];
   const marks = {};
   for (const p of primitives) {
     const slot = slotOf(p.node);
-    if (slot === null) throw new Error(`${name}: part ${p.node} has no slot prefix (hull_, turret_, track_, mark_)`);
+    if (slot === null) throw new Error(`${name}: part ${p.node} has no slot prefix (hull_, turret_, track_, body_, mark_)`);
     if (!p.normal) throw new Error(`${name}: part ${p.node} has no normals`);
     if (slot === "mark") marks[p.node.slice(5)] = bounds([p]).centre;
+    else if (slot === BODY) body.push(p);
     else slots[slot].push(p);
   }
+  if (body.length > 0) return bakeBody(name, body, slots, preview);
   for (const slot of SLOTS) if (slots[slot].length === 0) throw new Error(`${name}: no ${slot}_ part`);
   if (!marks.pivot || !marks.muzzle) throw new Error(`${name}: mark_pivot and mark_muzzle are required`);
   const pivot = [0, marks.pivot[1], marks.pivot[2]];
@@ -282,6 +290,17 @@ function bakeModel(engine, name, kit) {
   return { name, slots, extras, triangles, preview };
 }
 
+function bakeBody(name, body, slots, preview) {
+  for (const slot of SLOTS) if (slots[slot].length > 0) throw new Error(`${name}: body_ parts cannot mix with ${slot}_ parts`);
+  bakeOcclusion(body, [0, 0, 0], buildBvh(triangleSoup([{ primitives: body, offset: [0, 0, 0] }])), { grounded: false });
+  const triangles = body.reduce((s, p) => s + p.index.length / 3, 0);
+  const budget = TRIANGLE_BUDGET[name] ?? TRIANGLE_BUDGET.default;
+  if (triangles > budget) throw new Error(`${name}: ${triangles} triangles exceed the ${budget} budget`);
+  const box = bounds(body);
+  const round = (v) => Math.round(v * 10000) / 10000;
+  return { name, slots: { [BODY]: body }, extras: { body: { size: box.size.map(round) }, triangles }, triangles: { [BODY]: triangles }, preview };
+}
+
 function mergeByRole(primitives) {
   const roles = new Map();
   for (const p of primitives) {
@@ -297,9 +316,9 @@ function mergeByRole(primitives) {
   return [...roles.values()].sort((a, b) => (a.role < b.role ? -1 : 1));
 }
 
-function writeGlb(models, digest) {
+function writeGlb(models, digest, slots = SLOTS) {
   const json = {
-    asset: { version: "2.0", generator: "steel-compass bake", extras: { source: digest, slots: SLOTS } },
+    asset: { version: "2.0", generator: "steel-compass bake", extras: { source: digest, slots } },
     extensionsUsed: ["KHR_mesh_quantization"],
     extensionsRequired: ["KHR_mesh_quantization"],
     scene: 0,
@@ -334,7 +353,7 @@ function writeGlb(models, digest) {
   };
   for (const model of models) {
     const children = [];
-    for (const slot of SLOTS) {
+    for (const slot of Object.keys(model.slots)) {
       const roles = mergeByRole(model.slots[slot]);
       const box = bounds(roles.map((r) => ({ position: r.position })));
       const half = box.size.map((s) => Math.max(s / 2, 1e-4));
@@ -400,24 +419,27 @@ function writeGlb(models, digest) {
 
 async function main() {
   const args = process.argv.slice(2);
+  const setAt = args.indexOf("--set");
+  const set = SETS[setAt >= 0 ? args.splice(setAt, 2)[1] : "units"];
+  if (!set) throw new Error(`--set takes ${Object.keys(SETS).join(" or ")}`);
   const outAt = args.indexOf("--out");
-  const output = outAt >= 0 ? args.splice(outAt, 2)[1] : OUTPUT;
+  const output = outAt >= 0 ? args.splice(outAt, 2)[1] : set.output;
   const engine = await loadFormaEngine();
   const kit = readFileSync(join(SOURCE_DIR, KIT), "utf8");
-  const all = readdirSync(SOURCE_DIR).filter((f) => f.endsWith(".forma") && f !== KIT).map((f) => f.slice(0, -6)).sort();
+  const all = readdirSync(set.dir).filter((f) => f.endsWith(".forma") && f !== KIT).map((f) => f.slice(0, -6)).sort();
   const names = args.length > 0 ? all.filter((name) => args.includes(name)) : all;
-  if (args.length > 0 && output === OUTPUT) throw new Error("a partial bake needs --out <file>; the shipped units.glb always holds every model");
+  if (args.length > 0 && output === set.output) throw new Error("a partial bake needs --out <file>; a shipped file always holds every model of its set");
   const models = [];
   for (const name of names) {
-    const model = bakeModel(engine, name, kit);
+    const model = bakeModel(engine, name, kit, set.dir);
     models.push(model);
-    console.log(`${name}: ${model.extras.triangles} triangles (hull ${model.triangles.hull}, turret ${model.triangles.turret}, track ${model.triangles.track} x2)`);
+    console.log(`${name}: ${model.extras.triangles} triangles (${Object.entries(model.triangles).map(([slot, n]) => `${slot} ${n}${slot === "track" ? " x2" : ""}`).join(", ")})`);
     if (model.preview) {
       mkdirSync(process.env.PREVIEW, { recursive: true });
       writeFileSync(join(process.env.PREVIEW, `${name}.png`), model.preview);
     }
   }
-  const bytes = writeGlb(models, sourceDigest());
+  const bytes = writeGlb(models, sourceDigest(set.dir), set.slots);
   writeFileSync(output, bytes);
   console.log(`${output}: ${models.length} models, ${bytes.byteLength} bytes`);
 }

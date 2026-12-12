@@ -13,7 +13,7 @@ import {
   stepArenaMissiles,
   stepMissileEffects,
 } from "./missiles.mjs";
-import { SIM, TERRAIN } from "./tuning.mjs";
+import { ARENA_VIEW, SIM, SUPPORT, TERRAIN } from "./tuning.mjs";
 
 function fixture({ terrain = [], solids = [] } = {}) {
   return compileArena(arena({
@@ -156,4 +156,63 @@ test("a homing missile hits an oriented arena tank, damages its SP and cleans it
   assert.equal(cleanup.length, 1);
   assert.equal(cleanup[0].type, "missile-cleanup");
   assert.equal(cleanup[0].cause, "target");
+});
+
+function strike(state, target, at = { x: -10, y: 0 }) {
+  return launchHomingMissile(state, {
+    position: { x: at.x, y: at.y, altitude: SUPPORT.altitude },
+    target,
+    damage: SUPPORT.damage,
+    source: { id: "player", faction: "player" },
+    initialHeight: SUPPORT.loft.apex,
+    turnRate: SUPPORT.loft.turn,
+    loft: SUPPORT.loft,
+  });
+}
+
+function enemyAt(ctx, x, y) {
+  return armTank(createTank(ctx.world, { id: "enemy", faction: "enemy", x, y, fx: 0, fy: 1 }), "basic");
+}
+
+test("a strike missile climbs nose-up, arcs over a full-height wall and dives onto its target", () => {
+  const spec = fixture({ solids: [wall({ material: "steel", height: "full", path: polyline([[0, -6], [0, 6]]) })] });
+  const { ctx, state } = setup(spec);
+  const target = enemyAt(ctx, 8, 0);
+  const missile = strike(state, target);
+  const path = [];
+  const events = [];
+  for (let i = 0; i < 600 && state.missiles.length > 0; i += 1) {
+    path.push({ x: missile.x, altitude: missile.altitude, dx: missile.dx, dAltitude: missile.dAltitude, phase: missile.phase });
+    stepArenaMissiles(ctx, state, SIM.dt, events);
+  }
+  assert.ok(path.slice(0, 5).every((p) => p.dx === 0 && p.dAltitude === 1), "it leaves the tank pointing straight up");
+  const crossing = path.find((p) => p.x >= 0);
+  assert.ok(crossing.altitude > ARENA_VIEW.heights.full + 2, `it crosses the wall at ${crossing.altitude.toFixed(1)} m`);
+  assert.ok(Math.max(...path.map((p) => p.altitude)) > SUPPORT.loft.apex);
+  assert.ok(path.at(-1).dAltitude < -0.6, "it comes down onto the target nose-first");
+  assert.equal(only(events, "missile-wall-impact").length, 0);
+  assert.equal(only(events, "missile-impact").length, 1);
+  assert.equal(target.sp, target.spMax - SUPPORT.damage);
+});
+
+test("a strike missile whose target dies dives into the ground at the last aim point", () => {
+  const { ctx, state } = setup(fixture());
+  const target = enemyAt(ctx, 6, 4);
+  const missile = strike(state, target);
+  const events = step(ctx, state, 0.6);
+  target.sp = 0;
+  for (let i = 0; i < 600 && state.missiles.length > 0; i += 1) stepArenaMissiles(ctx, state, SIM.dt, events);
+  assert.equal(only(events, "missile-target-lost").length, 1);
+  const [ground] = only(events, "missile-ground-impact");
+  assert.ok(ground, "it lands rather than flying on");
+  assert.ok(Math.hypot(ground.x - 6, ground.y - 4) < 1.5, `it lands at ${ground.x.toFixed(1)},${ground.y.toFixed(1)}`);
+  assert.equal(missile.lastAim.x, 6);
+});
+
+test("a boss missile without a loft still bursts on the full-height wall it meets high up", () => {
+  const spec = fixture({ solids: [wall({ material: "steel", height: "full", path: polyline([[0, -6], [0, 6]]) })] });
+  const { ctx, state } = setup(spec);
+  launchHomingMissile(state, { position: { x: -4, y: 0, altitude: 6 }, phase: "homing", heading: { x: 1, y: 0, altitude: 0 }, target: null });
+  const events = stepUntil(ctx, state, "missile-wall-impact");
+  assert.equal(only(events, "missile-wall-impact").length, 1);
 });
