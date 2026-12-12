@@ -72,9 +72,9 @@ const CATWALK = catwalk([8, -23], [28, -4], 4, 21, 6.5, [[0.04, 0.34], [0.66, 0.
 export const CRUCIBLE = Object.freeze({ at: Object.freeze([-25.6, -20.6]), path: Object.freeze([[-23.6, -18.4], [-15, -12.5], [-7, -9.5], [-2.5, -6.8]]) });
 
 export const RELAYS = Object.freeze([
-  Object.freeze({ name: "西继电器", at: Object.freeze([-15, -2.5]), radius: 3.5, seconds: 26 }),
-  Object.freeze({ name: "北继电器", at: Object.freeze([-6, -15.5]), radius: 3.5, seconds: 26 }),
-  Object.freeze({ name: "东继电器", at: Object.freeze([17, 8]), radius: 3.5, seconds: 26 }),
+  Object.freeze({ name: "西继电器", at: Object.freeze([-15, -2.5]), radius: 3.5, seconds: 32 }),
+  Object.freeze({ name: "北继电器", at: Object.freeze([-6, -15.5]), radius: 3.5, seconds: 32 }),
+  Object.freeze({ name: "东继电器", at: Object.freeze([17, 8]), radius: 3.5, seconds: 32 }),
 ]);
 
 export const STAGE_08 = arena({
@@ -100,6 +100,11 @@ export const STAGE_08 = arena({
     block({ material: "steel", height: "full", shape: box(-13, -18, 4, 2.4, 10) }),
     block({ material: "steel", height: "full", shape: circle(9.5, 11.6, 1.2) }),
     block({ material: "steel", height: "full", shape: circle(-6, -2, 1.1) }),
+    block({ material: "timber", height: "full", shape: box(-21, -11, 4, 1.8, 41) }),
+    block({ material: "masonry", height: "full", shape: box(19, 3, 4, 1.8, -23) }),
+    block({ material: "timber", height: "full", shape: box(-1, -14, 4, 1.8, -69) }),
+    block({ material: "timber", height: "full", shape: box(-11, 0, 3, 1.6, 65) }),
+    block({ material: "masonry", height: "full", shape: box(-6, -19.5, 3, 1.6, -18) }),
   ],
   props: [
     turntable({ at: [...HUB], post: [...POST], axis: AXIS }),
@@ -130,19 +135,24 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
   name: "铸造厂 · 守继电器，猎熔炉双子",
   arena: STAGE_08,
   level: 8,
-  par: 155,
+  par: 165,
   medals: STAGE_08_MEDALS,
   phases: [
     {
       objective: { kind: "hold", zones: RELAYS.map((r) => ({ name: r.name, at: [...r.at], radius: r.radius, seconds: r.seconds, form: "relay" })) },
       cap: 3,
       beats: [
-        { id: "pickets", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
-        { id: "lane-rush", gates: ["east"], trigger: { at: 10 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault", carrier: "support-charge" }] },
-        { id: "catwalk", gates: ["north"], trigger: { at: 18 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "hunter" }] },
-        { id: "second-relay", gates: ["west", "east"], trigger: { progress: 0.34 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }, { unit: "mortar", role: "artillery" }] },
-        { id: "third-relay", gates: ["north", "east"], trigger: { progress: 0.67 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
-        { id: "late", gates: ["west", "north"], trigger: { at: 70 }, units: [{ unit: "sapper" }, { unit: "basic", role: "assault" }] },
+        { id: "pickets", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "lane-rush", gates: ["east"], trigger: { at: 10 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2, carrier: "support-charge" }] },
+        { id: "catwalk", gates: ["north"], trigger: { at: 18 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "second-relay", gates: ["west", "east"], trigger: { progress: 0.34 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "mortar", role: "artillery" }] },
+        { id: "third-relay", gates: ["north", "east"], trigger: { progress: 0.67 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
+        { id: "late", gates: ["west", "north"], trigger: { at: 70 }, units: [{ unit: "sapper" }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "west-watch", gates: ["west", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "smelters", gates: ["west", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "relay-guard", gates: ["west", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "furnace-line", gates: ["east", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
+        { id: "east-watch", gates: ["north", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {
@@ -150,7 +160,7 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
       cap: 3,
       beats: [
         { id: "furnaces", gates: ["furnace"], trigger: { at: 0 }, units: [{ unit: "armor", role: "twin", mark: true }, { unit: "armor", role: "twin", mark: true }] },
-        { id: "stokers", gates: ["east", "west"], trigger: { at: 4 }, units: [{ unit: "basic", role: "hunter" }, { unit: "fast" }] },
+        { id: "stokers", gates: ["east", "west"], trigger: { at: 4 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "last", gates: ["north", "east"], trigger: { progress: 0.5 }, units: [{ unit: "power", role: "hunter", carrier: "shield" }] },
       ],
     },

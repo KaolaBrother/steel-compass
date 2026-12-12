@@ -40,8 +40,8 @@ export const CANAL_FORD = Object.freeze({ from: 0.18, to: 0.31, flow: Object.fre
 export const CANAL_PYLONS = Object.freeze([Object.freeze([12.5, -2.5]), Object.freeze([0.8, -14.6])]);
 
 export const HOLD_ZONES = Object.freeze([
-  Object.freeze({ name: "桥头", at: Object.freeze([-4.5, 8]), radius: 3.5, seconds: 40 }),
-  Object.freeze({ name: "渡口", at: Object.freeze([-13.5, -0.5]), radius: 3.5, seconds: 35 }),
+  Object.freeze({ name: "桥头", at: Object.freeze([-4.5, 8]), radius: 3.5, seconds: 47 }),
+  Object.freeze({ name: "渡口", at: Object.freeze([-13.5, -0.5]), radius: 3.5, seconds: 42 }),
 ]);
 
 export const STAGE_04 = arena({
@@ -75,6 +75,11 @@ export const STAGE_04 = arena({
     wall({ material: "sandbag", height: "low", path: polyline([[-4, -14], [-1, -16]]) }),
     wall({ material: "sandbag", height: "low", path: polyline([[-9, 4], [-5.5, 4.6]]) }),
     wall({ material: "sandbag", height: "low", path: polyline([[1, 9.5], [3.5, 10.7]]) }),
+    block({ material: "timber", height: "full", shape: box(-19, -2, 4, 1.7, -20) }),
+    block({ material: "timber", height: "full", shape: box(-2, 15, 3.6, 1.8, 60) }),
+    block({ material: "masonry", height: "full", shape: box(5, 17, 4.5, 1.8, -22) }),
+    block({ material: "timber", height: "full", shape: box(18, -5, 4, 2, 42) }),
+    block({ material: "timber", height: "full", shape: box(-10, -1, 3.2, 1.4, 65) }),
   ],
   props: [
     bridge({ from: [...CANAL_BRIDGE.from], to: [...CANAL_BRIDGE.to], width: CANAL_BRIDGE.width }),
@@ -109,19 +114,24 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
   name: "运河大桥 · 守桥头 · 桥头守卫",
   arena: STAGE_04,
   level: 4,
-  par: 135,
+  par: 145,
   medals: STAGE_04_MEDALS,
   phases: [
     {
       objective: { kind: "hold", zones: HOLD_ZONES.map((z) => ({ name: z.name, at: [...z.at], radius: z.radius, seconds: z.seconds })) },
       cap: 3,
       beats: [
-        { id: "pickets", gates: ["north", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
-        { id: "ford-raid", gates: ["west"], trigger: { at: 10 }, units: [{ unit: "fast", role: "hunter" }, { unit: "basic", role: "assault", carrier: "support-charge" }] },
-        { id: "column", gates: ["north", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
-        { id: "dock-guns", gates: ["dock"], trigger: { at: 40 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "assault", carrier: "repair" }] },
-        { id: "counter", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "assault" }, { unit: "fast" }] },
-        { id: "last", gates: ["dock", "east"], trigger: { progress: 0.8 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "sapper" }] },
+        { id: "pickets", gates: ["north", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "ford-raid", gates: ["west"], trigger: { at: 10 }, units: [{ unit: "fast", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2, carrier: "support-charge" }] },
+        { id: "column", gates: ["north", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
+        { id: "dock-guns", gates: ["dock"], trigger: { at: 40 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }] },
+        { id: "counter", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "power", role: "assault" }, { unit: "fast", sp: 2 }] },
+        { id: "last", gates: ["dock", "east"], trigger: { progress: 0.8 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "sapper" }] },
+        { id: "lock-guard", gates: ["north", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "bridge-watch", gates: ["west", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "toll-road", gates: ["west", "dock"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "ford-column", gates: ["east", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "dock-rush", gates: ["dock", "north"], trigger: { left: 1 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {
