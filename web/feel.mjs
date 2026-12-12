@@ -25,7 +25,7 @@ export const FEEL_KEYS = Object.freeze({
 const damaged = (event) => event.blocked !== true && Number(event.damage) > 0;
 
 export const FEEL_EVENTS = Object.freeze({
-  "shot-fired": (event) => (event.source === "player" ? "player-shot" : null),
+  "shot-fired": (event) => (event.source === "player" && event.kind !== "drone" ? "player-shot" : null),
   "shot-expired": null,
   "shots-collided": null,
   "wall-hit": (event) => {
@@ -100,6 +100,7 @@ export const FEEL_EVENTS = Object.freeze({
   "chunk-cracked": null,
   "chunk-collapsed": "missile-ground-impact",
   "chunk-cleared": null,
+  "solid-broken": "missile-ground-impact",
   "chunk-raised": null,
   "wall-kind-changed": null,
   "beat-started": null,

@@ -331,7 +331,7 @@ function targetDamageCue(event) {
 function shotCue(event) {
   if (event.special === "rail") return "rail-crack";
   if (event.type === "enemy-shot-fired" || event.source === "enemy" || event.source === "neutral") return "enemy-shot";
-  return event.heavy === true || event.lob === true ? "heavy-shot" : "player-shot";
+  return event.heavy === true || event.lob === true || event.kind === "big" ? "heavy-shot" : "player-shot";
 }
 
 function tankHitCue(event) {
@@ -375,6 +375,7 @@ export const EVENT_CUES = Object.freeze({
   "chunk-cracked": "masonry-crack",
   "chunk-collapsed": "masonry-collapse",
   "chunk-cleared": "masonry-collapse",
+  "solid-broken": "masonry-collapse",
   "prop-triggered": propTriggerCue,
   "prop-settled": propSettleCue,
   "cover-triggered": "fire-ignite",

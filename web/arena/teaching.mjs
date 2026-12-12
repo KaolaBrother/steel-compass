@@ -152,7 +152,7 @@ export const ARENA_HINT_TIMING = Object.freeze({
 
 export const ARENA_HINTS = Object.freeze({
   drive: Object.freeze({ art: "move", touch: "拖左摇杆移动", fine: "点击地面或 WASD 移动" }),
-  aim: Object.freeze({ art: "fire", touch: "点屏幕开炮", fine: "点击敌人开火 · 空格手动射击" }),
+  aim: Object.freeze({ art: "fire", touch: "无人机自动开火 · 点敌人放大炮", fine: "无人机自动开火 · 点击敌人或空格放大炮" }),
   backstep: Object.freeze({ art: "rail", touch: "反向拖动 · 倒车，正面朝敌", fine: "反向按键 · 倒车，正面朝敌" }),
   armour: Object.freeze({ art: "bulwark", touch: "正面跳弹 · 绕到侧后", fine: "正面跳弹 · 绕到侧后" }),
   "unit-basic": Object.freeze({ art: "unit-basic", touch: "普通坦克 · 敌军主力，正面可打", fine: "普通坦克 · 敌军主力，正面可打" }),
@@ -163,13 +163,13 @@ export const ARENA_HINTS = Object.freeze({
   "unit-armor": Object.freeze({ art: "unit-armor", touch: "装甲坦克 · 正面免疫，绕到侧后打", fine: "装甲坦克 · 正面免疫，绕到侧后打" }),
   "unit-bulwark": Object.freeze({ art: "unit-bulwark", touch: "盾墙坦克 · 超宽正面盾，只有侧后能伤", fine: "盾墙坦克 · 超宽正面盾，只有侧后能伤" }),
   "unit-sapper": Object.freeze({ art: "unit-sapper", touch: "工兵坦克 · 它在拆你的掩体", fine: "工兵坦克 · 它在拆你的掩体" }),
-  "toy-masonry": Object.freeze({ art: "toy-masonry", touch: "砖墙 · 打几下碎成瓦砾，能开路", fine: "砖墙 · 打几下碎成瓦砾，能开路" }),
-  "toy-barrel": Object.freeze({ art: "toy-barrel", touch: "油桶 · 打中即爆，烈焰会蔓延", fine: "油桶 · 打中即爆，烈焰会蔓延" }),
-  "toy-ammo": Object.freeze({ art: "toy-ammo", touch: "弹药堆 · 两发击毁，余弹四散", fine: "弹药堆 · 两发击毁，余弹四散" }),
-  "toy-topple": Object.freeze({ art: "toy-topple", touch: "可倒物 · 打底座使其倒下变掩体", fine: "可倒物 · 打底座使其倒下变掩体" }),
+  "toy-masonry": Object.freeze({ art: "toy-masonry", touch: "砖墙 · 大炮打几下碎成瓦砾，能开路", fine: "砖墙 · 大炮打几下碎成瓦砾，能开路" }),
+  "toy-barrel": Object.freeze({ art: "toy-barrel", touch: "油桶 · 大炮打中即爆，烈焰会蔓延", fine: "油桶 · 大炮打中即爆，烈焰会蔓延" }),
+  "toy-ammo": Object.freeze({ art: "toy-ammo", touch: "弹药堆 · 大炮两发击毁，余弹四散", fine: "弹药堆 · 大炮两发击毁，余弹四散" }),
+  "toy-topple": Object.freeze({ art: "toy-topple", touch: "可倒物 · 大炮打底座使其倒下变掩体", fine: "可倒物 · 大炮打底座使其倒下变掩体" }),
   "toy-gate": Object.freeze({ art: "toy-gate", touch: "门闸 · 开关踏板定时控制通路", fine: "门闸 · 开关踏板定时控制通路" }),
   "toy-sluice": Object.freeze({ art: "toy-sluice", touch: "水闸轮 · 控制水位，改变渡口", fine: "水闸轮 · 控制水位，改变渡口" }),
-  "toy-bridge": Object.freeze({ art: "toy-bridge", touch: "桥 · 打断桥面，封死渡口", fine: "桥 · 打断桥面，封死渡口" }),
+  "toy-bridge": Object.freeze({ art: "toy-bridge", touch: "桥 · 大炮打断桥面，封死渡口", fine: "桥 · 大炮打断桥面，封死渡口" }),
   "toy-gun": Object.freeze({ art: "toy-gun", touch: "炮台 · 固定火力，正面免疫", fine: "炮台 · 固定火力，正面免疫" }),
   "mech-awning": Object.freeze({ art: "mech-awning", touch: "遮阳棚 · 能藏人，但会被火烧掉", fine: "遮阳棚 · 能藏人，但会被火烧掉" }),
   "mech-sandstorm": Object.freeze({ art: "mech-sandstorm", touch: "沙尘暴 · 能见度骤降，双方都一样", fine: "沙尘暴 · 能见度骤降，双方都一样" }),
@@ -466,7 +466,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     if (travelled >= timing.driveMeters) close("drive", out);
 
     for (const e of events) {
-      if (e.type === "shot-fired" && e.owner === p.id) close("aim", out);
+      if (e.type === "shot-fired" && e.owner === p.id && e.kind !== "drone") close("aim", out);
       if (e.type === "armour-hit" && e.target !== p.id && e.owner === p.id && (e.ricochet === true || e.multiplier === 0)) {
         open("armour", { kind: "tank", id: e.target }, out);
       }

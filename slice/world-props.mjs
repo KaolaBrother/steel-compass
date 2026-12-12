@@ -1,5 +1,5 @@
 import { capsule, clipOutside, collapseSlab, crucibleSegments, deckPolygon, edgesOf, inChannel, inFall, maskOf, ringOf, shapePoints, turntableParapets, turntableTurns } from "./arena/compile.mjs";
-import { applyDamage, createBallistics, fireShell, refreshSolid, splash, splashBlocked } from "./ballistics.mjs";
+import { applyDamage, breakableSolid, createBallistics, fireShell, refreshSolid, splash, splashBlocked } from "./ballistics.mjs";
 import { circleContact, pointInPolygon, pointInShape, prepareShape, stepRotation, turnToward } from "./geom.mjs";
 import { createWorld, heightAt, placeClear, tierAt } from "./kinematics.mjs";
 import { createPlanner, lineCost, refreshNav } from "./nav.mjs";
@@ -250,6 +250,7 @@ export function createWorldPropsState(ctx, { seed = 1 } = {}) {
     props: ctx.compiled.props.map(initialProp),
     cover: ctx.compiled.cover.map((c) => ({ id: c.id, kind: c.kind, state: "intact", t: 0 })),
     fires: [],
+    broken: [],
   };
   if (ctx.compiled.weather?.storm) state.storm = stormBand(ctx.compiled.weather.storm, 0);
   syncWorldProps(ctx, state);
@@ -266,6 +267,7 @@ function deckOpen(p) {
 
 function wanted(ctx, state, id) {
   const solid = ctx.arena.solids[id];
+  if (state.broken.includes(id)) return null;
   if (solid.chunkOf !== null) {
     const c = state.chunks[solid.chunkOf].state;
     return c === "cleared" ? null : c === "rubble" ? "low" : ctx.baseHeight[id];
@@ -795,9 +797,15 @@ function stepSmoke(ctx, state, time) {
   ctx.planner.smoke = state.smoke;
 }
 
-function hitChunk(ctx, state, id, events, at, he) {
+function hitChunk(ctx, state, id, events, at, he, breach) {
   const c = state.chunks[id];
   if (c.state === "cleared" || fortified(state, id)) return;
+  if (breach === true) {
+    c.hits = 0;
+    c.state = "cleared";
+    chunkEvent(ctx, state, c, events, at);
+    return;
+  }
   if (he === true) {
     c.hits = 0;
     c.state = c.state === "rubble" ? "cleared" : "rubble";
@@ -809,6 +817,14 @@ function hitChunk(ctx, state, id, events, at, he) {
   c.hits = 0;
   c.state = CHUNK_NEXT[c.state];
   chunkEvent(ctx, state, c, events, at);
+}
+
+function breakSolid(ctx, state, id, events, at) {
+  if (state.broken.includes(id) || !breakableSolid(ctx.ballistics, id)) return;
+  state.broken.push(id);
+  const solid = ctx.arena.solids[id];
+  const [x0, y0, x1, y1] = shapeBox(solid.shape, 0);
+  events.push({ type: "solid-broken", at, solid: id, material: solid.material, x: (x0 + x1) / 2, y: (y0 + y1) / 2, revision: commit(ctx, state, [id]) });
 }
 
 function blastProps(ctx, state, tanks, shells, from, x, y, blast, when, events, at, by) {
@@ -1361,9 +1377,10 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
   stepTurntableCarry(ctx, state, events, at);
   for (let k = from; k < end; k += 1) {
     const e = events[k];
-    if (e.type !== "wall-hit") continue;
-    if (e.chunk !== null && e.chunk !== undefined) hitChunk(ctx, state, e.chunk, events, at, e.he);
+    if (e.type !== "wall-hit" || e.kind === "drone") continue;
+    if (e.chunk !== null && e.chunk !== undefined) hitChunk(ctx, state, e.chunk, events, at, e.he, e.breach);
     else if (e.prop !== null && e.prop !== undefined) hitProp(ctx, state, tanks, shells, e, events, at);
+    else if (e.breach === true) breakSolid(ctx, state, e.solid, events, at);
   }
   for (;;) {
     let next = null;

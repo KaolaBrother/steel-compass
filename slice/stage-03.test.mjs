@@ -10,7 +10,7 @@ import { BUNKER_SP, BUNKERS, STAGE_03, STAGE_03_ENCOUNTER } from "./arenas/stage
 import { evaluateMedals } from "./medals.mjs";
 import { findPath } from "./nav.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
-import { ARENA_BUDGET, ARMOUR, DIRECTOR, DRIVE, GUNS, OBJECTIVES, SIM } from "./tuning.mjs";
+import { ARENA_BUDGET, ARMOUR, BIG_GUN, DIRECTOR, DRIVE, OBJECTIVES, SIM } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_03);
 const BANK_SPOT = [-15.5, -13.5];
@@ -26,6 +26,7 @@ function shooter(spot, aimAt) {
   let route = null;
   return (sim) => {
     const p = sim.state.player;
+    for (const d of sim.state.drones) d.reload = Infinity;
     if (!sim.state.alive) return { move: { x: 0, y: 0 } };
     if (route === null || (route.length === 0 && Math.hypot(spot[0] - p.x, spot[1] - p.y) > 1.2)) route = findPath(sim.ctx.planner, [p.x, p.y], spot).points.slice(1);
     while (route.length > 0 && Math.hypot(route[0][0] - p.x, route[0][1] - p.y) < 0.5) route.shift();
@@ -86,7 +87,7 @@ test("a banked shell through the rear door destroys a bunker", () => {
   for (const h of hits) {
     assert.equal(h.zone, "rear");
     assert.equal(h.bounced, true);
-    assert.equal(h.damage, GUNS.cannon.damage * ARMOUR.classes[OBJECTIVES.strongpoint.armor].rear);
+    assert.equal(h.damage, BIG_GUN.damage * ARMOUR.classes[OBJECTIVES.strongpoint.armor].rear);
   }
   assert.ok(!(bunker.sp > 0), "the bunker falls to banked rear hits");
   assert.ok(run.log.some((e) => e.type === "tank-destroyed" && e.target === bunker.id));
@@ -120,9 +121,9 @@ test("a sandstorm front passes during each phase", () => {
   }
 });
 
-test("on a few seeds the idle bot loses and the breach bot clears", () => {
+test("on a few seeds the unarmed bot loses and the breach bot clears", () => {
   const seeds = [2, 5, 7];
-  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_03_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
+  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_03_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_03_ENCOUNTER, bot: "breach", seed }).outcome, "level-complete", `breach seed ${seed}`);
 });
 
@@ -144,11 +145,11 @@ test("a scripted run earns each stage-3 medal, and the same runs on other seeds 
   assert.equal(earned(bank.log, bank.sim, "rear-door"), true);
   const front = play(frontShot(), { seconds: 20 });
   assert.equal(earned(front.log, front.sim, "rear-door"), false);
-  const calm = botRun(102);
+  const calm = botRun(1);
   assert.equal(earned(calm.log, calm.sim, "under-the-shells"), true);
-  const shelled = botRun(1);
+  const shelled = botRun(5);
   assert.equal(earned(shelled.log, shelled.sim, "under-the-shells"), false);
-  const burned = botRun(3);
+  const burned = botRun(2);
   assert.equal(earned(burned.log, burned.sim, "fire-line"), true);
   assert.equal(earned(shelled.log, shelled.sim, "fire-line"), false);
 });

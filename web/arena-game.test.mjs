@@ -18,7 +18,7 @@ import { COURTYARD_LOOK } from "./arena/courtyard.mjs";
 import { ARENA_FLOW, createArenaFlow } from "./arena/flow.mjs";
 import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
 import { arenaIntroModel, arenaResultsModel } from "./arena/screens.mjs";
-import { aimStop, cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./arena/session.mjs";
+import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./arena/session.mjs";
 import { ARENA_HINT_IDS, ARENA_HINTS, anchorTank, createArenaTeaching, createHintLayer, hintText } from "./arena/teaching.mjs";
 import { createArenaRecords } from "./arena/records.mjs";
 
@@ -129,19 +129,7 @@ test("the session feeds the arena HUD model in every phase of a played stage", (
   assert.equal(offered?.length, 3);
 });
 
-test("the aim line stops at the first solid in front of the barrel", () => {
-  const session = createArenaSession(PROVING_STAGE, { seed: 1 });
-  const p = session.sim.state.player;
-  const stop = aimStop(session.sim);
-  assert.ok(stop.distance > 0);
-  assert.ok(Math.abs(stop.to.x - (stop.from.x + p.tx * stop.distance)) < 1e-9);
-  p.tx = -1;
-  p.ty = 0;
-  const west = aimStop(session.sim);
-  assert.ok(west.distance < 30, `the west outline stops the line at ${west.distance}`);
-});
-
-test("a hidden ghost is dropped from poses, the HUD entities and the aim line", () => {
+test("a hidden ghost is dropped from poses and the HUD entities", () => {
   const huntOnly = { ...STAGE_06_ENCOUNTER, phases: [STAGE_06_ENCOUNTER.phases[1]] };
   const session = createArenaSession(huntOnly, { seed: 1 });
   const { state } = session.sim;
@@ -157,15 +145,6 @@ test("a hidden ghost is dropped from poses, the HUD entities and the aim line", 
   assert.ok(!session.poses().some((p) => p.id === ghost.id), "hidden ghost has no pose");
   const model = hudInput(session.sim, { stageLabel: "第六关", level: 6 });
   assert.ok(!model.entities.some((e) => e.x === ghost.x && e.y === ghost.y), "hidden ghost has no HUD entity");
-  state.player.x = -15.5;
-  state.player.y = -1.9;
-  state.player.tx = 0;
-  state.player.ty = 1;
-  const through = aimStop(session.sim).distance;
-  ghost.hidden = false;
-  const at = aimStop(session.sim).distance;
-  assert.ok(at < 3, `aim stops on the revealed ghost's hitbox at ${at}`);
-  assert.ok(through > at + 1, `aim passes through the hidden ghost (${through} vs ${at})`);
 });
 
 test("poses while the player is down leave the enemy roster untouched", () => {
@@ -226,7 +205,9 @@ test("each teaching beat shows once: driving, aiming, the back-step and armour f
   state.enemies = [{ id: 4, x: 0, y: -12 }];
   run(0.1);
   assert.ok(shown.includes("aim"));
-  const fired = run(0.1, [{ type: "shot-fired", owner: 0 }]);
+  const droned = run(0.1, [{ type: "shot-fired", owner: 0, kind: "drone" }]);
+  assert.ok(!droned.hide.includes("aim"), "the drone firing on its own does not teach the big cannon");
+  const fired = run(0.1, [{ type: "shot-fired", owner: 0, kind: "big" }]);
   assert.ok(fired.hide.includes("aim"));
   run(0.1, [{ type: "tank-hit", target: 0 }]);
   assert.ok(shown.includes("backstep"));

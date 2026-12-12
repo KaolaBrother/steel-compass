@@ -130,9 +130,9 @@ test("a run lands its one supply drop when the convoy arrives", () => {
   assert.equal(sim.state.phase, 1);
 });
 
-test("on a few seeds the idle bot loses the convoy and the escort bot clears", () => {
+test("on a few seeds the unarmed bot loses the convoy and the escort bot clears", () => {
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
-  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_06_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
+  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_06_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over");
   const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_06_ENCOUNTER, bot: "escort", seed }).outcome === "level-complete");
   assert.ok(cleared.length >= 2, `escort bot cleared ${cleared.length} of ${seeds.length}`);
 });

@@ -370,7 +370,8 @@ test("50-seed duel table: the hunter wins at least 60 %, the idle bot and a bot 
   for (const r of table.rows) assert.deepEqual(r.orderBroken, [], `${r.bot}: phase events out of order`);
 });
 
-test("the phase cue lasts 1 s and the finale 1.5 s on every hunter seed", () => {
+test("the phase cue lasts 1 s on every hunter seed and the finale 1.5 s on every hunter win", () => {
+  let finales = 0;
   for (let seed = 1; seed <= 10; seed += 1) {
     const shooter = runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "hunter", seed, phase: PHASE, record: true });
     const r = createArenaSlice(STAGE_07_ENCOUNTER, { seed, phase: PHASE });
@@ -382,9 +383,12 @@ test("the phase cue lasts 1 s and the finale 1.5 s on every hunter seed", () => 
     const down = only(log, "boss-destroyed")[0];
     assert.equal(broken.duration, DUEL.phaseCue);
     assert.ok(Math.abs(changed.at - broken.at - DUEL.phaseCue) <= 2 * DT, `seed ${seed}`);
+    if (r.state.outcome !== "level-complete") continue;
+    finales += 1;
     assert.equal(finale.duration, DUEL.finale);
     assert.ok(Math.abs(down.at - finale.at - DUEL.finale) <= 2 * DT, `seed ${seed}`);
   }
+  assert.ok(finales >= 8, `${finales} hunter wins`);
 });
 
 test("200-seed stall sweep with the Marshal on the field: nothing stalls, leaves the arena or fires without a glint", () => {

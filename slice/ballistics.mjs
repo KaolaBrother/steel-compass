@@ -1,6 +1,6 @@
 import { SHAPE_CAPSULE, SHAPE_CIRCLE, queryCircle } from "./geom.mjs";
 import { createWorld, heightAt } from "./kinematics.mjs";
-import { ARENA, ARMOUR, GUNS, SHELL, SIM, SPLASH, TANK, TERRAIN, UNITS } from "./tuning.mjs";
+import { ARENA, ARMOUR, BIG_GUN, GUNS, SHELL, SIM, SPLASH, TANK, TERRAIN, UNITS } from "./tuning.mjs";
 
 const DEG = Math.PI / 180;
 const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
@@ -108,13 +108,15 @@ export function fireShell(state, tank, events, opts = {}) {
     tier: tierOfHeight(h),
     bounces: SHELL.bounces + (tank.mods?.bounces ?? 0),
     pierced: -1,
-    range: SHELL.range,
+    range: opts.range ?? SHELL.range,
     bounced: false,
     bounceDamage: tank.mods?.bounceDamage ?? 1,
     frontShift: tank.mods?.frontShift ?? 0,
-    splash: tank.mods?.splash ?? 0,
+    splash: Math.max(tank.mods?.splash ?? 0, opts.splash ?? 0),
     he: tank.mods?.he === true,
     pierceFront: opts.pierceFront === true,
+    ...(opts.kind ? { kind: opts.kind } : {}),
+    ...(opts.breach ? { breach: true } : {}),
   };
   state.nextShellId += 1;
   state.shells.push(shell);
@@ -127,6 +129,7 @@ export function fireShell(state, tank, events, opts = {}) {
     heading: { x: shell.dx, y: shell.dy },
     source: shell.faction,
     owner: shell.owner,
+    ...(opts.kind ? { kind: opts.kind } : {}),
   });
   return shell;
 }
@@ -538,7 +541,7 @@ function hitSolid(ctx, shell, i, nx, ny, events, at) {
     events.push({ type: "shell-ricochet", at, shell: shell.id, x: shell.x, y: shell.y, heading: { x: shell.dx, y: shell.dy }, speed: shell.speed, surface: material, target: null, solid: i });
     return true;
   }
-  const pierce = material === "timber" && shell.pierced < 0;
+  const pierce = material === "timber" && shell.pierced < 0 && shell.breach !== true;
   if (pierce) shell.pierced = i;
   events.push({
     type: "wall-hit",
@@ -557,8 +560,14 @@ function hitSolid(ctx, shell, i, nx, ny, events, at) {
     heading: { x: shell.dx, y: shell.dy },
     source: shell.faction,
     owner: shell.owner,
+    ...(shell.kind ? { kind: shell.kind } : {}),
+    ...(shell.breach ? { breach: true } : {}),
   });
   return pierce;
+}
+
+export function breakableSolid(ctx, i) {
+  return ctx.prop[i] < 0 && BIG_GUN.breaks.includes(ctx.solids[i].material);
 }
 
 function advance(ctx, shell, tanks, events, at, active) {
@@ -575,6 +584,7 @@ function advance(ctx, shell, tanks, events, at, active) {
     if (kind === HIT_NONE) {
       if (shell.range <= 0) {
         events.push({ type: "shot-expired", at, shell: shell.id, x: shell.x, y: shell.y, cause: "range", source: shell.faction });
+        if (shell.breach && shell.splash > 0) splash(ctx, tanks, shell.x, shell.y, shell.splash, shell.damage, events, { at, source: shell.faction, owner: shell.owner, spare: shell.faction, active });
         return false;
       }
       return true;
@@ -591,6 +601,7 @@ function advance(ctx, shell, tanks, events, at, active) {
           owner: shell.owner,
           spare: shell.faction,
           exclude: best.tank?.id ?? null,
+          ignore: kind !== HIT_TANK && shell.breach && breakableSolid(ctx, best.solid) ? best.solid : -1,
           active,
         });
       }
@@ -687,7 +698,7 @@ function hullDistance(tank, x, y) {
   return Math.sqrt(a * a + b * b);
 }
 
-export function splashBlocked(ctx, ax, ay, bx, by, active = null) {
+export function splashBlocked(ctx, ax, ay, bx, by, active = null, ignore = -1) {
   const dx = bx - ax;
   const dy = by - ay;
   const len = Math.sqrt(dx * dx + dy * dy);
@@ -700,16 +711,16 @@ export function splashBlocked(ctx, ax, ay, bx, by, active = null) {
   for (let k = 0; k < list.length; k += 1) {
     const i = list[k];
     const kind = ctx.kind[i];
-    if (kind === KIND_WATER || kind === KIND_LOW) continue;
+    if (kind === KIND_WATER || kind === KIND_LOW || i === ignore) continue;
     if (active && !active(i)) continue;
     if (rayShape(ray, world.shapes[i], ax, ay, ux, uy, len, 0)) return true;
   }
   return false;
 }
 
-export function splashShare(ctx, x, y, tx, ty, distance, blast, active = null) {
+export function splashShare(ctx, x, y, tx, ty, distance, blast, active = null, ignore = -1) {
   if (distance > blast) return 0;
-  if (splashBlocked(ctx, x, y, tx, ty, active)) return 0;
+  if (splashBlocked(ctx, x, y, tx, ty, active, ignore)) return 0;
   return distance <= blast * SPLASH.innerShare ? 1 : SPLASH.outer;
 }
 
@@ -729,12 +740,12 @@ function plungingHit(tank, from, damage, events, info) {
 }
 
 export function splash(ctx, tanks, x, y, blast, damage, events, opts = {}) {
-  const { at = null, source = null, owner = null, spare = null, exclude = null, by = null, active = null, from = null } = opts;
+  const { at = null, source = null, owner = null, spare = null, exclude = null, by = null, active = null, from = null, ignore = -1 } = opts;
   let hits = 0;
   for (let i = 0; i < tanks.length; i += 1) {
     const tank = tanks[i];
     if (!(tank.sp > 0) || tank.id === exclude || (spare !== null && tank.faction === spare)) continue;
-    const share = splashShare(ctx, x, y, tank.x, tank.y, hullDistance(tank, x, y), blast, active);
+    const share = splashShare(ctx, x, y, tank.x, tank.y, hullDistance(tank, x, y), blast, active, ignore);
     if (share === 0) continue;
     hits += 1;
     if (from !== null && tank.weak !== undefined) {

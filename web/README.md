@@ -63,11 +63,15 @@ The arena page modules live in `arena/`:
   画质 row (自动 / 高 / 低) the campaign map and the pause card share. `stage-flow.mjs` builds the
   results tally model and `stage-panels.mjs` draws it.
 - `arena/input.mjs` and `arena/orders.mjs` — mouse clicks route to ground or fire
-  once at a selected enemy. On touch, steer with the left stick and tap anywhere
-  on the battlefield to fire once at that point. Drag the fire button to aim
-  while firing. There is no aim line. Touch controls appear on a coarse pointer
-  or after the first touch. On a gamepad the left stick drives, the right stick
-  aims and buttons 7/6/2 fire, lay a mine and call support.
+  one big-cannon shot at a selected enemy. On touch, steer with the left stick
+  and tap an enemy, cover or open ground to fire one big-cannon shot there. Space,
+  the 大炮 button and gamepad button 7 fire at the turret's current target. With
+  no charge a tap only calls `onEmpty`, which shakes the button. There is no aim
+  line. Touch controls appear on a coarse pointer or after the first touch. On a
+  gamepad the left stick drives, the right stick turns the turret and buttons
+  6/2 lay a mine and call support.
+- `arena/drone-view.mjs` — the procedural drone that circles the player tank; the
+  slice's `slice/drone.mjs` fires it.
 - `arena/minimap.mjs` — terrain, player heading, enemies, gates and objectives.
 - `arena/loadout-fx.mjs` — support effects, including missile strikes and bomber passes.
 - `arena/stage-route.mjs` — the `?stage`/`?run`/`?day` URL contract and page

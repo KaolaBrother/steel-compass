@@ -10,7 +10,7 @@ import { armTank, fireShell } from "./ballistics.mjs";
 import { createTank } from "./kinematics.mjs";
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, fortifyTargets, isUnlocked, lobPose, loadoutUnlocks, normalizeLoadout } from "./loadout.mjs";
 import { syncWorldProps } from "./world-props.mjs";
-import { ARENA_VIEW, GUNS, HULLS, LOADOUT, MOMENTUM, PICKUP, SIM, SUPPORT, UNITS, UNLOCKS } from "./tuning.mjs";
+import { ARENA_VIEW, BIG_GUN, GUNS, HULLS, LOADOUT, MOMENTUM, PICKUP, SIM, SUPPORT, UNITS, UNLOCKS } from "./tuning.mjs";
 
 const DT = SIM.dt;
 const steps = (seconds) => Math.round(seconds / DT);
@@ -52,6 +52,11 @@ function sim(stage, loadout, seed = 3) {
   const s = createArenaSlice(stage, { seed, loadout });
   s.state.player.invincible = 0;
   s.state.player.invincibleSource = null;
+  return s;
+}
+
+function grounded(s) {
+  for (const drone of s.state.drones) drone.reload = Infinity;
   return s;
 }
 
@@ -129,7 +134,7 @@ test("the Scout is fast and light: 8.5 m/s, a 480°/s turret and 6 SP", () => {
 
 test("the Bastion's front is one armour class higher: a frontal shell bounces where the Vanguard takes damage", () => {
   const hit = (loadout, from) => {
-    const s = sim(OPEN, loadout);
+    const s = grounded(sim(OPEN, loadout));
     const p = s.state.player;
     face(p, 1, 0);
     const shooter = dummy(s, "basic", p.x + from[0] * 8, p.y + from[1] * 8, -from[0], -from[1]);
@@ -156,15 +161,15 @@ test("the Bastion's front is one armour class higher: a frontal shell bounces wh
   assert.ok(Math.abs(s.state.player.drive - 5) < 1e-6);
 });
 
-test("the Autocannon fires four light rounds a second", () => {
+test("the Autocannon spends its big-cannon charges four rounds a second", () => {
   const s = sim(OPEN, { gun: "autocannon" });
   const p = s.state.player;
   face(p, 1, 0);
   dummy(s, "armor", p.x + 12, p.y, -1, 0);
   const log = run(s, { fire: true, aim: { x: 127, y: 0 } }, steps(3));
-  const shots = log.filter((e) => e.type === "shot-fired" && e.owner === p.id).map((e) => e.step * DT);
-  const window = shots.filter((t) => t >= shots[0] && t < shots[0] + 2 - 1e-9);
-  assert.equal(window.length, 8);
+  const shots = log.filter((e) => e.type === "shot-fired" && e.owner === p.id && e.kind === "big").map((e) => e.step * DT);
+  assert.equal(shots.length, BIG_GUN.max);
+  for (let k = 1; k < shots.length; k += 1) assert.ok(Math.abs(shots[k] - shots[k - 1] - GUNS.autocannon.reload) < 1.5 * DT);
   assert.ok(GUNS.autocannon.damage < GUNS.cannon.damage);
   assert.equal(1 / GUNS.autocannon.reload, 4);
 });
@@ -289,7 +294,7 @@ test("every gun is turned by a boss's plate and hurts it through its weak point:
 });
 
 test("a heavy-shell pickup lets the Railgun's beam through front armour and is spent shot by shot", () => {
-  const s = sim(OPEN, { hull: "vanguard", gun: "railgun", support: "missiles" });
+  const s = grounded(sim(OPEN, { hull: "vanguard", gun: "railgun", support: "missiles" }));
   const p = s.state.player;
   face(p, 1, 0);
   const heavy = dummy(s, "armor", p.x + 10, p.y, -1, 0);

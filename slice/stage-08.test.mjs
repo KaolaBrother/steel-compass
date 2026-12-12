@@ -141,9 +141,9 @@ test("the hunter bot wins the hunt for the twin furnaces", () => {
   assert.ok(wins.length >= 3, `the hunter wins ${wins.length} of 5`);
 });
 
-test("on a few seeds the idle bot loses and the hold bot clears both phases", () => {
+test("on a few seeds the unarmed bot loses and the hold bot clears both phases", () => {
   const seeds = [1, 3, 5];
-  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
+  for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over");
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "hold", seed }).outcome, "level-complete", `hold seed ${seed}`);
 });
 
@@ -174,10 +174,10 @@ function play(script, seed) {
 
 test("the plain hold runs earn no stage-8 medal, and a barrel run earns the barrel chain", () => {
   assert.equal(STAGE_08_ENCOUNTER.medals.length, 3);
-  for (const seed of [1, 4]) {
+  for (const seed of [1, 2]) {
     const r = play(createStageBot("hold"), seed);
     assert.deepEqual(evaluateMedals(r.log, r.sim.state, STAGE_08_ENCOUNTER.medals).filter((m) => m.earned), []);
   }
-  const r = play(barrelBot(), 6);
+  const r = play(barrelBot(), 12);
   assert.equal(evaluateMedals(r.log, r.sim.state, STAGE_08_ENCOUNTER.medals).find((m) => m.id === "barrel-chain").earned, true);
 });

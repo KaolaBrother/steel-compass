@@ -22,7 +22,15 @@ function tappedEnemy(state, project, x, y) {
   return nearest;
 }
 
-export function createOrders({ simulation, project, unproject }) {
+const charged = (state) => state.bigGun.charges >= 1;
+
+function autoTarget(state) {
+  const id = state.playerFc.target;
+  if (id === null) return null;
+  return [...state.enemies, ...state.strongpoints, state.gunboat].find((t) => t?.id === id) ?? null;
+}
+
+export function createOrders({ simulation, project, unproject, onEmpty = () => {} }) {
   let route = null;
   let target = null;
   const taps = [];
@@ -39,20 +47,38 @@ export function createOrders({ simulation, project, unproject }) {
     const { state, ctx } = sim;
     if (touch) {
       const point = unproject(x, y);
-      if (point) {
-        route = null;
-        target = null;
-        taps.push(point);
-      }
+      if (!point) return;
+      if (!charged(state)) return onEmpty();
+      route = null;
+      target = null;
+      taps.push(point);
       return;
     }
     taps.length = 0;
     target = tappedEnemy(state, project, x, y);
+    if (target && !charged(state)) {
+      target = null;
+      return onEmpty();
+    }
     if (target) return;
     const point = unproject(x, y);
     const p = state.player;
     route = point && findPath(ctx.planner, [p.x, p.y], [point.x, point.y]);
     route?.points.shift();
+  }
+
+  function fire() {
+    const sim = simulation();
+    if (!sim?.state.alive) return;
+    const { state } = sim;
+    if (!charged(state)) return onEmpty();
+    const auto = autoTarget(state);
+    if (auto && taps.length === 0) {
+      target = auto;
+      return;
+    }
+    const p = state.player;
+    taps.push({ x: p.x + p.tx * 10, y: p.y + p.ty * 10 });
   }
 
   function apply(action, steering, aiming) {
@@ -82,6 +108,11 @@ export function createOrders({ simulation, project, unproject }) {
     if (aiming || !selectable(state, target)) target = null;
     const point = taps[0] ?? target;
     if (!point) return;
+    if (!charged(state)) {
+      taps.length = 0;
+      target = null;
+      return onEmpty();
+    }
     const dx = point.x - p.x;
     const dy = point.y - p.y;
     const d = Math.hypot(dx, dy);
@@ -94,5 +125,5 @@ export function createOrders({ simulation, project, unproject }) {
     }
   }
 
-  return { tap, apply, reset, busy: () => !!(route || target || taps.length) };
+  return { tap, fire, apply, reset, busy: () => !!(route || target || taps.length) };
 }

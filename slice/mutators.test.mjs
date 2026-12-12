@@ -151,7 +151,7 @@ test("elite raises enemy armour one rung", () => {
 
 test("iron rain marks and shells around the player", () => {
   const stage = applyMutators(STAGE_01, ["ironRain"]);
-  const { seen } = playEvents(stage, "idle", 60, 2);
+  const { seen } = playEvents(stage, "unarmed", 60, 2);
   const marks = seen.filter((e) => e.type === "iron-rain-mark");
   const shells = seen.filter((e) => e.type === "iron-rain-shell");
   assert.ok(marks.length > 0);

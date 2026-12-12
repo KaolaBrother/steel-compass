@@ -9,14 +9,15 @@ import { enter } from "../fx-park.mjs";
 import { createShellFx } from "../shell-fx.mjs";
 import { createCoverViews } from "./covers.mjs";
 import { createFirePool } from "./fires.mjs";
-import { createInstancedMasonry } from "./masonry.mjs";
+import { MASONRY_LOOK, createInstancedMasonry } from "./masonry.mjs";
 import { createMarkerViews } from "./markers.mjs";
 import { createToyViews } from "./toys.mjs";
-import { createWorldMeshes, sluiceLayerKey, tideLayerKey, worldMaterial } from "./world-mesh.mjs";
+import { createBreakableMeshes, createWorldMeshes, sluiceLayerKey, tideLayerKey, worldMaterial } from "./world-mesh.mjs";
 
 export const WORLD_EVENTS = Object.freeze([
   "chunk-cracked",
   "chunk-collapsed",
+  "solid-broken",
   "prop-triggered",
   "prop-settled",
   "cover-triggered",
@@ -34,10 +35,13 @@ function unit(x, y) {
 
 export function enrichWorldEvents(arena, events) {
   const headings = new Map();
+  const solids = new Map();
   for (const event of events) {
     if (event.type === "wall-hit" && Number.isInteger(event.chunk) && event.heading) headings.set(event.chunk, event.heading);
+    if (event.type === "wall-hit" && event.breach === true && event.heading) solids.set(event.solid, event.heading);
   }
   return events.map((event) => {
+    if (event.type === "solid-broken" && !event.heading && solids.has(event.solid)) return { ...event, heading: solids.get(event.solid) };
     if ((event.type === "chunk-collapsed" || event.type === "chunk-cleared") && !event.heading && headings.has(event.chunk)) {
       return { ...event, heading: headings.get(event.chunk) };
     }
@@ -78,7 +82,8 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const toys = createToyViews(arena);
   const markers = createMarkerViews(arena);
   const covers = createCoverViews(scene, arena);
-  const meshes = [...statics, ...masonry.meshes, ...toys.meshes, ...covers.meshes, ...markers.meshes];
+  const breakables = createBreakableMeshes(arena, { look });
+  const meshes = [...statics, ...masonry.meshes, ...breakables.map((b) => b.mesh), ...toys.meshes, ...covers.meshes, ...markers.meshes];
   for (const mesh of meshes) enter(scene, mesh);
   const fires = createFirePool(scene, { lightPool, height });
   const shellFx = createShellFx(scene, { groundTop: 0, lightPool, quality });
@@ -104,6 +109,18 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     if (id !== null && id !== undefined) pours += 1;
   }
   let frames = 0;
+  const parked = new Set();
+
+  function syncBroken(broken) {
+    if (broken.length === parked.size) return;
+    for (const b of breakables) {
+      const gone = broken.includes(b.solid);
+      if (gone === parked.has(b.solid)) continue;
+      b.mesh.position.y = gone ? MASONRY_LOOK.park : 0;
+      if (gone) parked.add(b.solid);
+      else parked.delete(b.solid);
+    }
+  }
 
   function syncSluices(worldState) {
     const levels = waterLevels(arena, worldState);
@@ -134,6 +151,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   return {
     meshes,
     masonry,
+    breakables,
     toys,
     markers,
     covers,
@@ -149,6 +167,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       }
       if (worldState) {
         masonry.sync(worldState.chunks);
+        syncBroken(worldState.broken ?? []);
         toys.sync(worldState.props, time);
         syncSluices(worldState);
         fires.sync(worldState.fires, time);
@@ -177,6 +196,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     },
     reset() {
       for (let id = 0; id < masonry.count; id += 1) masonry.set(id, "whole");
+      syncBroken([]);
       toys.reset();
       markers.reset();
       covers.reset();
@@ -207,6 +227,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         fires: fires.snapshot(),
         waterLevel,
         pours,
+        broken: breakables.filter((b) => parked.has(b.solid)).map((b) => ({ solid: b.solid, y: b.mesh.position.y })),
         tides: tides.map((td) => ({ prop: td.prop, level: td.level, y: td.mesh ? td.mesh.position.y : null })),
         sluices: sluices.map((sl) => ({ prop: sl.prop, drain: sl.level.drain, flood: sl.level.flood, flooded: sl.flood ? sl.flood.material === sl.deep : false })),
         shellFx: shellFx.snapshot(),

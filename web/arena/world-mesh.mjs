@@ -1,9 +1,9 @@
 import { BufferAttribute, BufferGeometry, DataTexture, Mesh, MeshStandardMaterial, RepeatWrapping } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
-import { ARENA_VIEW, TERRAIN } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, BIG_GUN, TERRAIN } from "../../slice/tuning.mjs";
 import { sluiceWaters, tideWaters } from "../../slice/world-props.mjs";
 import { CITADEL_LOOKS, dressCitadel } from "./citadel.mjs";
-import { COURTYARD_LOOK, dressCourtyard } from "./courtyard.mjs";
+import { COURTYARD_LOOK, dressCourtyard, parapetSolid } from "./courtyard.mjs";
 import { DESERT_LOOK, dressDesert } from "./desert.mjs";
 import { RIVER_LOOKS, dressRiver } from "./river.mjs";
 import { SIEGE_LOOKS, dressSiegeKit } from "./siege.mjs";
@@ -219,22 +219,58 @@ export function tideLayerKey(prop) {
   return `water-tide-${prop}`;
 }
 
+export function breakableSolids(arena) {
+  const parts = new Set(arena.props.flatMap((p) => p.solids ?? []));
+  const out = [];
+  for (const group of arena.view.solids) {
+    if (!BIG_GUN.breaks.includes(group.material) || SOLID_LAYER[group.material] === undefined) continue;
+    for (const id of group.solids) if (!parts.has(id)) out.push(id);
+  }
+  return out;
+}
+
+function solidPrism(arena, world, g, id, group, P) {
+  const key = SOLID_LAYER[group.material];
+  const color = P[key === "backdrop" ? "kerb" : key];
+  const tall = group.material === "boundary" ? 0.7 : solidHeight(group.height);
+  const shape = arena.solids[id].shape;
+  const [cx, cy] = shapeCentre(shape);
+  const base = heightAt(world, cx, cy);
+  const ring = shapeRing(shape, group.material === "rock" ? 9 : 12);
+  const top = base + (group.material === "rock" ? tall * 0.85 : tall);
+  g.prism(ring, base - 0.02, top, color, shade(color, 1.08));
+}
+
 function solidLayers(arena, world, layers, P) {
+  const skip = new Set(breakableSolids(arena));
+  for (const group of arena.view.solids) {
+    const g = layers.get(SOLID_LAYER[group.material]);
+    if (!g) continue;
+    for (const id of group.solids) if (!skip.has(id)) solidPrism(arena, world, g, id, group, P);
+  }
+}
+
+export function createBreakableMeshes(arena, { look = null } = {}) {
+  const world = createWorld(arena);
+  const P = paletteOf(look);
+  const breakable = new Set(breakableSolids(arena));
+  const out = [];
   for (const group of arena.view.solids) {
     const key = SOLID_LAYER[group.material];
-    if (!key) continue;
-    const g = layers.get(key);
-    const color = P[key === "backdrop" ? "kerb" : key];
-    const tall = group.material === "boundary" ? 0.7 : solidHeight(group.height);
     for (const id of group.solids) {
-      const shape = arena.solids[id].shape;
-      const [cx, cy] = shapeCentre(shape);
-      const base = heightAt(world, cx, cy);
-      const ring = shapeRing(shape, group.material === "rock" ? 9 : 12);
-      const top = base + (group.material === "rock" ? tall * 0.85 : tall);
-      g.prism(ring, base - 0.02, top, color, shade(color, 1.08));
+      if (!breakable.has(id)) continue;
+      const g = createBuilder();
+      solidPrism(arena, world, g, id, group, P);
+      if (look === "courtyard" && group.material === "sandbag" && group.height === "low") parapetSolid(world, g, arena.solids[id]);
+      const mesh = new Mesh(layerGeometry(key, g, { world, look }), worldMaterial(key, key, layerDetail(key, look)));
+      mesh.name = `arena:breakable:${id}`;
+      const [cast, receive] = SHADOW[key];
+      mesh.castShadow = cast;
+      mesh.receiveShadow = receive;
+      out.push({ solid: id, mesh });
     }
   }
+  return out;
 }
 
 function decorLayer(arena, world) {
@@ -265,11 +301,15 @@ function decorLayer(arena, world) {
   return g;
 }
 
+function paletteOf(look) {
+  const dress = LOOKS[look] ?? null;
+  return { ...WORLD_PALETTE, ...(dress?.palette ?? {}), ground: dress?.ground ?? WORLD_PALETTE.ground };
+}
+
 export function buildWorldLayers(arena, { look = null } = {}) {
   const world = createWorld(arena);
   const b = bounds(arena.outline);
-  const dress = LOOKS[look] ?? null;
-  const P = { ...WORLD_PALETTE, ...(dress?.palette ?? {}), ground: dress?.ground ?? WORLD_PALETTE.ground };
+  const P = paletteOf(look);
   const sluiced = sluicedWater(arena);
   const tidal = tidalWater(arena);
   const layers = new Map([

@@ -3,6 +3,8 @@ import { createArenaContext, createArenaSlice, stageRevision } from "./game-slic
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { SnapshotError, hydrateCampaignSnapshot } from "./campaign-snapshot.mjs";
+import { createDrones } from "./drone.mjs";
+import { createBigGun } from "./loadout.mjs";
 import { MUTATOR_ORDER, applyMutators } from "./mutators.mjs";
 import { SCREENS } from "./screens.mjs";
 import { STAKES } from "./stakes.mjs";
@@ -301,6 +303,9 @@ export function hydrateArenaSnapshot(snapshot, options = {}) {
     fail("invalid-checkpoint", "arena snapshot summary does not match its state");
   }
   validateSnapshotMutatorState(state, ids);
+  state.bigGun ??= createBigGun();
+  state.drones ??= createDrones();
+  state.world.broken ??= [];
   ctx.bind(state);
   syncWorldProps(ctx.props, state.world);
   restoreNav(ctx.planner, snapshot.nav);

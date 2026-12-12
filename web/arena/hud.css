@@ -367,11 +367,6 @@ body[data-screen="intro"] .ahud-callouts {
 
 .ahud-arrows,
 .ahud-markers,
-.ahud-aim {
-  position: absolute;
-  inset: 0;
-}
-
 .ahud-arrow {
   position: absolute;
   top: 0;
@@ -453,36 +448,6 @@ body[data-screen="intro"] .ahud-callouts {
   color: var(--ui-alert);
 }
 
-.ahud-reticle {
-  --ratio: 1;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: conic-gradient(var(--ui-player) calc(var(--ratio) * 1turn), rgba(255, 255, 255, 0.2) 0);
-}
-
-.ahud-reticle::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border: 1px solid rgba(244, 236, 216, 0.65);
-  border-radius: 50%;
-  background: rgba(10, 13, 19, 0.45);
-}
-
-.ahud-reticle-icon {
-  position: absolute;
-  inset: 11px;
-  color: var(--ui-paper);
-}
-
-.ahud-reticle[data-ready="true"] .ahud-reticle-icon {
-  color: var(--ui-player);
-}
-
 .ahud-controls {
   position: absolute;
   inset: 0;
@@ -501,6 +466,11 @@ body[data-screen="intro"] .ahud-callouts {
   background: conic-gradient(var(--ui-player) calc(var(--ratio) * 1turn), rgba(255, 255, 255, 0.16) 0);
 }
 
+.ahud-fire[data-empty="true"] {
+  background: conic-gradient(var(--ui-alert) 1turn, var(--ui-alert) 0);
+  animation: ahud-shake 0.3s ease-in-out 2;
+}
+
 .ahud-fire-ring {
   position: absolute;
   inset: 0;
@@ -517,8 +487,33 @@ body[data-screen="intro"] .ahud-callouts {
 
 .ahud-fire-icon {
   position: absolute;
-  inset: 24px;
+  top: 14px;
+  left: 24px;
+  width: 28px;
+  height: 28px;
   color: var(--ui-paper);
+}
+
+.ahud-fire-count {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  color: var(--ui-paper);
+  font-size: var(--ui-text-sm);
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+
+.ahud-fire .ahud-fire-pips {
+  position: absolute;
+  top: -14px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
 }
 
 .ahud-fire[data-ready="true"] .ahud-fire-icon {
@@ -608,6 +603,15 @@ body[data-screen="intro"] .ahud-callouts {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@keyframes ahud-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
 }
 
 @keyframes ahud-flash {
@@ -744,15 +748,15 @@ body[data-screen="intro"] .ahud-callouts {
 }
 
 @media (pointer: fine) {
-  body:not([data-touch]) .ahud-button,
-  body:not([data-touch]) .ahud-fire {
+  body:not([data-touch]) .ahud-button {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ahud-momentum[data-overdrive="true"],
-  .ahud-marker {
+  .ahud-marker,
+  .ahud-fire[data-empty="true"] {
     animation: none;
   }
   .ahud-arrow[data-pulse="true"] {

@@ -115,8 +115,9 @@ look skin.
 
 | Surface | Simulation role | Signature in every look |
 |---|---|---|
-| masonry | destructible chunks; crack, collapse, clear | warm jointed work with a staged damaged read |
-| sandbag | destructible cover, lower than masonry | soft stacked bags, never a hard edge |
+| masonry | destructible chunks; crack, collapse, clear; one big-cannon shot clears a chunk | warm jointed work with a staged damaged read |
+| sandbag | low cover; one big-cannon shot breaks a segment | soft stacked bags, never a hard edge |
+| timber | crates and timber walls; a shell pierces one, one big-cannon shot breaks it | warm boards on a dark frame |
 | steel | indestructible blocks | cool riveted plate with a bright bevel |
 | rock | indestructible terrain | pale rough mass, always part of the surround |
 | water | stops tanks; shells pass over it | the one large, flat, saturated, cool, moving surface, below the ground line |
