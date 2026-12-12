@@ -453,16 +453,6 @@ body[data-screen="intro"] .ahud-callouts {
   color: var(--ui-alert);
 }
 
-.ahud-aim-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgba(255, 200, 61, 0.05), var(--ui-player));
-  transform-origin: left center;
-}
-
 .ahud-reticle {
   --ratio: 1;
   position: absolute;
