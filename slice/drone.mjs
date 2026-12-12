@@ -36,7 +36,11 @@ function fireLaser(tank, from, target, weapon, events, at) {
   const dy = target.y - from.y;
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   events.push({ type: "shot-fired", at, shell: null, x: from.x, y: from.y, heading: { x: dx / l, y: dy / l }, source: tank.faction, owner: tank.id, kind: "drone", beam: true, laser: true, end: { x: target.x, y: target.y }, target: target.id });
-  applyDamage(target, weapon.damage, events, { at, x: target.x, y: target.y, cause: "laser", zone: null, shell: null, source: tank.faction, owner: tank.id });
+  return { target, damage: weapon.damage, info: { at, x: target.x, y: target.y, cause: "laser", zone: null, shell: null, source: tank.faction, owner: tank.id } };
+}
+
+export function strikeLasers(hits, events) {
+  for (const hit of hits) if (hit.target.sp > 0) applyDamage(hit.target, hit.damage, events, hit.info);
 }
 
 function launchMicro(missiles, tank, from, target, weapon, events, at) {
@@ -70,6 +74,7 @@ export function stepDrones(drones, tank, shells, view, events) {
   const overLow = (a, b) => view.visible(a, b) || (view.planner && lineOfSight(view.planner, a.x, a.y, a.tier + 1, b.x, b.y, b.tier + 1));
   const candidates = candidatesFor(tank, view.tanks ?? [], lofted && view.visible ? overLow : view.visible, weapon.range);
   const open = (x, y, t) => !view.planner || clearShot(view.planner, x, y, tank.tier, t.x, t.y, t.tier);
+  const lasers = [];
   for (const drone of drones) {
     drone.reload = drone.reload > SIM.dt ? drone.reload - SIM.dt : 0;
     const pose = dronePose(drone, tank, view.at);
@@ -78,7 +83,7 @@ export function stepDrones(drones, tank, shells, view, events) {
     if (target === null || drone.reload > 0) continue;
     if (weapon.variant === "laser") {
       drone.reload = weapon.reload * (tank.mods?.reload ?? 1);
-      fireLaser(tank, from, target, weapon, events, view.at);
+      lasers.push(fireLaser(tank, from, target, weapon, events, view.at));
       continue;
     }
     if (lofted) {
@@ -90,4 +95,5 @@ export function stepDrones(drones, tank, shells, view, events) {
     drone.reload = weapon.reload * (tank.mods?.reload ?? 1);
     fireShell(shells, tank, events, { at: view.at, x: from.x, y: from.y, dx: aim.x, dy: aim.y, speed: weapon.speed, damage: weapon.damage, kind: "drone" });
   }
+  return lasers;
 }

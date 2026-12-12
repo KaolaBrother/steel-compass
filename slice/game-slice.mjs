@@ -8,7 +8,7 @@ import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.
 import { createBigGun, equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepBigGun, stepPlayerGun, stepSupports } from "./loadout.mjs";
 import { createArenaMissileContext, createMissileState, finishMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
 import { bigWeapon, droneWeapon, levelsOf, normalizeLevels, upgraded } from "./arsenal.mjs";
-import { createDrones, stepDrones } from "./drone.mjs";
+import { createDrones, stepDrones, strikeLasers } from "./drone.mjs";
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
 import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
@@ -748,6 +748,7 @@ export function stepArenaSlice(sim, input = null) {
 
   syncGhosts(sim, events);
 
+  let lasers = [];
   if (state.alive) {
     const lv = levelsOf(state);
     const big = bigWeapon(lv.big);
@@ -758,7 +759,7 @@ export function stepArenaSlice(sim, input = null) {
       const rocket = p.gun === "rocket";
       if (firePlayerGun(sim, playerAction, events, at, big, (damage) => firePickupShell(state.pickups, state.shells, p, events, { at, damage, kind: rocket ? "rocket" : "big", breach: true, splash: rocket ? GUNS.rocket.splash : BIG_GUN.splash, range }))) state.bigGun.charges -= 1;
     }
-    stepDrones(state.drones, p, state.shells, { tanks: all, visible: ctx.visible, planner: ctx.planner, at, weapon: droneWeapon(state.loadout.drone ?? LOADOUT.start.drone, lv.drone), missiles: state.missiles }, events);
+    lasers = stepDrones(state.drones, p, state.shells, { tanks: all, visible: ctx.visible, planner: ctx.planner, at, weapon: droneWeapon(state.loadout.drone ?? LOADOUT.start.drone, lv.drone), missiles: state.missiles }, events);
     const support = playerAction?.support === true;
     if (support && !state.supportWas) startSupport(sim, events);
     state.supportWas = support;
@@ -784,6 +785,7 @@ export function stepArenaSlice(sim, input = null) {
   const from = events.length;
   if (boss) bossHooks.impact(ctx, state, state.duel, boss, duelView, events);
   if (beacon) beacon.absorb = state.pickups.beaconWard === true;
+  strikeLasers(lasers, events);
   stepShells(ctx.ballistics, state.shells, allTargets, events, { at, active: ctx.isActive });
   stepSpecialAttacks(ctx.ballistics, allTargets, events, { at, active: ctx.isActive });
   stepSupports(sim, allTargets, events);

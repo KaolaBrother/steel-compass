@@ -208,6 +208,18 @@ test("the laser drone hits its tank at once with no shell, and holds fire throug
   assert.equal(run(walled, {}, steps(2)).filter((e) => e.type === "shot-fired" && e.kind === "drone").length, 0);
 });
 
+test("a laser kill is reaped like a shell kill: the tank leaves the field and the kill scores", () => {
+  const s = sim(OPEN, { loadout: { drone: "laser" } });
+  const p = s.state.player;
+  const t = dummy(s, "basic", p.x + 10, p.y);
+  t.sp = droneWeapon("laser").damage / 2;
+  const log = run(s, {}, steps(1));
+  const down = log.filter((e) => e.type === "tank-destroyed" && e.target === t.id);
+  assert.equal(down.length, 1);
+  assert.equal(s.state.enemies.some((e) => e.id === t.id), false, "the dead tank is removed");
+  assert.ok(s.state.score > 0, "the kill scores");
+});
+
 test("micro-missiles fly three at a time over low cover onto the tank behind it and never set off a barrel", () => {
   const stage = stageOf(yard({ solids: [wall({ material: "masonry", height: "low", path: polyline([[-6, -3], [-6, 3]]) })], props: [barrel(-6, 5)] }), "micro-wall");
   const gun = sim(stage);
