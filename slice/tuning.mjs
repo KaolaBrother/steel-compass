@@ -674,6 +674,7 @@ export const SUPPORT = Object.freeze({
   interval: 2,
   altitude: 1.5,
   damage: 2,
+  loft: Object.freeze({ apex: 5, cruise: 5, slope: 0.8, near: 10, turn: 3 }),
   air: Object.freeze({ reach: 12, margin: 4 }),
   fortify: Object.freeze({ radius: 4, seconds: 12 }),
   smoke: Object.freeze({ seconds: 8, radius: 3.5 }),

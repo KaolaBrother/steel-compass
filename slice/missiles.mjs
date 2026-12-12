@@ -1,7 +1,7 @@
 import { applyTankDamage, rayShape } from "./ballistics.mjs";
 import { queryCircle } from "./geom.mjs";
-import { createWorld } from "./kinematics.mjs";
-import { TANK } from "./tuning.mjs";
+import { createWorld, heightAt } from "./kinematics.mjs";
+import { ARENA_VIEW, TANK } from "./tuning.mjs";
 
 export const HOMING_MISSILE = Object.freeze({
   speed: 12,
@@ -75,6 +75,7 @@ export function launchHomingMissile(slice, options = {}) {
           window: options.guidance.window ?? 0.75,
         }
       : null,
+    ...(options.loft ? { loft: options.loft, lastAim: null } : {}),
   };
   const heading = options.heading ?? null;
   if (heading) {
@@ -130,6 +131,10 @@ export function stepHomingMissiles(slice, dt, events, at, adapter = {}) {
     let ny = sy;
     let na = sa;
     if (missile.phase === "launch") {
+      if (missile.loft && (adapter.targetPresent ? adapter.targetPresent(missile.target) : targetPresent(missile.target))) {
+        const aim = adapter.targetAim ? adapter.targetAim(missile.target) : targetAim(missile.target);
+        missile.lastAim = { x: aim.x, y: aim.y, altitude: aim.altitude };
+      }
       na = sa + missile.speed * dt;
       if (na >= missile.initialHeight) {
         missile.phase = "homing";
@@ -146,6 +151,13 @@ export function stepHomingMissiles(slice, dt, events, at, adapter = {}) {
         if (present && !missile.targetLost && missile.age <= missile.guidance.window) {
           steerMissileToward(missile, adapter.targetAim ? adapter.targetAim(missile.target) : targetAim(missile.target), missile.guidance.turnRate * dt);
         }
+      } else if (missile.loft) {
+        if (present) {
+          missile.targetLost = false;
+          const aim = adapter.targetAim ? adapter.targetAim(missile.target) : targetAim(missile.target);
+          missile.lastAim = { x: aim.x, y: aim.y, altitude: aim.altitude };
+        }
+        if (missile.lastAim) steerLofted(missile, present ? missile.lastAim : { x: missile.lastAim.x, y: missile.lastAim.y, altitude: -missile.loft.cruise }, sx, sy, sa, dt);
       } else if (present) {
         missile.targetLost = false;
         const aim = adapter.targetAim ? adapter.targetAim(missile.target) : targetAim(missile.target);
@@ -232,6 +244,26 @@ export function stepHomingMissiles(slice, dt, events, at, adapter = {}) {
         altitude: missile.altitude,
       });
     }
+  }
+}
+
+export function steerLofted(missile, aim, sx, sy, sa, dt) {
+  const tx = aim.x - sx;
+  const ty = aim.y - sy;
+  const ground = Math.hypot(tx, ty);
+  const ta = aim.altitude + Math.min(missile.loft.cruise, ground * missile.loft.slope) - sa;
+  const distance = Math.hypot(tx, ty, ta);
+  if (!(distance > 0)) return;
+  const reach = Math.max(1, missile.loft.near / Math.max(1e-6, Math.hypot(tx, ty, aim.altitude - sa)));
+  const blend = Math.min(1, missile.turnRate * dt * reach);
+  missile.dx += ((tx / distance) - missile.dx) * blend;
+  missile.dy += ((ty / distance) - missile.dy) * blend;
+  missile.dAltitude += ((ta / distance) - missile.dAltitude) * blend;
+  const length = Math.hypot(missile.dx, missile.dy, missile.dAltitude);
+  if (length > 0) {
+    missile.dx /= length;
+    missile.dy /= length;
+    missile.dAltitude /= length;
   }
 }
 
@@ -453,6 +485,7 @@ function arenaMissileContact(ctx, missile, x0, y0, z0, x1, y1, z1, active) {
     if (active && !active(i)) continue;
     if (!rayShape(hit, ctx.world.shapes[i], x0, y0, ux, uy, len, radius)) continue;
     const t = hit.s / len;
+    if (missile.loft && z0 + (z1 - z0) * t > heightAt(ctx.world, x0 + ux * hit.s, y0 + uy * hit.s) + ARENA_VIEW.heights[solid.height]) continue;
     if (best === null || t < best.t) {
       best = {
         t,

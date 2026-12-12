@@ -270,6 +270,9 @@ function launchStrikeMissile(sim, events) {
     target,
     damage: SUPPORT.damage,
     source: p,
+    initialHeight: p.h + SUPPORT.loft.apex,
+    turnRate: SUPPORT.loft.turn,
+    loft: SUPPORT.loft,
   });
   strike.launched += 1;
   events.push({
