@@ -9,7 +9,7 @@ import { RIVER_LOOKS, dressRiver } from "./river.mjs";
 import { SIEGE_LOOKS, dressSiegeKit } from "./siege.mjs";
 import { DETAIL_SIZE, detailMean, detailPixels } from "./detail-patterns.mjs";
 import { createBuilder, shapeCentre, shapeRing } from "./mesh-builder.mjs";
-import { WORLD_DETAIL, footShade, layerDetail, refineGround, solidField, worldUv } from "./world-detail.mjs";
+import { BRICK, WORLD_DETAIL, footShade, layerDetail, refineGround, solidField, worldUv } from "./world-detail.mjs";
 
 export const WORLD_PALETTE = Object.freeze({
   ground: Object.freeze([0.44, 0.39, 0.31]),
@@ -32,6 +32,7 @@ export const WORLD_PALETTE = Object.freeze({
   kerb: Object.freeze([0.46, 0.45, 0.5]),
   steel: Object.freeze([0.55, 0.57, 0.66]),
   rock: Object.freeze([0.47, 0.45, 0.42]),
+  masonry: Object.freeze([1, 1, 1]),
   timber: Object.freeze([0.5, 0.34, 0.2]),
   sandbag: Object.freeze([0.62, 0.55, 0.4]),
   canopy: Object.freeze([0.24, 0.52, 0.22]),
@@ -54,6 +55,7 @@ const WORLD_MATERIALS = Object.freeze({
   flooded: { color: 0x7ab0f0, roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.86 },
   steel: { roughness: 0.4, metalness: 0.35 },
   rock: { roughness: 0.9, metalness: 0 },
+  masonry: { roughness: 0.88, metalness: 0 },
   timber: { roughness: 0.85, metalness: 0 },
   sandbag: { roughness: 0.95, metalness: 0 },
   decor: { roughness: 0.85, metalness: 0 },
@@ -67,12 +69,13 @@ const SHADOW = Object.freeze({
   water: [false, true],
   steel: [true, true],
   rock: [true, true],
+  masonry: [true, true],
   timber: [true, true],
   sandbag: [true, true],
   decor: [true, true],
 });
 
-const SOLID_LAYER = Object.freeze({ steel: "steel", rock: "rock", timber: "timber", sandbag: "sandbag", boundary: "backdrop" });
+const SOLID_LAYER = Object.freeze({ steel: "steel", rock: "rock", masonry: "masonry", timber: "timber", sandbag: "sandbag", boundary: "backdrop" });
 
 function shade(color, k) {
   return [color[0] * k, color[1] * k, color[2] * k];
@@ -238,7 +241,7 @@ function solidPrism(arena, world, g, id, group, P) {
   const base = heightAt(world, cx, cy);
   const ring = shapeRing(shape, group.material === "rock" ? 9 : 12);
   const top = base + (group.material === "rock" ? tall * 0.85 : tall);
-  g.prism(ring, base - 0.02, top, color, shade(color, 1.08));
+  g.prism(ring, base - 0.02, top, color, shade(color, key === "masonry" ? BRICK.cap : 1.08));
 }
 
 function solidLayers(arena, world, layers, P) {
@@ -320,6 +323,7 @@ export function buildWorldLayers(arena, { look = null } = {}) {
     ["water", waterLayer(arena, world, (water) => !sluiced.has(water.id) && !tidal.has(water.id), P)],
     ["steel", createBuilder()],
     ["rock", createBuilder()],
+    ["masonry", createBuilder()],
     ["timber", createBuilder()],
     ["sandbag", createBuilder()],
     ["decor", decorLayer(arena, world)],
@@ -361,7 +365,17 @@ export function detailTexture(kind) {
   return textures.get(kind);
 }
 
+export function brickMaterial([r, g, b]) {
+  const color = (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+  const id = `brick:${color}`;
+  if (!materials.has(id)) {
+    materials.set(id, new MeshStandardMaterial({ color, vertexColors: true, map: detailTexture(WORLD_DETAIL.layers.masonry), ...WORLD_MATERIALS.masonry }));
+  }
+  return materials.get(id);
+}
+
 export function worldMaterial(key, def = baseKey(key), detail = null) {
+  if (def === "masonry") return brickMaterial(BRICK.color);
   const id = `${key}:${def}:${detail ?? ""}`;
   if (!materials.has(id)) {
     const options = { color: 0xffffff, vertexColors: true, ...WORLD_MATERIALS[def] };
@@ -371,7 +385,7 @@ export function worldMaterial(key, def = baseKey(key), detail = null) {
   return materials.get(id);
 }
 
-function geometryOf({ position, normal, color, index }, detail) {
+function geometryOf({ position, normal, color, index }, detail, tile = WORLD_DETAIL.metres[detail]) {
   const count = position.length / 3;
   const positions = Float32Array.from(position);
   const normals = Float32Array.from(normal);
@@ -383,7 +397,7 @@ function geometryOf({ position, normal, color, index }, detail) {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(normals, 3));
-  geometry.setAttribute("uv", new BufferAttribute(detail ? worldUv(positions, normals, WORLD_DETAIL.metres[detail]) : new Float32Array(count * 2), 2));
+  geometry.setAttribute("uv", new BufferAttribute(detail ? worldUv(positions, normals, tile) : new Float32Array(count * 2), 2));
   geometry.setAttribute("uv2", new BufferAttribute(new Float32Array(count * 2), 2));
   geometry.setAttribute("color", new BufferAttribute(colors, 3));
   const indices = count > 65535 ? new Uint32Array(index.length) : new Uint16Array(index.length);
@@ -401,7 +415,7 @@ export function layerGeometry(key, builder, { world, field, look = null }) {
   const count = arrays.positions.length / 3;
   const index = new Array(count);
   for (let i = 0; i < count; i += 1) index[i] = i;
-  return geometryOf({ position: arrays.positions, normal: arrays.normals, color: arrays.colors, index }, detail);
+  return geometryOf({ position: arrays.positions, normal: arrays.normals, color: arrays.colors, index }, detail, key === "masonry" ? BRICK.tile : undefined);
 }
 
 export function createWorldMeshes(arena, options = {}) {

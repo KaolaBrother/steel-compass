@@ -3,21 +3,21 @@ import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA, ARENA_VIEW } from "../../slice/tuning.mjs";
 import { detailMean } from "./detail-patterns.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
-import { worldUv } from "./world-detail.mjs";
-import { detailTexture } from "./world-mesh.mjs";
+import { BRICK, WORLD_DETAIL, worldUv } from "./world-detail.mjs";
+import { brickMaterial } from "./world-mesh.mjs";
 
 export const CHUNK_STATES = Object.freeze(["whole", "cracked", "rubble"]);
 
 export const MASONRY_LOOK = Object.freeze({
-  whole: Object.freeze({ color: Object.freeze([0.72, 0.34, 0.22]), height: 1 }),
+  whole: Object.freeze({ color: BRICK.color, height: 1 }),
   cracked: Object.freeze({ color: Object.freeze([0.56, 0.28, 0.2]), height: 0.8 }),
   rubble: Object.freeze({ color: Object.freeze([0.42, 0.33, 0.27]), height: 0.25 }),
   overlap: 0.06,
   park: -60,
-  detail: "masonry",
-  tile: 2,
+  detail: WORLD_DETAIL.layers.masonry,
+  tile: BRICK.tile,
   length: 2,
-  cap: 1.16,
+  cap: BRICK.cap,
   foot: 0.56,
   footHeight: 1.2,
 });
@@ -160,22 +160,12 @@ export function chunkGeometry(state) {
   return geometry;
 }
 
-function chunkMaterial(state) {
-  const key = `${state}:brick`;
-  if (!materials.has(key)) {
-    const [r, g, b] = MASONRY_LOOK[state].color;
-    const color = (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
-    materials.set(key, new MeshStandardMaterial({ color, vertexColors: true, map: detailTexture(MASONRY_LOOK.detail), roughness: 0.88, metalness: 0 }));
-  }
-  return materials.get(key);
-}
-
 export function createInstancedMasonry(arena, states) {
   const boxes = chunkBoxes(arena);
   const count = boxes.length;
   const scratch = new Array(16);
   const meshes = CHUNK_STATES.map((state) => {
-    const mesh = new InstancedMesh(chunkGeometry(state), chunkMaterial(state), count);
+    const mesh = new InstancedMesh(chunkGeometry(state), brickMaterial(MASONRY_LOOK[state].color), count);
     mesh.name = `arena:masonry:${state}`;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
