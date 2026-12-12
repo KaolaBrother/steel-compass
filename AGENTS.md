@@ -8,6 +8,10 @@ Before project work, read the current project context at `kaola-workflow/context
 
 A 3D tank game shipped as one browser build on the vrpai WebGPU/WASM engine: `slice/` holds the engine-independent simulation and `web/` holds the WebGPU renderer, input and screens. Walls, props and effects are procedural code; the tanks, bosses and objective units are authored as Forma sources in `web/models/src/` and baked into one local `web/models/units.glb`, with their procedural builds kept as the fallback. The Godot 4.4 project was retired in #7 (last working Godot commit: `6851309373bef27f97ce7b3b9e4a8c2073305904`), and the grid browser build that followed it was retired by the #180 cutover.
 
+## Release
+
+The Mac mini Kaola Archiver lists static site `3dbattlecity` as **钢铁罗盘 · Steel Compass** (entry `web/index.html`). After a merge to `main`, the 3dbattlecity Delegator asks the VRP-Playground Delegator to publish that exact merge commit. See [Release](README.md#release) for verification and rollback.
+
 ## Engineering rules
 
 - Stay strictly within the requested scope; do not add unrequested features or refactors.
