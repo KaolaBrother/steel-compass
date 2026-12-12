@@ -171,7 +171,7 @@ test("no geometry attribute is written after its mesh enters the scene (the #123
 test("a three-minute demolition draws every world event and keeps the effect pools inside their caps", () => {
   const restore = withCanvas();
   try {
-    const w = setup({ seed: 9 });
+    const w = setup({ seed: 2 });
     w.run(180);
     const snap = w.view.snapshot();
     for (const type of WORLD_EVENTS) assert.ok(snap.drawn[type] > 0, `${type} drawn (${snap.drawn[type]})`);

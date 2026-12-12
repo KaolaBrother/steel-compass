@@ -74,18 +74,31 @@ A bare URL boots the campaign map. Query parameters:
 | Action | Keyboard/mouse | Touch | Gamepad |
 | --- | --- | --- | --- |
 | Drive | Click ground, arrows or WASD | left stick | left stick |
-| Aim | mouse | drag the fire button while firing | right stick |
-| Fire | Click an enemy or press Space | tap anywhere on the battlefield or hold the fire button | button 7 |
+| Small gun (drone) | fires on its own | fires on its own | fires on its own |
+| Big cannon | Click an enemy, press Space or click the 大炮 button | tap an enemy, cover or open ground, or the 大炮 button | button 7 |
+| Turn the turret | — | — | right stick |
 | Lay a mine (after upgrade) | Shift or right mouse button | mine button | button 6 |
 | Support | Q | support button | button 2 |
 | Pause | Escape or P | pause button | — |
 | Mute | M during play | — | — |
 | Continue a saved run | C on the saved stage's intro | Continue on that intro | — |
 
-The touch controls appear only when the pointer is coarse or the first touch has
-arrived. Keep steering with the left stick while you tap. Each tap turns the
-turret and fires once at that point, even on open ground. There is no aim line. The minimap
-shows your heading, enemies, reinforcement gates and objectives.
+A small drone circles the tank and fires on its own at the nearest enemy tank it has a clear
+line to. It takes a bunker only when no tank is in range, never shoots a barrel or prop, and
+holds fire while a wall, cover or terrain is in the way. Its shell does half a cannon shell's
+damage. No aim line, lock line or ray is ever drawn.
+
+The turret is the big cannon. It stores up to 5 charges and regains one every 3 s. Each shot
+spends a charge and does 9 damage. One shot breaks any masonry, sandbag or timber it hits;
+steel and rock stand. The shell splashes 1.75 m around the impact, so an enemy just behind the
+broken cover is hurt too. A shot at open ground bursts at that point. The 大炮 button shows the
+charge count. With no charge, a tap fires nothing; the button shakes and 大炮充能中 appears.
+
+On desktop a click on an enemy fires the big cannon at it, a click on the ground drives there,
+and Space or the 大炮 button fires at the turret's current target, or straight ahead when it
+has none. The mouse no longer aims. On touch, keep steering with the left stick while the
+other thumb taps; the controls appear only when the pointer is coarse or the first touch has
+arrived. The minimap shows your heading, enemies, reinforcement gates and objectives.
 
 ## Ten stages, five looks, one day
 

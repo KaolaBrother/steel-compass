@@ -275,18 +275,12 @@ function cliffSkin(arena, world, cliffs, L) {
   }
 }
 
-function parapetSkin(arena, world, decor, L) {
-  for (const group of arena.view.solids) {
-    if (group.material !== "sandbag" || group.height !== "low") continue;
-    for (const id of group.solids) {
-      const solid = arena.solids[id];
-      const [cx, cy] = shapeCentre(solid.shape);
-      const top = heightAt(world, cx, cy) + ARENA_VIEW.heights.low - 0.015;
-      const ring = shapeRing(solid.shape, 10);
-      for (let i = 0; i < ring.length; i += 1) {
-        blocksAlong(decor, ring[i], ring[(i + 1) % ring.length], top, L.parapetTop, { size: 0.42, gap: 0.08, width: 0.24, height: 0.1 });
-      }
-    }
+export function parapetSolid(world, builder, solid, L = COURTYARD_LOOK) {
+  const [cx, cy] = shapeCentre(solid.shape);
+  const top = heightAt(world, cx, cy) + ARENA_VIEW.heights.low - 0.015;
+  const ring = shapeRing(solid.shape, 10);
+  for (let i = 0; i < ring.length; i += 1) {
+    blocksAlong(builder, ring[i], ring[(i + 1) % ring.length], top, L.parapetTop, { size: 0.42, gap: 0.08, width: 0.24, height: 0.1 });
   }
 }
 
@@ -294,7 +288,6 @@ function terraces(arena, world, layers, L) {
   plateauSkin(arena, layers.get("decor"), L);
   rampSkin(arena, world, layers.get("ground"), layers.get("decor"), L);
   cliffSkin(arena, world, layers.get("cliffs"), L);
-  parapetSkin(arena, world, layers.get("decor"), L);
 }
 
 export function dressCourtyard(arena, world, layers, L = COURTYARD_LOOK) {

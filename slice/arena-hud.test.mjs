@@ -24,8 +24,7 @@ function baseInput(patch = {}) {
     score: 1250,
     chain: 1,
     structure: { sp: 8, spMax: 8 },
-    reload: { remaining: 0, total: 0.8 },
-    aim: null,
+    big: { charges: 5, max: 5, remaining: 0, total: 3.5 },
     entities: [],
     markers: [],
     objective: null,
@@ -63,13 +62,13 @@ test("a large structure folds its SP into at most ARENA_HUD.maxPips pips", () =>
   assert.deepEqual(model({ structure: { sp: 20, spMax: 20 } }).band.structure.pips.length, 10);
 });
 
-test("the reload ratio fills toward ready", () => {
-  const half = model({ reload: { remaining: 0.2, total: 0.8 } }).reload;
-  assert.equal(half.ratio, 0.75);
-  assert.equal(half.ready, false);
-  const full = model({ reload: { remaining: 0, total: 0.8 } }).reload;
-  assert.equal(full.ratio, 1);
-  assert.equal(full.ready, true);
+test("the big cannon shows its charges and fills toward the next one", () => {
+  const empty = model({ big: { charges: 0, max: 5, remaining: 0.875, total: 3.5 } }).big;
+  assert.deepEqual(empty, { charges: 0, max: 5, ratio: 0.75, ready: false });
+  const some = model({ big: { charges: 2, max: 5, remaining: 3.5, total: 3.5 } }).big;
+  assert.deepEqual(some, { charges: 2, max: 5, ratio: 0, ready: true });
+  const full = model({ big: { charges: 5, max: 5, remaining: 3.5, total: 3.5 } }).big;
+  assert.deepEqual(full, { charges: 5, max: 5, ratio: 1, ready: true });
 });
 
 test("a target at each of the eight bearings lands an arrow on the right edge at the right angle", () => {
@@ -159,19 +158,6 @@ test("a pulsing entity keeps its arrow ahead of the cap and the flag reaches the
   assert.equal(plain.arrows[0].pulse, false);
   const inside = model({ entities: [{ x: CENTRE.x, y: CENTRE.y, kind: "threat", pulse: true }] });
   assert.equal(inside.arrows.length, 0);
-});
-
-test("the aim line keeps the model end points through projection and the reticle sits on the stop", () => {
-  const scaled = (x, y) => ({ x: x * 10, y: 100 + y * 10 });
-  const aim = model(
-    { aim: { from: { x: 2, y: 1 }, to: { x: 8, y: 4 } } },
-    { project: scaled },
-  );
-  assert.deepEqual(aim.aim, { x0: 20, y0: 110, x1: 80, y1: 140 });
-  assert.deepEqual(aim.reticle, { x: 80, y: 140 });
-  const none = model({ aim: null });
-  assert.equal(none.aim, null);
-  assert.equal(none.reticle, null);
 });
 
 test("markers project to screen positions with their kind and label", () => {
@@ -290,7 +276,8 @@ test("invalid input and seams are rejected", () => {
   assert.throws(() => model({ lives: Number.NaN }), TypeError);
   assert.throws(() => model({ enemies: 1.5 }), TypeError);
   assert.throws(() => model({ structure: { sp: -1, spMax: 8 } }), TypeError);
-  assert.throws(() => model({ reload: { remaining: -0.1, total: 0.8 } }), TypeError);
+  assert.throws(() => model({ big: { charges: 6, max: 5, remaining: 0, total: 3.5 } }), TypeError);
+  assert.throws(() => model({ big: { charges: 1, max: 5, remaining: -0.1, total: 3.5 } }), TypeError);
   assert.throws(() => model({ entities: null }), TypeError);
   assert.throws(() => model({ entities: [{ x: 0, y: 0, kind: "other" }] }), TypeError);
   assert.throws(() => model({ entities: [{ x: Number.NaN, y: 0, kind: "threat" }] }), TypeError);
@@ -298,5 +285,4 @@ test("invalid input and seams are rejected", () => {
   assert.throws(() => model({ objective: { kind: "other", progress: 0 } }), TypeError);
   assert.throws(() => model({ objective: { kind: "defend", progress: 0, phase: { index: 3, count: 2 } } }), TypeError);
   assert.throws(() => model({ clock: { seconds: -1, total: 40 } }), TypeError);
-  assert.throws(() => model({ aim: { from: { x: 0 }, to: { x: 1, y: 1 } } }), TypeError);
 });

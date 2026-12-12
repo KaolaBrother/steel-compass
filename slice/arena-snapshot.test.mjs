@@ -181,6 +181,7 @@ test("malformed version-2 envelopes are rejected with a code", () => {
   }
   assert.throws(() => hydrateArenaSnapshot({ ...snap, version: 3 }), (e) => e.code === "unsupported-version");
   const lost = createArenaSlice(PROVING_STAGE, { seed: 2 });
+  lost.state.playerFc.reload = Infinity;
   for (let k = 0; k < 60 * 120 && lost.state.outcome === null; k += 1) stepArenaSlice(lost, null);
   assert.equal(lost.state.outcome, "game-over");
   assert.throws(() => captureArenaSnapshot(lost), (e) => e.code === "invalid-checkpoint");

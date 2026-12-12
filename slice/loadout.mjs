@@ -4,7 +4,7 @@ import { heightAt } from "./kinematics.mjs";
 import { launchHomingMissile } from "./missiles.mjs";
 import { drawHeavyShell } from "./pickups.mjs";
 import { fireRailBeam } from "./special-attacks.mjs";
-import { FIRE, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNLOCKS } from "./tuning.mjs";
+import { BIG_GUN, FIRE, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNLOCKS } from "./tuning.mjs";
 import { deploySmoke, fortifyChunks } from "./world-props.mjs";
 
 const EPS = 1e-9;
@@ -147,7 +147,7 @@ function launchLob(sim, action, events, at) {
     h1: heightAt(ctx.world, point.x, point.y),
     t: 0,
     duration: d / gun.speed,
-    damage: gun.damage,
+    damage: BIG_GUN.damage,
     blast: gun.blast,
   };
   state.lobs.push(lob);
@@ -163,6 +163,7 @@ function launchLob(sim, action, events, at) {
     lob: true,
     to: { x: point.x, y: point.y },
     flight: lob.duration,
+    kind: "big",
   });
   return lob;
 }
@@ -212,6 +213,7 @@ function startCharge(sim, events, at) {
   state.shells.nextShellId += 1;
   state.charge = { shot: id, t: 0, duration: GUNS.railgun.charge };
   events.push({ type: "rail-charge-started", at, owner: state.player.id, shot: id, x: state.player.x, y: state.player.y, duration: GUNS.railgun.charge });
+  return state.charge;
 }
 
 function stepCharge(sim, targets, events, at) {
@@ -233,7 +235,7 @@ function stepCharge(sim, targets, events, at) {
     originTier: p.tier,
     active: ctx.isActive,
     pierce: GUNS.railgun.pierce,
-    damage: GUNS.railgun.damage,
+    damage: BIG_GUN.damage,
     pierceFront: drawHeavyShell(state.pickups),
   });
 }
@@ -246,7 +248,22 @@ export function firePlayerGun(sim, action, events, at, fireShellFn) {
   const gun = sim.state.player.gun;
   if (gun === "howitzer") return launchLob(sim, action, events, at);
   if (gun === "railgun") return sim.state.charge === null ? startCharge(sim, events, at) : null;
-  return fireShellFn();
+  return fireShellFn(BIG_GUN.damage);
+}
+
+export function createBigGun() {
+  return { charges: BIG_GUN.max, timer: 0 };
+}
+
+export function stepBigGun(big) {
+  if (big.charges >= BIG_GUN.max) {
+    big.timer = 0;
+    return;
+  }
+  big.timer += SIM.dt;
+  if (big.timer < BIG_GUN.recharge - EPS) return;
+  big.timer = 0;
+  big.charges += 1;
 }
 
 export function stepPlayerGun(sim, targets, events, at) {

@@ -5,8 +5,9 @@ import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thi
 import { armTank, createShellState, fireShell, splash, stepShells } from "./ballistics.mjs";
 import { concealedAt } from "./nav.mjs";
 import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
-import { equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepPlayerGun, stepSupports } from "./loadout.mjs";
+import { createBigGun, equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepBigGun, stepPlayerGun, stepSupports } from "./loadout.mjs";
 import { createArenaMissileContext, createMissileState, finishMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
+import { createDrones, stepDrones } from "./drone.mjs";
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
 import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
@@ -14,7 +15,7 @@ import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, DUEL, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, difficultyKey, difficultyPace } from "./tuning.mjs";
+import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
@@ -142,6 +143,8 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
     respawnAt: null,
     spawnHeading: [player.fx, player.fy],
     playerFc: createFireControl(),
+    bigGun: createBigGun(),
+    drones: createDrones(),
     supportWas: false,
     loadout: kit,
     strike: null,
@@ -666,7 +669,6 @@ export function normalizeAction(action) {
   return {
     move: stick(a.move) ?? { x: 0, y: 0 },
     aim: stick(a.aim),
-    ...(a.manual === true ? { manual: true } : {}),
     assist: a.assist === true,
     aimPoint: point,
     fire: a.fire === true,
@@ -743,9 +745,13 @@ export function stepArenaSlice(sim, input = null) {
   syncGhosts(sim, events);
 
   if (state.alive) {
-    if (stepFireControl(state.playerFc, p, playerAction, { tanks: all, visible: ctx.visible })) {
-      firePlayerGun(sim, playerAction, events, at, () => firePickupShell(state.pickups, state.shells, p, events, { at }));
+    stepBigGun(state.bigGun);
+    if (stepFireControl(state.playerFc, p, playerAction, { tanks: all, visible: ctx.visible, big: state.bigGun.charges >= 1 })) {
+      const point = playerAction.aimPoint;
+      const range = point ? Math.max(1, Math.hypot(point.x - p.x, point.y - p.y)) : undefined;
+      if (firePlayerGun(sim, playerAction, events, at, (damage) => firePickupShell(state.pickups, state.shells, p, events, { at, damage, kind: "big", breach: true, splash: BIG_GUN.splash, range }))) state.bigGun.charges -= 1;
     }
+    stepDrones(state.drones, p, state.shells, { tanks: all, visible: ctx.visible, planner: ctx.planner, at }, events);
     const support = playerAction?.support === true;
     if (support && !state.supportWas) startSupport(sim, events);
     state.supportWas = support;

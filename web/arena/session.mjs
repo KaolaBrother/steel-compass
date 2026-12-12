@@ -1,16 +1,12 @@
 import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/game-slice.mjs";
-import { rayShape, rayTankHitbox } from "../../slice/ballistics.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
-import { queryCircle } from "../../slice/geom.mjs";
-import { FIRE, GUNS, PICKUP, SHELL, SIM, UPGRADES } from "../../slice/tuning.mjs";
+import { BIG_GUN, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
 import { stormClock, stormCuts } from "../../slice/weather.mjs";
 import { collapseClock, crucibleClock, tideClock } from "../../slice/world-props.mjs";
 
 export const ARENA_SESSION = Object.freeze({
   playerKind: "vanguard",
-  aimReach: FIRE.range,
-  muzzle: 1.4,
   label: "信标",
   supplyLabel: "补给",
   targetLabel: "目标",
@@ -104,38 +100,6 @@ export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0,
   return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase, difficulty }));
 }
 
-const hit = { s: 0, nx: 0, ny: 0 };
-const near = [];
-
-export function aimStop(sim, reach = ARENA_SESSION.aimReach) {
-  const { ctx, state } = sim;
-  const p = state.player;
-  const ux = p.tx;
-  const uy = p.ty;
-  const ox = p.x + ux * ARENA_SESSION.muzzle;
-  const oy = p.y + uy * ARENA_SESSION.muzzle;
-  let best = reach;
-  const world = ctx.world;
-  queryCircle(world.hash, ox + (ux * reach) / 2, oy + (uy * reach) / 2, reach / 2 + 0.05, near);
-  for (const i of near) {
-    const solid = ctx.arena.solids[i];
-    if (solid.material === "water" || solid.height === "none") continue;
-    if (solid.height === "low" && p.tier > ctx.ballistics.base[i]) continue;
-    if (solid.material === "cliff") continue;
-    if (!ctx.isActive(i)) continue;
-    if (rayShape(hit, world.shapes[i], ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
-  }
-  for (const t of state.enemies) {
-    if (t.hidden === true) continue;
-    if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
-  }
-  for (const t of state.gunboat ? [...state.strongpoints, state.gunboat] : state.strongpoints) {
-    if (!(t.sp > 0)) continue;
-    if (rayTankHitbox(hit, t, ox, oy, ux, uy, best, SHELL.radius) && hit.s < best) best = hit.s;
-  }
-  return { from: { x: ox, y: oy }, to: { x: ox + ux * best, y: oy + uy * best }, distance: best };
-}
-
 function enemiesLeft(state) {
   return state.enemies.length + state.director.queue.length;
 }
@@ -143,8 +107,6 @@ function enemiesLeft(state) {
 export function hudInput(sim, { stageLabel, level, glints = null }) {
   const { state } = sim;
   const p = state.player;
-  const gun = GUNS[p.gun];
-  const total = gun.reload * (p.mods?.reload ?? 1);
   const entities = [];
   const markers = [];
   const band = state.world.storm ?? null;
@@ -236,8 +198,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     chain: momentum.chain.multiplier,
     overdrive: momentum.overdrive.active ? { seconds: 1 } : null,
     structure: { sp: Math.max(0, state.alive ? p.sp : 0), spMax: p.spMax },
-    reload: { remaining: Math.max(0, state.playerFc.reload), total },
-    aim: state.alive ? aimStop(sim) : null,
+    big: { charges: state.bigGun.charges, max: BIG_GUN.max, remaining: Math.max(0, BIG_GUN.recharge - state.bigGun.timer), total: BIG_GUN.recharge },
     entities,
     markers,
     objective,

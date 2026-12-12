@@ -2,7 +2,7 @@ import { navCellIndex } from "../../slice/arena/compile.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "../../slice/ballistics.mjs";
 import { circleContact, pointInPolygon, queryCircle } from "../../slice/geom.mjs";
 import { createTank, createWorld, heightAt, tierAt } from "../../slice/kinematics.mjs";
-import { PROPS, SHELL, SIM, UNITS } from "../../slice/tuning.mjs";
+import { BIG_GUN, PROPS, SHELL, SIM, UNITS } from "../../slice/tuning.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "../../slice/world-props.mjs";
 
 export const DEMOLITION = Object.freeze({
@@ -129,6 +129,16 @@ export function demolitionTargets(compiled) {
     const from = firingPoint(compiled, world, at[0], at[1], { preferred, own: new Set(prop.solids), allowed, reach: Math.min(reach, DEMOLITION.reach) + DEMOLITION.margin });
     if (from) out.push({ kind: "prop", id: prop.id, x: at[0], y: at[1], from, toggle });
   }
+  const parts = new Set(compiled.props.flatMap((p) => p.solids));
+  for (const solid of compiled.solids) {
+    if (solid.chunkOf !== null || parts.has(solid.id) || !BIG_GUN.breaks.includes(solid.material)) continue;
+    const shape = world.shapes[solid.id];
+    const x = (shape.minX + shape.maxX) / 2;
+    const y = (shape.minY + shape.maxY) / 2;
+    const reach = Math.hypot(shape.maxX - shape.minX, shape.maxY - shape.minY) / 2;
+    const from = firingPoint(compiled, world, x, y, { own: new Set([solid.id]), reach: Math.min(reach, DEMOLITION.reach) + DEMOLITION.margin });
+    if (from) out.push({ kind: "breakable", id: solid.id, x, y, from });
+  }
   for (const solid of compiled.solids) {
     if ((solid.material !== "rock" && solid.material !== "steel") || !solid.shape.circle) continue;
     const [cx, cy, r] = solid.shape.circle;
@@ -144,6 +154,7 @@ export function demolitionTargets(compiled) {
 function alive(state, target) {
   if (target.kind === "glance") return true;
   if (target.kind === "chunk") return state.chunks[target.id].state !== "cleared";
+  if (target.kind === "breakable") return !state.broken.includes(target.id);
   const s = state.props[target.id];
   if (s.kind === "barrel") return s.state === "idle";
   if (s.kind === "ammo-dump") return s.state !== "spent";
@@ -196,9 +207,9 @@ export function createDemolition(compiled, { seed = 1, period = DEMOLITION.perio
     return null;
   }
 
-  function shoot(fromX, fromY, toX, toY, events, time) {
+  function shoot(fromX, fromY, toX, toY, events, time, breach = false) {
     const shooter = { id: "battery", faction: "player", gun: "cannon", x: fromX, y: fromY, tx: 1, ty: 0, h: heightAt(ctx.world, fromX, fromY), tier: tierAt(ctx.world, fromX, fromY) };
-    fireShell(shells, shooter, events, { at: time, dx: toX - fromX, dy: toY - fromY });
+    fireShell(shells, shooter, events, { at: time, dx: toX - fromX, dy: toY - fromY, ...(breach ? { breach: true } : {}) });
     shots += 1;
   }
 
@@ -219,7 +230,7 @@ export function createDemolition(compiled, { seed = 1, period = DEMOLITION.perio
     const target = pickTarget(time);
     if (!target) return false;
     cooling.set(target, time + (target.toggle ? DEMOLITION.toggle : DEMOLITION.retarget));
-    shoot(target.from[0], target.from[1], target.x, target.y, events, time);
+    shoot(target.from[0], target.from[1], target.x, target.y, events, time, target.kind === "breakable");
     return true;
   }
 

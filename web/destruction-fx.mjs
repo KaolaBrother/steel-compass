@@ -81,6 +81,8 @@ const ARENA_PALETTE = Object.freeze({
   barrel: Object.freeze({ hull: 0xbd3324, turret: 0x4d4d52, track: 0x2b2b2e, accent: 0xffb13c }),
   "ammo-dump": Object.freeze({ hull: 0x5c6b42, turret: 0x808452, track: 0x3a3a34, accent: 0xdbb233 }),
   topple: Object.freeze({ hull: 0x9e8f7a, turret: 0x75664f, track: 0x80402e, accent: 0xc8bba4 }),
+  timber: Object.freeze({ hull: 0x80572f, turret: 0x5e3f22, track: 0x6d5a4a, accent: 0xb48a5c }),
+  sandbag: Object.freeze({ hull: 0x9e8c66, turret: 0x7d6e50, track: 0x6d5a4a, accent: 0xc2b28a }),
 });
 
 function headingOf(value) {
@@ -701,6 +703,12 @@ export function createDestructionFx(scene, options = {}) {
       const seedBase = 31 + (event.chunk ?? 0) * 7 + (collapsed ? 0 : 3);
       spawnDebris(event.x, event.y, ARENA_PALETTE.masonry, collapsed ? 0.9 : 0.6, collapsed ? 6 : 3, 3, seedBase, headingOf(event.heading));
       spawnSmoke(event.x, event.y, collapsed ? 0.9 : 0.6, 1, seedBase, collapsed ? 0.8 : 0.5);
+      return true;
+    }
+    if (event.type === "solid-broken" && Number.isFinite(event.x)) {
+      const seedBase = 61 + (event.solid ?? 0) * 7;
+      spawnDebris(event.x, event.y, ARENA_PALETTE[event.material] ?? ARENA_PALETTE.masonry, 0.9, 6, 3, seedBase, headingOf(event.heading));
+      spawnSmoke(event.x, event.y, 0.9, 1, seedBase, 0.8);
       return true;
     }
     if (event.type === "prop-settled" && event.kind === "topple" && event.state === "fallen") {

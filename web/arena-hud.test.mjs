@@ -74,8 +74,7 @@ function baseInput(patch = {}) {
     score: 1250,
     chain: 1,
     structure: { sp: 8, spMax: 8 },
-    reload: { remaining: 0, total: 0.8 },
-    aim: { from: { x: 200, y: 200 }, to: { x: 260, y: 200 } },
+    big: { charges: 3, max: 5, remaining: 1.5, total: 3 },
     entities: [{ x: 700, y: 200, kind: "threat" }],
     markers: [{ x: 150, y: 150, kind: "objective", label: "信标" }],
     objective: { kind: "defend", phase: { index: 1, count: 2 }, progress: 0.5, sp: 6, spMax: 6 },
@@ -98,7 +97,7 @@ function mount() {
   return { ...dom, hud, one, all: (className) => find(dom.root, className) };
 }
 
-test("the model drives the DOM: band, pips, banner, arrows, aim, buttons and clock", () => {
+test("the model drives the DOM: band, pips, banner, arrows, big-cannon charges, buttons and clock", () => {
   const { hud, one, all } = mount();
   hud.render(model({ structure: { sp: 5, spMax: 8 }, enemies: 9 }));
   assert.equal(one("ahud-stage").textContent, "1");
@@ -120,21 +119,41 @@ test("the model drives the DOM: band, pips, banner, arrows, aim, buttons and clo
   const arrowIcon = find(arrow, "ahud-arrow-icon")[0];
   assert.equal(arrowIcon.style.values.get("transform"), "rotate(0deg)");
   assert.equal(all("ahud-aim-line").length, 0);
-  const reticle = one("ahud-reticle");
-  assert.equal(reticle.style.values.get("transform"), "translate(242px, 182px)");
-  assert.equal(reticle.style.values.get("--ratio"), "1");
+  assert.equal(all("ahud-reticle").length, 0);
+  const fire = one("ahud-fire");
+  assert.equal(one("ahud-fire-count").textContent, "3");
+  assert.deepEqual(find(fire, "ahud-pip").map((pip) => pip.attributes.get("data-filled")), ["true", "true", "true", "false", "false"]);
+  assert.equal(fire.style.values.get("--ratio"), "0.5");
+  assert.equal(fire.attributes.get("data-ready"), "true");
+  assert.equal(fire.attributes.get("aria-label"), "大炮 3/5");
   const ability = hud.buttons.get("ability");
   assert.ok(ability);
   assert.equal(ability.label.textContent, "导弹齐射");
   assert.deepEqual(ability.pips.map((pip) => pip.attributes.get("data-filled")), ["true", "false"]);
   const support = hud.buttons.get("support");
   assert.equal(support.element.attributes.get("data-usable"), "false");
-  hud.render(model({ enemies: null, objective: null, clock: null, entities: [], aim: null }));
+  hud.render(model({ enemies: null, objective: null, clock: null, entities: [], big: { charges: 0, max: 5, remaining: 3, total: 3 } }));
   assert.equal(one("ahud-enemies").hidden, true);
   assert.equal(one("ahud-objective").hidden, true);
   assert.equal(one("ahud-clock").hidden, true);
   assert.equal(all("ahud-arrow")[0].hidden, true);
-  assert.equal(one("ahud-reticle").hidden, true);
+  assert.equal(one("ahud-fire-count").textContent, "0");
+  assert.equal(fire.attributes.get("data-ready"), "false");
+  assert.equal(fire.style.values.get("--ratio"), "0");
+});
+
+test("an empty big-cannon tap shakes the fire button and raises one callout until it expires", () => {
+  const { hud, all, one } = mount();
+  hud.render(model({ big: { charges: 0, max: 5, remaining: 2, total: 3 } }));
+  hud.empty();
+  hud.empty();
+  const fire = one("ahud-fire");
+  assert.equal(fire.attributes.get("data-empty"), "true");
+  const shown = all("ahud-callout").filter((c) => c.hidden === false);
+  assert.equal(shown.length, 1);
+  assert.equal(find(shown[0], "ahud-callout-text")[0].textContent, "大炮充能中");
+  hud.update(1, []);
+  assert.equal(fire.attributes.get("data-empty"), "false");
 });
 
 test("a frame with no value change performs no DOM write", () => {

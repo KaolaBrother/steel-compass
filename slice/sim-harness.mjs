@@ -856,7 +856,7 @@ function dodgeMortar(sim, navigator, action) {
 }
 
 export function createStageBot(bot) {
-  if (bot !== STAGE_BOT && !ARENA_BOTS.includes(bot) && !OBJECTIVE_BOTS.includes(bot) && !DUEL_BOTS.includes(bot)) throw new Error(`unknown arena bot ${bot}`);
+  if (bot !== STAGE_BOT && bot !== "unarmed" && !ARENA_BOTS.includes(bot) && !OBJECTIVE_BOTS.includes(bot) && !DUEL_BOTS.includes(bot)) throw new Error(`unknown arena bot ${bot}`);
   const navigator = createNavigator();
   return (sim) => {
     if (bot === STAGE_BOT) return dodgeMortar(sim, navigator, act(sim, stageMode(sim.state)));
@@ -865,7 +865,11 @@ export function createStageBot(bot) {
   function act(sim, mode) {
     const { state, ctx } = sim;
     if (state.upgrades.drop?.phase === "offer") return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, pick: pickFor(bot === STAGE_BOT ? bot : mode, state) };
-    if (mode === "idle" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
+    if (mode === "unarmed") {
+      state.playerFc.reload = Infinity;
+      for (const drone of state.drones) drone.reload = Infinity;
+    }
+    if (mode === "idle" || mode === "unarmed" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
     if (mode === "front") return frontAction(sim, navigator);
     if ((mode === "defender" || mode === "hunter" || OBJECTIVE_BOTS.includes(mode)) && state.objective.kind === "hunt" && state.intermission === null && (state.upgrades.drop?.phase ?? "none") !== "ground") return huntAction(sim, navigator);
     if (OBJECTIVE_BOTS.includes(mode) && state.objective.kind === mode) {

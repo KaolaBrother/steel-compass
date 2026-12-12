@@ -217,13 +217,28 @@ export const FIRE = Object.freeze({
   range: 30,
   leadCap: 1.2,
   lockBonus: 0.15,
-  manualMemory: 1.5,
   holdCone: 4,
   assistCone: 6,
   glint: 0.3,
   sightDelay: Object.freeze([0.35, 0.6]),
-  weights: Object.freeze({ distance: 1, bow: 0.75, travel: 0.5 }),
-  priority: Object.freeze({ windup: 0.5, weak: 0.25, weakShare: 0.5 }),
+});
+
+export const BIG_GUN = Object.freeze({
+  damage: 9,
+  recharge: 3,
+  max: 5,
+  splash: 1.75,
+  breaks: Object.freeze(["masonry", "sandbag", "timber"]),
+});
+
+export const DRONE = Object.freeze({
+  count: 1,
+  damage: 2,
+  reload: 0.6,
+  range: 16,
+  speed: 22,
+  orbit: 2.2,
+  spin: 1.6,
 });
 
 export const PERCEPTION = Object.freeze({
@@ -506,12 +521,16 @@ export const ARENA_BUDGET = Object.freeze({
   navCells: 3000,
 });
 
+const VIEW_SCALE = 1.5;
+
 export const ARENA_VIEW = Object.freeze({
   camera: Object.freeze({
     fov: 36,
     elevation: 58,
-    groundWidth: Object.freeze({ landscape: 34, portrait: 18.5 }),
-    largeScreen: Object.freeze({ minShortSide: 600, groundWidth: Object.freeze({ landscape: 42, portrait: 27 }) }),
+    viewScale: VIEW_SCALE,
+    apronPadding: 48,
+    groundWidth: Object.freeze({ landscape: 34 * VIEW_SCALE, portrait: 18.5 * VIEW_SCALE }),
+    largeScreen: Object.freeze({ minShortSide: 600, groundWidth: Object.freeze({ landscape: 42 * VIEW_SCALE, portrait: 27 * VIEW_SCALE }) }),
     aimLead: 3,
     velocityLead: 0.35,
     spring: 6,
@@ -522,7 +541,7 @@ export const ARENA_VIEW = Object.freeze({
   }),
   loop: Object.freeze({ maxSteps: 3 }),
   storm: Object.freeze({ veil: 0.72, color: Object.freeze([0.78, 0.6, 0.38]), edge: 6, step: 0.001 }),
-  shadow: Object.freeze({ half: 17, near: 1, far: 60, mapSize: 1024, texel: 34 / 1024, large: Object.freeze({ half: 34, mapSize: 2048 }) }),
+  shadow: Object.freeze({ half: 17, near: 1, far: 160, mapSize: 1024, texel: 34 / 1024, large: Object.freeze({ half: 34, mapSize: 2048 }) }),
   shots: Object.freeze({
     blend: 0.3,
     abandon: 1.2,

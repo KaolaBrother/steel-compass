@@ -9,7 +9,7 @@ const mixPoint = (a, b, t) => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t) });
 export function inputBusy(state) {
   if (!state) return false;
   if (state.keys?.length || state.space || state.shift || state.supportKey || state.touchAbility || state.touchSupport || state.mouse?.ability) return true;
-  if (state.ordering || state.fireHeld?.length || state.stick || state.aimPad) return true;
+  if (state.ordering || (state.fireButton ?? null) !== null || state.stick) return true;
   const pad = state.pad;
   if (pad && (pad.fire || pad.ability || pad.support || pad.aim || Math.hypot(pad.move?.x ?? 0, pad.move?.y ?? 0) > 0)) return true;
   return false;

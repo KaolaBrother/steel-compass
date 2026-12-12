@@ -147,17 +147,17 @@ test("a scripted run earns each stage-1 medal", () => {
   assert.match(STAGE.medals.find((m) => m.id === "bell-toll").desc, /钟楼/);
   const tower = runScript({ seed: 4, script: towerScriptFactory() });
   assert.equal(earned(tower, "bell-toll"), true);
-  const barrel = runScript({ seed: 6, script: barrelScriptFactory() });
+  const barrel = runScript({ seed: 2, script: barrelScriptFactory() });
   assert.equal(earned(barrel, "drum-bloom"), true);
-  const stage = createStageBot("stage");
-  const banked = runScript({ seed: 40, script: (sim) => ({ ...stage(sim), support: false }) });
+  const defender = createStageBot("defender");
+  const banked = runScript({ seed: 23, script: (sim) => defender(sim) });
   assert.equal(earned(banked, "banked-shell"), true);
 });
 
 test("the same scripts on other seeds do not earn the medals", () => {
-  const tower = runScript({ seed: 1, script: towerScriptFactory() });
+  const tower = runScript({ seed: 5, script: towerScriptFactory() });
   assert.equal(earned(tower, "bell-toll"), false);
-  const barrel = runScript({ seed: 1, script: barrelScriptFactory() });
+  const barrel = runScript({ seed: 3, script: barrelScriptFactory() });
   assert.equal(earned(barrel, "drum-bloom"), false);
   const hunter = createStageBot("hunter");
   const banked = runScript({ seed: 1, script: (sim) => hunter(sim) });

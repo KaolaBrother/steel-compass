@@ -54,8 +54,8 @@ export const ARENA_HUD_LABELS = Object.freeze({
   structure: "结构",
   momentum: "势能",
   overdrive: "超载",
-  fire: "开火",
-  ready: "就绪",
+  fire: "大炮",
+  empty: "大炮充能中",
 });
 
 export const ARENA_OBJECTIVE_LABELS = Object.freeze({
@@ -318,14 +318,19 @@ export function arenaHudModel(input, seams) {
     throw new TypeError("invalid structure");
   }
   if (
-    input.reload === null
-    || typeof input.reload !== "object"
-    || !Number.isFinite(input.reload.remaining)
-    || input.reload.remaining < 0
-    || !Number.isFinite(input.reload.total)
-    || input.reload.total <= 0
+    input.big === null
+    || typeof input.big !== "object"
+    || !Number.isInteger(input.big.charges)
+    || !Number.isInteger(input.big.max)
+    || input.big.max < 1
+    || input.big.charges < 0
+    || input.big.charges > input.big.max
+    || !Number.isFinite(input.big.remaining)
+    || input.big.remaining < 0
+    || !Number.isFinite(input.big.total)
+    || input.big.total <= 0
   ) {
-    throw new TypeError("invalid reload");
+    throw new TypeError("invalid big");
   }
   if (!Array.isArray(input.entities)) {
     throw new TypeError("invalid entities");
@@ -376,16 +381,7 @@ export function arenaHudModel(input, seams) {
   }
   const buttons = input.buttons.map(normalizeArenaButton);
 
-  let aim = null;
-  if (input.aim !== undefined && input.aim !== null) {
-    const from = finitePoint(input.aim.from, "aim.from");
-    const to = finitePoint(input.aim.to, "aim.to");
-    const a = finitePoint(project(from.x, from.y), "projected aim.from");
-    const b = finitePoint(project(to.x, to.y), "projected aim.to");
-    aim = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
-  }
-
-  const reloadRatio = 1 - Math.min(1, input.reload.remaining / input.reload.total);
+  const full = input.big.charges >= input.big.max;
   const chain = input.chain > 1 ? Math.floor(input.chain) : 0;
   const overdrive = input.overdrive !== undefined && input.overdrive !== null
     ? clampUnitInterval(input.overdrive.seconds ?? 0, "overdrive.seconds") > 0
@@ -411,12 +407,12 @@ export function arenaHudModel(input, seams) {
       },
       clock: normalizeArenaClock(input.clock),
     },
-    reload: {
-      ratio: reloadRatio,
-      ready: input.reload.remaining <= 0,
+    big: {
+      charges: input.big.charges,
+      max: input.big.max,
+      ratio: full ? 1 : 1 - Math.min(1, input.big.remaining / input.big.total),
+      ready: input.big.charges > 0,
     },
-    aim,
-    reticle: aim === null ? null : { x: aim.x1, y: aim.y1 },
     arrows: arrowLayout(entities, seams.project, rect, viewport),
     markers,
     objective: normalizeArenaObjective(input.objective),
