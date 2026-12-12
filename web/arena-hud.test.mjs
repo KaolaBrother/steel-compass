@@ -125,7 +125,9 @@ test("the model drives the DOM: band, pips, banner, arrows, big-cannon charges, 
   assert.deepEqual(find(fire, "ahud-pip").map((pip) => pip.attributes.get("data-filled")), ["true", "true", "true", "false", "false"]);
   assert.equal(fire.style.values.get("--ratio"), "0.5");
   assert.equal(fire.attributes.get("data-ready"), "true");
-  assert.equal(fire.attributes.get("aria-label"), "大炮 3/5");
+  assert.equal(fire.attributes.get("aria-label"), "大炮 1级 3/5");
+  assert.equal(one("ahud-fire-level").textContent, "1级");
+  assert.equal(one("ahud-drone").hidden, true);
   const ability = hud.buttons.get("ability");
   assert.ok(ability);
   assert.equal(ability.label.textContent, "导弹齐射");
@@ -140,6 +142,11 @@ test("the model drives the DOM: band, pips, banner, arrows, big-cannon charges, 
   assert.equal(one("ahud-fire-count").textContent, "0");
   assert.equal(fire.attributes.get("data-ready"), "false");
   assert.equal(fire.style.values.get("--ratio"), "0");
+  hud.render(model({ big: { charges: 6, max: 7, remaining: 0, total: 2, icon: "rocket", name: "火箭炮", level: 3 }, drone: { icon: "laser", name: "激光", level: 3, count: 2 } }));
+  assert.equal(fire.attributes.get("aria-label"), "火箭炮 3级 6/7");
+  assert.equal(one("ahud-drone").hidden, false);
+  assert.equal(one("ahud-drone-count").textContent, "×2");
+  assert.equal(one("ahud-drone").attributes.get("aria-label"), "无人机 激光 3级 ×2");
 });
 
 test("an empty big-cannon tap shakes the fire button and raises one callout until it expires", () => {

@@ -88,6 +88,14 @@ line to. It takes a bunker only when no tank is in range, never shoots a barrel 
 holds fire while a wall, cover or terrain is in the way. Its shell does half a cannon shell's
 damage. No aim line, lock line or ray is ever drawn.
 
+Stars level both weapons up on their own; the loadout card shows each level and the stars to
+the next. The drone gains 25% damage, 15% faster fire and 3 m range at 5 stars, and a second
+drone at 16. The big cannon gains 25% damage, 0.5 s faster recharge and a sixth charge at 7
+stars, then 50% damage, 1 s faster recharge and a seventh charge at 19. The drone's weapon is
+its own loadout slot: 机炮 drone gun (start), 激光 laser (9 stars) — an instant beam on a tank
+in clear line — and 极速小导弹 micro-missiles (21 stars) — three homing missiles that fly over
+low cover. Every drone weapon hurts only its target tank and never sets off a barrel or prop.
+
 The turret is the big cannon. It stores up to 5 charges and regains one every 3 s. Each shot
 spends a charge and does 9 damage. One shot breaks any masonry, sandbag or timber it hits;
 steel and rock stand. The shell splashes 1.75 m around the impact, so an enemy just behind the
@@ -122,8 +130,9 @@ that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
 ## What is in the build
 
 - A loadout chosen before each stage: three hulls (先锋 Vanguard, 轻骑 Scout,
-  堡垒 Bastion), four guns (主炮 cannon, 速射炮 autocannon, 榴弹炮 howitzer,
-  磁轨炮 railgun) and four supports (导弹齐射 missiles, 空袭 air support,
+  堡垒 Bastion), six big-cannon guns (主炮 cannon, 速射炮 autocannon, 榴弹炮 howitzer,
+  磁轨炮 railgun, 火箭炮 rocket — a slow shell with a 2.5 m burst — and 手榴弹 grenade — a lob
+  to the tapped point within 12 m with a 3 m burst), three drone weapons and four supports (导弹齐射 missiles, 空袭 air support,
   工事 fortify, 烟幕 smoke). Missile Strike launches up to ten homing missiles
   in sequence. Air support calls a bomber to drop bombs along its flight path.
   All four supports are available from the start. Stars unlock more hulls and guns.

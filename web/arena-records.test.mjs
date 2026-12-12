@@ -96,11 +96,11 @@ test("the chosen loadout is kept in v2, and a choice the stars do not buy falls 
   const storage = memoryStorage({ [ARENA_RECORDS.v1Key]: V1 });
   const records = createArenaRecords({ storage });
   assert.ok(records.stars() >= UNLOCKS.gun.autocannon.stars && records.stars() < UNLOCKS.hull.bastion.stars);
-  assert.deepEqual(records.setLoadout({ hull: "bastion", gun: "autocannon", support: "smoke" }), { hull: "vanguard", gun: "autocannon", support: "smoke" });
-  assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "autocannon", support: "smoke" });
+  assert.deepEqual(records.setLoadout({ hull: "bastion", gun: "autocannon", drone: "laser", support: "smoke" }), { hull: "vanguard", gun: "autocannon", drone: "gun", support: "smoke" });
+  assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "autocannon", drone: "gun", support: "smoke" });
   const all = createArenaRecords({ storage, search: "?stage=1&unlock=all" });
-  assert.deepEqual(all.setLoadout({ hull: "bastion", gun: "railgun", support: "air" }), { hull: "bastion", gun: "railgun", support: "air" });
-  assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "cannon", support: "air" }, "the unlock-all view does not buy what the stars do not");
+  assert.deepEqual(all.setLoadout({ hull: "bastion", gun: "railgun", drone: "micro", support: "air" }), { hull: "bastion", gun: "railgun", drone: "micro", support: "air" });
+  assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "cannon", drone: "gun", support: "air" }, "the unlock-all view does not buy what the stars do not");
 });
 
 test("records survive a storage that throws", () => {

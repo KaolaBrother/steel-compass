@@ -331,13 +331,13 @@ function targetDamageCue(event) {
 function shotCue(event) {
   if (event.special === "rail") return "rail-crack";
   if (event.type === "enemy-shot-fired" || event.source === "enemy" || event.source === "neutral") return "enemy-shot";
-  return event.heavy === true || event.lob === true || event.kind === "big" ? "heavy-shot" : "player-shot";
+  return event.heavy === true || event.lob === true || event.kind === "big" || event.kind === "rocket" ? "heavy-shot" : "player-shot";
 }
 
 function tankHitCue(event) {
   if (event.weak === true) return "weak-hit";
   if (event.blocked === true) return "tank-clank";
-  if (event.cause === "shell") return null;
+  if (event.cause === "shell" || event.cause === "laser") return null;
   return event.cause === "beam" && event.damage > 0 ? "armour-pierce" : "tank-clank";
 }
 

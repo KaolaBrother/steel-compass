@@ -1,6 +1,7 @@
 import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/game-slice.mjs";
+import { bigWeapon, levelsOf } from "../../slice/arsenal.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
-import { BIG_GUN, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
+import { LOADOUT, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
 import { stormClock, stormCuts } from "../../slice/weather.mjs";
 import { collapseClock, crucibleClock, tideClock } from "../../slice/world-props.mjs";
@@ -95,9 +96,9 @@ export function sessionFromSim(sim) {
   };
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, difficulty = null, sim: restored = null } = {}) {
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, difficulty = null, levels = null, sim: restored = null } = {}) {
   if (restored !== null && !sameSessionStage(restored.stage, stage)) throw new Error("restored arena session belongs to another stage");
-  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase, difficulty }));
+  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase, difficulty, levels }));
 }
 
 function enemiesLeft(state) {
@@ -181,6 +182,10 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   }
   const charges = state.pickups.supportCharges;
   const support = choiceOf("support", state.loadout.support);
+  const lv = levelsOf(state);
+  const big = bigWeapon(lv.big);
+  const gun = choiceOf("gun", state.loadout.gun);
+  const drone = choiceOf("drone", state.loadout.drone ?? LOADOUT.start.drone);
   const buttons = [
     { key: "support", name: support?.name ?? ARENA_SESSION.supportName, icon: support?.icon ?? "missile", charges, maxCharges: Math.max(PICKUP.supportChargeMax, charges, 1), usable: charges > 0 && !supportBusy(state) },
   ];
@@ -198,7 +203,8 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     chain: momentum.chain.multiplier,
     overdrive: momentum.overdrive.active ? { seconds: 1 } : null,
     structure: { sp: Math.max(0, state.alive ? p.sp : 0), spMax: p.spMax },
-    big: { charges: state.bigGun.charges, max: BIG_GUN.max, remaining: Math.max(0, BIG_GUN.recharge - state.bigGun.timer), total: BIG_GUN.recharge },
+    big: { charges: state.bigGun.charges, max: big.max, remaining: Math.max(0, big.recharge - state.bigGun.timer), total: big.recharge, icon: gun?.icon ?? "shell", name: gun?.name ?? null, level: lv.big },
+    drone: { icon: drone?.icon ?? "drone", name: drone?.name ?? null, level: lv.drone, count: state.drones.length },
     entities,
     markers,
     objective,

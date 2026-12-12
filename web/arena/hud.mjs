@@ -123,10 +123,19 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   fire.setAttribute("role", "img");
   fire.setAttribute("aria-label", ARENA_HUD_LABELS.fire);
   const fireRing = node(fire, "ahud-fire-ring");
-  icon(fireRing, "shell", "ahud-icon ahud-fire-icon");
+  const fireIcon = icon(fireRing, "shell", "ahud-icon ahud-fire-icon");
+  let fireGlyph = "shell";
   const fireCount = node(fireRing, "ahud-fire-count ui-num");
+  const fireLevel = node(fire, "ahud-level ahud-fire-level ui-num");
   const firePips = node(fire, "ahud-charges ahud-fire-pips");
   const firePipList = [];
+  const drone = node(controls, "ahud-drone", "span");
+  drone.setAttribute("role", "img");
+  const droneIcon = icon(drone, "drone", "ahud-icon ahud-drone-icon");
+  let droneGlyph = "drone";
+  const droneLevel = node(drone, "ahud-level ui-num");
+  const droneCount = node(drone, "ahud-drone-count ui-num");
+  show(drone, false);
   const buttonChips = new Map();
 
   const live = node(parent, "ahud-live", "div");
@@ -253,7 +262,26 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
       show(pip, index < big.max);
       attr(pip, "data-filled", index < big.charges);
     });
-    attr(fire, "aria-label", `${ARENA_HUD_LABELS.fire} ${big.charges}/${big.max}`);
+    if (big.icon !== fireGlyph) {
+      fireGlyph = big.icon;
+      fireIcon.innerHTML = iconSvg(big.icon);
+    }
+    text(fireLevel, ARENA_HUD_LABELS.level(big.level));
+    attr(fire, "aria-label", `${big.name} ${ARENA_HUD_LABELS.level(big.level)} ${big.charges}/${big.max}`);
+  }
+
+  function renderDrone(model) {
+    const d = model.drone;
+    show(drone, d !== null);
+    if (d === null) return;
+    if (d.icon !== droneGlyph) {
+      droneGlyph = d.icon;
+      droneIcon.innerHTML = iconSvg(d.icon);
+    }
+    text(droneLevel, ARENA_HUD_LABELS.level(d.level));
+    show(droneCount, d.count > 1);
+    text(droneCount, `×${d.count}`);
+    attr(drone, "aria-label", `${ARENA_HUD_LABELS.drone} ${d.name} ${ARENA_HUD_LABELS.level(d.level)}${d.count > 1 ? ` ×${d.count}` : ""}`);
   }
 
   function empty() {
@@ -319,6 +347,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     if (targetScore < shownScore) shownScore = targetScore;
     text(score, shownScore);
     renderBig(model);
+    renderDrone(model);
     renderArrows(model);
     renderMarkers(model);
     renderButtons(model);

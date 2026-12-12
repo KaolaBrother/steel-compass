@@ -56,7 +56,17 @@ export const ARENA_HUD_LABELS = Object.freeze({
   overdrive: "超载",
   fire: "大炮",
   empty: "大炮充能中",
+  drone: "无人机",
+  level: (n) => `${n}级`,
 });
+
+function normalizeArenaDrone(drone) {
+  if (drone === undefined || drone === null) return null;
+  if (typeof drone !== "object" || !Number.isInteger(drone.level) || drone.level < 1 || !Number.isInteger(drone.count) || drone.count < 1) {
+    throw new TypeError("invalid drone");
+  }
+  return { icon: drone.icon ?? "drone", name: drone.name ?? ARENA_HUD_LABELS.drone, level: drone.level, count: drone.count };
+}
 
 export const ARENA_OBJECTIVE_LABELS = Object.freeze({
   defend: "保卫",
@@ -412,7 +422,11 @@ export function arenaHudModel(input, seams) {
       max: input.big.max,
       ratio: full ? 1 : 1 - Math.min(1, input.big.remaining / input.big.total),
       ready: input.big.charges > 0,
+      icon: input.big.icon ?? "shell",
+      name: input.big.name ?? ARENA_HUD_LABELS.fire,
+      level: Number.isInteger(input.big.level) ? input.big.level : 1,
     },
+    drone: normalizeArenaDrone(input.drone),
     arrows: arrowLayout(entities, seams.project, rect, viewport),
     markers,
     objective: normalizeArenaObjective(input.objective),

@@ -244,6 +244,22 @@ body {
   font-weight: 700;
 }
 
+.aload-level {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(244, 236, 216, 0.14);
+  color: #f4ecd8;
+  font-weight: 800;
+}
+
+.aload-next {
+  margin-left: 6px;
+  color: #c8a85a;
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+}
+
 .aload-choices {
   display: flex;
   flex-wrap: wrap;

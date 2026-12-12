@@ -139,7 +139,7 @@ export function createGauntlet({ day = gauntletDay(), registry = ARENA_REGISTRY,
     return stages.get(run.index);
   }
 
-  function begin({ loadout = null } = {}) {
+  function begin({ loadout = null, levels = null } = {}) {
     const current = stage();
     if (current === null || run.outcome !== null) return null;
     const sim = createArenaSlice(current, {
@@ -147,6 +147,7 @@ export function createGauntlet({ day = gauntletDay(), registry = ARENA_REGISTRY,
       score: run.score,
       lives: run.lives,
       loadout,
+      levels,
     });
     if (run.carry !== null) applyUpgradeCarry(sim.state.upgrades, sim.state.player, run.carry);
     run.entryScore = run.score;
