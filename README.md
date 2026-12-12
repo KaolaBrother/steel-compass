@@ -17,14 +17,25 @@ The [capture book](docs/capture-book-v2/README.md) holds real-input frames of ev
 stage, the three bosses and the screens; the earlier grid build's book stays under
 [docs/redesign-captures/](docs/redesign-captures/README.md) for reference.
 
+## Release
+
+The Mac mini Kaola Archiver has listed the static site `3dbattlecity` as
+**钢铁罗盘 · Steel Compass** since v10 (v1–v9 used **3D 坦克大战**). The entry point is `web/index.html`.
+
+After a merge to `main`, the 3dbattlecity Delegator asks the VRP-Playground Delegator
+to publish that exact merge commit. VRP-Playground builds a self-contained site,
+runs `va-admin site import`, reads back each file to verify its SHA-256 and checks
+the affected features in WKWebView. It keeps the previous version for
+`va-admin site rollback` and records each release in
+`Video Archive Server/docs/WEBSITE-ARCHIVE.md` and `.kaola/run/site-3dbattlecity-*`.
+
 ## Run the browser build
 
 Requirements:
 
 - macOS with a WebGPU-capable browser. Verified with Chromium 158 on macOS 27.2.1
-  (`apple metal-3`, non-fallback adapter); the page's WebGPU requirement message also admits
-  Safari 18 and later.
-- Node.js >= 20.19 and `openssl` for the local HTTPS server (macOS ships both).
+  (`apple metal-3`, non-fallback adapter).
+- Node.js >= 20.19, npm and `openssl` for the local HTTPS server.
 
 From a clean checkout:
 
@@ -50,7 +61,7 @@ A bare URL boots the campaign map. Query parameters:
 | `?stage=N` | opens campaign stage N directly |
 | `?run=gauntlet` | opens the Gauntlet (远征) — ten stages back-to-back on shared lives, unlocked by clearing stage 10 |
 | `?day=YYYY-MM-DD` | selects the Gauntlet's day seed and mutator set |
-| `?mut=<id>+<id>` | adds mutators to a stage run |
+| `?mut=<id>+<id>` | adds unlocked mutators to a stage run |
 | `?phase=N` | starts a stage at phase N |
 | `?seed=N` | fixes the run seed |
 | `?kit=<name>` | opens a proving-kit stage, `?theme=N` choosing its look |
@@ -62,18 +73,19 @@ A bare URL boots the campaign map. Query parameters:
 
 | Action | Keyboard/mouse | Touch | Gamepad |
 | --- | --- | --- | --- |
-| Drive | Click ground, arrows or WASD | tap ground or use the left stick | left stick |
-| Aim | mouse | drag the fire button | right stick |
-| Fire | Click an enemy or press Space | tap an enemy or the fire button | button 7 |
-| Ability | Shift or right mouse button | ability button | button 6 |
+| Drive | Click ground, arrows or WASD | left stick | left stick |
+| Aim | mouse | drag the fire button while firing | right stick |
+| Fire | Click an enemy or press Space | tap anywhere on the battlefield or hold the fire button | button 7 |
+| Lay a mine (after upgrade) | Shift or right mouse button | mine button | button 6 |
 | Support | Q | support button | button 2 |
-| Pause | Escape or P | pause button | Start |
-| Mute | M | sound toggle | — |
-| Continue a saved run | C on the menu | the Continue action | — |
+| Pause | Escape or P | pause button | — |
+| Mute | M during play | — | — |
+| Continue a saved run | C on the saved stage's intro | Continue on that intro | — |
 
 The touch controls appear only when the pointer is coarse or the first touch has
-arrived. Selecting a tank or bunker fires once when the turret lines up. The
-minimap shows your heading, enemies, reinforcement gates and objectives.
+arrived. Keep steering with the left stick while you tap. Each tap turns the
+turret and fires once at that point, even on open ground. There is no aim line. The minimap
+shows your heading, enemies, reinforcement gates and objectives.
 
 ## Ten stages, five looks, one day
 
@@ -99,21 +111,24 @@ that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
 - A loadout chosen before each stage: three hulls (先锋 Vanguard, 轻骑 Scout,
   堡垒 Bastion), four guns (主炮 cannon, 速射炮 autocannon, 榴弹炮 howitzer,
   磁轨炮 railgun) and four supports (导弹齐射 missiles, 空袭 air support,
-  工事 fortify, 烟幕 smoke); later options unlock with earned stars.
+  工事 fortify, 烟幕 smoke). Missile Strike launches up to ten homing missiles
+  in sequence. Air support calls a bomber to drop bombs along its flight path.
+  All four supports are available from the start. Stars unlock more hulls and guns.
 - Eight pickups carried by marked enemies: shield, rapid fire, freeze, heavy shell,
   beacon ward, repair, extra life and a shared support-charge pool.
 - Destructible masonry and sandbag cover that cracks and collapses in stages,
   indestructible steel and rock, water that stops tanks while shells cross it, and
   props — barrels, awnings, towers, toppling cover — that fight back.
-- Five mutators that twist a stage — 镜像 mirror, 精英 elite armour, 铁雨 iron
+- Five mutators unlocked with medals — 镜像 mirror, 精英 elite armour, 铁雨 iron
   rain shelling, 夜战 blackout and 急行 earlier reinforcements — and the
-  Gauntlet (远征): ten stages back-to-back on shared lives with the loadout carried
+  Gauntlet (远征): ten stages back-to-back on shared lives with upgrades carried
   over, unlocked by clearing stage 10, with a daily seed and mutator set.
-- Three lives a run, kill chains that multiply score inside a four-second window, and
-  stage bonuses for a clean clear and beating par; one star for clearing, more for a
-  flawless or fast run. Best score, best time and stars are kept per stage, and
+- Each campaign stage starts with three lives on Standard or five on Easy.
+  Kills within four seconds chain for a score multiplier. Losing no lives and
+  beating par each earn bonus points. Clear for one star, lose no lives for two,
+  and also beat par for three. Best score, best time and stars are kept per stage, and
   stage N+1 unlocks when stage N is cleared.
-- A campaign map, stage and loadout cards, pause, results, records and game-over
+- A campaign map, stage and loadout cards, pause, results and game-over
   screens in one Chinese interface, with a HUD for lives, structure points, score,
   enemies and the objective's danger state.
 - Ten stage themes on one day arc, up to eight dynamic lights, and `high`/`low`
@@ -124,8 +139,8 @@ that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
 - Checkpoints: an autosave resumes a run mid-stage, and records survive a browser
   restart. Storage keys keep the `3dbattlecity:` prefix
   (`3dbattlecity:checkpoint:v2`, `3dbattlecity:records:v2`,
-  `3dbattlecity:gauntlet:run`, `3dbattlecity:quality:session`); a v9 profile's
-  version-1 saves are read once and migrated, never written.
+  `3dbattlecity:gauntlet:run`, `3dbattlecity:quality:session`); v9 records seed v2
+  once. A v1 checkpoint remains a read-only fallback when no usable v2 save exists.
 
 The exact rules, tables and code links are in the [design record](docs/design.md).
 
@@ -139,9 +154,9 @@ the duels on stages 4, 7 and 10, with zero WebGPU validation messages and zero
 uncaught errors; mid-stage saves resumed with no differences; and the two #126 proxy
 profiles held the frame budgets — p95 16.7 ms on the phone profile (440×956 at 3×,
 CPU throttled 4×) and 33.3 ms on the tablet profile (1280×800, CPU throttled 6×),
-with the automatic quality drop engaging `lite` on the heaviest stages. The physical
-iPhone/iPad run is the Owner's post-release step. That run found newer iPhones smooth
-and the iPad mini and older tablets choppy;
+with the automatic quality drop engaging `lite` on the heaviest stages. The Owner's
+post-release iPhone/iPad checks found newer iPhones smooth and the iPad mini and
+older tablets choppy.
 [#185](https://github.com/KaolaBrother/3dbattlecity/issues/185) measured the GPU frame
 and replaced the `full`/`lite` presets with the `high`/`low` device tiers described in
 the design record. The vrpai delivery route, the
@@ -165,7 +180,7 @@ emulation profiles and the low-end tablet analysis are in
   and theme modules sit beside them in `web/`; the HTTPS dev server is
   `web/serve.mjs`, and the pinned vrpai packages live under `web/vendor/`.
 - `docs/` — [documentation index](docs/README.md), the design record, the
-  save-format rules, both capture books and historical gameplay reference records.
+  save-format rules, three capture books and historical gameplay reference records.
 - `kaola-workflow/` — KPM workflow configuration and generated context
   (`context.md`).
 

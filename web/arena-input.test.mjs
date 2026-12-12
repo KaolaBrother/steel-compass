@@ -476,14 +476,14 @@ test("an idle input returns a zero action", () => {
   });
 });
 
-test("Stage 3 field taps move or fire once at the selected unit without reacquiring a bunker", () => {
+test("Stage 3 mouse clicks still route to ground or fire once at the selected unit", () => {
   const sim = createArenaSlice(STAGE_03_ENCOUNTER, { seed: 1 });
   const { state } = sim;
   const project = (x, y) => ({ x: x * 20, y: y * 20 });
   const orders = createOrders({ simulation: () => sim, project, unproject: (x, y) => ({ x: x / 20, y: y / 20 }) });
   const field = fakeElement();
   const { target, tick } = makeInput({ controls: { field }, orders });
-  const tap = (x, y) => target.dispatch("pointerdown", { ...touch(1, x * 20, y * 20), target: field, button: 0 });
+  const tap = (x, y) => target.dispatch("pointerdown", { ...mouse(x * 20, y * 20), target: field, button: 0 });
   const step = () => stepArenaSlice(sim, tick());
   for (let i = 0; i < 30; i++) step();
   assert.equal(state.playerFc.target, null);
@@ -504,4 +504,54 @@ test("Stage 3 field taps move or fire once at the selected unit without reacquir
     assert.ok(shots[0].heading.x * dx + shots[0].heading.y * dy > 0.999 * Math.hypot(dx, dy));
     assert.equal(state.playerFc.target, null);
   }
+});
+
+test("touch fires once per world point without routing, snapping or dropping the steering finger", () => {
+  const sim = createArenaSlice(STAGE_03_ENCOUNTER, { seed: 1 });
+  const { state } = sim;
+  const field = fakeElement();
+  const move = fakeElement();
+  const orders = createOrders({
+    simulation: () => sim,
+    project: (x, y) => ({ x: x * 20, y: y * 20 }),
+    unproject: (x, y) => ({ x: x / 20, y: y / 20 }),
+  });
+  const { target, tick } = makeInput({ controls: { field, move }, orders });
+  const tap = (x, y) => {
+    const event = { ...touch(2, x * 20, y * 20), target: field, button: 0 };
+    target.dispatch("pointerdown", event);
+    target.dispatch("pointerup", event);
+  };
+  const shots = [];
+  function advance(frames, steering) {
+    for (let i = 0; i < frames; i++) {
+      const action = tick();
+      assert.deepEqual(action.move, { x: steering ? 127 : 0, y: 0 });
+      for (const e of stepArenaSlice(sim, action)) {
+        if (e.type !== "shot-fired" || e.owner !== state.player.id) continue;
+        shots.push(action.aimPoint);
+        const dx = action.aimPoint.x - state.player.x;
+        const dy = action.aimPoint.y - state.player.y;
+        assert.ok(e.heading.x * dx + e.heading.y * dy > 0.999 * Math.hypot(dx, dy));
+      }
+      assert.equal(state.playerFc.target, null);
+    }
+  }
+  tap(2, 16);
+  advance(30, false);
+  assert.deepEqual(shots, [{ x: 2, y: 16 }]);
+  move.dispatch("pointerdown", touch(1, 50, 600));
+  move.dispatch("pointermove", touch(1, 120, 600));
+  const bunker = state.strongpoints[2];
+  const tank = state.enemies[0];
+  Object.assign(tank, { x: -3, y: 12 });
+  const offset = { x: bunker.x + 0.5, y: bunker.y };
+  tap(offset.x, offset.y);
+  tap(tank.x, tank.y);
+  tank.x += 2;
+  advance(90, true);
+  move.dispatch("pointerup", touch(1, 120, 600));
+  advance(30, false);
+  assert.deepEqual(shots, [{ x: 2, y: 16 }, offset, { x: -3, y: 12 }]);
+  assert.equal(orders.busy(), false);
 });
