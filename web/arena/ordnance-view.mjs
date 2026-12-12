@@ -5,7 +5,7 @@ import { enter, leave } from "../fx-park.mjs";
 import { ordnanceShape } from "./ordnance-models.mjs";
 
 export const ORDNANCE_VIEW = Object.freeze({
-  scale: Object.freeze({ missile: 1.35, bomb: 1.3, bomber: 1.15, micro: 0.6, rocket: 0.95, grenade: 0.8 }),
+  scale: Object.freeze({ missile: 1.35, bomb: 1.3, bomber: 1.15, micro: 0.6, rocket: 0.95, grenade: 1.1 }),
   micro: Object.freeze({ blast: 0.7 }),
   rocket: Object.freeze({ lift: 0.9 }),
   flame: Object.freeze({ length: 0.55, width: 0.13, color: 0xffd27a, emissive: 0xff7a18, intensity: 4.2 }),

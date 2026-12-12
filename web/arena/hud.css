@@ -539,8 +539,8 @@ body[data-screen="intro"] .ahud-callouts {
 
 .ahud-drone {
   position: absolute;
-  right: calc(max(16px, var(--ui-safe-right)) + 96px);
-  bottom: calc(max(16px, var(--ui-safe-bottom)) + 18px);
+  right: calc(max(16px, var(--ui-safe-right)) + 10px);
+  bottom: calc(max(16px, var(--ui-safe-bottom)) + 104px);
   display: flex;
   align-items: center;
   gap: 3px;
