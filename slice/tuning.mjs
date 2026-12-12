@@ -567,6 +567,34 @@ export const UPGRADES = Object.freeze({
   demolition: Object.freeze({ reach: 0.4 }),
 });
 
+export const ARSENAL = Object.freeze({
+  small: Object.freeze({
+    tiers: Object.freeze([
+      Object.freeze({ stars: 0, damage: 1, reload: 1, range: 0 }),
+      Object.freeze({ stars: 5, damage: 1.25, reload: 0.85, range: 3 }),
+      Object.freeze({ stars: 16, damage: 1.5, reload: 0.7, range: 6 }),
+    ]),
+    variants: Object.freeze({
+      cannon: Object.freeze({ stars: 0 }),
+      laser: Object.freeze({ stars: 9, damage: 0.6, reload: 0.6 }),
+      micro: Object.freeze({ stars: 21, damage: 0.7, reload: 2.4, count: 3, gap: 0.12, speed: 16, turn: 6, blast: 1 }),
+    }),
+  }),
+  big: Object.freeze({
+    tiers: Object.freeze([
+      Object.freeze({ stars: 0, damage: 1, interval: 0, charges: 0 }),
+      Object.freeze({ stars: 7, damage: 1.25, interval: -0.5, charges: 1 }),
+      Object.freeze({ stars: 19, damage: 1.5, interval: -1, charges: 2 }),
+    ]),
+    variants: Object.freeze({
+      cannon: Object.freeze({ stars: 0 }),
+      rocket: Object.freeze({ stars: 12, damage: 1, speed: 0.55, splash: 2.5 }),
+      grenade: Object.freeze({ stars: 24, damage: 1, blast: 3, apex: 4, minRange: 4, speed: 14 }),
+    }),
+    minInterval: 1,
+  }),
+});
+
 export const MOMENTUM = Object.freeze({
   styleStep: 1,
   chargePerStep: 1,
