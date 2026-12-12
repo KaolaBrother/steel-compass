@@ -93,6 +93,11 @@ export const STAGE_03 = arena({
     wall({ material: "sandbag", height: "low", path: polyline([[-4.9, -7.3], [-1.6, -8.4], [0.4, -8.8]]) }),
     wall({ material: "sandbag", height: "low", path: polyline([[2.6, -8.9], [4.6, -8.6], [6.4, -8.0]]) }),
     wall({ material: "sandbag", height: "low", path: polyline([[-4, -3.5], [-1.5, -2]]) }),
+    block({ material: "masonry", height: "full", shape: box(-9, -1, 3.8, 1.4, 74) }),
+    block({ material: "timber", height: "full", shape: box(5, -2, 3.6, 1.6, -18) }),
+    block({ material: "timber", height: "full", shape: box(-14, 9, 3, 1.4, -23) }),
+    block({ material: "masonry", height: "full", shape: box(12, 12, 3.5, 1.6, 44) }),
+    block({ material: "timber", height: "full", shape: box(16, 12, 3, 1.5, 24) }),
   ],
   props: [
     pipeline({ path: polyline([[-15, -16.6], [-8, -15.5], [3, -15], [8, -16.5]]), buried: [[4.5, 10.5], [15.5, 20]] }),
@@ -124,7 +129,7 @@ export const STAGE_03_ENCOUNTER = Object.freeze({
   name: "碉堡弧线 · 破碉堡，守山口",
   arena: STAGE_03,
   level: 3,
-  par: 85,
+  par: 120,
   medals: STAGE_03_MEDALS,
   phases: [
     {
@@ -146,6 +151,11 @@ export const STAGE_03_ENCOUNTER = Object.freeze({
         { id: "flank", gates: ["northwest"], trigger: { at: 38 }, units: [{ unit: "fast" }, { unit: "basic", role: "hunter", carrier: "beacon-ward" }] },
         { id: "push", gates: ["north", "northeast"], trigger: { at: 60 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
         { id: "last-push", gates: ["northwest", "north", "northeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "power", role: "hunter" }, { unit: "mortar", role: "artillery" }] },
+        { id: "sand-column", gates: ["northwest", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
+        { id: "ridge-line", gates: ["northeast", "north"], trigger: { left: 1 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
+        { id: "pass-guard", gates: ["northwest", "northeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }] },
+        { id: "dune-rush", gates: ["north", "northwest"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
+        { id: "rear-guard", gates: ["northwest", "northeast", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }] },
       ],
     },
   ],

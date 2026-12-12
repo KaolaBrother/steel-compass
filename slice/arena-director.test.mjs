@@ -40,7 +40,7 @@ function drive(st, { seconds, kill = () => false, progress = () => 0, blocked = 
   return { d, log, samples, alive };
 }
 
-test("the proving stage is a valid two-phase stage with a 15–22 roster", () => {
+test("the proving stage is a valid two-phase stage with its training roster", () => {
   const { roster, marked, problems } = validateStage(PROVING_STAGE, compiledArena(PROVING_STAGE.arena));
   assert.deepEqual(problems, []);
   assert.ok(roster >= DIRECTOR.roster[0] && roster <= DIRECTOR.roster[1], `roster ${roster}`);
@@ -48,6 +48,14 @@ test("the proving stage is a valid two-phase stage with a 15–22 roster", () =>
   assert.equal(marked, 1);
   assert.equal(PROVING_STAGE.phases.length, 2);
   assert.deepEqual(PROVING_STAGE.phases.map((p) => p.objective.kind), ["defend", "hunt"]);
+});
+
+test("campaign reinforcements double the rosters within the original phase caps", () => {
+  const campaign = ARENA_REGISTRY.map(({ stage }) => stage);
+  assert.deepEqual(campaign.map(stageRoster), [32, 40, 42, 30, 40, 30, 32, 38, 36, 40]);
+  assert.deepEqual(campaign.map((stage) => stage.phases.map(phaseCap)), [
+    [3, 3], [3, 2], [3, 4], [3, 5], [3, 2], [3, 2], [3, 5], [3, 3], [3, 3], [3, 3, 6],
+  ]);
 });
 
 test("stage validation names a bad roster, gate, role, mark and trigger", () => {

@@ -3,7 +3,7 @@
   "kind": "campaign",
   "screen": "play",
   "level": 5,
-  "score": 300,
+  "score": 100,
   "lives": 3,
   "medalEvents": [],
   "arena": {
@@ -14,10 +14,10 @@
     "mutators": [],
     "arena": {
       "name": "河畔星堡 · Star Fort",
-      "revision": "bfcab5da9750a436"
+      "revision": "e9ffbcb90c957333"
     },
-    "revision": "5c6c7009f599db3d",
-    "score": 300,
+    "revision": "85dae77e795999c2",
+    "score": 100,
     "lives": 3,
     "seed": 105,
     "loadout": {
@@ -37,8 +37,8 @@
           "h": 0,
           "fx": -0.3676588893710892,
           "fy": 0.9299607201739315,
-          "tx": 0.9491743352476998,
-          "ty": 0.3147508241563277,
+          "tx": 0.9465607390511555,
+          "ty": 0.32252560718015905,
           "vx": {
             "$n": "-0"
           },
@@ -48,7 +48,7 @@
           "unit": "player",
           "armor": "medium",
           "gun": "cannon",
-          "sp": 7,
+          "sp": 8,
           "spMax": 8,
           "invincible": 0,
           "invincibleSource": null,
@@ -86,14 +86,14 @@
         "time": 12,
         "outcome": null,
         "cause": null,
-        "score": 300,
+        "score": 100,
         "livesLost": 0,
         "tally": {
           "kills": {
             "basic": 1
           },
-          "chainBonus": 200,
-          "bestChain": 3
+          "chainBonus": 0,
+          "bestChain": 1
         },
         "player": {
           "$r": 0
@@ -424,7 +424,7 @@
               ],
               [
                 3,
-                10.683333333333334
+                12.65
               ]
             ]
           },
@@ -447,7 +447,32 @@
           }
         },
         "shells": {
-          "shells": [],
+          "shells": [
+            {
+              "id": 17,
+              "owner": 3,
+              "faction": "enemy",
+              "x": 6.951002909924898,
+              "y": -3.82815416514148,
+              "h": 0,
+              "dx": 0.07242875150672984,
+              "dy": -0.997373588960113,
+              "speed": 14,
+              "damage": 2,
+              "radius": 0.12,
+              "originTier": 0,
+              "tier": 0,
+              "bounces": 1,
+              "pierced": -1,
+              "range": 46.46666666666661,
+              "bounced": false,
+              "bounceDamage": 1,
+              "frontShift": 0,
+              "splash": 0,
+              "he": false,
+              "pierceFront": false
+            }
+          ],
           "nextShellId": 18
         },
         "world": {
@@ -706,12 +731,12 @@
           "mineCharges": 0,
           "drone": {
             "on": false,
-            "lastHit": 10.35,
-            "next": 20.35
+            "lastHit": 0,
+            "next": 10
           },
           "plate": {
             "on": false,
-            "lastHit": 10.35
+            "lastHit": 0
           },
           "burstLeft": 0,
           "burstPending": 0,
@@ -720,7 +745,7 @@
           "momentum": {
             "chain": {
               "multiplier": 1,
-              "lastKillAt": null
+              "lastKillAt": 11.15
             },
             "overdrive": {
               "active": false,
@@ -782,6 +807,7 @@
             true,
             false,
             true,
+            false,
             false
           ],
           "queue": [

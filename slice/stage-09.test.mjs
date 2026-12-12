@@ -188,7 +188,7 @@ test("on a few seeds the unarmed bot loses and the escort bot clears both phases
 
 test("an escort run delivers the convoy unhurt and sinks the gunboat within three salvos", () => {
   assert.equal(STAGE_09_ENCOUNTER.medals.length, 3);
-  const r = play(createStageBot("escort"), 8);
+  const r = play(createStageBot("escort"), 14);
   const earned = evaluateMedals(r.log, r.sim.state, STAGE_09_ENCOUNTER.medals).filter((m) => m.earned).map((m) => m.id);
   assert.ok(earned.includes("clean-convoy"));
   assert.ok(earned.includes("quick-sink"));

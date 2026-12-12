@@ -72,6 +72,11 @@ export const STAGE_10 = arena({
     block({ material: "steel", height: "full", shape: box(12, 4, 4, 3, 30) }),
     wall({ material: "sandbag", height: "low", path: polyline([[-20, 19], [-17, 21], [-14, 20.5]]) }),
     wall({ material: "sandbag", height: "low", path: polyline([[10, -15], [12.5, -18], [15.5, -19.5]]) }),
+    block({ material: "timber", height: "full", shape: box(-24, 12, 4.4, 1.8, 58) }),
+    block({ material: "timber", height: "full", shape: box(-11, -19, 4, 1.8, -20) }),
+    block({ material: "masonry", height: "full", shape: box(7, -10, 3.6, 1.7, 39) }),
+    block({ material: "timber", height: "full", shape: box(13, 15, 4.5, 1.8, -31) }),
+    block({ material: "timber", height: "full", shape: box(22, 8, 3.6, 1.8, 75) }),
   ],
   props: [
     ...SECTIONS.map((s) => section(s.ring, s.from, s.to, s.side, s.time)),
@@ -104,7 +109,7 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
   name: "最后的围城 · 守烽火，破攻城炮，战城堡王冠",
   arena: STAGE_10,
   level: 10,
-  par: 175,
+  par: 195,
   medals: STAGE_10_MEDALS,
   phases: [
     {
@@ -116,6 +121,12 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
         { id: "mortar-line", gates: ["west"], trigger: { at: 40 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "fast" }] },
         { id: "heavy-push", gates: ["east", "north"], trigger: { left: 1 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
         { id: "last-wave", gates: ["south", "west"], trigger: { at: 70 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },
+        { id: "outer-scouts", gates: ["west", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "east-column", gates: ["south", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "inner-guard", gates: ["north", "south"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "breach-rush", gates: ["west", "east"], trigger: { left: 1 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "tower-watch", gates: ["north", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "siege-line", gates: ["west", "south"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {

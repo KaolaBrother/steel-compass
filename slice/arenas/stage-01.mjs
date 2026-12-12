@@ -78,6 +78,10 @@ export const STAGE_01 = arena({
     wall({ material: "sandbag", height: "low", path: polyline([[-14.5, 9.5], [-12.5, 11.5]]) }),
     block({ material: "timber", height: "full", shape: box(12.8, 7.8, 3, 1.8, 121) }),
     block({ material: "timber", height: "full", shape: box(-12.8, -8.2, 3, 1.8, -57) }),
+    block({ material: "timber", height: "full", shape: box(-8, 4, 3.6, 1.6, 31) }),
+    block({ material: "timber", height: "full", shape: box(6, -8, 4, 1.8, -32) }),
+    block({ material: "masonry", height: "full", shape: box(10, 1, 3.2, 1.6, 74) }),
+    block({ material: "timber", height: "full", shape: box(-5, 10, 3, 1.5, -36) }),
   ],
   props: [
     barrel(-4.5, -11.5),
@@ -110,7 +114,7 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
   name: "集市广场 · 守信标，猎重坦",
   arena: STAGE_01,
   level: 1,
-  par: 55,
+  par: 85,
   medals: STAGE_01_MEDALS,
   phases: [
     {
@@ -121,6 +125,10 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
         { id: "side-streets", gates: ["west", "northeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "assault", carrier: "repair" }] },
         { id: "market-rush", gates: ["southwest", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter", carrier: "support-charge" }, { unit: "fast" }, { unit: "basic", role: "assault" }] },
         { id: "last-push", gates: ["east", "west", "northeast"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "fast" }] },
+        { id: "fruit-stalls", gates: ["west", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "potters", gates: ["east", "southwest"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "caravan", gates: ["northeast", "west"], trigger: { left: 1 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
+        { id: "bell-guard", gates: ["southwest", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {

@@ -192,6 +192,7 @@ test("one big shot breaks any destructible obstacle and never steel or rock", ()
     [wall({ material: "masonry", height: "full", path: line }), "chunk-cleared"],
     [wall({ material: "sandbag", height: "low", path: line }), "solid-broken"],
     [wall({ material: "timber", height: "full", path: line }), "solid-broken"],
+    [block({ material: "masonry", height: "full", shape: box(-5.5, 0, 1.2, 2.4) }), "solid-broken"],
     [block({ material: "timber", height: "full", shape: box(-5.5, 0, 1.2, 2.4) }), "solid-broken"],
     [wall({ material: "steel", height: "full", path: line }), null],
     [wall({ material: "rock", height: "full", path: line }), null],
