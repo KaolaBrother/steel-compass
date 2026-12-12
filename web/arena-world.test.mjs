@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ARENA_BUDGET, ARENA_VIEW } from "../slice/tuning.mjs";
+import { compileArena } from "../slice/arena/compile.mjs";
+import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
+import { ARENA_BUDGET, ARENA_VIEW, BIG_GUN } from "../slice/tuning.mjs";
 import { CHUNK_STATES, MASONRY_LOOK, chunkBoxes, chunkGeometry, chunkMatrix, chunkMetres, createInstancedMasonry, runMeshes } from "./arena/masonry.mjs";
 import { detailMean } from "./arena/detail-patterns.mjs";
 import { triangulate } from "./arena/mesh-builder.mjs";
@@ -9,7 +11,7 @@ import { createRoute } from "./arena/script.mjs";
 import { shadowTexel, snapShadowTarget, sunBasis } from "./arena/shadow-follow.mjs";
 import { createTankView } from "./arena/tank-view.mjs";
 import { createToyViews } from "./arena/toys.mjs";
-import { breakableSolids, createBreakableMeshes, createWorldMeshes } from "./arena/world-mesh.mjs";
+import { breakableSolids, buildWorldLayers, createBreakableMeshes, createWorldMeshes, detailTexture } from "./arena/world-mesh.mjs";
 
 const B = ARENA_VIEW.budget;
 
@@ -44,6 +46,37 @@ test("the static world merges into at most 16 meshes, one per material, with the
     for (const mesh of world) assertLayout(mesh.geometry, mesh.name);
     for (const key of ["ground", "backdrop", "cliffs", "water", "steel", "rock", "decor"]) {
       assert.ok(world.some((m) => m.name === `arena:${key}`), `${name} draws ${key}`);
+    }
+  }
+});
+
+test("every compiled campaign solid has a render layer and each standalone breakable has one mesh", () => {
+  for (const { number, stage } of ARENA_REGISTRY) {
+    const arena = compileArena(stage.arena);
+    const options = { look: stage.arena.look ?? stage.arena.biome };
+    const layers = buildWorldLayers(arena, options);
+    const walls = createInstancedMasonry(arena, []);
+    const props = new Set(createToyViews(arena).toys.flatMap(({ prop }) => prop.solids));
+    const pieces = createBreakableMeshes(arena, options);
+    const meshes = new Map(pieces.map(({ solid, mesh }) => [solid, mesh]));
+    assert.equal(meshes.size, pieces.length);
+    for (const { id, material, chunkOf } of arena.solids) {
+      const label = `stage ${number} ${material} solid ${id}`;
+      if (chunkOf !== null) {
+        assert.equal(material, "masonry", label);
+        assert.ok(walls.meshes.some((mesh) => mesh.getMatrixAt(chunkOf)[13] > MASONRY_LOOK.park), label);
+      } else if (material === "prop") {
+        assert.ok(props.has(id), label);
+      } else if (BIG_GUN.breaks.includes(material)) {
+        const mesh = meshes.get(id);
+        assert.equal(mesh?.name, `arena:breakable:${id}`, label);
+        assertLayout(mesh.geometry, label);
+        assert.ok(!layers.has(material), label);
+        if (material === "masonry") assert.equal(mesh.material.map, detailTexture(MASONRY_LOOK.detail), label);
+      } else {
+        const key = { boundary: "backdrop", cliff: "cliffs" }[material] ?? material;
+        assert.ok(layers.has(key), label);
+      }
     }
   }
 });
