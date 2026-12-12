@@ -666,6 +666,7 @@ export function normalizeAction(action) {
   return {
     move: stick(a.move) ?? { x: 0, y: 0 },
     aim: stick(a.aim),
+    ...(a.manual === true ? { manual: true } : {}),
     assist: a.assist === true,
     aimPoint: point,
     fire: a.fire === true,

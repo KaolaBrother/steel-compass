@@ -151,8 +151,8 @@ export const ARENA_HINT_TIMING = Object.freeze({
 });
 
 export const ARENA_HINTS = Object.freeze({
-  drive: Object.freeze({ art: "move", touch: "左侧拖动 · 驾驶", fine: "WASD · 驾驶" }),
-  aim: Object.freeze({ art: "fire", touch: "右侧点按 · 自动瞄准开火", fine: "鼠标瞄准 · 左键开火" }),
+  drive: Object.freeze({ art: "move", touch: "点地面或拖左摇杆移动", fine: "点击地面或 WASD 移动" }),
+  aim: Object.freeze({ art: "fire", touch: "点敌车或碉堡开火", fine: "点击敌人开火 · 空格手动射击" }),
   backstep: Object.freeze({ art: "rail", touch: "反向拖动 · 倒车，正面朝敌", fine: "反向按键 · 倒车，正面朝敌" }),
   armour: Object.freeze({ art: "bulwark", touch: "正面跳弹 · 绕到侧后", fine: "正面跳弹 · 绕到侧后" }),
   "unit-basic": Object.freeze({ art: "unit-basic", touch: "普通坦克 · 敌军主力，正面可打", fine: "普通坦克 · 敌军主力，正面可打" }),
@@ -499,8 +499,10 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
         if (id !== undefined) open(id, eventAnchor(e, arena, e.owner), out);
       }
     }
-    if (state.alive && state.playerFc.target !== null && state.playerFc.target !== undefined) {
-      open("aim", { kind: "tank", id: state.playerFc.target }, out);
+    if (state.alive && !hasSeen("aim")) {
+      const visible = (t) => !t.hidden && t.sp !== 0 && (!onScreen || onScreen(t.x, t.y));
+      const enemy = state.enemies.find(visible) ?? state.strongpoints?.find(visible);
+      if (enemy) open("aim", { kind: "tank", id: enemy.id }, out);
     }
     if (state.alive && !seen.has("backstep") && !hasSeen("backstep")) {
       const fx = p.fx;

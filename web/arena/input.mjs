@@ -56,6 +56,7 @@ function padButton(pad, index) {
 export function createArenaInput(options = {}) {
   const target = options.target ?? (typeof window !== "undefined" ? window : null);
   const root = options.root ?? (typeof document !== "undefined" ? document.body : null);
+  const orders = options.orders;
   const controls = options.controls ?? null;
   const project = options.project ?? ((x, y) => ({ x, y }));
   const playerPosition = options.playerPosition ?? (() => ({ x: 0, y: 0 }));
@@ -94,6 +95,8 @@ export function createArenaInput(options = {}) {
     if (intentional && fireMode === "release") firePulses += 1;
   }
   function resetHeld() {
+    orders?.reset();
+    mouse.seen = false;
     keys.clear();
     eased.x = 0;
     eased.y = 0;
@@ -185,16 +188,16 @@ export function createArenaInput(options = {}) {
       mouse.seen = true;
     });
     on(target, "pointerdown", (event) => {
+      if (event.target !== controls?.field) return;
+      if (event.button === 0) {
+        mouse.seen = false;
+        orders?.tap(event.clientX, event.clientY, event.pointerType !== "mouse");
+      }
       if (event.pointerType !== "mouse") return;
-      mouse.x = event.clientX;
-      mouse.y = event.clientY;
-      mouse.seen = true;
-      if (event.button === 0) fireDown("mouse");
       if (event.button === 2) mouse.ability = true;
     });
     on(target, "pointerup", (event) => {
       if (event.pointerType !== "mouse") return;
-      if (event.button === 0) fireUp("mouse", true);
       if (event.button === 2) mouse.ability = false;
     });
   }
@@ -330,16 +333,14 @@ export function createArenaInput(options = {}) {
 
     const aimPoint = mouse.seen ? project(mouse.x, mouse.y) : null;
     let aimDir = null;
-    let assist = false;
     if (aimPad) {
       if (aimPad.aiming) {
         const len = Math.hypot(aimPad.dx, aimPad.dy) || 1;
         aimDir = { x: aimPad.dx / len, y: aimPad.dy / len };
-        assist = true;
       }
     } else if (padAim) {
       aimDir = padAim;
-    } else if (!space && aimPoint) {
+    } else if (aimPoint) {
       const pl = playerPosition();
       aimDir = aimVector(aimPoint.x - pl.x, aimPoint.y - pl.y, 1e-6);
     }
@@ -355,16 +356,18 @@ export function createArenaInput(options = {}) {
 
     const p = pick;
     pick = null;
-    return {
+    const command = {
       move,
       aim,
-      assist,
+      manual: true,
       aimPoint,
       fire,
       ability: touchAbility || mouse.ability || shift || padAbility,
       support: touchSupport || supportKey || padSupport,
       pick: p,
     };
+    orders?.apply(command, stick || keys.size || padMove.x || padMove.y, aimPad || padAim || fire);
+    return command;
   }
 
   function setPick(v) {
@@ -373,6 +376,7 @@ export function createArenaInput(options = {}) {
 
   function state() {
     return {
+      ordering: orders?.busy() ?? false,
       keys: [...keys],
       eased: { ...eased },
       space,

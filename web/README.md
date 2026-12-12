@@ -62,7 +62,7 @@ The arena page modules live in `arena/`:
   screen and the first-run teaching overlay. `arena/quality-control.mjs` is the
   画质 row (自动 / 高 / 低) the campaign map and the pause card share. `../stage-flow.mjs` builds the
   results tally model and `../stage-panels.mjs` draws it.
-- `arena/input.mjs` — keyboard/mouse, touch joystick and aim zone, and the
+- `arena/input.mjs` — battlefield taps, keyboard/mouse, touch joystick and fire button, and the
   standard gamepad (left stick drives, right stick aims, buttons 7/6/2 are
   fire/ability/support). Touch controls appear only for a coarse pointer or
   after the first touch.

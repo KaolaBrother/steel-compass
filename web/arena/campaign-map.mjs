@@ -108,7 +108,7 @@ function fillShape(context, shape, map, scale) {
   }
 }
 
-export function paintArenaThumb(context, compiled, palette, size = 96, pad = 2) {
+export function paintTerrain(context, compiled, palette, size, pad) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -179,6 +179,12 @@ export function paintArenaThumb(context, compiled, palette, size = 96, pad = 2) 
     context.arc(px, py, 1.6 * k, 0, Math.PI * 2);
     context.fill();
   }
+  return map;
+}
+
+export function paintArenaThumb(context, compiled, palette, size = 96, pad = 2) {
+  const map = paintTerrain(context, compiled, palette, size, pad);
+  const k = size / 96;
   const dot = (point, color, r = 1.8) => {
     const [px, py] = map(point[0], point[1]);
     context.fillStyle = color;
