@@ -341,7 +341,7 @@ test("awning, masonry and concealment callouts fire once on their events", () =>
   ];
   for (const [event, id] of cases) {
     const teaching = createArenaTeaching();
-    const state = teachingState({ enemies: [{ id: 7, x: 1, y: 1, sp: 10 }] });
+    const state = teachingState();
     assert.deepEqual(shownIds(teaching, state, [event]), [id], event.type);
     assert.deepEqual(shownIds(teaching, state, [event]), [], `${event.type} repeats`);
   }
