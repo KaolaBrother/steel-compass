@@ -2,7 +2,7 @@ import { QUALITY_SETTINGS, qualitySetting } from "../quality.mjs";
 
 export const QUALITY_LABELS = Object.freeze({
   title: "画质",
-  options: Object.freeze({ auto: "自动", high: "高", low: "低" }),
+  options: Object.freeze({ auto: "自动", high: "高", medium: "中", low: "低" }),
 });
 
 export function createQualityControl(document, { value = QUALITY_SETTINGS[0], onChange = (key) => key } = {}) {

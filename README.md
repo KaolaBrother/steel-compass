@@ -65,7 +65,7 @@ A bare URL boots the campaign map. Query parameters:
 | `?phase=N` | starts a stage at phase N |
 | `?seed=N` | fixes the run seed |
 | `?kit=<name>` | opens a proving-kit stage, `?theme=N` choosing its look |
-| `?quality=high` or `?quality=low` | forces the quality tier (`full` and `lite` still work as aliases) |
+| `?quality=high`, `?quality=medium` or `?quality=low` | forces the quality tier (`full`, `med` and `lite` still work as aliases) |
 | `?unlock=all` | opens every stage for testing |
 | `?save=0` (or `?autosave=off`) | disables the checkpoint autosave |
 
@@ -153,9 +153,9 @@ that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
 - A campaign map, stage and loadout cards, pause, results and game-over
   screens in one Chinese interface, with a HUD for lives, structure points, score,
   enemies and the objective's danger state.
-- Ten stage themes on one day arc, up to eight dynamic lights, and `high`/`low`
+- Ten stage themes on one day arc, up to eight dynamic lights, and `high`/`medium`/`low`
   quality tiers: chosen per device, stepped down automatically when frames run slow,
-  or set by the player (画质: 自动 / 高 / 低) on the campaign map and in the pause
+  or set by the player (画质: 自动 / 高 / 中 / 低) on the campaign map and in the pause
   card. All models, textures, effects and music cues are procedural or local; nothing
   is fetched from a CDN.
 - Checkpoints: an autosave resumes a run mid-stage, and records survive a browser

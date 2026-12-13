@@ -316,7 +316,7 @@ test("the map offers an easy / standard toggle after the existing children and k
   assert.equal(plain.state().difficulty, "normal");
 });
 
-test("the map offers the auto / high / low quality choice after the difficulty row and keeps it in the records", () => {
+test("the map offers the auto / high / medium / low quality choice after the difficulty row and keeps it in the records", () => {
   let chosen = "auto";
   const asked = [];
   const records = { ...fakeRecords({}, 2), quality: () => chosen, setQuality: (key) => { asked.push(key); chosen = key; return chosen; } };
@@ -328,17 +328,22 @@ test("the map offers the auto / high / low quality choice after the difficulty r
   assert.equal(row.attributes.role, "radiogroup");
   assert.equal(row.attributes["aria-label"], QUALITY_LABELS.title);
   assert.equal(row.hidden, false);
-  const [label, auto, high, low] = row.children;
+  const [label, auto, high, medium, low] = row.children;
+  assert.equal(row.children.length, 5);
   assert.equal(label.textContent, "画质");
-  assert.deepEqual([auto.textContent, high.textContent, low.textContent], ["自动", "高", "低"]);
-  assert.deepEqual([auto.dataset.control, high.dataset.control, low.dataset.control], ["quality-auto", "quality-high", "quality-low"]);
-  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["true", "false", "false"]);
+  assert.deepEqual([auto, high, medium, low].map((b) => b.textContent), ["自动", "高", "中", "低"]);
+  assert.deepEqual([auto, high, medium, low].map((b) => b.dataset.control), ["quality-auto", "quality-high", "quality-medium", "quality-low"]);
+  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["true", "false", "false", "false"]);
   assert.equal(m.state().quality, "auto");
   low.click();
   assert.deepEqual(asked, ["low"]);
   assert.equal(m.state().quality, "low");
-  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true"]);
-  assert.deepEqual([auto, high, low].map((b) => b.dataset.selected), ["false", "false", "true"]);
+  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "false", "true"]);
+  assert.deepEqual([auto, high, medium, low].map((b) => b.dataset.selected), ["false", "false", "false", "true"]);
+  medium.click();
+  assert.deepEqual(asked, ["low", "medium"]);
+  assert.equal(m.state().quality, "medium");
+  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true", "false"]);
   high.click();
   assert.equal(chosen, "high");
   assert.equal(row.dataset.quality, "high");
@@ -351,19 +356,23 @@ test("the map offers the auto / high / low quality choice after the difficulty r
 test("the quality control paints what its owner kept, not what was tapped", () => {
   const asked = [];
   const control = createQualityControl(doc, { value: "low", onChange: (key) => { asked.push(key); return key === "high" ? "low" : key; } });
-  const [, auto, high, low] = control.row.children;
-  assert.deepEqual([auto, high, low].map((b) => b.attributes.role), ["radio", "radio", "radio"]);
-  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true"]);
+  const [, auto, high, medium, low] = control.row.children;
+  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes.role), ["radio", "radio", "radio", "radio"]);
+  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "false", "true"]);
   high.click();
   assert.deepEqual(asked, ["high"]);
-  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true"]);
+  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "false", "true"]);
   auto.click();
-  assert.deepEqual([auto, high, low].map((b) => b.attributes["aria-checked"]), ["true", "false", "false"]);
+  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["true", "false", "false", "false"]);
+  medium.click();
+  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true", "false"]);
   assert.equal(control.paint("ultra"), "auto");
   assert.equal(control.paint("high"), "high");
   assert.equal(high.dataset.selected, "true");
   const plain = createQualityControl(doc);
   assert.equal(plain.row.dataset.quality, "auto");
   plain.row.children[3].click();
+  assert.equal(plain.row.dataset.quality, "medium");
+  plain.row.children[4].click();
   assert.equal(plain.row.dataset.quality, "low");
 });

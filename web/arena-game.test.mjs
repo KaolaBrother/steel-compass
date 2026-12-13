@@ -536,6 +536,12 @@ test("the page installs the look through the safe fallback and turns GPU failure
   assert.match(game, /event\.reason !== "destroyed"/);
   assert.match(game, /const surface = engine\.get_surface_error\?\.\(\);\s*if \(surface\) failRender\(surface\);/);
   assert.match(game, /if \(ready\?\.ok === false\) dropLook\(/);
+  const fallBack = game.slice(game.indexOf("const fallBack = () => {"), game.indexOf("let renderFailure"));
+  assert.match(fallBack, /if \(!quality\.fallback\(\)\) return false;\s*staleQuality = !live;\s*if \(live\) applyQuality\("quality-fallback"\);/);
+  const dropped = game.slice(game.indexOf("const dropLook = (reason) => {"), game.indexOf("watchGpuDevices(window,"));
+  assert.match(dropped, /if \(!fallBack\(\) && lookPass\?\.look\) lookPass = installLook\(theme\.look\);/);
+  assert.match(game, /note\("look-fallback", \{ reason: "composer", \.\.\.result\.fallback \}\);\s*fallBack\(\);/);
+  assert.match(game, /live = true;\s*if \(staleQuality\) applyQuality\("quality-fallback"\);\s*lighting = applyStageTheme/);
   assert.match(game, /quality\.preset\.look && !lookBroken/);
   assert.match(game, /showBootError\(bootErrorText\(err, readBootEnvironment\(window\)\)\)/);
   const css = readFileSync(new URL("./arena/game.css", import.meta.url), "utf8");

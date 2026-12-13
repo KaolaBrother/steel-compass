@@ -175,7 +175,7 @@ The Low tier keeps every layer with smaller pools. The player's strike missile c
 `SUPPORT.loft` in the sim: it climbs nose-up, cruises above walls, which it clears while above
 their top, and dives onto its target or, when the target dies, onto the last aim point.
 
-Both quality tiers install one post-process pass,
+The `high` and `medium` quality tiers install one post-process pass,
 [`web/arena/look-pass.mjs`](../web/arena/look-pass.mjs), on the engine's composer chain: an
 ink outline from the depth gap to the four neighbours, cloud shadows that drift in world
 space, a cool-shadow and warm-light split tone, a contrast curve, saturation and grain. A
@@ -229,14 +229,17 @@ There are eight dynamic lights, owned by one pool in
 pulses and 7 is the reserve. A theme declares at most four lamps (`MAX_STAGE_LAMPS`). A pulse
 decays quadratically, frees its slot, and a higher-priority pulse replaces the weakest one.
 
-[`web/quality.mjs`](../web/quality.mjs) defines two tiers:
+[`web/quality.mjs`](../web/quality.mjs) defines three tiers:
 
 | Tier | Lamps | Pulses | Bloom | Depth of field | Look pass | Antialias | Pixel ratio | Canvas pixels | Shadow map |
 |---|---|---|---|---|---|---|---|---|---|
 | `high` | 4 | yes | yes | yes | yes | FXAA | at most 2 | at most 2 073 600 | at most 2048 |
+| `medium` | 2 | no | no | no | yes | FXAA | at most 1.5 | at most 1 000 000 | at most 1024 |
 | `low` | 2 | no | no | no | no | none | at most 1.25 | at most 600 000 | at most 512 |
 
-`high` is the picture the game is authored for. `low` keeps the engine grade, the shadows
+`high` is the picture the game is authored for. `medium` is the tier #185 measured on the
+iPad mini (#200): it keeps the look pass and FXAA and gives up the glow, depth of field, two
+lamps, about half of the pixels and three quarters of the shadow-map texels. `low` keeps the engine grade, the shadows
 and the composition and gives up the glow, the look pass (its depth-sampling composer chain),
 FXAA, two of the four lamps, more than two thirds of the pixels and three quarters of the
 shadow-map texels, for entry-level tablet GPUs such as the MatePad SE 11 (#199). The
@@ -247,7 +250,7 @@ pass run at canvas size. The shadow map is sized once at boot, the smaller of th
 class's size and the tier's cap; the engine reads it only when the renderer starts, so a tier
 change in play keeps the page's shadow map until the next page load.
 
-Both tiers draw through the engine's direct route (`requestDrawRoute` in
+Every tier draws through the engine's direct route (`requestDrawRoute` in
 [`web/lighting.mjs`](../web/lighting.mjs)). The engine's default meshlet route spent a fixed
 quarter of a tablet's GPU frame and half of the engine's CPU time on per-mesh cull
 dispatches, a depth pyramid and a probe blend that a scene of about seventy meshes gains
@@ -255,23 +258,24 @@ nothing from; the picture is the same within frame-to-frame noise.
 
 The tier is chosen in this order:
 
-1. `?quality=high` or `?quality=low` (`full` and `lite` still work as aliases) forces a tier
-   and stops the monitor.
-2. The player's 画质 setting — 自动, 高 or 低 — is kept in the records and offered on the
+1. `?quality=high`, `?quality=medium` or `?quality=low` (`full`, `med` and `lite` still work
+   as aliases) forces a tier and stops the monitor.
+2. The player's 画质 setting — 自动, 高, 中 or 低 — is kept in the records and offered on the
    campaign map and in the pause card
-   ([`web/arena/quality-control.mjs`](../web/arena/quality-control.mjs)). 高 and 低 pin the
-   tier.
+   ([`web/arena/quality-control.mjs`](../web/arena/quality-control.mjs)). 高, 中 and 低 pin
+   the tier.
 3. On 自动 the tier is what the monitor learned earlier in this browser session, else the
    device prior (`deviceTier`): a touch device whose screen's short side is at least 600 CSS
-   px starts on `low` when it is an Android or HarmonyOS tablet, an iPad whose short side
-   is at most 810 px (the iPad mini and the older 9.7 to 10.2 inch iPads), or a tablet whose
+   px starts on `medium` when it is an iPad whose short side is at most 810 px (the iPad mini
+   and the older 9.7 to 10.2 inch iPads), and on `low` when it is an Android or HarmonyOS
+   tablet or a tablet whose
    browser sends a desktop agent (`Windows NT`, `X11; Linux`) while its primary pointer is
    coarse and cannot hover (`(pointer: coarse) and (hover: none)`; Huawei's tablet browser
    does this by default, #199). Phones, larger iPads, touch laptops and desktops start on
    `high`.
 
 On 自动 the monitor counts, while playing, the frame intervals over 22 ms in a rolling window
-of 120. When more than a fifth of the window is slow it steps down — `high` to `low`, then
+of 120. When more than a fifth of the window is slow it steps down — `high` to `medium` to `low`, then
 `low`'s pixel budget to 0.7 and to 0.5 of itself — and never back up on its own. When the
 last step is still slow, it settles on the sharpest state whose frame pace is within 10 % of
 the best one measured on the way down, and stops; the pace is the mean of the fastest nine
@@ -286,12 +290,14 @@ Rendering failures fall back instead of leaving a blank 3D view (#199). The look
 through `applyLookSafe` ([`web/arena/look-pass.mjs`](../web/arena/look-pass.mjs)): a chain
 the engine refuses, a pass the readiness gate reports as not drawing after the first frame,
 or the first uncaptured WebGPU error (watched by
-[`web/gpu-watch.mjs`](../web/gpu-watch.mjs)) clears the chain for the rest of the page.
+[`web/gpu-watch.mjs`](../web/gpu-watch.mjs)) clears the chain and drops the page straight to
+`low` (no look pass, no FXAA) for the rest of the page, whatever the setting; the shadow map
+keeps its boot size.
 GPU errors that keep coming a few frames after that, a lost device or a render loop that
 stopped on its surface show the `#boot-error` box in Chinese with the raw error underneath;
 so does a boot failure, which says to open the page over `https://` when the context is not
 secure (WebGPU is only offered there) or to use a WebGPU browser when `navigator.gpu` is
-missing ([`web/boot-error.mjs`](../web/boot-error.mjs)). The snapshot's `look.broken`,
+missing ([`web/boot-error.mjs`](../web/boot-error.mjs)). The snapshot's `look.broken`, `quality.fallback`,
 `gpu` and `shadowMapSize` fields and the `look-fallback`, `gpu-error`, `gpu-lost` and
 `render-failure` log entries read back what happened.
 
