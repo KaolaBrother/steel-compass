@@ -101,6 +101,7 @@ body {
   max-width: 680px;
   max-height: 92vh;
   overflow-y: auto;
+  touch-action: pan-y;
   text-align: center;
 }
 
@@ -176,6 +177,7 @@ body {
 #screens .arena-intro {
   pointer-events: auto;
   overflow-y: auto;
+  touch-action: pan-y;
   align-content: safe center;
 }
 
@@ -378,6 +380,7 @@ body[data-screen="refused"] #stick-zone {
   margin: 0;
   padding: 12px;
   overflow: auto;
+  touch-action: pan-y;
   background: rgba(10, 14, 18, 0.92);
   color: #f4c8b8;
   font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -408,6 +411,7 @@ body[data-screen="refused"] #stick-zone {
   margin: 0;
   padding: 14px 16px;
   overflow: auto;
+  touch-action: pan-y;
   border: 1px solid rgba(244, 236, 216, 0.35);
   border-radius: 10px;
   background: rgba(10, 14, 18, 0.94);

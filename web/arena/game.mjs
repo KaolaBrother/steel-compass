@@ -19,6 +19,7 @@ import { ARENA_VIEW, CROWN, HULLS, LOADOUT, SIM, difficultyKey } from "../../sli
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
+import { bindEventGuards } from "../event-guards.mjs";
 import { enter, leave } from "../fx-park.mjs";
 import { uv2BoxGeometry } from "../fx-cards.mjs";
 import { createLightPool } from "../light-pool.mjs";
@@ -219,6 +220,7 @@ function pickupView(state) {
 
 async function main() {
   const chosen = chosenStage();
+  if (chosen.refused || chosen.map) bindEventGuards(window);
   if (chosen.refused) {
     document.title = stagePageTitle(ARENA_SCREEN_LABELS.unknownStage);
     showStageRefusal(document.getElementById("screens"), arenaRefusalModel(chosen.refused));
