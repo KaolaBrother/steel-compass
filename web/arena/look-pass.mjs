@@ -116,3 +116,25 @@ export function applyLook(engine, preset, overrides = {}) {
     return { look: Boolean(preset?.look), ok: false, error: String(err?.message ?? err) };
   }
 }
+
+export function lookFailed(result) {
+  if (result === null || typeof result !== "object") return false;
+  if (result.ok === false) return true;
+  return Array.isArray(result.results) && result.results.some((entry) => entry?.ok === false);
+}
+
+export function applyLookSafe(engine, preset, overrides = {}) {
+  const result = applyLook(engine, preset, overrides);
+  if (!preset?.look || !lookFailed(result)) return result;
+  const cleared = applyLook(engine, { ...preset, look: false });
+  return { ...cleared, fallback: { error: result.error ?? null, results: result.results ?? null } };
+}
+
+export function composerReady(engine) {
+  if (typeof engine?.composer_pass_readiness !== "function") return null;
+  try {
+    return JSON.parse(engine.composer_pass_readiness());
+  } catch (err) {
+    return { ok: false, error: String(err?.message ?? err) };
+  }
+}

@@ -234,10 +234,12 @@ decays quadratically, frees its slot, and a higher-priority pulse replaces the w
 | Tier | Lamps | Pulses | Bloom | Depth of field | Look pass | Antialias | Pixel ratio | Canvas pixels | Shadow map |
 |---|---|---|---|---|---|---|---|---|---|
 | `high` | 4 | yes | yes | yes | yes | FXAA | at most 2 | at most 2 073 600 | at most 2048 |
-| `low` | 2 | no | no | no | yes | FXAA | at most 1.5 | at most 1 000 000 | at most 1024 |
+| `low` | 2 | no | no | no | no | none | at most 1.25 | at most 600 000 | at most 512 |
 
-`high` is the picture the game is authored for. `low` keeps the grade, the shadows and the
-composition and gives up the glow, two of the four lamps and about half the pixels. The
+`high` is the picture the game is authored for. `low` keeps the engine grade, the shadows
+and the composition and gives up the glow, the look pass (its depth-sampling composer chain),
+FXAA, two of the four lamps, more than two thirds of the pixels and three quarters of the
+shadow-map texels, for entry-level tablet GPUs such as the MatePad SE 11 (#199). The
 frame's cost is mostly the main pass, which scales with the pixels (#185), so the tier sizes
 the canvas itself (`renderSize`: the device pixel ratio capped by the tier, then shrunk to
 the tier's pixel budget) and the engine's resolution scale stays 1, because FXAA and the look
@@ -261,9 +263,12 @@ The tier is chosen in this order:
    tier.
 3. On 自动 the tier is what the monitor learned earlier in this browser session, else the
    device prior (`deviceTier`): a touch device whose screen's short side is at least 600 CSS
-   px starts on `low` when it is an Android or HarmonyOS tablet, or an iPad whose short side
-   is at most 810 px (the iPad mini and the older 9.7 to 10.2 inch iPads). Phones, larger
-   iPads and desktops start on `high`.
+   px starts on `low` when it is an Android or HarmonyOS tablet, an iPad whose short side
+   is at most 810 px (the iPad mini and the older 9.7 to 10.2 inch iPads), or a tablet whose
+   browser sends a desktop agent (`Windows NT`, `X11; Linux`) while its primary pointer is
+   coarse and cannot hover (`(pointer: coarse) and (hover: none)`; Huawei's tablet browser
+   does this by default, #199). Phones, larger iPads, touch laptops and desktops start on
+   `high`.
 
 On 自动 the monitor counts, while playing, the frame intervals over 22 ms in a rolling window
 of 120. When more than a fifth of the window is slow it steps down — `high` to `low`, then
@@ -276,6 +281,19 @@ browser frame-rate cap (a phone in Low Power Mode runs the page at 30 Hz) ends b
 comparison and keeps the state. What the monitor learned lives in session storage, so the
 per-stage page loads resume from it. `window.__vrpaiLighting` reads the current theme,
 preset and lights.
+
+Rendering failures fall back instead of leaving a blank 3D view (#199). The look pass goes
+through `applyLookSafe` ([`web/arena/look-pass.mjs`](../web/arena/look-pass.mjs)): a chain
+the engine refuses, a pass the readiness gate reports as not drawing after the first frame,
+or the first uncaptured WebGPU error (watched by
+[`web/gpu-watch.mjs`](../web/gpu-watch.mjs)) clears the chain for the rest of the page.
+GPU errors that keep coming a few frames after that, a lost device or a render loop that
+stopped on its surface show the `#boot-error` box in Chinese with the raw error underneath;
+so does a boot failure, which says to open the page over `https://` when the context is not
+secure (WebGPU is only offered there) or to use a WebGPU browser when `navigator.gpu` is
+missing ([`web/boot-error.mjs`](../web/boot-error.mjs)). The snapshot's `look.broken`,
+`gpu` and `shadowMapSize` fields and the `look-fallback`, `gpu-error`, `gpu-lost` and
+`render-failure` log entries read back what happened.
 
 ## Stage design rules and how to run them
 

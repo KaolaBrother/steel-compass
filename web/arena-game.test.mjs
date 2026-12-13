@@ -522,7 +522,24 @@ test("the page resolves its tier before the renderer starts, sizes the canvas fr
   const screens = readFileSync(new URL("./arena/screens.mjs", import.meta.url), "utf8");
   assert.match(screens, /createQualityControl\(document, \{ value: quality\.value, onChange: quality\.onChange \}\)/);
   const applied = game.slice(game.indexOf("function applyQuality(reason)"), game.indexOf("function chooseQuality(key)"));
-  for (const call of ["applyStageTheme(engine, theme, quality.preset)", "applyLook(engine, quality.preset, theme.look)", "lightPool.setQuality(quality.preset)", "applyViewport()"]) assert.ok(applied.includes(call), call);
+  for (const call of ["applyStageTheme(engine, theme, quality.preset)", "installLook(theme.look)", "lightPool.setQuality(quality.preset)", "applyViewport()"]) assert.ok(applied.includes(call), call);
+});
+
+test("the page installs the look through the safe fallback and turns GPU failures into a visible message", () => {
+  const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(game, /applyLook\(/);
+  assert.match(game, /applyLookSafe\(engine, lookBroken \? \{ \.\.\.quality\.preset, look: false \} : quality\.preset, overrides\)/);
+  const watched = game.indexOf("watchGpuDevices(window,");
+  assert.ok(watched > 0 && watched < game.indexOf("await renderer.init()"));
+  assert.match(game, /if \(!lookBroken\) dropLook\(/);
+  assert.match(game, /failRender\(`WebGPU \$\{event\.kind\} error: \$\{event\.message\}`\)/);
+  assert.match(game, /event\.reason !== "destroyed"/);
+  assert.match(game, /const surface = engine\.get_surface_error\?\.\(\);\s*if \(surface\) failRender\(surface\);/);
+  assert.match(game, /if \(ready\?\.ok === false\) dropLook\(/);
+  assert.match(game, /quality\.preset\.look && !lookBroken/);
+  assert.match(game, /showBootError\(bootErrorText\(err, readBootEnvironment\(window\)\)\)/);
+  const css = readFileSync(new URL("./arena/game.css", import.meta.url), "utf8");
+  assert.match(css, /#boot-error \{[^}]*position: fixed;[^}]*z-index: 100;[^}]*white-space: pre-wrap;/);
 });
 
 test("the intro hides the HUD band and the callouts from the first paint", () => {

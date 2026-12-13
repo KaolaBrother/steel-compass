@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { QUALITY_DEVICE, QUALITY_MONITOR, QUALITY_PIXEL_STEPS, QUALITY_PRESETS, QUALITY_SETTINGS, createQuality, deviceTier, qualityFromSearch, qualitySetting, readDevice, rememberedQuality, renderSize } from "./quality.mjs";
+import { QUALITY_COARSE_QUERY, QUALITY_DEVICE, QUALITY_MONITOR, QUALITY_PIXEL_STEPS, QUALITY_PRESETS, QUALITY_SETTINGS, createQuality, deviceTier, qualityFromSearch, qualitySetting, readDevice, rememberedQuality, renderSize } from "./quality.mjs";
 
 const IPHONE = { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", touchPoints: 5, shortSide: 402 };
 const IPAD_MINI = { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15", touchPoints: 5, shortSide: 744 };
@@ -10,6 +10,9 @@ const HARMONY_TABLET = { userAgent: "Mozilla/5.0 (Tablet; OpenHarmony 5.0) Apple
 const ANDROID_PHONE = { ...ANDROID_TABLET, shortSide: 412 };
 const MAC = { ...IPAD_MINI, touchPoints: 0, shortSide: 1080 };
 const TOUCH_LAPTOP = { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36", touchPoints: 10, shortSide: 1080 };
+const MATEPAD_SE = { userAgent: "Mozilla/5.0 (Linux; Android 12; HarmonyOS; AGS5-W09; HMSCore 6.13.0.302) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.5735.196 HuaweiBrowser/15.0.4.312 Safari/537.36", touchPoints: 10, shortSide: 800, coarse: true };
+const MATEPAD_SE_X11 = { ...MATEPAD_SE, userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.5735.196 HuaweiBrowser/15.0.4.312 Safari/537.36" };
+const MATEPAD_SE_WINDOWS = { ...MATEPAD_SE, userAgent: TOUCH_LAPTOP.userAgent };
 
 function makeMemory(kept = null) {
   const writes = [];
@@ -37,10 +40,10 @@ function feed(quality, frameMs, count = QUALITY_MONITOR.window) {
   return changes;
 }
 
-test("low drops bloom, pulses and depth of field, keeps the look and two lamps, and halves the pixel budget", () => {
+test("low drops bloom, pulses, depth of field, the look pass and anti-aliasing, keeps two lamps and cuts the pixel and shadow budget", () => {
   assert.deepEqual(Object.keys(QUALITY_PRESETS), ["high", "low"]);
   assert.deepEqual(QUALITY_PRESETS.high, { name: "high", bloom: true, pulses: true, look: true, dof: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 2, maxRenderPixels: 2073600, shadowMapSize: 2048 });
-  assert.deepEqual(QUALITY_PRESETS.low, { name: "low", bloom: false, pulses: false, look: true, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 1.5, maxRenderPixels: 1000000, shadowMapSize: 1024 });
+  assert.deepEqual(QUALITY_PRESETS.low, { name: "low", bloom: false, pulses: false, look: false, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "none", maxPixelRatio: 1.25, maxRenderPixels: 600000, shadowMapSize: 512 });
   assert.deepEqual(QUALITY_SETTINGS, ["auto", "high", "low"]);
   assert.deepEqual(QUALITY_PIXEL_STEPS, [1, 0.7, 0.5]);
   assert.equal(qualitySetting("low"), "low");
@@ -96,11 +99,37 @@ test("the device prior starts small pads and Android or Harmony tablets on low a
   assert.equal(createQuality().preset.name, "high");
 });
 
-test("readDevice reads the agent, the touch points and the screen's short side", () => {
+test("a touch tablet whose browser sends a desktop agent starts on low when its pointer is coarse", () => {
+  assert.equal(deviceTier(MATEPAD_SE), "low");
+  assert.equal(deviceTier(MATEPAD_SE_X11), "low");
+  assert.equal(deviceTier(MATEPAD_SE_WINDOWS), "low");
+  assert.equal(deviceTier({ ...MATEPAD_SE_X11, shortSide: 600 }), "low");
+  assert.equal(deviceTier({ ...MATEPAD_SE_X11, coarse: false }), "high");
+  assert.equal(deviceTier({ ...TOUCH_LAPTOP, coarse: false }), "high");
+  assert.equal(deviceTier({ ...MATEPAD_SE_X11, touchPoints: 0 }), "high");
+  assert.equal(deviceTier({ ...IPHONE, coarse: true }), "high");
+  assert.equal(deviceTier({ ...ANDROID_PHONE, coarse: true }), "high");
+  assert.equal(deviceTier({ ...IPAD_PRO, coarse: true }), "high");
+  assert.equal(deviceTier({ ...MAC, coarse: true }), "high");
+  assert.equal(createQuality({ device: MATEPAD_SE_X11 }).preset.name, "low");
+  assert.equal(createQuality({ device: { ...IPHONE, coarse: true } }).preset.name, "high");
+});
+
+test("readDevice reads the agent, the touch points, the screen's short side and a coarse primary pointer", () => {
+  const queries = [];
+  const matchMedia = (query) => {
+    queries.push(query);
+    return { matches: true };
+  };
   const scope = { navigator: { userAgent: IPAD_MINI.userAgent, maxTouchPoints: 5 }, screen: { width: 744, height: 1133 } };
-  assert.deepEqual(readDevice(scope), IPAD_MINI);
-  assert.deepEqual(readDevice({ ...scope, screen: { width: 1133, height: 744 } }), IPAD_MINI);
-  assert.deepEqual(readDevice({}), { userAgent: "", touchPoints: 0, shortSide: 0 });
+  assert.deepEqual(readDevice(scope), { ...IPAD_MINI, coarse: false });
+  assert.deepEqual(readDevice({ ...scope, screen: { width: 1133, height: 744 } }), { ...IPAD_MINI, coarse: false });
+  assert.deepEqual(readDevice({ ...scope, matchMedia }), { ...IPAD_MINI, coarse: true });
+  assert.deepEqual(queries, [QUALITY_COARSE_QUERY]);
+  assert.equal(QUALITY_COARSE_QUERY, "(pointer: coarse) and (hover: none)");
+  assert.equal(readDevice({ ...scope, matchMedia: () => ({ matches: false }) }).coarse, false);
+  assert.equal(readDevice({ ...scope, matchMedia: () => { throw new Error("no media"); } }).coarse, false);
+  assert.deepEqual(readDevice({}), { userAgent: "", touchPoints: 0, shortSide: 0, coarse: false });
 });
 
 test("renderSize caps the pixel ratio and the pixel budget of the tier", () => {
@@ -112,7 +141,9 @@ test("renderSize caps the pixel ratio and the pixel budget of the tier", () => {
   const high = renderSize(pad, QUALITY_PRESETS.high);
   assert.deepEqual([high.width, high.height], [1777, 1167]);
   const low = renderSize(pad, QUALITY_PRESETS.low);
-  assert.deepEqual([low.width, low.height], [1234, 810]);
+  assert.deepEqual([low.width, low.height], [956, 628]);
+  const matepad = renderSize({ cssWidth: 1280, cssHeight: 800, devicePixelRatio: 1.5 }, QUALITY_PRESETS.low);
+  assert.deepEqual([matepad.width, matepad.height], [980, 612]);
   for (const scale of QUALITY_PIXEL_STEPS) {
     const size = renderSize(pad, QUALITY_PRESETS.low, scale);
     assert.ok(size.width * size.height <= QUALITY_PRESETS.low.maxRenderPixels * scale * 1.002, `scale ${scale}`);
@@ -120,7 +151,7 @@ test("renderSize caps the pixel ratio and the pixel budget of the tier", () => {
     assert.ok(Math.abs(size.width / size.height - pad.cssWidth / pad.cssHeight) < 0.005);
   }
   const lowPhone = renderSize({ cssWidth: 402, cssHeight: 874, devicePixelRatio: 3 }, QUALITY_PRESETS.low);
-  assert.deepEqual([lowPhone.width, lowPhone.height, lowPhone.ratio], [603, 1311, 1.5]);
+  assert.deepEqual([lowPhone.width, lowPhone.height, lowPhone.ratio], [503, 1093, 1.25]);
   const small = renderSize({ cssWidth: 0, cssHeight: 0, devicePixelRatio: 0 }, QUALITY_PRESETS.low);
   assert.deepEqual([small.width, small.height, small.ratio], [1, 1, 1]);
 });

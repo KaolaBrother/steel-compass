@@ -394,3 +394,27 @@ body[data-screen="refused"] #stick-zone {
     display: none;
   }
 }
+
+#boot-error {
+  position: fixed;
+  z-index: 100;
+  top: max(16px, env(safe-area-inset-top, 0px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: auto;
+  box-sizing: border-box;
+  height: auto;
+  max-height: calc(100vh - 32px);
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 1px solid rgba(244, 236, 216, 0.35);
+  border-radius: 10px;
+  background: rgba(10, 14, 18, 0.94);
+  color: #f4ecd8;
+  font: 15px/1.55 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
