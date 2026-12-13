@@ -73,6 +73,23 @@ test("the escort bot walks the convoy across the timber bridge and into the hunt
   assert.ok(seen.some((e) => e.type === "objective-progress" && e.kind === "escort" && e.status === "won" && e.cause === "arrived"));
 });
 
+test("the convoy can finish the escort after any tree falls in either direction", () => {
+  const { objective } = STAGE_06_ENCOUNTER.phases[0];
+  const stage = { ...STAGE_06_ENCOUNTER, phases: [{ objective, cap: 1, beats: [] }] };
+  for (const tree of compiled.props.filter((p) => p.kind === "topple")) {
+    for (const dir of tree.falls.keys()) {
+      const sim = createArenaSlice(stage, { seed: 1 });
+      const s = sim.state;
+      const prop = s.world.props[tree.id];
+      prop.state = "creaking";
+      prop.dir = dir;
+      for (let k = 0; k < Math.round(150 / SIM.dt) && s.objective.status === "active"; k += 1) stepArenaSlice(sim, {});
+      assert.equal(prop.state, "fallen");
+      assert.equal(s.objective.cause, "arrived", `tree at ${tree.at}, direction ${dir}, leg ${s.objective.leg}`);
+    }
+  }
+});
+
 test("a convoy held up inside the flowing east ford stays on its road and arrives once the way is clear", () => {
   const escort = STAGE_06_ENCOUNTER.phases[0];
   const sim = createArenaSlice({ ...STAGE_06_ENCOUNTER, phases: [{ objective: escort.objective, cap: 1, beats: [] }] }, { seed: 1 });
