@@ -286,6 +286,14 @@ async function main() {
   const unitModels = Promise.all([loadUnitModels(), loadOrdnanceModels()]);
   let lookBroken = false;
   let lookPass = null;
+  let live = false;
+  let staleQuality = false;
+  const fallBack = () => {
+    if (!quality.fallback()) return false;
+    staleQuality = !live;
+    if (live) applyQuality("quality-fallback");
+    return live;
+  };
   let renderFailure = null;
   const gpu = { errors: 0, lost: null, droppedAt: null };
   const frameNow = () => {
@@ -306,7 +314,7 @@ async function main() {
     lookBroken = true;
     gpu.droppedAt = frameNow();
     note("look-fallback", { reason });
-    if (lookPass?.look) lookPass = installLook(theme.look);
+    if (!fallBack() && lookPass?.look) lookPass = installLook(theme.look);
   };
   watchGpuDevices(window, (event) => {
     note(event.type, event);
@@ -339,6 +347,7 @@ async function main() {
     if (result?.fallback) {
       lookBroken = true;
       note("look-fallback", { reason: "composer", ...result.fallback });
+      fallBack();
     }
     return result;
   }
@@ -775,6 +784,8 @@ async function main() {
     const wait = () => (engine.get_frame_counter() > clearedAt ? resolve() : requestAnimationFrame(wait));
     requestAnimationFrame(wait);
   });
+  live = true;
+  if (staleQuality) applyQuality("quality-fallback");
   lighting = applyStageTheme(engine, theme, quality.preset);
   lookPass = installLook(theme.look);
   lookVeil = 0;

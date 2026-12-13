@@ -1,9 +1,12 @@
 export const QUALITY_PRESETS = Object.freeze({
   high: Object.freeze({ name: "high", bloom: true, pulses: true, look: true, dof: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 2, maxRenderPixels: 2073600, shadowMapSize: 2048 }),
+  medium: Object.freeze({ name: "medium", bloom: false, pulses: false, look: true, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 1.5, maxRenderPixels: 1000000, shadowMapSize: 1024 }),
   low: Object.freeze({ name: "low", bloom: false, pulses: false, look: false, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "none", maxPixelRatio: 1.25, maxRenderPixels: 600000, shadowMapSize: 512 }),
 });
 
-export const QUALITY_SETTINGS = Object.freeze(["auto", "high", "low"]);
+export const QUALITY_SETTINGS = Object.freeze(["auto", "high", "medium", "low"]);
+
+export const QUALITY_TIERS = Object.freeze(Object.keys(QUALITY_PRESETS));
 
 export const QUALITY_PIXEL_STEPS = Object.freeze([1, 0.7, 0.5]);
 
@@ -11,7 +14,7 @@ export const QUALITY_MONITOR = Object.freeze({ window: 120, slowMs: 22, slowShar
 
 export const QUALITY_DEVICE = Object.freeze({ tabletShortSide: 600, smallPadShortSide: 810 });
 
-const QUERY_NAMES = Object.freeze({ high: "high", low: "low", full: "high", lite: "low" });
+const QUERY_NAMES = Object.freeze({ high: "high", medium: "medium", med: "medium", low: "low", full: "high", lite: "low" });
 
 export function qualityFromSearch(search = "") {
   const value = new URLSearchParams(search).get("quality");
@@ -25,7 +28,7 @@ export function qualitySetting(value) {
 export function deviceTier({ userAgent = "", touchPoints = 0, shortSide = 0, coarse = false } = {}) {
   if (!(touchPoints > 0) || !(shortSide >= QUALITY_DEVICE.tabletShortSide)) return "high";
   if (/Android|HarmonyOS|OpenHarmony/i.test(userAgent)) return "low";
-  if (/iPad|Macintosh/.test(userAgent)) return shortSide <= QUALITY_DEVICE.smallPadShortSide ? "low" : "high";
+  if (/iPad|Macintosh/.test(userAgent)) return shortSide <= QUALITY_DEVICE.smallPadShortSide ? "medium" : "high";
   return coarse === true ? "low" : "high";
 }
 
@@ -57,7 +60,7 @@ export function rememberedQuality(value) {
   if (!qualityState(value)) return null;
   const trail = (Array.isArray(value.trail) ? value.trail : [])
     .filter((entry) => qualityState(entry) && Number.isFinite(entry.pace) && entry.pace > 0)
-    .slice(0, QUALITY_PIXEL_STEPS.length + 1)
+    .slice(0, QUALITY_TIERS.length - 1 + QUALITY_PIXEL_STEPS.length)
     .map(({ tier, step, pace }) => ({ tier, step, pace }));
   return { tier: value.tier, step: value.step, settled: value.settled === true, trail };
 }
@@ -82,6 +85,7 @@ export function createQuality({ search = "", setting = "auto", device = null, me
   let settled = false;
   let trail = [];
   let drops = 0;
+  let safe = false;
   let slow = 0;
   const samples = [];
 
@@ -101,7 +105,16 @@ export function createQuality({ search = "", setting = "auto", device = null, me
     step = kept?.step ?? 0;
     settled = kept?.settled ?? false;
     trail = kept?.trail ?? [];
+    if (safe) floor();
     clear();
+  }
+
+  function floor() {
+    if (tier !== "low") {
+      tier = "low";
+      step = 0;
+    }
+    trail = trail.filter((entry) => entry.tier === "low");
   }
 
   function keep() {
@@ -121,6 +134,13 @@ export function createQuality({ search = "", setting = "auto", device = null, me
       return choice;
     },
     reset: clear,
+    fallback() {
+      const before = `${tier}:${step}`;
+      safe = true;
+      floor();
+      clear();
+      return before !== `${tier}:${step}`;
+    },
     choose(next) {
       const before = `${tier}:${step}`;
       choice = qualitySetting(next);
@@ -146,8 +166,8 @@ export function createQuality({ search = "", setting = "auto", device = null, me
         const best = Math.min(...trail.map((entry) => entry.pace));
         ({ tier, step } = trail.find((entry) => entry.pace <= best * (1 + gain)));
         settled = true;
-      } else if (tier === "high") {
-        tier = "low";
+      } else if (tier !== "low") {
+        tier = QUALITY_TIERS[QUALITY_TIERS.indexOf(tier) + 1];
         drops += 1;
       } else {
         step += 1;
@@ -158,7 +178,7 @@ export function createQuality({ search = "", setting = "auto", device = null, me
       return before !== `${tier}:${step}`;
     },
     snapshot() {
-      return { preset: tier, step, pixelScale: QUALITY_PIXEL_STEPS[step], setting: choice, forced, prior, dropped: drops > 0, drops, settled, samples: samples.length, slow, window, slowMs, slowShare };
+      return { preset: tier, step, pixelScale: QUALITY_PIXEL_STEPS[step], setting: choice, forced, prior, dropped: drops > 0, drops, settled, fallback: safe, samples: samples.length, slow, window, slowMs, slowShare };
     },
   };
 }

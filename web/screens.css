@@ -301,8 +301,14 @@
   outline-offset: 2px;
 }
 
+.quality-row-label,
 .quality-row-option {
-  min-width: 64px;
+  white-space: nowrap;
+}
+
+.quality-row-option {
+  min-width: 56px;
+  padding: 0 14px;
 }
 
 .arena-paused .quality-row {
