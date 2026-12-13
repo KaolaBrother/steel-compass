@@ -63,7 +63,7 @@ export const STAGE_06 = arena({
     tree({ at: [3.2, -9], falls: [[0.75, 0.66], [-0.75, -0.66]], becomes: "bridge" }),
     tree({ at: [-20, -1], falls: [[-0.5, 1], [-0.6, -0.8]], becomes: "wall" }),
     tree({ at: [-9, 12], falls: [[1, 0.2], [-0.8, -0.6]], becomes: "low-cover" }),
-    tree({ at: [12, 10], falls: [[-0.3, -1], [0.9, 0.4]], becomes: "wall" }),
+    tree({ at: [12, 10], falls: [[-0.8, -0.6], [-0.9, 0.4]], becomes: "wall" }),
     barrel(-16.5, -7),
     barrel(9, 6),
     barrel(18, -8),
