@@ -1,6 +1,6 @@
 export const QUALITY_PRESETS = Object.freeze({
   high: Object.freeze({ name: "high", bloom: true, pulses: true, look: true, dof: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 2, maxRenderPixels: 2073600, shadowMapSize: 2048 }),
-  low: Object.freeze({ name: "low", bloom: false, pulses: false, look: true, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 1.5, maxRenderPixels: 1000000, shadowMapSize: 1024 }),
+  low: Object.freeze({ name: "low", bloom: false, pulses: false, look: false, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "none", maxPixelRatio: 1.25, maxRenderPixels: 600000, shadowMapSize: 512 }),
 });
 
 export const QUALITY_SETTINGS = Object.freeze(["auto", "high", "low"]);
@@ -22,11 +22,21 @@ export function qualitySetting(value) {
   return QUALITY_SETTINGS.includes(value) ? value : QUALITY_SETTINGS[0];
 }
 
-export function deviceTier({ userAgent = "", touchPoints = 0, shortSide = 0 } = {}) {
+export function deviceTier({ userAgent = "", touchPoints = 0, shortSide = 0, coarse = false } = {}) {
   if (!(touchPoints > 0) || !(shortSide >= QUALITY_DEVICE.tabletShortSide)) return "high";
   if (/Android|HarmonyOS|OpenHarmony/i.test(userAgent)) return "low";
-  const pad = /iPad|Macintosh/.test(userAgent);
-  return pad && shortSide <= QUALITY_DEVICE.smallPadShortSide ? "low" : "high";
+  if (/iPad|Macintosh/.test(userAgent)) return shortSide <= QUALITY_DEVICE.smallPadShortSide ? "low" : "high";
+  return coarse === true ? "low" : "high";
+}
+
+export const QUALITY_COARSE_QUERY = "(pointer: coarse) and (hover: none)";
+
+function coarsePointer(scope) {
+  try {
+    return typeof scope.matchMedia === "function" && scope.matchMedia(QUALITY_COARSE_QUERY)?.matches === true;
+  } catch {
+    return false;
+  }
 }
 
 export function readDevice(scope = globalThis) {
@@ -35,6 +45,7 @@ export function readDevice(scope = globalThis) {
     userAgent: String(scope.navigator?.userAgent ?? ""),
     touchPoints: Number(scope.navigator?.maxTouchPoints ?? 0) || 0,
     shortSide: Math.min(Number(screen?.width ?? 0) || 0, Number(screen?.height ?? 0) || 0),
+    coarse: coarsePointer(scope),
   };
 }
 

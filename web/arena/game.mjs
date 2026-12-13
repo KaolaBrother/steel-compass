@@ -23,7 +23,9 @@ import { enter, leave } from "../fx-park.mjs";
 import { uv2BoxGeometry } from "../fx-cards.mjs";
 import { createLightPool } from "../light-pool.mjs";
 import { applyStageTheme, requestDrawRoute, requestShadowMapSize } from "../lighting.mjs";
-import { applyLook, veilLevel, veiledLook } from "./look-pass.mjs";
+import { applyLookSafe, composerReady, veilLevel, veiledLook } from "./look-pass.mjs";
+import { bootErrorText, readBootEnvironment, renderErrorText, showBootError } from "../boot-error.mjs";
+import { watchGpuDevices } from "../gpu-watch.mjs";
 import { createPickupFx } from "../pickup-fx.mjs";
 import { createQuality, readDevice, renderSize } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
@@ -74,6 +76,7 @@ export const ARENA_GAME = Object.freeze({
   threatCount: 4,
   supply: Object.freeze({ size: 1.1, color: 0x2f8f6a, lift: 0.55, spin: 1.4 }),
   pauseKeys: Object.freeze(["Escape", "KeyP"]),
+  gpuErrorGraceFrames: 3,
 });
 
 const ARENA_KITS = Object.freeze({
@@ -281,6 +284,41 @@ async function main() {
   const audio = createAudio();
   audio.prepare();
   const unitModels = Promise.all([loadUnitModels(), loadOrdnanceModels()]);
+  let lookBroken = false;
+  let lookPass = null;
+  let renderFailure = null;
+  const gpu = { errors: 0, lost: null, droppedAt: null };
+  const frameNow = () => {
+    try {
+      return engine.get_frame_counter();
+    } catch {
+      return 0;
+    }
+  };
+  const failRender = (detail) => {
+    if (renderFailure !== null) return;
+    renderFailure = detail;
+    note("render-failure", { detail });
+    showBootError(renderErrorText(detail));
+  };
+  const dropLook = (reason) => {
+    if (lookBroken) return;
+    lookBroken = true;
+    gpu.droppedAt = frameNow();
+    note("look-fallback", { reason });
+    if (lookPass?.look) lookPass = installLook(theme.look);
+  };
+  watchGpuDevices(window, (event) => {
+    note(event.type, event);
+    if (event.type === "gpu-error") {
+      gpu.errors += 1;
+      if (!lookBroken) dropLook(`${event.kind}: ${event.message}`);
+      else if (frameNow() > gpu.droppedAt + ARENA_GAME.gpuErrorGraceFrames) failRender(`WebGPU ${event.kind} error: ${event.message}`);
+    } else if (event.reason !== "destroyed") {
+      gpu.lost = event;
+      failRender(`GPU device lost (${event.reason}) ${event.message}`);
+    }
+  });
   await engine.default();
   const shadowMap = requestShadowMapSize(engine, shadowMapSize);
   const renderer = new WebGPURenderer({ canvas, engine });
@@ -296,7 +334,15 @@ async function main() {
   theme.fog = { ...theme.fog, density: theme.fog.density / ARENA_VIEW.camera.viewScale };
   const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize });
   let lighting = applyStageTheme(engine, theme, quality.preset);
-  let lookPass = applyLook(engine, quality.preset, theme.look);
+  function installLook(overrides) {
+    const result = applyLookSafe(engine, lookBroken ? { ...quality.preset, look: false } : quality.preset, overrides);
+    if (result?.fallback) {
+      lookBroken = true;
+      note("look-fallback", { reason: "composer", ...result.fallback });
+    }
+    return result;
+  }
+  lookPass = installLook(theme.look);
   let lookVeil = 0;
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
@@ -691,7 +737,7 @@ async function main() {
 
   function applyQuality(reason) {
     lighting = applyStageTheme(engine, theme, quality.preset);
-    lookPass = applyLook(engine, quality.preset, theme.look);
+    lookPass = installLook(theme.look);
     lookVeil = 0;
     weather.reset(theme.fog);
     alarm.reset(theme.grade);
@@ -730,13 +776,16 @@ async function main() {
     requestAnimationFrame(wait);
   });
   lighting = applyStageTheme(engine, theme, quality.preset);
-  lookPass = applyLook(engine, quality.preset, theme.look);
+  lookPass = installLook(theme.look);
   lookVeil = 0;
   weather.reset(theme.fog);
   alarm.reset(theme.grade);
   shadow.frame();
   stormView.invalidate();
   applyCamera();
+  const ready = lookPass?.look ? composerReady(engine) : null;
+  note("composer-ready", { ready });
+  if (ready?.ok === false) dropLook(`composer: ${JSON.stringify(ready.unready ?? ready.error ?? null).slice(0, 300)}`);
 
   const frames = createFrameStats();
   let lastTick = performance.now();
@@ -884,9 +933,9 @@ async function main() {
       droneView.frame({ drones: state.alive ? state.drones : null, player, time: state.time - (1 - result.alpha) * SIM.dt, targets: state.enemies });
       if (state.world.storm !== undefined) {
         const veil = veilLevel(stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z)).k);
-        if (veil !== lookVeil && quality.preset.look) {
+        if (veil !== lookVeil && quality.preset.look && !lookBroken) {
           lookVeil = veil;
-          lookPass = applyLook(engine, quality.preset, veiledLook(theme.look, veil));
+          lookPass = installLook(veiledLook(theme.look, veil));
         }
       }
       pickupFx.sync(pickupView(state), seconds);
@@ -1003,6 +1052,8 @@ async function main() {
       syncInputVisuals();
 
       if (!audio.warming() && quality.update(frameMs)) applyQuality("quality-step");
+      const surface = engine.get_surface_error?.();
+      if (surface) failRender(surface);
       lightPool.update(seconds);
       checkpoint.update();
       flush();
@@ -1064,7 +1115,9 @@ async function main() {
       canvas: { width: canvas.width, height: canvas.height },
       drawRoute,
       lighting: lighting?.readback ?? null,
-      look: lookPass ? { ...lookPass, veil: lookVeil } : null,
+      look: lookPass ? { ...lookPass, veil: lookVeil, broken: lookBroken } : null,
+      gpu: { errors: gpu.errors, lost: gpu.lost, renderFailure },
+      shadowMapSize: typeof engine.get_shadow_map_size === "function" ? engine.get_shadow_map_size() : null,
       shadowMap,
       shadow: shadow.snapshot(),
       lights: lightPool.snapshot(),
@@ -1126,9 +1179,5 @@ async function main() {
 
 main().catch((err) => {
   Object.assign(report, { state: "error", error: String(err?.stack ?? err) });
-  const el = document.getElementById("boot-error");
-  if (el) {
-    el.hidden = false;
-    el.textContent = String(err?.stack ?? err);
-  }
+  showBootError(bootErrorText(err, readBootEnvironment(window)));
 });

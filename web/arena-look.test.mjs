@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LOOK_DEFAULTS, LOOK_VEIL, LOOK_WGSL, applyLook, createLookComposer, lookUniforms, veilLevel, veiledLook } from "./arena/look-pass.mjs";
+import { LOOK_DEFAULTS, LOOK_VEIL, LOOK_WGSL, applyLook, applyLookSafe, composerReady, createLookComposer, lookFailed, lookUniforms, veilLevel, veiledLook } from "./arena/look-pass.mjs";
 import { QUALITY_PRESETS } from "./quality.mjs";
 import { STAGE_THEMES } from "./stage-themes.mjs";
 
@@ -35,7 +35,7 @@ test("the composer carries one named shader pass and no texture or external refe
   assert.doesNotMatch(LOOK_WGSL, /https?:/);
 });
 
-test("both tiers install the look pass and a preset without one clears the chain", () => {
+test("high installs the look pass and low clears the chain", () => {
   const engine = recordingEngine();
   const high = applyLook(engine, QUALITY_PRESETS.high, { cloud: [0.045, 0.02, 0] });
   assert.equal(high.ok, true);
@@ -43,11 +43,45 @@ test("both tiers install the look pass and a preset without one clears the chain
   assert.equal(engine.calls[0].passes[0].name, "look");
   assert.deepEqual(engine.calls[0].passes[0].uniforms.cloud.value, [0.045, 0.02, 0, 0]);
   const low = applyLook(engine, QUALITY_PRESETS.low, { cloud: [0.045, 0.02, 0] });
-  assert.equal(low.look, true);
-  assert.deepEqual(engine.calls[1].passes, engine.calls[0].passes);
-  const bare = applyLook(engine, { ...QUALITY_PRESETS.low, look: false });
-  assert.equal(bare.look, false);
-  assert.deepEqual(engine.calls[2], { passes: [], textures: {} });
+  assert.equal(low.look, false);
+  assert.deepEqual(engine.calls[1], { passes: [], textures: {} });
+});
+
+test("a refused or failing look pass falls back to an empty chain", () => {
+  assert.equal(lookFailed(null), false);
+  assert.equal(lookFailed({ ok: true, results: [{ name: "look", ok: true }] }), false);
+  assert.equal(lookFailed({ ok: false, error: "x" }), true);
+  assert.equal(lookFailed({ ok: true, results: [{ name: "look", ok: false, code: "pipeline" }] }), true);
+
+  const fine = recordingEngine();
+  const kept = applyLookSafe(fine, QUALITY_PRESETS.high);
+  assert.equal(kept.look, true);
+  assert.equal(kept.fallback, undefined);
+  assert.equal(fine.calls.length, 1);
+
+  const refusing = recordingEngine('{"ok":true,"results":[{"name":"look","ok":false,"code":"compile"}]}');
+  const refused = applyLookSafe(refusing, QUALITY_PRESETS.high);
+  assert.equal(refused.look, false);
+  assert.deepEqual(refused.fallback, { error: null, results: [{ name: "look", ok: false, code: "compile" }] });
+  assert.deepEqual(refusing.calls.map((body) => body.passes.length), [1, 0]);
+
+  const throwing = recordingEngine(new Error("device lost"));
+  const thrown = applyLookSafe(throwing, QUALITY_PRESETS.high);
+  assert.equal(thrown.look, false);
+  assert.equal(thrown.ok, false);
+  assert.match(thrown.fallback.error, /device lost/);
+
+  const low = recordingEngine();
+  assert.equal(applyLookSafe(low, QUALITY_PRESETS.low).fallback, undefined);
+  assert.equal(low.calls.length, 1);
+  assert.equal(applyLookSafe({}, QUALITY_PRESETS.high), null);
+});
+
+test("composerReady reads the engine's readiness gate and reports a broken one as not ready", () => {
+  assert.equal(composerReady({}), null);
+  assert.deepEqual(composerReady({ composer_pass_readiness: () => '{"ok":true,"unready":[]}' }), { ok: true, unready: [] });
+  assert.deepEqual(composerReady({ composer_pass_readiness: () => '{"ok":false,"unready":[{"pass":"look","code":"pipeline"}]}' }).unready, [{ pass: "look", code: "pipeline" }]);
+  assert.equal(composerReady({ composer_pass_readiness: () => "not json" }).ok, false);
 });
 
 test("a missing or failing composer leaves the game running without the look", () => {
