@@ -9,6 +9,7 @@ import { evaluateMedals } from "./medals.mjs";
 import { STAGE_06, STAGE_06_ENCOUNTER, STAGE_06_MEDALS } from "./arenas/stage-06.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
 import { currentAt } from "./kinematics.mjs";
+import { fireShell } from "./ballistics.mjs";
 import { ARENA_BUDGET, DIRECTOR, OBJECTIVES, SIM } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_06);
@@ -94,6 +95,28 @@ test("a convoy held up inside the flowing east ford stays on its road and arrive
   }
   assert.ok(inFord, "the convoy was stopped inside the ford");
   assert.equal(held, Math.round(5 / SIM.dt), "it was held for five seconds");
+  assert.equal(s.objective.status, "won");
+  assert.equal(s.objective.cause, "arrived");
+});
+
+test("the player's own rockets cannot drop the timber bridge while the convoy still has to cross it", () => {
+  const escort = STAGE_06_ENCOUNTER.phases[0];
+  const sim = createArenaSlice({ ...STAGE_06_ENCOUNTER, phases: [{ objective: escort.objective, cap: 1, beats: [] }] }, { seed: 1, loadout: { gun: "rocket" } });
+  const s = sim.state;
+  const bridge = sim.ctx.props.arena.props.findIndex((q) => q.kind === "bridge");
+  s.player.invincible = Infinity;
+  s.player.x = 4.5;
+  s.player.y = -6.2;
+  let hits = 0;
+  for (let n = 0; n < 6; n += 1) {
+    fireShell(s.shells, s.player, [], { dx: 0, dy: 1 });
+    for (let k = 0; k < 60; k += 1) {
+      for (const e of stepArenaSlice(sim, {})) if (e.type === "wall-hit" && e.prop === bridge) hits += 1;
+    }
+  }
+  assert.equal(hits, 6, "every rocket struck the bridge rail");
+  assert.equal(s.world.props[bridge].state, "intact");
+  for (let k = 0; k < Math.round(200 / SIM.dt) && s.objective.status === "active"; k += 1) stepArenaSlice(sim, {});
   assert.equal(s.objective.status, "won");
   assert.equal(s.objective.cause, "arrived");
 });

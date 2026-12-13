@@ -799,7 +799,8 @@ export function stepArenaSlice(sim, input = null) {
   }
   if (beacon) beacon.absorb = false;
 
-  stepWorldProps(ctx.props, state.world, all, state.shells, events, { from });
+  const escort = state.objective.kind === "escort" && state.objective.status === "active" ? state.objective : null;
+  stepWorldProps(ctx.props, state.world, all, state.shells, events, { from, road: escort });
   if (boss) {
     bossHooks.hits(ctx, state, state.duel, boss, events, from, at);
     settleDuel(sim, events);
