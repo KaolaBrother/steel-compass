@@ -594,6 +594,7 @@
   width: min(430px, 92%);
   max-height: 100%;
   overflow-y: auto;
+  touch-action: pan-y;
   padding: clamp(16px, 3vw, 24px);
   border: 1px solid #33465c;
   border-radius: 18px;
@@ -724,6 +725,7 @@
   .campaign-route {
     flex-direction: column;
     overflow-y: auto;
+    touch-action: pan-y;
     padding-right: 2px;
   }
 
@@ -1123,6 +1125,7 @@
   align-content: safe center;
   justify-items: center;
   overflow-y: auto;
+  touch-action: pan-y;
   padding: max(16px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom));
   background: radial-gradient(120% 90% at 50% 0%, #25254a 0%, #1a1a35 55%, #141428 100%);
 }
@@ -1357,6 +1360,7 @@
   margin: 0;
   padding: 12px 14px;
   overflow: auto;
+  touch-action: pan-x pan-y;
   border: 1px solid #30363d;
   border-radius: 10px;
   background: #161b22;
@@ -1730,6 +1734,7 @@ body[data-screen]:not([data-screen="playing"]) #special {
     gap: var(--ui-space-2);
     max-height: 100%;
     overflow-y: auto;
+    touch-action: pan-y;
     padding: var(--ui-space-3) var(--ui-space-5);
   }
 
