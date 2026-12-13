@@ -56,7 +56,7 @@ function step(w, actions = null) {
   const at = w.state.step * DT;
   if (actions) stepTanks(w.ctx.world, w.tanks, actions);
   stepShells(w.ctx.ballistics, w.shells, w.tanks, events, { at, active: w.ctx.isActive });
-  stepWorldProps(w.ctx, w.state, w.tanks, w.shells, events);
+  stepWorldProps(w.ctx, w.state, w.tanks, w.shells, events, { road: w.road ?? null });
   const bumps = events.filter((e) => e.revision !== undefined && e.revision !== null);
   assert.equal(w.state.worldRevision - before, bumps.length, "one worldRevision bump per world-mutation event");
   assert.equal(w.ctx.planner.revision - navBefore, bumps.length, "one nav refresh per collider transition");
@@ -411,6 +411,26 @@ test("a destroyed bridge takes the tank standing on it and removes the route; a 
   const crossing = route.points.filter(([, y]) => y > -2 && y < 2);
   assert.ok(crossing.every(([x]) => Math.abs(x - 10) < PROPS.topple.deckWidth / 2), "the route crosses on the fallen tower");
   assert.equal(nav.blocked[navCellIndex(nav, 10, 0)], 0);
+});
+
+test("a bridge on the escort's remaining road takes no damage; once the road has passed it, it can fall", () => {
+  const w = setup(yard({ terrain: [CANAL], props: [bridge({ from: [0, -5], to: [0, 5], width: 4.4 })] }));
+  w.road = { path: [[0, -12], [0, 8], [12, 8]], leg: 0 };
+  const gun = shooter(w, 1, -8, -4);
+  const hits = PROPS.bridge.sp / GUNS.cannon.damage;
+  for (let k = 0; k < hits + 1; k += 1) {
+    shoot(w, gun, -2.2, -4);
+    until(w, (ev) => ev.some((e) => e.type === "wall-hit"));
+  }
+  assert.equal(propState(w, 0), "intact", "the convoy's bridge holds");
+  assert.equal(w.state.props[0].sp, PROPS.bridge.sp);
+  assert.ok(findPath(w.ctx.planner, [0, -10], [0, 10]), "the road still crosses the canal");
+  w.road.leg = 1;
+  for (let k = 0; k < hits; k += 1) {
+    shoot(w, gun, -2.2, -4);
+    until(w, (ev) => ev.some((e) => e.type === "wall-hit"));
+  }
+  assert.equal(propState(w, 0), "destroyed", "a bridge behind the convoy falls as before");
 });
 
 test("a drawbridge goes lowered → raising → raised → lowering → lowered and takes what stands on it when it rises", () => {

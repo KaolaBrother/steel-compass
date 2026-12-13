@@ -87,7 +87,9 @@ phases are not paced.
 
 Three rules keep a phase from waiting on nothing (#184). The escort objective keeps the convoy on
 its road: a ford current or a push from another tank no longer moves it, so a convoy held up in
-Stage 6's east ford resumes when the way clears. A squad that has not seen the player for
+Stage 6's east ford resumes when the way clears. A bridge on the convoy's remaining road takes
+no damage while the escort runs, so no shell can cut the only crossing and strand the convoy
+(#196); once the convoy has crossed, or in any other phase, the bridge can fall as before. A squad that has not seen the player for
 `PERCEPTION.search` seconds closes on where the player is — hunters drive on until they see the
 player, so a wall between them is driven round — instead of waiting at its last known point; the
 fix stays old, so no artillery fires on it. Stage

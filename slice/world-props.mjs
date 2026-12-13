@@ -107,6 +107,7 @@ export function createWorldProps(compiled) {
   const sluices = [];
   const tides = [];
   const turntables = [];
+  const decks = [];
   for (const p of compiled.props) {
     for (const id of p.solids) parts[id] = { prop: p.id, part: p.kind === "bridge" ? "rail" : "body", dir: -1 };
     if (p.kind === "pipeline") p.sections.forEach((section, k) => {
@@ -137,6 +138,7 @@ export function createWorldProps(compiled) {
       extra(p.id, { circle: [p.at[0], p.at[1], PROPS.barrier.switchRadius] }, "full", { prop: p.id, part: "switch", dir: -1 });
     } else if (p.kind === "bridge") {
       const prepared = prepareShape({ polygon: p.deck });
+      decks[p.id] = prepared;
       for (const w of compiled.water) {
         if (w.depth !== "deep") continue;
         const mask = maskOf(terrain, shapePoints(w.shape).slice(-1));
@@ -214,6 +216,7 @@ export function createWorldProps(compiled) {
     sluices,
     tides,
     turntables,
+    decks,
     isActive: planner.isActive,
   };
 }
@@ -917,7 +920,16 @@ function nearestFall(p, hx, hy) {
   return best;
 }
 
-function hitProp(ctx, state, tanks, shells, e, events, at) {
+function onRoad(ctx, q, road) {
+  if (!road) return false;
+  const deck = ctx.decks[q.id];
+  for (let k = road.leg; k < road.path.length - 1; k += 1) {
+    if (clipInside(road.path[k], road.path[k + 1], deck)) return true;
+  }
+  return false;
+}
+
+function hitProp(ctx, state, tanks, shells, e, events, at, road) {
   const part = ctx.parts[e.solid];
   if (!part) return;
   const q = ctx.arena.props[part.prop];
@@ -941,7 +953,7 @@ function hitProp(ctx, state, tanks, shells, e, events, at) {
         setState(s, "raising");
         triggered(events, at, s, propPos(q));
       }
-    } else if (s.state === "intact") {
+    } else if (s.state === "intact" && !onRoad(ctx, q, road)) {
       s.sp = Math.max(0, s.sp - (e.damage ?? 0));
       if (s.sp === 0) collapseBridge(ctx, state, tanks, q, s, events, at, "destroyed");
     }
@@ -1370,7 +1382,7 @@ function stepFires(ctx, state, tanks, events, at, time) {
   state.fires.length = kept;
 }
 
-export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } = {}) {
+export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0, road = null } = {}) {
   const time = state.step * SIM.dt;
   const at = time;
   const end = events.length;
@@ -1379,7 +1391,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0 } =
     const e = events[k];
     if (e.type !== "wall-hit" || e.kind === "drone") continue;
     if (e.chunk !== null && e.chunk !== undefined) hitChunk(ctx, state, e.chunk, events, at, e.he, e.breach);
-    else if (e.prop !== null && e.prop !== undefined) hitProp(ctx, state, tanks, shells, e, events, at);
+    else if (e.prop !== null && e.prop !== undefined) hitProp(ctx, state, tanks, shells, e, events, at, road);
     else if (e.breach === true) breakSolid(ctx, state, e.solid, events, at);
   }
   for (;;) {
