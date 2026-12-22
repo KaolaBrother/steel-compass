@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { ARENA_VIEW } from "../../slice/tuning.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, stow } from "../fx-park.mjs";
 import { createBuilder, circleRing, toGeometry } from "./mesh-builder.mjs";
 
 const W = ARENA_VIEW.world;
@@ -39,7 +39,10 @@ export function createFirePool(scene, { lightPool = null, height = () => 0, cap 
   function slot() {
     const free = slots.find((entry) => entry.fire === null);
     if (free) return free;
-    if (slots.length >= cap) return null;
+    return slots.length < cap ? grow() : null;
+  }
+
+  function grow() {
     geometry ??= fireGeometry();
     const mesh = new Mesh(geometry, fireMaterial());
     mesh.name = `fx:arena:fire:${slots.length}`;
@@ -82,6 +85,9 @@ export function createFirePool(scene, { lightPool = null, height = () => 0, cap 
   }
 
   return {
+    prepare(count) {
+      for (let k = 0; k < count; k += 1) stow(scene, grow().mesh);
+    },
     sync(fires, time) {
       const live = new Set();
       for (const fire of fires) {

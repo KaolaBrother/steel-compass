@@ -559,7 +559,7 @@ test("the page resolves its tier before the renderer starts, sizes the canvas fr
   assert.match(game, /const shadowMapSize = Math\.min\([^;]+quality\.preset\.shadowMapSize,\s*\);/);
   const routed = game.indexOf("requestDrawRoute(engine)");
   assert.ok(routed > game.indexOf("await renderer.init()") && routed < game.indexOf("new App({ renderer })"));
-  assert.match(game, /renderSize\(\{ cssWidth, cssHeight, devicePixelRatio: window\.devicePixelRatio \|\| 1 \}, quality\.preset, quality\.pixelScale\)/);
+  assert.match(game, /renderSize\(\{ cssWidth, cssHeight, devicePixelRatio: window\.devicePixelRatio \|\| 1 \}, quality\.preset, quality\.pixelScale, quality\.handheld\)/);
   assert.ok(!/maxRenderPixels|maxPixelRatio/.test(game));
   assert.match(game, /dofAt && quality\.preset\.dof/);
   assert.match(game, /quality\.update\(frameMs\)\) applyQuality\("quality-step"\)/);

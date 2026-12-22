@@ -11,6 +11,7 @@ import { DUEL_LINE_LOOK, createDuelLines } from "./arena/duel-lines.mjs";
 import { MARSHAL_RACK_LOOK, createMarshalRacks, rackBodyGeometry, rackGlowGeometry, rackHatchGeometry } from "./arena/marshal-racks.mjs";
 import { capturePoses, createArenaSession, hudInput, viewKindOf } from "./arena/session.mjs";
 import { BOSS_VIEW_KINDS, createTankView, tankKindFaction } from "./arena/tank-view.mjs";
+import { shown } from "./fx-park.mjs";
 
 const PHASE = bossPhaseOf(STAGE_07_ENCOUNTER);
 const still = () => ({ move: { x: 0, y: 0 }, aim: null, assist: false, fire: false });
@@ -93,7 +94,7 @@ test("the aim line follows the Marshal's turret while a shot aims and spans its 
     lines.sync(boss, session.sim.state.time);
     return boss.marshal.attack?.stage !== "aim";
   }, 4);
-  assert.equal(scene.children.length, 0);
+  assert.equal(mesh.visible, false);
 });
 
 test("the racks lift and glow red through the volley warning, then drop and open their stern hatches in gold for the weak window", () => {
@@ -127,7 +128,7 @@ test("the racks lift and glow red through the volley warning, then drop and open
   assert.equal(geometries.size, 3, "the racks move by transform only");
 });
 
-test("a rack shot off leaves the scene and the view hides when the Marshal is gone", () => {
+test("a rack shot off is hidden and the view hides when the Marshal is gone", () => {
   const session = fighting();
   const boss = bossOf(session);
   const { scene, view, pose } = posedView(boss);
@@ -142,7 +143,7 @@ test("a rack shot off leaves the scene and the view hides when the Marshal is go
   assert.equal(racks.meshes.length, 3);
   assert.equal(racks.snapshot().lost, 1);
   racks.sync(null, null, 0);
-  assert.equal(racks.root.parent ?? null, null);
+  assert.equal(shown(racks.root), false);
   racks.clear();
   racks.sync(boss, view, 0);
   assert.deepEqual(racks.snapshot().racks, ["left"]);

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Scene, Vector3 } from "@vrpai/sdk";
+import { Quaternion, Scene, Vector3 } from "@vrpai/sdk";
 import { EXPLOSIONS, createExplosions } from "./arena/explosions.mjs";
 import { createTankView } from "./arena/tank-view.mjs";
 import { WRECKS, createWrecks } from "./arena/wrecks.mjs";
+import { shown } from "./fx-park.mjs";
 
 const DT = 1 / 60;
 
@@ -25,30 +26,48 @@ function pose(x = 0, y = 0) {
   return { x, y, h: 0, fx: 0, fy: 1, tx: 1, ty: 0, vx: 0, vy: 0 };
 }
 
-function turretOf(scene) {
-  return scene.children.find((node) => node.name.endsWith(":turret"));
+function live(scene) {
+  return scene.children.filter((node) => shown(node) && node.visible);
 }
 
 function hullOf(scene) {
-  return scene.children.find((node) => node.name.startsWith("arena:tank:wreck:") && !node.name.endsWith(":turret"));
+  return live(scene).find((node) => node.name.startsWith("arena:tank:"));
+}
+
+function turretOf(scene) {
+  let turret = null;
+  hullOf(scene).traverse((node) => {
+    if (node.name.endsWith(":turret")) turret = node;
+  });
+  return {
+    mesh: turret,
+    get position() {
+      return turret.getWorldPosition(new Vector3());
+    },
+    get quaternion() {
+      const world = new Quaternion();
+      for (let node = turret; node; node = node.parent) world.premultiply(node.quaternion);
+      return world;
+    },
+  };
 }
 
 test("a wreck is the unit's own model, charred, where it stood", () => {
   const w = yard();
-  const live = createTankView({ kind: "armor", id: 9 });
-  live.pose(pose(4, -3));
-  assert.equal(live.lastPose.x, 4);
-  assert.equal(w.wrecks.start(live.kind, live.lastPose), true);
+  const unit = createTankView({ kind: "armor", id: 9 });
+  unit.pose(pose(4, -3));
+  assert.equal(unit.lastPose.x, 4);
+  assert.equal(w.wrecks.start(unit.kind, unit.lastPose), true);
   const hull = hullOf(w.scene);
   const turret = turretOf(w.scene);
   assert.deepEqual([hull.position.x, hull.position.z], [4, -3]);
-  assert.equal(turret.geometry, live.turret.geometry, "the flying turret is the tank's turret");
-  assert.notEqual(turret.material, live.turret.material);
-  assert.equal(turret.material.color, WRECKS.char);
+  assert.equal(turret.mesh.geometry, unit.turret.geometry, "the flying turret is the tank's turret");
+  assert.notEqual(turret.mesh.material, unit.turret.material);
+  assert.equal(turret.mesh.material.color, WRECKS.char);
   assert.ok(new Vector3(0, 0, -1).applyQuaternion(turret.quaternion).x > 0.99, "it leaves on the bearing it was aiming");
 });
 
-test("the turret flies, turns over, lands beside the hull and the wreck burns, sinks and leaves", () => {
+test("the turret flies, turns over, lands beside the hull and the wreck burns, sinks and is put away", () => {
   const w = yard();
   w.wrecks.start("basic", pose());
   const turret = turretOf(w.scene);
@@ -69,7 +88,7 @@ test("the turret flies, turns over, lands beside the hull and the wreck burns, s
   w.run(WRECKS.burn.high - 2.4 + WRECKS.sink * 0.8);
   assert.ok(hull.position.y < -0.5, "the hull goes into the ground");
   w.run(3);
-  assert.equal(w.scene.children.length, 0);
+  assert.equal(live(w.scene).length, 0);
   assert.equal(w.wrecks.snapshot().sunk, 1);
 });
 
@@ -94,7 +113,7 @@ test("ten wrecks in a row stay inside each tier's cap and the pools drain", () =
       for (const [kind, size] of Object.entries(w.explosions.snapshot().pooled)) assert.ok(size <= EXPLOSIONS.caps[tier][kind], `${tier} ${kind}`);
     }
     w.run(10);
-    assert.equal(w.scene.children.length, 0, tier);
+    assert.equal(live(w.scene).length, 0, tier);
   }
 });
 
@@ -108,6 +127,6 @@ test("a respawn on top of a wreck sends it down at once, and clear empties the y
   assert.equal(w.wrecks.snapshot().active.length, 1);
   w.wrecks.clear();
   w.explosions.clear();
-  assert.equal(w.scene.children.length, 0);
+  assert.equal(live(w.scene).length, 0);
   assert.equal(w.wrecks.start("basic", null), false);
 });

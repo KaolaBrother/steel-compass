@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { SPECIALISTS } from "../../slice/tuning.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, stow } from "../fx-park.mjs";
 import { uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
 import { shellingRingGeometry } from "./shelling.mjs";
 import { facingYaw } from "./tank-view.mjs";
@@ -27,15 +27,16 @@ export function createSpecialistFx(scene, { height = () => 0, F = SPECIALIST_FX 
   let bubble = null;
   let ring = null;
 
+  function wardSlot() {
+    bubble ??= uv2SphereGeometry(1, 16, 12);
+    const material = new MeshStandardMaterial({ color: F.ward.color, emissive: F.ward.emissive, emissiveIntensity: F.ward.glow, transparent: true, opacity: F.ward.opacity, depthWrite: false, roughness: 0.3, metalness: 0 });
+    const slot = { id: null, material, mesh: fxMesh(bubble, material, `fx:arena:ward:${wards.length}`), born: 0, popped: null };
+    wards.push(slot);
+    return slot;
+  }
+
   function freeWard() {
-    let slot = wards.find((w) => w.id === null);
-    if (!slot && wards.length < F.ward.cap) {
-      bubble ??= uv2SphereGeometry(1, 16, 12);
-      const material = new MeshStandardMaterial({ color: F.ward.color, emissive: F.ward.emissive, emissiveIntensity: F.ward.glow, transparent: true, opacity: F.ward.opacity, depthWrite: false, roughness: 0.3, metalness: 0 });
-      slot = { id: null, material, mesh: fxMesh(bubble, material, `fx:arena:ward:${wards.length}`), born: 0, popped: null };
-      wards.push(slot);
-    }
-    return slot ?? null;
+    return wards.find((w) => w.id === null) ?? (wards.length < F.ward.cap ? wardSlot() : null);
   }
 
   function dropWard(slot) {
@@ -86,13 +87,25 @@ export function createSpecialistFx(scene, { height = () => 0, F = SPECIALIST_FX 
     for (const slot of wards) if (slot.id !== null) placeWard(slot, at.get(slot.id) ?? null, time);
   }
 
+  function linkSlot(kind) {
+    const material = new MeshStandardMaterial({ color: F.link[kind], emissive: F.link[kind], emissiveIntensity: F.link.glow, transparent: true, opacity: F.link.opacity, depthWrite: false, roughness: 0.5, metalness: 0 });
+    const slot = { material, mesh: fxMesh(uv2BoxGeometry(1, 1, 1), material, `fx:arena:link:${links.length}`), from: null, to: null, until: 0 };
+    links.push(slot);
+    return slot;
+  }
+
+  function fuseSlot() {
+    ring ??= shellingRingGeometry();
+    const R = F.fuse;
+    const material = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: R.emissive, emissiveIntensity: R.glow[0], transparent: true, opacity: R.opacity[0], depthWrite: false, roughness: 0.9, metalness: 0 });
+    const slot = { id: null, material, mesh: fxMesh(ring, material, `fx:arena:fuse:${fuses.length}`) };
+    fuses.push(slot);
+    return slot;
+  }
+
   function startLink(event, kind, time) {
     let slot = links.find((l) => l.until <= time);
-    if (!slot && links.length < F.link.cap) {
-      const material = new MeshStandardMaterial({ color: F.link[kind], emissive: F.link[kind], emissiveIntensity: F.link.glow, transparent: true, opacity: F.link.opacity, depthWrite: false, roughness: 0.5, metalness: 0 });
-      slot = { material, mesh: fxMesh(uv2BoxGeometry(1, 1, 1), material, `fx:arena:link:${links.length}`), from: null, to: null, until: 0 };
-      links.push(slot);
-    }
+    if (!slot && links.length < F.link.cap) slot = linkSlot(kind);
     if (!slot) return;
     slot.material.color = F.link[kind];
     slot.material.emissive = F.link[kind];
@@ -138,12 +151,7 @@ export function createSpecialistFx(scene, { height = () => 0, F = SPECIALIST_FX 
       let slot = fuses.find((f) => f.id === tank.id);
       if (!slot) {
         slot = fuses.find((f) => f.id === null);
-        if (!slot && fuses.length < R.cap) {
-          ring ??= shellingRingGeometry();
-          const material = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: R.emissive, emissiveIntensity: R.glow[0], transparent: true, opacity: R.opacity[0], depthWrite: false, roughness: 0.9, metalness: 0 });
-          slot = { id: null, material, mesh: fxMesh(ring, material, `fx:arena:fuse:${fuses.length}`) };
-          fuses.push(slot);
-        }
+        if (!slot && fuses.length < R.cap) slot = fuseSlot();
         if (!slot) continue;
         slot.id = tank.id;
         slot.span = Math.max(tank.fuse, 0.01);
@@ -162,6 +170,13 @@ export function createSpecialistFx(scene, { height = () => 0, F = SPECIALIST_FX 
   }
 
   return {
+    prepare(kinds) {
+      const slots = [];
+      if (kinds.includes("aegis")) slots.push(wardSlot(), wardSlot(), wardSlot());
+      if (kinds.includes("aegis") || kinds.includes("mender")) slots.push(linkSlot("ward"), linkSlot("mend"));
+      if (kinds.includes("ram")) slots.push(fuseSlot(), fuseSlot());
+      for (const slot of slots) stow(scene, slot.mesh);
+    },
     frame({ time, enemies = [], poses = [], events = [] }) {
       const at = new Map(poses.map((p) => [p.id, p]));
       for (const e of events) {

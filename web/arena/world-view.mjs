@@ -61,7 +61,7 @@ export function enrichWorldEvents(arena, events) {
   });
 }
 
-export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined, look = null, playerPalette = undefined }) {
+export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined, look = null, tanks = null, playerPalette = undefined }) {
   const world = createWorld(arena);
   const height = (x, y) => heightAt(world, x, y);
   const statics = createWorldMeshes(arena, { look });
@@ -94,11 +94,12 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const meshes = [...statics, ...masonry.meshes, ...breakables.map((b) => b.mesh), ...toys.meshes, ...covers.meshes, ...markers.meshes, ...ambience.meshes];
   for (const mesh of meshes) enter(scene, mesh);
   const fires = createFirePool(scene, { lightPool, height });
+  fires.prepare(ARENA_VIEW.budget.firesReady);
   const shellFx = createShellFx(scene, { groundTop: 0, lightPool, quality });
   const combatFx = createCombatFx(scene, { groundTop: 0 });
   const explosions = createExplosions(scene, { height, quality, lightPool });
   const destructionFx = createDestructionFx(scene, { explosions, groundTop: 0, playerPalette, ...(isReducedMotion ? { isReducedMotion } : {}) });
-  const wrecks = createWrecks(scene, { explosions, height, open: clearAt, look });
+  const wrecks = createWrecks(scene, { explosions, height, open: clearAt, look, ...(tanks ? { tanks } : {}) });
   const scars = createBattleScars(scene, { groundTop: 0 });
   const drawn = Object.fromEntries(WORLD_EVENTS.map((type) => [type, 0]));
   const glows = new Map(arena.props.filter((p) => p.kind === "crucible").map((p) => {

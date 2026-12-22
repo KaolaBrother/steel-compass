@@ -14,14 +14,14 @@ import { ENEMY_LOOKS, resultsModel } from "./stage-flow.mjs";
 function meshesIn(scene) {
   const out = [];
   scene.traverse((node) => {
-    if (node.isMesh) out.push(node);
+    if (node.isMesh && node.visible) out.push(node);
   });
   return out;
 }
 
 const pose = (id, x, y) => ({ id, x, y, h: 0 });
 
-test("a ward follows its tank, bursts when it is spent and leaves the scene", () => {
+test("a ward follows its tank, bursts when it is spent and is put away", () => {
   const scene = new Scene();
   const fx = createSpecialistFx(scene);
   const tank = { id: 4, unit: "basic", sp: 3, absorb: true, warder: 9 };
@@ -60,7 +60,7 @@ test("a mend shows a green line between the two trucks and an armed ram shows it
   assert.equal(meshesIn(scene).length, 0);
 });
 
-test("the effect pools stay bounded and clear empties the scene", () => {
+test("the effect pools stay bounded and clear hides everything", () => {
   const scene = new Scene();
   const fx = createSpecialistFx(scene);
   const enemies = Array.from({ length: 12 }, (_, id) => ({ id, unit: id < 6 ? "basic" : "ram", sp: 4, ...(id < 6 ? { absorb: true, warder: 99 } : { fuse: 0.5 }) }));

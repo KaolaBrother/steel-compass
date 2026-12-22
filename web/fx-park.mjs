@@ -1,19 +1,50 @@
-export function enter(scene, node) {
-  if (node.parent) return false;
+const parked = new WeakSet();
+let joined = [];
+
+export function shown(node) {
+  if (!node?.parent) return false;
+  for (let at = node; at; at = at.parent) if (parked.has(at)) return false;
+  return true;
+}
+
+function apply(node, away) {
+  const hidden = away || parked.has(node);
+  if (node.geometry && node.visible === hidden) node.visible = !hidden;
+  for (const child of node.children) apply(child, hidden);
+}
+
+function join(scene, node) {
   scene.add(node);
+  joined.push(node);
+}
+
+export function settleJoined() {
+  const nodes = joined;
+  joined = [];
+  return () => {
+    for (const node of nodes) node.traverse((at) => {
+      if (at.geometry && !at.visible) at.visible = false;
+    });
+  };
+}
+
+export function enter(scene, node) {
+  const fresh = !node.parent;
+  if (fresh) join(scene, node);
+  if (!parked.delete(node)) return fresh;
+  apply(node, !shown(node));
   return true;
 }
 
 export function leave(node) {
-  const parent = node.parent;
-  if (!parent) return false;
-  detach(parent, node);
+  if (!node.parent || parked.has(node)) return false;
+  parked.add(node);
+  apply(node, true);
   return true;
 }
 
-function detach(parent, node) {
-  const children = [...node.children];
-  for (const child of children) detach(node, child);
-  parent.remove(node);
-  for (const child of children) node.add(child);
+export function stow(scene, node) {
+  if (node.parent) return false;
+  join(scene, node);
+  return leave(node);
 }

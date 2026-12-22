@@ -4,9 +4,11 @@ import {
   CanvasTexture,
   Mesh,
   MeshStandardMaterial,
+  Object3D,
 } from "@vrpai/sdk";
 import { GHOST } from "../slice/tuning.mjs";
 import { unitBulk } from "./arena/explosions.mjs";
+import { createFadeBatch, createFxBatch } from "./fx-batch.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 
 const SPAWN_MARKER = Object.freeze({ radius: 0.5, height: 0.02, lift: 0.02 });
@@ -58,6 +60,7 @@ export const BATTLE_SCARS = Object.freeze({
   blastRadius: 3.5,
   trackCap: 24,
   trackOpacity: 0.85,
+  trackLevels: Object.freeze([0.1, 0.25, 0.4, 0.55, 0.7, 0.85]),
 });
 
 const SCORCH_VARIANTS = 3;
@@ -385,59 +388,42 @@ export function createBattleScars(scene, options = {}) {
   let sequence = 0;
   let wreckSequence = 0;
 
+  const decal = (map, opacity) => new MeshStandardMaterial({ color: 0xffffff, map, transparent: true, opacity, depthWrite: false, roughness: 1 });
+  const trackBatch = createFadeBatch(scene, { name: "scar:track", geometry: flatCardGeometry(1, 1.6), levels: BATTLE_SCARS.trackLevels, material: (opacity) => decal(trackTexture(), opacity), cap: BATTLE_SCARS.trackCap, renderOrder: -1 });
+  const scorchBatches = Array.from({ length: SCORCH_VARIANTS }, (_, variant) => createFxBatch(scene, { name: `scar:scorch:${variant}`, geometry: flatCardGeometry(1, 1), material: decal(scorchTexture(variant), BATTLE_SCARS.scorchOpacity), cap: Math.ceil(BATTLE_SCARS.scorchCap / SCORCH_VARIANTS), renderOrder: -1 }));
+  const wreckBatches = Array.from({ length: WRECK_VARIANTS }, (_, variant) => createFxBatch(scene, { name: `scar:wreck:${variant}`, geometry: wreckGeometry(variant), material: wreckMaterial(), cap: Math.ceil(BATTLE_SCARS.wreckCap / WRECK_VARIANTS), receiveShadow: true }));
+  let stale = true;
+
+  function flush() {
+    if (!stale) return;
+    stale = false;
+    for (const card of tracks) if (card.active) trackBatch.add(card.mesh, card.opacity);
+    for (const card of scorches) if (card.active) scorchBatches[card.slot % SCORCH_VARIANTS].add(card.mesh);
+    for (const wreck of wrecks) if (wreck.active) wreckBatches[wreck.slot % WRECK_VARIANTS].add(wreck.mesh);
+    for (const batch of [trackBatch, ...scorchBatches, ...wreckBatches]) batch.flush();
+  }
+
   function placeTrack(x, z, fx, fy) {
     let card = tracks.find((entry) => !entry.active);
     if (!card && tracks.length < BATTLE_SCARS.trackCap) {
-      const slot = tracks.length;
-      const material = new MeshStandardMaterial({
-        color: 0xffffff,
-        map: trackTexture(),
-        transparent: true,
-        opacity: BATTLE_SCARS.trackOpacity,
-        depthWrite: false,
-        roughness: 1,
-      });
-      const mesh = new Mesh(flatCardGeometry(1, 1.6), material);
-      mesh.name = `scar:track:${slot}`;
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
-      mesh.renderOrder = -1;
-      mesh.visible = false;
-      scene.add(mesh);
-      card = { slot, mesh, material, active: false, age: 0 };
+      card = { slot: tracks.length, mesh: new Object3D(), active: false, age: 0, opacity: BATTLE_SCARS.trackOpacity };
       tracks.push(card);
     }
     if (!card) card = tracks.reduce((oldest, entry) => (entry.age > oldest.age ? entry : oldest));
     card.active = true;
     card.age = 0;
-    card.material.opacity = BATTLE_SCARS.trackOpacity;
+    card.opacity = BATTLE_SCARS.trackOpacity;
     card.mesh.position.set(x, groundTop + LAYER.tracks + card.slot * BATTLE_SCARS.scorchStep, z);
     card.mesh.scale.set(BATTLE_SCARS.size.track, 1, BATTLE_SCARS.size.track);
     card.mesh.rotation.y = Math.atan2(-fx, -fy);
-    card.mesh.visible = true;
+    stale = true;
   }
 
   function placeScorch(x, z, size) {
     sequence += 1;
     let card = scorches.find((entry) => !entry.active);
     if (!card && scorches.length < BATTLE_SCARS.scorchCap) {
-      const slot = scorches.length;
-      const material = new MeshStandardMaterial({
-        color: 0xffffff,
-        map: scorchTexture(slot % SCORCH_VARIANTS),
-        transparent: true,
-        opacity: BATTLE_SCARS.scorchOpacity,
-        depthWrite: false,
-        roughness: 1,
-      });
-      const mesh = new Mesh(flatCardGeometry(1, 1), material);
-      mesh.name = `scar:scorch:${slot}`;
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
-      mesh.renderOrder = -1;
-      mesh.visible = false;
-      scene.add(mesh);
-      card = { slot, mesh, material, active: false, fading: false, born: 0, opacity: BATTLE_SCARS.scorchOpacity };
+      card = { slot: scorches.length, mesh: new Object3D(), active: false, fading: false, born: 0, size, left: 1 };
       scorches.push(card);
     }
     if (!card) {
@@ -447,19 +433,17 @@ export function createBattleScars(scene, options = {}) {
     card.active = true;
     card.fading = false;
     card.born = sequence;
-    if (card.opacity !== BATTLE_SCARS.scorchOpacity) {
-      card.opacity = BATTLE_SCARS.scorchOpacity;
-      card.material.opacity = card.opacity;
-    }
+    card.size = size;
+    card.left = 1;
     card.mesh.position.set(x, groundTop + scorchHeight(card.slot), z);
     card.mesh.scale.set(size, 1, size);
     card.mesh.rotation.y = (sequence * 2.399963) % (Math.PI * 2);
-    card.mesh.visible = true;
     const live = scorches.filter((entry) => entry.active && !entry.fading);
     if (live.length >= BATTLE_SCARS.scorchCap) {
       const oldest = live.reduce((first, entry) => (entry.born < first.born ? entry : first));
       oldest.fading = true;
     }
+    stale = true;
     return card;
   }
 
@@ -475,11 +459,7 @@ export function createBattleScars(scene, options = {}) {
     wreckSequence += 1;
     let wreck = wrecks.find((entry) => !entry.active);
     if (!wreck && wrecks.length < BATTLE_SCARS.wreckCap) {
-      const slot = wrecks.length;
-      const mesh = scarMesh(`scar:wreck:${slot}`, wreckGeometry(slot % WRECK_VARIANTS), wreckMaterial());
-      mesh.visible = false;
-      scene.add(mesh);
-      wreck = { slot, mesh, active: false, born: 0 };
+      wreck = { slot: wrecks.length, mesh: new Object3D(), active: false, born: 0 };
       wrecks.push(wreck);
     }
     if (!wreck) wreck = wrecks.reduce((oldest, entry) => (entry.born < oldest.born ? entry : oldest));
@@ -488,7 +468,7 @@ export function createBattleScars(scene, options = {}) {
     wreck.mesh.position.set(x, groundTop, z);
     wreck.mesh.scale.set(scale, 1, scale);
     wreck.mesh.rotation.y = (wreckSequence * 1.618034) % (Math.PI * 2);
-    wreck.mesh.visible = true;
+    stale = true;
   }
 
   function tankDeath(x, z, bulk) {
@@ -569,26 +549,15 @@ export function createBattleScars(scene, options = {}) {
 
   function clearTransient() {
     let changed = false;
-    for (const card of scorches) {
-      if (!card.active && !card.mesh.visible) continue;
+    for (const card of [...scorches, ...wrecks, ...tracks]) {
+      if (!card.active) continue;
       card.active = false;
       card.fading = false;
-      card.mesh.visible = false;
-      changed = true;
-    }
-    for (const wreck of wrecks) {
-      if (!wreck.active && !wreck.mesh.visible) continue;
-      wreck.active = false;
-      wreck.mesh.visible = false;
-      changed = true;
-    }
-    for (const card of tracks) {
-      if (!card.active && !card.mesh.visible) continue;
-      card.active = false;
       card.age = 0;
-      card.mesh.visible = false;
       changed = true;
     }
+    stale ||= changed;
+    flush();
     return changed;
   }
 
@@ -611,31 +580,26 @@ export function createBattleScars(scene, options = {}) {
       }
       for (const card of scorches) {
         if (!card.fading) continue;
-        card.opacity -= (dt / BATTLE_SCARS.fadeSeconds) * BATTLE_SCARS.scorchOpacity;
-        if (card.opacity <= BATTLE_SCARS.fadeFloor) {
-          card.opacity = BATTLE_SCARS.fadeFloor;
-          card.material.opacity = card.opacity;
+        card.left -= dt / BATTLE_SCARS.fadeSeconds;
+        if (card.left <= BATTLE_SCARS.fadeFloor) {
           card.active = false;
           card.fading = false;
-          card.mesh.visible = false;
         } else {
-          card.material.opacity = card.opacity;
+          card.mesh.scale.set(card.size * card.left, 1, card.size * card.left);
         }
         changed = true;
+        stale = true;
       }
       for (const card of tracks) {
         if (!card.active) continue;
         card.age += dt;
         const left = 1 - card.age / GHOST.trackFade;
-        if (left <= BATTLE_SCARS.fadeFloor) {
-          card.material.opacity = BATTLE_SCARS.fadeFloor;
-          card.active = false;
-          card.mesh.visible = false;
-        } else {
-          card.material.opacity = BATTLE_SCARS.trackOpacity * left;
-        }
+        if (left <= BATTLE_SCARS.fadeFloor) card.active = false;
+        else card.opacity = BATTLE_SCARS.trackOpacity * left;
         changed = true;
+        stale = true;
       }
+      flush();
       if (reconcileRubble(slice?.stage?.walls)) changed = true;
       return changed;
     },
@@ -655,9 +619,9 @@ export function createBattleScars(scene, options = {}) {
         wreckPool: wrecks.length,
         chunkScars: [...chunkScars.keys()],
         rubble: [...rubble.values()].map((entry) => ({ column: entry.column, row: entry.row, variant: rubbleVariant(entry.column, entry.row) })),
-        scorches: scorches.filter((card) => card.active).map((card) => ({ x: card.mesh.position.x, z: card.mesh.position.z, size: card.mesh.scale.x, opacity: card.opacity })),
+        scorches: scorches.filter((card) => card.active).map((card) => ({ x: card.mesh.position.x, z: card.mesh.position.z, size: card.mesh.scale.x })),
         wrecks: wrecks.filter((wreck) => wreck.active).map((wreck) => ({ x: wreck.mesh.position.x, z: wreck.mesh.position.z, scale: wreck.mesh.scale.x })),
-        tracks: tracks.filter((card) => card.active).map((card) => ({ x: card.mesh.position.x, z: card.mesh.position.z, opacity: card.material.opacity })),
+        tracks: tracks.filter((card) => card.active).map((card) => ({ x: card.mesh.position.x, z: card.mesh.position.z, opacity: card.opacity })),
         trackPool: tracks.length,
       };
     },

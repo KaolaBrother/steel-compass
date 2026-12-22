@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { MARSHAL, WARDEN } from "../../slice/tuning.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, shown, stow } from "../fx-park.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
 
 export const DUEL_LINE_LOOK = Object.freeze({
@@ -96,19 +96,26 @@ export function createDuelLines(scene, { height = () => 0, L = DUEL_LINE_LOOK } 
     last = { aim: false, charge: false };
   }
 
+  const aimLine = () => (aim ??= lineMesh("fx:arena:warden-aim", aimLineGeometry(L.aim), L.aim));
+  const chargeLine = () => (charge ??= lineMesh("fx:arena:warden-charge", chargeLineGeometry(L.charge), L.charge));
+
   return {
+    prepare() {
+      stow(scene, aimLine().mesh);
+      stow(scene, chargeLine().mesh);
+    },
     sync(boss, time) {
       const line = duelLineState(boss);
       const wantAim = line?.kind === "aim";
       const wantCharge = line?.kind === "charge";
       if (wantAim) {
-        if (!aim) aim = lineMesh("fx:arena:warden-aim", aimLineGeometry(L.aim), L.aim);
+        aimLine();
         if (!last.aim) stats.aims += 1;
         lay(aim.mesh, height, line.x, line.y, line.dx, line.dy, L.aim.width, line.length, L.lift);
         shade(aim.material, L.aim, line.urgency, line.locked, time, L.pulse);
       }
       if (wantCharge) {
-        if (!charge) charge = lineMesh("fx:arena:warden-charge", chargeLineGeometry(L.charge), L.charge);
+        chargeLine();
         if (!last.charge) stats.charges += 1;
         lay(charge.mesh, height, line.x, line.y, line.dx, line.dy, WARDEN.charge.width, line.length, L.lift);
         shade(charge.material, L.charge, line.urgency, line.locked, time, L.pulse);
@@ -123,7 +130,7 @@ export function createDuelLines(scene, { height = () => 0, L = DUEL_LINE_LOOK } 
       return [aim?.mesh ?? null, charge?.mesh ?? null].filter(Boolean);
     },
     snapshot() {
-      const live = (e) => e !== null && e.mesh.parent !== null && e.mesh.parent !== undefined;
+      const live = (e) => shown(e?.mesh);
       return { aims: stats.aims, charges: stats.charges, aim: live(aim), charge: live(charge) };
     },
   };

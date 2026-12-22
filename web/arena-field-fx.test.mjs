@@ -13,7 +13,7 @@ import { ICON_NAMES } from "./icons.mjs";
 function meshesIn(scene) {
   const out = [];
   scene.traverse((node) => {
-    if (node.isMesh) out.push(node);
+    if (node.isMesh && node.visible) out.push(node);
   });
   return out;
 }
@@ -49,6 +49,20 @@ test("the ace marks differ in shape and colour and the pool is bounded", () => {
   fx.frame({ time: 0, enemies: Array.from({ length: 6 }, (_, id) => ({ id, ace: ACE_TRAITS[id % 3], sp: 1, x: id, y: 0 })) });
   assert.equal(meshesIn(scene).length, FIELD_FX.ace.cap);
   assert.equal(fx.snapshot().pool, FIELD_FX.ace.cap);
+});
+
+test("prepared marks, crate and ring are hidden in the scene from the start and play adds no node", () => {
+  const scene = new Scene();
+  const fx = createFieldFx(scene);
+  fx.prepare();
+  const nodes = scene.children.length;
+  assert.equal(meshesIn(scene).length, 0);
+  fx.frame({ time: 1, enemies: [{ id: 1, ace: "plated", sp: 1, x: 0, y: 0 }, { id: 2, ace: "mending", sp: 1, x: 2, y: 0 }], field: { live: { kind: "airdrop", x: 3, y: -2, until: 5, gifts: [] } } });
+  assert.equal(meshesIn(scene).length, 4);
+  fx.frame({ time: 2, enemies: [{ id: 3, ace: "frenzied", sp: 1, x: 0, y: 0 }], field: { live: { kind: "shelling", mark: { x: 1, y: 2, until: 4, salvo: 1 } } } });
+  assert.deepEqual(fx.snapshot().aces, ["frenzied"]);
+  assert.equal(meshesIn(scene).length, 2);
+  assert.equal(scene.children.length, nodes);
 });
 
 test("an airdrop falls onto its ring and is gone once it lands", () => {

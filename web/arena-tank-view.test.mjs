@@ -20,6 +20,7 @@ import {
   facingYaw,
   tankKindFaction,
 } from "./arena/tank-view.mjs";
+import { shown } from "./fx-park.mjs";
 
 const B = ARENA_VIEW.budget;
 const POSE = { x: 0, y: 0, h: 0, fx: 1, fy: 0, tx: 1, ty: 0, vx: 0, vy: 0 };
@@ -123,27 +124,54 @@ test("a velocity drop kicks the suspension and the kick fades", () => {
   assert.ok(Math.abs(view.slope.rotation.x) + Math.abs(view.slope.rotation.z) < 0.02);
 });
 
-test("the pool caps views, parks idle members out of the scene and re-skins them", () => {
+test("the pool caps views, hides idle members in place and re-skins them", () => {
   const scene = new Group();
-  const pool = createTankPool({ scene, size: B.tanks });
+  const pool = createTankPool({ scene, size: B.tanks, stock: B.tanks });
+  const shownTanks = () => scene.children.filter(shown).length;
   const kinds = ["basic", "fast", "power", "armor", "mortar", "rail", "bulwark"];
   for (let i = 0; i < kinds.length; i += 1) assert.ok(pool.acquire({ kind: kinds[i], id: i }), `acquire ${kinds[i]}`);
   assert.equal(pool.size, B.tanks);
-  assert.equal(scene.children.length, B.tanks);
+  assert.equal(shownTanks(), B.tanks);
   assert.equal(pool.acquire({ kind: "sapper", id: 99 }), null, "an eighth simultaneous view is refused");
   assert.ok(pool.release(2));
   const parked = pool.idle[0];
-  assert.equal(parked.root.parent, null, "parked view leaves the scene");
-  assert.equal(scene.children.length, B.tanks - 1);
+  assert.equal(parked.root.parent, scene, "a parked view stays in the scene, hidden");
+  assert.equal(shownTanks(), B.tanks - 1);
   const meshesBefore = countMeshes(scene).meshes;
   const power = pool.acquire({ kind: "sapper", id: 77 });
   assert.equal(power, parked, "the idle view is reused");
   assert.equal(power.kind, "sapper");
   assert.equal(power.id, 77);
-  assert.equal(scene.children.length, B.tanks);
+  assert.equal(shownTanks(), B.tanks);
   assert.equal(countMeshes(scene).meshes - meshesBefore, B.tankMeshes);
   assert.ok(pool.release(parked.id));
-  assert.equal(scene.children.length, B.tanks - 1);
+  assert.equal(shownTanks(), B.tanks - 1);
+  assert.equal(scene.children.length, B.tanks);
+});
+
+test("a prepared pool serves spawns and wrecks from hidden spares and never adds or removes a node", () => {
+  const scene = new Group();
+  const pool = createTankPool({ scene, size: 2, stock: 5 });
+  pool.prepare({ basic: 2, fast: 1 });
+  const nodes = [...scene.children];
+  assert.equal(nodes.length, 3);
+  assert.equal(scene.children.filter(shown).length, 0);
+  assert.equal(new Set(nodes.map((node) => node.name)).size, 3, "every spare has its own node name");
+  const tank = pool.acquire({ kind: "basic", id: 7 });
+  assert.ok(pool.acquire({ kind: "fast", id: 8 }));
+  assert.equal(pool.acquire({ kind: "basic", id: 9 }), null, "wreck stock does not raise the live cap");
+  pool.release(7);
+  const wreck = pool.borrow("basic", "wreck:0");
+  assert.ok(wreck && shown(wreck.root));
+  const again = pool.acquire({ kind: "basic", id: 10 });
+  assert.notEqual(again, wreck, "a borrowed view is not handed out twice");
+  wreck.dress({ name: "char" });
+  pool.giveBack(wreck);
+  assert.equal(shown(wreck.root), false);
+  assert.ok(wreck.meshes.every((mesh) => mesh.material === tank.meshes[0].material), "a returned view gets its paint back");
+  assert.deepEqual(scene.children, nodes);
+  pool.prepare({ basic: 9 });
+  assert.equal(pool.size, 5, "the stock is bounded");
 });
 
 test("a parked view adds nothing the mesh counter sees", () => {
@@ -237,7 +265,7 @@ test("posing a stage while the player is down leaves the enemy list as it was", 
   assert.equal(capturePoses(session.sim).filter((p) => p.kind === "strongpoint").length, 3);
 });
 
-test("a barrel glint mounts on the turret muzzle for FIRE.glint seconds then leaves the graph", () => {
+test("a barrel glint mounts on the turret muzzle for FIRE.glint seconds then hides", () => {
   for (const kind of TANK_VIEW_KINDS) {
     const view = createTankView({ kind, id: 1 });
     assert.equal(view.glintMesh, null);
@@ -251,7 +279,7 @@ test("a barrel glint mounts on the turret muzzle for FIRE.glint seconds then lea
     assert.equal(view.glintMesh, mesh, `${kind} glint survives half its window`);
     view.update(FIRE.glint);
     assert.equal(view.glintMesh, null, `${kind} glint expires`);
-    assert.equal(mesh.parent, null, `${kind} glint leaves the scene graph`);
+    assert.equal(mesh.visible, false, `${kind} glint hides`);
     assert.equal(view.meshes.length, B.tankMeshes);
   }
   const view = createTankView({ kind: "basic", id: 2 });

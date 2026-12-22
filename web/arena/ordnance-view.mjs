@@ -1,11 +1,12 @@
 import { Mesh, MeshStandardMaterial, Vector3 } from "@vrpai/sdk";
 import { uv2SphereGeometry } from "../fx-cards.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, shown, stow } from "../fx-park.mjs";
 import { EXPLOSIONS, hash } from "./explosions.mjs";
 import { ordnanceShape } from "./ordnance-models.mjs";
 
 export const ORDNANCE_VIEW = Object.freeze({
   scale: Object.freeze({ missile: 1.35, bomb: 1.3, bomber: 1.15, micro: 0.6, rocket: 0.95, grenade: 1.1 }),
+  ready: Object.freeze({ missile: 3, flame: 3, bomb: 2 }),
   micro: Object.freeze({ blast: 0.7 }),
   rocket: Object.freeze({ lift: 0.9 }),
   flame: Object.freeze({ length: 0.55, width: 0.13, color: 0xffd27a, emissive: 0xff7a18, intensity: 4.2 }),
@@ -21,9 +22,11 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
   const { tier, spawn, blast, puff } = explosions;
   const missiles = new Map();
   const bombs = new Map();
+  const spare = { missile: [], bomb: [], flame: [] };
   let bomber = null;
   let seed = 0;
   const stats = { missiles: 0, bombs: 0, bombers: 0, launches: 0 };
+  const made = { missile: 0, bomb: 0, flame: 0 };
   const scratch = new Vector3();
 
   const bodyMaterial = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0.25 });
@@ -37,6 +40,31 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
     mesh.castShadow = castShadow;
     mesh.receiveShadow = false;
     return { mesh, forward: new Vector3(shape.forward.x, shape.forward.y, shape.forward.z), baked: shape.baked };
+  }
+
+  function flameMesh(name) {
+    const mesh = new Mesh(flameGeometry, flameMaterial);
+    mesh.name = name;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    return { mesh };
+  }
+
+  const makers = {
+    missile: (index) => body("missile", `fx:ordnance:missile:${index}`, true),
+    bomb: (index) => body("bomb", `fx:ordnance:bomb:${index}`),
+    flame: (index) => flameMesh(`fx:ordnance:flame:${index}`),
+  };
+
+  function draw(kind) {
+    if (spare[kind].length > 0) return spare[kind].pop();
+    made[kind] += 1;
+    return makers[kind](made[kind]);
+  }
+
+  function shelve(kind, shape) {
+    leave(shape.mesh);
+    spare[kind].push(shape);
   }
 
   function orient(mesh, forward, dx, dy, dz) {
@@ -83,12 +111,9 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
       live.add(m.id);
       let view = missiles.get(m.id);
       if (!view) {
-        const shape = body("missile", `fx:ordnance:missile:${m.id}`, true);
-        const flame = new Mesh(flameGeometry, flameMaterial);
-        flame.name = `fx:ordnance:flame:${m.id}`;
-        flame.castShadow = false;
-        flame.receiveShadow = false;
-        view = { ...shape, flame, last: null, age: 0, small: m.kind === "drone", burst: m.burst ?? 0, at: null };
+        const shape = draw("missile");
+        const fire = draw("flame");
+        view = { shape, fire, mesh: shape.mesh, forward: shape.forward, flame: fire.mesh, last: null, age: 0, small: m.kind === "drone", burst: m.burst ?? 0, at: null };
         missiles.set(m.id, view);
         stats.missiles += 1;
       }
@@ -129,8 +154,8 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
     for (const [id, view] of missiles) {
       if (live.has(id)) continue;
       if (view.burst > 0 && view.at) blast(view.at.x, view.at.y, view.at.a, view.burst);
-      leave(view.mesh);
-      leave(view.flame);
+      shelve("missile", view.shape);
+      shelve("flame", view.fire);
       missiles.delete(id);
     }
   }
@@ -142,7 +167,8 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
       live.add(id);
       let view = bombs.get(id);
       if (!view) {
-        view = { ...body("bomb", `fx:ordnance:bomb:${id}`), last: null };
+        const shape = draw("bomb");
+        view = { shape, mesh: shape.mesh, forward: shape.forward, last: null };
         bombs.set(id, view);
         stats.bombs += 1;
       }
@@ -157,7 +183,7 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
     }
     for (const [id, view] of bombs) {
       if (live.has(id)) continue;
-      leave(view.mesh);
+      shelve("bomb", view.shape);
       bombs.delete(id);
     }
   }
@@ -179,6 +205,13 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
     enter(scene, bomber.mesh);
   }
 
+  for (const [kind, count] of Object.entries(ORDNANCE_VIEW.ready)) {
+    for (const shape of Array.from({ length: count }, () => draw(kind))) {
+      stow(scene, shape.mesh);
+      spare[kind].push(shape);
+    }
+  }
+
   return {
     frame({ dt = 0, missiles: list = [], rockets = [], grenades = [], air = null, events = [] }) {
       for (const event of events) {
@@ -194,11 +227,11 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
     },
     clear() {
       for (const view of missiles.values()) {
-        leave(view.mesh);
-        leave(view.flame);
+        shelve("missile", view.shape);
+        shelve("flame", view.fire);
       }
       missiles.clear();
-      for (const view of bombs.values()) leave(view.mesh);
+      for (const view of bombs.values()) shelve("bomb", view.shape);
       bombs.clear();
       if (bomber) leave(bomber.mesh);
     },
@@ -209,7 +242,7 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
         baked: { missile: ordnanceShape("missile").baked, bomb: ordnanceShape("bomb").baked, bomber: ordnanceShape("bomber").baked },
         missiles: missiles.size,
         bombs: bombs.size,
-        bomber: Boolean(bomber?.mesh.parent),
+        bomber: shown(bomber?.mesh),
         active: kit.active,
         pooled: kit.pooled,
         started: { ...kit.started, ...stats },

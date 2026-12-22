@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { MARSHAL } from "../../slice/tuning.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, shown as visible, stow } from "../fx-park.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
 
 export const MARSHAL_RACK_LOOK = Object.freeze({
@@ -156,6 +156,9 @@ export function createMarshalRacks(scene, { L = MARSHAL_RACK_LOOK } = {}) {
   }
 
   return {
+    prepare() {
+      stow(scene, root);
+    },
     sync(boss, view, time) {
       const state = marshalRackState(boss);
       if (!state || !view || !view.inScene) {
@@ -197,11 +200,11 @@ export function createMarshalRacks(scene, { L = MARSHAL_RACK_LOOK } = {}) {
     },
     get meshes() {
       const out = [];
-      for (const entry of racks.values()) if (entry.pivot.parent) out.push(...entry.pivot.children);
+      for (const entry of racks.values()) if (visible(entry.pivot)) out.push(...entry.pivot.children);
       return out;
     },
     snapshot() {
-      const live = [...racks.entries()].filter(([, e]) => e.pivot.parent !== null && e.pivot.parent !== undefined).map(([side]) => side);
+      const live = [...racks.entries()].filter(([, e]) => visible(e.pivot)).map(([side]) => side);
       return { shown, racks: live, mode: last, tone, warns: stats.warns, opens: stats.opens, lost: stats.lost };
     },
   };

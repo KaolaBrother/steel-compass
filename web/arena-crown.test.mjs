@@ -12,6 +12,7 @@ import { beamGeometry, collarGeometry, coreGeometry, cornerTurretGeometry, creat
 import { capturePoses, createArenaSession, hudInput, viewKindOf } from "./arena/session.mjs";
 import { createShellingMark } from "./arena/shelling.mjs";
 import { BOSS_VIEW_KINDS, createTankView, tankKindFaction } from "./arena/tank-view.mjs";
+import { shown } from "./fx-park.mjs";
 
 const PHASE = bossPhaseOf(STAGE_10_ENCOUNTER);
 const still = () => ({ move: { x: 0, y: 0 }, aim: null, assist: false, fire: false });
@@ -110,7 +111,7 @@ test("the collar's gap faces the sim's gap heading and the corner turrets sit wh
   }
 });
 
-test("turrets in the gap glow gold, salvo turrets glow red, a lost turret leaves and the collar drops after phase 1", () => {
+test("turrets in the gap glow gold, salvo turrets glow red, a lost turret is hidden and the collar drops after phase 1", () => {
   const session = fighting();
   const boss = bossOf(session);
   const { scene, view, pose } = posedView(boss);
@@ -140,7 +141,7 @@ test("turrets in the gap glow gold, salvo turrets glow red, a lost turret leaves
   assert.equal(crown.snapshot().collar, false);
   assert.equal(crown.snapshot().exposed.length, 0);
   crown.sync(null, null, 6);
-  assert.equal(crown.root.parent ?? null, null);
+  assert.equal(shown(crown.root), false);
   crown.clear();
   crown.sync(boss, view, 7);
   assert.deepEqual(crown.snapshot().turrets, [0, 2, 3]);
@@ -167,7 +168,7 @@ test("the beam line warns at the sweep's start bearing, then burns along the swe
   boss.crown.attack = { kind: "sweep", stage: "warn", t: 0.5, aim: CROWN.sweep.warn, from: 1.2, angle: 1.2, turn: 1, swept: 0, end: null };
   crown.sync(boss, view, 0);
   assert.equal(crown.snapshot().beam, "warn");
-  assert.equal(crown.beam.parent, scene);
+  assert.equal(shown(crown.beam), true);
   let [bx, by] = directionOf(crown.beam.rotation.y);
   assert.ok(Math.abs(-bx - Math.cos(1.2)) < 1e-6 && Math.abs(-by - Math.sin(1.2)) < 1e-6);
   assert.equal(crown.beam.scale.z, CROWN.sweep.range);
@@ -182,7 +183,7 @@ test("the beam line warns at the sweep's start bearing, then burns along the swe
   assert.ok(crown.beam.material.opacity > 0.5);
   boss.crown.attack = null;
   crown.sync(boss, view, 0.2);
-  assert.equal(crown.beam.parent ?? null, null);
+  assert.equal(shown(crown.beam), false);
   assert.deepEqual([crown.snapshot().warns, crown.snapshot().burns], [1, 1]);
 });
 

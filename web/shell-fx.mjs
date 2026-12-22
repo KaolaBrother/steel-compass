@@ -8,7 +8,7 @@ import {
 } from "@vrpai/sdk";
 import { DIRECTIONS } from "../slice/geom.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
-import { enter, leave } from "./fx-park.mjs";
+import { createFxBatch } from "./fx-batch.mjs";
 
 export const SHELL_FX_CAP = Object.freeze({
   shells: 16,
@@ -44,6 +44,28 @@ const ENEMY_GEOMETRY = new OctahedronGeometry(0.24);
 const RING_GEOMETRY = new TorusGeometry(0.27, 0.045, 6, 16);
 const PARTICLE_GEOMETRY = uv2BoxGeometry(1, 1, 1);
 const CARD_GEOMETRY = flatCardGeometry(1, 1);
+const BATCHES = Object.freeze({
+  shellPlayer: [PLAYER_GEOMETRY, SHELL_FX_CAP.shells],
+  shellEnemy: [ENEMY_GEOMETRY, SHELL_FX_CAP.shells],
+  heavyRing: [RING_GEOMETRY, SHELL_FX_CAP.shells],
+  tracerPlayer0: [CARD_GEOMETRY, SHELL_FX_CAP.shells],
+  tracerPlayer1: [CARD_GEOMETRY, SHELL_FX_CAP.shells],
+  tracerPlayer2: [CARD_GEOMETRY, SHELL_FX_CAP.shells],
+  tracerEnemy0: [CARD_GEOMETRY, SHELL_FX_CAP.shells],
+  tracerEnemy1: [CARD_GEOMETRY, SHELL_FX_CAP.shells],
+  tracerEnemy2: [CARD_GEOMETRY, SHELL_FX_CAP.shells],
+  flashPlayer: [CARD_GEOMETRY, SHELL_FX_CAP.cards],
+  flashEnemy: [CARD_GEOMETRY, SHELL_FX_CAP.cards],
+  smoke: [CARD_GEOMETRY, SHELL_FX_CAP.cards],
+  brickDust: [CARD_GEOMETRY, SHELL_FX_CAP.cards],
+  brickChip: [PARTICLE_GEOMETRY, SHELL_FX_CAP.particles],
+  spark: [PARTICLE_GEOMETRY, SHELL_FX_CAP.particles],
+  hotSpark: [PARTICLE_GEOMETRY, SHELL_FX_CAP.particles],
+  armorChip: [PARTICLE_GEOMETRY, SHELL_FX_CAP.particles],
+  shellPop: [PARTICLE_GEOMETRY, SHELL_FX_CAP.particles],
+  spentPlayer: [PARTICLE_GEOMETRY, SHELL_FX_CAP.particles],
+  spentEnemy: [PARTICLE_GEOMETRY, SHELL_FX_CAP.particles],
+});
 const SHELL_AXIS = new Vector3(0, 1, 0);
 const RING_AXIS = new Vector3(0, 0, 1);
 const scratchDirection = new Vector3();
@@ -119,6 +141,7 @@ export function createShellFx(scene, options = {}) {
   const quality = options.quality ?? null;
   let brickHex = rgbValue(options.brickColor ?? { r: 0.7, g: 0.3, b: 0.2 });
   const materials = new Map();
+  const batches = new Map();
   const shellSlots = [];
   const tracerPool = [];
   const particlePool = [];
@@ -130,10 +153,26 @@ export function createShellFx(scene, options = {}) {
   function material(name) {
     const key = name === "brickChip" || name === "brickDust" ? `${name}:${brickHex}` : name;
     if (!materials.has(key)) {
-      const definition = materialDefinitions(brickHex)[name];
-      materials.set(key, makeMaterial(definition));
+      const made = makeMaterial(materialDefinitions(brickHex)[name]);
+      const [geometry, cap] = BATCHES[name];
+      materials.set(key, made);
+      batches.set(made, createFxBatch(scene, { name: `fx:shell:${key}`, geometry, material: made, cap }));
     }
     return materials.get(key);
+  }
+
+  function drawn() {
+    const out = [];
+    for (const slot of shellSlots) for (const mesh of [slot.playerBody, slot.enemyBody, slot.ring]) if (mesh.visible) out.push(mesh);
+    for (const mesh of tracerPool) if (mesh.visible) out.push(mesh);
+    for (const leaf of particlePool) if (leaf.active) out.push(leaf.mesh);
+    for (const leaf of cardPool) if (leaf.active) out.push(leaf.mesh);
+    return out;
+  }
+
+  function flush() {
+    for (const mesh of drawn()) batches.get(mesh.material).add(mesh);
+    for (const batch of batches.values()) batch.flush();
   }
 
   function idle(mesh) {
@@ -143,8 +182,6 @@ export function createShellFx(scene, options = {}) {
 
   function show(mesh, shown) {
     mesh.visible = shown;
-    if (shown) enter(scene, mesh);
-    else leave(mesh);
   }
 
   function createShellSlot() {
@@ -371,7 +408,6 @@ export function createShellFx(scene, options = {}) {
     }
     for (; cursor < tracerPool.length; cursor += 1) {
       const mesh = tracerPool[cursor];
-      if (!mesh.parent) continue;
       show(mesh, false);
     }
   }
@@ -701,16 +737,16 @@ export function createShellFx(scene, options = {}) {
   }
 
   function clear() {
-    for (const child of [...scene.children]) {
-      if (child.name.startsWith("fx:shell:")) scene.remove(child);
-    }
     shellSlots.length = 0;
     tracerPool.length = 0;
     particlePool.length = 0;
     cardPool.length = 0;
     shellById.clear();
     droppedShells = 0;
+    flush();
   }
+
+  for (const name of Object.keys(BATCHES)) material(name);
 
   return {
     bindStage({ brickColor } = {}) {
@@ -722,9 +758,11 @@ export function createShellFx(scene, options = {}) {
       for (const event of events ?? []) dirty = handleEvent(event) || dirty;
       dirty = syncShots(slice?.shots) || dirty;
       dirty = step(Math.max(0, dt)) || dirty;
+      flush();
       return dirty;
     },
     clear,
+    drawn,
     snapshot() {
       const liveParticles = particlePool.filter((leaf) => leaf.active).length;
       const liveCards = cardPool.filter((leaf) => leaf.active).length;

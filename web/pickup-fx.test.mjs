@@ -11,7 +11,7 @@ function pickupView({ bonuses = [], player = null, enemies = [] } = {}) {
 }
 
 function collectMeshes(node, out = []) {
-  if (node._type === "Mesh") out.push(node);
+  if (node._type === "Mesh" && node.visible) out.push(node);
   if (Array.isArray(node.children)) {
     for (const child of node.children) collectMeshes(child, out);
   }
@@ -197,8 +197,8 @@ test("pickup beacons present category icon plates, rings, pillars, magnet, timer
     const reused = fx.snapshot();
     assert.equal(reused.allocated.beacons, types.length);
     assert.equal(reused.live.beacons, 1);
-    assert.equal(collectMeshes(scene).length, types.length * 4);
-    const reusedPlate = collectMeshes(scene).find((mesh) => mesh.name === "fx:pickup:beacon:plate:0");
+    assert.equal(collectMeshes(scene).length, 4);
+    const reusedPlate = collectMeshes(scene).find((mesh) => mesh.name.startsWith("fx:pickup:beacon:plate:"));
     assert.equal(reusedPlate.geometry._toJSON().contour.length, contourFor.ability);
     assert.equal(reusedPlate.visible, true);
   } finally {
@@ -353,7 +353,7 @@ test("frost overlay tracks only frozen enemies, spares late spawns and clears on
   assert.ok(fx.snapshot().live.frost > 0);
   fx.clear();
   assert.equal(fx.snapshot().live.totalSlots, 0);
-  assert.equal(fx.snapshot().allocated.totalSlots, 0);
+  assert.equal(fx.snapshot().allocated.totalSlots, 3, "the pool stays ready for the next stage");
   assert.equal(fx.snapshot().peak.totalSlots, 0);
   assert.equal(collectMeshes(scene).length, 0);
 });

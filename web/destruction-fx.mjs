@@ -1,9 +1,9 @@
-import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { Mesh, MeshStandardMaterial, Object3D } from "@vrpai/sdk";
 import { unitBulk } from "./arena/explosions.mjs";
-import { uv2BoxGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
+import { uv2BoxGeometry } from "./fx-cards.mjs";
 import { tankKindPalette } from "./tank-models.mjs";
 import { prefersReducedMotion } from "./feel.mjs";
-import { enter, leave } from "./fx-park.mjs";
+import { enter, leave, stow } from "./fx-park.mjs";
 
 export const DESTRUCTION_FX_CAP = Object.freeze({
   sequences: 6,
@@ -35,10 +35,8 @@ export const KILL = Object.freeze({
 });
 
 const GRAVITY = 9.8;
-const SPHERE_GEOMETRY = uv2SphereGeometry(1, 14, 10);
 const BOX_GEOMETRY = uv2BoxGeometry(1, 1, 1);
 const WHITE = 0xffffff;
-const FIRE = 0xff7418;
 const SMOKE = 0x34393d;
 const GOLD = 0xffcf55;
 
@@ -76,10 +74,6 @@ function material(definition) {
     depthWrite: false,
     ...definition,
   });
-}
-
-function setVisible(mesh, visible) {
-  if (mesh.visible !== visible) mesh.visible = visible;
 }
 
 const ARENA_PALETTE = Object.freeze({
@@ -155,16 +149,18 @@ export function createDestructionFx(scene, options) {
   const stats = { spawned: 0, dropped: 0, reclaimed: 0, started: 0 };
   const sequences = [];
 
-  function addMesh(name, geometry, definition) {
-    const mesh = new Mesh(geometry, material(definition));
-    mesh.name = name;
-    mesh.visible = false;
-    return mesh;
+  function addBeam(index) {
+    const look = material({ color: GOLD, emissive: GOLD, emissiveIntensity: 3.4, opacity: 0.55 });
+    const mesh = new Mesh(BOX_GEOMETRY, look);
+    mesh.name = `fx:destruction:beam:${index}`;
+    stow(scene, mesh);
+    return leaf(mesh, look);
   }
 
-  function leaf(mesh) {
+  function leaf(mesh, look) {
     return {
       mesh,
+      look,
       active: false,
       age: 0,
       life: 1,
@@ -193,31 +189,10 @@ export function createDestructionFx(scene, options) {
     };
   }
 
-  function makePool(name, count, geometry, definition) {
-    const pool = [];
-    for (let index = 0; index < count; index += 1) {
-      pool.push(leaf(addMesh(`fx:destruction:${name}:${index}`, geometry, definition)));
-    }
-    return pool;
-  }
-
-  const spheres = makePool("sphere", DESTRUCTION_FX_CAP.spheres, SPHERE_GEOMETRY, {
-    color: FIRE,
-    emissive: FIRE,
-    emissiveIntensity: 2.2,
-    opacity: 0.9,
-  });
-  const debris = makePool("debris", DESTRUCTION_FX_CAP.debris, BOX_GEOMETRY, {
-    color: 0x55504a,
-    opacity: 0.96,
-    depthWrite: true,
-  });
-  const beams = makePool("beam", DESTRUCTION_FX_CAP.beams, BOX_GEOMETRY, {
-    color: GOLD,
-    emissive: GOLD,
-    emissiveIntensity: 3.4,
-    opacity: 0.55,
-  });
+  const loose = (count) => Array.from({ length: count }, () => leaf(new Object3D(), { color: WHITE, opacity: 1 }));
+  const spheres = loose(DESTRUCTION_FX_CAP.spheres);
+  const debris = loose(DESTRUCTION_FX_CAP.debris);
+  const beams = Array.from({ length: DESTRUCTION_FX_CAP.beams }, (_, index) => addBeam(index));
 
   function acquire(pool, priority) {
     let slot = pool.find((entry) => !entry.active);
@@ -261,29 +236,27 @@ export function createDestructionFx(scene, options) {
       sz: spec.sz ?? spec.sx ?? 1,
       s0: spec.s0 ?? 1,
       s1: spec.s1 ?? 1,
-      opacity0: spec.opacity ?? slot.mesh.material.opacity ?? 1,
+      opacity0: spec.opacity ?? slot.look.opacity ?? 1,
       fadeAt: spec.fadeAt ?? 0.78,
-      color0: spec.color0 ?? spec.color ?? slot.mesh.material.color,
-      color1: spec.color1 ?? spec.color ?? slot.mesh.material.color,
+      color0: spec.color0 ?? spec.color ?? slot.look.color,
+      color1: spec.color1 ?? spec.color ?? slot.look.color,
       emissive0: spec.emissive0 ?? spec.emissiveIntensity ?? 0,
       emissive1: spec.emissive1 ?? spec.emissiveIntensity ?? 0,
       ease: spec.ease !== false,
     });
     slot.mesh.position.set(spec.x ?? 0, spec.y ?? groundTop, spec.z ?? 0);
     slot.mesh.rotation.set(spec.rx ?? 0, spec.ry ?? 0, spec.rz ?? 0);
-    slot.mesh.material.color = slot.color0;
-    slot.mesh.material.emissive = spec.emissive ?? slot.mesh.material.emissive ?? slot.color0;
-    slot.mesh.material.emissiveIntensity = slot.emissive0;
-    slot.mesh.material.opacity = slot.opacity0;
-    slot.mesh.visible = true;
-    enter(scene, slot.mesh);
+    slot.look.color = slot.color0;
+    slot.look.emissive = spec.emissive ?? slot.look.emissive ?? slot.color0;
+    slot.look.emissiveIntensity = slot.emissive0;
+    slot.look.opacity = slot.opacity0;
+    if (pool === beams) enter(scene, slot.mesh);
     stats.spawned += 1;
     return slot;
   }
 
   function releaseLeaf(slot) {
     slot.active = false;
-    slot.mesh.visible = false;
     leave(slot.mesh);
   }
 
@@ -506,12 +479,12 @@ export function createDestructionFx(scene, options) {
     slot.mesh.rotation.y += slot.spinY * dt;
     slot.mesh.rotation.z += slot.spinZ * dt;
     const ease = slot.ease ? easeOut(t) : t;
-    const s = Math.max(0.001, slot.s0 + (slot.s1 - slot.s0) * ease);
-    slot.mesh.scale.set(slot.sx * s, slot.sy * s, slot.sz * s);
     const fade = t <= slot.fadeAt ? 1 : Math.max(0, 1 - (t - slot.fadeAt) / Math.max(1e-6, 1 - slot.fadeAt));
-    slot.mesh.material.opacity = Math.max(0.02, slot.opacity0 * fade);
-    slot.mesh.material.color = mixColor(slot.color0, slot.color1, t);
-    slot.mesh.material.emissiveIntensity = Math.max(0, slot.emissive0 + (slot.emissive1 - slot.emissive0) * t);
+    const s = Math.max(0.001, (slot.s0 + (slot.s1 - slot.s0) * ease) * (slot.kind === "debris" ? Math.sqrt(fade) : 1));
+    slot.mesh.scale.set(slot.sx * s, slot.sy * s, slot.sz * s);
+    slot.look.opacity = Math.max(0.02, slot.opacity0 * fade);
+    slot.look.color = mixColor(slot.color0, slot.color1, t);
+    slot.look.emissiveIntensity = Math.max(0, slot.emissive0 + (slot.emissive1 - slot.emissive0) * t);
     return true;
   }
 
@@ -527,6 +500,8 @@ export function createDestructionFx(scene, options) {
     for (const pool of [spheres, debris, beams]) {
       for (const slot of pool) if (slot.active && updateLeaf(slot, dt)) dirty = true;
     }
+    for (const slot of debris) if (slot.active) explosions.drawChip(slot.mesh, slot.look.color);
+    for (const slot of spheres) if (slot.active) explosions.drawSmoke(slot.mesh, slot.look.color, slot.look.opacity);
     return dirty;
   }
 

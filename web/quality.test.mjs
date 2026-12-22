@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { QUALITY_COARSE_QUERY, QUALITY_DEVICE, QUALITY_MONITOR, QUALITY_PIXEL_STEPS, QUALITY_PRESETS, QUALITY_SETTINGS, QUALITY_TIERS, createQuality, deviceTier, qualityFromSearch, qualitySetting, readDevice, rememberedQuality, renderSize } from "./quality.mjs";
+import { QUALITY_COARSE_QUERY, QUALITY_DEVICE, QUALITY_MONITOR, QUALITY_PIXEL_STEPS, QUALITY_PRESETS, QUALITY_SETTINGS, QUALITY_TIERS, createQuality, deviceTier, handheldDevice, qualityFromSearch, qualitySetting, readDevice, rememberedQuality, renderSize } from "./quality.mjs";
 
 const IPHONE = { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", touchPoints: 5, shortSide: 402 };
 const IPAD_MINI = { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15", touchPoints: 5, shortSide: 744 };
@@ -43,9 +43,9 @@ function feed(quality, frameMs, count = QUALITY_MONITOR.window) {
 test("medium drops bloom, pulses and depth of field and keeps the look and FXAA; low also drops the look and anti-aliasing and cuts the budgets further", () => {
   assert.deepEqual(Object.keys(QUALITY_PRESETS), ["high", "medium", "low"]);
   assert.deepEqual(QUALITY_TIERS, ["high", "medium", "low"]);
-  assert.deepEqual(QUALITY_PRESETS.high, { name: "high", bloom: true, pulses: true, look: true, dof: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 2, maxRenderPixels: 2073600, shadowMapSize: 2048 });
-  assert.deepEqual(QUALITY_PRESETS.medium, { name: "medium", bloom: false, pulses: false, look: true, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 1.5, maxRenderPixels: 1000000, shadowMapSize: 1024 });
-  assert.deepEqual(QUALITY_PRESETS.low, { name: "low", bloom: false, pulses: false, look: false, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "none", maxPixelRatio: 1.25, maxRenderPixels: 600000, shadowMapSize: 512 });
+  assert.deepEqual(QUALITY_PRESETS.high, { name: "high", bloom: true, pulses: true, look: true, dof: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 2, maxRenderPixels: 2073600, maxHandheldPixels: 1200000, shadowMapSize: 2048 });
+  assert.deepEqual(QUALITY_PRESETS.medium, { name: "medium", bloom: false, pulses: false, look: true, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 1.5, maxRenderPixels: 1000000, maxHandheldPixels: 850000, shadowMapSize: 1024 });
+  assert.deepEqual(QUALITY_PRESETS.low, { name: "low", bloom: false, pulses: false, look: false, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "none", maxPixelRatio: 1.25, maxRenderPixels: 600000, maxHandheldPixels: 600000, shadowMapSize: 512 });
   assert.deepEqual(QUALITY_SETTINGS, ["auto", "high", "medium", "low"]);
   assert.deepEqual(QUALITY_PIXEL_STEPS, [1, 0.7, 0.5]);
   assert.equal(qualitySetting("low"), "low");
@@ -164,6 +164,26 @@ test("renderSize caps the pixel ratio and the pixel budget of the tier", () => {
   assert.deepEqual([lowPhone.width, lowPhone.height, lowPhone.ratio], [503, 1093, 1.25]);
   const small = renderSize({ cssWidth: 0, cssHeight: 0, devicePixelRatio: 0 }, QUALITY_PRESETS.low);
   assert.deepEqual([small.width, small.height, small.ratio], [1, 1, 1]);
+});
+
+test("phones and small pads draw fewer pixels in the same tier, and large pads and desktops keep the full budget", () => {
+  for (const device of [IPHONE, IPAD_MINI, ANDROID_PHONE, MATEPAD_SE]) assert.equal(handheldDevice({ ...device, coarse: true }), true);
+  for (const device of [IPAD_PRO, TOUCH_LAPTOP]) assert.equal(handheldDevice({ ...device, coarse: true }), false);
+  for (const device of [MAC, { ...IPHONE, coarse: false }, { ...IPHONE, coarse: true, shortSide: 0 }, {}, undefined]) assert.equal(handheldDevice(device), false);
+
+  const phone = { cssWidth: 440, cssHeight: 956, devicePixelRatio: 3 };
+  const pocket = renderSize(phone, QUALITY_PRESETS.high, 1, true);
+  assert.deepEqual([pocket.width, pocket.height], [743, 1615]);
+  assert.deepEqual([renderSize(phone, QUALITY_PRESETS.high).width, renderSize(phone, QUALITY_PRESETS.high).height], [880, 1912]);
+  const mini = renderSize({ cssWidth: 744, cssHeight: 1133, devicePixelRatio: 2 }, QUALITY_PRESETS.medium, 1, true);
+  assert.deepEqual([mini.width, mini.height], [747, 1138]);
+  for (const preset of Object.values(QUALITY_PRESETS)) assert.ok(preset.maxHandheldPixels <= preset.maxRenderPixels, preset.name);
+  assert.ok(QUALITY_PRESETS.high.maxHandheldPixels > QUALITY_PRESETS.medium.maxHandheldPixels);
+
+  const quality = createQuality({ device: { ...IPHONE, coarse: true } });
+  assert.deepEqual([quality.preset.name, quality.handheld, quality.snapshot().handheld], ["high", true, true]);
+  assert.equal(createQuality({ device: IPAD_PRO }).handheld, false);
+  assert.equal(createQuality().handheld, false);
 });
 
 test("rememberedQuality keeps only a valid state and a clean trail", () => {

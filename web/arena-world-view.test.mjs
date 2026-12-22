@@ -305,7 +305,7 @@ test("the shared marker models show beacon SP and gate warning states", () => {
   assert.equal(byName.get("arena:marker:gate:north").mesh.scale.x, 1);
 });
 
-test("an awning cloth burns by transform and material, leaves the scene at its end state and resets whole", () => {
+test("an awning cloth burns by transform and material, is put away at its end state and resets whole", () => {
   const restore = withCanvas();
   try {
     const scene = buildScene("budget");
@@ -321,10 +321,10 @@ test("an awning cloth burns by transform and material, leaves the scene at its e
     assert.equal(entry.mesh.parent, root);
     covers.sync([{ id: entry.cover.id, state: "burned", t: 1 }], 1);
     assert.equal(entry.material, "charred");
-    assert.equal(entry.mesh.parent, null, "the burned cloth leaves the scene");
+    assert.equal(entry.mesh.visible, false, "the burned cloth is put away");
     assert.equal(entry.mesh.geometry, geometry, "the cloth keeps its geometry");
     covers.reset();
-    assert.equal(entry.mesh.parent, root);
+    assert.deepEqual([entry.mesh.parent, entry.mesh.visible], [root, true]);
     assert.equal(entry.material, "awning");
     assert.deepEqual([entry.mesh.scale.x, entry.mesh.scale.y, entry.mesh.scale.z], [1, 1, 1]);
   } finally {
@@ -350,15 +350,16 @@ test("water moves as one mesh on its vertical axis", () => {
   }
 });
 
-test("fire patches are pooled cards that leave the scene when they burn out", () => {
+test("fire patches are pooled cards that are put away when they burn out", () => {
   const restore = withCanvas();
   try {
     const w = setup({ only: "prop", dummies: false });
     assert.ok(w.run(120, () => w.log.some((e) => e.type === "fire-started")));
-    assert.ok(w.root.children.some((node) => node.name.startsWith("fx:arena:fire:")));
+    const burning = () => w.root.children.filter((node) => node.name.startsWith("fx:arena:fire:") && node.visible).length;
+    assert.ok(burning() > 0);
     w.run(30, () => w.demo.state.fires.length === 0);
     w.step();
-    assert.equal(w.root.children.filter((node) => node.name.startsWith("fx:arena:fire:")).length, 0);
+    assert.equal(burning(), 0);
     assert.ok(w.view.fires.snapshot().pool <= ARENA_VIEW.world.fires);
   } finally {
     restore();
@@ -399,7 +400,7 @@ test("the v9 effect modules take arena heading vectors, materials, zones and chu
       const scene = new Scene();
       const fx = createShellFx(scene, { groundTop: 0, shotAltitude: 0.55 });
       fx.update({ shots: [] }, [{ type: "shot-fired", x: 0, y: 0, heading, direction: "up", source: "player" }], 0);
-      return scene.children.filter((node) => node.userData?.kind === "muzzle-flash" && node.visible).map((node) => node.rotation.y).sort((a, b) => a - b);
+      return fx.drawn().filter((node) => node.userData?.kind === "muzzle-flash").map((node) => node.rotation.y).sort((a, b) => a - b);
     };
     const yawsY = flashYaws({ x: 0, y: 1 });
     const yawsX = flashYaws({ x: 1, y: 0 });
@@ -408,7 +409,7 @@ test("the v9 effect modules take arena heading vectors, materials, zones and chu
     assert.ok(Math.abs(yawsX[0] - Math.PI / 2) < 1e-9 && Math.abs(yawsX[1] - Math.PI) < 1e-9, `heading +x flashes at ${yawsX}`);
     const root = new Scene();
     const shell = createShellFx(root, { groundTop: 0, shotAltitude: 0.55 });
-    const kinds = () => root.children.filter((node) => node.visible && node.userData?.kind).map((node) => node.userData.kind);
+    const kinds = () => shell.drawn().map((node) => node.userData?.kind);
     shell.update({ shots: [] }, [{ type: "wall-hit", x: 3, y: 0, material: "steel", heading: { x: 1, y: 0 }, source: "player" }], 0);
     assert.ok(kinds().includes("steel-spark"), "a steel wall-hit without an element sparks");
     shell.update({ shots: [] }, [{ type: "shell-ricochet", x: 3, y: 0, heading: { x: -1, y: 0 }, surface: "rock" }], 0);
@@ -420,19 +421,22 @@ test("the v9 effect modules take arena heading vectors, materials, zones and chu
     shell.update({ shots: [] }, [{ type: "tank-hit", x: 5, y: 0, zone: "rear", cause: "shell", damage: 6 }], 0);
     assert.equal(kinds().filter((k) => k === "tank-spark").length, tankSparks, "an arena tank-hit is drawn by its armour-hit");
     shell.update({ shots: [{ id: 1, x: 0, y: 0, h: 1.2, dx: 0, dy: 1, faction: "player" }] }, [], 0);
-    const body = root.children.find((node) => node.name.startsWith("fx:shell:body:") && node.visible !== false);
+    const body = shell.drawn().find((node) => node.name.startsWith("fx:shell:body:"));
     assert.ok(Math.abs(body.position.y - (0.55 + 1.2)) < 1e-9, "a shell on a plateau flies at its height");
 
     const combat = createCombatFx(root, { groundTop: 0 });
     assert.equal(combat.handleEvents([{ type: "armour-hit", x: 1, y: 1, multiplier: 0 }]), true);
     assert.equal(combat.handleEvents([{ type: "armour-hit", x: 1, y: 1, multiplier: 1 }]), false);
 
-    const destruction = createDestructionFx(root, { explosions: createExplosions(root), groundTop: 0, isReducedMotion: () => false });
+    const explosions = createExplosions(root);
+    const destruction = createDestructionFx(root, { explosions, groundTop: 0, isReducedMotion: () => false });
     assert.equal(destruction.handleEvents([{ type: "chunk-collapsed", chunk: 3, x: 0, y: 0, heading: { x: 1, y: 0 } }]), true);
     destruction.update(0.05);
-    const debris = root.children.filter((node) => node.name.startsWith("fx:destruction:debris:") && node.parent);
+    explosions.step(0);
+    const chips = root.children.find((node) => node.name === "fx:blast:chips");
+    const debris = Array.from({ length: chips.count }, (_, i) => chips.getMatrixAt(i)).filter((m) => Math.hypot(m[0], m[1], m[2]) > 0.0005);
     assert.ok(debris.length >= 6);
-    const mean = debris.reduce((s, node) => s + node.position.x, 0) / debris.length;
+    const mean = debris.reduce((sum, m) => sum + m[12], 0) / debris.length;
     assert.ok(mean > 0.05, `debris flies along the shell (${mean.toFixed(3)})`);
     assert.equal(destruction.handleEvents([{ type: "prop-triggered", prop: 2, kind: "ammo-dump", x: 4, y: 4, blast: 5 }]), true);
 
@@ -457,7 +461,7 @@ test("the budget scene with tank views stays inside 220 meshes apart from transi
     const groups = meshGroups(w.root);
     assert.equal(groups.other, 0);
     assert.equal(groups.tanks, B.tanks * B.tankMeshes);
-    const parkedCovers = w.view.covers.entries.filter((entry) => !entry.mesh.parent).length;
+    const parkedCovers = w.view.covers.entries.filter((entry) => !entry.mesh.visible).length;
     assert.equal(groups.world, w.view.meshes.length - parkedCovers);
     assert.ok(groups.world + groups.tanks <= B.sceneMeshes, `${groups.world + groups.tanks} meshes`);
     assert.ok(groups.world + groups.tanks + groups.scars <= B.sceneMeshes, `${groups.world + groups.tanks + groups.scars} meshes with scars`);

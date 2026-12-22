@@ -1,4 +1,5 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { createFxBatch } from "./fx-batch.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 
 export const COMBAT_FX_CAP = Object.freeze({ box: 32, card: 16 });
@@ -28,6 +29,7 @@ export function createCombatFx(scene, options = {}) {
   const materials = new Map();
   const boxPool = [];
   const cardPool = [];
+  const batches = new Map();
   const stats = { spawned: 0, dropped: 0, reclaimed: 0, peak: 0 };
   let live = 0;
 
@@ -36,8 +38,15 @@ export function createCombatFx(scene, options = {}) {
     if (!cached) {
       cached = new MeshStandardMaterial(MATERIAL_DEFS[name]);
       materials.set(name, cached);
+      const box = name === "block";
+      batches.set(cached, createFxBatch(scene, { name: `fx:combat:${name}`, geometry: box ? uv2BoxGeometry(1, 1, 1) : flatCardGeometry(1, 1), material: cached, cap: box ? COMBAT_FX_CAP.box : COMBAT_FX_CAP.card }));
     }
     return cached;
+  }
+
+  function flush() {
+    for (const pool of [boxPool, cardPool]) for (const leaf of pool) if (leaf.active) batches.get(leaf.mesh.material).add(leaf.mesh);
+    for (const batch of batches.values()) batch.flush();
   }
 
   function makeLeaf(pool, poolName, geometry) {
@@ -98,7 +107,6 @@ export function createCombatFx(scene, options = {}) {
   function release(leaf) {
     leaf.active = false;
     live -= 1;
-    if (leaf.mesh) leaf.mesh.visible = false;
   }
 
   function spawn(poolName, spec) {
@@ -109,7 +117,6 @@ export function createCombatFx(scene, options = {}) {
     if (!leaf.mesh) {
       leaf.mesh = new Mesh(geometry, material(spec.material));
       leaf.mesh.name = leaf.tag;
-      scene.add(leaf.mesh);
     } else if (leaf.mesh.material !== material(spec.material)) {
       leaf.mesh.material = material(spec.material);
     }
@@ -134,7 +141,6 @@ export function createCombatFx(scene, options = {}) {
     leaf.bz = spec.bz ?? 1;
     leaf.mesh.position.set(spec.x, spec.y, spec.z);
     leaf.mesh.rotation.set(spec.rx ?? 0, spec.ry ?? 0, spec.rz ?? 0);
-    leaf.mesh.visible = true;
     stats.spawned += 1;
     live += 1;
     if (live > stats.peak) stats.peak = live;
@@ -227,20 +233,23 @@ export function createCombatFx(scene, options = {}) {
         mesh.scale.set(leaf.bx * s, leaf.by * s, leaf.bz * s);
       }
     }
+    flush();
     return dirty;
   }
 
   function clear() {
     for (const pool of [boxPool, cardPool]) {
       for (const leaf of pool) {
-        if (leaf.mesh) scene.remove(leaf.mesh);
         leaf.mesh = null;
         leaf.active = false;
       }
       pool.length = 0;
     }
     live = 0;
+    flush();
   }
+
+  for (const name of Object.keys(MATERIAL_DEFS)) material(name);
 
   function snapshot() {
     let liveBox = 0;
