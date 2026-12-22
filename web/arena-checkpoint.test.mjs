@@ -31,7 +31,7 @@ function fixture(name) {
   return JSON.parse(readFileSync(new URL(`../slice/fixtures/v1/${name}`, import.meta.url), "utf8"));
 }
 
-function liveCheckpoint(storage, { level = 1, screen = "play" } = {}) {
+function liveCheckpoint(storage, { stage = STAGE_01_ENCOUNTER.id, screen = "play" } = {}) {
   const sim = createArenaSlice(STAGE_01_ENCOUNTER, { seed: 5 });
   for (let k = 0; k < 120; k += 1) stepArenaSlice(sim, { move: { x: 0, y: 1 }, fire: k % 30 === 0 });
   const current = { sim, screen };
@@ -42,7 +42,7 @@ function liveCheckpoint(storage, { level = 1, screen = "play" } = {}) {
     events: null,
     document: null,
     now: () => now,
-    level: () => level,
+    stage: () => stage,
     current: () => current,
     restore: (snapshot) => {
       restored = snapshot;
@@ -69,7 +69,7 @@ test("the arena checkpoint writes a version-2 campaign envelope under its own ke
   assert.equal(storage.map.has("3dbattlecity:checkpoint:v1"), false);
   assert.deepEqual([...new Set(storage.writes)], [ARENA_CHECKPOINT.key]);
   const summary = checkpoint.summary();
-  assert.equal(summary.level, 1);
+  assert.equal(summary.stage, STAGE_01_ENCOUNTER.id);
   assert.equal(summary.stageStart, false);
   assert.match(summary.label, /^继续游戏 · 第一关 · 集市广场 · 分数 /);
   assert.doesNotMatch(summary.label, /从本关开头/);
@@ -116,7 +116,7 @@ test("a mutator checkpoint is offered only to the same stage variant", () => {
     storage,
     events: null,
     document: null,
-    level: () => 1,
+    stage: () => STAGE_01_ENCOUNTER.id,
     accepts: (snapshot) => sameArenaCheckpointMutators(snapshot, ids),
     current: () => ({ sim, screen: "play", medalEvents: [{ type: "style-kill", kind: "crush", target: 8 }] }),
     restore: () => true,
@@ -129,7 +129,7 @@ test("a mutator checkpoint is offered only to the same stage variant", () => {
   assert.equal(sameArenaCheckpointMutators(wire, []), false);
   assert.equal(sameArenaCheckpointMutators(fixture("v1-stage1-brick-courtyard.json"), []), true);
   assert.equal(sameArenaCheckpointMutators(fixture("v1-stage1-brick-courtyard.json"), ["elite"]), false);
-  assert.equal(make(["elite"]).summary().level, 1);
+  assert.equal(make(["elite"]).summary().stage, STAGE_01_ENCOUNTER.id);
   assert.equal(make([]).summary(), null);
   assert.equal(make([]).continueSaved().restored, false);
   assert.equal(make(["elite"]).continueSaved().restored, true);
@@ -184,13 +184,13 @@ test("a version-2 checkpoint takes precedence over the read-only v1 migration so
   assert.doesNotMatch(summary.label, /从本关开头/);
 });
 
-test("malformed, wrong-level and disabled checkpoints are not offered or written", () => {
+test("malformed, wrong-stage and disabled checkpoints are not offered or written", () => {
   const malformed = memoryStorage({ [ARENA_CHECKPOINT.key]: "{broken" });
   assert.equal(liveCheckpoint(malformed).checkpoint.summary(), null);
-  const wrongLevel = memoryStorage();
-  const writer = liveCheckpoint(wrongLevel);
+  const wrongStage = memoryStorage();
+  const writer = liveCheckpoint(wrongStage);
   writer.checkpoint.writeCheckpoint();
-  assert.equal(liveCheckpoint(wrongLevel, { level: 2 }).checkpoint.summary(), null);
+  assert.equal(liveCheckpoint(wrongStage, { stage: "stage-02" }).checkpoint.summary(), null);
   const storage = memoryStorage();
   const sim = createArenaSlice(STAGE_01_ENCOUNTER, { seed: 1 });
   const checkpoint = createArenaCheckpoint({
@@ -198,7 +198,7 @@ test("malformed, wrong-level and disabled checkpoints are not offered or written
     storage,
     events: null,
     document: null,
-    level: () => 1,
+    stage: () => STAGE_01_ENCOUNTER.id,
     current: () => ({ sim, screen: "play" }),
   });
   assert.equal(checkpoint.writeCheckpoint(), false);

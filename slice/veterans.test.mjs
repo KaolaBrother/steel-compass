@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { ARENA_REGISTRY, registeredStage } from "./arenas/registry.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { applyDamage, fireShell } from "./ballistics.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
@@ -40,7 +40,7 @@ test("enemies wear each hit thinner once the carried build passes six cards, and
 });
 
 test("strongpoints and bosses are hardened by the same build, the player never", () => {
-  const { stage } = ARENA_REGISTRY[6];
+  const { stage } = registeredStage("stage-07");
   const build = DECK.slice(0, VETERANS.cards[1]);
   const breach = createArenaSlice(stage, { seed: 1, build });
   assert.ok(breach.state.strongpoints.length > 0);
@@ -52,7 +52,7 @@ test("strongpoints and bosses are hardened by the same build, the player never",
 });
 
 test("a blast beside a strongpoint hits it once", () => {
-  const { stage } = ARENA_REGISTRY[6];
+  const { stage } = registeredStage("stage-07");
   const sim = createArenaSlice(stage, { seed: 1, build: ["he-shells"] });
   const { state } = sim;
   const safe = () => {
@@ -85,7 +85,7 @@ test("a boss drives in past a tank parked on its gate instead of waiting for it"
 });
 
 test("a supply earned over a bridge deck lands on firm ground", () => {
-  const { stage } = ARENA_REGISTRY[3];
+  const { stage } = registeredStage("stage-04");
   const landed = (at) => {
     const sim = createArenaSlice(stage, { seed: 1 });
     const { state, ctx } = sim;

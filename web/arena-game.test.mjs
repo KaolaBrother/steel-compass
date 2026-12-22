@@ -83,6 +83,29 @@ test("the flow restores a checkpoint screen without carrying an old ending", () 
 });
 
 
+test("the flow stops at a chapter card or a scene before the intro and after the results, never in a fight", () => {
+  const flow = createArenaFlow({ introSeconds: Infinity });
+  assert.equal(flow.interlude("chapter"), true);
+  assert.equal(flow.screen, "chapter");
+  assert.equal(flow.running(), false);
+  flow.update(ARENA_FLOW.chapterSeconds, { outcome: "level-complete", offer: true });
+  assert.equal(flow.screen, "chapter");
+  assert.equal(flow.clock, ARENA_FLOW.chapterSeconds);
+  assert.equal(flow.togglePause(), false);
+  assert.equal(flow.interlude("scene"), true);
+  flow.restart();
+  assert.equal(flow.screen, "intro");
+  assert.equal(flow.interlude("over"), false);
+  flow.skip();
+  assert.equal(flow.interlude("scene"), false, "a fight is not interrupted");
+  flow.togglePause();
+  assert.equal(flow.interlude("scene"), false);
+  flow.togglePause();
+  flow.update(ARENA_FLOW.endSeconds, { outcome: "level-complete" });
+  assert.equal(flow.screen, "complete");
+  assert.equal(flow.interlude("scene"), true);
+});
+
 test("a restored session accepts an equal mutator stage built independently", () => {
   const ids = ["elite", "ironRain"];
   const savedStage = applyMutators(STAGE_01_ENCOUNTER, ids);
@@ -424,7 +447,7 @@ test("a control the player already used is not taught from the queue", () => {
   assert.deepEqual(teaching.waiting().sort(), ["armour", "backstep"]);
 });
 
-test("a callout marked in records v2 stays seen for the player", () => {
+test("a callout marked in the records stays seen for the player", () => {
   const seen = new Set(["unit-fast"]);
   const records = {
     seen: (id) => seen.has(id),
@@ -444,7 +467,7 @@ test("a callout marked in records v2 stays seen for the player", () => {
   assert.deepEqual(shownIds(again, state, [{ type: "enemy-spawned", enemy: 9, unit: "sapper", variant: "sapper", marked: false }]), []);
 });
 
-test("arena records persist seen flags in the v2 record", () => {
+test("arena records persist seen flags", () => {
   const store = new Map();
   const storage = {
     getItem: (key) => store.get(key) ?? null,
@@ -467,7 +490,7 @@ test("a Gauntlet stage neither writes nor offers the single-stage checkpoint", (
   assert.match(docs, /version-2 checkpoint is neither written nor offered there/);
 });
 
-test("the arena page reaches browser storage only through its records and checkpoint modules, which write only v2 keys", () => {
+test("the arena page reaches browser storage only through its records and checkpoint modules, which write only their current keys", () => {
   const files = readdirSync(new URL("./arena/", import.meta.url)).filter((f) => f.endsWith(".mjs"));
   assert.ok(files.includes("records.mjs"));
   assert.ok(files.includes("checkpoint.mjs"));
@@ -482,7 +505,7 @@ test("the arena page reaches browser storage only through its records and checkp
     assert.ok(!/3dbattlecity:/.test(text), `${file} names a storage key`);
   }
   const records = readFileSync(new URL("./arena/records.mjs", import.meta.url), "utf8");
-  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:gauntlet:run", "3dbattlecity:quality:session", "3dbattlecity:records:v1", "3dbattlecity:records:v2"]);
+  assert.deepEqual([...records.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:gauntlet:run", "3dbattlecity:quality:session", "3dbattlecity:records:v1", "3dbattlecity:records:v2", "3dbattlecity:records:v3"]);
   assert.deepEqual([...records.matchAll(/setItem\(([^,]+),/g)].map((m) => m[1]).sort(), ["ARENA_RECORDS.key", "ARENA_RECORDS.qualityKey", "ARENA_RECORDS.runKey"]);
   const checkpoint = readFileSync(new URL("./arena/checkpoint.mjs", import.meta.url), "utf8");
   assert.deepEqual([...checkpoint.matchAll(/"(3dbattlecity:[^"]+)"/g)].map((m) => m[1]).sort(), ["3dbattlecity:checkpoint:v1", "3dbattlecity:checkpoint:v2"]);
@@ -537,12 +560,11 @@ test("the page owns its keys and hint chips, and every card reads in Chinese", (
   for (const card of CARDS) assert.match(card.desc, /[\u4e00-\u9fff]/, `${card.id} has a Chinese description`);
 });
 
-test("each registered stage plays the music track of its number", () => {
+test("each registered stage plays the music track its entry names", () => {
   const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
-  assert.match(game, /level: entry\.number/);
-  assert.match(game, /bgm\.setStage\(chosen\.level\)/);
+  assert.match(game, /bgm\.setStage\(chosen\.track\)/);
   const tracks = readdirSync(new URL("./audio/bgm/", import.meta.url));
-  for (const entry of ARENA_REGISTRY) assert.ok(tracks.includes(`stage-${String(entry.number).padStart(2, "0")}.mp3`), `stage ${entry.number} has its track`);
+  for (const entry of ARENA_REGISTRY) assert.ok(tracks.includes(`stage-${String(entry.track).padStart(2, "0")}.mp3`), `${entry.stage.id} has its track`);
 });
 
 test("the sound warm-up starts at boot and its frames stay out of the quality monitor", () => {

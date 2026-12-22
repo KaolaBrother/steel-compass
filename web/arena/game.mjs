@@ -17,6 +17,7 @@ import { arsenalLevels } from "../../slice/arsenal.mjs";
 import { serviceXp } from "../../slice/service.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
 import { hydrateArenaCampaignSnapshot } from "../../slice/arena-snapshot.mjs";
+import { chapterOf, opensChapter } from "../../slice/arenas/chapters.mjs";
 import { ARENA_VIEW, CROWN, HULLS, LOADOUT, SIM, difficultyKey } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
@@ -33,13 +34,13 @@ import { createPickupFx } from "../pickup-fx.mjs";
 import { createQuality, readDevice, renderSize } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
 import { clampFocus, createFollowCamera, fitFollowView, playFootprint, poseFor, viewClass, viewFootprint } from "./camera.mjs";
-import { createArenaFlow } from "./flow.mjs";
+import { ARENA_FLOW, createArenaFlow } from "./flow.mjs";
 import { createArenaCheckpoint, sameArenaCheckpointMutators } from "./checkpoint.mjs";
 import { createArenaHud } from "./hud.mjs";
 import { createMinimap } from "./minimap.mjs";
 import { createOrders } from "./orders.mjs";
 import { createArenaInput } from "./input.mjs";
-import { MAP_LABELS, createArenaCampaignMap } from "./campaign-map.mjs";
+import { MAP_LABELS, createCampaignMenu } from "./campaign-map.mjs";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
 import { createLoadoutFx } from "./loadout-fx.mjs";
 import { createFieldFx } from "./field-fx.mjs";
@@ -53,13 +54,14 @@ import { countMeshes, createFrameStats, installPassCounter, meshGroups } from ".
 import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, serviceModel, showStageRefusal } from "./screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, sessionFromSim, worldToScreen } from "./session.mjs";
 import { paintById, paintPalette } from "./paints.mjs";
-import { createArenaRecords } from "./records.mjs";
+import { CHAPTER_SEEN, createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
-import { DAY_PARAM, RUN_PARAM, mapHref, routeStage, runHref, stageHref, stagePageTitle } from "./stage-route.mjs";
+import { DAY_PARAM, RUN_PARAM, mapHref, routeStage, runHref, stageHref, stagePageTitle, storyHref } from "./stage-route.mjs";
 import { createBars } from "./bars.mjs";
 import { createBaseViews } from "./bases.mjs";
 import { createSideTags } from "./sides.mjs";
+import { createStory } from "./story.mjs";
 import { poolBudget, stageRoster } from "./tank-roster.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { loadUnitModels } from "./unit-models.mjs";
@@ -102,22 +104,27 @@ const PROVING_STAGES = Object.freeze(Object.fromEntries(
   [PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING, LANE_STAGE].map((stage) => [stage.id, stage]),
 ));
 
-function chosenStage() {
+function stageFace({ stage, number, title, hour, theme, track }) {
+  return { stage, number, level: number, title, hour, theme, track };
+}
+
+function chosenStage(records) {
   const kit = ARENA_KITS[params.get("kit")] ?? null;
   if (!kit) {
     const proving = PROVING_STAGES[params.get("stage")] ?? null;
-    if (proving) return { stage: proving, number: null, level: proving.level, title: proving.name, hour: "sun", next: null, last: false };
-    if (params.get(RUN_PARAM) === "gauntlet") return { gauntlet: true };
-    if (!params.has("stage")) return { map: true };
-    const route = routeStage(window.location.search);
+    if (proving) return { stage: proving, number: null, level: proving.level, theme: proving.level, track: proving.level, title: proving.name, hour: "sun", next: null, last: false };
+    const run = params.get(RUN_PARAM);
+    if (run === "gauntlet") return { gauntlet: true };
+    const tale = run === "story" ? records.story().entry : null;
+    if (tale === null && !params.has("stage")) return { map: true };
+    const route = routeStage(tale === null ? window.location.search : stageHref("", tale.number));
     if (route.entry === null) return { refused: route };
-    const { entry } = route;
-    return { stage: entry.stage, number: entry.number, level: entry.number, title: entry.title, hour: entry.hour, next: route.next, last: route.last };
+    return { ...stageFace(route.entry), tale, next: route.next, last: route.last };
   }
   const levels = Object.keys(kit.hours).map(Number);
   const asked = Number(params.get("theme"));
   const level = levels.includes(asked) ? asked : levels[0];
-  return { stage: kit.stage, number: null, level, title: kit.title, hour: kit.hours[level], look: kit.looks?.[level], next: null, last: false };
+  return { stage: kit.stage, number: null, level, theme: level, track: level, title: kit.title, hour: kit.hours[level], look: kit.looks?.[level], next: null, last: false };
 }
 const passCounter = installPassCounter(window);
 const log = [];
@@ -229,7 +236,8 @@ function pickupView(state) {
 }
 
 async function main() {
-  const chosen = chosenStage();
+  const records = createArenaRecords({ search: window.location.search });
+  const chosen = chosenStage(records);
   if (chosen.refused || chosen.map) bindEventGuards(window);
   if (chosen.refused) {
     document.title = stagePageTitle(ARENA_SCREEN_LABELS.unknownStage);
@@ -240,23 +248,20 @@ async function main() {
   }
   if (chosen.map) {
     document.title = stagePageTitle(MAP_LABELS.title);
-    const records = createArenaRecords({ search: window.location.search });
-    const map = createArenaCampaignMap(document.getElementById("screens"), {
+    const map = createCampaignMenu(document.getElementById("screens"), {
       records,
       gauntlet: () => ({ ...records.gauntlet(), day: dayFromParams() ?? gauntletDay() }),
-      onStart: (level) => window.location.assign(stageHref(window.location.search, level)),
+      onStory: () => window.location.assign(storyHref(window.location.search)),
+      onStart: (number) => window.location.assign(stageHref(window.location.search, number)),
       onGauntlet: () => window.location.assign(runHref(window.location.search)),
     });
-    map.update();
     document.body.dataset.screen = "map";
     Object.assign(report, { state: "map", map: map.state() });
     window.__arenaMap = map;
     return;
   }
   let gauntlet = null;
-  let records = null;
   if (chosen.gauntlet) {
-    records = createArenaRecords({ search: window.location.search });
     const day = dayFromParams();
     const stored = records.loadRun();
     const resumable = stored !== null && (day === null || stored.day.key === day.key);
@@ -264,11 +269,9 @@ async function main() {
     if (gauntlet.entry() === null || gauntlet.outcome !== null) gauntlet = createGauntlet({ day: day ?? gauntletDay() });
     const entry = gauntlet.entry();
     Object.assign(chosen, {
+      ...stageFace(entry),
       stage: gauntlet.stage(),
-      number: entry.number,
-      level: entry.number,
       title: `${ARENA_SCREEN_LABELS.gauntlet} · ${entry.title}`,
-      hour: entry.hour,
       next: null,
       last: false,
     });
@@ -285,7 +288,6 @@ async function main() {
   const stickBase = stickEl.querySelector(".stick-base");
   const stickNub = stickEl.querySelector(".stick-nub");
 
-  records = records ?? createArenaRecords({ search: window.location.search });
   const quality = createQuality({ search: window.location.search, setting: records.quality(), device: readDevice(window), memory: records.qualityMemory });
   const viewShortSide = () => Math.min(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
   const screenShort = Math.min(window.screen?.availWidth ?? 0, window.screen?.availHeight ?? 0);
@@ -350,7 +352,7 @@ async function main() {
   app.setCamera(camera);
 
   const lightPool = createLightPool(engine, quality.preset);
-  const theme = { ...stageTheme(chosen.level), lamps: [] };
+  const theme = { ...stageTheme(chosen.theme), lamps: [] };
   theme.fog = { ...theme.fog, density: theme.fog.density / ARENA_VIEW.camera.viewScale };
   const shadow = createShadowFollow(engine, { sun: theme.sun, ...shadowSpec(viewClass(viewShortSide())), mapSize: shadowMapSize });
   let lighting = applyStageTheme(engine, theme, quality.preset);
@@ -374,7 +376,7 @@ async function main() {
     const levels = arsenalLevels(records.stars());
     const { rank } = records.service(loadout.hull);
     if (gauntlet) return sessionFromSim(gauntlet.begin({ loadout, levels, rank }));
-    const build = chosen.number === null ? [] : records.build(chosen.number);
+    const build = chosen.number === null ? [] : records.build(chosen.stage.id);
     return createArenaSession(stage, { seed, loadout, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels, build, rank });
   };
   let session = freshSession(records.loadout(), seedFromParams());
@@ -433,10 +435,11 @@ async function main() {
   const hud = createArenaHud(hudRoot);
   const minimap = createMinimap(hudRoot, arena, theme.palette);
   const flow = createArenaFlow({ introSeconds: Infinity });
+  const story = createStory({ onScene: () => interlude("scene") });
   const teaching = createArenaTeaching({ records });
   const hints = createHintLayer(teachingRoot);
   const bgm = createBgm({ mix: () => audio.mixBus() });
-  bgm.setStage(chosen.level);
+  bgm.setStage(chosen.track);
   bgm.setScene("stage");
 
   let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
@@ -579,7 +582,37 @@ async function main() {
     screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour, mutators: fixed, build: session.sim.state.upgrades.picked }), { card: content, hint });
   }
 
-  function start(seed, { restore = null, fresh = false } = {}) {
+  function interlude(screen) {
+    flow.interlude(screen);
+    screens.sync(screen);
+    document.body.dataset.screen = screen;
+  }
+
+  function openIntro() {
+    flow.restart();
+    screens.sync("intro");
+    document.body.dataset.screen = "intro";
+    showIntro();
+  }
+
+  function openStory(entry) {
+    if (checkpoint.summary() !== null) {
+      openIntro();
+      return;
+    }
+    const opening = () => story.play("opening", entry, openIntro);
+    const chapter = chapterOf(entry);
+    if (!opensChapter(entry) || !records.markSeen(`${CHAPTER_SEEN}${chapter.id}`)) {
+      opening();
+      return;
+    }
+    story.play("chapter", entry, () => {
+      interlude("chapter");
+      screens.showChapter(chapter, opening);
+    });
+  }
+
+  function start(seed, { restore = null, fresh = false, tale = null } = {}) {
     if (loop !== null || restore !== null) {
       session = restore === null
         ? freshSession(records.loadout(), seed)
@@ -610,15 +643,15 @@ async function main() {
       note("restore", { level: restore.level, screen: restore.screen, stageStart: restore.stageStart, sourceVersion: restore.sourceVersion });
     } else {
       if (fresh) checkpoint.clear();
-      flow.restart();
-      showIntro();
+      if (tale === null) openIntro();
+      else openStory(tale);
     }
     note("start", { seed: session.seed, loadout: { ...session.sim.state.loadout } });
   }
 
   function restoreSnapshot(snapshot) {
     const hydrated = hydrateArenaCampaignSnapshot(snapshot);
-    if (hydrated.level !== chosen.number) return false;
+    if (hydrated.stage !== chosen.stage.id) return false;
     start(null, { restore: hydrated });
     return true;
   }
@@ -651,6 +684,10 @@ async function main() {
     return true;
   }
 
+  function nextEntry() {
+    return chosen.tale ? records.story().entry : chosen.next;
+  }
+
   const card = createLoadoutCard({
     onChange: (next) => {
       note("loadout-change", { ...next });
@@ -679,7 +716,7 @@ async function main() {
       }
       start(seedFromParams() + Math.floor(Math.random() * 1000), { fresh: true });
     },
-    onMap: () => window.location.assign(mapHref(window.location.search)),
+    onMenu: () => window.location.assign(mapHref(window.location.search)),
     quality: { value: quality.setting, onChange: (key) => chooseQuality(key) },
     onNext: () => {
       if (gauntlet) {
@@ -687,9 +724,13 @@ async function main() {
         window.location.assign(runHref(window.location.search));
         return;
       }
-      if (chosen.next === null) return;
-      note("next-stage", { from: chosen.number, to: chosen.next.number });
-      window.location.assign(stageHref(window.location.search, chosen.next.number));
+      const next = nextEntry();
+      if (next === null) return;
+      note("next-stage", { from: chosen.number, to: next.number });
+      const follows = next.stage.id === records.story().entry?.stage.id;
+      const leave = () => window.location.assign(follows ? storyHref(window.location.search) : stageHref(window.location.search, next.number));
+      if (chosen.tale) story.play("closing", chosen.tale, leave);
+      else leave();
     },
   });
 
@@ -704,6 +745,11 @@ async function main() {
   window.addEventListener("keydown", (event) => {
     unlockAudio();
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (flow.screen === "chapter") {
+      if (!event.repeat && screens.passChapter()) event.preventDefault();
+      return;
+    }
+    if (flow.screen === "complete" && !event.repeat) screens.stay();
     if (flow.screen === "intro") {
       if (!event.repeat && event.code === "KeyC" && checkpoint.summary() !== null) {
         if (continueSaved()) event.preventDefault();
@@ -731,7 +777,7 @@ async function main() {
 
   const checkpoint = createArenaCheckpoint({
     enabled: chosen.number !== null && gauntlet === null && autosaveEnabled(),
-    level: () => chosen.number,
+    stage: () => chosen.stage.id,
     accepts: (snapshot) => sameArenaCheckpointMutators(snapshot, mutators),
     current: () => ({ sim: session.sim, screen: flow.screen, medalEvents }),
     restore: restoreSnapshot,
@@ -817,7 +863,7 @@ async function main() {
     lightPool.crossfadeLamps(nearestLamps(arena.view.lamps, x, y, lampStyle), ARENA_GAME.lampFadeSeconds);
   }
 
-  start(session.seed);
+  start(session.seed, { tale: chosen.tale ?? null });
   document.body.dataset.screen = flow.screen;
   applyViewport();
   window.addEventListener("resize", scheduleViewport);
@@ -949,15 +995,20 @@ async function main() {
           screens.showResults(arenaResultsModel(state, { stageScore, service, mutators: active }), { next: { number: gauntlet.index + 1 }, last: false });
         }
       } else {
-        const medalResults = evaluateMedals(medalEvents, state, stage.medals ?? [], records.stage(chosen.number)?.medals);
+        const medalResults = evaluateMedals(medalEvents, state, stage.medals ?? [], records.stage(chosen.stage.id)?.medals);
         const earned = medalResults.filter((m) => m.earned).map((m) => m.id);
-        const { kept: best, service } = creditService(state, () => (chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned, build: state.upgrades.picked })));
+        const { kept: best, service } = creditService(state, () => (chosen.number === null ? null : records.recordClear(chosen.stage.id, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned, build: state.upgrades.picked })));
         note("records", { stage: chosen.number, best, medals: earned });
         const active = mutators.map((id) => {
           const choice = mutatorChoice(id);
           return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
         });
-        screens.showResults(arenaResultsModel(state, { ...(best ?? {}), service, medals: medalResults, mutators: active }), { next: chosen.next, last: chosen.last });
+        screens.showResults(arenaResultsModel(state, { ...(best ?? {}), service, medals: medalResults, mutators: active }), {
+          next: nextEntry(),
+          last: chosen.tale ? nextEntry() === null : chosen.last,
+          lastText: chosen.tale ? ARENA_SCREEN_LABELS.storyDone : null,
+          nextSeconds: chosen.tale ? ARENA_FLOW.nextSeconds : null,
+        });
       }
     }
     if (screen === "over" && outcomeShown === null) {
@@ -988,6 +1039,7 @@ async function main() {
       const { state } = session.sim;
       const result = loop.frame(flow.running() && !shots.blocksSim() ? seconds : 0);
       const offer = state.upgrades.drop?.phase === "offer";
+      if (flow.screen === "chapter" && flow.clock >= ARENA_FLOW.chapterSeconds) screens.passChapter();
       const screen = flow.update(seconds, { outcome: state.outcome, offer });
       if (screen !== previousScreen) {
         note("screen", { from: previousScreen, to: screen, time: state.time });

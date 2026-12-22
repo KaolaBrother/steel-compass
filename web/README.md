@@ -35,32 +35,34 @@ to the repository's `slice/` directory and `/game-revision.txt` reports the
 checkout's HEAD at server startup. Other paths serve files under `web/`,
 so the page also plays from a nested path on a static host.
 
-`index.html` loads `arena/game.mjs` as a module and boots the campaign map
-at the bare URL. `?stage=N` opens campaign stage N, `?run=gauntlet`
-the ten-stage 远征 run, `?day=YYYY-MM-DD` its day seed, `?phase=N` a mid-stage start,
+`index.html` loads `arena/game.mjs` as a module and boots the main menu
+at the bare URL. `?run=story` plays the story from the stage the record stands on,
+`?stage=N` opens campaign stage N, `?run=gauntlet` the 远征 run over every stage, `?day=YYYY-MM-DD` its day seed, `?phase=N` a mid-stage start,
 `?seed=N` a fixed seed, `?mut=<id>+<id>` mutators, `?kit=<name>` a proving-kit
 stage with `?theme=N` its look, `?quality=high|low` a quality tier,
 `?unlock=all` every stage, and `?save=0` disables the checkpoint autosave.
 
 `window.__arena` exposes the boot report and `snapshot()` — seed, stage, screen,
 flow and the live sim state (score, lives, enemies, player, loadout, charges) —
-for scripted checks; `window.__arenaMap` is the map while it is open.
+for scripted checks; `window.__arenaMap` is the main menu while it is open.
 
 ## Layout
 
 `arena/game.mjs` owns boot, routing, the frame loop and the checkpoint wiring.
 The arena page modules live in `arena/`:
 
-- `arena/flow.mjs` — the screen state machine (intro, playing, paused, results,
-  game over) built on `slice/screens.mjs` models.
-- `arena/campaign-map.mjs` — the campaign map: five hour groups of stage nodes,
-  the stage card, the 远征 panel and records badges; drawn into `#screens` while
-  no stage is bound.
+- `arena/flow.mjs` — the screen state machine (chapter card, scene, intro, playing,
+  paused, results, game over) built on `slice/screens.mjs` models.
+- `arena/campaign-map.mjs` — the main menu: the story button, difficulty and 画质,
+  the 章节回顾 of passed stages with their cards, and the 远征 card; drawn into
+  `#screens` while no stage is bound.
+- `arena/story.mjs` — the places where a dialogue script can play: before the
+  chapter card, before the loadout card and after the results.
 - `arena/screens.mjs`, `arena/hud.mjs`, `arena/loadout-card.mjs`,
   `arena/pick-screen.mjs`, `arena/teaching.mjs` — the DOM surfaces: stage intro
   and results, the playing HUD, the pre-stage loadout card, the upgrade pick
   screen and the first-run teaching overlay. `arena/quality-control.mjs` is the
-  画质 row (自动 / 高 / 低) the campaign map and the pause card share. `stage-flow.mjs` builds the
+  画质 row (自动 / 高 / 低) the main menu and the pause card share. `stage-flow.mjs` builds the
   results tally model and `stage-panels.mjs` draws it.
 - `arena/input.mjs` and `arena/orders.mjs` — mouse clicks route to ground or fire
   one big-cannon shot at a selected enemy. On touch, steer with the left stick
@@ -106,7 +108,7 @@ The arena page modules live in `arena/`:
   the per-stage engine session, `arena/checkpoint.mjs`/`arena/records.mjs` the
   campaign saves and records. Records also manage session storage for Gauntlet
   runs and automatic quality. See the [save rules](../docs/save-format.md) for
-  keys and v1 migration.
+  keys and the migration of older records.
 
 The shared modules in `web/` serve that page:
 

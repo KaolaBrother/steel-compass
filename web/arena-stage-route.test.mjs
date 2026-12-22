@@ -5,7 +5,7 @@ import { PROVING_STAGE } from "../slice/arenas/proving-stage.mjs";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
 import { arenaRefusalModel } from "./arena/screens.mjs";
-import { routeStage, stageHref, stagePageTitle } from "./arena/stage-route.mjs";
+import { routeStage, stageHref, stagePageTitle, storyHref } from "./arena/stage-route.mjs";
 
 const TWO = [ARENA_REGISTRY[0], { number: 2, stage: PROVING_STAGE, title: "第二关 · 试车场", hour: "sun" }];
 
@@ -59,5 +59,17 @@ test("the next stage's address keeps the page options and drops the proving kit"
   assert.equal(stageHref("?stage=1&seed=7&quality=full", 2), "?stage=2&seed=7&quality=full");
   assert.equal(stageHref("", 2), "?stage=2");
   assert.equal(stageHref("?kit=desert&theme=4&seed=3", 1), "?seed=3&stage=1");
+  assert.equal(stageHref("?run=story&seed=3", 4), "?seed=3&stage=4", "a replay leaves the story");
   assert.equal(stagePageTitle("第一关 · 集市广场"), "钢铁罗盘 · 第一关 · 集市广场");
+});
+
+test("the story's address names no stage and keeps the page options", () => {
+  assert.equal(storyHref(""), "?run=story");
+  assert.equal(storyHref("?stage=3&seed=7&quality=low"), "?seed=7&quality=low&run=story");
+  assert.equal(storyHref("?run=story"), "?run=story");
+});
+
+test("a stage opens by its id as well as by its number", () => {
+  assert.equal(routeStage("?stage=stage-04").entry.number, 4);
+  assert.equal(routeStage("?stage=stage-04").next.number, 5);
 });

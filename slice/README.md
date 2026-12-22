@@ -34,8 +34,9 @@ third for also beating par.
   compiles a spec into solids, chunks, tiers, ramps, water and the navigation
   mesh; `arena/rules.mjs` is the 11-rule stage checker (`ARENA_RULE_NAMES`).
 - `arenas/` — the ten authored stages `stage-01.mjs` … `stage-10.mjs`, the
-  proving grounds and `registry.mjs` (`ARENA_REGISTRY`: number, encounter,
-  Chinese title, hour).
+  proving grounds, `registry.mjs` (`ARENA_REGISTRY`: encounter, Chinese name,
+  chapter, hour, theme and track, numbered by place) and `chapters.mjs` (the five
+  chapters over the registry).
 - `objectives.mjs` — the five objective kinds `defend`, `hunt`, `escort`,
   `breach`, `hold`, their progress events and the beacon's threat warnings.
 - `ai/` — the enemy directors: `director.mjs` (phase rosters, wave dispatch),
@@ -60,7 +61,7 @@ third for also beating par.
   `absorbBeaconHit`.
 - `upgrades.mjs`, `medals.mjs`, `mutators.mjs`, `gauntlet.mjs` — the Gauntlet
   systems: per-run upgrade picks, medal earnings, the five stage mutators and
-  the ten-stage seeded run (`gauntletDay`).
+  the seeded run over every stage (`gauntletDay`).
 - `stakes.mjs` — score values, chain window/multiplier, life rules and
   `settleStage` (bonuses and stars).
 - `world-props.mjs` — prop definitions and the staged damage/collapse of world
@@ -68,8 +69,8 @@ third for also beating par.
 - `screens.mjs` — the DOM-free screen and HUD models: `LABELS` (title
   钢铁罗盘), `ARENA_HUD`/`ARENA_HUD_LABELS`, `arenaHudModel`, the map/intro/
   results models and `formatDuration`.
-- `arena-map.mjs` — the campaign-map model (`arenaMapGroups`): the five hour
-  groups over the registry.
+- `arena-map.mjs` — the chapter-review model (`chapterReview`) and the stage card
+  (`arenaStageCard`).
 - `arena-snapshot.mjs` — the v2 checkpoint schema: `captureArenaSnapshot`,
   `hydrateArenaSnapshot`, `hydrateArenaCampaignSnapshot`, and the v1→v2
   migration (reads a version-1 envelope's level/screen/score/lives/rng and

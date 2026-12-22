@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { ARENA_REGISTRY, registeredStage } from "./arenas/registry.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { fireShell } from "./ballistics.mjs";
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
@@ -57,7 +57,7 @@ test("every campaign stage has events, and a run with them repeats step by step 
     assert.ok(stage.events.length >= 3 && stage.events.every((kind) => FIELD_KINDS.includes(kind)), `stage ${number}`);
     assert.ok(stage.aces > 0 && stage.aces < 0.2, `stage ${number}`);
   }
-  const { stage } = ARENA_REGISTRY[1];
+  const { stage } = registeredStage("stage-02");
   const play = (sim, steps, bot) => {
     const log = [];
     for (let k = 0; k < steps && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, bot(sim)));
@@ -166,7 +166,7 @@ test("a hauler waits until fewer enemies than the field limit are left", () => {
 });
 
 test("no event starts while a boss is on the field", () => {
-  const { stage } = ARENA_REGISTRY[6];
+  const { stage } = registeredStage("stage-07");
   const sim = createArenaSlice(stage, { seed: 5, phase: stage.phases.findIndex((p) => p.objective.boss !== undefined) });
   assert.notEqual(sim.state.duel, null);
   const log = [];

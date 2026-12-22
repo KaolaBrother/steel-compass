@@ -6,20 +6,20 @@ import { validateStage } from "./ai/director.mjs";
 import { compileArena } from "./arena/compile.mjs";
 import { STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { ARENA_STAGES } from "./arena-snapshot.mjs";
+import { CHAPTERS, chapterGroups, chapterOf, opensChapter } from "./arenas/chapters.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
-import { ARENA_REGISTRY, nextRegisteredStage, registeredStage } from "./arenas/registry.mjs";
+import { ARENA_REGISTRY, LEGACY_STAGE_IDS, nextRegisteredStage, numberStages, registeredStage } from "./arenas/registry.mjs";
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
+import { createGauntlet, gauntletDay } from "./gauntlet.mjs";
 import { PICKUP_TYPES, canonicalPickupType } from "./pickups.mjs";
+import { chineseNumber } from "./screens.mjs";
 
-test("every registered stage compiles, passes the arena rules and the director's check, under a unique number", () => {
+test("every registered stage compiles, passes the arena rules and the director's check, and is numbered by its place", () => {
   assert.ok(ARENA_REGISTRY.length >= 1);
-  const numbers = new Set();
   const ids = new Set();
-  for (const entry of ARENA_REGISTRY) {
-    assert.ok(Number.isInteger(entry.number) && entry.number >= 1, `${entry.number} is a stage number`);
-    assert.ok(!numbers.has(entry.number), `stage ${entry.number} is registered twice`);
+  for (const [index, entry] of ARENA_REGISTRY.entries()) {
+    assert.equal(entry.number, index + 1);
     assert.ok(!ids.has(entry.stage.id), `${entry.stage.id} is registered twice`);
-    numbers.add(entry.number);
     ids.add(entry.stage.id);
     assert.match(entry.title, /[一-鿿]/, `stage ${entry.number} has a Chinese title`);
     assert.equal(typeof entry.hour, "string");
@@ -27,7 +27,51 @@ test("every registered stage compiles, passes the arena rules and the director's
     assert.deepEqual(evaluateArena(entry.stage.arena, { only: STAGE_RULE_NAMES }).failures, [], `stage ${entry.number} arena rules`);
     assert.deepEqual(validateStage(entry.stage, compiled).problems, [], `stage ${entry.number} encounter`);
   }
-  assert.deepEqual([...numbers], [...numbers].sort((a, b) => a - b), "the registry is in stage order");
+});
+
+function withMiddleStage() {
+  const stages = [...ARENA_REGISTRY];
+  stages.splice(3, 0, { ...ARENA_REGISTRY[2], stage: { ...ARENA_REGISTRY[2].stage, id: "stage-new" }, name: "新关" });
+  return numberStages(stages);
+}
+
+test("every number of an old save names a registered stage, and the table never grows", () => {
+  assert.deepEqual(Object.keys(LEGACY_STAGE_IDS), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  for (const id of Object.values(LEGACY_STAGE_IDS)) assert.ok(registeredStage(id), id);
+});
+
+test("a stage put in the middle moves the numbers after it, in the titles, the next stage and the expedition", () => {
+  const registry = withMiddleStage();
+  assert.deepEqual(registry.map((entry) => entry.number), registry.map((_, index) => index + 1));
+  assert.equal(registeredStage(4, registry).stage.id, "stage-new");
+  assert.equal(registeredStage("stage-04", registry).number, 5);
+  assert.equal(registeredStage("stage-04", registry).title, `第五关 · ${ARENA_REGISTRY[3].name}`);
+  assert.equal(registry.at(-1).title, `第十一关 · ${ARENA_REGISTRY.at(-1).name}`);
+  assert.equal(nextRegisteredStage(3, registry).stage.id, "stage-new");
+  assert.equal(nextRegisteredStage(registry.length, registry), null);
+  const run = createGauntlet({ day: gauntletDay("2026-01-05"), registry, state: { index: registry.length - 1, cleared: registry.length - 1, score: 1, lives: 1, time: 1, outcome: null, carry: null } });
+  assert.equal(run.entry().stage.id, ARENA_REGISTRY.at(-1).stage.id);
+});
+
+test("the five chapters hold every stage in order, and a new stage joins its chapter by its registry line", () => {
+  assert.deepEqual(CHAPTERS.map((chapter) => chapter.title), ["第一章 · 老城", "第二章 · 大漠", "第三章 · 雾河", "第四章 · 铁城", "第五章 · 围城"]);
+  for (const chapter of CHAPTERS) assert.match(chapter.line, /^[一-鿿，。]{8,30}$/);
+  for (const registry of [ARENA_REGISTRY, withMiddleStage()]) {
+    const groups = chapterGroups(registry);
+    assert.deepEqual(groups.flatMap((chapter) => chapter.entries), [...registry], "chapters follow the registry without a gap");
+    for (const chapter of groups) {
+      for (const [index, entry] of chapter.entries.entries()) {
+        assert.equal(chapterOf(entry).id, chapter.id);
+        assert.equal(opensChapter(entry, registry), index === 0);
+      }
+    }
+  }
+  const second = chapterGroups(withMiddleStage())[1];
+  assert.deepEqual(second.entries.map((entry) => entry.stage.id), ["stage-03", "stage-new", "stage-04"]);
+});
+
+test("stage numbers read in Chinese past ten", () => {
+  assert.deepEqual([1, 9, 10, 11, 19, 20, 25, 99, 100].map(chineseNumber), ["一", "九", "十", "十一", "十九", "二十", "二十五", "九十九", "100"]);
 });
 
 test("stage 1 is Market Plaza, and a stage is found by number or by id", () => {

@@ -1,7 +1,7 @@
 import { buildField } from "./nav.mjs";
 import { createArenaContext, createArenaSlice, stageRevision } from "./game-slice.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
-import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { ARENA_REGISTRY, LEGACY_STAGE_IDS } from "./arenas/registry.mjs";
 import { SnapshotError, hydrateCampaignSnapshot } from "./campaign-snapshot.mjs";
 import { createDrones } from "./drone.mjs";
 import { createBigGun } from "./loadout.mjs";
@@ -375,6 +375,7 @@ function hydrateVersion2ArenaCampaign(snapshot, options) {
     sourceVersion: ARENA_SNAPSHOT_VERSION,
     kind: ARENA_CAMPAIGN_KIND,
     screen: snapshot.screen,
+    stage: arena.stage.id,
     level,
     score,
     lives,
@@ -387,7 +388,7 @@ function hydrateVersion2ArenaCampaign(snapshot, options) {
 function hydrateVersion1ArenaCampaign(snapshot, options) {
   const legacy = hydrateCampaignSnapshot(snapshot);
   const stages = options.stages ?? ARENA_REGISTRY.map((entry) => entry.stage);
-  const stage = stages.find((s) => s.level === legacy.level);
+  const stage = stages.find((s) => s.id === LEGACY_STAGE_IDS[legacy.level]);
   if (!stage) fail("invalid-stage", `unknown arena campaign level: ${legacy.level}`);
   const seed = snapshot.slice.rng.state;
   const lives = legacy.slice.lives;
@@ -398,6 +399,7 @@ function hydrateVersion1ArenaCampaign(snapshot, options) {
     sourceVersion: 1,
     kind: ARENA_CAMPAIGN_KIND,
     screen: V1_CHECKPOINT_SCREENS[legacy.screen] ?? "play",
+    stage: stage.id,
     level: legacy.level,
     score: legacy.slice.score,
     lives,

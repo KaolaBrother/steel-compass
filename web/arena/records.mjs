@@ -1,4 +1,4 @@
-import { ARENA_REGISTRY } from "../../slice/arenas/registry.mjs";
+import { ARENA_REGISTRY, LEGACY_STAGE_IDS } from "../../slice/arenas/registry.mjs";
 import { LOADOUT_CHOICES, normalizeLoadout } from "../../slice/loadout.mjs";
 import { parseGauntlet, serializeGauntlet } from "../../slice/gauntlet.mjs";
 import { serviceRank } from "../../slice/service.mjs";
@@ -8,13 +8,15 @@ import { QUALITY_SETTINGS, qualitySetting, rememberedQuality } from "../quality.
 import { PAINT_START, openPaints, paintById } from "./paints.mjs";
 
 export const ARENA_RECORDS = Object.freeze({
-  key: "3dbattlecity:records:v2",
+  key: "3dbattlecity:records:v3",
+  v2Key: "3dbattlecity:records:v2",
   v1Key: "3dbattlecity:records:v1",
   runKey: "3dbattlecity:gauntlet:run",
   qualityKey: "3dbattlecity:quality:session",
-  version: 2,
-  stages: 10,
+  version: 3,
 });
+
+export const CHAPTER_SEEN = "chapter:";
 
 const HULLS = Object.freeze(LOADOUT_CHOICES.hull.map((choice) => choice.id));
 const SECRET_MEDALS = new Set(ARENA_REGISTRY.flatMap((entry) => (entry.stage.medals ?? []).filter((medal) => medal.secret === true).map((medal) => medal.id)));
@@ -39,8 +41,8 @@ function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isStage(level) {
-  return Number.isInteger(level) && level >= 1 && level <= ARENA_RECORDS.stages;
+function isId(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 64;
 }
 
 function isAmount(value) {
@@ -48,7 +50,7 @@ function isAmount(value) {
 }
 
 function emptyRecords() {
-  return { v: ARENA_RECORDS.version, unlockedThrough: 1, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null };
+  return { v: ARENA_RECORDS.version, passed: [], story: null, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null };
 }
 
 function stageEntry(stars, bestScore = null, bestTime = null, medals = [], build = []) {
@@ -59,7 +61,7 @@ function gauntletEntry({ day, cleared, score, time, mutators }) {
   return { day, cleared, score, time, mutators: [...mutators] };
 }
 
-function isGauntletRun(value) {
+function isGauntletRun(value, registry) {
   return (
     isPlainObject(value) &&
     typeof value.day === "string" &&
@@ -67,7 +69,7 @@ function isGauntletRun(value) {
     value.day.length <= 24 &&
     Number.isInteger(value.cleared) &&
     value.cleared >= 0 &&
-    value.cleared <= ARENA_RECORDS.stages &&
+    value.cleared <= registry.length &&
     isAmount(value.score) &&
     isAmount(value.time) &&
     Array.isArray(value.mutators) &&
@@ -81,50 +83,42 @@ function betterGauntlet(next, previous) {
   return next.time < previous.time;
 }
 
-export function seedFromV1(raw) {
-  const out = emptyRecords();
-  let value = null;
+function parseVersion(raw, version) {
   try {
-    value = raw === null || raw === undefined ? null : JSON.parse(raw);
-  } catch {
-    value = null;
-  }
-  if (!isPlainObject(value) || value.v !== 1) return out;
-  out.seeded = "v1";
-  if (isStage(value.unlockedThrough)) out.unlockedThrough = value.unlockedThrough;
-  if (isPlainObject(value.stages)) {
-    for (const [key, entry] of Object.entries(value.stages)) {
-      if (isStage(Number(key)) && isPlainObject(entry) && [1, 2, 3].includes(entry.stars)) out.stages[key] = stageEntry(entry.stars);
-    }
-  }
-  return out;
-}
-
-export function parseArenaRecords(raw) {
-  let value;
-  try {
-    value = JSON.parse(raw);
+    const value = JSON.parse(raw);
+    return isPlainObject(value) && value.v === version && isPlainObject(value.stages) ? value : null;
   } catch {
     return null;
   }
-  if (!isPlainObject(value) || value.v !== ARENA_RECORDS.version || !isStage(value.unlockedThrough) || !isPlainObject(value.stages)) return null;
+}
+
+function byStageId({ unlockedThrough, stages }) {
+  const numbers = Object.keys(LEGACY_STAGE_IDS);
+  return {
+    passed: numbers.filter((number) => Number(number) < unlockedThrough).map((number) => LEGACY_STAGE_IDS[number]),
+    stages: Object.fromEntries(numbers.filter((number) => isPlainObject(stages[number])).map((number) => [LEGACY_STAGE_IDS[number], stages[number]])),
+  };
+}
+
+function cleanRecords(value, registry) {
   const stages = {};
-  for (const [key, entry] of Object.entries(value.stages)) {
-    if (!isStage(Number(key)) || !isPlainObject(entry) || ![1, 2, 3].includes(entry.stars)) continue;
+  for (const [id, entry] of Object.entries(value.stages)) {
+    if (!isId(id) || !isPlainObject(entry) || ![1, 2, 3].includes(entry.stars)) continue;
     const bestScore = isAmount(entry.bestScore) ? entry.bestScore : null;
     const bestTime = isAmount(entry.bestTime) ? entry.bestTime : null;
-    const medals = Array.isArray(entry.medals) ? entry.medals.filter((m) => typeof m === "string" && m.length > 0 && m.length <= 64) : [];
-    stages[key] = stageEntry(entry.stars, bestScore, bestTime, medals, normalizeBuild(entry.build));
+    const medals = Array.isArray(entry.medals) ? entry.medals.filter(isId) : [];
+    stages[id] = stageEntry(entry.stars, bestScore, bestTime, medals, normalizeBuild(entry.build));
   }
   const seen = {};
   if (isPlainObject(value.seen)) {
-    for (const [key, entry] of Object.entries(value.seen)) if (key.length > 0 && key.length <= 64 && entry === true) seen[key] = true;
+    for (const [key, entry] of Object.entries(value.seen)) if (isId(key) && entry === true) seen[key] = true;
   }
   const service = {};
   for (const hull of HULLS) if (isAmount(value.service?.[hull])) service[hull] = Math.floor(value.service[hull]);
   return {
     v: ARENA_RECORDS.version,
-    unlockedThrough: value.unlockedThrough,
+    passed: [...new Set([...(Array.isArray(value.passed) ? value.passed.filter(isId) : []), ...Object.keys(stages)])],
+    story: isId(value.story) ? value.story : null,
     stages,
     seen,
     loadout: normalizeLoadout(value.loadout),
@@ -132,9 +126,23 @@ export function parseArenaRecords(raw) {
     quality: qualitySetting(value.quality),
     service,
     paint: paintById(value.paint).id,
-    gauntlet: isGauntletRun(value.gauntlet) ? gauntletEntry(value.gauntlet) : null,
-    seeded: value.seeded === "v1" ? "v1" : null,
+    gauntlet: isGauntletRun(value.gauntlet, registry) ? gauntletEntry(value.gauntlet) : null,
+    seeded: ["v1", "v2"].includes(value.seeded) ? value.seeded : null,
   };
+}
+
+export function parseArenaRecords(raw, registry = ARENA_REGISTRY) {
+  const value = parseVersion(raw, ARENA_RECORDS.version);
+  return value && cleanRecords(value, registry);
+}
+
+export function migrateRecords({ v1 = null, v2 = null }, registry = ARENA_REGISTRY) {
+  const second = parseVersion(v2, 2);
+  if (second) return cleanRecords({ ...second, ...byStageId(second), seeded: "v2" }, registry);
+  const first = parseVersion(v1, 1);
+  if (!first) return emptyRecords();
+  const { passed, stages } = byStageId(first);
+  return cleanRecords({ passed, stages: Object.fromEntries(Object.entries(stages).map(([id, entry]) => [id, { stars: entry.stars }])), seeded: "v1" }, registry);
 }
 
 export function starTotal(stages) {
@@ -153,7 +161,7 @@ export function secretTotal(stages) {
   return [...medalIds(stages)].filter((id) => SECRET_MEDALS.has(id)).length;
 }
 
-export function createArenaRecords({ storage = defaultStorage(), session = defaultSession(), search = "" } = {}) {
+export function createArenaRecords({ storage = defaultStorage(), session = defaultSession(), search = "", registry = ARENA_REGISTRY } = {}) {
   const unlockAll = new URLSearchParams(search).get("unlock") === "all";
 
   function read(key) {
@@ -175,8 +183,8 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
   }
 
   const raw = read(ARENA_RECORDS.key);
-  const parsed = raw === null ? null : parseArenaRecords(raw);
-  const data = parsed ?? seedFromV1(read(ARENA_RECORDS.v1Key));
+  const parsed = raw === null ? null : parseArenaRecords(raw, registry);
+  const data = parsed ?? migrateRecords({ v1: read(ARENA_RECORDS.v1Key), v2: read(ARENA_RECORDS.v2Key) }, registry);
   if (parsed === null) write();
 
   function stars() {
@@ -270,17 +278,36 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     return id;
   }
 
-  function stage(level) {
-    const entry = data.stages[level];
+  function place(id) {
+    return registry.findIndex((entry) => entry.stage.id === id);
+  }
+
+  function stage(id) {
+    const entry = data.stages[id];
     return entry ? { ...entry, medals: [...entry.medals], build: [...entry.build] } : null;
   }
 
-  function build(level) {
-    for (let k = level - 1; k >= 1; k -= 1) {
-      const kept = data.stages[k]?.build ?? [];
+  function build(id) {
+    for (let k = place(id) - 1; k >= 0; k -= 1) {
+      const kept = data.stages[registry[k].stage.id]?.build ?? [];
       if (kept.length > 0) return [...kept];
     }
     return [];
+  }
+
+  function passed() {
+    return registry.map((entry) => entry.stage.id).filter((id) => unlockAll || data.passed.includes(id));
+  }
+
+  function story() {
+    const entry = registry[place(data.story)] ?? registry.find(({ stage: { id } }) => !data.passed.includes(id)) ?? null;
+    return { entry, started: data.passed.length > 0 };
+  }
+
+  function restartStory() {
+    data.story = registry[0].stage.id;
+    for (const key of Object.keys(data.seen)) if (key.startsWith(CHAPTER_SEEN)) delete data.seen[key];
+    write();
   }
 
   function seen(id) {
@@ -288,44 +315,43 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
   }
 
   function markSeen(id) {
-    if (typeof id !== "string" || id.length === 0 || id.length > 64) return false;
+    if (!isId(id)) return false;
     if (data.seen[id] === true) return false;
     data.seen[id] = true;
     write();
     return true;
   }
 
-  function recordClear(level, { stars: earned, score, time, medals: earnedMedals = [], build: picked = [] }) {
-    if (!isStage(level) || ![1, 2, 3].includes(earned)) return null;
-    const previous = data.stages[level] ?? null;
+  function recordClear(id, { stars: earned, score, time, medals: earnedMedals = [], build: picked = [] }) {
+    if (place(id) < 0 || ![1, 2, 3].includes(earned)) return null;
+    const previous = data.stages[id] ?? null;
     const best = {
       newBestScore: previous !== null && previous.bestScore !== null && score > previous.bestScore,
       newBestTime: previous !== null && previous.bestTime !== null && time < previous.bestTime,
     };
     const merged = [...(previous?.medals ?? [])];
-    for (const id of earnedMedals) {
-      if (typeof id === "string" && id.length > 0 && id.length <= 64 && !merged.includes(id)) merged.push(id);
-    }
+    for (const medal of earnedMedals) if (isId(medal) && !merged.includes(medal)) merged.push(medal);
     const carried = normalizeBuild(picked);
     const kept = previous?.build ?? [];
-    data.stages[level] = stageEntry(
+    data.stages[id] = stageEntry(
       Math.max(earned, previous?.stars ?? 0),
       Math.max(score, previous?.bestScore ?? 0),
       Math.min(time, previous?.bestTime ?? time),
       merged,
       carried.length >= kept.length ? carried : kept,
     );
-    data.unlockedThrough = Math.max(data.unlockedThrough, Math.min(ARENA_RECORDS.stages, level + 1));
+    if (!data.passed.includes(id)) data.passed.push(id);
+    if (data.story === id) data.story = registry[place(id) + 1]?.stage.id ?? null;
     write();
     return best;
   }
 
   function gauntlet() {
-    return { unlocked: unlockAll || (data.stages[ARENA_RECORDS.stages]?.stars ?? 0) > 0, best: data.gauntlet ? { ...data.gauntlet, mutators: [...data.gauntlet.mutators] } : null };
+    return { unlocked: passed().includes(registry.at(-1).stage.id), best: data.gauntlet ? { ...data.gauntlet, mutators: [...data.gauntlet.mutators] } : null };
   }
 
   function recordGauntlet(run) {
-    if (!isGauntletRun(run)) return null;
+    if (!isGauntletRun(run, registry)) return null;
     const previous = data.gauntlet;
     if (previous !== null && !betterGauntlet(run, previous)) return { newBest: false };
     data.gauntlet = gauntletEntry(run);
@@ -380,6 +406,9 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     setPaint,
     stage,
     build,
+    passed,
+    story,
+    restartStory,
     seen,
     markSeen,
     recordClear,
@@ -388,20 +417,18 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     loadRun,
     saveRun,
     clearRun,
-    get unlockedThrough() {
-      return unlockAll ? ARENA_RECORDS.stages : data.unlockedThrough;
-    },
     snapshot: () => ({
       key: ARENA_RECORDS.key,
       seeded: data.seeded,
-      unlockedThrough: data.unlockedThrough,
+      passed: [...data.passed],
+      story: data.story,
       stars: starTotal(data.stages),
       loadout: { ...data.loadout },
       difficulty: difficulty(),
       quality: quality(),
       service: { ...data.service },
       paint: paint(),
-      stages: Object.fromEntries(Object.keys(data.stages).map((level) => [level, stage(level)])),
+      stages: Object.fromEntries(Object.keys(data.stages).map((id) => [id, stage(id)])),
       gauntlet: data.gauntlet ? { ...data.gauntlet, mutators: [...data.gauntlet.mutators] } : null,
     }),
   };

@@ -37,7 +37,13 @@ export function formatDuration(seconds) {
   return `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
 }
 
-const NUMERALS = Object.freeze(["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]);
+const DIGITS = Object.freeze(["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]);
+
+export function chineseNumber(n) {
+  if (!Number.isInteger(n) || n < 1 || n > 99) return String(n);
+  const tens = Math.floor(n / 10);
+  return `${tens > 1 ? DIGITS[tens] : ""}${tens > 0 ? "十" : ""}${DIGITS[n % 10]}`;
+}
 
 export const ARENA_HUD = Object.freeze({
   spPerPip: 2,
@@ -428,7 +434,7 @@ export function arenaHudModel(input, seams) {
   return {
     band: {
       stage: input.stage,
-      stageLabel: input.stageLabel ?? `第${NUMERALS[input.stage - 1] ?? input.stage}关`,
+      stageLabel: input.stageLabel ?? `第${chineseNumber(input.stage)}关`,
       lives: Math.max(0, Math.floor(input.lives)),
       livesDanger: input.lives <= STAKES.dangerLives,
       enemies: input.enemies ?? null,

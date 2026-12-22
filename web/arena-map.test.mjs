@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { arenaMapNodes, arenaStageCard, openThrough } from "../slice/arena-map.mjs";
+import { arenaStageCard, chapterReview } from "../slice/arena-map.mjs";
 import { SECRET_NAME } from "../slice/medals.mjs";
-import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
+import { ARENA_REGISTRY, numberStages } from "../slice/arenas/registry.mjs";
 import { compileArena } from "../slice/arena/compile.mjs";
 import { gauntletDay } from "../slice/gauntlet.mjs";
-import { GAUNTLET_MAP_LABELS, MAP_LABELS, arenaMapGroups, createArenaCampaignMap, paintArenaThumb } from "./arena/campaign-map.mjs";
+import { ARENA_RECORDS, createArenaRecords } from "./arena/records.mjs";
+import { GAUNTLET_MAP_LABELS, MAP_LABELS, createCampaignMenu, paintArenaThumb } from "./arena/campaign-map.mjs";
 import { STAGE_01_ENCOUNTER, STAGE_01_MEDALS } from "../slice/arenas/stage-01.mjs";
 import { QUALITY_LABELS, createQualityControl } from "./arena/quality-control.mjs";
 import { stageTheme } from "./stage-themes.mjs";
@@ -92,62 +93,59 @@ function fakeElement(tag = "div") {
 
 const doc = { createElement: (tag) => fakeElement(tag) };
 
-function fakeRecords(entries = {}, unlockedThrough = 1) {
-  return {
-    unlockedThrough,
-    stage: (level) => entries[level] ?? null,
-  };
+const PASS = { stars: 2, score: 5100, time: 71.4 };
+const id = (number) => ARENA_REGISTRY[number - 1].stage.id;
+
+function recordsThrough(count, { registry = ARENA_REGISTRY, medals = {} } = {}) {
+  const store = new Map();
+  const storage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  const records = createArenaRecords({ storage, session: null, registry });
+  for (const { stage } of registry.slice(0, count)) records.recordClear(stage.id, { ...PASS, medals: medals[stage.id] ?? [] });
+  return Object.assign(records, { kept: () => JSON.parse(store.get(ARENA_RECORDS.key)) });
 }
 
-function map(host, records, options = {}) {
-  const starts = [];
-  const m = createArenaCampaignMap(host, {
+function menu(records, options = {}) {
+  const host = fakeElement();
+  const calls = [];
+  const m = createCampaignMenu(host, {
     document: doc,
     records,
-    onStart: (level) => starts.push(level),
+    gauntlet: () => ({ ...records.gauntlet(), day: gauntletDay("2026-01-05") }),
+    onStory: () => calls.push("story"),
+    onStart: (number) => calls.push(number),
+    onGauntlet: () => calls.push("gauntlet"),
     ...options,
   });
-  m.update();
-  return { m, starts };
+  return { host, m, calls };
 }
 
-function nodeOf(host, level) {
-  return host.children[0].querySelectorAll?.("button")
-    ?? host.children[0].children.flatMap((g) => g.children[1].children).find((b) => b.dataset.level === String(level));
+function every(root) {
+  return [root, ...root.children.flatMap(every)];
 }
 
-function nodesOf(host) {
-  return host.children[0].children.flatMap((g) => g.children[1].children);
+function control(host, name) {
+  return every(host).find((node) => node.dataset.control === name) ?? null;
 }
 
-test("openThrough clamps the unlock frontier to the registry", () => {
-  assert.equal(openThrough(1), 1);
-  assert.equal(openThrough(0), 1);
-  assert.equal(openThrough(99), 10);
-  assert.equal(openThrough(undefined), 1);
-});
+function byClass(host, name) {
+  return every(host).filter((node) => node.classList.contains(name));
+}
 
-test("arenaMapNodes locks past the frontier, carries stars and earned medals, highlights the next stage", () => {
-  const nodes = arenaMapNodes({
-    unlockedThrough: 3,
-    entries: {
-      1: { stars: 3, medals: ["bell-toll", "banked-shell"] },
-      2: { stars: 1, medals: [] },
-    },
+test("chapterReview lists only passed stages under their chapters, with stars and earned medals", () => {
+  const review = chapterReview({
+    passed: [id(1), id(2), id(5)],
+    stage: (stage) => (stage === id(1) ? { stars: 3, medals: ["bell-toll", "banked-shell"] } : null),
   });
-  assert.equal(nodes.length, 10);
-  assert.equal(nodes[0].locked, false);
-  assert.equal(nodes[0].stars, 3);
-  assert.equal(nodes[2].locked, false);
-  assert.equal(nodes[3].locked, true);
-  assert.deepEqual(nodes[0].medals.map((m) => [m.id, m.earned]), STAGE_01_MEDALS.map((m) => [m.id, m.id === "bell-toll" || m.id === "banked-shell"]));
-  assert.equal(nodes[2].highlighted, true);
-  assert.equal(nodes[1].highlighted, false);
+  assert.deepEqual(review.map((chapter) => [chapter.title, chapter.stages.map((stage) => stage.number)]), [["第一章 · 老城", [1, 2]], ["第三章 · 雾河", [5]]]);
+  const [first, second] = review[0].stages;
+  assert.equal(first.stars, 3);
+  assert.deepEqual(first.medals.map((m) => [m.id, m.earned]), STAGE_01_MEDALS.map((m) => [m.id, m.id === "bell-toll" || m.id === "banked-shell"]));
+  assert.equal(second.stars, 0, "a stage passed in an old save without a record has no stars");
 });
 
 test("arenaStageCard returns records-backed model or null for a stranger", () => {
-  assert.equal(arenaStageCard(42, null), null);
-  const card = arenaStageCard(1, { stars: 2, bestScore: 5100, bestTime: 71.4, medals: ["bell-toll"] });
+  assert.equal(arenaStageCard("stage-42", null), null);
+  const card = arenaStageCard("stage-01", { stars: 2, bestScore: 5100, bestTime: 71.4, medals: ["bell-toll"] });
   assert.equal(card.title, "第一关 · 集市广场");
   assert.equal(card.stars, 2);
   assert.equal(card.bestScore, 5100);
@@ -156,127 +154,126 @@ test("arenaStageCard returns records-backed model or null for a stranger", () =>
   assert.equal(card.medals[1].name, "桶爆");
   const secret = STAGE_01_MEDALS.at(-1);
   assert.deepEqual([card.medals.at(-1).name, card.medals.at(-1).desc], [SECRET_NAME, secret.hint]);
-  const found = arenaStageCard(1, { stars: 1, medals: [secret.id] }).medals.at(-1);
+  const found = arenaStageCard("stage-01", { stars: 1, medals: [secret.id] }).medals.at(-1);
   assert.deepEqual([found.name, found.desc, found.earned], [secret.name, secret.desc, true]);
 });
 
-test("the map paints a node per stage with hour groups, thumbnails, stars and medal pips", () => {
-  const host = fakeElement();
-  const { m } = map(host, fakeRecords({ 1: { stars: 2, medals: ["bell-toll"] } }, 3));
-  const groups = host.children[0].children;
-  assert.deepEqual(arenaMapGroups().map((g) => [g.hour, g.entries.length]), groups.slice(0, arenaMapGroups().length).map((g) => [g.dataset.hour, g.children[1].children.length]));
-  assert.equal(groups[arenaMapGroups().length].dataset.hour, "gauntlet");
-  const node = nodeOf(host, 1);
-  assert.equal(node.dataset.locked, "false");
-  assert.equal(node.classList.contains("is-current"), false);
-  assert.equal(node.children[2].textContent, "集市广场");
-  assert.equal(nodeOf(host, 10).children[2].textContent, "最后的围城");
-  const stars = node.children[3].children;
-  assert.deepEqual(stars.map((s) => s.dataset.earned), ["true", "true", "false"]);
-  const medals = node.children[4].children;
-  assert.deepEqual(medals.map((s) => s.dataset.earned), ["true", "false", "false", "false"]);
-  const second = nodeOf(host, 2);
-  assert.equal(second.classList.contains("is-current"), true);
-  assert.equal(nodeOf(host, 3).classList.contains("is-current"), false);
-  assert.equal(nodeOf(host, 4).dataset.locked, "true");
+test("a new player sees one story button for the first stage, no review and a locked expedition", () => {
+  const { host, m, calls } = menu(recordsThrough(0));
+  const story = control(host, "story");
+  assert.match(story.textContent, /^开始故事第一章 · 老城第一关 · 集市广场$/);
+  assert.equal(control(host, "review").hidden, true);
+  const gauntlet = control(host, "gauntlet");
+  assert.equal(gauntlet.dataset.locked, "true");
+  assert.match(gauntlet.textContent, new RegExp(GAUNTLET_MAP_LABELS.locked));
+  assert.equal(m.chooseGauntlet(), false);
+  assert.equal(gauntlet.dataset.shaking, "true");
+  assert.equal(m.openGauntlet(), false);
   assert.equal(m.state().card, null);
+  assert.equal(m.open(id(1)), false, "a stage not passed has no card");
+  story.click();
+  assert.deepEqual(calls, ["story"]);
 });
 
-test("a locked node shakes and cannot be opened; an open node shows its card and starts it", () => {
-  const host = fakeElement();
-  const { m, starts } = map(host, fakeRecords({}, 2));
-  assert.equal(m.choose(4), false);
-  assert.equal(m.state().shaking, 4);
-  assert.equal(m.state().card, null);
-  assert.equal(m.choose(2), true);
-  assert.equal(m.state().card, 2);
-  const card = host.children[1];
+test("a returning player continues at the first stage not passed", () => {
+  const { host } = menu(recordsThrough(6));
+  assert.match(control(host, "story").textContent, /^继续故事第四章 · 铁城第七关 · 钢铁城门$/);
+  assert.equal(control(host, "review").hidden, false);
+});
+
+test("after the last stage the story button starts again and keeps every record", () => {
+  const records = recordsThrough(ARENA_REGISTRY.length);
+  const before = records.kept().stages;
+  const { host, calls } = menu(records);
+  const story = control(host, "story");
+  assert.match(story.textContent, new RegExp(`^${MAP_LABELS.again}`));
+  control(host, "difficulty-easy").click();
+  story.click();
+  assert.deepEqual(calls, ["story"]);
+  assert.equal(records.story().entry.stage.id, id(1));
+  assert.equal(records.kept().difficulty, "easy");
+  assert.deepEqual(records.kept().stages, before);
+});
+
+test("the chapter review shows the passed stages and replays one from its card", () => {
+  const { host, m, calls } = menu(recordsThrough(3, { medals: { [id(1)]: ["bell-toll"] } }));
+  assert.equal(m.state().view, "home");
+  control(host, "review").click();
+  assert.equal(m.state().view, "review");
+  assert.deepEqual(byClass(host, "campaign-group").map((group) => [group.dataset.chapter, group.children[1].children.length]), [["old-town", 2], ["desert", 1]]);
+  assert.equal(control(host, "stage-4"), null);
+  const node = control(host, "stage-1");
+  assert.equal(byClass(node, "map-node-name")[0].textContent, "集市广场");
+  assert.deepEqual(byClass(node, "map-star").map((star) => star.dataset.earned), ["true", "true", "false"]);
+  assert.deepEqual(byClass(node, "amap-medal").map((medal) => medal.dataset.earned), ["true", "false", "false", "false"]);
+  node.click();
+  assert.equal(m.state().card, id(1));
+  const card = byClass(host, "campaign-card")[0];
   assert.equal(card.hidden, false);
-  assert.match(card.textContent, /第二关 · 老城弯街/);
-  assert.match(card.textContent, /最佳得分/);
-  m.start();
-  assert.deepEqual(starts, [2]);
-  assert.equal(m.state().card, null);
-});
-
-test("the card lists each medal's ask with its earned state", () => {
-  const host = fakeElement();
-  const { m } = map(host, fakeRecords({ 1: { stars: 1, medals: ["drum-bloom"] } }, 2));
-  m.open(1);
-  const medalList = host.children[1].children[0].children[3];
-  const items = medalList.children;
+  assert.match(card.textContent, /第一关 · 集市广场/);
+  assert.match(card.textContent, /最佳得分5100/);
+  const items = byClass(card, "amap-card-medal");
   assert.equal(items.length, STAGE_01_MEDALS.length);
-  assert.equal(items[1].dataset.earned, "true");
-  assert.match(items[1].textContent, /桶爆/);
-  assert.match(items[1].textContent, /油桶连锁炸毁一辆坦克/);
-  assert.equal(items[0].dataset.earned, "false");
+  assert.deepEqual(items.map((item) => item.dataset.earned), ["true", "false", "false", "false"]);
+  assert.match(items[1].textContent, /桶爆用油桶连锁炸毁一辆坦克/);
   assert.deepEqual(items.map((item) => item.dataset.secret), ["false", "false", "false", "true"]);
   assert.match(items[3].textContent, new RegExp(SECRET_NAME));
+  assert.equal(control(host, "campaign-start").textContent, MAP_LABELS.replay);
+  control(host, "campaign-start").click();
+  assert.deepEqual(calls, [1]);
+  assert.equal(m.state().card, null);
+  control(host, "review").click();
+  assert.equal(byClass(host, "map-node").length, 3, "opening the review again draws nothing twice");
+  control(host, "review-close").click();
+  assert.equal(m.state().view, "home");
 });
 
-test("the gauntlet node sits after the ten stages and stays locked until stage ten clears", () => {
-  const host = fakeElement();
-  const { m } = map(host, fakeRecords({}, 4), { gauntlet: () => ({ unlocked: false, best: null, day: gauntletDay("2026-01-05") }) });
-  const gauntlet = host.children[0].children.at(-1);
-  const button = gauntlet.children[1].children[0];
-  assert.equal(button.dataset.control, "gauntlet");
-  assert.equal(button.dataset.locked, "true");
-  assert.match(button.getAttribute?.("aria-label") ?? button.attributes["aria-label"], /通关第十关后解锁/);
-  assert.equal(m.chooseGauntlet(), false);
-  assert.equal(m.state().gauntlet.unlocked, false);
-  assert.equal(m.state().gauntletCard, false);
+test("the menu follows a registry with more stages in the middle of a chapter", () => {
+  const stages = [...ARENA_REGISTRY];
+  for (let k = 0; k < 4; k += 1) stages.splice(1, 0, { ...ARENA_REGISTRY[0], stage: { ...ARENA_REGISTRY[0].stage, id: `stage-new-${k}` }, name: `新关${k}` });
+  const registry = numberStages(stages);
+  const { host, calls } = menu(recordsThrough(7, { registry }), { registry });
+  assert.match(control(host, "story").textContent, /第二章 · 大漠第八关 · 运河大桥/);
+  control(host, "review").click();
+  assert.deepEqual(byClass(host, "campaign-group").map((group) => group.children[1].children.length), [6, 1]);
+  control(host, "stage-7").click();
+  assert.match(byClass(host, "campaign-card")[0].textContent, /第七关 · 碉堡弧线/);
+  control(host, "campaign-start").click();
+  assert.deepEqual(calls, [7]);
 });
 
-test("the unlocked gauntlet card shows the day's mutators and best run, and start launches the run", () => {
-  const host = fakeElement();
-  const launched = [];
+test("the unlocked expedition card shows the day's mutators and best run, and start launches the run", () => {
   const day = gauntletDay("2026-01-05");
-  const info = { unlocked: true, best: { day: "2026-01-04", cleared: 7, score: 9000, time: 500, mutators: ["rush", "blackout"] }, day };
-  const { m } = map(host, fakeRecords({}, 10), { gauntlet: () => info, onGauntlet: () => launched.push("go") });
-  const button = host.children[0].children.at(-1).children[1].children[0];
+  const best = { day: "2026-01-04", cleared: 7, score: 9000, time: 500, mutators: ["rush", "blackout"] };
+  const { host, m, calls } = menu(recordsThrough(ARENA_REGISTRY.length), { gauntlet: () => ({ unlocked: true, best, day }) });
+  const button = control(host, "gauntlet");
   assert.equal(button.dataset.locked, "false");
-  assert.match(button.textContent, /7\/10/);
   button.click();
-  assert.equal(m.state().gauntletCard, true);
-  const card = host.children[1];
+  assert.equal(m.state().card, "gauntlet");
+  const card = byClass(host, "campaign-card")[0];
   assert.match(card.textContent, /今日种子 2026-01-05/);
   assert.match(card.textContent, /急行 ×1.15/);
   assert.match(card.textContent, /夜战 ×1.15/);
-  assert.match(card.textContent, /7\/10/);
+  assert.match(card.textContent, new RegExp(`7/${ARENA_REGISTRY.length}`));
   assert.match(card.textContent, /9000/);
-  assert.match(card.textContent, /十关连打/);
+  assert.match(card.textContent, /全部关卡连打/);
+  assert.doesNotMatch(card.textContent, new RegExp(GAUNTLET_MAP_LABELS.noBest));
   m.start();
-  assert.deepEqual(launched, ["go"]);
-  assert.equal(m.state().gauntletCard, false);
+  assert.deepEqual(calls, ["gauntlet"]);
+  assert.equal(m.state().card, null);
 });
 
-test("a gauntlet run with no record yet invites a first attempt", () => {
-  const host = fakeElement();
-  const info = { unlocked: true, best: null, day: gauntletDay("2026-02-14") };
-  const { m } = map(host, fakeRecords({}, 10), { gauntlet: () => info });
-  const button = host.children[0].children.at(-1).children[1].children[0];
-  assert.match(button.textContent, new RegExp(GAUNTLET_MAP_LABELS.mark));
+test("an expedition with no record yet says so, and a stage card hides the expedition's note", () => {
+  const { host, m } = menu(recordsThrough(ARENA_REGISTRY.length));
   m.openGauntlet();
-  assert.match(host.children[1].textContent, /暂无战绩/);
-  const card = host.children[1];
+  const card = byClass(host, "campaign-card")[0];
+  const note = byClass(host, "campaign-card-note")[0];
+  assert.match(card.textContent, new RegExp(GAUNTLET_MAP_LABELS.noBest));
+  assert.equal(note.hidden, false);
   m.close();
-  m.open(1);
-  assert.equal(m.state().gauntletCard, false);
+  m.open(id(1));
   assert.match(card.textContent, /标准时间/);
-  assert.equal(card.children[0].children[5].hidden, true);
-});
-
-test("records changes re-render the nodes on the next update", () => {
-  const entries = {};
-  const records = fakeRecords(entries, 1);
-  const host = fakeElement();
-  const { m } = map(host, records);
-  assert.equal(nodeOf(host, 2).dataset.locked, "true");
-  entries[1] = { stars: 3, medals: ["bell-toll"] };
-  records.unlockedThrough = 2;
-  assert.equal(m.update(0.016), true);
-  assert.equal(nodeOf(host, 2).dataset.locked, "false");
-  assert.equal(nodeOf(host, 2).classList.contains("is-current"), true);
+  assert.equal(note.hidden, true);
 });
 
 test("paintArenaThumb draws every view descriptor layer", () => {
@@ -293,71 +290,42 @@ test("paintArenaThumb draws every view descriptor layer", () => {
   assert.ok(arcs >= compiled.markers.gates.length + 2, `marker arcs ${arcs}`);
 });
 
-test("the map offers an easy / standard toggle after the existing children and keeps the choice in the records", () => {
-  let chosen = "normal";
-  const records = { ...fakeRecords({}, 2), difficulty: () => chosen, setDifficulty: (key) => (chosen = key) };
-  const host = fakeElement();
-  const { m } = map(host, records);
-  assert.equal(host.children[2].classList.contains("amap-wordmark"), true);
-  assert.equal(host.children[3].classList.contains("amap-tagline"), true);
-  const row = host.children[4];
-  assert.equal(row.classList.contains("amap-difficulty"), true);
+test("the menu offers the easy / standard choice and keeps it in the records", () => {
+  const records = recordsThrough(1);
+  const { host, m } = menu(records);
+  const row = byClass(host, "amap-difficulty")[0];
   assert.equal(row.attributes.role, "radiogroup");
-  assert.equal(row.hidden, false);
   const [label, easy, normal] = row.children;
   assert.equal(label.textContent, MAP_LABELS.difficulty);
   assert.deepEqual([easy.textContent, normal.textContent], ["简单", "标准"]);
   assert.deepEqual([easy.dataset.control, normal.dataset.control], ["difficulty-easy", "difficulty-normal"]);
   assert.deepEqual([easy.attributes["aria-checked"], normal.attributes["aria-checked"]], ["false", "true"]);
-  assert.equal(m.state().difficulty, "normal");
   easy.click();
-  assert.equal(chosen, "easy");
+  assert.equal(records.kept().difficulty, "easy");
   assert.equal(m.state().difficulty, "easy");
   assert.deepEqual([easy.attributes["aria-checked"], normal.attributes["aria-checked"]], ["true", "false"]);
   assert.equal(m.setDifficulty("hard"), "easy");
   normal.click();
-  assert.equal(chosen, "normal");
-  const bare = fakeElement();
-  const { m: plain } = map(bare, fakeRecords({}, 2));
-  assert.equal(bare.children[4].hidden, true);
-  assert.equal(plain.state().difficulty, "normal");
+  assert.equal(records.kept().difficulty, "normal");
 });
 
-test("the map offers the auto / high / medium / low quality choice after the difficulty row and keeps it in the records", () => {
-  let chosen = "auto";
-  const asked = [];
-  const records = { ...fakeRecords({}, 2), quality: () => chosen, setQuality: (key) => { asked.push(key); chosen = key; return chosen; } };
-  const host = fakeElement();
-  const { m } = map(host, records);
-  assert.equal(host.children[4].classList.contains("amap-difficulty"), true);
-  const row = host.children[5];
-  assert.equal(row.classList.contains("quality-row"), true);
+test("the menu offers the auto / high / medium / low quality choice and keeps it in the records", () => {
+  const records = recordsThrough(1);
+  const { host, m } = menu(records);
+  const row = byClass(host, "quality-row")[0];
   assert.equal(row.attributes.role, "radiogroup");
   assert.equal(row.attributes["aria-label"], QUALITY_LABELS.title);
-  assert.equal(row.hidden, false);
-  const [label, auto, high, medium, low] = row.children;
-  assert.equal(row.children.length, 5);
+  const [label, ...choices] = row.children;
   assert.equal(label.textContent, "画质");
-  assert.deepEqual([auto, high, medium, low].map((b) => b.textContent), ["自动", "高", "中", "低"]);
-  assert.deepEqual([auto, high, medium, low].map((b) => b.dataset.control), ["quality-auto", "quality-high", "quality-medium", "quality-low"]);
-  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["true", "false", "false", "false"]);
-  assert.equal(m.state().quality, "auto");
-  low.click();
-  assert.deepEqual(asked, ["low"]);
-  assert.equal(m.state().quality, "low");
-  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "false", "true"]);
-  assert.deepEqual([auto, high, medium, low].map((b) => b.dataset.selected), ["false", "false", "false", "true"]);
-  medium.click();
-  assert.deepEqual(asked, ["low", "medium"]);
-  assert.equal(m.state().quality, "medium");
-  assert.deepEqual([auto, high, medium, low].map((b) => b.attributes["aria-checked"]), ["false", "false", "true", "false"]);
-  high.click();
-  assert.equal(chosen, "high");
-  assert.equal(row.dataset.quality, "high");
-  const bare = fakeElement();
-  const { m: plain } = map(bare, fakeRecords({}, 2));
-  assert.equal(bare.children[5].hidden, true);
-  assert.equal(plain.state().quality, null);
+  assert.deepEqual(choices.map((b) => b.textContent), ["自动", "高", "中", "低"]);
+  assert.deepEqual(choices.map((b) => b.dataset.control), ["quality-auto", "quality-high", "quality-medium", "quality-low"]);
+  assert.deepEqual(choices.map((b) => b.attributes["aria-checked"]), ["true", "false", "false", "false"]);
+  for (const [k, key] of [[3, "low"], [2, "medium"], [1, "high"]]) {
+    choices[k].click();
+    assert.equal(records.kept().quality, key);
+    assert.equal(m.state().quality, key);
+    assert.deepEqual(choices.map((b) => b.dataset.selected), choices.map((_, j) => String(j === k)));
+  }
 });
 
 test("the quality control paints what its owner kept, not what was tapped", () => {

@@ -1,11 +1,14 @@
 export const ARENA_FLOW = Object.freeze({
   introSeconds: 3.2,
   endSeconds: 1.6,
+  chapterSeconds: 5,
+  nextSeconds: 10,
 });
 
-export const FLOW_SCREENS = Object.freeze(["intro", "play", "pick", "paused", "complete", "over"]);
+export const FLOW_SCREENS = Object.freeze(["chapter", "scene", "intro", "play", "pick", "paused", "complete", "over"]);
 
 const RUNNING = new Set(["play", "pick"]);
+const INTERLUDES = new Set(["chapter", "scene"]);
 
 export function createArenaFlow({ introSeconds = ARENA_FLOW.introSeconds, endSeconds = ARENA_FLOW.endSeconds } = {}) {
   let screen = "intro";
@@ -35,6 +38,9 @@ export function createArenaFlow({ introSeconds = ARENA_FLOW.introSeconds, endSec
     },
     skip() {
       return screen === "intro" ? go("play", "skip") : false;
+    },
+    interlude(next) {
+      return INTERLUDES.has(next) && !RUNNING.has(screen) && screen !== "paused" ? go(next, "story") : false;
     },
     togglePause() {
       if (RUNNING.has(screen)) {
