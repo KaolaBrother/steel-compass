@@ -121,6 +121,12 @@ export function freeSpot(ctx, tanks, x, y) {
   return null;
 }
 
+export function dismissTroop(state, tank, list) {
+  list.splice(list.indexOf(tank), 1);
+  const k = state.troops.findIndex((x) => x.id === tank.id);
+  if (k >= 0) state.troops.splice(k, 1);
+}
+
 export function musterTroop(sim, { unit, side, at, facing, order, sp = null, lane = null }, events) {
   const { ctx, state } = sim;
   enlist(state);
@@ -191,7 +197,7 @@ function stepOutposts(state, tanks, events) {
     let own = 0;
     let foe = 0;
     for (const t of tanks) {
-      if (!(t.sp > 0) || t.strongpoint === true) continue;
+      if (!(t.sp > 0) || t.strongpoint === true || t.fixed === true) continue;
       if ((t.x - outpost[0]) ** 2 + (t.y - outpost[1]) ** 2 > LANES.outpost.radius ** 2) continue;
       if (t.faction === "player") own += 1;
       else if (t.faction === "enemy") foe += 1;
@@ -265,7 +271,7 @@ export function stepLanes(sim, events, tanksOf) {
 
 export function disbandLanes(state, start) {
   delete state.lanes;
-  state.troops = state.troops.filter((troop) => troop.order.kind !== "post");
+  state.troops = state.troops.filter((troop) => troop.order.kind !== "post" || state.allies.some((t) => t.id === troop.id));
   for (const troop of state.troops) {
     if (troop.order.kind !== "march") continue;
     const ally = state.allies.some((t) => t.id === troop.id);

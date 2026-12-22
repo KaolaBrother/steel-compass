@@ -3,7 +3,7 @@ import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
 import { pointInShape } from "../geom.mjs";
 import { tierAt } from "../kinematics.mjs";
 import { concealedAt, fieldNext, findPath, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
-import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS, difficultyPace } from "../tuning.mjs";
+import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, SUPPORT, TANK, TOKENS, UNITS, difficultyPace } from "../tuning.mjs";
 import { createPerception, perceive, sightReady } from "./perception.mjs";
 import { createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
 
@@ -179,7 +179,8 @@ function engage(squad, brain, tank, player, time) {
   const order = brain.order;
   order.point = null;
   order.face = null;
-  if (p.sees) {
+  const decoy = p.sees && squad.others ? decoyMark(squad, brain, tank, player) : null;
+  if (p.sees && decoy === null) {
     const near = inReach(brain, dist(tank.x, tank.y, player.x, player.y));
     if (!near) releaseToken(squad, brain.id, time);
     const token = near && requestToken(squad, brain.id, time);
@@ -189,17 +190,22 @@ function engage(squad, brain, tank, player, time) {
     return;
   }
   releaseToken(squad, brain.id, time);
-  const other = squad.others ? otherMark(squad, brain, tank) : null;
+  const other = decoy ?? (squad.others ? otherMark(squad, brain, tank, squad.others) : null);
   order.target = other;
   order.fire = other !== null;
   order.ready = other !== null;
   if (other === null && p.known) order.point = [p.lastX, p.lastY];
 }
 
-function otherMark(squad, brain, tank) {
+function decoyMark(squad, brain, tank, player) {
+  const reach = dist(tank.x, tank.y, player.x, player.y) * SUPPORT.turret.draw;
+  return otherMark(squad, brain, tank, squad.others.filter((t) => t.fixed === true && dist(tank.x, tank.y, t.x, t.y) < reach));
+}
+
+function otherMark(squad, brain, tank, others) {
   let best = null;
   let bestD = Infinity;
-  for (const t of squad.others) {
+  for (const t of others) {
     if (!(t.sp > 0) || t.invincible === Infinity) continue;
     const d = dist(tank.x, tank.y, t.x, t.y);
     if (d >= bestD || !inReach(brain, d) || !lineOfFire(squad.planner, tank.x, tank.y, tank.tier, t.x, t.y, t.tier)) continue;

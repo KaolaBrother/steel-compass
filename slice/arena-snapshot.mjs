@@ -8,6 +8,7 @@ import { createBigGun } from "./loadout.mjs";
 import { MUTATOR_ORDER, applyMutators } from "./mutators.mjs";
 import { SCREENS } from "./screens.mjs";
 import { STAKES } from "./stakes.mjs";
+import { LOADOUT } from "./tuning.mjs";
 import { syncWorldProps } from "./world-props.mjs";
 
 export const ARENA_SNAPSHOT_VERSION = 2;
@@ -307,6 +308,9 @@ export function hydrateArenaSnapshot(snapshot, options = {}) {
     fail("invalid-checkpoint", "arena snapshot summary does not match its state");
   }
   validateSnapshotMutatorState(state, ids);
+  if (!LOADOUT.supports.includes(state.loadout.support)) state.loadout.support = LOADOUT.start.support;
+  delete state.world.smoke;
+  delete state.world.nextSmoke;
   state.bigGun ??= createBigGun();
   state.drones ??= createDrones();
   state.world.broken ??= [];

@@ -1,5 +1,5 @@
+import { firesShells } from "./arsenal.mjs";
 import { fireShell, splash } from "./ballistics.mjs";
-import { firesShells } from "./loadout.mjs";
 import { classifyKill, createMomentum, momentumHit, momentumKill, stepMomentum } from "./stakes.mjs";
 import { MOMENTUM, SIM, UPGRADES } from "./tuning.mjs";
 
@@ -18,6 +18,8 @@ export const CARDS = Object.freeze([
   Object.freeze({ id: "reactive-plate", family: "protection", name: "应急护盾", en: "Reactive plate", text: "absorbs the first hit after 10 s unhit", desc: "10 秒未受击后，挡下下一次命中", more: "recharges 1.5 s sooner", moreDesc: "充能再缩短 1.5 秒" }),
   Object.freeze({ id: "mines", family: "battlefield", name: "地雷", en: "Mines", text: "the ability button also drops a mine; three charges", desc: "技能键同时布雷；共三枚", more: "three more mines a stage", moreDesc: "每关再多三枚" }),
   Object.freeze({ id: "demolition", family: "battlefield", name: "爆破专家", en: "Demolition", text: "barrels and dumps the player sets off reach 40 % further and do not hurt the player", desc: "自己引爆的油桶与弹药堆范围 +40%，且不伤自己", more: "another 40 % reach", moreDesc: "引爆范围再 +40%" }),
+  Object.freeze({ id: "tower-watch", family: "battlefield", name: "值守发射", en: "Tower watch", text: "the launch tower fires three missiles by itself every 16 s while enemies are about", desc: "有敌人时，发射塔每 16 秒自动打三枚导弹", more: "one more missile a time and 3 s sooner", moreDesc: "每次多一枚，间隔再短 3 秒" }),
+  Object.freeze({ id: "turret-kit", family: "battlefield", support: "turret", name: "炮台强化", en: "Turret kit", text: "turrets reload 15 % faster and carry 4 more SP", desc: "炮台射速提高、耐久 +4", more: "faster and sturdier again; level 3 allows a third turret", moreDesc: "射速与耐久再提高；3 级可同时放三座" }),
 ]);
 
 const CARD_INDEX = new Map(CARDS.map((card, i) => [card.id, i]));
@@ -51,11 +53,11 @@ export function createUpgrades({ compiled, ballistics = null, isActive = null })
   return { compiled, ballistics, isActive };
 }
 
-export function createUpgradeState(ctx, { seed = 1, drops = 1, kills = [] } = {}) {
+export function createUpgradeState(ctx, { seed = 1, drops = 1, kills = [], support = null } = {}) {
   const state = {
     step: 0,
     rng: seed >>> 0,
-    deck: CARDS.map((_, i) => i),
+    deck: CARDS.flatMap((card, i) => (card.support === undefined || card.support === support ? [i] : [])),
     dropsLeft: drops,
     due: 0,
     kills: [...kills],

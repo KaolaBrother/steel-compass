@@ -105,12 +105,12 @@ test("touch or mouse: a tap selects an unlocked choice, a locked one stays put, 
   buttonOf(c, "gun", "railgun").click();
   assert.deepEqual(changes, []);
   buttonOf(c, "hull", "scout").click();
-  buttonOf(c, "support", "smoke").click();
-  assert.deepEqual(changes.at(-1), { hull: "scout", gun: "cannon", drone: "gun", support: "smoke" });
+  buttonOf(c, "support", "air").click();
+  assert.deepEqual(changes.at(-1), { hull: "scout", gun: "cannon", drone: "gun", support: "air" });
   assert.equal(buttonOf(c, "hull", "scout").classList.contains("is-selected"), true);
   assert.equal(c.startButton.textContent, LOADOUT_LABELS.start);
   c.startButton.click();
-  assert.deepEqual(starts, [{ hull: "scout", gun: "cannon", drone: "gun", support: "smoke" }]);
+  assert.deepEqual(starts, [{ hull: "scout", gun: "cannon", drone: "gun", support: "air" }]);
 });
 
 test("keyboard: ←→ change the focused slot among unlocked choices, ↑↓ move between slots, Enter starts", () => {
@@ -224,14 +224,14 @@ test("the mutator multiplier label rides on each choice's description", () => {
 });
 
 test("the session starts with the chosen loadout: the player's view follows the hull and the support button the support", () => {
-  const session = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4, loadout: { hull: "bastion", gun: "railgun", support: "smoke" } });
+  const session = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4, loadout: { hull: "bastion", gun: "railgun", support: "air" } });
   const p = session.sim.state.player;
   assert.equal(viewKindOf(p), "bastion");
   assert.equal(p.gun, "railgun");
   assert.equal(p.spMax, LOADOUT.hulls.bastion.sp);
   const support = hudInput(session.sim, { stageLabel: "x", level: 1 }).buttons.find((b) => b.key === "support");
-  assert.equal(support.name, "烟幕");
-  assert.equal(support.icon, "cloud");
+  assert.equal(support.name, "空袭");
+  assert.equal(support.icon, "bomber");
   const plain = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4 });
   assert.equal(viewKindOf(plain.sim.state.player), "vanguard");
   assert.equal(hudInput(plain.sim, { stageLabel: "x", level: 1 }).buttons[0].name, "导弹齐射");

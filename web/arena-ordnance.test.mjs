@@ -50,6 +50,17 @@ function nose(mesh, forward) {
   return new Vector3(forward.x, forward.y, forward.z).applyQuaternion(mesh.quaternion);
 }
 
+function flown(scene, name) {
+  return named(scene, `fx:ordnance:${name}`).flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => mesh.getMatrixAt(i)))
+    .map((m) => ({ size: Math.hypot(m[4], m[5], m[6]), x: m[12], y: m[13], z: m[14], m }))
+    .filter((piece) => piece.size > 0.0005);
+}
+
+function bow({ m }, f) {
+  const n = new Vector3(m[0] * f.x + m[4] * f.y + m[8] * f.z, m[1] * f.x + m[5] * f.y + m[9] * f.z, m[2] * f.x + m[6] * f.y + m[10] * f.z);
+  return n.normalize();
+}
+
 function install() {
   return installOrdnanceModels(new Uint8Array(readFileSync(SHIPPED)));
 }
@@ -83,29 +94,38 @@ test("a missile flies as a model nose-first along its velocity, with a flame and
   const view = ordnanceOn(scene, { quality: HIGH });
   const missile = { id: "missile-1", x: 0, y: 0, altitude: 1.5, dx: 0, dy: 0, dAltitude: 1 };
   view.frame({ dt: 1 / 60, missiles: [missile], events: [] });
-  const [body] = named(scene, "fx:ordnance:missile:");
   const shape = ordnanceShape("missile");
-  assert.ok(body.castShadow);
-  let n = nose(body, shape.forward);
-  assert.ok(n.y > 0.999, "it leaves the tank nose-up");
+  assert.ok(named(scene, "fx:ordnance:missile")[0].castShadow);
+  let n = bow(flown(scene, "missile")[0], shape.forward);
+  assert.ok(n.y > 0.999, "it leaves the tower nose-up");
   for (let k = 1; k <= 30; k += 1) {
     const dir = { x: 0.6, y: 0.2, a: -0.77 };
     Object.assign(missile, { x: k * 0.2 * dir.x, y: k * 0.2 * dir.y, altitude: 6 + k * 0.2 * dir.a, dx: dir.x, dy: dir.y, dAltitude: dir.a });
     view.frame({ dt: 1 / 60, missiles: [missile], events: [] });
   }
-  n = nose(body, shape.forward);
+  const [body] = flown(scene, "missile");
+  n = bow(body, shape.forward);
   const l = Math.hypot(0.6, 0.2, -0.77);
-  assert.ok(Math.abs(n.x - 0.6 / l) < 1e-6 && Math.abs(n.z - 0.2 / l) < 1e-6 && Math.abs(n.y + 0.77 / l) < 1e-6, "it dives nose-first");
-  const [flame] = named(scene, "fx:ordnance:flame:");
-  assert.ok(flame.position.y > body.position.y, "the flame sits behind a diving missile");
+  assert.ok(Math.abs(n.x - 0.6 / l) < 1e-3 && Math.abs(n.z - 0.2 / l) < 1e-3 && Math.abs(n.y + 0.77 / l) < 1e-3, "it dives nose-first");
+  const [flame] = flown(scene, "flame");
+  assert.ok(flame.y > body.y, "the flame sits behind a diving missile");
   const puffs = pieces(scene, "fire", "haze");
   assert.ok(puffs.length >= 8, `${puffs.length} trail puffs`);
   assert.ok(puffs.every((p) => p.size > 0.05), "the trail is round puffs, not cards");
   view.frame({ dt: 1 / 60, missiles: [], events: [] });
-  assert.equal(named(scene, "fx:ordnance:missile:").length + named(scene, "fx:ordnance:flame:").length, 0);
+  assert.equal(flown(scene, "missile").length + flown(scene, "flame").length, 0);
   for (let k = 0; k < 90; k += 1) view.frame({ dt: 1 / 60, missiles: [], events: [] });
   assert.equal(meshesIn(scene).length, 0, "the trail thins out and is put away");
   clearOrdnanceModels();
+});
+
+test("a whole salvo in the air stays one draw for the bodies and one for the flames", () => {
+  const scene = new Scene();
+  const view = ordnanceOn(scene, { quality: HIGH });
+  const missiles = Array.from({ length: 10 }, (_, i) => ({ id: `missile-${i}`, x: i, y: 0, altitude: 5, dx: 1, dy: 0, dAltitude: 0 }));
+  view.frame({ dt: 1 / 60, missiles, events: [] });
+  assert.equal(named(scene, "fx:ordnance:").length, 2);
+  assert.equal(flown(scene, "missile").length, missiles.length);
 });
 
 test("an impact is a volumetric blast: flash, lumpy fireball, rising smoke, a dust dome and flying debris", () => {
@@ -175,6 +195,8 @@ test("a launch kicks up backblast smoke at the launcher", () => {
   const view = ordnanceOn(scene, { quality: HIGH });
   view.frame({ dt: 1 / 60, events: [{ type: "missile-launched", x: 3, y: 3, altitude: 1.5 }] });
   assert.equal(view.snapshot().active.puff, ORDNANCE_VIEW.launch.puffs.high);
+  view.frame({ dt: 1 / 60, events: [{ type: "missile-launched", x: 3, y: 3, altitude: 4.6, tower: true }] });
+  assert.equal(view.snapshot().active.puff, ORDNANCE_VIEW.launch.puffs.high, "the tower draws its own exhaust");
 });
 
 test("the low tier keeps every layer but caps the pools and draws fewer debris", () => {

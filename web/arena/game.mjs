@@ -13,6 +13,7 @@ import { SIEGE_PROVING_STAGE } from "../../slice/arenas/siege-proving.mjs";
 import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
+import { towerOf } from "../../slice/launch-tower.mjs";
 import { arsenalLevels } from "../../slice/arsenal.mjs";
 import { serviceXp } from "../../slice/service.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
@@ -72,6 +73,8 @@ import { createMarshalRacks } from "./marshal-racks.mjs";
 import { createShellingMark } from "./shelling.mjs";
 import { createCrownView } from "./crown-view.mjs";
 import { createTelegraphs } from "./telegraph.mjs";
+import { createTowerView } from "./tower-view.mjs";
+import { createTurretView } from "./turret-view.mjs";
 import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
 import { RIVER_LOOKS } from "./river.mjs";
@@ -410,6 +413,8 @@ async function main() {
   const specialistFx = createSpecialistFx(app.scene, { height });
   const fieldFx = createFieldFx(app.scene, { height });
   const ordnance = createOrdnanceView(app.scene, { explosions: worldView.explosions, height });
+  const turretView = createTurretView(app.scene, { explosions: worldView.explosions, height });
+  const towerView = createTowerView(app.scene, { spot: towerOf(stage, arena), explosions: worldView.explosions, lightPool });
   const droneView = createDroneView(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
   const shelling = createShellingMark(app.scene, { height, name: "gunboat" });
@@ -623,6 +628,8 @@ async function main() {
       specialistFx.clear();
       fieldFx.clear();
       ordnance.clear();
+      towerView.clear();
+      turretView.clear();
       releaseAll();
       hints.clear();
       teaching.reset();
@@ -1046,7 +1053,7 @@ async function main() {
         previousScreen = screen;
         onScreenChange(screen);
       }
-      const events = sideTags.tag(state, withUnits(pending.splice(0, pending.length)));
+      const events = turretView.tag(sideTags.tag(state, withUnits(pending.splice(0, pending.length))));
       telegraphs.note(events);
       for (const e of events) {
         if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
@@ -1068,10 +1075,12 @@ async function main() {
       const flight = ordnanceInFlight(state);
       worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: flight.shells, events, markers });
       baseViews.frame({ dt: seconds, bases: state.strongpoints, events });
-      loadoutFx.frame({ time: state.time, world: state.world, events });
+      loadoutFx.frame({ time: state.time, events });
       specialistFx.frame({ time: state.time, enemies: state.enemies, poses, events });
       fieldFx.frame({ time: state.time, field: state.field ?? null, enemies: state.enemies, poses });
       ordnance.frame({ dt: seconds, missiles: state.missiles.missiles, rockets: flight.rockets, grenades: flight.grenades, air: state.air, events });
+      towerView.frame({ dt: seconds, events });
+      turretView.frame({ dt: seconds, state, events });
       droneView.frame({ drones: state.alive ? state.drones : null, player, time: state.time - (1 - result.alpha) * SIM.dt, targets: state.enemies });
       if (state.world.storm !== undefined) {
         const veil = veilLevel(stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z)).k);
@@ -1233,7 +1242,6 @@ async function main() {
         lobs: state.lobs.length,
         charge: state.charge !== null,
         air: state.air !== null,
-        smoke: (state.world.smoke ?? []).length,
         fortify: state.world.fortify ? { chunks: state.world.fortify.chunks.length, until: state.world.fortify.until } : null,
         beacon: state.beacon ? { sp: state.beacon.sp, spMax: state.beacon.spMax } : null,
         objective: { kind: state.objective.kind, status: state.objective.status, progress: state.objective.progress },
@@ -1280,6 +1288,8 @@ async function main() {
       specialistFx: specialistFx.snapshot(),
       fieldFx: fieldFx.snapshot(),
       ordnance: ordnance.snapshot(),
+      tower: towerView.snapshot(),
+      turrets: turretView.snapshot(),
       shelling: shelling.snapshot(),
       duelLines: duelLines.snapshot(),
       marshalRacks: marshalRacks.snapshot(),

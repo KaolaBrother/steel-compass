@@ -135,7 +135,7 @@ export function stepHomingMissiles(slice, dt, events, at, adapter = {}) {
         const aim = adapter.targetAim ? adapter.targetAim(missile.target) : targetAim(missile.target);
         missile.lastAim = { x: aim.x, y: aim.y, altitude: aim.altitude };
       }
-      na = sa + missile.speed * dt;
+      na = sa + (missile.loft?.climb ?? missile.speed) * dt;
       if (na >= missile.initialHeight) {
         missile.phase = "homing";
         events.push({ type: "missile-homing", at: at(), id: missile.id, x: sx, y: sy, altitude: na });

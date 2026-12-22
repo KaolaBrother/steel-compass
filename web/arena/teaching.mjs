@@ -105,6 +105,7 @@ const PICTURES = Object.freeze({
     `<path d="M12 15 V8 M12 8 L18.6 5.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>` +
     `<circle cx="12" cy="15" r="2.3"/>`,
   ),
+  "support-turret": () => svg(iconBody("turret")),
   "mech-awning": () => svg(
     `<path d="M4 5.5 Q12 0.5 20 5.5 L20 8.5 L4 8.5 Z" fill="currentColor"/>` +
     `<path d="M5.5 8.5 V20 M9 8.5 V20 M12 8.5 V20 M15 8.5 V20 M18.5 8.5 V20" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.6"/>` +
@@ -200,6 +201,7 @@ export const ARENA_HINTS = Object.freeze({
   "toy-sluice": Object.freeze({ art: "toy-sluice", touch: "水闸轮 · 控制水位，改变渡口", fine: "水闸轮 · 控制水位，改变渡口" }),
   "toy-bridge": Object.freeze({ art: "toy-bridge", touch: "桥 · 大炮打断桥面，封死渡口", fine: "桥 · 大炮打断桥面，封死渡口" }),
   "toy-gun": Object.freeze({ art: "toy-gun", touch: "炮台 · 固定火力，正面免疫", fine: "炮台 · 固定火力，正面免疫" }),
+  "support-turret": Object.freeze({ art: "support-turret", touch: "自动炮台 · 自动开火，近处敌人先打它", fine: "自动炮台 · 自动开火，近处敌人先打它" }),
   "mech-awning": Object.freeze({ art: "mech-awning", touch: "遮阳棚 · 能藏人，但会被火烧掉", fine: "遮阳棚 · 能藏人，但会被火烧掉" }),
   "mech-sandstorm": Object.freeze({ art: "mech-sandstorm", touch: "沙尘暴 · 能见度骤降，双方都一样", fine: "沙尘暴 · 能见度骤降，双方都一样" }),
   "mech-pipeline": Object.freeze({ art: "mech-pipeline", touch: "输油管 · 打中就着火，火沿管走", fine: "输油管 · 打中就着火，火沿管走" }),
@@ -567,6 +569,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       if ((e.type === "chunk-cracked" || e.type === "chunk-collapsed" || e.type === "chunk-cleared") && e.state !== "whole") {
         open(MASONRY_HINT, eventAnchor(e, arena, `chunk:${e.chunk}`), timing.queueSeconds);
       }
+      if (e.type === "turret-placed") open("support-turret", { kind: "tank", id: e.turret }, timing.queueSeconds);
       if (e.type === "ghost-hidden") {
         open(CONCEAL_HINT, { kind: "tank", id: e.enemy }, timing.queueSeconds);
       }
@@ -656,7 +659,7 @@ function chipSpot(point, w, h, level, bounds, obstacles) {
 
 export function anchorTank(state, id) {
   if (id === state.player.id) return state.alive ? state.player : null;
-  return state.enemies.find((t) => t.id === id) ?? state.strongpoints?.find((t) => t.id === id) ?? null;
+  return state.enemies.find((t) => t.id === id) ?? state.strongpoints?.find((t) => t.id === id) ?? state.allies?.find((t) => t.id === id) ?? null;
 }
 
 export function createHintLayer(root, { doc = globalThis.document } = {}) {

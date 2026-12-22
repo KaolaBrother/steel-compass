@@ -95,7 +95,7 @@
             "reload": 1,
             "reloadCard": 1,
             "burst": 1,
-            "frontShift": 1,
+            "frontShift": 0,
             "splash": 0,
             "he": false,
             "bounces": 0,
@@ -553,7 +553,7 @@
               "range": 40.56666666666664,
               "bounced": false,
               "bounceDamage": 1,
-              "frontShift": 1,
+              "frontShift": 0,
               "splash": 0,
               "he": false,
               "pierceFront": false,
@@ -708,20 +708,21 @@
         },
         "upgrades": {
           "step": 959,
-          "rng": 3637027095,
+          "rng": 1173625612,
           "deck": [
-            6,
-            2,
-            10,
-            9,
-            4,
-            11,
-            3,
-            8,
-            7,
-            5,
             0,
-            1
+            1,
+            3,
+            6,
+            11,
+            2,
+            8,
+            4,
+            9,
+            7,
+            12,
+            5,
+            10
           ],
           "dropsLeft": 2,
           "due": 0,
@@ -732,7 +733,7 @@
           "nextMine": 1,
           "drop": null,
           "picked": [
-            "ap-core"
+            "tower-watch"
           ],
           "mines": [],
           "mineCharges": 0,
@@ -925,6 +926,10 @@
             }
           ],
           "live": null
+        },
+        "watch": {
+          "next": 18.333333333333336,
+          "left": 0
         }
       }
     },

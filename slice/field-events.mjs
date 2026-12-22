@@ -1,6 +1,6 @@
 import { navCellIndex } from "./arena/compile.mjs";
 import { splash } from "./ballistics.mjs";
-import { callAir } from "./loadout.mjs";
+import { callAir, crowdOf } from "./loadout.mjs";
 import { findPath } from "./nav.mjs";
 import { spawnPickup } from "./pickups.mjs";
 import { DIRECTOR, FIELD } from "./tuning.mjs";
@@ -53,16 +53,7 @@ function openSpot(sim) {
 
 function crowd(state) {
   const foes = state.enemies.filter((t) => t.sp > 0 && t.hidden !== true);
-  let best = null;
-  let most = 0;
-  for (const t of foes) {
-    const n = foes.filter((o) => (o.x - t.x) * (o.x - t.x) + (o.y - t.y) * (o.y - t.y) <= FIELD.bombers.crowd * FIELD.bombers.crowd).length;
-    if (n > most) {
-      most = n;
-      best = t;
-    }
-  }
-  return foes.length >= FIELD.bombers.foes ? best : null;
+  return foes.length >= FIELD.bombers.foes ? crowdOf(foes, FIELD.bombers.crowd) : null;
 }
 
 const START = Object.freeze({

@@ -76,6 +76,8 @@ The arena page modules live in `arena/`:
   slice's `slice/drone.mjs` fires it.
 - `arena/minimap.mjs` — terrain, player heading, enemies, gates and objectives.
 - `arena/loadout-fx.mjs` — support effects, including missile strikes and bomber passes.
+- `arena/tower-view.mjs` — the launch tower beside the base, its hatch and the launch flash.
+- `arena/turret-view.mjs` — the placed turrets, their health bars and their unfolding.
 - `arena/stage-route.mjs` — the `?stage`/`?run`/`?day` URL contract and page
   titles (`钢铁罗盘 · <title>`).
 - `arena/world-mesh.mjs` and the look modules `arena/courtyard.mjs`,

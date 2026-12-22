@@ -10,8 +10,9 @@ import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
 import { createPlanner, findPath, lineOfSight } from "./nav.mjs";
-import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, LANES, NAV_COST, OBJECTIVES, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, LANES, NAV_COST, OBJECTIVES, PICKUP, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { DUEL_SPECS } from "./duel.mjs";
+import { turretCap, turretsOf } from "./turrets.mjs";
 import { CARDS } from "./upgrades.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { hitWarned } from "./objectives.mjs";
@@ -516,6 +517,12 @@ function nearestShooter(sim, p) {
   return near;
 }
 
+function wantsSupport(state) {
+  const { supportCharges } = state.pickups;
+  if (supportCharges === 0 || state.enemies.length < 3) return false;
+  return state.loadout.support !== "turret" || supportCharges === PICKUP.supportChargeMax || turretsOf(state).length < turretCap(state);
+}
+
 function gunboatAction(sim, navigator, boat) {
   const { state, ctx } = sim;
   const p = state.player;
@@ -529,7 +536,7 @@ function gunboatAction(sim, navigator, boat) {
       gun = q;
     }
   });
-  const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
+  const support = wantsSupport(state);
   if (!gun) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false, support };
   const pad = ctx.props.emplacements[gun.id].pad;
   let goal = { at: pad, radius: ARENA_STAGE_SIM.padSlack };
@@ -620,7 +627,7 @@ function huntAction(sim, navigator) {
     goal = stageGoal("hunter", sim);
   }
   const move = navigate(ctx.planner, ctx.world, navigator, p, tanks, goal, state.time, state.step, null) ?? { x: 0, y: 0 };
-  const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
+  const support = wantsSupport(state);
   const target = escort ?? (marked && ctx.visible(p, marked) ? marked : null);
   if (crown && target === crown) {
     const { aim, aligned } = stageAim(p, crown);
@@ -651,7 +658,7 @@ function escortAction(sim, navigator) {
   const { state, ctx } = sim;
   const p = state.player;
   const convoy = state.convoy;
-  const support = state.pickups.supportCharges > 0 && state.enemies.length >= 3;
+  const support = wantsSupport(state);
   if (!convoy || !(convoy.sp > 0)) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };
   let threat = null;
   let best = Infinity;
@@ -772,7 +779,7 @@ function breachAction(sim, navigator, marks = sim.state.strongpoints) {
       s = t;
     }
   }
-  if (!s) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  if (!s) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: wantsSupport(state) };
   let threat = null;
   let near = FIRE.range;
   for (const t of state.enemies) {
@@ -803,7 +810,7 @@ function breachAction(sim, navigator, marks = sim.state.strongpoints) {
     aim,
     assist: true,
     fire: (aligned && !front) || state.playerFc.target !== null,
-    support: state.pickups.supportCharges > 0 && state.enemies.length >= 3,
+    support: wantsSupport(state),
   };
 }
 
@@ -851,9 +858,9 @@ function holdAction(sim, navigator, zone = sim.state.objective.zones?.[sim.state
       }
     }
   }
-  if (!mark) return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  if (!mark) return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: wantsSupport(state) };
   const { aim, aligned } = stageAim(p, mark);
-  return { move: move ?? { x: 0, y: 0 }, aim, assist: true, fire: aligned, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+  return { move: move ?? { x: 0, y: 0 }, aim, assist: true, fire: aligned, support: wantsSupport(state) };
 }
 
 function faceThreat(sim) {
@@ -929,7 +936,7 @@ export function createStageBot(bot) {
     const tanks = state.enemies.length > 0 ? [state.player, ...state.enemies] : [state.player];
     let move = navigate(ctx.planner, ctx.world, navigator, state.player, tanks, stageGoal(mode, sim), state.time, state.step, null);
     if (!move && mode === "defender") move = faceThreat(sim);
-    return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: state.pickups.supportCharges > 0 && state.enemies.length >= 3 };
+    return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support: wantsSupport(state) };
   }
 }
 
