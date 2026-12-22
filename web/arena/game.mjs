@@ -1057,7 +1057,7 @@ async function main() {
         const sp = worldToScreen(basis, state.player.x, state.player.y, state.player.h, viewport);
         hintObstacles.push({ x: sp.x - 44, y: sp.y - 82, w: 88, h: 96 });
       }
-      for (const el of hudRoot.querySelectorAll(".ahud-fire, .ahud-button, .ahud-map, .ahud-marker-label")) {
+      for (const el of [screens.pauseButton, ...hudRoot.querySelectorAll(".ahud-fire, .ahud-button, .ahud-map, .ahud-marker-label, .ahud-callout")]) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) hintObstacles.push({ x: r.left, y: r.top, w: r.width, h: r.height });
       }

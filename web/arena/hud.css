@@ -694,6 +694,27 @@ body[data-screen="intro"] .ahud-callouts {
   }
 }
 
+@media (max-width: 559px) {
+  .ahud-callouts {
+    right: 64px;
+    left: 12px;
+    gap: 4px;
+    max-width: none;
+    transform: none;
+  }
+
+  .ahud-callout {
+    gap: 5px;
+    padding: 4px 7px;
+    font-size: var(--ui-text-xs);
+  }
+
+  .ahud-callout .ahud-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
 @media (orientation: portrait) and (max-width: 559px) {
   .ahud {
     --ahud-content: 48px;

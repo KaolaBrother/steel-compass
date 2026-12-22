@@ -61,6 +61,24 @@
   display: block;
 }
 
+@media (max-width: 559px) {
+  .teaching-chip {
+    width: max-content;
+    max-width: min(260px, calc(100vw - 24px));
+    border-radius: 20px;
+  }
+
+  .teaching-chip .teaching-art {
+    flex: none;
+  }
+
+  .teaching-chip .teaching-text {
+    line-height: 1.35;
+    white-space: normal;
+    word-break: keep-all;
+  }
+}
+
 .teaching-arrow {
   width: 56px;
   height: 56px;
