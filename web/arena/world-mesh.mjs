@@ -8,7 +8,8 @@ import { DESERT_LOOK, dressDesert } from "./desert.mjs";
 import { RIVER_LOOKS, dressRiver } from "./river.mjs";
 import { SIEGE_LOOKS, dressSiegeKit } from "./siege.mjs";
 import { DETAIL_SIZE, detailMean, detailPixels } from "./detail-patterns.mjs";
-import { createBuilder, shapeCentre, shapeRing } from "./mesh-builder.mjs";
+import { counterClockwise, createBuilder, shapeCentre, shapeRing } from "./mesh-builder.mjs";
+import { boulder, coped, crate, inward, leafyCrown, plated } from "./solid-forms.mjs";
 import { BRICK, WORLD_DETAIL, footShade, layerDetail, refineGround, solidField, worldUv } from "./world-detail.mjs";
 
 export const WORLD_PALETTE = Object.freeze({
@@ -37,6 +38,7 @@ export const WORLD_PALETTE = Object.freeze({
   sandbag: Object.freeze([0.62, 0.55, 0.4]),
   canopy: Object.freeze([0.24, 0.52, 0.22]),
   trunk: Object.freeze([0.36, 0.26, 0.17]),
+  mist: Object.freeze([0.74, 0.8, 0.82]),
   start: Object.freeze([0.3, 0.62, 0.34]),
   beacon: Object.freeze([0.86, 0.72, 0.3]),
   gate: Object.freeze([0.7, 0.3, 0.24]),
@@ -45,6 +47,8 @@ export const WORLD_PALETTE = Object.freeze({
 });
 
 export const WORLD_LAYERS = Object.freeze({ surface: 0.012, bed: 0.02, water: 0.05, ramp: 0.008, decal: 0.016, apron: -0.04 });
+
+const MIST_WASH = Object.freeze([Object.freeze([0, 0.16, 0.004]), Object.freeze([0.9, 0.3, 0.006]), Object.freeze([2.1, 0.42, 0.008])]);
 
 const WORLD_MATERIALS = Object.freeze({
   ground: { roughness: 0.95, metalness: 0 },
@@ -79,6 +83,10 @@ const SOLID_LAYER = Object.freeze({ steel: "steel", rock: "rock", masonry: "maso
 
 function shade(color, k) {
   return [color[0] * k, color[1] * k, color[2] * k];
+}
+
+function mix(a, b, k) {
+  return a.map((v, i) => v + (b[i] - v) * k);
 }
 
 function bounds(outline) {
@@ -156,6 +164,11 @@ function groundLayer(arena, world, b, P) {
     const color = P.surface[surface.kind] ?? P.surface.road;
     g.fill(shapeRing(surface.shape, 20), (x, y) => heightAt(world, x, y) + WORLD_LAYERS.surface, color);
   }
+  for (const cover of arena.cover) {
+    if (cover.kind !== "fog") continue;
+    const ring = counterClockwise(shapeRing(cover.shape, 20));
+    MIST_WASH.forEach(([depth, k, lift]) => g.fill(inward(ring, depth), (x, y) => heightAt(world, x, y) + lift, mix(P.ground, WORLD_PALETTE.mist, k)));
+  }
   const sluiced = sluicedWater(arena);
   const tidal = tidalWater(arena);
   for (const water of arena.water) {
@@ -232,16 +245,23 @@ export function breakableSolids(arena) {
   return out;
 }
 
-function solidPrism(arena, world, g, id, group, P) {
+function drawSolid(arena, world, g, id, group, P) {
   const key = SOLID_LAYER[group.material];
   const color = P[key === "backdrop" ? "kerb" : key];
   const tall = group.material === "boundary" ? 0.7 : solidHeight(group.height);
   const shape = arena.solids[id].shape;
   const [cx, cy] = shapeCentre(shape);
   const base = heightAt(world, cx, cy);
-  const ring = shapeRing(shape, group.material === "rock" ? 9 : 12);
   const top = base + (group.material === "rock" ? tall * 0.85 : tall);
-  g.prism(ring, base - 0.02, top, color, shade(color, key === "masonry" ? BRICK.cap : 1.08));
+  if (key === "rock") {
+    boulder(g, shape, base - 0.02, top, color, id);
+    return;
+  }
+  const ring = shapeRing(shape, 12);
+  if (key === "timber") crate(g, ring, base - 0.02, top, color);
+  else if (key === "steel") plated(g, ring, base - 0.02, top, color);
+  else if (key === "masonry") coped(g, ring, base - 0.02, top, color);
+  else g.prism(ring, base - 0.02, top, color, shade(color, 1.08));
 }
 
 function solidLayers(arena, world, layers, P) {
@@ -249,7 +269,7 @@ function solidLayers(arena, world, layers, P) {
   for (const group of arena.view.solids) {
     const g = layers.get(SOLID_LAYER[group.material]);
     if (!g) continue;
-    for (const id of group.solids) if (!skip.has(id)) solidPrism(arena, world, g, id, group, P);
+    for (const id of group.solids) if (!skip.has(id)) drawSolid(arena, world, g, id, group, P);
   }
 }
 
@@ -263,7 +283,7 @@ export function createBreakableMeshes(arena, { look = null } = {}) {
     for (const id of group.solids) {
       if (!breakable.has(id)) continue;
       const g = createBuilder();
-      solidPrism(arena, world, g, id, group, P);
+      drawSolid(arena, world, g, id, group, P);
       if (look === "courtyard" && group.material === "sandbag" && group.height === "low") parapetSolid(world, g, arena.solids[id]);
       const mesh = new Mesh(layerGeometry(key, g, { world, look }), worldMaterial(key, key, layerDetail(key, look)));
       mesh.name = `arena:breakable:${id}`;
@@ -281,8 +301,8 @@ function decorLayer(arena, world) {
   for (const id of arena.view.cover) {
     const cover = arena.cover[id];
     const [cx, cy] = shapeCentre(cover.shape);
-    const ring = shapeRing(cover.shape, 10);
     if (cover.kind === "awning") {
+      const ring = shapeRing(cover.shape, 10);
       const step = Math.max(1, Math.floor(ring.length / 4));
       for (let i = 0; i < ring.length; i += step) {
         const [x, y] = ring[i];
@@ -291,9 +311,7 @@ function decorLayer(arena, world) {
       }
       continue;
     }
-    const base = heightAt(world, cx, cy);
-    g.prism(shapeRing({ circle: [cx, cy, 0.25] }, 6), base, base + 2.6, WORLD_PALETTE.trunk);
-    g.prism(ring, base + 2.6, base + 3.4, WORLD_PALETTE.canopy, shade(WORLD_PALETTE.canopy, 1.15));
+    if (cover.kind === "canopy") leafyCrown(g, cover.shape, heightAt(world, cx, cy), WORLD_PALETTE.canopy, WORLD_PALETTE.trunk, id);
   }
   for (const [x, y] of arena.view.lamps) {
     const base = heightAt(world, x, y);

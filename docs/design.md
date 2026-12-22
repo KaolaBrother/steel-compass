@@ -139,6 +139,16 @@ decal and apron — so a stage is a handful of draw calls, not a mesh per cell. 
 [`slice/world-props.mjs`](../slice/world-props.mjs) and draw through the arena's own view
 modules.
 
+Each block is drawn as the thing it is by
+[`web/arena/solid-forms.mjs`](../web/arena/solid-forms.mjs): a timber block is a framed and
+braced crate, steel is a bevelled plate with panel grooves and rivets, brick wears a plinth
+and a pale stone coping, a rock is a faceted boulder and a wide one a shelf carrying a pile
+of them, a canopy is a crown of leaf clumps, and the houses round a courtyard have hipped
+roofs, windows and chimneys. The detail is read from above, so the tops carry most of it.
+Every form stays inside the block's collision outline and goes into the mesh the block
+already had, so the mesh count is unchanged and a broken block takes its detail with it. A
+fog bank has no crown: it is a pale wash on the ground under the fog.
+
 Every layer carries one procedural 128 px detail tile, mapped in world metres so the grain
 keeps one scale across a stage: [`web/arena/world-detail.mjs`](../web/arena/world-detail.mjs)
 names the tile of each look's ground and of each material, and
@@ -147,7 +157,7 @@ module bakes the contact shade into vertex colours — the ground darkens within
 solid and a wall darkens toward its foot — on a ground mesh refined to half a metre only
 near solids, so no screen-space occlusion pass runs. The destructible chunks of
 [`web/arena/masonry.mjs`](../web/arena/masonry.mjs) wear the brick tile with the same foot
-shade.
+shade, under the same coping until they collapse.
 
 ## Units, the look pass and sound
 
