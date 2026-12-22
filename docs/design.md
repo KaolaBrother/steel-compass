@@ -149,6 +149,18 @@ Every form stays inside the block's collision outline and goes into the mesh the
 already had, so the mesh count is unchanged and a broken block takes its detail with it. A
 fog bank has no crown: it is a pale wash on the ground under the fog.
 
+The water carries a ragged line of foam along every open shore, built into the water's own
+mesh so it rises and drains with it, and
+[`web/arena/ambience.mjs`](../web/arena/ambience.mjs) sets crests drifting over it and
+lapping at the edge. The same module gives each look its air: dust in the courtyard, blown
+sand in the desert, leaves at the fort, fireflies and needles in the forest, ash in the
+forecourt, embers in the foundry and the siege, and mist over the harbour and the fog banks.
+Each kind is one instanced mesh whose matrices are a function of play time, so a pause holds
+the picture, no geometry is rewritten and a stage gains four meshes at most. The counts are
+capped per quality tier, the low tier has no mist, and reduced motion stills the water and
+clears the air. The engine keeps the bounds an instanced mesh had when it was created and
+culls by them, so a hidden instance shrinks in place and is never parked away from the arena.
+
 Every layer carries one procedural 128 px detail tile, mapped in world metres so the grain
 keeps one scale across a stage: [`web/arena/world-detail.mjs`](../web/arena/world-detail.mjs)
 names the tile of each look's ground and of each material, and

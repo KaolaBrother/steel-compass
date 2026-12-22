@@ -5,11 +5,12 @@ import { sluiceWaters, tideWaters } from "../../slice/world-props.mjs";
 import { CITADEL_LOOKS, dressCitadel } from "./citadel.mjs";
 import { COURTYARD_LOOK, dressCourtyard, parapetSolid } from "./courtyard.mjs";
 import { DESERT_LOOK, dressDesert } from "./desert.mjs";
+import { shoreEdges } from "./ambience.mjs";
 import { RIVER_LOOKS, dressRiver } from "./river.mjs";
 import { SIEGE_LOOKS, dressSiegeKit } from "./siege.mjs";
 import { DETAIL_SIZE, detailMean, detailPixels } from "./detail-patterns.mjs";
 import { counterClockwise, createBuilder, shapeCentre, shapeRing } from "./mesh-builder.mjs";
-import { boulder, coped, crate, inward, leafyCrown, plated } from "./solid-forms.mjs";
+import { boulder, chance, coped, crate, inward, leafyCrown, plated, room } from "./solid-forms.mjs";
 import { BRICK, WORLD_DETAIL, footShade, layerDetail, refineGround, solidField, worldUv } from "./world-detail.mjs";
 
 export const WORLD_PALETTE = Object.freeze({
@@ -48,7 +49,7 @@ export const WORLD_PALETTE = Object.freeze({
 
 export const WORLD_LAYERS = Object.freeze({ surface: 0.012, bed: 0.02, water: 0.05, ramp: 0.008, decal: 0.016, apron: -0.04 });
 
-const MIST_WASH = Object.freeze([Object.freeze([0, 0.16, 0.004]), Object.freeze([0.9, 0.3, 0.006]), Object.freeze([2.1, 0.42, 0.008])]);
+const MIST_WASH = Object.freeze([Object.freeze([0, 0.16, 0.01]), Object.freeze([0.22, 0.27, 0.018]), Object.freeze([0.5, 0.38, 0.026])]);
 
 const WORLD_MATERIALS = Object.freeze({
   ground: { roughness: 0.95, metalness: 0 },
@@ -167,7 +168,8 @@ function groundLayer(arena, world, b, P) {
   for (const cover of arena.cover) {
     if (cover.kind !== "fog") continue;
     const ring = counterClockwise(shapeRing(cover.shape, 20));
-    MIST_WASH.forEach(([depth, k, lift]) => g.fill(inward(ring, depth), (x, y) => heightAt(world, x, y) + lift, mix(P.ground, WORLD_PALETTE.mist, k)));
+    const reach = Math.max(0, room(ring));
+    MIST_WASH.forEach(([share, k, lift]) => g.fill(inward(ring, reach * share), (x, y) => heightAt(world, x, y) + lift, mix(P.ground, WORLD_PALETTE.mist, k)));
   }
   const sluiced = sluicedWater(arena);
   const tidal = tidalWater(arena);
@@ -218,11 +220,39 @@ function cliffLayer(arena, world, P) {
   return g;
 }
 
+const FOAM = Object.freeze({ color: Object.freeze([0.84, 0.94, 0.98]), lift: 0.012, bands: Object.freeze([Object.freeze([0, 0.26, 0.72]), Object.freeze([0.26, 0.62, 0.34])]), ragged: 0.55 });
+
+function shoreFoam(g, arena, water, lift, color) {
+  const ring = counterClockwise(shapeRing(water.shape, 20));
+  const lines = new Map();
+  const line = (depth) => {
+    if (!lines.has(depth)) lines.set(depth, depth === 0 ? ring : inward(ring, depth));
+    return lines.get(depth);
+  };
+  shoreEdges(arena, water).forEach((e, i) => {
+    const at = (depth, t) => {
+      const l = line(depth);
+      const [a, b] = [l[e.edge], l[(e.edge + 1) % l.length]];
+      const x = a[0] + (b[0] - a[0]) * t;
+      const y = a[1] + (b[1] - a[1]) * t;
+      return [x, lift(x, y) + FOAM.lift, y];
+    };
+    FOAM.bands.forEach(([near, far, k], band) => {
+      const mid = near + (far - near) * (1 - FOAM.ragged * chance(water.id * 41 + band, i));
+      const tint = mix(color, FOAM.color, k);
+      g.tri(at(near, e.from), at(near, e.to), at(far, (e.from + e.to) / 2), tint, [0, 1, 0]);
+      g.quad(at(near, e.from), at(near, e.to), at(mid, e.to), at(mid, e.from), tint, [0, 1, 0]);
+    });
+  });
+}
+
 function waterLayer(arena, world, pick = (water) => true, P = WORLD_PALETTE) {
   const g = createBuilder();
   for (const water of arena.water) {
     if (water.ravine || !pick(water)) continue;
-    g.fill(shapeRing(water.shape, 20), (x, y) => heightAt(world, x, y) + WORLD_LAYERS.water, P.water[water.depth]);
+    const lift = (x, y) => heightAt(world, x, y) + WORLD_LAYERS.water;
+    g.fill(shapeRing(water.shape, 20), lift, P.water[water.depth]);
+    shoreFoam(g, arena, water, lift, P.water[water.depth]);
   }
   return g;
 }

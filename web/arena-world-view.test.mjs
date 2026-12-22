@@ -99,8 +99,9 @@ test("after N breaches the scene holds exactly the predicted mesh count and ever
   const restore = withCanvas();
   try {
     const w = setup({ only: "chunk", dummies: false, cycle: Infinity });
-    const statics = w.view.meshes.length - B.masonryMeshes - w.view.toys.meshes.length;
-    const predicted = statics + B.masonryMeshes + ARENA_BUDGET.props + (w.view.toys.fixtures ? 1 : 0);
+    const statics = w.view.meshes.length - B.masonryMeshes - w.view.toys.meshes.length - w.view.ambience.meshes.length;
+    assert.ok(w.view.ambience.meshes.length <= 4);
+    const predicted = statics + w.view.ambience.meshes.length + B.masonryMeshes + ARENA_BUDGET.props + (w.view.toys.fixtures ? 1 : 0);
     assert.ok(statics <= B.staticMeshes);
     assert.equal(w.view.toys.toys.length, ARENA_BUDGET.props);
     assert.ok(w.view.toys.meshes.length <= B.toyMeshes + B.fixtureMeshes);

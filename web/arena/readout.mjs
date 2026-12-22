@@ -23,7 +23,7 @@ export function countMeshes(root) {
   return { meshes: out.meshes, instanced: out.instanced, instances: out.instances, materials: out.materials.size };
 }
 
-const MESH_GROUPS = Object.freeze([["tanks", "arena:tank:"], ["world", "arena:"], ["scars", "scar:"], ["effects", "fx:"]]);
+const MESH_GROUPS = Object.freeze([["tanks", "arena:tank:"], ["world", "arena:"], ["world", "air:"], ["scars", "scar:"], ["effects", "fx:"]]);
 
 export function meshGroups(root) {
   const out = { world: 0, tanks: 0, scars: 0, effects: 0, other: 0 };
