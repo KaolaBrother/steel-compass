@@ -1,3 +1,4 @@
+import { turretsOf } from "../../slice/turrets.mjs";
 import { paintTerrain } from "./campaign-map.mjs";
 import { SIDE_LOOK } from "./sides.mjs";
 
@@ -75,6 +76,7 @@ export function createMinimap(root, arena, palette) {
     if (readout.field) drawLanes(readout.field);
     for (const t of readout.entities) if (t.kind === "threat") symbol(t.x, t.y, "#ff515a", "enemy");
     for (const m of readout.markers) if (m.kind === "objective") symbol(m.x, m.y, "#ffda45", "objective", Math.PI / 4);
+    for (const t of turretsOf(state)) symbol(t.x, t.y, "#49ffe2", "objective");
     const p = state.player;
     if (state.alive) symbol(p.x, p.y, "#49ffe2", "player", Math.atan2(p.fy, p.fx));
   };

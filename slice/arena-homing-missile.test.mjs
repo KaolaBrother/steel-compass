@@ -160,11 +160,12 @@ test("a homing missile hits an oriented arena tank, damages its SP and cleans it
 
 function strike(state, target, at = { x: -10, y: 0 }) {
   return launchHomingMissile(state, {
-    position: { x: at.x, y: at.y, altitude: SUPPORT.altitude },
+    position: { x: at.x, y: at.y, altitude: SUPPORT.tower.height },
     target,
     damage: SUPPORT.damage,
     source: { id: "player", faction: "player" },
-    initialHeight: SUPPORT.loft.apex,
+    speed: SUPPORT.speed,
+    initialHeight: SUPPORT.tower.height + SUPPORT.loft.apex,
     turnRate: SUPPORT.loft.turn,
     loft: SUPPORT.loft,
   });
@@ -185,7 +186,7 @@ test("a strike missile climbs nose-up, arcs over a full-height wall and dives on
     path.push({ x: missile.x, altitude: missile.altitude, dx: missile.dx, dAltitude: missile.dAltitude, phase: missile.phase });
     stepArenaMissiles(ctx, state, SIM.dt, events);
   }
-  assert.ok(path.slice(0, 5).every((p) => p.dx === 0 && p.dAltitude === 1), "it leaves the tank pointing straight up");
+  assert.ok(path.slice(0, 5).every((p) => p.dx === 0 && p.dAltitude === 1), "it leaves the tower pointing straight up");
   const crossing = path.find((p) => p.x >= 0);
   assert.ok(crossing.altitude > ARENA_VIEW.heights.full + 2, `it crosses the wall at ${crossing.altitude.toFixed(1)} m`);
   assert.ok(Math.max(...path.map((p) => p.altitude)) > SUPPORT.loft.apex);

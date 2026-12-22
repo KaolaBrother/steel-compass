@@ -69,7 +69,7 @@ export function capturePoses(sim) {
   const { state } = sim;
   const out = [];
   const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
-  if (state.allies) tanks.push(...state.allies);
+  if (state.allies) tanks.push(...state.allies.filter((t) => t.fixed !== true));
   if (state.convoy) tanks.push(state.convoy);
   if (state.gunboat && state.gunboat.sp > 0) tanks.push(state.gunboat);
   tanks.push(...state.strongpoints.filter((s) => s.sp > 0 && !isBase(s)));
@@ -123,7 +123,7 @@ export function laneField(sim) {
   const band = state.world.storm ?? null;
   const p = state.player;
   return {
-    allies: state.allies.map((t) => ({ x: t.x, y: t.y })),
+    allies: state.allies.filter((t) => t.fixed !== true).map((t) => ({ x: t.x, y: t.y })),
     troops: state.objective.kind !== "push" ? [] : state.enemies.filter((t) => t.troop === true && t.hidden !== true && !stormCuts(band, p.x, p.y, t.x, t.y)).map((t) => ({ x: t.x, y: t.y })),
     bases: state.strongpoints.filter(isBase).map((s) => ({ x: s.x, y: s.y, side: s.base, form: s.form, name: s.name, live: s.sp > 0, shield: shielded(s) })),
     posts: arenaMarkers(sim).outposts?.map(({ name, at, live, owner, fill, contested }) => ({ name, x: at[0], y: at[1], live, owner, fill, contested })) ?? [],

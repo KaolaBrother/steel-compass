@@ -1,4 +1,4 @@
-import { ARSENAL, BIG_GUN, DRONE } from "./tuning.mjs";
+import { ARSENAL, BIG_GUN, DRONE, GUNS } from "./tuning.mjs";
 
 export const ARSENAL_LINES = Object.freeze(["drone", "big"]);
 
@@ -32,6 +32,10 @@ export function normalizeLevels(value, table = ARSENAL) {
 
 export function upgraded(levels) {
   return ARSENAL_LINES.some((line) => levels[line] !== BASE_LEVELS[line]);
+}
+
+export function firesShells(gun) {
+  return GUNS[gun]?.arc !== true && gun !== "railgun";
 }
 
 export function levelsOf(state) {

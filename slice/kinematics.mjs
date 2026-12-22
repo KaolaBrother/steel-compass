@@ -403,7 +403,7 @@ export function separateTanks(tanks, order) {
       const mb = hullOf(b).mass;
       const shareA = mb / (ma + mb);
       const shareB = ma / (ma + mb);
-      if (a.faction === "enemy" && b.faction === "enemy") {
+      if (a.faction === b.faction && (a.faction === "enemy" || a.fixed === true || b.fixed === true)) {
         const push = overlap * COLLISION.softShare;
         const shear = overlap * COLLISION.softShear;
         a.x -= (nx * push - ny * shear) * shareA;

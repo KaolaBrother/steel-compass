@@ -2,11 +2,14 @@ import { bigWeapon, levelsOf } from "./arsenal.mjs";
 import { raisedArmour, splash } from "./ballistics.mjs";
 import { arenaBomberBounds, createArenaBomberPass, isBomberPassComplete, stepArenaBomberPass } from "./bomber-pass.mjs";
 import { heightAt } from "./kinematics.mjs";
+import { homeOf, towerOf } from "./launch-tower.mjs";
 import { launchHomingMissile } from "./missiles.mjs";
 import { drawHeavyShell } from "./pickups.mjs";
 import { fireRailBeam } from "./special-attacks.mjs";
-import { BIG_GUN, FIRE, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNLOCKS } from "./tuning.mjs";
-import { deploySmoke, fortifyChunks } from "./world-props.mjs";
+import { BIG_GUN, FIRE, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNLOCKS, UPGRADES } from "./tuning.mjs";
+import { placeTurret, refitTurrets } from "./turrets.mjs";
+import { cardLevel } from "./upgrades.mjs";
+import { fortifyChunks } from "./world-props.mjs";
 
 const EPS = 1e-9;
 
@@ -32,10 +35,10 @@ export const LOADOUT_CHOICES = Object.freeze({
     Object.freeze({ id: "micro", icon: "missile", name: "极速小导弹", en: "Micro-missiles", desc: "一次三枚追踪小导弹 · 越过掩体" }),
   ]),
   support: Object.freeze([
-    Object.freeze({ id: "missiles", name: "导弹齐射", en: "Missile strike", icon: "missile", desc: "十枚追踪导弹" }),
-    Object.freeze({ id: "air", name: "空袭", en: "Air support", icon: "bomber", desc: "轰炸机沿目标方向投弹" }),
-    Object.freeze({ id: "fortify", name: "工事", en: "Fortify", icon: "fortify", desc: "最近目标或掩体旁的砖墙复原并加固" }),
-    Object.freeze({ id: "smoke", name: "烟幕", en: "Smoke", icon: "cloud", desc: "8 秒烟幕 · 敌我都看不穿" }),
+    Object.freeze({ id: "missiles", name: "导弹齐射", en: "Missile strike", icon: "missile", desc: "基地发射塔连射十枚追踪导弹" }),
+    Object.freeze({ id: "air", name: "空袭", en: "Air support", icon: "bomber", desc: "轰炸机一路投弹 · 炸向敌人最密处" }),
+    Object.freeze({ id: "fortify", name: "工事", en: "Fortify", icon: "fortify", desc: "附近砖墙复原并加固 · 坦克修复 2 点" }),
+    Object.freeze({ id: "turret", name: "自动炮台", en: "Turret", icon: "turret", desc: "车前放一座炮台自动开火 · 最多两座" }),
   ]),
 });
 
@@ -252,10 +255,6 @@ function stepCharge(sim, targets, events, at) {
   });
 }
 
-export function firesShells(gun) {
-  return GUNS[gun]?.arc !== true && gun !== "railgun";
-}
-
 export function firePlayerGun(sim, action, events, at, weapon, fireShellFn) {
   const gun = sim.state.player.gun;
   if (GUNS[gun].arc === true) return launchLob(sim, action, events, at, weapon.damage);
@@ -287,23 +286,47 @@ function liveTargets(state) {
   return state.enemies.filter((t) => t.sp > 0);
 }
 
-function launchStrikeMissile(sim, events) {
+function salvoPoints(sim) {
   const { ctx, state } = sim;
-  const strike = state.strike;
-  const targets = liveTargets(state);
-  if (!state.alive || targets.length === 0) return;
-  const target = targets[Math.floor(ctx.random() * targets.length) % targets.length];
-  const p = state.player;
+  const { kind, markers } = state.objective;
+  const home = homeOf(ctx.stage, ctx.compiled.markers);
+  if (kind === "push" || markers.length === 0) return [home];
+  return kind === "escort" ? [markers[0]] : markers;
+}
+
+function salvoTarget(sim) {
+  const { state } = sim;
+  const targets = liveTargets(state).filter((t) => t.invincible !== Infinity && t.hidden !== true);
+  if (targets.length === 0) return null;
+  const points = salvoPoints(sim);
+  const rows = targets.map((tank) => {
+    let near = Infinity;
+    for (const [x, y] of points) near = Math.min(near, (tank.x - x) * (tank.x - x) + (tank.y - y) * (tank.y - y));
+    let due = 0;
+    for (const m of state.missiles.missiles) if (m.tower === true && m.target === tank) due += m.damage / (tank.tough ?? 1);
+    return { tank, near, due };
+  });
+  rows.sort((a, b) => a.near - b.near || a.tank.id - b.tank.id);
+  const open = rows.find((r) => r.due < Math.min(r.tank.sp, SUPPORT.share));
+  return (open ?? rows.reduce((best, r) => (r.due < best.due ? r : best))).tank;
+}
+
+function launchTowerMissile(sim, events, damage, extra) {
+  const { ctx, state } = sim;
+  const target = salvoTarget(sim);
+  if (target === null) return false;
+  const tower = towerOf(ctx.stage, ctx.compiled);
   const missile = launchHomingMissile(state.missiles, {
-    position: { x: p.x, y: p.y, altitude: p.h + SUPPORT.altitude },
+    position: { x: tower.x, y: tower.y, altitude: tower.h + SUPPORT.tower.height },
     target,
-    damage: SUPPORT.damage,
-    source: p,
-    initialHeight: p.h + SUPPORT.loft.apex,
+    damage,
+    source: state.player,
+    speed: SUPPORT.speed,
+    initialHeight: tower.h + SUPPORT.tower.height + SUPPORT.loft.apex,
     turnRate: SUPPORT.loft.turn,
     loft: SUPPORT.loft,
   });
-  strike.launched += 1;
+  missile.tower = true;
   events.push({
     type: "missile-launched",
     at: state.time,
@@ -314,10 +337,17 @@ function launchStrikeMissile(sim, events) {
     damage: missile.damage,
     target: target.id,
     targetPresent: true,
-    strike: true,
-    strikeLaunched: strike.launched,
-    strikeMax: strike.max,
+    tower: true,
+    ...extra,
   });
+  return true;
+}
+
+function launchStrikeMissile(sim, events) {
+  const { state } = sim;
+  const { strike } = state;
+  if (!launchTowerMissile(sim, events, SUPPORT.damage, { strike: true, strikeLaunched: strike.launched + 1, strikeMax: strike.max })) return;
+  strike.launched += 1;
   if (strike.launched >= strike.max) {
     state.strike = null;
     events.push({ type: "missile-strike-complete", at: state.time, launched: strike.launched });
@@ -325,10 +355,10 @@ function launchStrikeMissile(sim, events) {
 }
 
 function startStrike(sim, events) {
-  const { state } = sim;
-  state.strike = { timer: 0, launched: 0, max: SUPPORT.count };
-  events.push({ type: "missile-strike-started", at: state.time, max: SUPPORT.count });
-  launchStrikeMissile(sim, events);
+  const { ctx, state } = sim;
+  const { x, y } = towerOf(ctx.stage, ctx.compiled);
+  state.strike = { timer: SUPPORT.interval - SUPPORT.lead, launched: 0, max: SUPPORT.count };
+  events.push({ type: "missile-strike-started", at: state.time, max: SUPPORT.count, x, y });
   return true;
 }
 
@@ -342,22 +372,55 @@ function stepStrike(sim, events) {
   }
 }
 
+function steerSalvo(sim) {
+  for (const missile of sim.state.missiles.missiles) {
+    if (missile.tower === true && !(missile.target.sp > 0)) missile.target = salvoTarget(sim) ?? missile.target;
+  }
+}
+
+function stepWatch(sim, events) {
+  const { ctx, state } = sim;
+  const level = cardLevel(state.upgrades.picked, "tower-watch");
+  if (level === 0) return;
+  const { first, damage, wait, count } = UPGRADES.towerWatch;
+  const watch = (state.watch ??= { next: state.time + first, left: 0 });
+  if (state.time < watch.next - EPS) return;
+  if (watch.left === 0) {
+    if (salvoTarget(sim) === null) return;
+    const { x, y } = towerOf(ctx.stage, ctx.compiled);
+    watch.left = count[level - 1];
+    watch.next = state.time + SUPPORT.lead;
+    events.push({ type: "tower-watch-fired", at: state.time, count: watch.left, level, x, y });
+    return;
+  }
+  watch.left = launchTowerMissile(sim, events, damage, { watch: true }) ? watch.left - 1 : 0;
+  watch.next = state.time + (watch.left > 0 ? SUPPORT.interval : wait[level - 1]);
+}
+
+export function crowdOf(foes, reach) {
+  let best = null;
+  let most = 0;
+  for (const t of foes) {
+    const n = foes.filter((o) => (o.x - t.x) * (o.x - t.x) + (o.y - t.y) * (o.y - t.y) <= reach * reach).length;
+    if (n > most) {
+      most = n;
+      best = t;
+    }
+  }
+  return best;
+}
+
 function airTarget(sim) {
   const { state } = sim;
   const p = state.player;
+  const { reach, crowd, lead } = SUPPORT.air;
+  const seen = liveTargets(state).filter((t) => t.hidden !== true);
+  const near = seen.filter((t) => (t.x - p.x) * (t.x - p.x) + (t.y - p.y) * (t.y - p.y) <= FIRE.range * FIRE.range);
   const locked = enemyById(state, state.playerFc.target);
-  if (locked) return { x: locked.x, y: locked.y };
-  const near = liveTargets(state).filter((t) => (t.x - p.x) * (t.x - p.x) + (t.y - p.y) * (t.y - p.y) <= FIRE.range * FIRE.range);
-  if (near.length > 0) {
-    let sx = 0;
-    let sy = 0;
-    for (const t of near) {
-      sx += t.x;
-      sy += t.y;
-    }
-    return { x: sx / near.length, y: sy / near.length };
-  }
-  return { x: p.x + p.tx * SUPPORT.air.reach, y: p.y + p.ty * SUPPORT.air.reach };
+  const foes = near.length > 0 ? near : seen;
+  const target = crowdOf(locked ? [locked, ...foes.filter((t) => t !== locked)] : foes, crowd);
+  if (target === null) return { x: p.x + p.tx * reach, y: p.y + p.ty * reach };
+  return { x: target.x + (target.vx ?? 0) * lead, y: target.y + (target.vy ?? 0) * lead };
 }
 
 export function callAir(sim, target, events) {
@@ -370,10 +433,11 @@ export function callAir(sim, target, events) {
   else if (ux < -EPS) back = Math.min(back, (target.x - b.maxX) / ux);
   if (uy > EPS) back = Math.min(back, (target.y - b.minZ) / uy);
   else if (uy < -EPS) back = Math.min(back, (target.y - b.maxZ) / uy);
-  const span = Math.max(0, back) + SUPPORT.air.margin;
+  const { margin, speed, fallTime, bombInterval, explosionRadius, damage } = SUPPORT.air;
+  const span = Math.max(0, back) + margin;
   const approach = [[target.x - ux * span, target.y - uy * span], [target.x, target.y]];
   const seed = Math.floor(ctx.random() * 4294967296) >>> 0;
-  state.air = createArenaBomberPass(ctx.arena, { approach, seed });
+  state.air = createArenaBomberPass(ctx.arena, { approach, seed, speed, fallTime, bombInterval, explosionRadius, damage });
   events.push({ type: "air-support-called", at: state.time, x: target.x, y: target.y, heading: { x: ux, y: uy } });
 }
 
@@ -398,15 +462,10 @@ function stepAir(sim, targets, events) {
   }
 }
 
-function fortifyAnchor(sim) {
-  const { ctx, state } = sim;
-  const p = state.player;
-  if (state.objective.kind === "defend" && state.beacon) return [state.beacon.x, state.beacon.y];
-  const marks = (ctx.compiled.markers.objectives ?? []).map((o) => o.at);
-  const chunks = ctx.compiled.chunks.map((c) => [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2]);
+function nearestTo(p, points) {
   let best = null;
   let bestD = Infinity;
-  for (const at of marks.length > 0 ? marks : chunks) {
+  for (const at of points) {
     const d = (at[0] - p.x) * (at[0] - p.x) + (at[1] - p.y) * (at[1] - p.y);
     if (d < bestD) {
       bestD = d;
@@ -417,33 +476,32 @@ function fortifyAnchor(sim) {
 }
 
 export function fortifyTargets(sim) {
-  const anchor = fortifyAnchor(sim);
-  if (anchor === null) return { anchor: null, chunks: [] };
+  const { ctx, state } = sim;
+  const { chunks: all, markers } = ctx.compiled;
   const r = SUPPORT.fortify.radius;
-  const chunks = sim.ctx.compiled.chunks
-    .filter((c) => {
-      const x = (c.a[0] + c.b[0]) / 2 - anchor[0];
-      const y = (c.a[1] + c.b[1]) / 2 - anchor[1];
-      return x * x + y * y <= r * r;
-    })
-    .map((c) => c.id);
-  return { anchor, chunks };
+  const middle = (c) => [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2];
+  const beside = (at) => all.filter((c) => {
+    const [x, y] = middle(c);
+    return (x - at[0]) * (x - at[0]) + (y - at[1]) * (y - at[1]) <= r * r;
+  }).map((c) => c.id);
+  const marks = state.objective.kind === "defend" && state.beacon ? [[state.beacon.x, state.beacon.y]] : (markers.objectives ?? []).map((o) => o.at);
+  const walled = marks.filter((at) => beside(at).length > 0);
+  const anchor = nearestTo(state.player, walled.length > 0 ? walled : all.map(middle));
+  return { anchor, chunks: anchor === null ? [] : beside(anchor) };
 }
 
 function startFortify(sim, events) {
   const { ctx, state } = sim;
-  const { anchor, chunks } = fortifyTargets(sim);
-  if (chunks.length === 0) return false;
-  const tanks = state.alive ? [state.player, ...state.enemies] : state.enemies;
-  if (!fortifyChunks(ctx.props, state.world, chunks, state.time + SUPPORT.fortify.seconds, tanks, events, state.time)) return false;
-  events.push({ type: "fortify-started", at: state.time, x: anchor[0], y: anchor[1], chunks, until: state.time + SUPPORT.fortify.seconds });
-  return true;
-}
-
-function startSmoke(sim, events) {
-  const { ctx, state } = sim;
   const p = state.player;
-  deploySmoke(ctx.props, state.world, p.x, p.y, SUPPORT.smoke.radius, state.time + SUPPORT.smoke.seconds, events, state.time);
+  const { anchor, chunks } = fortifyTargets(sim);
+  const until = state.time + SUPPORT.fortify.seconds;
+  const tanks = [p, ...state.enemies];
+  const walls = chunks.length > 0 && fortifyChunks(ctx.props, state.world, chunks, until, tanks, events, state.time);
+  const mend = Math.min(SUPPORT.fortify.mend, p.spMax - p.sp);
+  if (!walls && !(mend > 0)) return false;
+  p.sp += mend;
+  const [x, y] = walls ? anchor : [p.x, p.y];
+  events.push({ type: "fortify-started", at: state.time, x, y, chunks: walls ? chunks : [], until, mend });
   return true;
 }
 
@@ -460,13 +518,16 @@ export function startSupport(sim, events) {
   const kind = state.loadout.support;
   const started = kind === "missiles" ? startStrike(sim, events)
     : kind === "air" ? startAir(sim, events)
-      : kind === "fortify" ? startFortify(sim, events)
-        : startSmoke(sim, events);
+      : kind === "turret" ? placeTurret(sim, events)
+        : startFortify(sim, events);
   if (started) state.pickups.supportCharges -= 1;
   return started;
 }
 
 export function stepSupports(sim, targets, events) {
   stepStrike(sim, events);
+  stepWatch(sim, events);
+  steerSalvo(sim);
   stepAir(sim, targets, events);
+  refitTurrets(sim.state);
 }

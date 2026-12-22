@@ -146,6 +146,30 @@ six pickups, and stages 3, 5 and 6 carry the beacon ward, heavy shell, freeze, r
 extra life. The momentum meter also pays the support ability: every `MOMENTUM.supportCost` chain
 steps grant one support charge, up to `PICKUP.supportChargeMax`.
 
+The support missiles fly from a launch tower beside the base (#228), never from the player's
+tank. [`slice/launch-tower.mjs`](../slice/launch-tower.mjs) finds its place once per stage: open
+ground 4.5–11 m from the beacon, from the own headquarters in a push and from the start
+elsewhere, clear of walls, water, ramps, props and marks, and off the roads that the waves and the
+convoy use. The tower is scenery without a solid, so it stops neither a tank, a shell nor a sight
+line, and no state field or hash carries it. A strike fires ten missiles in under three seconds at
+the enemy nearest the objective first, at most `SUPPORT.share` damage on one tank before the next
+gets its turn; a missile whose target dies picks a new one, and a started salvo goes on while the
+player's tank is out. The card 值守发射 (`UPGRADES.towerWatch`) makes the tower fire three to five
+missiles by itself every 16 to 10 s, without a charge and only when there is something to hit.
+
+The turret support (#229) stands a gun in front of the player's tank for one charge.
+[`slice/turrets.mjs`](../slice/turrets.mjs) looks for the spot: `SUPPORT.turret.front` metres ahead,
+else the nearest free ground around it, clear of walls, water, ramps, decks, tanks, the launch tower
+and the convoy's road, and in the player's line of fire; with no such spot the charge stays. A turret
+is an ordinary troop with the order `post`, so it aims, fires, saves and dies as every friend does;
+`fixed` keeps it on its spot, lets the player's own side drive past it and keeps it from taking an
+outpost. Its kills are the player's. Two stand at once and a third call replaces the oldest. An enemy
+that sees the player still shoots the turret first when it is nearer than `SUPPORT.turret.draw` of the
+player's distance, so a turret also draws fire. The card 炮台强化 (`UPGRADES.turretKit`) makes the
+turrets, standing ones too, fire faster and carry more SP, and at level 3 allows a third; it is in the
+deck only when the turret is the chosen support. On a stage without friends
+`state.allies` and `state.troops` exist only once a turret has been placed.
+
 Every gun meets a boss's plate by one rule, `weakPointMultiplier` in
 [`slice/ballistics.mjs`](../slice/ballistics.mjs): the Crown's collar gap, then the Warden's
 grille, then the weak multiplier of the zone struck. A shell and the Railgun's beam are judged
@@ -250,7 +274,11 @@ The support ordnance — missile, bomb and bomber — is modelled the same way u
 [`web/models/ordnance.glb`](../web/models/ordnance.glb), one `body` mesh per model.
 [`web/arena/ordnance-view.mjs`](../web/arena/ordnance-view.mjs) draws every missile
 nose-first along its sim velocity with a nozzle flame and an exhaust plume, bombs nose-first
-along their fall and the bomber on its heading. Every explosion — missile, bomb, barrel,
+along their fall and the bomber on its heading; all missiles in the air share one instanced mesh for
+the bodies and one for the flames. [`web/arena/tower-view.mjs`](../web/arena/tower-view.mjs) draws
+the launch tower, whose hatch opens before the first missile of a salvo, and
+[`web/arena/turret-view.mjs`](../web/arena/turret-view.mjs) every placed turret with its health bar in
+three instanced meshes that draw nothing while no turret stands. Every explosion — missile, bomb, barrel,
 ammunition dump, tank and boss — comes from one kit,
 [`web/arena/explosions.mjs`](../web/arena/explosions.mjs): a flash, a lobed fireball, rising
 smoke, a low dust dome, thrown debris and a light pulse on the timing of

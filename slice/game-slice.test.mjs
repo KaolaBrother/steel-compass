@@ -12,6 +12,7 @@ import { STAKES } from "./stakes.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { threatAhead } from "./fire-control.mjs";
 import { DIRECTOR, DRIVE, HULLS, SIM, SPECIALS, STAGE, SUPPORT, TANK, UPGRADES } from "./tuning.mjs";
+import { CARDS } from "./upgrades.mjs";
 
 const DT = SIM.dt;
 const LIMIT = Math.round(300 / DT);
@@ -119,6 +120,8 @@ test("a beacon ward takes the next hit on the beacon and is spent", () => {
 
 test("a hunt target left alone runs for its gate and the stage is lost", () => {
   const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 4 }));
+  const { upgrades } = sim.state;
+  upgrades.deck = upgrades.deck.filter((i) => CARDS[i].id !== "tower-watch");
   const hunter = createStageBot("hunter");
   const idle = createStageBot("unarmed");
   const log = play(sim, (s) => (s.state.phase >= 1 && s.state.intermission === null ? idle(s) : hunter(s)));
@@ -216,11 +219,11 @@ test("the support button spends a charge on a missile strike at live enemies", (
   assert.ok(sim.state.enemies.length > 0);
   sim.state.pickups.supportCharges = 1;
   const first = stepArenaSlice(sim, { support: true });
-  assert.deepEqual(types(first, ["missile-strike-started", "missile-launched"]), ["missile-strike-started", "missile-launched"]);
+  assert.deepEqual(types(first, ["missile-strike-started", "missile-launched"]), ["missile-strike-started"]);
   assert.equal(sim.state.pickups.supportCharges, 0);
   assert.deepEqual(types(stepArenaSlice(sim, { support: true }), ["missile-strike-started"]), [], "a held button starts nothing more");
-  const later = play(sim, () => ({}), Math.round((SUPPORT.interval + 0.1) / DT));
-  assert.ok(later.some((e) => e.type === "missile-launched"), "the strike keeps launching on its interval");
+  const later = play(sim, () => ({}), Math.round((SUPPORT.lead + SUPPORT.interval + 0.1) / DT));
+  assert.equal(types(later, ["missile-launched"]).length, 2, "the strike launches after the hatch opens and goes on at its interval");
 });
 
 test("pulled back from a visible enemy ahead the player reverses past the grace with its front kept; with none in sight it turns round", () => {

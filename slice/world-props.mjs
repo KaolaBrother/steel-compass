@@ -456,7 +456,6 @@ export function syncWorldProps(ctx, state) {
   hardenChunks(ctx, state);
   for (const c of state.cover) ctx.arena.cover[c.id].active = c.state === "burned" ? 0 : 1;
   ctx.planner.storm = state.storm ?? null;
-  ctx.planner.smoke = state.smoke ?? null;
   const all = ctx.arena.solids.map((_, id) => id);
   const rect = apply(ctx, state, all, PROPS.ammoDump.blast + ARENA.navCell);
   const flamed = ctx.arena.props.some((p) => p.kind === "pipeline" && state.props[p.id].state !== "intact");
@@ -782,22 +781,6 @@ export function flattenChunks(ctx, state, ids, events, at, by = null) {
     events.push({ type: "chunk-cleared", at, chunk: id, run: chunk.run, x: (chunk.a[0] + chunk.b[0]) / 2, y: (chunk.a[1] + chunk.b[1]) / 2, state: "cleared", by, revision });
   }
   return cleared;
-}
-
-export function deploySmoke(ctx, state, x, y, radius, until, events, at) {
-  if (!state.smoke) state.smoke = [];
-  state.nextSmoke = (state.nextSmoke ?? 0) + 1;
-  const cloud = { id: state.nextSmoke, x, y, radius, until };
-  state.smoke.push(cloud);
-  ctx.planner.smoke = state.smoke;
-  events.push({ type: "smoke-deployed", at, smoke: cloud.id, x, y, radius, until });
-  return cloud;
-}
-
-function stepSmoke(ctx, state, time) {
-  if (!state.smoke || state.smoke.length === 0) return;
-  state.smoke = state.smoke.filter((cloud) => cloud.until > time + EPS);
-  ctx.planner.smoke = state.smoke;
 }
 
 function hitChunk(ctx, state, id, events, at, he, breach) {
@@ -1434,7 +1417,6 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0, ro
   stepPipelines(ctx, state, tanks, events, at, time);
   stepFires(ctx, state, tanks, events, at, time);
   stepFortify(ctx, state, tanks, events, at, time);
-  stepSmoke(ctx, state, time);
   for (const s of state.props) s.t += SIM.dt;
   for (const s of state.cover) s.t += SIM.dt;
   state.step += 1;

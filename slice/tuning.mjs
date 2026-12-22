@@ -75,6 +75,16 @@ export const HULLS = Object.freeze({
     reverseShare: 0.65,
     mass: 1,
   }),
+  mount: Object.freeze({
+    turnRate: 60,
+    turretRate: 220,
+    topSpeed: 1,
+    accel: 8,
+    brake: 20,
+    backStepGrace: 0.45,
+    reverseShare: 0.5,
+    mass: 1000,
+  }),
   casemate: Object.freeze({
     turnRate: 45,
     slowTurnBoost: 0,
@@ -146,6 +156,7 @@ export const GUNS = Object.freeze({
   rapid: Object.freeze({ damage: 2, speed: 18, reload: 1.2 }),
   power: Object.freeze({ damage: 4, speed: 18, reload: 1.8 }),
   heavy: Object.freeze({ damage: 2, speed: 16, reload: 2.4 }),
+  sentry: Object.freeze({ damage: 2, speed: 22, reload: 0.8 }),
   autocannon: Object.freeze({ damage: 1.5, speed: 24, reload: 0.25 }),
   howitzer: Object.freeze({ damage: 5, speed: 16, reload: 2.2, arc: true, blast: 2.5, apex: 4, minRange: 4, reach: 14 }),
   railgun: Object.freeze({ damage: 6, speed: 400, reload: 1.6, charge: 0.8, pierce: 1 }),
@@ -161,7 +172,7 @@ export const LOADOUT = Object.freeze({
     bastion: Object.freeze({ sp: 12, armor: "medium", frontUp: 1 }),
   }),
   guns: Object.freeze(["cannon", "autocannon", "howitzer", "railgun", "rocket", "grenade"]),
-  supports: Object.freeze(["missiles", "air", "fortify", "smoke"]),
+  supports: Object.freeze(["missiles", "air", "fortify", "turret"]),
   drones: Object.freeze(["gun", "laser", "micro"]),
 });
 
@@ -183,7 +194,7 @@ export const UNLOCKS = Object.freeze({
     missiles: Object.freeze({ stars: 0 }),
     air: Object.freeze({ stars: 0 }),
     fortify: Object.freeze({ stars: 0 }),
-    smoke: Object.freeze({ stars: 0 }),
+    turret: Object.freeze({ stars: 6 }),
   }),
   drone: Object.freeze({
     gun: Object.freeze({ stars: 0 }),
@@ -229,6 +240,7 @@ export const UNITS = Object.freeze({
   ram: Object.freeze({ armor: "light", sp: 4, gun: "light", hull: "fast", roles: Object.freeze(["ram"]) }),
   mender: Object.freeze({ armor: "light", sp: 6, gun: "light", hull: "light", roles: Object.freeze(["mender"]) }),
   hauler: Object.freeze({ armor: "medium", sp: 12, gun: "light", hull: "medium", roles: Object.freeze(["hauler"]) }),
+  turret: Object.freeze({ armor: "medium", sp: 12, gun: "sentry", hull: "mount", roles: Object.freeze([]) }),
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
   warden: Object.freeze({ armor: "fortress", sp: 160, gun: "power", frontArc: 75, hull: "casemate", roles: Object.freeze([]) }),
   marshal: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "launcher", roles: Object.freeze([]) }),
@@ -634,7 +646,7 @@ export const UPGRADES = Object.freeze({
   kills: Object.freeze([7, 18]),
   familyPull: 0.5,
   familyCap: 4,
-  levels: Object.freeze({ "ap-core": 2, "he-shells": 3, "double-tap": 2, "bank-shot": 3, "tuned-engine": 3, "fast-traverse": 3, "repair-drone": 3, "reactive-plate": 3, mines: 3, demolition: 2 }),
+  levels: Object.freeze({ "ap-core": 2, "he-shells": 3, "double-tap": 2, "bank-shot": 3, "tuned-engine": 3, "fast-traverse": 3, "repair-drone": 3, "reactive-plate": 3, mines: 3, demolition: 2, "tower-watch": 3, "turret-kit": 3 }),
   apCore: Object.freeze({ frontShift: 1 }),
   heShells: Object.freeze({ splash: Object.freeze([2, 2.6, 3.2]) }),
   doubleTap: Object.freeze({ burst: Object.freeze([2, 3]), reload: Object.freeze([1.25, 1.75]), gap: 0.12 }),
@@ -645,6 +657,8 @@ export const UPGRADES = Object.freeze({
   reactivePlate: Object.freeze({ charge: Object.freeze([10, 8.5, 7]) }),
   mines: Object.freeze({ charges: 3, arm: 0.5, trigger: 1.3, blast: 2.5, damage: 5 }),
   demolition: Object.freeze({ reach: 0.4 }),
+  turretKit: Object.freeze({ reload: Object.freeze([0.85, 0.72, 0.6]), sp: Object.freeze([4, 8, 12]), cap: Object.freeze([2, 2, 3]) }),
+  towerWatch: Object.freeze({ first: 4, damage: 2, wait: Object.freeze([16, 13, 10]), count: Object.freeze([3, 4, 5]) }),
 });
 
 export const ARSENAL = Object.freeze({
@@ -808,11 +822,24 @@ export const STAGE = Object.freeze({
 
 export const SUPPORT = Object.freeze({
   count: 10,
-  interval: 2,
-  altitude: 1.5,
-  damage: 2,
-  loft: Object.freeze({ apex: 5, cruise: 5, slope: 0.8, near: 10, turn: 3 }),
-  air: Object.freeze({ reach: 12, margin: 4 }),
-  fortify: Object.freeze({ radius: 4, seconds: 12 }),
-  smoke: Object.freeze({ seconds: 8, radius: 3.5 }),
+  lead: 0.35,
+  interval: 0.25,
+  damage: 1,
+  share: 5,
+  speed: 20,
+  loft: Object.freeze({ climb: 9, apex: 4, cruise: 8, slope: 0.8, near: 10, turn: 3.5 }),
+  tower: Object.freeze({
+    foot: 1.5,
+    gap: 0.3,
+    clear: 3.6,
+    road: 3,
+    near: 4.5,
+    far: 11,
+    ideal: 6,
+    height: 4.6,
+    cost: Object.freeze({ range: 0.5, open: 3, road: 2, north: 1.2, south: 1.8 }),
+  }),
+  air: Object.freeze({ reach: 12, margin: 4, crowd: 5, lead: 0.8, speed: 26, fallTime: 1.1, bombInterval: 0.1, explosionRadius: 3.5, damage: 3 }),
+  fortify: Object.freeze({ radius: 4, seconds: 12, mend: 2 }),
+  turret: Object.freeze({ cap: 2, front: 3.4, step: 0.8, rings: 6, gap: 0.15, apart: 1, road: 2.6, draw: 0.8 }),
 });

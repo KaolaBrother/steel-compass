@@ -8,9 +8,10 @@ import { gapHeading } from "./crown.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { armTank, fireShell } from "./ballistics.mjs";
 import { createTank } from "./kinematics.mjs";
+import { towerOf } from "./launch-tower.mjs";
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, fortifyTargets, isUnlocked, lobPose, loadoutUnlocks, normalizeLoadout } from "./loadout.mjs";
 import { syncWorldProps } from "./world-props.mjs";
-import { ARENA_VIEW, BIG_GUN, GUNS, HULLS, LOADOUT, MOMENTUM, PICKUP, SIM, SUPPORT, UNITS, UNLOCKS } from "./tuning.mjs";
+import { ARENA_VIEW, BIG_GUN, GUNS, HULLS, LOADOUT, MOMENTUM, PICKUP, SIM, SUPPORT, UNITS, UNLOCKS, UPGRADES } from "./tuning.mjs";
 
 const DT = SIM.dt;
 const steps = (seconds) => Math.round(seconds / DT);
@@ -48,8 +49,8 @@ const OPEN = stageOf(yard());
 const WALLED = stageOf(yard({ solids: [wall({ material: "masonry", height: "full", path: polyline([[-2, -6], [-2, 6]]) })] }), "loadout-walled");
 const RINGED = stageOf(yard({ beacon: [12, 0], solids: [wall({ material: "masonry", height: "full", path: arc(12, 0, 1.6, 0, 360) }), wall({ material: "masonry", height: "full", path: polyline([[-20, -10], [-20, 10]]) })] }), "loadout-ringed");
 
-function sim(stage, loadout, seed = 3) {
-  const s = createArenaSlice(stage, { seed, loadout });
+function sim(stage, loadout, seed = 3, build = []) {
+  const s = createArenaSlice(stage, { seed, loadout, build });
   s.state.player.invincible = 0;
   s.state.player.invincibleSource = null;
   return s;
@@ -307,25 +308,6 @@ test("a heavy-shell pickup lets the Railgun's beam through front armour and is s
   assert.equal(s.state.pickups.heavyShell, PICKUP.heavyShellCount - 1);
 });
 
-test("Smoke conceals for 8 s: no sight line crosses the cloud until it clears", () => {
-  const s = sim(OPEN, { support: "smoke" });
-  const p = s.state.player;
-  const watcher = dummy(s, "basic", p.x + 10, p.y, -1, 0);
-  assert.equal(s.ctx.visible(watcher, p), true);
-  s.state.pickups.supportCharges = 1;
-  const first = run(s, { support: true }, 1);
-  assert.ok(first.some((e) => e.type === "smoke-deployed"));
-  assert.equal(s.state.pickups.supportCharges, 0);
-  const seen = [];
-  for (let k = 0; k < steps(SUPPORT.smoke.seconds + 0.5); k += 1) {
-    stepArenaSlice(s, {});
-    seen.push(s.ctx.visible(watcher, p) || s.ctx.visible(p, watcher));
-  }
-  const clearAt = seen.indexOf(true);
-  assert.ok(Math.abs((clearAt + 2) * DT - SUPPORT.smoke.seconds) < 2 * DT, `smoke lasted ${(clearAt + 2) * DT} s`);
-  assert.equal(SUPPORT.smoke.seconds, 8);
-});
-
 test("Fortify raises the masonry around the nearest objective and hardens it for its time", () => {
   const s = sim(RINGED, { support: "fortify" });
   const { ctx, state } = s;
@@ -379,12 +361,122 @@ test("Air support flies a bomber along the line to the target and bombs it, spar
   assert.equal(s.state.air, null);
 });
 
-test("the missile strike stays the support it was", () => {
+test("Fortify mends the tank, and works beside the player when no objective has walls", () => {
+  const s = sim(WALLED, { support: "fortify" });
+  const { state } = s;
+  const p = state.player;
+  const { anchor, chunks } = fortifyTargets(s);
+  assert.ok(chunks.length > 0, "the wall near the player stands in for the bare beacon");
+  assert.equal(anchor[0], -2);
+  p.sp = p.spMax - 5;
+  state.pickups.supportCharges = 1;
+  const [started] = run(s, { support: true }, 1).filter((e) => e.type === "fortify-started");
+  assert.equal(started.mend, SUPPORT.fortify.mend);
+  assert.equal(p.sp, p.spMax - 5 + SUPPORT.fortify.mend);
+  assert.equal(state.pickups.supportCharges, 0);
+  const bare = sim(OPEN, { support: "fortify" });
+  bare.state.pickups.supportCharges = 1;
+  assert.equal(run(bare, { support: true }, 1).some((e) => e.type === "fortify-started"), false, "nothing to raise and nothing to mend");
+  assert.equal(bare.state.pickups.supportCharges, 1, "so no charge is spent");
+});
+
+test("Air support aims at the thickest crowd, not at the lone tank nearby", () => {
+  const s = sim(OPEN, { support: "air" });
+  dummy(s, "armor", -10, 8);
+  for (const y of [-3, 0, 3]) dummy(s, "armor", 14, y);
+  s.state.pickups.supportCharges = 1;
+  const called = run(s, { support: true }, 1).find((e) => e.type === "air-support-called");
+  assert.equal(called.x, 14);
+});
+
+const TOWER = towerOf(OPEN, createArenaSlice(OPEN, { seed: 1 }).ctx.compiled);
+const launches = (log) => log.filter((e) => e.type === "missile-launched");
+
+test("the strike flies from the launch tower beside the base, ten missiles in a quick salvo", () => {
   const s = sim(OPEN, {});
   dummy(s, "armor", 0, 6);
   s.state.pickups.supportCharges = 1;
-  const log = run(s, { support: true }, 1);
-  assert.deepEqual(log.filter((e) => e.type.startsWith("missile-")).map((e) => e.type), ["missile-strike-started", "missile-launched"]);
+  const seconds = SUPPORT.lead + (SUPPORT.count - 1) * SUPPORT.interval;
+  const log = run(s, (k) => ({ support: k === 0 }), steps(seconds) + 2);
+  const started = log.find((e) => e.type === "missile-strike-started");
+  assert.deepEqual([started.x, started.y, started.max], [TOWER.x, TOWER.y, SUPPORT.count]);
+  assert.equal(s.state.pickups.supportCharges, 0);
+  assert.equal(launches(log).length, SUPPORT.count);
+  assert.ok(seconds < 3);
+  for (const e of launches(log)) {
+    assert.deepEqual([e.x, e.y, e.altitude, e.tower], [TOWER.x, TOWER.y, TOWER.h + SUPPORT.tower.height, true]);
+  }
+  assert.ok(Math.abs(launches(log)[0].at - started.at - SUPPORT.lead) < 2 * DT);
+  assert.ok(log.some((e) => e.type === "missile-strike-complete"));
+});
+
+test("a started salvo goes on after the player's tank is destroyed", () => {
+  const s = sim(OPEN, {});
+  dummy(s, "armor", 0, 6);
+  s.state.pickups.supportCharges = 1;
+  const before = run(s, { support: true }, steps(SUPPORT.lead + SUPPORT.interval));
+  assert.ok(launches(before).length > 0 && launches(before).length < SUPPORT.count);
+  s.state.player.sp = 0.5;
+  fireShell(s.state.shells, dummy(s, "basic", -6, 0, -1, 0), [], { dx: -1, dy: 0 });
+  const after = run(s, {}, steps(SUPPORT.count * SUPPORT.interval));
+  assert.ok(after.some((e) => e.type === "tank-destroyed" && e.target === s.state.player.id));
+  assert.equal(launches(before).length + launches(after).length, SUPPORT.count);
+});
+
+test("the tower shoots first at what stands nearest the beacon, spreads the salvo and turns off the dead", () => {
+  const s = sim(OPEN, {});
+  const far = dummy(s, "armor", 20, -10);
+  const near = dummy(s, "armor", -14, 12);
+  near.sp = 100;
+  s.state.pickups.supportCharges = 1;
+  const log = run(s, (k) => ({ support: k === 0 }), steps(SUPPORT.lead + (SUPPORT.count - 1) * SUPPORT.interval) + 2);
+  const order = launches(log).map((e) => e.target);
+  assert.deepEqual(order.slice(0, SUPPORT.share), Array(SUPPORT.share).fill(near.id));
+  assert.ok(order.includes(far.id), "the rest goes to the next enemy");
+  near.sp = 0;
+  run(s, {}, 1);
+  assert.ok(s.state.missiles.missiles.length > 0);
+  assert.ok(s.state.missiles.missiles.every((m) => m.target === far));
+});
+
+test("值守发射 fires by itself, costs no charge, waits for an enemy and gets faster and bigger with each level", () => {
+  const { first, wait, count } = UPGRADES.towerWatch;
+  for (const level of [1, 2, 3]) {
+    const s = sim(OPEN, {}, 3, Array(level).fill("tower-watch"));
+    s.state.pickups.supportCharges = 1;
+    s.state.player.invincible = Infinity;
+    stepArenaSlice(s, {});
+    const [scout] = s.state.enemies;
+    Object.assign(scout, { sp: 1e6, invincible: Infinity });
+    assert.equal(run(s, {}, steps(first + 2)).some((e) => e.type === "tower-watch-fired"), false, "nothing to hit, no launch");
+    scout.invincible = 0;
+    const log = run(s, {}, steps(wait[level - 1] + SUPPORT.lead + 4));
+    const fired = log.filter((e) => e.type === "tower-watch-fired");
+    assert.deepEqual(fired.map((e) => [e.count, e.level]), [[count[level - 1], level], [count[level - 1], level]]);
+    const gap = fired[1].at - fired[0].at;
+    assert.ok(gap >= wait[level - 1] && gap < wait[level - 1] + 2, `level ${level} fires every ${gap} s`);
+    assert.ok(launches(log).length >= count[level - 1]);
+    assert.ok(launches(log).every((e) => e.x === TOWER.x && e.y === TOWER.y));
+    assert.equal(s.state.pickups.supportCharges, 1);
+  }
+  assert.ok(wait[0] > wait[1] && wait[1] > wait[2]);
+  assert.ok(count[0] < count[1] && count[1] < count[2]);
+  assert.equal(sim(OPEN, {}).state.watch, undefined, "a run without the card carries no timer");
+});
+
+test("a save from before the tower changes smoke to missiles", () => {
+  const s = sim(OPEN, {});
+  s.state.loadout.support = "smoke";
+  s.state.world.smoke = [{ id: 1, x: 0, y: 0, radius: 3.5, until: 9 }];
+  s.state.world.nextSmoke = 2;
+  const back = hydrateArenaSnapshot(captureArenaSnapshot(s), { stages: [OPEN] });
+  assert.equal(back.state.loadout.support, "missiles");
+  assert.equal(back.state.world.smoke, undefined);
+  assert.equal(back.state.world.nextSmoke, undefined);
+  dummy(back, "armor", 0, 6);
+  back.state.pickups.supportCharges = 1;
+  assert.ok(run(back, { support: true }, 1).some((e) => e.type === "missile-strike-started"));
+  assert.equal(normalizeLoadout({ support: "smoke" }).support, "missiles");
 });
 
 test("unlocks are derived from stars through the one table, and a locked choice falls back to the start", () => {
@@ -394,8 +486,8 @@ test("unlocks are derived from stars through the one table, and a locked choice 
   assert.equal(at5.hull.scout.price, UNLOCKS.hull.scout.stars);
   const cheaper = { ...UNLOCKS, hull: { ...UNLOCKS.hull, scout: { stars: 3 } } };
   assert.equal(loadoutUnlocks(5, cheaper).hull.scout.unlocked, true);
-  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 13 }), { hull: "vanguard", gun: "cannon", drone: "gun", support: "smoke" });
-  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "smoke" }, { stars: 18 }), { hull: "bastion", gun: "railgun", drone: "gun", support: "smoke" });
+  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "air" }, { stars: 13 }), { hull: "vanguard", gun: "cannon", drone: "gun", support: "air" });
+  assert.deepEqual(normalizeLoadout({ hull: "bastion", gun: "railgun", support: "air" }, { stars: 18 }), { hull: "bastion", gun: "railgun", drone: "gun", support: "air" });
   assert.deepEqual(normalizeLoadout({ drone: "laser" }, { stars: 8 }).drone, "gun");
   assert.deepEqual(normalizeLoadout({ drone: "laser" }, { stars: 9 }).drone, "laser");
   assert.deepEqual(normalizeLoadout({ hull: "tiger", gun: 7 }), LOADOUT.start);
@@ -405,7 +497,7 @@ test("unlocks are derived from stars through the one table, and a locked choice 
 });
 
 test("a loadout run saves mid-flight, hydrates and replays to the same hash", () => {
-  for (const loadout of [{ gun: "howitzer", support: "air" }, { gun: "railgun", support: "smoke" }, { hull: "bastion", support: "fortify" }, { gun: "grenade", drone: "micro" }, { gun: "rocket", drone: "laser" }]) {
+  for (const loadout of [{ gun: "howitzer", support: "air" }, { gun: "railgun", support: "missiles" }, { hull: "bastion", support: "fortify" }, { gun: "grenade", drone: "micro" }, { gun: "rocket", drone: "laser" }]) {
     const stage = loadout.support === "fortify" ? RINGED : OPEN;
     const make = () => {
       const s = sim(stage, loadout, 9);

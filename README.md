@@ -133,10 +133,15 @@ that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
 - A loadout chosen before each stage: three hulls (先锋 Vanguard, 轻骑 Scout,
   堡垒 Bastion), six big-cannon guns (主炮 cannon, 速射炮 autocannon, 榴弹炮 howitzer,
   磁轨炮 railgun, 火箭炮 rocket — a slow shell with a 2.5 m burst — and 手榴弹 grenade — a lob
-  to the tapped point within 12 m with a 3 m burst), three drone weapons and four supports (导弹齐射 missiles, 空袭 air support,
-  工事 fortify, 烟幕 smoke). Missile Strike launches up to ten homing missiles
-  in sequence. Air support calls a bomber to drop bombs along its flight path.
-  All four supports are available from the start. Stars unlock more hulls and guns.
+  to the tapped point within 12 m with a 3 m burst), three drone weapons and four supports
+  (导弹齐射 missiles, 空袭 air support, 工事 fortify, 自动炮台 turret). Every stage has a launch tower
+  beside the base: Missile Strike opens its hatch and fires ten homing missiles in under
+  three seconds, at the enemies nearest the base first. Air support bombs the thickest
+  crowd in reach. Fortify raises and hardens the nearby brick walls and mends the tank.
+  The turret (6 stars) places a gun in front of the tank that aims and fires by itself;
+  two stand at once. The other three are available from the start. Stars unlock more hulls
+  and guns. The supply card 值守发射 makes the tower fire on its own from time to time, and
+  炮台强化 makes the turrets faster and sturdier.
 - Eight pickups carried by marked enemies: shield, rapid fire, freeze, heavy shell,
   beacon ward, repair, extra life and a shared support-charge pool.
 - Destructible masonry and sandbag cover that cracks and collapses in stages,

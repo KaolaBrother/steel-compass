@@ -14,7 +14,8 @@ import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
 import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
-import { disbandLanes, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
+import { disbandLanes, dismissTroop, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
+import { pinTurrets, turretsOf } from "./turrets.mjs";
 import { fireTroops, thinkTroops } from "./ai/troops.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { applyRank, normalizeRank } from "./service.mjs";
@@ -181,7 +182,7 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
     world: createWorldPropsState(ctx.props, { seed: mix(seed, 0x51ed270b) }),
     missiles: createMissileState(),
     pickups: createPickupState({ lives: startLives }),
-    upgrades: createUpgradeState(ctx.upgrades, { seed: mix(seed, 0x2c1b3c6d), ...supplyPlan(stage) }),
+    upgrades: createUpgradeState(ctx.upgrades, { seed: mix(seed, 0x2c1b3c6d), support: kit.support, ...supplyPlan(stage) }),
     phase: 0,
     objective: null,
     intermission: null,
@@ -453,15 +454,9 @@ function stepEscorts(sim, events) {
   state.duel.escorts = left;
 }
 
-function dismiss(state, tank, list) {
-  list.splice(list.indexOf(tank), 1);
-  const k = state.troops.findIndex((x) => x.id === tank.id);
-  if (k >= 0) state.troops.splice(k, 1);
-}
-
 function withdraw(state, tank, at) {
   if (tank.troop === true) {
-    dismiss(state, tank, state.enemies);
+    dismissTroop(state, tank, state.enemies);
     return;
   }
   state.enemies.splice(state.enemies.indexOf(tank), 1);
@@ -575,7 +570,6 @@ function reap(sim, from, events) {
       state.alive = false;
       state.livesLost += 1;
       state.pickups.lives -= 1;
-      state.strike = null;
       state.charge = null;
       events.push({ type: "player-destroyed", at, x: state.player.x, y: state.player.y, lives: state.pickups.lives, score: state.score, phase: state.phase });
       if (state.pickups.lives <= 0) finish(sim, "game-over", "lives", events);
@@ -584,13 +578,13 @@ function reap(sim, from, events) {
     }
     const ally = state.allies?.find((t) => t.id === e.target);
     if (ally) {
-      dismiss(state, ally, state.allies);
+      dismissTroop(state, ally, state.allies);
       events.push({ type: "ally-destroyed", at, ally: ally.id, unit: ally.unit, x: ally.x, y: ally.y });
       continue;
     }
     const tank = state.enemies.find((t) => t.id === e.target);
     if (!tank) continue;
-    if (e.owner === state.player.id || e.by === state.player.id) {
+    if (e.owner === state.player.id || e.by === state.player.id || turretsOf(state).some((t) => t.id === e.owner)) {
       const value = enemyScore(tank.unit);
       const bonus = aceBonus(tank, value);
       const multiplier = state.upgrades.momentum.chain.multiplier;
@@ -840,6 +834,7 @@ export function stepArenaSlice(sim, input = null) {
   const driveAction = steering && threatAhead(p, all, ctx.visible) ? { ...playerAction, hold: true } : playerAction;
   const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
   stepTanks(ctx.world, all, actions);
+  pinTurrets(state);
   if (boss) bossHooks.afterDrive(boss);
   syncTwins(sim, events);
 

@@ -357,6 +357,17 @@ test("a prop event without coordinates anchors on the prop's own points", () => 
   assert.deepEqual(out[0].anchor, { kind: "world", id: "prop:3", x: 4, y: 0 });
 });
 
+test("the first turret explains itself once, on the turret", () => {
+  const teaching = createArenaTeaching();
+  const turret = { id: 12, x: 3, y: 1, sp: 12 };
+  const state = teachingState({ allies: [turret] });
+  const events = [{ type: "turret-placed", turret: 12, x: 3, y: 1 }];
+  const out = teaching.update(0.016, { state, events }).show;
+  assert.deepEqual(out.map((s) => [s.id, s.anchor.id]), [["support-turret", 12]]);
+  assert.equal(anchorTank(state, 12), turret);
+  assert.deepEqual(shownIds(teaching, state, events), []);
+});
+
 test("an emplacement shot callout fires once", () => {
   const teaching = createArenaTeaching();
   const state = teachingState();

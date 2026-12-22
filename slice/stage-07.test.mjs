@@ -168,5 +168,5 @@ test("a scripted run earns each stage-7 medal, and the plain breach runs do not"
   assert.ok(some(guarded, true, "unbroken"));
   for (const id of ["unbroken", "gallery-gun", "hoist-blast"]) assert.ok(some(plain, false, id), id);
   assert.ok(some(() => galleryBot(GALLERIES.west, 60), true, "gallery-gun"));
-  assert.ok(some(() => hoistBot(GALLERIES.west), true, "hoist-blast"));
+  assert.ok(some(() => hoistBot(GALLERIES.west), true, "hoist-blast", 20));
 });

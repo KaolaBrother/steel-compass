@@ -61,6 +61,7 @@ const REQUIRED = [
   "laser",
   "rocket",
   "grenade",
+  "turret",
 ];
 
 test("every required icon name has 24x24 path data", () => {

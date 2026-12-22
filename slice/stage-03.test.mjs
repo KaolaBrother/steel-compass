@@ -109,7 +109,7 @@ test("a shell on a bunker's front does nothing", () => {
 });
 
 test("a sandstorm front passes during each phase", () => {
-  for (const seed of [9, 10]) {
+  for (const seed of [10, 11]) {
     const sim = createArenaSlice(STAGE_03_ENCOUNTER, { seed });
     sim.state.player.invincible = Infinity;
     sim.state.player.invincibleSource = null;

@@ -291,6 +291,11 @@ test("callouts map arena events to Chinese text and tone", () => {
   }
   assert.equal(arenaCalloutFor({ type: "overdrive-started" }).text, `${ARENA_HUD_LABELS.overdrive}！`);
   assert.equal(arenaCalloutFor({ type: "supply-landed" }).text, "补给已着陆");
+  assert.equal(arenaCalloutFor({ type: "missile-strike-started", max: 10 }).text, "基地发射塔开火 · 10 枚导弹");
+  assert.equal(arenaCalloutFor({ type: "turret-placed", standing: 1, cap: 2 }).text, "炮台就位 · 1/2 座");
+  assert.equal(arenaCalloutFor({ type: "turret-refused" }).text, "这里放不下炮台");
+  assert.equal(arenaCalloutFor({ type: "ally-destroyed", unit: "turret" }).text, "炮台被摧毁");
+  assert.equal(arenaCalloutFor({ type: "ally-destroyed", unit: "basic" }), null);
   assert.deepEqual(arenaCalloutFor({ type: "phase-changed", phase: 2, phases: 3 }).text, "阶段 2/3");
   assert.equal(arenaCalloutFor({ type: "style-kill", kind: "unknown" }), null);
   assert.equal(arenaCalloutFor({ type: "shell-ricochet" }), null);

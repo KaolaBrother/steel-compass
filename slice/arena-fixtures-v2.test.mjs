@@ -8,16 +8,16 @@ import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { createStageBot } from "./sim-harness.mjs";
 
 const SPECS = new Map([
-  ["stage-01", { hash: "d9ef6fe56c824b5c", bot: "defender", cut: 480 }],
-  ["stage-02", { hash: "58bd8879bdb40114", bot: "escort", cut: 900 }],
-  ["stage-03", { hash: "a6eeb1a2555b112b", bot: "breach", cut: 600 }],
-  ["stage-04", { hash: "66c2e84f4c5f630e", bot: "hold", cut: 960 }],
-  ["stage-05", { hash: "6fcd6d72bfab3a13", bot: "breach", cut: 720 }],
-  ["stage-06", { hash: "3c81ffbc667a7ba3", bot: "escort", cut: 720 }],
-  ["stage-07", { hash: "fb5bea1ec14f169b", bot: "breach", cut: 480 }],
-  ["stage-08", { hash: "f9cf138492ad81bc", bot: "hold", cut: 960 }],
-  ["stage-09", { hash: "f6f32d3c2518c0c8", bot: "escort", cut: 540 }],
-  ["stage-10", { hash: "5f1eac2b4869bbe1", bot: "defender", cut: 900 }],
+  ["stage-01", { hash: "7d862105975609ce", bot: "defender", cut: 480 }],
+  ["stage-02", { hash: "755406770f429f64", bot: "escort", cut: 900 }],
+  ["stage-03", { hash: "9249ce441c23a2e5", bot: "breach", cut: 600 }],
+  ["stage-04", { hash: "17dda754b95f9093", bot: "hold", cut: 960 }],
+  ["stage-05", { hash: "5eaaccf2daebef71", bot: "breach", cut: 960 }],
+  ["stage-06", { hash: "16bdfe545998b3e2", bot: "escort", cut: 720 }],
+  ["stage-07", { hash: "44a27210accce406", bot: "breach", cut: 480 }],
+  ["stage-08", { hash: "8c83c285e0e57b87", bot: "hold", cut: 960 }],
+  ["stage-09", { hash: "8e5ceeb9bd00a50b", bot: "escort", cut: 540 }],
+  ["stage-10", { hash: "b0c71097403b5497", bot: "defender", cut: 900 }],
 ]);
 
 function fixture(name) {

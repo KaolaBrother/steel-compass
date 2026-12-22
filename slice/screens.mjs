@@ -509,6 +509,10 @@ export function arenaCalloutFor(event) {
     return { icon: "crown", tone: "info", text: `王牌来袭 · ${ACE_NAMES[event.ace]}` };
   }
   if (event.type === "ace-destroyed") return { icon: "star", tone: "player", text: "击毁王牌！" };
+  if (event.type === "missile-strike-started") return { icon: "missile", tone: "support", text: `基地发射塔开火 · ${event.max} 枚导弹` };
+  if (event.type === "turret-placed") return { icon: "turret", tone: "support", text: `炮台就位 · ${event.standing}/${event.cap} 座` };
+  if (event.type === "turret-refused") return { icon: "turret", tone: "info", text: "这里放不下炮台" };
+  if (event.type === "ally-destroyed" && event.unit === "turret") return { icon: "turret", tone: "info", text: "炮台被摧毁" };
   if (event.type === "supply-landed") {
     return { icon: "heart", tone: "support", text: "补给已着陆" };
   }
