@@ -288,7 +288,7 @@ function drawSolid(arena, world, g, id, group, P) {
     return;
   }
   const ring = shapeRing(shape, 12);
-  if (key === "timber") crate(g, ring, base - 0.02, top, color);
+  if (key === "timber") crate(g, ring, base - 0.02, top - 0.012, color);
   else if (key === "steel") plated(g, ring, base - 0.02, top, color);
   else if (key === "masonry") coped(g, ring, base - 0.02, top, color);
   else g.prism(ring, base - 0.02, top, color, shade(color, 1.08));

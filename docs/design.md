@@ -226,7 +226,9 @@ ammunition dump, tank and boss — comes from one kit,
 smoke, a low dust dome, thrown debris and a light pulse on the timing of
 [`web/blast-fx.mjs`](../web/blast-fx.mjs); the scorch stays with the battle scars. Each quality
 tier caps the kit's pools, and the Low tier keeps every layer. A barrel's dust dome reaches its
-damage radius.
+damage radius. The scorch and track marks lie 28–44 mm above the ground, over every painted
+ground layer (26 mm at most). The camera's near plane sits at 4 m, so one depth step stays under
+0.3 mm at the far edge of a portrait phone or iPad screen and the marks never fight the ground.
 
 Three enemy trucks change what the player shoots first; their numbers sit in `SPECIALISTS` and
 [`slice/specialists.mjs`](../slice/specialists.mjs) steps them. The **aegis** truck follows its

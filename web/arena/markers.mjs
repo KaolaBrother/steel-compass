@@ -81,7 +81,7 @@ function gateGeometry() {
     g.box(side * 1.15, 1.22, 0, 0.4, 0.18, 0.42, 0, L.gateBand);
   }
   g.box(0, 1.86, 0, 2.7, 0.28, 0.44, 0, L.gate);
-  g.box(0, 2.02, 0, 2.2, 0.12, 0.5, 0, L.gateBand);
+  g.box(0, 2.02, 0, 2.2, 0.16, 0.5, 0, L.gateBand);
   prismCircle(g, 0, 0, 0.26, 1.25, 1.68, L.lamp, 8);
   prismCircle(g, 0, 0, 0.32, 1.68, 1.8, L.gateBand, 8);
   return g;
