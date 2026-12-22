@@ -4,7 +4,8 @@ import test from "node:test";
 import { ARENA_RECORDS, createArenaRecords, parseArenaRecords } from "./arena/records.mjs";
 import { createGauntlet, gauntletDay } from "../slice/gauntlet.mjs";
 import { STAKES } from "../slice/stakes.mjs";
-import { LOADOUT, UNLOCKS } from "../slice/tuning.mjs";
+import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
+import { LOADOUT, SERVICE, UNLOCKS } from "../slice/tuning.mjs";
 
 function memoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -252,4 +253,40 @@ test("a clear keeps the build for the next stage, a shorter replay never replace
   const read = createArenaRecords({ storage: memoryStorage({ [ARENA_RECORDS.key]: JSON.stringify(old) }) });
   assert.deepEqual(read.build(2), []);
   assert.equal(read.stage(1).stars, 2);
+});
+
+test("each hull keeps its own experience across a reload, and an old record starts at rank 1 with the default paint", () => {
+  const storage = memoryStorage();
+  const records = createArenaRecords({ storage });
+  assert.equal(records.service("scout").rank, 1);
+  const paid = records.addService("scout", SERVICE.xp[2] + 3);
+  assert.deepEqual([paid.gained, paid.before.rank, paid.after.rank], [SERVICE.xp[2] + 3, 1, 3]);
+  assert.equal(records.addService("hovercraft", 50), null);
+  assert.equal(records.addService("scout", NaN), null);
+  const read = createArenaRecords({ storage });
+  assert.equal(read.service("scout").xp, SERVICE.xp[2] + 3);
+  assert.equal(read.service("vanguard").xp, 0);
+  const old = JSON.parse(storage.map.get(ARENA_RECORDS.key));
+  delete old.service;
+  delete old.paint;
+  const before = createArenaRecords({ storage: memoryStorage({ [ARENA_RECORDS.key]: JSON.stringify(old) }) });
+  assert.deepEqual([before.service("scout").rank, before.paint()], [1, "gold"]);
+  const damaged = parseArenaRecords(JSON.stringify({ ...old, service: { scout: -4, vanguard: "9", bastion: 12.7, tank: 5 }, paint: "plaid" }));
+  assert.deepEqual([damaged.service, damaged.paint], [{ bastion: 12 }, "gold"]);
+});
+
+test("stars, medals, hidden goals and rank each open their paints, and the pick survives a reload", () => {
+  const storage = memoryStorage();
+  const records = createArenaRecords({ storage });
+  assert.deepEqual(records.paints(), ["gold"]);
+  assert.equal(records.setPaint("porcelain"), "gold", "a locked paint is refused");
+  const secrets = ARENA_REGISTRY.map(({ stage }) => stage.medals.find((medal) => medal.secret === true).id);
+  for (const level of [1, 2, 3]) records.recordClear(level, { stars: 3, score: 10, time: 30, medals: [secrets[level - 1]] });
+  assert.deepEqual(records.paints(), ["gold", "porcelain", "neon"]);
+  assert.equal(records.setPaint("neon"), "neon");
+  assert.equal(createArenaRecords({ storage }).paint(), "neon");
+  records.addService("bastion", SERVICE.xp[4]);
+  assert.ok(records.paints().includes("sunset"));
+  assert.ok(!records.paints().includes("monarch"));
+  assert.equal(createArenaRecords({ storage: memoryStorage(), search: "?unlock=all" }).paints().length, 8);
 });

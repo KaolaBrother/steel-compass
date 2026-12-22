@@ -203,7 +203,7 @@ body {
 .arena-intro-actions {
   display: grid;
   gap: var(--ui-space-2);
-  width: min(100%, 620px);
+  width: min(100%, 820px);
 }
 
 #screens .arena-continue {
@@ -219,7 +219,7 @@ body {
   box-sizing: border-box;
   display: grid;
   gap: var(--ui-space-2);
-  width: min(100%, 620px);
+  width: min(100%, 820px);
 }
 
 .aload-head {
@@ -255,13 +255,17 @@ body {
 }
 
 .aload-slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
   color: #9fb0c2;
   font-size: var(--ui-text-sm);
   font-weight: 700;
 }
 
 .aload-level {
-  margin-left: 6px;
+  white-space: nowrap;
   padding: 0 5px;
   border-radius: 4px;
   background: rgba(244, 236, 216, 0.14);
@@ -270,7 +274,6 @@ body {
 }
 
 .aload-next {
-  margin-left: 6px;
   color: #c8a85a;
   font-size: var(--ui-text-xs);
   font-weight: 600;
@@ -331,6 +334,35 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.aload-choices:has(.aload-swatch) {
+  gap: 4px;
+}
+
+.aload-choice:has(.aload-swatch) {
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 48px;
+  padding: 3px 4px;
+}
+
+.aload-swatch {
+  box-sizing: border-box;
+  width: 26px;
+  height: 20px;
+  border: 3px solid var(--hull);
+  border-bottom-color: var(--accent);
+  border-radius: 5px;
+  background: var(--turret);
+}
+
+.aload-xp {
+  grid-column: 2;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ui-player) calc(var(--share, 0) * 100%), rgba(244, 236, 216, 0.16) 0);
+}
+
 .aload-desc {
   grid-column: 2;
   margin: 0;
@@ -340,6 +372,9 @@ body {
 }
 
 #screens .aload-start {
+  position: sticky;
+  bottom: max(var(--ui-space-2), env(safe-area-inset-bottom));
+  z-index: 1;
   width: 100%;
   min-height: 48px;
   font-size: var(--ui-text-lg);
@@ -356,7 +391,8 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .aload-desc {
+  .aload-desc,
+  .aload-xp {
     grid-column: 1;
   }
 

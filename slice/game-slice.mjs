@@ -15,6 +15,7 @@ import { bossKind } from "./bosses.mjs";
 import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
+import { applyRank, normalizeRank } from "./service.mjs";
 import { burstRams, stepSpecialists } from "./specialists.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createField, spillGifts, stepField } from "./field-events.mjs";
@@ -123,7 +124,7 @@ function supplyPlan(stage) {
   return { drops: gaps + kills.length, kills };
 }
 
-export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loadout = null, phase = 0, difficulty = null, levels = null, build = null } = {}) {
+export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loadout = null, phase = 0, difficulty = null, levels = null, build = null, rank = 1 } = {}) {
   const key = difficultyKey(difficulty);
   const pace = difficultyPace(key);
   const startLives = lives ?? Math.min(STAKES.maxLives, STAKES.startLives + (pace?.lives ?? 0));
@@ -190,11 +191,14 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
   if (pace) state.difficulty = key;
   const field = createField(stage.events, mix(seed, 0x6a09e667));
   if (field !== null) state.field = field;
-  const carried = normalizeBuild(build);
-  if (carried.length > 0) {
-    state.build = carried;
-    applyBuild(state.upgrades, player, carried);
+  const service = normalizeRank(rank);
+  if (service > 1) {
+    state.rank = service;
+    applyRank(player, service);
   }
+  const carried = normalizeBuild(build);
+  if (carried.length > 0) state.build = carried;
+  if (carried.length > 0 || service > 1) applyBuild(state.upgrades, player, carried);
   state.squad = createSquad(ctx.arena, ctx.planner, { level: stage.level ?? 1, intel: player, target: beacon, difficulty: pace ? key : null });
   const events = [];
   const start = Number.isInteger(phase) && phase > 0 && phase < stage.phases.length ? phase : 0;

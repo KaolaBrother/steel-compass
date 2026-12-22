@@ -122,7 +122,7 @@ export function createGauntlet({ day = gauntletDay(), registry = ARENA_REGISTRY,
     return stages.get(run.index);
   }
 
-  function begin({ loadout = null, levels = null } = {}) {
+  function begin({ loadout = null, levels = null, rank = 1 } = {}) {
     const current = stage();
     if (current === null || run.outcome !== null) return null;
     const sim = createArenaSlice(current, {
@@ -131,6 +131,7 @@ export function createGauntlet({ day = gauntletDay(), registry = ARENA_REGISTRY,
       lives: run.lives,
       loadout,
       levels,
+      rank,
       build: run.carry?.picked ?? null,
     });
     run.entryScore = run.score;

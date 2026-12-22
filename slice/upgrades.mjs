@@ -152,13 +152,13 @@ function deriveMods(player, picked) {
   m.bounces = bank * U.bankShot.bounces;
   m.bounceDamage = bank > 0 ? atLevel(U.bankShot.damage, bank) : 1;
   const engine = level("tuned-engine");
-  m.speed = engine > 0 ? atLevel(U.tunedEngine.speed, engine) : 1;
+  m.speed = (engine > 0 ? atLevel(U.tunedEngine.speed, engine) : 1) * (player.perks?.speed ?? 1);
   m.reverse = engine > 0 ? U.tunedEngine.reverse : null;
   m.grip = level("wide-tracks") > 0;
   m.slope = m.grip;
   const traverse = level("fast-traverse");
   m.turret = traverse > 0 ? atLevel(U.fastTraverse.turret, traverse) : 1;
-  m.reloadCard = (traverse > 0 ? atLevel(U.fastTraverse.reload, traverse) : 1) * (tap > 0 ? atLevel(U.doubleTap.reload, tap) : 1);
+  m.reloadCard = (traverse > 0 ? atLevel(U.fastTraverse.reload, traverse) : 1) * (tap > 0 ? atLevel(U.doubleTap.reload, tap) : 1) * (player.perks?.reload ?? 1);
   m.sideAsFront = level("side-skirts") > 0;
   m.demolition = level("demolition");
 }
@@ -186,6 +186,7 @@ function takeCard(player, cardId, state) {
 }
 
 export function applyBuild(state, player, build) {
+  deriveMods(player, state.picked);
   for (const id of normalizeBuild(build)) takeCard(player, id, state);
   state.deck = state.deck.filter((i) => cardLevel(state.picked, CARDS[i].id) < cardMax(CARDS[i].id));
   return state;

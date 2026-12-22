@@ -199,6 +199,14 @@ export const UNLOCKS = Object.freeze({
   }),
 });
 
+export const SERVICE = Object.freeze({
+  xp: Object.freeze([0, 150, 400, 800, 1350, 2050, 2900, 3900, 5000, 6200]),
+  score: 100,
+  lost: 0.5,
+  perks: Object.freeze(["reload", "speed", "sp", "reload", "speed", "reload", "sp", "speed", "reload"]),
+  step: Object.freeze({ sp: 1, reload: 0.02, speed: 0.02 }),
+});
+
 export const MUTATORS = Object.freeze({
   mirror: Object.freeze({ multiplier: 1.1 }),
   elite: Object.freeze({ multiplier: 1.3 }),

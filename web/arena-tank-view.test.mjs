@@ -7,6 +7,7 @@ import { STAGE_03_ENCOUNTER } from "../slice/arenas/stage-03.mjs";
 import { COURTYARD_LOOK } from "./arena/courtyard.mjs";
 import { DESERT_LOOK } from "./arena/desert.mjs";
 import { blendPose } from "./arena/loop.mjs";
+import { PAINTS, paintById } from "./arena/paints.mjs";
 import { countMeshes } from "./arena/readout.mjs";
 import { capturePoses, createArenaSession } from "./arena/session.mjs";
 import {
@@ -257,4 +258,20 @@ test("a barrel glint mounts on the turret muzzle for FIRE.glint seconds then lea
   view.glint();
   view.reskin("fast", 3);
   assert.equal(view.glintMesh, null, "reskin drops a live glint");
+});
+
+test("a paint recolours only a player hull, at once, and never the shape", () => {
+  const colors = (view) => [...view.meshes[0].geometry.getAttribute("color").array];
+  const plain = createTankView({ kind: "scout", id: 0 });
+  const gold = createTankView({ kind: "scout", id: 0, paint: PAINTS[0] });
+  assert.deepEqual(colors(gold), colors(plain), "the default paint is today's tank");
+  const view = createTankView({ kind: "scout", id: 0, paint: PAINTS[0] });
+  view.pose(POSE);
+  view.repaint(paintById("mint"));
+  assert.notDeepEqual(colors(view), colors(plain));
+  assert.deepEqual([...view.meshes[0].geometry.getAttribute("position").array], [...plain.meshes[0].geometry.getAttribute("position").array]);
+  assert.equal(view.meshes.length, B.tankMeshes);
+  assert.equal(view.slope.children.length, B.tankMeshes, "the old meshes left");
+  assert.deepEqual(colors(createTankView({ kind: "scout", id: 0 })), colors(plain), "the shared default geometry is untouched");
+  assert.deepEqual(colors(createTankView({ kind: "basic", id: 2, paint: paintById("mint") })), colors(createTankView({ kind: "basic", id: 2 })));
 });

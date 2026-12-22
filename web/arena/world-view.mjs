@@ -61,7 +61,7 @@ export function enrichWorldEvents(arena, events) {
   });
 }
 
-export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined, look = null }) {
+export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined, look = null, playerPalette = undefined }) {
   const world = createWorld(arena);
   const height = (x, y) => heightAt(world, x, y);
   const statics = createWorldMeshes(arena, { look });
@@ -97,7 +97,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const shellFx = createShellFx(scene, { groundTop: 0, lightPool, quality });
   const combatFx = createCombatFx(scene, { groundTop: 0 });
   const explosions = createExplosions(scene, { height, quality, lightPool });
-  const destructionFx = createDestructionFx(scene, { explosions, groundTop: 0, ...(isReducedMotion ? { isReducedMotion } : {}) });
+  const destructionFx = createDestructionFx(scene, { explosions, groundTop: 0, playerPalette, ...(isReducedMotion ? { isReducedMotion } : {}) });
   const wrecks = createWrecks(scene, { explosions, height, open: clearAt, look });
   const scars = createBattleScars(scene, { groundTop: 0 });
   const drawn = Object.fromEntries(WORLD_EVENTS.map((type) => [type, 0]));

@@ -219,6 +219,7 @@ export function captureArenaSnapshot(sim) {
     ...(state.difficulty ? { difficulty: state.difficulty } : {}),
     ...(state.levels ? { levels: { ...state.levels } } : {}),
     ...(state.build ? { build: [...state.build] } : {}),
+    ...(state.rank ? { rank: state.rank } : {}),
     ...encodeArenaState(sim),
   };
 }
@@ -227,7 +228,7 @@ function stageStart(stage, snapshot) {
   const score = Number.isInteger(snapshot.score) && snapshot.score >= 0 ? snapshot.score : 0;
   const lives = Number.isInteger(snapshot.lives) && snapshot.lives > 0 ? Math.min(snapshot.lives, STAKES.maxLives) : STAKES.startLives;
   const seed = Number.isInteger(snapshot.seed) && snapshot.seed >= 0 ? snapshot.seed : 1;
-  const sim = createArenaSlice(stage, { seed, score, lives, loadout: snapshot.loadout ?? null, difficulty: snapshot.difficulty ?? null, levels: snapshot.levels ?? null, build: snapshot.build ?? null });
+  const sim = createArenaSlice(stage, { seed, score, lives, loadout: snapshot.loadout ?? null, difficulty: snapshot.difficulty ?? null, levels: snapshot.levels ?? null, build: snapshot.build ?? null, rank: snapshot.rank ?? 1 });
   sim.stageStart = true;
   return sim;
 }

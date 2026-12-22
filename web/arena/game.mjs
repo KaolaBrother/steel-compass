@@ -13,6 +13,7 @@ import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
 import { arsenalLevels } from "../../slice/arsenal.mjs";
+import { serviceXp } from "../../slice/service.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
 import { hydrateArenaCampaignSnapshot } from "../../slice/arena-snapshot.mjs";
 import { ARENA_VIEW, CROWN, HULLS, LOADOUT, SIM, difficultyKey } from "../../slice/tuning.mjs";
@@ -48,8 +49,9 @@ import { createDroneView } from "./drone-view.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
-import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, showStageRefusal } from "./screens.mjs";
+import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, serviceModel, showStageRefusal } from "./screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, sessionFromSim, worldToScreen } from "./session.mjs";
+import { paintById, paintPalette } from "./paints.mjs";
 import { createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
@@ -360,19 +362,22 @@ async function main() {
   shadow.frame();
   const stormView = createStormView(engine, theme.fog);
 
-  const weaponLevels = () => arsenalLevels(records.stars());
-  const carriedBuild = () => (chosen.number === null ? [] : records.build(chosen.number));
   const mutators = gauntlet ? [] : normalizeMutators(params.get("mut") ?? "", { medals: records.medals() });
   const stage = mutators.length === 0 ? chosen.stage : applyMutators(chosen.stage, mutators);
-  let session = gauntlet
-    ? sessionFromSim(gauntlet.begin({ loadout: records.loadout(), levels: weaponLevels() }))
-    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels(), build: carriedBuild() });
+  const freshSession = (loadout, seed) => {
+    const levels = arsenalLevels(records.stars());
+    const { rank } = records.service(loadout.hull);
+    if (gauntlet) return sessionFromSim(gauntlet.begin({ loadout, levels, rank }));
+    const build = chosen.number === null ? [] : records.build(chosen.number);
+    return createArenaSession(stage, { seed, loadout, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels, build, rank });
+  };
+  let session = freshSession(records.loadout(), seedFromParams());
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
   const lampLook = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look] ?? SIEGE_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
   const lampStyle = { ...lampLook, intensity: lampLook.intensity * theme.lampGain };
-  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look });
+  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look, playerPalette: () => paintPalette(paintById(records.paint())) });
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
@@ -380,8 +385,11 @@ async function main() {
   const pool = createTankPool({ scene: app.scene, height, look });
   const playerViews = new Map();
   const playerViewFor = (kind) => {
-    if (!playerViews.has(kind)) playerViews.set(kind, createTankView({ kind, id: 0, height }));
-    return playerViews.get(kind);
+    const paint = paintById(records.paint());
+    if (!playerViews.has(kind)) playerViews.set(kind, createTankView({ kind, id: 0, height, paint }));
+    const view = playerViews.get(kind);
+    view.repaint(paint);
+    return view;
   };
   let playerKind = session.sim.state.loadout.hull;
   let playerView = playerViewFor(playerKind);
@@ -516,7 +524,7 @@ async function main() {
 
   function showIntro() {
     const touch = document.body.dataset.touch === "true" || coarse;
-    const model = loadoutCardModel({ loadout: session.sim.state.loadout, stars: records.stars(), medals: gauntlet ? null : records.medals(), mutators });
+    const model = loadoutCardModel({ loadout: session.sim.state.loadout, stars: records.stars(), medals: gauntlet ? null : records.medals(), mutators, service: records.service, paint: records.paint(), paints: records.paints() });
     let content = card.render(model);
     let hint = touch ? LOADOUT_LABELS.hintTouch : LOADOUT_LABELS.hintKeys;
     const summary = checkpoint.summary();
@@ -547,9 +555,7 @@ async function main() {
   function start(seed, { restore = null, fresh = false } = {}) {
     if (loop !== null || restore !== null) {
       session = restore === null
-        ? gauntlet
-          ? sessionFromSim(gauntlet.begin({ loadout: records.loadout(), levels: weaponLevels() }))
-          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels(), build: carriedBuild() })
+        ? freshSession(records.loadout(), seed)
         : createArenaSession(stage, { sim: restore.arena });
       worldView.reset();
       pickupFx.clear();
@@ -604,9 +610,7 @@ async function main() {
     const kit = records.setLoadout(next);
     const current = session.sim.state.loadout;
     if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support || kit.drone !== (current.drone ?? LOADOUT.start.drone)) {
-      session = gauntlet
-        ? sessionFromSim(gauntlet.begin({ loadout: kit, levels: weaponLevels() }))
-        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels(), build: carriedBuild() });
+      session = freshSession(kit, session.seed);
       settleSession();
     }
     checkpoint.clear();
@@ -621,6 +625,8 @@ async function main() {
   const card = createLoadoutCard({
     onChange: (next) => {
       note("loadout-change", { ...next });
+      records.setPaint(next.paint);
+      playerView.repaint(paintById(records.paint()));
       const nextMutators = next.mutators ?? [];
       if (nextMutators.length !== mutators.length || nextMutators.some((id, i) => mutators[i] !== id)) {
         records.setLoadout(next);
@@ -872,6 +878,16 @@ async function main() {
     }
   }
 
+  function creditService(state, keep = () => null) {
+    const open = records.paints();
+    const kept = keep();
+    const score = state.score - (gauntlet?.entryScore ?? 0);
+    const service = chosen.number === null && !gauntlet ? null : records.addService(state.loadout.hull, serviceXp({ score, won: state.outcome === "level-complete" }));
+    const fresh = records.paints().filter((id) => !open.includes(id));
+    note("service", { ...service, paints: fresh });
+    return { kept, service: serviceModel(service, fresh) };
+  }
+
   function onScreenChange(screen) {
     const { state } = session.sim;
     screens.sync(screen);
@@ -879,6 +895,7 @@ async function main() {
       outcomeShown = "complete";
       if (gauntlet) {
         const stageScore = state.score - gauntlet.entryScore;
+        const { service } = creditService(state);
         gauntlet.settle(session.sim);
         const active = gauntlet.day.mutators.map((id) => {
           const choice = mutatorChoice(id);
@@ -888,32 +905,33 @@ async function main() {
           const best = records.recordGauntlet(gauntlet.result());
           records.clearRun();
           note("gauntlet-record", { best });
-          screens.showResults(arenaResultsModel(state, { stageScore, mutators: active, newBestScore: best?.newBest === true }), { next: null, last: true, lastText: ARENA_SCREEN_LABELS.gauntletDone });
+          screens.showResults(arenaResultsModel(state, { stageScore, service, mutators: active, newBestScore: best?.newBest === true }), { next: null, last: true, lastText: ARENA_SCREEN_LABELS.gauntletDone });
         } else {
           records.saveRun(gauntlet);
-          screens.showResults(arenaResultsModel(state, { stageScore, mutators: active }), { next: { number: gauntlet.index + 1 }, last: false });
+          screens.showResults(arenaResultsModel(state, { stageScore, service, mutators: active }), { next: { number: gauntlet.index + 1 }, last: false });
         }
       } else {
         const medalResults = evaluateMedals(medalEvents, state, stage.medals ?? [], records.stage(chosen.number)?.medals);
         const earned = medalResults.filter((m) => m.earned).map((m) => m.id);
-        const best = chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned, build: state.upgrades.picked });
+        const { kept: best, service } = creditService(state, () => (chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned, build: state.upgrades.picked })));
         note("records", { stage: chosen.number, best, medals: earned });
         const active = mutators.map((id) => {
           const choice = mutatorChoice(id);
           return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
         });
-        screens.showResults(arenaResultsModel(state, { ...(best ?? {}), medals: medalResults, mutators: active }), { next: chosen.next, last: chosen.last });
+        screens.showResults(arenaResultsModel(state, { ...(best ?? {}), service, medals: medalResults, mutators: active }), { next: chosen.next, last: chosen.last });
       }
     }
     if (screen === "over" && outcomeShown === null) {
       outcomeShown = "over";
+      const { service } = creditService(state);
       if (gauntlet) {
         gauntlet.settle(session.sim);
         const best = records.recordGauntlet(gauntlet.result());
         records.clearRun();
         note("gauntlet-record", { best, outcome: gauntlet.outcome });
       }
-      screens.showOver({ cause: state.cause, score: state.score });
+      screens.showOver({ cause: state.cause, score: state.score, service });
     }
     bgm.setPaused(screen === "paused");
     if (screen === "paused") checkpoint.writeCheckpoint();
