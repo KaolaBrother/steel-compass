@@ -165,8 +165,10 @@ export function createPlanner(arena) {
     revision: 0,
     active,
     isActive: (s) => active[s] === 1,
+    grounded: null,
     sight: sightSolids(arena, world),
     storm: null,
+    rails: null,
     fields: new Map(),
     lastBuild: null,
     builds: 0,
@@ -180,7 +182,7 @@ export function createPlanner(arena) {
 }
 
 export function refreshNav(planner, rect) {
-  rasterizeNav(planner.world, planner.nav, { rect, active: planner.isActive });
+  rasterizeNav(planner.world, planner.nav, { rect, active: planner.grounded ?? planner.isActive });
   planner.revision += 1;
   return planner.revision;
 }

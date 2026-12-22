@@ -1,5 +1,5 @@
 import { arc, arena, awning, barrel, block, box, circle, gate, plateau, polygon, polyline, surface, tower, wall } from "../arena/spec.mjs";
-import { lane, rampOn } from "./shapes.mjs";
+import { rampOn, road } from "./shapes.mjs";
 
 const MESA = [[-11, -12], [-4, -16], [5, -14.6], [9.6, -5], [8.4, 8], [3, 15.4], [-6, 14.6], [-12, 4]];
 const WEST_LANE = [[-22, 26], [-22.6, 12], [-22, 0], [-22.8, -13], [-21, -26]];
@@ -21,10 +21,7 @@ export const TWIN_GORGE = arena({
     plateau({ tier: 1, shape: polygon(MESA) }),
     rampOn(MESA[1], MESA[2], 0.14, 0.8, 5),
     rampOn(MESA[5], MESA[6], 0.2, 0.86, 5),
-    surface({ kind: "road", shape: lane([-22, 30], [-22.6, 12], 8) }),
-    surface({ kind: "road", shape: lane([-22.6, 12], [-22, 0], 8) }),
-    surface({ kind: "road", shape: lane([-22, 0], [-22.8, -13], 8) }),
-    surface({ kind: "road", shape: lane([-22.8, -13], [-20.8, -28], 8) }),
+    ...road([[-22, 30], [-22.6, 12], [-22, 0], [-22.8, -13], [-20.8, -28]], 8).map((shape) => surface({ kind: "road", shape })),
     surface({ kind: "sand", shape: polygon([[24.5, 21], [33, 17], [33, 8], [25, 5.6], [24, 12]]) }),
     surface({ kind: "sand", shape: polygon([[17, -7.4], [22, -6.4], [31.6, -14], [30, -20], [24, -17.6]]) }),
   ],

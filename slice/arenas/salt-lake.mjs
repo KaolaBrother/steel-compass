@@ -1,5 +1,5 @@
 import { ammoDump, arc, arena, barrel, block, box, circle, gate, plateau, polygon, polyline, sandstorm, surface, topple, wall, water } from "../arena/spec.mjs";
-import { lane, rampOn } from "./shapes.mjs";
+import { rampOn, road } from "./shapes.mjs";
 
 const SHELF = [[14, 4], [28, 1.6], [33, 8], [29, 15], [16, 14]];
 const CAUSEWAY = [[-43, -12], [-25, -10], [-7, -5], [11, -6], [27, -10.6], [43, -13]];
@@ -24,7 +24,7 @@ export const SALT_LAKE = arena({
     plateau({ tier: 1, shape: polygon(SHELF) }),
     rampOn(SHELF[4], SHELF[0], 0.24, 0.78, 5),
     rampOn(SHELF[3], SHELF[4], 0.3, 0.72, 5),
-    ...CAUSEWAY.slice(1).map((to, k) => surface({ kind: "road", shape: lane(CAUSEWAY[k], to, 6) })),
+    ...road(CAUSEWAY, 6).map((shape) => surface({ kind: "road", shape })),
     surface({ kind: "sand", shape: polygon([[-34, 8], [-19, 5], [-13, 14], [-19, 25], [-33, 20]]) }),
     surface({ kind: "sand", shape: polygon([[2, -31], [22, -31], [26, -21], [12, -16], [0, -21]]) }),
     water({ shape: polygon([[-23, -19], [-14, -17], [-8.6, -13], [-10, -10], [-16, -11.4], [-24.6, -14]]), depth: "ford", name: "north-brine" }),

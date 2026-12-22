@@ -172,6 +172,7 @@ export const CUE_LAYERS = Object.freeze({
   },
   "tide-bell": { send: 0.36, tonal: true, layers: [{ synth: "tide-bell", gain: 0.34 }] },
   "pour-hiss": { send: 0.2, layers: [{ synth: "pour-hiss", gain: 0.34 }] },
+  "freight-pass": { send: 0.3, layers: [{ synth: "freight-roll", gain: 0.5 }] },
   "fire-ignite": { send: 0.22, layers: [{ synth: "fire-ignite", gain: 0.42 }] },
   sandstorm: { send: 0.12, layers: [{ synth: "sandstorm", gain: 0.4 }] },
   "supply-drop": { send: 0.26, tonal: true, layers: [{ synth: "supply-drop", gain: 0.45 }] },
@@ -252,6 +253,7 @@ const CUE_LIMITS = Object.freeze({
   "bridge-break": 2,
   "tide-bell": 1,
   "pour-hiss": 2,
+  "freight-pass": 2,
   "fire-ignite": 3,
   sandstorm: 1,
   "supply-drop": 2,
@@ -309,6 +311,7 @@ function propTriggerCue(event) {
   if (event.kind === "barrier" || event.kind === "bridge") return event.state === "destroyed" ? "bridge-break" : "gate";
   if (event.kind === "pipeline") return "pour-hiss";
   if (event.kind === "crucible") return event.state === "pouring" ? "pour-hiss" : "tide-bell";
+  if (event.kind === "freight") return event.state === "passing" ? "freight-pass" : "tide-bell";
   if (event.kind === "turntable") return "gate";
   return event.blast ? "big-destroy" : "steel-ping";
 }
@@ -324,7 +327,7 @@ function propSettleCue(event) {
   }
   if (event.kind === "barrier") return "gate";
   if (event.kind === "pipeline") return "pour-hiss";
-  if (event.kind === "crucible" || event.kind === "turntable") return "gate";
+  if (event.kind === "crucible" || event.kind === "turntable" || event.kind === "freight") return "gate";
   return event.state === "destroyed" ? "destroy" : "shell-pop";
 }
 
@@ -423,6 +426,7 @@ export const EVENT_CUES = Object.freeze({
   "ally-spawned": "spawn",
   "ally-destroyed": "shell-pop",
   "wave-marched": "turret-servo",
+  "breach-opened": "duel-open",
   "outpost-changed": outpostCue,
   "base-shield": baseShieldCue,
   "base-destroyed": "masonry-collapse",
@@ -601,6 +605,7 @@ export const CUE_PRIORITY = Object.freeze({
   overdrive: 54,
   "upgrade-picked": 53,
   "tide-bell": 46,
+  "freight-pass": 45,
   "supply-drop": 44,
   "topple-creak": 42,
   "masonry-crack": 41,

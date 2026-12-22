@@ -2,6 +2,7 @@ import { navCellCentre, navCellIndex } from "../arena/compile.mjs";
 import { circleContact, queryCircle } from "../geom.mjs";
 import { spinAt } from "../kinematics.mjs";
 import { fieldDirection, fieldFor, findPath } from "../nav.mjs";
+import { railEscape, railHold } from "../rails.mjs";
 import { DRIVE, HULLS, NAV_COST, STALL, STEERING, TANK } from "../tuning.mjs";
 
 const DEG = Math.PI / 180;
@@ -237,6 +238,8 @@ export function brake(tank, tanks, ux, uy) {
 }
 
 export function hazardEscape(planner, tank) {
+  const off = railEscape(planner, tank);
+  if (off) return off;
   const nav = planner.nav;
   const start = navCellIndex(nav, tank.x, tank.y);
   if (start < 0 || nav.blocked[start] !== 0 || !(nav.cost[start] >= LETHAL && nav.cost[start] < Infinity)) return null;
@@ -351,6 +354,10 @@ export function navigate(planner, world, navigator, tank, tanks, goal, time, ste
   const result = routeDirection(planner, navigator, tank, goal, time, step, route);
   navigator.wants = result === ROUTE_OK;
   if (result !== ROUTE_OK) return null;
+  if (railHold(planner, tank, route)) {
+    navigator.wants = false;
+    return null;
+  }
   const out = { x: 0, y: 0 };
   const room = steer(world, tank, tanks, route, out);
   const throttle = Math.min(room, goal.throttle ?? 1);

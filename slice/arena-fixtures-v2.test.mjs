@@ -27,6 +27,9 @@ const SPECS = new Map([
   ["old-dam", { hash: "7abd2cf7068c659f", bot: "stage", cut: 900 }],
   ["three-ways", { hash: "722fc4cfa10affcd", bot: "stage", cut: 2400 }],
   ["mist-lake", { hash: "7ef949d117042a08", bot: "stage", cut: 900 }],
+  ["rail-yard", { hash: "71524ebb751a63d6", bot: "stage", cut: 1200 }],
+  ["outer-wall", { hash: "dd32e8366f91bb85", bot: "stage", cut: 1200 }],
+  ["arsenal-avenue", { hash: "f5c1de806a5da589", bot: "stage", cut: 2400 }],
 ]);
 
 function fixture(name) {

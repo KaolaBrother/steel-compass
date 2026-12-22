@@ -107,14 +107,14 @@ function marchGoal(planner, troop, tank, tanks, front) {
   return Math.hypot(tank.x - at[0], tank.y - at[1]) <= radius ? null : { at, radius };
 }
 
-function queued(tank, tanks) {
+function queued(tank, tanks, abeam = 0.5) {
   return tanks.some((t) => {
     if (t === tank || !(t.sp > 0) || t.faction !== tank.faction || t.troop !== true) return false;
     const dx = t.x - tank.x;
     const dy = t.y - tank.y;
     const d = Math.hypot(dx, dy);
     if (d < EPS || d > TANK.radius * 2 + TROOPS.queue) return false;
-    if (t.fx * tank.fx + t.fy * tank.fy < 0.5 || Math.hypot(t.vx, t.vy) > 0.3) return false;
+    if (t.fx * tank.fx + t.fy * tank.fy < abeam || Math.hypot(t.vx, t.vy) > 0.3) return false;
     return (dx * tank.fx + dy * tank.fy) / d >= 0.8;
   });
 }
@@ -142,8 +142,8 @@ function goalOf(planner, troop, tank, tanks, target, leader, front) {
   }
   if (kind === "guard") return guardGoal(troop, tank);
   if (kind === "post") return null;
-  if (target !== null && troop.order.silent !== true && far(tank, target) <= TROOPS.stand) return null;
-  if (troop.order.silent !== true && queued(tank, tanks)) return null;
+  if (target !== null && troop.order.silent !== true && far(tank, target) <= (troop.order.stand ?? TROOPS.stand)) return null;
+  if (troop.order.silent !== true && queued(tank, tanks, troop.order.abeam)) return null;
   return marchGoal(planner, troop, tank, tanks, front);
 }
 

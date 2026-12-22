@@ -118,14 +118,15 @@ export function ammoDump(x, y, angle = 0) {
   return { prop: "ammo-dump", at: point([x, y], "ammo dump"), angle };
 }
 
-export function topple({ form, at, falls, becomes }) {
-  return {
+export function topple({ form, at, falls, becomes, arm = null }) {
+  const mast = {
     prop: "topple",
     form: oneOf(form, TOPPLE_FORMS, "topple form"),
     at: point(at, "topple"),
     falls: points(falls, 1, "topple falls"),
     becomes: oneOf(becomes, TOPPLE_RESULTS, "topple result"),
   };
+  return arm === null ? mast : { ...mast, arm: point(arm, "topple arm") };
 }
 
 export function tower(options) {
@@ -211,6 +212,14 @@ export function collapse({ path, side = 1, time }) {
   if (side !== 1 && side !== -1) throw new Error(`a collapsing wall falls to side 1 or -1, got ${side}`);
   if (!Number.isFinite(time) || time < 0) throw new Error(`a collapsing wall needs a time of zero or more seconds, got ${time}`);
   return { prop: "collapse", path, side, time };
+}
+
+export function freight({ path, sidings = [], length = null, speed = null, period = null, first = null }) {
+  if (path?.polyline?.length !== 2) throw new Error("a goods train runs on one straight track of two points");
+  if (sidings.some((s) => s?.polyline?.length !== 2)) throw new Error("a siding is one straight track of two points");
+  for (const [name, v] of Object.entries({ length, speed, period })) if (v !== null && !(v > 0)) throw new Error(`freight ${name} must be positive, got ${v}`);
+  if (first !== null && !(first >= 0)) throw new Error(`the first goods train must not come before the start, got ${first}`);
+  return { prop: "freight", path, sidings: [...sidings], length, speed, period, first };
 }
 
 export function sandstorm({ heading, first }) {

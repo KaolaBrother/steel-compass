@@ -2,6 +2,9 @@ import { chineseNumber } from "../screens.mjs";
 import { OASIS_ENCOUNTER } from "./oasis.mjs";
 import { MIST_LAKE_ENCOUNTER } from "./mist-lake.mjs";
 import { OLD_DAM_ENCOUNTER } from "./old-dam.mjs";
+import { ARSENAL_AVENUE_ENCOUNTER } from "./arsenal-avenue.mjs";
+import { OUTER_WALL_ENCOUNTER } from "./outer-wall.mjs";
+import { RAIL_YARD_ENCOUNTER } from "./rail-yard.mjs";
 import { RING_LINE_ENCOUNTER } from "./ring-line.mjs";
 import { SALT_LAKE_ENCOUNTER } from "./salt-lake.mjs";
 import { SOUTH_GATE_ENCOUNTER } from "./south-gate.mjs";
@@ -40,6 +43,9 @@ export const ARENA_REGISTRY = numberStages([
   { stage: THREE_WAYS_ENCOUNTER, name: "林中三路", chapter: "river", hour: "moon", theme: 6, track: 5 },
   { stage: MIST_LAKE_ENCOUNTER, name: "雾湖", chapter: "river", hour: "moon", theme: 6, track: 10 },
   { stage: STAGE_08_ENCOUNTER, name: "铸造厂", chapter: "citadel", hour: "moon", theme: 8, track: 8 },
+  { stage: RAIL_YARD_ENCOUNTER, name: "编组站", chapter: "citadel", hour: "moon", theme: 8, track: 7 },
+  { stage: OUTER_WALL_ENCOUNTER, name: "外城墙", chapter: "citadel", hour: "cloud", theme: 7, track: 8 },
+  { stage: ARSENAL_AVENUE_ENCOUNTER, name: "兵工厂大道", chapter: "citadel", hour: "cloud", theme: 7, track: 9 },
   { stage: STAGE_07_ENCOUNTER, name: "钢铁城门", chapter: "citadel", hour: "cloud", theme: 7, track: 7 },
   { stage: STAGE_09_ENCOUNTER, name: "月下港湾", chapter: "siege", hour: "moon", theme: 9, track: 9 },
   { stage: STAGE_10_ENCOUNTER, name: "最后的围城", chapter: "siege", hour: "flame", theme: 10, track: 10 },

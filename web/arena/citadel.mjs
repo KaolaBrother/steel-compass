@@ -247,7 +247,7 @@ function lanesOf(arena, L) {
       lanes.push({ hub: p.at, radius: p.radius, from: [cx - (ux / l) * reach, cy - (uy / l) * reach], to: [cx + (ux / l) * reach, cy + (uy / l) * reach] });
     }
   }
-  if (lanes.length === 0) {
+  if (lanes.length === 0 && !arena.props.some((p) => p.kind === "freight")) {
     for (const g of arena.markers.gates) lanes.push({ hub: null, radius: 0, from: g.at, to: towardStart(arena, g.at, L.beltLength) });
   }
   return lanes;

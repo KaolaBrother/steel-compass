@@ -99,6 +99,13 @@ test("only the oasis grows palms where other stages keep their trees", () => {
   assert.equal(tree("desert"), tree(null));
 });
 
+test("the pump rig is an open derrick on the salt lake and a crane everywhere else", () => {
+  const arena = compileArena(SALT_LAKE);
+  const rig = (look) => createToyViews(arena, { look }).toys.find((t) => t.prop.form === "crane").mesh.geometry.getAttribute("position").count;
+  assert.notEqual(rig("salt"), rig("desert"));
+  assert.equal(rig("desert"), rig(null));
+});
+
 test("the dressed desert yard stays inside the static and toy mesh budgets", () => {
   const restore = withCanvas();
   try {

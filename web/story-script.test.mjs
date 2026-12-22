@@ -38,8 +38,6 @@ test("every stage and chapter in the registry has its lines", () => {
 test("every radio cue in the script is one the page knows", () => {
   const used = [...Object.values(STAGE_LINES).flatMap((stage) => stage.radio.map((line) => line.cue)), ...Object.keys(COMMON_LINES)];
   for (const cue of used) assert.notEqual(readCue(cue), null, cue);
-  const later = [...new Set(used.map((cue) => readCue(cue).name))].filter((name) => RADIO_CUES[name].kind === "later");
-  assert.deepEqual(later.sort(), ["train"]);
   for (const name of Object.keys(RADIO_CUES)) assert.ok(used.some((cue) => readCue(cue).name === name), `${name} is used`);
   for (const cue of ["", "nothing", "boss+5", "start+", "toString"]) assert.equal(readCue(cue), null, cue);
 });

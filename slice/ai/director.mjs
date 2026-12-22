@@ -1,5 +1,6 @@
 import { navCellIndex } from "../arena/compile.mjs";
 import { DIRECTOR, LANES, UNITS } from "../tuning.mjs";
+import { wavesProblems } from "../waves.mjs";
 import { ROLE_NAMES } from "./roles.mjs";
 import { TROOP_ORDERS } from "./troops.mjs";
 
@@ -108,6 +109,7 @@ export function validateStage(stage, arena) {
     if (phase.objective.kind === "hunt" && phaseMarked !== wanted) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs ${phase.objective.gunboat ? "none beside its gunboat" : phase.objective.boss ? "none beside its boss" : "one, or a pair of twins"}`);
     if (phase.objective.boss && (phase.objective.kind !== "hunt" || !stage.arena?.boss)) problems.push(`phase ${p} names boss ${phase.objective.boss} without a hunt and the arena's boss gate`);
     if (phase.objective.kind === "push") problems.push(...lanesProblems(phase.objective, arena).map((text) => `phase ${p} ${text}`));
+    if (phase.waves) problems.push(...wavesProblems(phase.waves, (at) => openAt(arena, at)).map((text) => `phase ${p} ${text}`));
     if (phase.objective.kind === "rescue") for (const c of (phase.objective.captives ?? []).flatMap((x) => [x, ...(x.guards ?? [])])) if (!openAt(arena, c.at) || !UNITS[c.unit ?? "basic"]) problems.push(`phase ${p} puts captive or guard ${c.name ?? c.unit} on blocked ground or in an unknown unit`);
     if (phase.objective.kind === "intercept") {
       const { path = [], count, limit = 0 } = phase.objective;
@@ -115,6 +117,7 @@ export function validateStage(stage, arena) {
         if (!openAt(arena, at)) problems.push(`phase ${p} puts road point ${i} on blocked ground`);
       });
       if (!(count > limit)) problems.push(`phase ${p} lets every truck escape`);
+      if (phase.objective.guard && !openAt(arena, phase.objective.guard)) problems.push(`phase ${p} gathers its escort on blocked ground`);
     }
     if (phase.objective.kind !== "hunt" && phaseMarked > 0) problems.push(`phase ${p} marks a unit but is not a hunt`);
     marked += phaseMarked;
@@ -175,7 +178,7 @@ export function stepDirector(director, stage, view, events) {
   for (let b = 0; b < phase.beats.length; b += 1) {
     if (!director.fired[b] && due(director, phase, b, view)) fire(director, phase, b, events, view);
   }
-  if (view.active === 0 && director.queue.length === 0) {
+  if (view.active === 0 && director.queue.length === 0 && phase.keepTime !== true) {
     const next = director.fired.indexOf(false);
     if (next >= 0) fire(director, phase, next, events, view);
   }

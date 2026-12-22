@@ -82,7 +82,7 @@ export function startIntercept(sim) {
   const { state } = sim;
   const { objective } = state;
   objective.next = state.time + objective.first;
-  state.squad.objective = [...objective.path[Math.floor(objective.path.length / 2)]];
+  state.squad.objective = [...(objective.guard ?? objective.path[Math.floor(objective.path.length / 2)])];
   state.squad.target = null;
 }
 

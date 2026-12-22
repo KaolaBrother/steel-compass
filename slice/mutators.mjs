@@ -1,4 +1,5 @@
 import { ARENA, MUTATORS, UNLOCKS } from "./tuning.mjs";
+import { mirrorWaves } from "./waves.mjs";
 
 export const MUTATOR_ORDER = Object.freeze(["mirror", "elite", "ironRain", "blackout", "rush"]);
 
@@ -110,6 +111,7 @@ function mirrorProp(p, mx, mv) {
   for (const key of ["at", "post", "from", "to"]) if (Array.isArray(out[key])) out[key] = mx(out[key]);
   if (out.prop === "ammo-dump") out.angle = -out.angle;
   if (out.prop === "topple") out.falls = out.falls.map(mv);
+  if (out.arm) out.arm = mv(out.arm);
   if (out.prop === "emplacement") out.facing = mv(out.facing);
   if (out.prop === "turntable") {
     out.axis = mv(out.axis);
@@ -117,6 +119,7 @@ function mirrorProp(p, mx, mv) {
   }
   if (out.prop === "collapse") out.side = -out.side;
   if (out.path) out.path = mirrorPath(out.path, mx);
+  if (out.sidings) out.sidings = out.sidings.map((s) => mirrorPath(s, mx));
   if (out.gate) out.gate = mirrorPath(out.gate, mx);
   return out;
 }
@@ -185,6 +188,7 @@ function mirrorPlace(q, mx, mv) {
 function mirrorObjective(objective, mx, mv) {
   const out = { ...objective };
   if (Array.isArray(out.path)) out.path = out.path.map(mx);
+  if (Array.isArray(out.guard)) out.guard = mx(out.guard);
   if (Array.isArray(out.zones)) out.zones = out.zones.map((z) => ({ ...z, at: mx(z.at) }));
   const turned = (q) => mirrorPlace(q, mx, mv);
   if (Array.isArray(out.points)) out.points = out.points.map(turned);
@@ -210,7 +214,7 @@ export function applyMutators(stage, ids, { mutatorTable = MUTATORS } = {}) {
           beat.trigger && Number.isFinite(beat.trigger.at) ? { ...beat, trigger: { ...beat.trigger, at: beat.trigger.at * pace } } : beat,
         )
       : phase.beats;
-    return objective === phase.objective && beats === phase.beats ? phase : { ...phase, objective, beats };
+    return objective === phase.objective && beats === phase.beats ? phase : { ...phase, objective, beats, ...(mirrored && phase.waves ? { waves: mirrorWaves(phase.waves, mx) } : {}) };
   });
   return {
     ...stage,

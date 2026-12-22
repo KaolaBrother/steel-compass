@@ -3,6 +3,7 @@ import { applyDamage, breakableSolid, createBallistics, fireShell, refreshSolid,
 import { circleContact, pointInPolygon, pointInShape, prepareShape, stepRotation, turnToward } from "./geom.mjs";
 import { createWorld, heightAt, placeClear, tierAt } from "./kinematics.mjs";
 import { createPlanner, lineCost, refreshNav } from "./nav.mjs";
+import { freightCovers, freightCrushes, freightDone, liveRails, railParts } from "./rails.mjs";
 import { ARENA, BURN, FIRE, GUNS, MASONRY, PROPS, SIM, TANK, UPGRADES } from "./tuning.mjs";
 import { stormBand, stormCuts } from "./weather.mjs";
 
@@ -108,6 +109,7 @@ export function createWorldProps(compiled) {
   const tides = [];
   const turntables = [];
   const decks = [];
+  const rails = [];
   for (const p of compiled.props) {
     for (const id of p.solids) parts[id] = { prop: p.id, part: p.kind === "bridge" ? "rail" : "body", dir: -1 };
     if (p.kind === "pipeline") p.sections.forEach((section, k) => {
@@ -173,6 +175,8 @@ export function createWorldProps(compiled) {
       const kept = compiled.water.filter((w) => w.depth === "deep" && !tidal.includes(w.name)).map((w) => ringOf(w.shape));
       markBanks(parts, banks, tidal.map(byName), kept, p.id, "tide-bank");
       tides[p.id] = { bars: p.bars.map((n) => byName(n).id), quays: p.quays.map((n) => byName(n).id), drains: tidal.map((n) => byName(n).id), floods: [] };
+    } else if (p.kind === "freight") {
+      rails[p.id] = railParts(p.line).map((part, k) => ({ mid: part.mid, solid: extra(p.id, capsule([part.a, part.b], PROPS.freight.half), PROPS.freight.height, { prop: p.id, part: "car", dir: -1, section: k }) }));
     } else if (p.kind === "collapse") {
       for (const seg of collapseSlab(p)) extra(p.id, capsule(seg, PROPS.collapse.rubble), "low", { prop: p.id, part: "slab", dir: -1 });
     } else if (p.kind === "turntable") {
@@ -201,6 +205,7 @@ export function createWorldProps(compiled) {
     planner.active[id] = 0;
     world.masks[id] = 0;
   }
+  if (rails.length > 0) planner.grounded = (id) => planner.active[id] === 1 && parts[id]?.part !== "car";
   for (const em of emplacements) if (em) em.clear = (k) => planner.isActive(k) && !em.own.has(k);
   return {
     compiled,
@@ -217,6 +222,7 @@ export function createWorldProps(compiled) {
     tides,
     turntables,
     decks,
+    rails,
     isActive: planner.isActive,
   };
 }
@@ -239,6 +245,7 @@ function initialProp(p) {
   if (p.kind === "crucible") return { ...base, state: "cool", next: p.first };
   if (p.kind === "tide") return { ...base, state: "high", next: p.first };
   if (p.kind === "collapse") return { ...base, state: "standing" };
+  if (p.kind === "freight") return { ...base, state: "clear", next: p.first };
   throw new Error(`unknown prop ${p.id}: ${p.kind}`);
 }
 
@@ -402,6 +409,21 @@ function syncDanger(ctx, state) {
   return any;
 }
 
+function syncRails(ctx, state) {
+  if (ctx.rails.length === 0) return;
+  const time = state.step * SIM.dt;
+  ctx.rails.forEach((parts, id) => {
+    const q = ctx.arena.props[id];
+    const s = state.props[id];
+    for (const part of parts) {
+      const on = freightCovers(q, s, part.mid, time) ? 1 : 0;
+      ctx.planner.active[part.solid] = on;
+      ctx.world.masks[part.solid] = on ? ctx.arena.solids[part.solid].tierMask : 0;
+    }
+  });
+  ctx.planner.rails = liveRails(ctx.arena.props, state, time);
+}
+
 function grow(rect, box) {
   if (!rect) return box;
   return [Math.min(rect[0], box[0]), Math.min(rect[1], box[1]), Math.max(rect[2], box[2]), Math.max(rect[3], box[3])];
@@ -456,13 +478,14 @@ export function syncWorldProps(ctx, state) {
   hardenChunks(ctx, state);
   for (const c of state.cover) ctx.arena.cover[c.id].active = c.state === "burned" ? 0 : 1;
   ctx.planner.storm = state.storm ?? null;
-  const all = ctx.arena.solids.map((_, id) => id);
+  const all = ctx.arena.solids.map((_, id) => id).filter((id) => ctx.parts[id]?.part !== "car");
   const rect = apply(ctx, state, all, PROPS.ammoDump.blast + ARENA.navCell);
   const flamed = ctx.arena.props.some((p) => p.kind === "pipeline" && state.props[p.id].state !== "intact");
   syncFlames(ctx, state);
   const molten = syncMolten(ctx, state);
   const danger = syncDanger(ctx, state);
   syncSpins(ctx, state);
+  syncRails(ctx, state);
   if (flamed || molten || danger) refreshNav(ctx.planner, null);
   else if (rect) refreshNav(ctx.planner, rect);
 }
@@ -1310,6 +1333,27 @@ function stepCollapse(ctx, state, tanks, q, s, events, at, time) {
   settled(events, at, s, revision, { x: q.at[0], y: q.at[1], chunks: cleared });
 }
 
+function stepFreight(tanks, q, s, events, at, time) {
+  const F = PROPS.freight;
+  const [x, y] = q.path.polyline[0];
+  if (s.state === "clear" && time >= s.next - F.warn - EPS) {
+    setState(s, "warning");
+    triggered(events, at, s, { x, y, until: s.next });
+  }
+  if (s.state === "warning" && time >= s.next - EPS) {
+    setState(s, "passing");
+    triggered(events, at, s, { x, y, until: s.next + (q.line.span + q.length) / q.speed });
+  }
+  if (s.state !== "passing") return;
+  for (const tank of tanks) {
+    if (live(tank) && freightCrushes(q, s, tank, time)) kill(tank, "crush", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
+  }
+  if (!freightDone(q, s, time)) return;
+  setState(s, "clear");
+  s.next += q.period;
+  settled(events, at, s, null, { x, y });
+}
+
 export function collapseClock(arena, state, time) {
   let best = null;
   for (const q of arena.props) {
@@ -1412,6 +1456,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0, ro
     else if (q.kind === "crucible") stepCrucible(ctx, state, tanks, q, s, events, at, time);
     else if (q.kind === "tide") stepTide(ctx, state, tanks, q, s, events, at, time);
     else if (q.kind === "collapse") stepCollapse(ctx, state, tanks, q, s, events, at, time);
+    else if (q.kind === "freight") stepFreight(tanks, q, s, events, at, time);
   }
   stepCover(ctx, state, events, at);
   stepPipelines(ctx, state, tanks, events, at, time);
@@ -1421,6 +1466,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0, ro
   for (const s of state.cover) s.t += SIM.dt;
   state.step += 1;
   syncSpins(ctx, state);
+  syncRails(ctx, state);
   if (state.storm !== undefined) {
     const band = stormBand(ctx.compiled.weather.storm, state.step * SIM.dt);
     if (band !== null && state.storm === null) events.push({ type: "storm-front", at, front: band.front });

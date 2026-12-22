@@ -10,7 +10,8 @@ import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
 import { createPlanner, findPath, lineOfSight } from "./nav.mjs";
-import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, LANES, NAV_COST, OBJECTIVES, PICKUP, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { railEscape } from "./rails.mjs";
+import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, LANES, NAV_COST, OBJECTIVES, PICKUP, PROPS, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { DUEL_SPECS } from "./duel.mjs";
 import { lakeOf } from "./hive.mjs";
 import { railOf, trackAt } from "./train.mjs";
@@ -1004,12 +1005,19 @@ function dodgeShells(sim, navigator, action) {
   return { ...action, move };
 }
 
+function dodgeTrains(sim, navigator, action) {
+  const { state, ctx } = sim;
+  const goal = state.alive ? railEscape(ctx.planner, state.player, PROPS.freight.alert) : null;
+  const move = goal && navigate(ctx.planner, ctx.world, navigator, state.player, [state.player, ...state.enemies], goal, state.time, state.step, null);
+  return move ? { ...action, move } : action;
+}
+
 export function createStageBot(bot) {
   if (bot !== STAGE_BOT && bot !== "unarmed" && !ARENA_BOTS.includes(bot) && !OBJECTIVE_BOTS.includes(bot) && !DUEL_BOTS.includes(bot)) throw new Error(`unknown arena bot ${bot}`);
   const navigator = createNavigator();
   const detour = createSupplyDetour();
   return (sim) => {
-    if (bot === STAGE_BOT) return dodgeShells(sim, navigator, act(sim, stageMode(sim.state)));
+    if (bot === STAGE_BOT) return dodgeTrains(sim, navigator, dodgeShells(sim, navigator, act(sim, stageMode(sim.state))));
     return act(sim, bot);
   };
   function act(sim, mode) {

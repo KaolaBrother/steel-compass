@@ -1,9 +1,12 @@
 import { Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA, ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
-import { collapseSlab, crucibleSegments, turntableParapets } from "../../slice/arena/compile.mjs";
+import { collapseSlab, crucibleSegments, railLine, turntableParapets } from "../../slice/arena/compile.mjs";
+import { freightNose } from "../../slice/rails.mjs";
 import { sluiceClosure, tideLevel, turntableAngle } from "../../slice/world-props.mjs";
 import { palm } from "./desert.mjs";
+import { FREIGHT_LOOK, freightBody, layRails, signalBody } from "./freight-models.mjs";
+import { gantryBody } from "./gantry-model.mjs";
 import { createBuilder, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 const DEG = Math.PI / 180;
@@ -12,6 +15,7 @@ const UP = new Vector3(0, 1, 0);
 const AXIS_Z = new Vector3(0, 0, 1);
 
 export const TOY_LOOK = Object.freeze({
+  freightBlink: 14,
   barrel: Object.freeze({ body: Object.freeze([0.74, 0.2, 0.14]), hoop: Object.freeze([0.3, 0.3, 0.32]), height: 1.1 }),
   "ammo-dump": Object.freeze({ body: Object.freeze([0.36, 0.42, 0.26]), lid: Object.freeze([0.5, 0.52, 0.32]), mark: Object.freeze([0.86, 0.7, 0.2]) }),
   topple: Object.freeze({ body: Object.freeze([0.62, 0.56, 0.48]), band: Object.freeze([0.46, 0.4, 0.34]), roof: Object.freeze([0.5, 0.24, 0.18]), width: 1.4 }),
@@ -26,6 +30,17 @@ export const TOY_LOOK = Object.freeze({
     crownRadius: 1.5,
     markAt: 1,
     markHeight: 0.28,
+  }),
+  derrick: Object.freeze({
+    steel: Object.freeze([0.3, 0.25, 0.22]),
+    rust: Object.freeze([0.58, 0.28, 0.14]),
+    crown: Object.freeze([0.42, 0.2, 0.12]),
+    foot: 1.15,
+    head: 0.3,
+    leg: 0.11,
+    brace: 0.06,
+    bays: 4,
+    pipe: 0.13,
   }),
   sluice: Object.freeze({
     leaf: Object.freeze([0.44, 0.32, 0.2]),
@@ -104,6 +119,7 @@ const MATERIAL_DEFS = Object.freeze({
   charred: { color: 0x6e6259, roughness: 0.95, metalness: 0 },
   ally: { color: 0x9cf0dc, emissive: 0x0b4a40, emissiveIntensity: 0.6, roughness: 0.7, metalness: 0.1 },
   molten: { color: 0x5a2a10, emissive: 0xff5010, emissiveIntensity: 1.5, roughness: 0.4, metalness: 0.1 },
+  signal: { color: 0xff3a22, emissive: 0xff1c08, emissiveIntensity: 1.1, roughness: 0.6, metalness: 0 },
   crust: { color: 0x4a4440, roughness: 0.95, metalness: 0.1 },
 });
 
@@ -192,8 +208,40 @@ function palmBody(prop) {
   return { g };
 }
 
+function strut(g, a, b, r, color) {
+  const at = ([x, y, z]) => [[x - r, y, z - r], [x + r, y, z - r], [x + r, y, z + r], [x - r, y, z + r]];
+  const [p, q] = [at(a), at(b)];
+  for (const [i, j, out] of [[0, 1, [0, 0, -1]], [1, 2, [1, 0, 0]], [2, 3, [0, 0, 1]], [3, 0, [-1, 0, 0]]]) g.quad(p[i], p[j], q[j], q[i], color, out);
+}
+
+function derrickBody(prop) {
+  const look = TOY_LOOK.derrick;
+  const top = PROPS.topple.length[prop.form] - 1;
+  const g = createBuilder();
+  const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const at = ([x, z], t) => {
+    const half = look.foot + (look.head - look.foot) * t;
+    return [x * half, top * t, z * half];
+  };
+  for (const leg of legs) strut(g, at(leg, 0), at(leg, 1), look.leg, look.steel);
+  for (let k = 0; k < look.bays; k += 1) {
+    const [low, high] = [k / look.bays, (k + 1) / look.bays];
+    legs.forEach((leg, i) => {
+      const next = legs[(i + 1) % 4];
+      strut(g, at(leg, high), at(next, high), look.brace, look.rust);
+      strut(g, at(leg, low), at(next, high), look.brace, look.rust);
+    });
+  }
+  g.box(0, top, 0, look.head * 2.6, 0.5, look.head * 2.6, 0, look.crown);
+  g.box(0, top + 0.5, 0, look.head * 3.4, 0.22, 0.3, 0, look.steel);
+  g.prism(ring(0, 0, look.pipe, 8), 0, top, look.crown);
+  return { g };
+}
+
 function toppleBody(prop, dress) {
   if (prop.form === "tree") return dress === "oasis" ? palmBody(prop) : treeBody(prop);
+  if (prop.form === "crane" && dress === "salt") return derrickBody(prop);
+  if (prop.arm) return { g: gantryBody(PROPS.topple.length[prop.form], prop.arm) };
   const look = TOY_LOOK.topple;
   const length = PROPS.topple.length[prop.form];
   const half = look.width / 2;
@@ -396,6 +444,7 @@ function bodyOf(prop, world, look) {
   if (prop.kind === "bridge") return bridgeBody(prop, world);
   if (prop.kind === "emplacement") return emplacementBody();
   if (prop.kind === "sluice") return sluiceBody(prop, world);
+  if (prop.kind === "freight") return { g: freightBody(prop), pivot: [prop.line.ax, prop.line.ay], yaw: yawOf(prop.line.ux, prop.line.uy) };
   throw new Error(`no toy view for ${prop.kind}`);
 }
 
@@ -477,6 +526,7 @@ export function fixtureBuilder(arena, world) {
       g.prism(ring(x, y, PROPS.emplacement.pad, 16), base, base + 0.04, look.pad);
     }
   }
+  layRails(g, arena, world, railLine);
   return g;
 }
 
@@ -666,7 +716,17 @@ function poseCollapse(toy, s, time) {
   place(toy, vx * k, 0, vy * k);
 }
 
+function poseFreight(toy, s, time) {
+  if (s.state !== "passing") {
+    place(toy, 0, FREIGHT_LOOK.parked, 0);
+    return;
+  }
+  const nose = freightNose(toy.prop, s, time);
+  place(toy, toy.prop.line.ux * nose, 0, toy.prop.line.uy * nose);
+}
+
 const POSE = Object.freeze({
+  freight: poseFreight,
   tide: poseTide,
   collapse: poseCollapse,
   pipeline: posePipeline,
@@ -682,6 +742,7 @@ const POSE = Object.freeze({
 });
 
 const MOVING = Object.freeze({
+  freight: (s) => s.state === "passing",
   tide: (s) => s.state === "ebbing" || s.state === "flooding",
   collapse: (s) => s.state === "warning" || (s.state === "fallen" && s.t < W.fall),
   pipeline: () => false,
@@ -696,7 +757,18 @@ const MOVING = Object.freeze({
   crucible: () => false,
 });
 
-const INITIAL = Object.freeze({ tide: Object.freeze({ state: "high", t: 0 }), collapse: Object.freeze({ state: "standing", t: 0 }) });
+const INITIAL = Object.freeze({ tide: Object.freeze({ state: "high", t: 0 }), collapse: Object.freeze({ state: "standing", t: 0 }), freight: Object.freeze({ state: "clear", t: 0 }) });
+
+function createSignals(prop, world) {
+  const mesh = new Mesh(toGeometry(signalBody(prop, world)), toyMaterial("toy"));
+  mesh.name = `arena:toy:${prop.id}:signals`;
+  mesh.receiveShadow = true;
+  return { mesh, material: "toy" };
+}
+
+function lightSignals(signals, s, time) {
+  if (signals) setMaterial(signals, s.state === "passing" || (s.state === "warning" && Math.sin(time * TOY_LOOK.freightBlink) > 0) ? "signal" : "toy");
+}
 
 export function createToyViews(arena, { look = null } = {}) {
   const world = createWorld(arena);
@@ -711,16 +783,18 @@ export function createToyViews(arena, { look = null } = {}) {
   }
   for (const toy of toys) if (toy.prop.kind in INITIAL) POSE[toy.prop.kind](toy, INITIAL[toy.prop.kind], 0);
   const byProp = new Map(toys.map((toy) => [toy.prop.id, toy]));
+  const signals = new Map(arena.props.filter((p) => p.kind === "freight").map((p) => [p.id, createSignals(p, world)]));
   let poses = 0;
   return {
     toys,
     fixtures: fixtureMesh,
-    meshes: fixtureMesh ? [...toys.map((toy) => toy.mesh), fixtureMesh] : toys.map((toy) => toy.mesh),
+    meshes: [...toys, ...signals.values(), ...(fixtureMesh ? [{ mesh: fixtureMesh }] : [])].map((toy) => toy.mesh),
     sync(props, time = 0) {
       let posed = 0;
       for (const s of props) {
         const toy = byProp.get(s.id);
         if (!toy) continue;
+        lightSignals(signals.get(s.id), s, time);
         const changed = toy.seen !== s.state;
         const moving = MOVING[toy.prop.kind](s, toy);
         if (!changed && !moving && toy.done) continue;
@@ -734,6 +808,7 @@ export function createToyViews(arena, { look = null } = {}) {
       return posed;
     },
     reset() {
+      for (const lamp of signals.values()) setMaterial(lamp, "toy");
       for (const toy of toys) {
         toy.seen = null;
         toy.done = false;

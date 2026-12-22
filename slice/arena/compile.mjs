@@ -160,6 +160,14 @@ export function turntableTurns() {
   return Math.round(360 / PROPS.turntable.step);
 }
 
+export function railLine(path) {
+  const [a, b] = path.polyline;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const span = Math.sqrt(dx * dx + dy * dy);
+  return { ax: a[0], ay: a[1], ux: dx / span, uy: dy / span, span };
+}
+
 export function crucibleSegments(p) {
   const out = [];
   const pts = p.path.polyline;
@@ -744,6 +752,13 @@ export function compileArena(spec) {
       if (p.time < PROPS.collapse.warn) throw new Error(`collapse ${id}: it falls before its warning`);
       out.warn = PROPS.collapse.warn;
     }
+    if (prop === "freight") {
+      const F = PROPS.freight;
+      for (const key of ["length", "speed", "period", "first"]) out[key] = p[key] ?? F[key];
+      out.line = railLine(p.path);
+      if (out.first < F.warn) throw new Error(`freight ${id}: the first train comes before its warning`);
+      if (out.period < (out.line.span + out.length) / out.speed + F.warn) throw new Error(`freight ${id}: a period of ${out.period} s is shorter than one passage`);
+    }
     return out;
   });
   const decks = props.filter((p) => p.kind === "bridge").map((p) => prepareShape({ polygon: p.deck }));
@@ -814,7 +829,7 @@ export function compileArena(spec) {
     } else if (p.kind === "crucible") {
       shapes.push({ circle: [p.at[0], p.at[1], PROPS.crucible.radius] });
       height = PROPS.crucible.height;
-    } else if (p.kind === "tide") {
+    } else if (p.kind === "tide" || p.kind === "freight") {
       continue;
     } else if (p.kind === "collapse") {
       const section = collapseSection(p, chunks, ARENA.wallRadius.masonry);

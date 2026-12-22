@@ -17,7 +17,6 @@ export const RADIO_LABELS = Object.freeze({ title: "电台" });
 const event = (match) => Object.freeze({ kind: "event", match });
 const status = (match) => Object.freeze({ kind: "status", match });
 const clock = (phase) => Object.freeze({ kind: "clock", phase });
-const LATER = Object.freeze({ kind: "later" });
 
 function halfDone(objective) {
   if (objective === null || objective === undefined) return false;
@@ -50,7 +49,7 @@ export const RADIO_CUES = Object.freeze({
   sluice: event((e) => e.type === "prop-triggered" && e.kind === "sluice" && e.state === "draining"),
   ghost: event((e) => e.type === "ghost-revealed"),
   swarm: event((e) => e.type === "duel-commitment-started" && e.kind === "swarm"),
-  train: LATER,
+  train: event((e) => e.type === "prop-triggered" && e.kind === "freight" && e.state === "warning"),
   "ally-destroyed": event((e) => e.type === "ally-destroyed" && e.unit !== "turret"),
   "missile-wall": event((e) => e.type === "missile-wall-impact"),
   gunboat: event((e, state) => e.type === "tank-hit" && e.damage > 0 && e.sp > 0 && state.gunboat != null && e.target === state.gunboat.id),
@@ -79,7 +78,7 @@ export function radioHold(text) {
 }
 
 export function createRadioQueue({ lines = [], onShow = () => {}, onClear = () => {} } = {}) {
-  const script = lines.map((line) => ({ line, cue: readCue(line.cue) })).filter(({ cue }) => cue !== null && cue.source.kind !== "later");
+  const script = lines.map((line) => ({ line, cue: readCue(line.cue) })).filter(({ cue }) => cue !== null);
   const told = new Set();
   const waiting = [];
   const clocks = [0, 0, 0];

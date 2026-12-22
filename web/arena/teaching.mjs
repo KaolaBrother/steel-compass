@@ -167,6 +167,12 @@ const PICTURES = Object.freeze({
     `<path d="M3 15 q3 -3.6 6 0 t6 0 t6 0" fill="none" stroke="currentColor" stroke-width="1.9" opacity="0.65"/>` +
     `<path d="M17.6 2.6 a5.6 5.6 0 1 0 3.6 10 A7.2 7.2 0 0 1 17.6 2.6 Z" fill="currentColor" opacity="0.9"/>`,
   ),
+  "mech-freight": () => svg(
+    `<rect x="4" y="4.5" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/>` +
+    `<path d="M4 10 H20" fill="none" stroke="currentColor" stroke-width="1.6"/>` +
+    `<circle cx="8" cy="12.3" r="1.1" fill="currentColor"/><circle cx="16" cy="12.3" r="1.1" fill="currentColor"/>` +
+    `<path d="M7.6 15 L4.6 21 M16.4 15 L19.4 21 M6.4 18.4 H17.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`,
+  ),
   "mech-collapse": () => svg(
     `<rect x="3" y="12.5" width="18" height="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
     `<path d="M7 12.5 V6.5 l4.5 3 -2 3.4 4 2.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>` +
@@ -251,6 +257,7 @@ export const ARENA_HINTS = Object.freeze({
   "mech-turntable": Object.freeze({ art: "mech-turntable", touch: "转盘 · 会把站上去的坦克转走", fine: "转盘 · 会把站上去的坦克转走" }),
   "mech-crucible": Object.freeze({ art: "mech-crucible", touch: "铁水渠 · 定时倾泻，渠内必死", fine: "铁水渠 · 定时倾泻，渠内必死" }),
   "mech-tide": Object.freeze({ art: "mech-tide", touch: "潮汐 · 按钟点涨落，沙洲会淹", fine: "潮汐 · 按钟点涨落，沙洲会淹" }),
+  "mech-freight": Object.freeze({ art: "mech-freight", touch: "铁轨 · 灯亮铃响就让开，火车能挡炮弹", fine: "铁轨 · 灯亮铃响就让开，火车能挡炮弹" }),
   "mech-collapse": Object.freeze({ art: "mech-collapse", touch: "城墙断面 · 会按时坍塌，看预警快走", fine: "城墙断面 · 会按时坍塌，看预警快走" }),
 });
 
@@ -287,6 +294,7 @@ const PROP_HINTS = Object.freeze({
   crucible: "mech-crucible",
   tide: "mech-tide",
   collapse: "mech-collapse",
+  freight: "mech-freight",
 });
 
 const PROP_WATCH = Object.freeze({
@@ -302,6 +310,7 @@ const PROP_WATCH = Object.freeze({
   "mech-crucible": Object.freeze(["crucible"]),
   "mech-tide": Object.freeze(["tide"]),
   "mech-collapse": Object.freeze(["collapse"]),
+  "mech-freight": Object.freeze(["freight"]),
 });
 
 const COVER_WATCH = Object.freeze({
@@ -319,6 +328,7 @@ const GONE_PROP_STATES = Object.freeze({
   collapse: "fallen",
 });
 
+const TRACK_STEP = 6;
 const MASONRY_HINT = "toy-masonry";
 const AWNING_HINT = "mech-awning";
 const CONCEAL_HINT = "mech-conceal";
@@ -346,6 +356,7 @@ function propPoints(q) {
     push(s?.b);
   }
   if (Array.isArray(q.gate)) for (const p of q.gate) push(p);
+  if (q.line) for (let s = TRACK_STEP; s < q.line.span; s += TRACK_STEP) push([q.line.ax + q.line.ux * s, q.line.ay + q.line.uy * s]);
   return out;
 }
 

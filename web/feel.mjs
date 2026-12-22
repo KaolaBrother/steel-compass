@@ -47,6 +47,7 @@ export const FEEL_EVENTS = Object.freeze({
   "ally-spawned": null,
   "ally-destroyed": null,
   "wave-marched": null,
+  "breach-opened": null,
   "outpost-changed": null,
   "base-shield": null,
   "base-destroyed": null,

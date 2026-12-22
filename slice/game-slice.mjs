@@ -17,6 +17,7 @@ import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge
 import { disbandLanes, dismissTroop, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
 import { pinTurrets, turretsOf } from "./turrets.mjs";
 import { companionStaysOut, dismissCompanion, startCompanion, stepCompanion } from "./companions.mjs";
+import { manStrongpoint, startWaves, stepWaves } from "./waves.mjs";
 import { fireTroops, thinkTroops } from "./ai/troops.mjs";
 import { startIntercept, startRescue, stepIntercept, stepRescue } from "./missions.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
@@ -237,6 +238,7 @@ function beginPhase(sim, index, events) {
     state.strongpoints = state.objective.points.map((pt) => {
       const s = createStrongpoint(ctx.world, pt, { id: state.nextId });
       state.nextId += 1;
+      if (pt.gun) manStrongpoint(state, s, pt.gun);
       return harden(state, s);
     });
     state.squad.objective = state.strongpoints.length > 0 ? [state.strongpoints[0].x, state.strongpoints[0].y] : null;
@@ -260,6 +262,7 @@ function beginPhase(sim, index, events) {
       markTarget(state.objective, state.gunboat, state.time);
     }
   }
+  startWaves(sim);
   events.push({ type: "phase-changed", at: state.time, phase: index, phases: stage.phases.length, objective: spec.objective.kind });
   for (const ally of stage.allies ?? []) if ((ally.phase ?? 0) === index) musterTroop(sim, { side: "own", unit: ally.unit, at: ally.at, facing: ally.facing ?? state.spawnHeading, sp: ally.sp ?? null, order: ally.order }, events);
 }
@@ -818,6 +821,7 @@ export function stepArenaSlice(sim, input = null) {
     for (const { entry, tank } of stepDirector(state.director, stage, view, events)) spawnEnemy(sim, entry, tank, events);
     if (state.duel) stepDuelArrival(sim, events);
     if (state.lanes) stepLanes(sim, events, liveTanks);
+    if (state.waves) stepWaves(sim, events, liveTanks);
   }
   stepCompanion(sim, playerAction, events, liveTanks);
   const all = liveTanks(state);
