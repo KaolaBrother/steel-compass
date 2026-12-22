@@ -1,11 +1,12 @@
 import { App, Mesh, MeshStandardMaterial, PerspectiveCamera } from "@vrpai/sdk";
 import { WebGPURenderer } from "@vrpai/sdk/webgpu";
 import * as engine from "@vrpai/web-engine";
-import { arenaHudModel } from "../../slice/screens.mjs";
+import { ARENA_HUD, ARENA_HUD_LABELS, arenaHudModel } from "../../slice/screens.mjs";
 import { evaluateMedals, medalEventMatches } from "../../slice/medals.mjs";
 import { createGauntlet, gauntletDay } from "../../slice/gauntlet.mjs";
 import { applyMutators, mutatorChoice, normalizeMutators } from "../../slice/mutators.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
+import { LANE_STAGE } from "../../slice/fixtures/lane-stage.mjs";
 import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
 import { CITADEL_PROVING_STAGE } from "../../slice/arenas/citadel-proving.mjs";
 import { SIEGE_PROVING_STAGE } from "../../slice/arenas/siege-proving.mjs";
@@ -56,7 +57,10 @@ import { createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
 import { DAY_PARAM, RUN_PARAM, mapHref, routeStage, runHref, stageHref, stagePageTitle } from "./stage-route.mjs";
-import { stageRoster } from "./tank-roster.mjs";
+import { createBars } from "./bars.mjs";
+import { createBaseViews } from "./bases.mjs";
+import { createSideTags } from "./sides.mjs";
+import { poolBudget, stageRoster } from "./tank-roster.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { loadUnitModels } from "./unit-models.mjs";
 import { anchorTank, createArenaTeaching, createHintLayer } from "./teaching.mjs";
@@ -95,7 +99,7 @@ const ARENA_KITS = Object.freeze({
 const params = new URLSearchParams(window.location.search);
 
 const PROVING_STAGES = Object.freeze(Object.fromEntries(
-  [PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING].map((stage) => [stage.id, stage]),
+  [PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING, LANE_STAGE].map((stage) => [stage.id, stage]),
 ));
 
 function chosenStage() {
@@ -379,8 +383,11 @@ async function main() {
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
   const lampLook = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look] ?? SIEGE_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
   const lampStyle = { ...lampLook, intensity: lampLook.intensity * theme.lampGain };
-  const pool = createTankPool({ scene: app.scene, height, look });
-  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look, tanks: pool, playerPalette: () => paintPalette(paintById(records.paint())) });
+  const pool = createTankPool({ scene: app.scene, height, look, ...poolBudget(stage) });
+  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look, tanks: pool, outposts: session.markers().outposts, playerPalette: () => paintPalette(paintById(records.paint())) });
+  const baseViews = createBaseViews(app.scene, { stage, height, explosions: worldView.explosions });
+  const bars = session.sim.state.allies || baseViews.sites.length > 0 ? createBars(app.scene, { height, bases: baseViews.sites.length }) : null;
+  const sideTags = createSideTags();
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
@@ -460,6 +467,7 @@ async function main() {
         return point && screenToGround(basis, x, y, viewport, height(point.x, point.y));
       },
       onEmpty: () => hud.empty(),
+      onShielded: (base) => hud.say({ icon: "lock", tone: "info", text: ARENA_HUD_LABELS.shielded(base.name) }),
     }),
     controls: { field: canvas, move: stickZone, fire: hud.fire, support: hud.buttons.get("support")?.element ?? null, ability: hud.buttons.get("ability")?.element ?? null },
   });
@@ -516,6 +524,8 @@ async function main() {
     marshalRacks.clear();
     crownView.clear();
     crownShelling.clear();
+    baseViews.clear();
+    sideTags.clear();
     for (const event of session.opening) {
       pending.push(event);
       if (medalEventMatches(event, stage.medals ?? [])) medalEvents.push(event);
@@ -615,6 +625,8 @@ async function main() {
 
   function objectivePoint() {
     const { state } = session.sim;
+    const foeHq = state.strongpoints.find((s) => s.base === "foe" && s.form === "hq");
+    if (foeHq) return { x: foeHq.x, y: foeHq.y };
     const marker = state.objective?.markers?.[0];
     if (marker) return { x: marker[0], y: marker[1] };
     if (state.beacon) return { x: state.beacon.x, y: state.beacon.y };
@@ -982,13 +994,13 @@ async function main() {
         previousScreen = screen;
         onScreenChange(screen);
       }
-      const events = withUnits(pending.splice(0, pending.length));
+      const events = sideTags.tag(state, withUnits(pending.splice(0, pending.length)));
       telegraphs.note(events);
       for (const e of events) {
         if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
       }
       if (!outcomeShot && flow.screen === "play" && (state.outcome === "level-complete" || state.outcome === "game-over")) {
-        const kill = events.findLast((e) => e.type === "tank-destroyed");
+        const kill = events.findLast((e) => e.fort?.form === "hq") ?? events.findLast((e) => e.type === "tank-destroyed");
         if (kill && Number.isFinite(kill.x) && Number.isFinite(kill.y)) {
           outcomeShot = true;
           shots.lastKill({ x: kill.x, y: kill.y }, pose);
@@ -1003,6 +1015,7 @@ async function main() {
       const markers = session.markers();
       const flight = ordnanceInFlight(state);
       worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: flight.shells, events, markers });
+      baseViews.frame({ dt: seconds, bases: state.strongpoints, events });
       loadoutFx.frame({ time: state.time, world: state.world, events });
       specialistFx.frame({ time: state.time, enemies: state.enemies, poses, events });
       fieldFx.frame({ time: state.time, field: state.field ?? null, enemies: state.enemies, poses });
@@ -1036,6 +1049,7 @@ async function main() {
         pose = poseFor(fit, clampFocus(shotPose.focus, playFootprint(fit, shotPose.dolly), follow.limits), shotPose.dolly, fp);
       }
       applyCamera();
+      bars?.frame({ state, poses, footprint: pose.footprint });
       const dofAt = shots.dof();
       if (dofAt && quality.preset.dof) {
         engine.set_dof_enabled(true);
@@ -1054,11 +1068,9 @@ async function main() {
       const project = (x, y) => worldToScreen(basis, x, y, height(x, y), viewport);
       const readout = hudInput(session.sim, { stageLabel: chosen.title, level: chosen.level, glints: telegraphs.ids() });
       if (screen === "play") minimap(state, readout, markers.gates);
-      const model = arenaHudModel(readout, {
-        project,
-        protectedRect: protectedRect(hud, viewport),
-        viewport,
-      });
+      const free = protectedRect(hud, viewport);
+      const model = arenaHudModel(readout, { project, protectedRect: free, viewport });
+      if (readout.field) for (const arrow of model.arrows) arrow.y = Math.max(arrow.y, free.y + ARENA_HUD.arrowSize / 2);
       hud.render(model);
       hud.update(seconds, events.map(hudEvent));
       telegraphs.tick(seconds);
@@ -1162,6 +1174,7 @@ async function main() {
         difficulty: difficultyKey(state.difficulty),
         alive: state.alive,
         enemies: state.enemies.map((t) => ({ id: t.id, unit: t.unit, x: t.x, y: t.y, sp: t.sp, marked: t.marked === true })),
+        ...(state.allies ? { allies: state.allies.map((t) => ({ id: t.id, unit: t.unit, x: t.x, y: t.y, sp: t.sp })) } : {}),
         player: { x: state.player.x, y: state.player.y, fx: state.player.fx, fy: state.player.fy, sp: state.player.sp, spMax: state.player.spMax, hull: state.player.hull, gun: state.player.gun },
         loadout: { ...state.loadout },
         supportCharges: state.pickups.supportCharges,
@@ -1220,6 +1233,8 @@ async function main() {
       marshalRacks: marshalRacks.snapshot(),
       crownView: crownView.snapshot(),
       crownShelling: crownShelling.snapshot(),
+      bases: baseViews.snapshot(),
+      bars: bars?.snapshot() ?? null,
       duel: state.duel ? { stage: state.duel.stage, phase: state.duel.phase, boss: state.duel.boss } : null,
       hints: { seen: teaching.seen(), visible: hints.visible() },
       screens: screens.snapshot(),

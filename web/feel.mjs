@@ -44,6 +44,12 @@ export const FEEL_EVENTS = Object.freeze({
   "shell-ricochet": "steel-ricochet",
   "tank-destroyed": null,
   "enemy-spawned": null,
+  "ally-spawned": null,
+  "ally-destroyed": null,
+  "wave-marched": null,
+  "outpost-changed": null,
+  "base-shield": null,
+  "base-destroyed": null,
   "boss-destroyed": "boss-destroyed",
   "boss-phase-changed": "boss-phase-break",
   "duel-commitment-started": null,
@@ -160,7 +166,7 @@ export function prefersReducedMotion() {
 }
 
 export function feelForEvent(event) {
-  if (!event || typeof event.type !== "string") return { tier: "none", key: null };
+  if (!event || typeof event.type !== "string" || event.friend === true || event.helper === true) return { tier: "none", key: null };
   const entry = FEEL_EVENTS[event.type];
   const key = typeof entry === "function" ? entry(event) : entry ?? null;
   if (key === null) return { tier: "none", key: null };

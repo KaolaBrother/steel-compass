@@ -330,7 +330,7 @@ function targetDamageCue(event) {
 
 function shotCue(event) {
   if (event.special === "rail") return "rail-crack";
-  if (event.type === "enemy-shot-fired" || event.source === "enemy" || event.source === "neutral") return "enemy-shot";
+  if (event.type === "enemy-shot-fired" || event.helper === true || event.source === "enemy" || event.source === "neutral") return "enemy-shot";
   return event.heavy === true || event.lob === true || event.kind === "big" || event.kind === "rocket" ? "heavy-shot" : "player-shot";
 }
 
@@ -340,6 +340,21 @@ function tankHitCue(event) {
   if (event.blocked === true) return "tank-clank";
   if (event.cause === "shell" || event.cause === "laser") return null;
   return event.cause === "beam" && event.damage > 0 ? "armour-pierce" : "tank-clank";
+}
+
+function destroyCue(event) {
+  if (event.fort) return event.fort.form === "hq" ? "boss-destroy" : "big-destroy";
+  return event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy";
+}
+
+function outpostCue(event) {
+  if (event.owner === "own") return "duel-open";
+  return event.owner === "foe" || event.from === "own" ? "threat" : "duel-close";
+}
+
+function baseShieldCue(event) {
+  if (event.open !== true) return "fortify";
+  return event.side === "foe" ? "duel-break" : "siren";
 }
 
 function armourCue(event) {
@@ -382,7 +397,7 @@ export const EVENT_CUES = Object.freeze({
   "cover-triggered": "fire-ignite",
   "cover-settled": "masonry-crack",
   "fire-started": fireCue,
-  "tank-destroyed": (event) => (event.target?.variant === "boss" ? "boss-destroy" : "tank-destroy"),
+  "tank-destroyed": destroyCue,
   "player-destroyed": "tank-destroy",
   "player-respawned": "player-respawn",
   "boss-destroyed": "boss-destroy",
@@ -394,6 +409,12 @@ export const EVENT_CUES = Object.freeze({
   "bonus-effect-applied": "bonus-apply",
   "bonus-effect-expired": "bonus-fade",
   "enemy-spawned": "spawn",
+  "ally-spawned": "spawn",
+  "ally-destroyed": "shell-pop",
+  "wave-marched": "turret-servo",
+  "outpost-changed": outpostCue,
+  "base-shield": baseShieldCue,
+  "base-destroyed": "masonry-collapse",
   "enemy-spawn-blocked": "spawn-block",
   "missile-launched": "launch",
   "missile-strike-started": "launch",

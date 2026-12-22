@@ -70,6 +70,17 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   const objectivePhase = node(objectiveTop, "ahud-objective-phase");
   const objectiveBar = node(objective, "ahud-objective-bar", "div");
   const objectiveFill = node(objectiveBar, "ahud-objective-fill", "i");
+  const tug = node(objective, "ahud-tug", "div");
+  tug.setAttribute("role", "img");
+  const tugSide = (side) => {
+    const element = node(tug, "ahud-tug-side");
+    element.setAttribute("data-side", side);
+    return { element, icon: icon(element, side === "own" ? "tank" : "enemy-tank", "ahud-icon ahud-tug-icon"), fill: node(node(element, "ahud-tug-bar"), "ahud-tug-fill", "i") };
+  };
+  const tugOwn = tugSide("own");
+  const tugPosts = node(tug, "ahud-tug-posts");
+  const tugPostList = [];
+  const tugFoe = tugSide("foe");
   const objectivePips = node(objective, "ahud-objective-pips");
   const objectivePipList = [];
 
@@ -195,6 +206,25 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     attr(lives, "aria-label", `${ARENA_HUD_LABELS.lives} ${model.band.lives}`);
   }
 
+  function renderTug(entry) {
+    show(tug, entry !== null);
+    show(objectiveBar, entry === null);
+    if (entry === null) return;
+    css(tugOwn.fill, "width", `${Math.round(entry.own * 1000) / 10}%`);
+    css(tugFoe.fill, "width", `${Math.round(entry.foe * 1000) / 10}%`);
+    while (tugPostList.length < entry.posts.length) tugPostList.push(node(tugPosts, "ahud-tug-post"));
+    tugPostList.forEach((element, index) => {
+      const post = entry.posts[index] ?? null;
+      show(element, post !== null);
+      if (post === null) return;
+      attr(element, "data-owner", post.owner ?? "none");
+      attr(element, "data-lean", post.fill > 0 ? "own" : "foe");
+      attr(element, "data-contested", post.contested);
+      css(element, "--fill", String(Math.round(Math.abs(post.fill) * 20) / 20));
+    });
+    attr(tug, "aria-label", ARENA_HUD_LABELS.tug(Math.ceil(entry.own * 100), Math.ceil(entry.foe * 100), entry.posts.filter((post) => post.owner === "own").length, entry.posts.length));
+  }
+
   function renderObjective(model) {
     const entry = model.objective;
     show(objective, entry !== null);
@@ -204,6 +234,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     show(objectivePhase, phaseText !== "");
     if (phaseText !== "") text(objectivePhase, phaseText);
     css(objectiveFill, "width", `${Math.round(entry.progress * 1000) / 10}%`);
+    renderTug(entry.tug ?? null);
     const pips = entry.pips ?? [];
     while (objectivePipList.length < pips.length) objectivePipList.push(node(objectivePips, "ahud-sp"));
     show(objectivePips, pips.length > 0);
@@ -224,7 +255,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     text(clockLabel, entry.label);
     text(clockSeconds, Math.ceil(entry.seconds));
     css(clockRing, "--ratio", String(Math.round(entry.ratio * 100) / 100));
-    attr(clock, "data-urgent", entry.ratio <= 0.15);
+    attr(clock, "data-urgent", entry.kind !== "wave" && entry.ratio <= 0.15);
     attr(clock, "aria-label", `${entry.label} ${Math.ceil(entry.seconds)}`);
   }
 
@@ -397,7 +428,8 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   show(enemies, false);
   show(momentum, false);
   show(objective, false);
+  show(tug, false);
   show(clock, false);
 
-  return { band, fire, buttons: buttonChips, render, update, bind, empty };
+  return { band, fire, buttons: buttonChips, render, update, bind, empty, say: pushCallout };
 }

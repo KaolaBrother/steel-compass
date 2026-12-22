@@ -249,6 +249,34 @@ test("markers render at projected positions with their label", () => {
   assert.equal(find(marker, "ahud-marker-label")[0].textContent, "信标");
 });
 
+const TUG = { own: 0.625, foe: 0.4, posts: [{ owner: "own", fill: 1, contested: false }, { owner: null, fill: -0.5, contested: true }] };
+
+test("a push shows two base bars and the outposts between them, and no enemy count", () => {
+  const { hud, one, all } = mount();
+  hud.render(model());
+  assert.equal(one("ahud-tug").hidden, true);
+  assert.equal(one("ahud-objective-bar").hidden, false);
+  hud.render(model({ enemies: null, objective: { kind: "push", phase: { index: 1, count: 1 }, progress: 0.6, tug: TUG }, clock: { kind: "wave", seconds: 2, total: 20 } }));
+  assert.equal(one("ahud-objective-label").textContent, "推线");
+  assert.equal(one("ahud-tug").hidden, false);
+  assert.equal(one("ahud-objective-bar").hidden, true);
+  assert.deepEqual(all("ahud-tug-fill").map((fill) => fill.style.values.get("width")), ["62.5%", "40%"]);
+  const posts = all("ahud-tug-post").map(({ attributes: a, style }) => [a.get("data-owner"), a.get("data-lean"), a.get("data-contested"), style.values.get("--fill")]);
+  assert.deepEqual(posts, [["own", "own", "false", "1"], ["none", "foe", "true", "0.5"]]);
+  assert.equal(one("ahud-tug").attributes.get("aria-label"), "我方基地 63% · 敌方基地 40% · 据点 1/2");
+  assert.equal(one("ahud-enemies").hidden, true);
+  assert.equal(one("ahud-clock").attributes.get("data-urgent"), "false", "a coming wave is no alarm");
+  hud.render(model());
+  assert.equal(one("ahud-tug").hidden, true);
+});
+
+test("the page can raise its own callout", () => {
+  const { hud, all } = mount();
+  hud.render(model());
+  hud.say({ icon: "lock", tone: "info", text: "敌西兵营有护盾 · 先占据点" });
+  assert.deepEqual(all("ahud-callout-text").map((c) => c.textContent).filter(Boolean), ["敌西兵营有护盾 · 先占据点"]);
+});
+
 test("the arrow pool matches the model cap", () => {
   const { all } = mount();
   assert.equal(all("ahud-arrow").length, ARENA_HUD_POOL.arrows);

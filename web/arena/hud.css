@@ -1,4 +1,7 @@
 .ahud {
+  --ahud-own: #3fa9ff;
+  --ahud-foe: #ff6a3d;
+  --ahud-neutral: #e8e0c8;
   --ahud-content: 48px;
   --ahud-height: calc(var(--ahud-content) + var(--ui-safe-top));
   position: absolute;
@@ -189,6 +192,81 @@ body[data-screen="intro"] .ahud-callouts {
   gap: 3px;
 }
 
+.ahud-tug {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ahud-tug-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ahud-own);
+}
+
+.ahud-tug-side[data-side="foe"] {
+  flex-direction: row-reverse;
+  color: var(--ahud-foe);
+}
+
+.ahud-tug-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ahud-tug-bar {
+  display: flex;
+  width: 84px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ahud-tug-side[data-side="foe"] .ahud-tug-bar {
+  justify-content: flex-end;
+}
+
+.ahud-tug-fill {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transition: width var(--ui-motion-med) ease;
+}
+
+.ahud-tug-posts {
+  display: flex;
+  gap: 6px;
+}
+
+.ahud-tug-post {
+  --fill: 0;
+  --lean: var(--ahud-own);
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--ahud-neutral);
+  border-radius: 2px;
+  background: linear-gradient(135deg, var(--lean) calc(var(--fill) * 100%), transparent 0);
+  transform: rotate(45deg);
+}
+
+.ahud-tug-post[data-lean="foe"] {
+  --lean: var(--ahud-foe);
+}
+
+.ahud-tug-post[data-owner="own"] {
+  border-color: var(--ahud-own);
+}
+
+.ahud-tug-post[data-owner="foe"] {
+  border-color: var(--ahud-foe);
+}
+
+.ahud-tug-post[data-contested="true"] {
+  animation: ahud-flash 0.4s steps(2, start) infinite;
+}
+
 .ahud-objective-pips .ahud-sp {
   width: 9px;
   height: 12px;
@@ -357,6 +435,14 @@ body[data-screen="intro"] .ahud-callouts {
   color: var(--ui-support);
 }
 
+.ahud-callout[data-tone="danger"] {
+  border-left: var(--ui-space-1) solid var(--ui-alert);
+}
+
+.ahud-callout[data-tone="danger"] .ahud-icon {
+  color: var(--ui-alert);
+}
+
 .ahud-callout[data-tone="info"] {
   border-left: var(--ui-space-1) solid var(--ui-steel);
 }
@@ -397,6 +483,21 @@ body[data-screen="intro"] .ahud-callouts {
 
 .ahud-arrow[data-kind="pickup"] {
   color: var(--ui-paper);
+}
+
+.ahud-arrow[data-kind="own"] {
+  color: var(--ahud-own);
+  box-shadow: 0 0 0 1px var(--ahud-own);
+}
+
+.ahud-arrow[data-kind="foe"] {
+  color: var(--ahud-foe);
+  box-shadow: 0 0 0 1px var(--ahud-foe);
+}
+
+.ahud-arrow[data-kind="neutral"] {
+  color: var(--ahud-neutral);
+  box-shadow: 0 0 0 1px var(--ahud-neutral);
 }
 
 .ahud-arrow[data-pulse="true"] {
@@ -446,6 +547,18 @@ body[data-screen="intro"] .ahud-callouts {
 
 .ahud-marker[data-kind="threat"] {
   color: var(--ui-alert);
+}
+
+.ahud-marker[data-kind="own"] {
+  color: var(--ahud-own);
+}
+
+.ahud-marker[data-kind="foe"] {
+  color: var(--ahud-foe);
+}
+
+.ahud-marker[data-kind="neutral"] {
+  color: var(--ahud-neutral);
 }
 
 .ahud-controls {
@@ -781,6 +894,10 @@ body[data-screen="intro"] .ahud-callouts {
     width: 88px;
   }
 
+  .ahud-tug-bar {
+    width: 72px;
+  }
+
   .ahud-enemies .ahud-icon {
     width: 14px;
     height: 14px;
@@ -824,6 +941,7 @@ body[data-screen="intro"] .ahud-callouts {
 
 @media (prefers-reduced-motion: reduce) {
   .ahud-momentum[data-overdrive="true"],
+  .ahud-tug-post[data-contested="true"],
   .ahud-marker,
   .ahud-fire[data-empty="true"] {
     animation: none;

@@ -1,8 +1,11 @@
-import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { Mesh, MeshBasicMaterial, MeshStandardMaterial } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
-import { enter } from "../fx-park.mjs";
+import { LANES } from "../../slice/tuning.mjs";
+import { flatRingGeometry } from "../fx-cards.mjs";
+import { enter, leave } from "../fx-park.mjs";
 import { FOUNDRY_LOOK } from "./citadel.mjs";
 import { createBuilder, shapeRing, toGeometry } from "./mesh-builder.mjs";
+import { SIDE_LOOK } from "./sides.mjs";
 
 export const MARKER_LOOK = Object.freeze({
   stone: Object.freeze([0.56, 0.52, 0.44]),
@@ -25,6 +28,17 @@ const MATERIAL_DEFS = Object.freeze({
   warning: { color: 0xffd68a, emissive: 0xff6a12, emissiveIntensity: 1.1, roughness: 0.6, metalness: 0.08 },
   live: { color: 0xd8f4ff, emissive: 0x1d7fd0, emissiveIntensity: 1.2, roughness: 0.6, metalness: 0.1 },
   held: { color: 0xc8ffd0, emissive: 0x1f9a3a, emissiveIntensity: 0.9, roughness: 0.66, metalness: 0.1 },
+});
+
+export const OUTPOST_LOOK = Object.freeze({
+  lift: 0.09,
+  band: 0.34,
+  segments: 40,
+  mast: 4.2,
+  low: 1.15,
+  high: 4.1,
+  ring: Object.freeze({ opacity: 0.85, pulse: 5 }),
+  fill: Object.freeze({ opacity: 0.3 }),
 });
 
 const RELAY_MATERIALS = Object.freeze({ idle: "marker", active: "live", contested: "warning", held: "held" });
@@ -101,7 +115,34 @@ function relayGeometry() {
   return g;
 }
 
+function mastGeometry() {
+  const L = MARKER_LOOK;
+  const g = createBuilder();
+  prismCircle(g, 0, 0, 0.62, 0, 0.12, L.stoneDark, 8);
+  prismCircle(g, 0, 0, 0.36, 0.12, 0.3, L.stone, 8);
+  prismCircle(g, 0, 0, 0.075, 0.3, OUTPOST_LOOK.mast, FOUNDRY_LOOK.post, 8);
+  prismCircle(g, 0, 0, 0.15, OUTPOST_LOOK.mast, OUTPOST_LOOK.mast + 0.18, L.brass, 8);
+  return g;
+}
+
+function flagGeometry() {
+  const g = createBuilder();
+  const white = [1, 1, 1];
+  const shade = [0.72, 0.72, 0.72];
+  const rows = [[0.05, 0], [0.75, 0.16], [1.45, 0.02], [2.1, 0.18]];
+  for (const want of [[0, 0, 1], [0, 0, -1]]) {
+    for (let i = 0; i < rows.length - 1; i += 1) {
+      const [x0, z0] = rows[i];
+      const [x1, z1] = rows[i + 1];
+      g.quad([x0, -1.15, z0], [x1, -1.15, z1], [x1, 0, z1], [x0, 0, z0], i === 1 ? shade : white, want);
+    }
+  }
+  return g;
+}
+
 function builderOf(kind) {
+  if (kind === "mast") return mastGeometry();
+  if (kind === "flag") return flagGeometry();
   if (kind === "relay") return relayGeometry();
   if (kind === "start") return startGeometry();
   if (kind === "beacon") return beaconGeometry();
@@ -162,7 +203,74 @@ function beaconMaterial(beacon) {
   return "marker";
 }
 
-export function createMarkerViews(arena) {
+const sideMaterials = new Map();
+
+function sideMaterial(role, side) {
+  const key = `${role}:${side}`;
+  if (!sideMaterials.has(key)) {
+    const { color } = SIDE_LOOK[side];
+    sideMaterials.set(key, role === "flag"
+      ? new MeshStandardMaterial({ color, vertexColors: true, emissive: color, emissiveIntensity: 0.35, roughness: 0.8, metalness: 0 })
+      : new MeshBasicMaterial({ color, transparent: true, opacity: OUTPOST_LOOK[role].opacity, depthWrite: false }));
+  }
+  return sideMaterials.get(key);
+}
+
+function createOutpostView(world, { name, at: [x, y] }) {
+  const L = OUTPOST_LOOK;
+  const { radius } = LANES.outpost;
+  const ground = heightAt(world, x, y);
+  const make = (role, geometry, material, lift, shadow) => {
+    const mesh = new Mesh(geometry, material);
+    mesh.name = `arena:outpost:${name}:${role}`;
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = shadow;
+    mesh.position.set(x, ground + lift, y);
+    return mesh;
+  };
+  const mast = make("mast", markerGeometry("mast"), markerMaterial("marker"), 0.02, true);
+  const flag = make("flag", markerGeometry("flag"), sideMaterial("flag", "none"), L.low, true);
+  const ring = make("ring", flatRingGeometry(1, 1 - L.band / radius, L.segments), sideMaterial("ring", "none"), L.lift, false);
+  const fill = make("fill", flatRingGeometry(1, 0.02, L.segments), sideMaterial("fill", "none"), L.lift - 0.02, false);
+  ring.scale.set(radius, 1, radius);
+  fill.scale.set(0.01, 1, 0.01);
+  const state = { name, live: true, owner: null, side: "none", fill: 0, contested: false };
+
+  function wear(mesh, role, side) {
+    const next = sideMaterial(role, side);
+    if (mesh.material !== next) mesh.material = next;
+  }
+
+  return {
+    state,
+    meshes: [mast, ring, fill, flag],
+    sync(post, time) {
+      const live = post?.live === true;
+      if (live !== state.live) {
+        state.live = live;
+        for (const mesh of [mast, ring, fill, flag]) {
+          if (live) enter(null, mesh);
+          else leave(mesh);
+        }
+      }
+      if (!live) return;
+      const amount = Math.round(Math.abs(post.fill) * 50) / 50;
+      const side = amount === 0 ? "none" : post.fill > 0 ? "own" : "foe";
+      Object.assign(state, { owner: post.owner, contested: post.contested });
+      wear(ring, "ring", post.contested && Math.sin(time * L.ring.pulse) > 0 ? "none" : post.owner ?? "none");
+      if (amount === state.fill && side === state.side) return;
+      state.fill = amount;
+      state.side = side;
+      wear(flag, "flag", side);
+      wear(fill, "fill", side);
+      const reach = Math.max(0.01, (radius - L.band) * amount);
+      fill.scale.set(reach, 1, reach);
+      flag.position.y = ground + L.low + (L.high - L.low) * amount;
+    },
+  };
+}
+
+export function createMarkerViews(arena, { outposts = [] } = {}) {
   const world = createWorld(arena);
   const m = arena.markers;
   const centre = centreOf(arena.outline);
@@ -182,12 +290,14 @@ export function createMarkerViews(arena) {
   const gates = new Map(entries.filter((entry) => entry.kind === "gate").map((entry) => [entry.name.slice("arena:marker:gate:".length), entry]));
   const relays = new Map(entries.filter((entry) => entry.kind === "relay").map((entry) => [entry.name.slice("arena:marker:relay:".length), entry]));
   const beacon = entries.find((entry) => entry.kind === "beacon") ?? null;
+  const posts = outposts.map((post) => createOutpostView(world, post));
   let writes = 0;
   return {
     entries,
-    meshes: entries.map((entry) => entry.mesh),
+    meshes: [...entries.map((entry) => entry.mesh), ...posts.flatMap((post) => post.meshes)],
     enter(scene) {
       for (const entry of entries) enter(scene, entry.mesh);
+      for (const mesh of posts.flatMap((post) => post.meshes)) enter(scene, mesh);
     },
     sync(cues = null, time = 0) {
       let changed = 0;
@@ -212,6 +322,7 @@ export function createMarkerViews(arena) {
         entry.mesh.scale.set(pulse, 1, pulse);
         entry.state = state;
       }
+      posts.forEach((post, k) => post.sync(cues?.outposts?.[k] ?? null, time));
       writes += changed;
       return changed;
     },
@@ -227,6 +338,7 @@ export function createMarkerViews(arena) {
         markers: entries.length,
         writes,
         states: entries.map((entry) => ({ kind: entry.kind, name: entry.name, state: entry.state, material: entry.material })),
+        ...(posts.length > 0 ? { outposts: posts.map((post) => ({ ...post.state })) } : {}),
       };
     },
   };

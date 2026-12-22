@@ -2,6 +2,7 @@ import { pointInShape } from "../../slice/geom.mjs";
 import { currentAt } from "../../slice/kinematics.mjs";
 import { inStorm } from "../../slice/weather.mjs";
 import { iconPath } from "../icons.mjs";
+import { isBase } from "./sides.mjs";
 
 function svg(body) {
   return `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" focusable="false" aria-hidden="true">${body}</svg>`;
@@ -58,6 +59,16 @@ const PICTURES = Object.freeze({
   "unit-mender": () => svg(iconBody("enemy-mender")),
   "unit-hauler": () => svg(iconBody("enemy-hauler")),
   ace: () => svg(iconBody("crown")),
+  "lane-outpost": () => svg(
+    `<ellipse cx="11" cy="18.6" rx="8.6" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
+    `<path d="M10 18.6 V3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<path d="M11 3 L20.4 6.4 L11 9.8 Z"/>`,
+  ),
+  "lane-shield": () => svg(
+    `<path d="M7.5 20.5 v-5.6 h9 v5.6 Z"/>` +
+    `<path d="M2.6 20.5 a9.4 9.4 0 0 1 18.8 0" fill="none" stroke="currentColor" stroke-width="2"/>` +
+    `<path d="M12 7.6 V3 M6 10 L3.2 6.6 M18 10 l2.8 -3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`,
+  ),
   "toy-masonry": () => svg(
     `<rect x="3" y="3.5" width="18" height="17" fill="none" stroke="currentColor" stroke-width="1.7"/>` +
     `<path d="M3 8.7 h18 M3 14 h18 M3 19.3 h18 M10.5 3.5 v5.2 M15 8.7 v5.3 M10.5 14 v5.3" fill="none" stroke="currentColor" stroke-width="1.3"/>`,
@@ -159,6 +170,7 @@ export const ARENA_HINT_TIMING = Object.freeze({
 });
 
 const CONTROL_HINTS = Object.freeze(["drive", "aim", "backstep", "armour"]);
+const LANE_HINTS = Object.freeze(["lane-outpost", "lane-shield"]);
 
 export const ARENA_HINTS = Object.freeze({
   drive: Object.freeze({ art: "move", touch: "拖左摇杆移动", fine: "点击地面或 WASD 移动" }),
@@ -178,6 +190,8 @@ export const ARENA_HINTS = Object.freeze({
   "unit-mender": Object.freeze({ art: "unit-mender", touch: "维修车 · 不停修同伴，先打它", fine: "维修车 · 不停修同伴，先打它" }),
   "unit-hauler": Object.freeze({ art: "unit-hauler", touch: "运输车 · 不开炮只赶路，击毁掉两件补给", fine: "运输车 · 不开炮只赶路，击毁掉两件补给" }),
   ace: Object.freeze({ art: "ace", touch: "王牌 · 头顶发光，更难打，击毁必掉补给", fine: "王牌 · 头顶发光，更难打，击毁必掉补给" }),
+  "lane-outpost": Object.freeze({ art: "lane-outpost", touch: "据点 · 停在圈里占领，破掉这路敌兵营的护盾", fine: "据点 · 停在圈里占领，破掉这路敌兵营的护盾" }),
+  "lane-shield": Object.freeze({ art: "lane-shield", touch: "护盾 · 打不动，先占下同一路的据点", fine: "护盾 · 打不动，先占下同一路的据点" }),
   "toy-masonry": Object.freeze({ art: "toy-masonry", touch: "砖墙 · 大炮打几下碎成瓦砾，能开路", fine: "砖墙 · 大炮打几下碎成瓦砾，能开路" }),
   "toy-barrel": Object.freeze({ art: "toy-barrel", touch: "油桶 · 大炮打中即爆，烈焰会蔓延", fine: "油桶 · 大炮打中即爆，烈焰会蔓延" }),
   "toy-ammo": Object.freeze({ art: "toy-ammo", touch: "弹药堆 · 大炮两发击毁，余弹四散", fine: "弹药堆 · 大炮两发击毁，余弹四散" }),
@@ -362,7 +376,8 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
   }
 
   function promote(state, out) {
-    const waiting = [...CONTROL_HINTS.filter((id) => queue.has(id)), ...[...queue.keys()].filter((id) => !CONTROL_HINTS.includes(id))];
+    const first = [...CONTROL_HINTS, ...LANE_HINTS];
+    const waiting = [...first.filter((id) => queue.has(id)), ...[...queue.keys()].filter((id) => !first.includes(id))];
     for (const id of waiting) {
       const { anchor } = queue.get(id);
       if (!anchorLives(anchor, state)) {
@@ -452,6 +467,17 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       open(MASONRY_HINT, { kind: "world", id: `chunk:${c.id}`, x, y });
       return;
     }
+  }
+
+  function watchLanes(state, onScreen) {
+    if (!state.lanes || !onScreen) return;
+    const post = state.objective.lanes.findIndex(({ outpost }, k) => state.lanes.outposts[k].owner !== "own" && onScreen(outpost[0], outpost[1]));
+    if (post >= 0) {
+      const [x, y] = state.objective.lanes[post].outpost;
+      open("lane-outpost", { kind: "world", id: `outpost:${post}`, x, y });
+    }
+    const base = state.strongpoints.find((s) => s.base === "foe" && s.sp > 0 && s.invincible === Infinity && onScreen(s.x, s.y));
+    if (base) open("lane-shield", { kind: "tank", id: base.id });
   }
 
   function watchRegions(state, world, arena) {
@@ -551,7 +577,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       }
     }
     if (state.alive && !hasSeen("aim")) {
-      const visible = (t) => !t.hidden && t.sp !== 0 && (!onScreen || onScreen(t.x, t.y));
+      const visible = (t) => !t.hidden && t.sp !== 0 && !(isBase(t) && (t.base === "own" || t.invincible === Infinity)) && (!onScreen || onScreen(t.x, t.y));
       const enemy = state.enemies.find(visible) ?? state.strongpoints?.find(visible);
       if (enemy) open("aim", { kind: "tank", id: enemy.id });
     }
@@ -569,6 +595,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     if (markedAt !== null && playTime - markedAt >= timing.armourFallback && state.enemies.some((t) => t.id === markedId)) {
       open("armour", { kind: "tank", id: markedId });
     }
+    watchLanes(state, onScreen);
     if (arena !== null) {
       watchRegions(state, world, arena);
       if (typeof onScreen === "function") {

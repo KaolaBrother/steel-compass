@@ -1,10 +1,11 @@
 import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/game-slice.mjs";
 import { bigWeapon, levelsOf } from "../../slice/arsenal.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
-import { LOADOUT, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
+import { LANES, LOADOUT, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
 import { stormClock, stormCuts } from "../../slice/weather.mjs";
 import { collapseClock, crucibleClock, tideClock } from "../../slice/world-props.mjs";
+import { allyKind, isAlly, isBase } from "./sides.mjs";
 
 export const ARENA_SESSION = Object.freeze({
   playerKind: "vanguard",
@@ -31,6 +32,9 @@ export const ARENA_SESSION = Object.freeze({
   floodLabel: "涨潮将至",
   collapseLabel: "城墙将塌",
   collapseComingLabel: "危墙",
+  outpostLabel: (name) => `${name}据点`,
+  raid: 17,
+  baseLabel: Object.freeze({ own: 1.4, foe: 4.4 }),
 });
 
 function worldClock(sim, band, state) {
@@ -56,6 +60,7 @@ function worldClock(sim, band, state) {
 
 export function viewKindOf(tank) {
   if (tank.convoy === true) return "convoy";
+  if (isAlly(tank)) return allyKind(tank.unit);
   if (tank.strongpoint === true) return tank.form ?? tank.unit;
   return tank.faction === "player" ? tank.hull ?? ARENA_SESSION.playerKind : tank.unit;
 }
@@ -64,9 +69,10 @@ export function capturePoses(sim) {
   const { state } = sim;
   const out = [];
   const tanks = state.alive ? [state.player, ...state.enemies] : [...state.enemies];
+  if (state.allies) tanks.push(...state.allies);
   if (state.convoy) tanks.push(state.convoy);
   if (state.gunboat && state.gunboat.sp > 0) tanks.push(state.gunboat);
-  tanks.push(...state.strongpoints.filter((s) => s.sp > 0));
+  tanks.push(...state.strongpoints.filter((s) => s.sp > 0 && !isBase(s)));
   for (const t of tanks) {
     if (t.hidden === true) continue;
     out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
@@ -107,14 +113,63 @@ function enemiesLeft(state) {
   return state.enemies.filter((t) => t.unit !== "hauler").length + state.director.queue.length;
 }
 
+function shielded(base) {
+  return base.invincible === Infinity;
+}
+
+export function laneField(sim) {
+  const { state } = sim;
+  if (!state.allies) return null;
+  const band = state.world.storm ?? null;
+  const p = state.player;
+  return {
+    allies: state.allies.map((t) => ({ x: t.x, y: t.y })),
+    troops: state.objective.kind !== "push" ? [] : state.enemies.filter((t) => t.troop === true && t.hidden !== true && !stormCuts(band, p.x, p.y, t.x, t.y)).map((t) => ({ x: t.x, y: t.y })),
+    bases: state.strongpoints.filter(isBase).map((s) => ({ x: s.x, y: s.y, side: s.base, form: s.form, name: s.name, live: s.sp > 0, shield: shielded(s) })),
+    posts: arenaMarkers(sim).outposts?.map(({ name, at, live, owner, fill, contested }) => ({ name, x: at[0], y: at[1], live, owner, fill, contested })) ?? [],
+  };
+}
+
+function raided(state, base) {
+  return state.enemies.some((t) => Math.hypot(t.x - base.x, t.y - base.y) < ARENA_SESSION.raid);
+}
+
+function addLaneCues(state, field, entities, markers) {
+  const p = state.player;
+  let goal = null;
+  for (const base of field.bases) {
+    if (!base.live || base.shield) continue;
+    const raid = base.side === "own" && raided(state, base);
+    if (base.side === "own" && !raid) continue;
+    if (raid) entities.push({ x: base.x, y: base.y, kind: "own", pulse: true });
+    else if (goal === null || Math.hypot(base.x - p.x, base.y - p.y) < Math.hypot(goal.x - p.x, goal.y - p.y)) goal = base;
+    markers.push({ x: base.x, y: base.y - ARENA_SESSION.baseLabel[base.side], kind: base.side, label: base.name });
+  }
+  if (goal) entities.push({ x: goal.x, y: goal.y, kind: "foe" });
+  for (const post of field.posts) {
+    if (!post.live) continue;
+    const kind = post.owner ?? "neutral";
+    if (post.owner !== "own" || post.contested) entities.push({ x: post.x, y: post.y, kind, pulse: post.owner === "own" });
+    markers.push({ x: post.x, y: post.y, kind, label: ARENA_SESSION.outpostLabel(post.name) });
+  }
+}
+
+function waveClock(state) {
+  const { lanes } = state;
+  if (!lanes) return null;
+  return { kind: "wave", seconds: Math.max(0, lanes.next - lanes.clock), total: Math.max(LANES.first, state.objective.interval) };
+}
+
 export function hudInput(sim, { stageLabel, level, glints = null }) {
   const { state } = sim;
   const p = state.player;
   const entities = [];
   const markers = [];
   const band = state.world.storm ?? null;
+  const field = laneField(sim);
+  const push = state.objective.kind === "push";
   for (const t of state.enemies) {
-    if (t.hidden === true) continue;
+    if (t.hidden === true || (push && t.troop === true)) continue;
     if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
     const marked = state.objective.kind === "hunt" && (state.objective.targets?.includes(t.id) ?? state.objective.target === t.id);
     const entity = { id: t.id, x: t.x, y: t.y, kind: marked ? "objective" : "threat" };
@@ -141,10 +196,11 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   }
   if (state.rain?.mark) markers.push({ x: state.rain.mark.x, y: state.rain.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   for (const s of state.strongpoints) {
-    if (!(s.sp > 0)) continue;
+    if (!(s.sp > 0) || isBase(s)) continue;
     entities.push({ x: s.x, y: s.y, kind: "objective" });
     markers.push({ x: s.x, y: s.y, kind: "objective", label: s.name ?? ARENA_SESSION.strongpointLabel });
   }
+  if (field) addLaneCues(state, field, entities, markers);
   if (state.objective.kind === "hold") {
     const zone = state.objective.zones[state.objective.index];
     if (zone) {
@@ -182,6 +238,13 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     objective.sp = Math.max(0, state.objective.sp);
     objective.spMax = state.objective.spMax;
   }
+  if (push) {
+    objective.tug = {
+      own: Math.max(0, state.objective.home) / state.objective.homeMax,
+      foe: Math.max(0, state.objective.sp) / state.objective.spMax,
+      posts: state.lanes?.outposts.map(({ owner, fill, contested }) => ({ owner, fill, contested })) ?? [],
+    };
+  }
   if (state.objective.kind === "hold" && state.objective.contested === true) objective.note = ARENA_SESSION.contestedNote;
   const boss = state.duel && state.duel.boss !== null ? state.enemies.find((t) => t.id === state.duel.boss) ?? null : null;
   if (boss) {
@@ -207,7 +270,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     stage: level,
     stageLabel,
     lives: state.pickups.lives,
-    enemies: enemiesLeft(state),
+    enemies: push ? null : enemiesLeft(state),
     score: state.score,
     chain: momentum.chain.multiplier,
     overdrive: momentum.overdrive.active ? { seconds: 1 } : null,
@@ -218,7 +281,8 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     markers,
     objective,
     buttons,
-    clock: worldClock(sim, band, state),
+    clock: worldClock(sim, band, state) ?? waveClock(state),
+    ...(field ? { field } : {}),
   };
 }
 

@@ -312,7 +312,7 @@ function closeOffer(state, player, pick, events, at) {
 
 export function stepUpgrades(ctx, state, tanks, shells, events, { action = null, player = null } = {}) {
   const at = state.step * SIM.dt;
-  player = player ?? tanks.find((t) => t.faction === "player" && t.convoy !== true) ?? null;
+  player = player ?? tanks.find((t) => t.faction === "player" && t.convoy !== true && t.troop !== true && t.strongpoint !== true) ?? null;
   const drop = state.drop;
 
   if (drop && drop.phase === "offer") {

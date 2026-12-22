@@ -1,3 +1,4 @@
+import { repairSpots } from "./lanes.mjs";
 import { canSee } from "./ai/perception.mjs";
 import { createBrain, createSquad, fireSquad, inRearArc, roleOf, rolesOf, thinkSquad } from "./ai/roles.mjs";
 import { createNavigator, faceMove, findPathAvoiding, navigate } from "./ai/steering.mjs";
@@ -9,7 +10,7 @@ import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
 import { createPlanner, findPath, lineOfSight } from "./nav.mjs";
-import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, NAV_COST, OBJECTIVES, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
+import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, LANES, NAV_COST, OBJECTIVES, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { DUEL_SPECS } from "./duel.mjs";
 import { CARDS } from "./upgrades.mjs";
 import { evaluateMedals } from "./medals.mjs";
@@ -373,7 +374,7 @@ export const ARENA_STAGE_SIM = Object.freeze({
   dodge: 1,
 });
 
-export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold"]);
+export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold", "push"]);
 export const DUEL_BOTS = Object.freeze(["front"]);
 export const STAGE_BOT = "stage";
 export const DUEL_SIM = Object.freeze({ seeds: 50, seedBase: 1, seconds: 300, frontRange: 9, frontSlack: 1.5, bots: Object.freeze(["idle", "hunter", "front"]) });
@@ -758,13 +759,13 @@ function screenedBy(p, t, cover) {
   return null;
 }
 
-function breachAction(sim, navigator) {
+function breachAction(sim, navigator, marks = sim.state.strongpoints) {
   const { state, ctx } = sim;
   const p = state.player;
   let s = null;
   let best = Infinity;
-  for (const t of state.strongpoints) {
-    if (!(t.sp > 0)) continue;
+  for (const t of marks) {
+    if (!(t.sp > 0) || t.faction !== "enemy" || t.invincible === Infinity) continue;
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     if (d < best) {
       best = d;
@@ -806,10 +807,28 @@ function breachAction(sim, navigator) {
   };
 }
 
-function holdAction(sim, navigator) {
+function pushAction(sim, navigator) {
+  const { state } = sim;
+  const p = state.player;
+  if (p.sp < p.spMax * 0.45) navigator.mending = true;
+  else if (p.sp >= p.spMax * 0.9) navigator.mending = false;
+  if (navigator.mending === true) {
+    const [at] = repairSpots(state, "own").sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y));
+    if (at) return holdAction(sim, navigator, { at, radius: LANES.repair.radius * 0.6 });
+  }
+  const open = state.strongpoints.filter((s) => s.base === "foe" && s.sp > 0 && s.invincible !== Infinity);
+  const led = open.filter((s) => state.allies.filter((t) => Math.hypot(t.x - s.x, t.y - s.y) <= ARENA_STAGE_SIM.escortReach).length >= 2);
+  if (led.length > 0) return breachAction(sim, navigator, led);
+  const posts = state.objective.lanes.filter((_, k) => state.lanes.outposts[k].owner !== "own").map((l) => ({ at: l.outpost, radius: LANES.outpost.radius }));
+  posts.sort((a, b) => Math.hypot(a.at[0] - p.x, a.at[1] - p.y) - Math.hypot(b.at[0] - p.x, b.at[1] - p.y));
+  if (posts.length > 0) return holdAction(sim, navigator, posts[0]);
+  const front = open.map((s) => state.objective.lanes[Math.max(0, state.lanes.barracks.foe.indexOf(s.id))].outpost);
+  return holdAction(sim, navigator, { at: front[0] ?? state.objective.lanes[0].outpost, radius: LANES.outpost.radius });
+}
+
+function holdAction(sim, navigator, zone = sim.state.objective.zones?.[sim.state.objective.index]) {
   const { state, ctx } = sim;
   const p = state.player;
-  const zone = state.objective.zones[state.objective.index];
   if (!zone) return huntAction(sim, navigator);
   const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], { at: zone.at, radius: ARENA_STAGE_SIM.holdSlack }, state.time, state.step, null);
   let mark = null;
@@ -904,6 +923,7 @@ export function createStageBot(bot) {
     if (OBJECTIVE_BOTS.includes(mode) && state.objective.kind === mode && !detour(sim)) {
       if (mode === "escort") return escortAction(sim, navigator);
       if (mode === "breach") return breachAction(sim, navigator);
+      if (mode === "push") return pushAction(sim, navigator);
       return holdAction(sim, navigator);
     }
     const tanks = state.enemies.length > 0 ? [state.player, ...state.enemies] : [state.player];

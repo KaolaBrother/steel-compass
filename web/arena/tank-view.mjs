@@ -7,6 +7,7 @@ import { FORECOURT_LOOK } from "./citadel.mjs";
 import { COURTYARD_LOOK } from "./courtyard.mjs";
 import { DESERT_LOOK } from "./desert.mjs";
 import { PAINTS, turretOf } from "./paints.mjs";
+import { ALLY_PAINT, isAllyKind, unitOf } from "./sides.mjs";
 import { HARBOUR_LOOK, SIEGE_LOOK } from "./siege.mjs";
 import { UNIT_ROLE_COLORS, unitGeometry, unitModel } from "./unit-models.mjs";
 
@@ -810,12 +811,29 @@ const KIND_INFO = Object.freeze({
   bastion: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1.12 }),
 });
 
+const allyInfo = new Map();
+
+function infoOf(kind) {
+  if (!isAllyKind(kind)) return KIND_INFO[kind];
+  const unit = unitOf(kind);
+  if (!KIND_INFO[unit]) return undefined;
+  if (!allyInfo.has(unit)) allyInfo.set(unit, Object.freeze({ ...KIND_INFO[unit], ...ALLY_PAINT, faction: "player" }));
+  return allyInfo.get(unit);
+}
+
 export function tankKindFaction(kind) {
-  return KIND_INFO[kind]?.faction ?? null;
+  return infoOf(kind)?.faction ?? null;
 }
 
 let sharedMaterial = null;
-function tankMaterial() {
+let sharedAllyMaterial = null;
+
+function tankMaterial(kind) {
+  if (isAllyKind(kind)) {
+    const { color, intensity } = ALLY_PAINT.glow;
+    sharedAllyMaterial ??= new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: color, emissiveIntensity: intensity, roughness: 0.72, metalness: 0.12 });
+    return sharedAllyMaterial;
+  }
   if (!sharedMaterial) {
     sharedMaterial = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.72, metalness: 0.12 });
   }
@@ -885,24 +903,25 @@ function convoyVariant(kind, look) {
   return kind === "convoy" ? (look === "courtyard" ? "courtyard" : "harbour") : null;
 }
 
-export function tankModelName(kind, look = null) {
+export function tankModelName(viewKind, look = null) {
+  const kind = unitOf(viewKind);
   if (kind === "hauler") return "convoy-harbour";
   const variant = convoyVariant(kind, look);
   return variant ? `${kind}-${variant}` : kind;
 }
 
 function kindParts(kind, look = null, paint = null) {
-  const info = KIND_INFO[kind];
+  const info = infoOf(kind);
   if (!info) throw new Error(`unknown tank view kind: ${kind}`);
   const painted = paint !== null && PLAYER_VIEW_KINDS.includes(kind) ? paint : null;
   const skin = painted === null ? "" : `:${painted.id}`;
   const c = painted === null
-    ? { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent, blade: info.blade ?? info.accent }
+    ? { hull: info.hull, turret: info.turret ?? darkened(info.hull, 0.16), accent: info.accent, blade: info.blade ?? info.accent }
     : { hull: painted.hull, turret: turretOf(painted), accent: painted.accent, blade: painted.accent };
   const variant = convoyVariant(kind, look);
   const model = unitModel(tankModelName(kind, look));
   if (model) return modelParts(model, c, kind, skin);
-  const built = BUILDS[kind](c, variant);
+  const built = BUILDS[unitOf(kind)](c, variant);
   const cache = `${variant ? `${kind}:${variant}` : kind}${skin}`;
   const scale = info.scale;
   const track = built.track ?? {};
@@ -924,17 +943,60 @@ function kindParts(kind, look = null, paint = null) {
   };
 }
 
+function joinGeometries(parts) {
+  let vertices = 0;
+  let indices = 0;
+  for (const { geometry } of parts) {
+    vertices += geometry.getAttribute("position").count;
+    indices += geometry.getIndex().array.length;
+  }
+  const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  const out = new BufferGeometry();
+  const slots = [["position", 3], ["normal", 3], ["uv", 2], ["uv2", 2], ["color", 3]].map(([name, size]) => ({ name, size, array: new Float32Array(vertices * size) }));
+  let v = 0;
+  let o = 0;
+  for (const { geometry, x = 0, y = 0 } of parts) {
+    for (const { name, size, array } of slots) array.set(geometry.getAttribute(name).array, v * size);
+    const count = geometry.getAttribute("position").count;
+    const { array: position } = slots[0];
+    for (let i = v; i < v + count; i += 1) {
+      position[i * 3] += x;
+      position[i * 3 + 1] += y;
+    }
+    const source = geometry.getIndex().array;
+    for (let i = 0; i < source.length; i += 1) index[o + i] = source[i] + v;
+    v += count;
+    o += source.length;
+  }
+  for (const { name, size, array } of slots) out.setAttribute(name, new BufferAttribute(array, size));
+  out.setIndex(new BufferAttribute(index, 1));
+  return out;
+}
+
+const joined = new WeakMap();
+
+function joinedHull(parts) {
+  if (!joined.has(parts.hull)) {
+    joined.set(parts.hull, joinGeometries([
+      { geometry: parts.hull },
+      { geometry: parts.track, x: -parts.trackX, y: parts.trackY },
+      { geometry: parts.trackRight ?? parts.track, x: parts.trackX, y: parts.trackY },
+    ]));
+  }
+  return joined.get(parts.hull);
+}
+
 export function facingYaw(fx, fy) {
   return Math.atan2(-fx, -fy);
 }
 
-export function createTankView({ kind, id, label = id, height = () => 0, look = null, paint = null }) {
-  if (!KIND_INFO[kind]) throw new Error(`unknown tank view kind: ${kind}`);
+export function createTankView({ kind, id, label = id, height = () => 0, look = null, paint = null, slim = false }) {
+  if (!infoOf(kind)) throw new Error(`unknown tank view kind: ${kind}`);
   let parts = kindParts(kind, look, paint);
   const root = new Group();
   const slope = new Group();
   root.add(slope);
-  const material = tankMaterial();
+  let material = tankMaterial(kind);
   let meshes = [];
   let turretMesh = null;
   let recoilClock = 0;
@@ -964,16 +1026,18 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
   function name() {
     root.name = `arena:tank:${label}`;
     slope.name = `arena:tank:${label}:slope`;
-    meshes[0].name = `arena:tank:${label}:hull`;
-    meshes[1].name = `arena:tank:${label}:track-left`;
-    meshes[2].name = `arena:tank:${label}:track-right`;
-    meshes[3].name = `arena:tank:${label}:turret`;
+    const roles = slim ? ["hull", "turret"] : ["hull", "track-left", "track-right", "turret"];
+    meshes.forEach((mesh, i) => {
+      mesh.name = `arena:tank:${label}:${roles[i]}`;
+    });
     glintNode.name = `arena:tank:${label}:glint`;
   }
 
   function layout() {
-    meshes[1].position.set(-parts.trackX, parts.trackY, 0);
-    meshes[2].position.set(parts.trackX, parts.trackY, 0);
+    if (!slim) {
+      meshes[1].position.set(-parts.trackX, parts.trackY, 0);
+      meshes[2].position.set(parts.trackX, parts.trackY, 0);
+    }
     turretMesh.position.set(0, parts.turretY, parts.turretZ);
     turretMesh.rotation.set(0, 0, 0);
   }
@@ -989,11 +1053,10 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
   function buildMeshes() {
     if (turretMesh) turretMesh.remove(glintNode);
     for (const mesh of meshes) slope.remove(mesh);
-    const hull = new Mesh(parts.hull, material);
-    const trackLeft = new Mesh(parts.track, material);
-    const trackRight = new Mesh(parts.trackRight ?? parts.track, material);
     turretMesh = new Mesh(parts.turret, material);
-    meshes = [hull, trackLeft, trackRight, turretMesh];
+    meshes = slim
+      ? [new Mesh(joinedHull(parts), material), turretMesh]
+      : [new Mesh(parts.hull, material), new Mesh(parts.track, material), new Mesh(parts.trackRight ?? parts.track, material), turretMesh];
     for (const mesh of meshes) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -1014,7 +1077,7 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     get kind() {
       return kind;
     },
-    faction: KIND_INFO[kind].faction,
+    faction: infoOf(kind).faction,
     root,
     slope,
     get meshes() {
@@ -1093,17 +1156,18 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
       }
     },
     reskin(nextKind, nextId) {
-      if (!KIND_INFO[nextKind]) throw new Error(`unknown tank view kind: ${nextKind}`);
+      if (!infoOf(nextKind)) throw new Error(`unknown tank view kind: ${nextKind}`);
       const same = nextKind === kind;
       kind = nextKind;
       id = nextId;
-      view.faction = KIND_INFO[kind].faction;
+      view.faction = infoOf(kind).faction;
       rest();
       if (same) {
         layout();
         return;
       }
       parts = kindParts(kind, look, paint);
+      material = tankMaterial(kind);
       buildMeshes();
     },
     dress(next) {
@@ -1130,14 +1194,14 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
   return view;
 }
 
-export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, stock = ARENA_VIEW.budget.tankStock, height, look = null }) {
+export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, stock = ARENA_VIEW.budget.tankStock, height, look = null, slim = false }) {
   const active = new Map();
   const idle = [];
   let created = 0;
 
   function build(kind, id) {
     created += 1;
-    return createTankView({ kind, id, label: `unit-${created}`, height, look });
+    return createTankView({ kind, id, label: `unit-${created}`, height, look, slim });
   }
 
   function take(kind, id) {

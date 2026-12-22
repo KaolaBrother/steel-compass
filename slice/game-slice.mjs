@@ -14,6 +14,8 @@ import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
 import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
+import { disbandLanes, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
+import { fireTroops, thinkTroops } from "./ai/troops.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { applyRank, normalizeRank } from "./service.mjs";
 import { burstRams, stepSpecialists } from "./specialists.mjs";
@@ -38,7 +40,7 @@ export function compiledArena(spec) {
 }
 
 export function stageRevision(stage) {
-  return arenaRevision({ arena: compiledArena(stage.arena).revision, id: stage.id, level: stage.level, par: stage.par ?? null, phases: stage.phases });
+  return arenaRevision({ arena: compiledArena(stage.arena).revision, id: stage.id, level: stage.level, par: stage.par ?? null, phases: stage.phases, ...(stage.allies ? { allies: stage.allies } : {}) });
 }
 
 function mix(seed, salt) {
@@ -210,6 +212,7 @@ function beginPhase(sim, index, events) {
   const { stage, ctx, state } = sim;
   const spec = stage.phases[index];
   state.phase = index;
+  if (state.lanes) disbandLanes(state, ctx.compiled.markers.start);
   state.objective = createObjective(ctx.compiled, spec.objective.kind === "hunt" ? { ...spec.objective, marks: Math.max(1, phaseMarks(spec)) } : spec.objective);
   state.intermission = null;
   state.convoy = null;
@@ -233,6 +236,8 @@ function beginPhase(sim, index, events) {
     });
     state.squad.objective = state.strongpoints.length > 0 ? [state.strongpoints[0].x, state.strongpoints[0].y] : null;
     state.squad.target = null;
+  } else if (spec.objective.kind === "push") {
+    startLanes(sim, (tank) => harden(state, tank));
   } else if (spec.objective.kind === "hold") {
     const zone = state.objective.zones[0];
     state.squad.objective = [zone.at[0], zone.at[1]];
@@ -247,6 +252,7 @@ function beginPhase(sim, index, events) {
     }
   }
   events.push({ type: "phase-changed", at: state.time, phase: index, phases: stage.phases.length, objective: spec.objective.kind });
+  for (const ally of stage.allies ?? []) if ((ally.phase ?? 0) === index) musterTroop(sim, { side: "own", unit: ally.unit, at: ally.at, facing: ally.facing ?? state.spawnHeading, sp: ally.sp ?? null, order: ally.order }, events);
 }
 
 function stepIronRain(sim, events) {
@@ -279,7 +285,12 @@ function liveTanks(state) {
   if (state.convoy) tanks.push(state.convoy);
   for (const s of state.strongpoints) tanks.push(s);
   if (state.gunboat) tanks.push(state.gunboat);
+  if (state.allies) for (const t of state.allies) tanks.push(t);
   return tanks;
+}
+
+function squadSize(state) {
+  return state.troops ? state.enemies.filter((t) => t.troop !== true).length : state.enemies.length;
 }
 
 function placeEnemy(sim, entry) {
@@ -442,7 +453,17 @@ function stepEscorts(sim, events) {
   state.duel.escorts = left;
 }
 
+function dismiss(state, tank, list) {
+  list.splice(list.indexOf(tank), 1);
+  const k = state.troops.findIndex((x) => x.id === tank.id);
+  if (k >= 0) state.troops.splice(k, 1);
+}
+
 function withdraw(state, tank, at) {
+  if (tank.troop === true) {
+    dismiss(state, tank, state.enemies);
+    return;
+  }
   state.enemies.splice(state.enemies.indexOf(tank), 1);
   const b = state.brains.findIndex((x) => x.id === tank.id);
   if (b >= 0) state.brains.splice(b, 1);
@@ -559,6 +580,12 @@ function reap(sim, from, events) {
       events.push({ type: "player-destroyed", at, x: state.player.x, y: state.player.y, lives: state.pickups.lives, score: state.score, phase: state.phase });
       if (state.pickups.lives <= 0) finish(sim, "game-over", "lives", events);
       else state.respawnAt = at + STAGE.respawnDelay;
+      continue;
+    }
+    const ally = state.allies?.find((t) => t.id === e.target);
+    if (ally) {
+      dismiss(state, ally, state.allies);
+      events.push({ type: "ally-destroyed", at, ally: ally.id, unit: ally.unit, x: ally.x, y: ally.y });
       continue;
     }
     const tank = state.enemies.find((t) => t.id === e.target);
@@ -770,7 +797,7 @@ export function stepArenaSlice(sim, input = null) {
     const view = {
       time: at,
       dt: SIM.dt,
-      active: state.enemies.length,
+      active: squadSize(state),
       progress: state.objective.progress,
       span: objectiveSpan(state.objective),
       random: ctx.random,
@@ -778,6 +805,7 @@ export function stepArenaSlice(sim, input = null) {
     };
     for (const { entry, tank } of stepDirector(state.director, stage, view, events)) spawnEnemy(sim, entry, tank, events);
     if (state.duel) stepDuelArrival(sim, events);
+    if (state.lanes) stepLanes(sim, events, liveTanks);
   }
   const all = liveTanks(state);
   const beacon = state.objective.kind === "defend" ? state.beacon : null;
@@ -799,6 +827,8 @@ export function stepArenaSlice(sim, input = null) {
     return t && t.frozen !== true;
   });
   const enemyActions = thinkSquad(state.squad, awake, all, p, at, state.step, events);
+  const troopers = state.troops ? [...state.enemies, ...state.allies, ...state.strongpoints] : null;
+  if (troopers) for (const [id, order] of thinkTroops(ctx, state.troops, troopers, all, { time: at, step: state.step, leader: state.alive ? p : null, front: laneFront(state), events })) enemyActions.set(id, order);
   const boss = duelBoss(state);
   const duelView = boss ? { at, step: state.step, player: state.alive ? p : null, tanks: all, visible: ctx.visible } : null;
   const bossHooks = boss ? bossKind(state.duel.encounter) : null;
@@ -847,6 +877,7 @@ export function stepArenaSlice(sim, input = null) {
     }
     fireShell(state.shells, shooter, events, { at });
   }
+  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty })) fireShell(state.shells, shooter, events, { at });
   if (boss && state.duel.stage === "fight") bossHooks.fire(ctx, state, state.duel, boss, duelView, events);
 
   const from = events.length;
@@ -916,7 +947,7 @@ export function stepArenaSlice(sim, input = null) {
 function gateMarkers(sim) {
   const { state, ctx } = sim;
   const front = state.director.queue[0] ?? null;
-  const active = state.enemies.length;
+  const active = squadSize(state);
   const opening = front !== null
     && state.intermission === null
     && !progressPaced(state.director, sim.stage, { progress: state.objective.progress, time: state.time, span: objectiveSpan(state.objective) })
@@ -941,8 +972,22 @@ function zoneMarkers(sim) {
   return out;
 }
 
+function outpostMarkers(sim) {
+  const { state, stage } = sim;
+  const out = [];
+  stage.phases.forEach((phase, p) => {
+    if (phase.objective.kind !== "push") return;
+    const live = p === state.phase ? state.lanes ?? null : null;
+    phase.objective.lanes.forEach((lane, k) => {
+      const post = live?.outposts[k] ?? null;
+      out.push({ name: lane.name, at: lane.outpost, live: post !== null, owner: post?.owner ?? null, fill: post?.fill ?? 0, contested: post?.contested ?? false });
+    });
+  });
+  return out;
+}
+
 export function arenaMarkers(sim) {
-  return { beacon: sim.state.beacon, gates: gateMarkers(sim), zones: zoneMarkers(sim) };
+  return { beacon: sim.state.beacon, gates: gateMarkers(sim), zones: zoneMarkers(sim), outposts: outpostMarkers(sim) };
 }
 
 export function arenaView(sim) {

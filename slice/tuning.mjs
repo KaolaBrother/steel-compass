@@ -687,6 +687,36 @@ export const OBJECTIVES = Object.freeze({
   gunboat: Object.freeze({ salvos: 3, armor: "structure", hull: "heavy", length: 5.2, width: 2, speed: 1.8, hold: 6, mark: 0.5, warn: 2.5, blast: 3, damage: 4 }),
 });
 
+export const TROOPS = Object.freeze({
+  look: 0.4,
+  sight: 17,
+  keep: 2,
+  waypoint: 3,
+  abreast: 1.7,
+  queue: 0.6,
+  stand: 9,
+  guard: 5,
+  notice: 0.5,
+  reload: 1.5,
+  follow: Object.freeze({ back: 3.5, side: 3, slack: 2, leash: 12 }),
+});
+
+export const LANES = Object.freeze({
+  first: 4,
+  interval: 20,
+  cap: 7,
+  laneCap: 4,
+  muster: 3.4,
+  armor: "structure",
+  gun: "light",
+  hq: Object.freeze({ sp: 260, length: 4.2, width: 3.8, body: 1.9 }),
+  barracks: Object.freeze({ sp: 150, length: 3.4, width: 3, body: 1.5 }),
+  outpost: Object.freeze({ radius: 4, seconds: 5 }),
+  bonus: "power",
+  repair: Object.freeze({ radius: 6, rate: 0.7 }),
+  grow: Object.freeze({ every: 60, most: 5, sp: 1 }),
+});
+
 export const DUEL = Object.freeze({
   wait: 12,
   incoming: 3,

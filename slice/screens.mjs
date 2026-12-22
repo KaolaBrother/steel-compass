@@ -59,6 +59,8 @@ export const ARENA_HUD_LABELS = Object.freeze({
   empty: "大炮充能中",
   drone: "无人机",
   level: (n) => `${n}级`,
+  tug: (own, foe, held, posts) => `我方基地 ${own}% · 敌方基地 ${foe}% · 据点 ${held}/${posts}`,
+  shielded: (name) => `${name}有护盾 · 先占据点`,
 });
 
 function normalizeArenaDrone(drone) {
@@ -75,6 +77,7 @@ export const ARENA_OBJECTIVE_LABELS = Object.freeze({
   breach: "破袭",
   hold: "坚守",
   hunt: "猎杀",
+  push: "推线",
 });
 
 export const ARENA_CLOCK_KINDS = Object.freeze({
@@ -82,6 +85,7 @@ export const ARENA_CLOCK_KINDS = Object.freeze({
   pour: Object.freeze({ label: "浇注", icon: "flame" }),
   storm: Object.freeze({ label: "沙暴", icon: "cloud" }),
   collapse: Object.freeze({ label: "危墙", icon: "warning" }),
+  wave: Object.freeze({ label: "下一波", icon: "enemy-tank" }),
 });
 
 export const ARENA_STYLE_KILLS = Object.freeze({
@@ -101,8 +105,10 @@ const FIELD_CALLS = Object.freeze({
   hauler: Object.freeze({ icon: "enemy-hauler", tone: "player", text: "运输车出现 · 截下补给" }),
 });
 
-const ARROW_KINDS = new Set(["threat", "objective", "pickup"]);
-const ARROW_PRIORITY = Object.freeze({ threat: 30, objective: 20, pickup: 10 });
+const LANE_SIDES = new Set([null, "own", "foe"]);
+
+const ARROW_KINDS = new Set(["threat", "objective", "pickup", "own", "foe", "neutral"]);
+const ARROW_PRIORITY = Object.freeze({ threat: 30, objective: 20, pickup: 10, own: 22, foe: 24, neutral: 23 });
 const OBJECTIVE_KINDS = new Set(Object.keys(ARENA_OBJECTIVE_LABELS));
 
 function finitePoint(point, name) {
@@ -133,6 +139,17 @@ function structurePips(sp, spMax) {
     pips.push(fill === 1 ? 1 : fill === 0 ? 0 : 0.5);
   }
   return pips;
+}
+
+function normalizeTug(tug) {
+  if (typeof tug !== "object" || !Array.isArray(tug.posts) || tug.posts.some((post) => !LANE_SIDES.has(post.owner))) {
+    throw new TypeError("invalid objective.tug");
+  }
+  return {
+    own: clampUnitInterval(tug.own, "objective.tug.own"),
+    foe: clampUnitInterval(tug.foe, "objective.tug.foe"),
+    posts: tug.posts.map((post) => ({ owner: post.owner, fill: Math.min(1, Math.max(-1, post.fill)), contested: post.contested === true })),
+  };
 }
 
 function normalizeArenaObjective(input) {
@@ -175,6 +192,7 @@ function normalizeArenaObjective(input) {
     note: input.note ?? "",
     progress,
     pips,
+    ...(input.tug ? { tug: normalizeTug(input.tug) } : {}),
   };
 }
 
@@ -448,8 +466,28 @@ export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫", marshal:
 export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头", racks: "弹架打开 · 打尾部" });
 export const ARENA_DUEL_CALLS = Object.freeze({ volley: "导弹齐射", rackLost: "击落弹架", sweep: "光束横扫", turretLost: "击毁角炮", collar: "护盾落下", core: "核心开启 · 打尾部" });
 
+function laneCallout(event) {
+  if (event.type === "outpost-changed") {
+    if (event.owner === "own") return { icon: "star", tone: "support", text: `占领${event.name}据点` };
+    if (event.owner === "foe") return { icon: "warning", tone: "danger", text: `敌军占领${event.name}据点` };
+    return event.from === "own" ? { icon: "warning", tone: "danger", text: `${event.name}据点失守` } : null;
+  }
+  if (event.type === "base-shield") {
+    if (!event.open) return null;
+    return event.side === "foe"
+      ? { icon: "shield", tone: "player", text: `${event.name}护盾已破 · 进攻` }
+      : { icon: "warning", tone: "danger", text: `${event.name}失去护盾 · 回防` };
+  }
+  if (event.type !== "tank-destroyed" || !event.fort) return null;
+  return event.fort.side === "foe"
+    ? { icon: "star", tone: "player", text: `摧毁${event.fort.name}！` }
+    : { icon: "warning", tone: "danger", text: `${event.fort.name}被摧毁` };
+}
+
 export function arenaCalloutFor(event) {
   if (event === null || typeof event !== "object" || typeof event.type !== "string") return null;
+  const lane = laneCallout(event);
+  if (lane !== null) return lane;
   if (event.type === "style-kill") {
     const text = ARENA_STYLE_KILLS[event.kind];
     if (text === undefined) return null;

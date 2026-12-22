@@ -2,9 +2,9 @@ import { navCellIndex } from "./arena/compile.mjs";
 import { rayTankHitbox, splash, tankHullDistance } from "./ballistics.mjs";
 import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank, tierAt, updateTier } from "./kinematics.mjs";
-import { GUNS, NAV_COST, OBJECTIVES, PROPS, SPECIALS, TANK } from "./tuning.mjs";
+import { GUNS, LANES, NAV_COST, OBJECTIVES, PROPS, SPECIALS, TANK } from "./tuning.mjs";
 
-export const OBJECTIVE_KINDS = Object.freeze(["defend", "hunt", "escort", "breach", "hold"]);
+export const OBJECTIVE_KINDS = Object.freeze(["defend", "hunt", "escort", "breach", "hold", "push"]);
 
 const EPS = 1e-9;
 const LETHAL = Math.min(NAV_COST.molten, NAV_COST.danger);
@@ -51,6 +51,7 @@ export function createObjective(arena, spec) {
   if (spec.kind === "escort") return escortObjective(arena, spec);
   if (spec.kind === "breach") return breachObjective(arena, spec);
   if (spec.kind === "hold") return holdObjective(arena, spec);
+  if (spec.kind === "push") return pushObjective(spec);
   const escape = spec.escape ? { at: gateAt(arena, spec.escape.gate), after: spec.escape.after } : null;
   if (spec.gunboat && !(Array.isArray(spec.gunboat.stations) && spec.gunboat.stations.length >= 2)) throw new Error("a gunboat needs two stations or more");
   return { kind: "hunt", status: "active", progress: 0, markers: [], cause: null, target: null, targets: [], marks: spec.marks ?? 1, down: 0, escape, escapeAt: null, sp: 0, spMax: 0 };
@@ -134,6 +135,38 @@ function holdObjective(arena, spec) {
   return { kind: "hold", status: "active", progress: 0, markers: [zones[0].at], cause: null, zones, index: 0, contested: false };
 }
 
+function pushSide(spec, lanes, side) {
+  const plan = spec[side];
+  if (!plan?.hq || !Array.isArray(plan.barracks) || plan.barracks.length !== lanes) throw new Error(`a push objective needs a headquarters and one barracks per lane for ${side}`);
+  const base = (b) => ({ name: b.name, at: [b.at[0], b.at[1]], facing: b.facing ? [b.facing[0], b.facing[1]] : null, sp: b.sp ?? null });
+  return { hq: base(plan.hq), barracks: plan.barracks.map(base) };
+}
+
+function pushObjective(spec) {
+  if (!Array.isArray(spec.lanes) || spec.lanes.length === 0) throw new Error("a push objective needs lanes");
+  if (!Array.isArray(spec.squads) || spec.squads.length === 0) throw new Error("a push objective needs squads");
+  const lanes = spec.lanes.map((lane) => {
+    if (!Array.isArray(lane.path) || lane.path.length < 2) throw new Error(`lane ${lane.name} needs a path`);
+    return { name: lane.name, path: lane.path.map((p) => [p[0], p[1]]), outpost: [lane.outpost[0], lane.outpost[1]] };
+  });
+  return {
+    kind: "push",
+    status: "active",
+    progress: 0,
+    markers: [],
+    cause: null,
+    lanes,
+    own: pushSide(spec, lanes.length, "own"),
+    foe: pushSide(spec, lanes.length, "foe"),
+    squads: spec.squads.map((squad) => [...squad]),
+    interval: spec.interval ?? LANES.interval,
+    sp: 0,
+    spMax: 0,
+    home: 0,
+    homeMax: 0,
+  };
+}
+
 export function createConvoy(world, path, { id = -2, sp = OBJECTIVES.escort.sp } = {}) {
   const [x, y] = path[0];
   const convoy = createTank(world, { id, faction: "player", hull: OBJECTIVES.escort.hull, x, y, fx: path[1][0] - x, fy: path[1][1] - y });
@@ -146,8 +179,8 @@ export function createConvoy(world, path, { id = -2, sp = OBJECTIVES.escort.sp }
   return convoy;
 }
 
-export function createStrongpoint(world, point, { id }) {
-  const t = createTank(world, { id, faction: "enemy", hull: OBJECTIVES.strongpoint.hull, x: point.at[0], y: point.at[1], fx: point.facing[0], fy: point.facing[1] });
+export function createStrongpoint(world, point, { id, faction = "enemy" }) {
+  const t = createTank(world, { id, faction, hull: OBJECTIVES.strongpoint.hull, x: point.at[0], y: point.at[1], fx: point.facing[0], fy: point.facing[1] });
   t.unit = "strongpoint";
   t.armor = point.armor;
   t.gun = null;
@@ -330,6 +363,7 @@ export function stepObjective(objective, view, events) {
   if (objective.kind === "escort") return stepEscort(objective, view, events, at);
   if (objective.kind === "breach") return stepBreach(objective, view, events, at);
   if (objective.kind === "hold") return stepHold(objective, view, events, at);
+  if (objective.kind === "push") return stepPush(objective, view, events, at);
   if (objective.target === null) return objective.status;
   for (const e of view.events) {
     if (e.type === "tank-destroyed" && objective.targets.includes(e.target)) objective.down += 1;
@@ -482,6 +516,39 @@ function stepBreach(objective, view, events, at) {
     objective.progress = 1;
     settle(objective, "won", "destroyed", events, at);
   }
+  return objective.status;
+}
+
+function stepPush(objective, view, events, at) {
+  let sp = 0;
+  let home = 0;
+  let own = false;
+  let foe = false;
+  const markers = [];
+  for (const s of view.strongpoints ?? []) {
+    s.x = s.hx;
+    s.y = s.hy;
+    const left = Math.max(0, s.sp);
+    if (s.base === "foe") {
+      sp += left;
+      if (left > 0 && s.invincible !== Infinity) markers.push([s.x, s.y]);
+      if (left > 0 && s.form === "hq") foe = true;
+    } else {
+      home += left;
+      if (left > 0 && s.form === "hq") own = true;
+    }
+  }
+  objective.markers = markers;
+  objective.home = home;
+  if (sp !== objective.sp) {
+    objective.sp = sp;
+    objective.progress = 1 - sp / objective.spMax;
+    events.push({ type: "objective-progress", at, kind: "push", status: "active", progress: objective.progress, cause: "hit", sp, spMax: objective.spMax });
+  }
+  if (!foe) {
+    objective.progress = 1;
+    settle(objective, "won", "headquarters", events, at);
+  } else if (!own) settle(objective, "lost", "headquarters", events, at);
   return objective.status;
 }
 

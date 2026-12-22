@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Scene } from "@vrpai/sdk";
 import { EXPLOSIONS, createExplosions, unitBulk } from "./arena/explosions.mjs";
+import { ALLY_DEBRIS, FORT_DEBRIS } from "./arena/sides.mjs";
 import { KILL, createDestructionFx, lethalClusters } from "./destruction-fx.mjs";
 import { linearRgb } from "./fx-batch.mjs";
 import { shown } from "./fx-park.mjs";
@@ -146,4 +147,22 @@ test("player respawn creates a gold beam inside the beam pool", () => {
   assert.equal(w.fx.snapshot().active.beams, 1);
   step(w, 0.8);
   assert.equal(w.fx.snapshot().active.beams, 0);
+});
+
+test("an ally dies as its own unit in the friends' colours, and a fallen structure keeps burning after its first blast", () => {
+  const w = makeFx();
+  const paints = [];
+  const blast = w.explosions.blast;
+  w.explosions.blast = (x, z, y, radius, spec) => {
+    paints.push({ paint: spec.paint, radius });
+    return blast(x, z, y, radius, spec);
+  };
+  w.fx.handleEvents([{ type: "tank-destroyed", target: 9, faction: "player", friend: true, x: 0, y: 0, variant: "ally-power" }]);
+  assert.equal(paints.length, 1);
+  assert.equal(paints[0].paint[0], ALLY_DEBRIS.hull);
+  assert.equal(paints[0].radius, KILL.radius * unitBulk("power"));
+  w.fx.handleEvents([{ type: "tank-destroyed", target: 10, faction: "enemy", x: 30, y: 0, variant: "barracks", fort: { side: "foe", form: "barracks", name: "b" } }]);
+  step(w, 1.5);
+  assert.equal(paints.length, 2 + KILL.finale.steps.length);
+  assert.ok(paints.slice(1).every(({ paint }) => paint.at(-1) === FORT_DEBRIS.foe.accent));
 });

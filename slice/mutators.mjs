@@ -162,17 +162,22 @@ export function mirrorArenaSpec(spec) {
   };
 }
 
+function mirrorPlace(q, mx, mv) {
+  const next = { ...q, at: mx(q.at) };
+  if (next.facing) next.facing = mv(next.facing);
+  if (next.order?.at) next.order = { ...next.order, at: mx(next.order.at) };
+  if (next.order?.path) next.order = { ...next.order, path: next.order.path.map(mx) };
+  return next;
+}
+
 function mirrorObjective(objective, mx, mv) {
   const out = { ...objective };
   if (Array.isArray(out.path)) out.path = out.path.map(mx);
   if (Array.isArray(out.zones)) out.zones = out.zones.map((z) => ({ ...z, at: mx(z.at) }));
-  if (Array.isArray(out.points)) {
-    out.points = out.points.map((p) => {
-      const next = { ...p, at: mx(p.at) };
-      if (next.facing) next.facing = mv(next.facing);
-      return next;
-    });
-  }
+  const turned = (q) => mirrorPlace(q, mx, mv);
+  if (Array.isArray(out.points)) out.points = out.points.map(turned);
+  if (Array.isArray(out.lanes)) out.lanes = out.lanes.map((lane) => ({ ...lane, path: lane.path.map(mx), outpost: mx(lane.outpost) }));
+  for (const side of ["own", "foe"]) if (out[side]?.hq) out[side] = { ...out[side], hq: turned(out[side].hq), barracks: out[side].barracks.map(turned) };
   if (out.gunboat?.stations) out.gunboat = { ...out.gunboat, stations: out.gunboat.stations.map(mx) };
   return out;
 }
@@ -197,6 +202,7 @@ export function applyMutators(stage, ids, { mutatorTable = MUTATORS } = {}) {
   return {
     ...stage,
     arena: mirrored ? mirrorArenaSpec(stage.arena) : stage.arena,
+    ...(mirrored && stage.allies ? { allies: stage.allies.map((ally) => mirrorPlace(ally, mx, mv)) } : {}),
     phases,
     mutators: {
       ids: picked,

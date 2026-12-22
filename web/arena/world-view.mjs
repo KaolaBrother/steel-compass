@@ -61,7 +61,7 @@ export function enrichWorldEvents(arena, events) {
   });
 }
 
-export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined, look = null, tanks = null, playerPalette = undefined }) {
+export function createWorldView({ scene, arena, lightPool = null, quality = null, isReducedMotion = undefined, look = null, tanks = null, playerPalette = undefined, outposts = [] }) {
   const world = createWorld(arena);
   const height = (x, y) => heightAt(world, x, y);
   const statics = createWorldMeshes(arena, { look });
@@ -87,7 +87,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   }));
   const masonry = createInstancedMasonry(arena, []);
   const toys = createToyViews(arena);
-  const markers = createMarkerViews(arena);
+  const markers = createMarkerViews(arena, { outposts });
   const covers = createCoverViews(scene, arena);
   const breakables = createBreakableMeshes(arena, { look });
   const ambience = createAmbience(arena, { look, quality, isReducedMotion: isReducedMotion ?? prefersReducedMotion });
