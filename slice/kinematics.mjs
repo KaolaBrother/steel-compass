@@ -67,11 +67,25 @@ export function createWorld(arena) {
     hash: createSpatialHash(shapes, COLLISION.cell),
     ramps: (arena.ramps ?? []).map(prepareRamp),
     tiers: arena.tiers ?? [],
-    surfaces: arena.surfaces ?? [],
+    surfaces: (arena.surfaces ?? []).map((s) => ({ kind: s.kind, shape: s.shape, box: shapeReach(s.shape) })),
     currents: (arena.water ?? []).filter((w) => w.flow && (w.flow[0] !== 0 || w.flow[1] !== 0)),
     spins: [],
     candidates: [],
   };
+}
+
+function shapeReach(shape) {
+  if (shape.circle) {
+    const [x, y, r] = shape.circle;
+    return [x - r, y - r, x + r, y + r];
+  }
+  if (shape.capsule) {
+    const [x0, y0, x1, y1, r] = shape.capsule;
+    return [Math.min(x0, x1) - r, Math.min(y0, y1) - r, Math.max(x0, x1) + r, Math.max(y0, y1) + r];
+  }
+  const xs = shape.polygon.map((p) => p[0]);
+  const ys = shape.polygon.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
 function insideConvex(p, x, y) {
@@ -117,6 +131,8 @@ export function heightAt(world, x, y) {
 export function surfaceAt(world, x, y) {
   for (let i = world.surfaces.length - 1; i >= 0; i -= 1) {
     const s = world.surfaces[i];
+    const b = s.box;
+    if (x < b[0] || y < b[1] || x > b[2] || y > b[3]) continue;
     if (pointInShape(s.shape, x, y)) return s.kind;
   }
   return TERRAIN.defaultSurface;

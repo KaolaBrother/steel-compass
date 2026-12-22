@@ -54,8 +54,14 @@ test("the campaign fields four to six enemies at once and fewer than half of the
   const campaign = ARENA_REGISTRY.map(({ stage }) => stage);
   assert.deepEqual(campaign.map(stageRoster), [36, 42, 42, 33, 45, 37, 33, 56, 42, 42]);
   assert.deepEqual(campaign.map((stage) => stage.phases.map(phaseCap)), [
-    [4, 4], [5, 5], [5, 5], [5, 5], [5, 5], [5, 5], [6, 5], [6, 6], [6, 6], [6, 6, 6],
+    [4, 4], [4, 5], [5, 5], [4, 5], [5, 4], [5, 5], [6, 5], [5, 6], [6, 6], [5, 6, 6],
   ]);
+  for (const stage of campaign) {
+    const full = stage.level === 1 ? 4 : stage.level <= 6 ? 5 : 6;
+    const caps = stage.phases.map(phaseCap);
+    assert.equal(Math.max(...caps), full, `${stage.id}: its fullest phase fields four on stage 1, five up to stage 6 and six from stage 7`);
+    assert.ok(caps.every((cap) => cap >= Math.max(4, full - 1)), `${stage.id}: its other phases field at most one fewer`);
+  }
   const units = campaign.flatMap((stage) => stage.phases.flatMap((phase) => phase.beats.flatMap((beat) => beat.units.map((u) => u.unit))));
   assert.ok(units.filter((unit) => unit === "basic").length < units.length / 2);
   for (const unit of ["mortar", "rail", "sapper", "aegis", "ram", "mender"]) assert.ok(units.filter((u) => u === unit).length >= 8, unit);

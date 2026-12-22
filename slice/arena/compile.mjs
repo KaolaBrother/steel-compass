@@ -436,8 +436,32 @@ export function createNav(arena) {
     distance: new Float64Array(n),
     clearance: new Float64Array(n),
     cost: new Float64Array(n),
+    ground: null,
   };
   return nav;
+}
+
+function layGround(world, nav) {
+  const { arena } = world;
+  const n = nav.columns * nav.rows;
+  const outside = new Uint8Array(n);
+  const step = new Float64Array(n);
+  const wet = arena.water.map(() => new Uint8Array(n));
+  for (let i = 0; i < n; i += 1) {
+    const [x, y] = navCellCentre(nav, i);
+    if (!pointInPolygon(arena.outline, x, y)) {
+      outside[i] = 1;
+      continue;
+    }
+    step[i] = NAV_COST.step + NAV_COST.surface[surfaceAt(world, x, y)];
+    const onRamp = rampAt(world, x, y);
+    nav.tier[i] = tierAt(world, x, y);
+    nav.ramp[i] = onRamp ? world.ramps.indexOf(onRamp) + 1 : 0;
+    arena.water.forEach((w, k) => {
+      if (pointInShape(w.shape, x, y)) wet[k][i] = 1;
+    });
+  }
+  return { outside, step, wet };
 }
 
 function inFlames(arena, x, y) {
@@ -458,15 +482,13 @@ function inFlames(arena, x, y) {
   return false;
 }
 
-function inDeepWater(arena, x, y, active) {
-  let wet = false;
-  for (const w of arena.water) {
-    if (w.depth === "deep" && pointInShape(w.shape, x, y)) {
-      wet = true;
-      break;
-    }
-  }
-  if (!wet) return false;
+function wetWith(ground, bodies, i) {
+  for (const k of bodies) if (ground.wet[k][i] === 1) return true;
+  return false;
+}
+
+function inDeepWater(arena, ground, deep, i, x, y, active) {
+  if (!wetWith(ground, deep, i)) return false;
   for (const p of arena.props) {
     if (!p.deck) continue;
     if (active && !active(p.deckSolid ?? p.solids[0])) continue;
@@ -483,30 +505,36 @@ function inMolten(arena, x, y) {
 }
 
 function inDanger(arena, x, y) {
-  for (const w of arena.water) {
-    if (w.rising === true && pointInShape(w.shape, x, y)) return true;
-  }
   for (const p of arena.props) {
     if (p.warning === true && inFall(p, x, y, TANK.radius)) return true;
   }
   return false;
 }
 
-function cellCost(world, nav, i, x, y, active) {
-  const arena = world.arena;
-  let cost = NAV_COST.step + NAV_COST.surface[surfaceAt(world, x, y)];
-  if (inMolten(arena, x, y)) cost += NAV_COST.molten;
-  if (inDanger(arena, x, y)) cost += NAV_COST.danger;
-  for (const w of arena.water) {
-    if (w.depth === "ford" && pointInShape(w.shape, x, y)) {
-      cost += NAV_COST.ford;
-      break;
-    }
-  }
+function waterWith(arena, test) {
+  const out = [];
+  arena.water.forEach((w, k) => {
+    if (test(w)) out.push(k);
+  });
+  return out;
+}
+
+function liveHazards(arena, active) {
+  const out = [];
   for (const p of arena.props) {
     const blast = p.kind === "barrel" ? PROPS.barrel.blast : p.kind === "ammo-dump" ? PROPS.ammoDump.blast : 0;
-    if (blast > 0 && active && !active(p.solids[0])) continue;
-    if (blast > 0 && (x - p.at[0]) ** 2 + (y - p.at[1]) ** 2 <= blast * blast) {
+    if (blast > 0 && (!active || active(p.solids[0]))) out.push([p.at[0], p.at[1], blast * blast]);
+  }
+  return out;
+}
+
+function cellCost(arena, nav, i, x, y, live) {
+  let cost = nav.ground.step[i];
+  if (live.molten && inMolten(arena, x, y)) cost += NAV_COST.molten;
+  if (wetWith(nav.ground, live.rising, i) || (live.warned && inDanger(arena, x, y))) cost += NAV_COST.danger;
+  if (wetWith(nav.ground, live.ford, i)) cost += NAV_COST.ford;
+  for (const [hx, hy, reach] of live.hazards) {
+    if ((x - hx) ** 2 + (y - hy) ** 2 <= reach) {
       cost += NAV_COST.hazard;
       break;
     }
@@ -523,29 +551,26 @@ export function rasterizeNav(world, nav, { rect = null, active = null } = {}) {
   const r1 = rect ? Math.min(nav.rows - 1, Math.floor((rect[3] - nav.origin[1]) / nav.cell)) : nav.rows - 1;
   const probe = Math.max(ARENA.clearanceProbe, TANK.radius);
   const list = [];
+  nav.ground ??= layGround(world, nav);
+  const { ground } = nav;
+  const deep = waterWith(arena, (w) => w.depth === "deep");
   for (let r = r0; r <= r1; r += 1) {
     for (let c = c0; c <= c1; c += 1) {
       const i = r * nav.columns + c;
       const x = nav.origin[0] + (c + 0.5) * nav.cell;
       const y = nav.origin[1] + (r + 0.5) * nav.cell;
       nav.chunk[i] = 0;
-      if (!pointInPolygon(arena.outline, x, y)) {
-        nav.blocked[i] = 1;
-        nav.tier[i] = 0;
-        nav.ramp[i] = 0;
-        nav.distance[i] = 0;
-        continue;
-      }
-      const tier = tierAt(world, x, y);
-      const onRamp = rampAt(world, x, y);
-      nav.tier[i] = tier;
-      nav.ramp[i] = onRamp ? world.ramps.indexOf(onRamp) + 1 : 0;
-      if (inDeepWater(arena, x, y, active) || inFlames(arena, x, y)) {
+      if (ground.outside[i] === 1) {
         nav.blocked[i] = 1;
         nav.distance[i] = 0;
         continue;
       }
-      const bit = 1 << tier;
+      if (inDeepWater(arena, ground, deep, i, x, y, active) || inFlames(arena, x, y)) {
+        nav.blocked[i] = 1;
+        nav.distance[i] = 0;
+        continue;
+      }
+      const bit = 1 << nav.tier[i];
       queryCircle(world.hash, x, y, probe, list);
       let nearest = Infinity;
       let hard = false;
@@ -572,13 +597,21 @@ export function rasterizeNav(world, nav, { rect = null, active = null } = {}) {
     }
   }
   clearanceTransform(nav);
+  const live = {
+    molten: arena.props.some((p) => p.molten === true),
+    warned: arena.props.some((p) => p.warning === true),
+    rising: waterWith(arena, (w) => w.rising === true),
+    ford: waterWith(arena, (w) => w.depth === "ford"),
+    hazards: liveHazards(arena, active),
+  };
   for (let i = 0; i < nav.blocked.length; i += 1) {
     if (nav.blocked[i] && nav.chunk[i] === 0) {
       nav.cost[i] = Infinity;
       continue;
     }
-    const [x, y] = navCellCentre(nav, i);
-    nav.cost[i] = cellCost(world, nav, i, x, y, active) + (nav.blocked[i] ? NAV_COST.breach : 0);
+    const x = nav.origin[0] + ((i % nav.columns) + 0.5) * nav.cell;
+    const y = nav.origin[1] + (Math.floor(i / nav.columns) + 0.5) * nav.cell;
+    nav.cost[i] = cellCost(arena, nav, i, x, y, live) + (nav.blocked[i] ? NAV_COST.breach : 0);
   }
   return nav;
 }

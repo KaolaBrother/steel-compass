@@ -8,7 +8,7 @@ import { createSquad, releaseToken, requestToken, tokenCap } from "./ai/roles.mj
 import { createFireControl, stepEnemyGun } from "./fire-control.mjs";
 import { createTank, slewTurret, stepTanks } from "./kinematics.mjs";
 import { STAKES } from "./stakes.mjs";
-import { CROWN, DIFFICULTY, DRIVE, FIRE, GUNS, MARSHAL, SIM, TOKENS, WARDEN, difficultyKey, difficultyPace, paceOf } from "./tuning.mjs";
+import { CROWN, DIFFICULTY, DRIVE, FIRE, GUNS, HULLS, MARSHAL, SIM, TOKENS, WARDEN, difficultyKey, difficultyPace, paceOf } from "./tuning.mjs";
 
 const EASY = DIFFICULTY.levels.easy;
 const STAGE_ONE = ARENA_REGISTRY[0].stage;
@@ -157,19 +157,20 @@ test("easy holds a released fire token back longer", () => {
 });
 
 test("a paced enemy drives and turns its turret slower than a standard one", () => {
-  const world = createArenaSlice(STAGE_ONE, { seed: 1 }).ctx.world;
+  const { world, compiled } = createArenaSlice(STAGE_ONE, { seed: 1 }).ctx;
+  const [sx, sy] = compiled.markers.start;
   const make = (pace) => {
-    const tank = createTank(world, { id: pace ? 2 : 1, faction: "enemy", hull: "vanguard", x: pace ? 6 : -6, y: 10, fx: 0, fy: -1 });
+    const tank = createTank(world, { id: pace ? 2 : 1, faction: "enemy", hull: "vanguard", x: sx, y: sy, fx: 0, fy: 1 });
     if (pace) tank.pace = { speed: EASY.speed, turret: EASY.turret };
     return tank;
   };
   const a = make(null);
   const b = make(EASY);
-  const ahead = { move: { x: 0, y: -DRIVE.axisMax } };
-  for (let k = 0; k < 90; k += 1) stepTanks(world, [a, b], [ahead, ahead]);
-  const travelled = (t, x0) => Math.hypot(t.x - x0, t.y - 10);
-  assert.ok(travelled(a, -6) > 1, "the standard tank moved");
-  assert.ok(travelled(b, 6) < travelled(a, -6) * 0.9, `${travelled(b, 6)} vs ${travelled(a, -6)}`);
+  const ahead = { move: { x: 0, y: DRIVE.axisMax } };
+  for (const tank of [a, b]) for (let k = 0; k < 90; k += 1) stepTanks(world, [tank], [ahead]);
+  const travelled = (t) => Math.hypot(t.x - sx, t.y - sy);
+  assert.ok(Math.hypot(a.vx, a.vy) > HULLS.vanguard.topSpeed * 0.95 && Math.hypot(b.vx, b.vy) > 1, "nothing stops either tank on its run");
+  assert.ok(travelled(b) < travelled(a) * 0.9, `${travelled(b)} vs ${travelled(a)}`);
   a.tx = 0;
   a.ty = -1;
   b.tx = 0;

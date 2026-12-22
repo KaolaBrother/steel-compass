@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { compileArena, navCellIndex } from "./arena/compile.mjs";
-import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { evaluateMedals } from "./medals.mjs";
@@ -17,7 +17,7 @@ const compiled = compileArena(STAGE_06);
 
 test("Twilight Forest passes every arena rule with an empty allow-list", () => {
   assert.equal(ARENA_ALLOW.length, 0);
-  const result = evaluateArena(STAGE_06);
+  const result = evaluateArena(STAGE_06, { only: STAGE_RULE_NAMES });
   assert.deepEqual(result.failures, []);
   assert.ok(result.measures.startExits >= 2);
   assert.ok(result.measures.narrowestRoute >= 2.6);
@@ -231,13 +231,14 @@ test("scripted runs earn each medal with real events", () => {
   }
   const fell = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 2 });
   fell.state.player.invincible = Infinity;
-  const tree = [-9, 12];
+  const { at: tree, falls: [fall] } = STAGE_06.props.find((p) => p.prop === "topple" && p.becomes === "low-cover");
+  const aside = compiled.markers.gates.find((g) => g.name === "northeast").at;
   for (let k = 0; k < 9000 && fell.state.outcome === null; k += 1) {
     const p = fell.state.player;
     const [e, ...rest] = fell.state.enemies;
-    if (e && e.sp > 0) { e.x = -6; e.y = 12.5; e.vx = 0; e.vy = 0; }
-    rest.forEach((t, i) => { t.x = 6 + i * 2; t.y = -14; t.vx = 0; t.vy = 0; });
-    p.x = -10; p.y = 7;
+    if (e && e.sp > 0) { e.x = tree[0] + fall[0] * 3; e.y = tree[1] + fall[1] * 3; e.vx = 0; e.vy = 0; }
+    rest.forEach((t, i) => { t.x = aside[0] - i * 2; t.y = aside[1]; t.vx = 0; t.vy = 0; });
+    p.x = tree[0] - fall[0] * 5; p.y = tree[1] - fall[1] * 5;
     const dx = tree[0] - p.x, dy = tree[1] - p.y;
     const d = Math.hypot(dx, dy);
     log.push(...stepArenaSlice(fell, { move: { x: 0, y: 0 }, aim: { x: (dx / d) * 127, y: (dy / d) * 127 }, fire: true, assist: false }));

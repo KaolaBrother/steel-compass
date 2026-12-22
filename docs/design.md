@@ -71,8 +71,8 @@ The three duels are stages 4, 7 and 10, entered through the gate each stage decl
 and a list of beats — `{ id, gates, trigger, units }` — whose units carry role, carrier,
 mark and structure points. [`slice/ai/director.mjs`](../slice/ai/director.mjs) validates
 each roster and phase shape. Campaign rosters range from 33 to 56 enemies, and fewer than half
-of them are ordinary tanks. A phase holds four enemies at once on stage 1, five up to stage 6
-and six from stage 7. Most of them have two structure points, so one drone hit can destroy
+of them are ordinary tanks. A stage's fullest phase holds four enemies at once on stage 1, five up
+to stage 6 and six from stage 7; another phase may hold one fewer, and never fewer than four. Most of them have two structure points, so one drone hit can destroy
 them; heavier units keep more. Defenders must clear every wave. Completing
 an escort, capture, breach or hunt can end that phase before the last reserves arrive.
 Longer holds on stages 2, 4, 5 and 8 and slower convoys on stages 6 and 9 give those
@@ -81,7 +81,8 @@ They break sight lines until a big-cannon shot opens the lane. The drone leaves 
 
 Enemies come in squads (`DIRECTOR.squad`). The director splits a beat into groups of three; a group
 picks one gate and its tanks follow each other 0.6 s apart, and the next group waits for the spawn
-interval. A squad leader enters only when the cap has room for two, so the field fills with a group
+interval. They come out side by side and not on top of each other: `DIRECTOR.spawnSpread` spreads a
+group over 6 m to each side of the gate and `DIRECTOR.spawnGap` keeps 5 m between two tanks. A squad leader enters only when the cap has room for two, so the field fills with a group
 and not with a trickle, and the gate marker shows only the gate that group will use. A pair that
 must arrive together, like the stage 8 twins, is written as two beats.
 
@@ -98,6 +99,11 @@ to 1.6 × the bar's nominal length may run at most one squad ahead of it (`DIREC
 kills never empty the field halfway through the bar (#183). Defend, breach and hunt
 phases are not paced.
 
+Enemies fight at a distance the player can see (#214). A tank keeps track of the player up to
+`FIRE.range` (30 m) and opens fire inside `FIRE.engage` (20 m), on the player and on the beacon
+alike; until then it drives closer. A sniper keeps the full range, so a shot from beyond the screen
+always comes from the one unit that is announced for it.
+
 Three rules keep a phase from waiting on nothing (#184). The escort objective keeps the convoy on
 its road: a ford current or a push from another tank no longer moves it, so a convoy held up in
 Stage 6's east ford resumes when the way clears. A bridge on the convoy's remaining road takes
@@ -108,7 +114,7 @@ boss whose gate is occupied drives in at the first free spot on the way to its f
 `PERCEPTION.search` seconds closes on where the player is — hunters drive on until they see the
 player, so a wall between them is driven round — instead of waiting at its last known point; the
 fix stays old, so no artillery fires on it. Stage
-9's first ebb comes at 20 s, so an unhindered convoy waits about 12 s at the sandbar while its
+9's first ebb comes at 24 s, so an unhindered convoy waits under 15 s at the sandbar while its
 first waves are still on the field.
 
 Every pickup type has a carrier in the campaign: each stage drops one support charge and at most
@@ -427,13 +433,21 @@ missing ([`web/boot-error.mjs`](../web/boot-error.mjs)). The snapshot's `look.br
 ## Stage design rules and how to run them
 
 [`slice/arena/rules.mjs`](../slice/arena/rules.mjs) checks every registered arena through
-`evaluateArena`; a failure names the stage, the rule and the place. The rules are
-`reach`, `two-approaches`, `breach-cost`, `fair-start`, `asymmetry`, `identity`,
-`no-pocket`, `width`, `high-ground`, `not-a-grid` and `budget`: routes must exist and split,
-a breach must cost something, the start must be fair, the shape must not collapse into the
-old grid, and the compiled world must stay inside its draw budget. The allow-list is empty,
-so a new arena that breaks a rule fails `node --test slice/arena-registry.test.mjs` until
-it is fixed.
+`evaluateArena`; a failure names the stage, the rule and the place. The rules in
+`ARENA_RULE_NAMES` are `reach`, `two-approaches`, `breach-cost`, `fair-start`, `asymmetry`,
+`identity`, `no-pocket`, `width`, `high-ground`, `not-a-grid` and `budget`: routes must exist and
+split, a breach must cost something, the start must be fair, the shape must not collapse into the
+old grid, and the compiled world must stay inside its draw budget.
+
+A campaign stage is also a battlefield with a front and a rear (#214), and `STAGE_RULE_NAMES` adds
+three rules for it. `front`: seen from the start, the beacon and every place the player has to hold,
+all enemy gates lie within 200°, and no gate is closer than 28 m to the start or the beacon.
+`gate-room`: a squad finds free ground around its gate. `open-ground`: the field holds at least
+3,600 nav cells, and 72 % of its land can be driven on. The camera looks north, so the gates lie in
+the north, the player starts in the south, and the supply points sit on the player's side. The
+allow-list is empty, so a new arena that breaks a rule fails
+`node --test slice/arena-registry.test.mjs` until it is fixed.
+[`slice/arenas/shapes.mjs`](../slice/arenas/shapes.mjs) holds the curves the stage files share.
 
 ## Scoring, stars, lives and records
 

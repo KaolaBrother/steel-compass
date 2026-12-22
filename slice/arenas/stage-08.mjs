@@ -12,14 +12,14 @@ import {
   plateau,
   polygon,
   polyline,
-  ramp,
   turntable,
   wall,
 } from "../arena/spec.mjs";
+import { rampOn, round } from "./shapes.mjs";
 
-export const HUB = Object.freeze([2, 1]);
-export const POST = Object.freeze([6.6, -2.2]);
-export const BARRELS = Object.freeze([Object.freeze([-23, -7.5]), Object.freeze([21.5, 11])]);
+export const HUB = Object.freeze([2, 4]);
+export const POST = Object.freeze([6.6, 0.8]);
+export const BARRELS = Object.freeze([Object.freeze([-29, -9]), Object.freeze([26, 13])]);
 const AXIS = [2, 1];
 
 function housings([cx, cy], [ax, ay], { gap = 2.6, reach = 9, hub = 5 } = {}) {
@@ -29,27 +29,12 @@ function housings([cx, cy], [ax, ay], { gap = 2.6, reach = 9, hub = 5 } = {}) {
   const vx = -uy;
   const vy = ux;
   const c = hub * Math.SQRT1_2 + 0.1;
-  const at = (u, v) => [Math.round((cx + ux * u + vx * v) * 100) / 100, Math.round((cy + uy * u + vy * v) * 100) / 100];
+  const at = (u, v) => [round(cx + ux * u + vx * v), round(cy + uy * u + vy * v)];
   return [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([su, sv]) => block({
     material: "steel",
     height: "full",
     shape: polygon([at(su * gap, sv * (2 * c - gap)), at(su * (2 * c - gap), sv * gap), at(su * reach, sv * gap), at(su * reach, sv * reach * 0.55), at(su * gap, sv * reach * 0.55)]),
   }));
-}
-
-function along(a, b, t) {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-
-function rampOn(a, b, t0, t1, length) {
-  const p = along(a, b, t0);
-  const q = along(a, b, t1);
-  const ex = q[0] - p[0];
-  const ey = q[1] - p[1];
-  const l = Math.hypot(ex, ey);
-  const ox = (ey / l) * length;
-  const oy = (-ex / l) * length;
-  return ramp({ from: 0, to: 1, quad: [[p[0] + ox, p[1] + oy], [q[0] + ox, q[1] + oy], q, p] });
 }
 
 function catwalk(a, b, from, to, depth, ramps) {
@@ -58,7 +43,7 @@ function catwalk(a, b, from, to, depth, ramps) {
   const l = Math.hypot(ex, ey);
   const ux = ex / l;
   const uy = ey / l;
-  const at = (s, d) => [Math.round((a[0] + ux * s - uy * d) * 100) / 100, Math.round((a[1] + uy * s + ux * d) * 100) / 100];
+  const at = (s, d) => [round(a[0] + ux * s - uy * d), round(a[1] + uy * s + ux * d)];
   const front = [at(to, depth), at(from, depth)];
   return {
     shape: [at(from, -0.5), at(to, -0.5), front[0], front[1]],
@@ -67,14 +52,14 @@ function catwalk(a, b, from, to, depth, ramps) {
   };
 }
 
-const CATWALK = catwalk([8, -23], [28, -4], 4, 21, 6.5, [[0.04, 0.34], [0.66, 0.96]]);
+const CATWALK = catwalk([38, -5], [36, 25], 2, 23, 7, [[0.04, 0.32], [0.68, 0.96]]);
 
-export const CRUCIBLE = Object.freeze({ at: Object.freeze([-25.6, -20.6]), path: Object.freeze([[-23.6, -18.4], [-15, -12.5], [-7, -9.5], [-2.5, -6.8]]) });
+export const CRUCIBLE = Object.freeze({ at: Object.freeze([-34.5, -28.5]), path: Object.freeze([[-32, -26], [-22, -17], [-12, -9.5], [-4, -5]]) });
 
 export const RELAYS = Object.freeze([
-  Object.freeze({ name: "西继电器", at: Object.freeze([-15, -2.5]), radius: 3.5, seconds: 32 }),
-  Object.freeze({ name: "北继电器", at: Object.freeze([-6, -15.5]), radius: 3.5, seconds: 32 }),
-  Object.freeze({ name: "东继电器", at: Object.freeze([17, 8]), radius: 3.5, seconds: 32 }),
+  Object.freeze({ name: "西继电器", at: Object.freeze([-20, 1]), radius: 3.5, seconds: 28 }),
+  Object.freeze({ name: "北继电器", at: Object.freeze([1, -9]), radius: 3.5, seconds: 28 }),
+  Object.freeze({ name: "东继电器", at: Object.freeze([20, 7]), radius: 3.5, seconds: 28 }),
 ]);
 
 export const STAGE_08 = arena({
@@ -84,41 +69,39 @@ export const STAGE_08 = arena({
   look: "foundry",
   landmark: "the turntable where the two conveyor lanes cross on the diagonal",
   tacticalIdea: "time the pour and turn the floor — the two Heavies guard each other's stern until the channel or the disc pulls them apart",
-  size: { w: 56, h: 46 },
-  outline: polygon([[-28, -23], [8, -23], [28, -4], [28, 22], [-6, 22], [-28, 4]]),
-  terrain: [
-    plateau({ tier: 1, shape: polygon(CATWALK.shape) }),
-    ...CATWALK.ramps,
-  ],
+  size: { w: 78, h: 64 },
+  outline: polygon([[-39, -25], [-31, -32], [12, -32], [30, -29], [38, -18], [36, 25], [24, 31], [-12, 31], [-38, 14]]),
+  terrain: [plateau({ tier: 1, shape: polygon(CATWALK.shape) }), ...CATWALK.ramps],
   solids: [
     ...housings(HUB, AXIS),
-    wall({ material: "masonry", height: "full", path: arc(-14, 9, 4, 200, 320) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[-19, -4.5], [-17, -6.2], [-14, -6.5]]) }),
-    block({ material: "steel", height: "full", shape: box(-19, 0.5, 4, 2.4, 25) }),
-    block({ material: "steel", height: "full", shape: box(-2, 16, 5, 2.6, -15) }),
-    block({ material: "steel", height: "full", shape: box(20, -4, 3.5, 2.4, 40) }),
-    block({ material: "steel", height: "full", shape: box(-13, -18, 4, 2.4, 10) }),
-    block({ material: "steel", height: "full", shape: circle(9.5, 11.6, 1.2) }),
-    block({ material: "steel", height: "full", shape: circle(-6, -2, 1.1) }),
-    block({ material: "timber", height: "full", shape: box(-21, -11, 4, 1.8, 41) }),
-    block({ material: "masonry", height: "full", shape: box(19, 3, 4, 1.8, -23) }),
-    block({ material: "timber", height: "full", shape: box(-1, -14, 4, 1.8, -69) }),
-    block({ material: "timber", height: "full", shape: box(-11, 0, 3, 1.6, 65) }),
-    block({ material: "masonry", height: "full", shape: box(-6, -19.5, 3, 1.6, -18) }),
+    wall({ material: "masonry", height: "full", path: arc(-19, 12, 5, 200, 310) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[-21.5, -4], [-17.5, -3.6], [-15, -1.4]]) }),
+    wall({ material: "masonry", height: "full", path: polyline([[-5.6, -9], [-4.4, -12], [-1.5, -14], [3.5, -14]]) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[16.4, 2.6], [19.5, 1.6], [23, 2.4]]) }),
+    block({ material: "steel", height: "full", shape: box(-29, 3, 4.4, 2.4, 25) }),
+    block({ material: "timber", height: "full", shape: box(-31, 6.5, 3, 1.8, -50) }),
+    block({ material: "steel", height: "full", shape: box(-4, 20, 5, 2.6, -15) }),
+    block({ material: "timber", height: "full", shape: box(0, 22.5, 3, 1.8, 30) }),
+    block({ material: "steel", height: "full", shape: box(22, -13, 4.4, 2.4, 40) }),
+    block({ material: "masonry", height: "full", shape: box(18.5, -16, 3.4, 1.8, -10) }),
+    block({ material: "steel", height: "full", shape: box(-13, -25, 4.4, 2.4, 10) }),
+    block({ material: "masonry", height: "full", shape: box(-9.5, -23, 3, 1.6, -40) }),
+    block({ material: "steel", height: "full", shape: circle(12, 20, 1.3) }),
+    block({ material: "timber", height: "full", shape: box(17, 24.5, 4, 1.8, -23) }),
   ],
   props: [
     turntable({ at: [...HUB], post: [...POST], axis: AXIS }),
     crucible({ at: [...CRUCIBLE.at], path: polyline(CRUCIBLE.path.map((p) => [...p])), first: 14 }),
     ...BARRELS.map(([x, y]) => barrel(x, y)),
-    ammoDump(22, 15, 30),
+    ammoDump(25, 18, 30),
   ],
-  lamps: [[-20, -9], [-10, -4], [4, 12], [16, -8], [22, 6], [-6, -18], [-22, 10], [6, -14]],
+  lamps: [[-26, -8], [-12, -3], [4, 16], [16, -7], [26, 3], [-3, -21], [-26, 14], [10, -22]],
   markers: {
-    start: [-7, 15],
+    start: [-10, 25],
     beacon: null,
-    gates: [gate("north", [-2, -21]), gate("west", [-26, -6]), gate("east", [25, 8]), gate("furnace", [12, 19])],
+    gates: [gate("west", [-31, -14]), gate("north", [-2, -26.5]), gate("furnace", [12, -26]), gate("east", [31, -17])],
     perches: [CATWALK.perch],
-    supply: [[-6, 7]],
+    supply: [[-11, 13]],
     objectives: RELAYS.map((r) => objective(r.name, r.at, { form: "relay" })),
     convoy: [],
   },
@@ -143,7 +126,7 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
   phases: [
     {
       objective: { kind: "hold", zones: RELAYS.map((r) => ({ name: r.name, at: [...r.at], radius: r.radius, seconds: r.seconds, form: "relay" })) },
-      cap: 6,
+      cap: 5,
       beats: [
         { id: "pickets", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "stack-row", gates: ["west", "east"], trigger: { at: 4 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },

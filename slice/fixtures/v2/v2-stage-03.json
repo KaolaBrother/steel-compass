@@ -3,9 +3,27 @@
   "kind": "campaign",
   "screen": "play",
   "level": 3,
-  "score": 300,
+  "score": 800,
   "lives": 3,
-  "medalEvents": [],
+  "medalEvents": [
+    {
+      "type": "tank-hit",
+      "at": 9.466666666666667,
+      "x": 11.573248141487314,
+      "y": -12.975008941531145,
+      "cause": "splash",
+      "zone": null,
+      "shell": null,
+      "source": "enemy",
+      "owner": 7,
+      "by": null,
+      "target": 0,
+      "faction": "player",
+      "damage": 2,
+      "sp": 6,
+      "blocked": false
+    }
+  ],
   "arena": {
     "version": 2,
     "kind": "arena",
@@ -14,10 +32,10 @@
     "mutators": [],
     "arena": {
       "name": "碉堡弧线 · Bunker Arc",
-      "revision": "b2170a8e97c462da"
+      "revision": "ea65e9b8bf7ea428"
     },
-    "revision": "753b0518eb45ba22",
-    "score": 300,
+    "revision": "42955886827f80a8",
+    "score": 800,
     "lives": 3,
     "seed": 103,
     "loadout": {
@@ -26,60 +44,44 @@
       "support": "missiles"
     },
     "state": {
-      "table": [
-        [
-          -9.895252513212075,
-          -3.7554500096822583
-        ],
-        [
-          -6,
-          -7
-        ],
-        [
-          1.5,
-          -9
-        ],
-        [
-          7.5,
-          -7.8
-        ]
-      ],
+      "table": [],
       "root": {
-        "rng": 1575801128,
+        "rng": 3151602153,
         "seed": 103,
         "step": 600,
         "time": 10,
         "outcome": null,
         "cause": null,
-        "score": 300,
+        "score": 800,
         "livesLost": 0,
         "tally": {
           "kills": {
-            "basic": 2
+            "basic": 2,
+            "fast": 1
           },
-          "chainBonus": 100,
-          "bestChain": 2
+          "chainBonus": 400,
+          "bestChain": 3
         },
         "player": {
           "id": 0,
           "faction": "player",
           "hull": "vanguard",
-          "x": -6.315522342904161,
-          "y": -9.758485447787752,
+          "x": 9.726220671163775,
+          "y": -12.419495143578713,
           "tier": 0,
           "h": 0,
-          "fx": 0.5121763363609512,
-          "fy": -0.858880317897595,
-          "tx": 0.057511216879473595,
-          "ty": 0.9983448602226799,
-          "vx": -0.2047776544191027,
-          "vy": 0.34339637433357223,
-          "drive": -0.399818655961465,
-          "reverseTimer": 0.03333333333333333,
+          "fx": -0.949465059270064,
+          "fy": -0.31387274686613686,
+          "tx": -0.998846494820161,
+          "ty": 0.0480174945772711,
+          "vx": -6.171522885255418,
+          "vy": -2.04017285462989,
+          "drive": 6.500000000000002,
+          "reverseTimer": 0,
           "unit": "player",
           "armor": "medium",
           "gun": "cannon",
-          "sp": 5,
+          "sp": 6,
           "spMax": 8,
           "invincible": 0,
           "invincibleSource": null,
@@ -104,13 +106,13 @@
         "alive": true,
         "respawnAt": null,
         "spawnHeading": [
-          -0.07669649888473704,
-          -0.9970544855015815
+          -0.1643989873053573,
+          -0.9863939238321437
         ],
         "playerFc": {
           "target": null,
-          "sx": 0.057511216879473595,
-          "sy": 0.9983448602226799,
+          "sx": -0.998846494820161,
+          "sy": 0.0480174945772711,
           "solved": true,
           "exact": true,
           "reload": 0,
@@ -118,13 +120,13 @@
         },
         "bigGun": {
           "charges": 0,
-          "timer": 2.5999999999999956
+          "timer": 1.266666666666667
         },
         "drones": [
           {
             "phase": 0,
-            "target": 1,
-            "reload": 0.18333333333333313
+            "target": 2,
+            "reload": 0.23333333333333311
           }
         ],
         "supportWas": false,
@@ -139,129 +141,130 @@
         "charge": null,
         "enemies": [
           {
-            "id": 6,
+            "id": 7,
             "faction": "enemy",
-            "hull": "fast",
-            "x": -3.009470942120184,
-            "y": -21.533390720446153,
+            "hull": "medium",
+            "x": -10.397437576919858,
+            "y": -25.925338783282378,
             "tier": 0,
             "h": 0,
-            "fx": -0.9648929712003753,
-            "fy": -0.26264339726730584,
-            "tx": -0.38056123954030757,
-            "ty": 0.9247557206957655,
-            "vx": -4.041333876554868,
-            "vy": -1.1000491147835283,
-            "drive": 4.188375288429395,
+            "fx": 0.8870108331782218,
+            "fy": 0.461748613235034,
+            "tx": 0.8614815401118319,
+            "ty": 0.5077888892507852,
+            "vx": 0,
+            "vy": 0,
+            "drive": 0,
             "reverseTimer": 0,
-            "unit": "fast",
-            "armor": "light",
-            "gun": "rapid",
-            "sp": 2,
-            "spMax": 2,
-            "invincible": 0
+            "unit": "mortar",
+            "armor": "medium",
+            "gun": "light",
+            "sp": 4,
+            "spMax": 4,
+            "invincible": 0,
+            "specialShots": 1,
+            "attack": {
+              "kind": "mortar",
+              "stage": "recover",
+              "remaining": 1.4833333333333352,
+              "duration": 1.4,
+              "aim": {
+                "x": 11.573248141487314,
+                "y": -12.975008941531145
+              },
+              "direction": null,
+              "targetId": null,
+              "shot": 1
+            },
+            "absorb": true,
+            "warder": 8
+          },
+          {
+            "id": 8,
+            "faction": "enemy",
+            "hull": "medium",
+            "x": -14.032600254462672,
+            "y": -27.551520182046332,
+            "tier": 0,
+            "h": 0,
+            "fx": 0.9006952745148646,
+            "fy": 0.4344514040334002,
+            "tx": 0.8840632500492855,
+            "ty": 0.46736727518333443,
+            "vx": -1.4528096556172656,
+            "vy": -0.7007644122660323,
+            "drive": -1.612986874389657,
+            "reverseTimer": 0.31666666666666665,
+            "unit": "aegis",
+            "armor": "medium",
+            "gun": "light",
+            "sp": 6,
+            "spMax": 6,
+            "invincible": 0,
+            "wardAt": 12.5
+          },
+          {
+            "id": 9,
+            "faction": "enemy",
+            "hull": "light",
+            "x": -15.617267620710074,
+            "y": -25.93030893719629,
+            "tier": 0,
+            "h": 0,
+            "fx": 0.965038234201395,
+            "fy": 0.2621091500300085,
+            "tx": 0.918286108443272,
+            "ty": 0.39591744472820506,
+            "vx": 2.8062992125984256,
+            "vy": 0.7622047244094489,
+            "drive": 2.907966869230567,
+            "reverseTimer": 0,
+            "unit": "basic",
+            "armor": "medium",
+            "gun": "light",
+            "sp": 3,
+            "spMax": 3,
+            "invincible": 0,
+            "carrier": "support-charge",
+            "ace": "plated"
           }
         ],
         "brains": [
           {
-            "id": 6,
-            "role": "flanker",
+            "id": 7,
+            "role": "artillery",
             "rng": {
               "$x": "random"
             },
             "perception": {
               "sees": false,
-              "sightAt": 5.266666666666667,
-              "delay": 0.36117742585483936,
-              "lastX": -6.2904136587590385,
-              "lastY": -9.799736191741728,
-              "lastAt": 6.683333333333334,
+              "sightAt": {
+                "$n": "-Infinity"
+              },
+              "delay": 0,
+              "lastX": 0,
+              "lastY": 0,
+              "lastAt": {
+                "$n": "-Infinity"
+              },
               "known": false
             },
             "navigator": {
-              "path": {
-                "revision": 3,
-                "target": 965,
-                "breach": false,
-                "cost": 40.75,
-                "cells": [
-                  175,
-                  174,
-                  124,
-                  123,
-                  73,
-                  72,
-                  71,
-                  70,
-                  69,
-                  68,
-                  67,
-                  117,
-                  167,
-                  217,
-                  267,
-                  317,
-                  367,
-                  417,
-                  416,
-                  415,
-                  465,
-                  464,
-                  514,
-                  564,
-                  614,
-                  615,
-                  665,
-                  715,
-                  765,
-                  815,
-                  865,
-                  915,
-                  965
-                ],
-                "points": [
-                  [
-                    0.28112881287374314,
-                    -19.139841147436275
-                  ],
-                  [
-                    -2.5,
-                    -21.5
-                  ],
-                  [
-                    -7.5,
-                    -21.5
-                  ],
-                  [
-                    -8.5,
-                    -14.5
-                  ],
-                  [
-                    -10.5,
-                    -13.5
-                  ],
-                  [
-                    -10.5,
-                    -10.5
-                  ],
-                  [
-                    -9.895252513212075,
-                    -3.7554500096822583
-                  ]
-                ]
+              "path": null,
+              "index": 0,
+              "goalX": 0,
+              "goalY": 0,
+              "plannedAt": {
+                "$n": "-Infinity"
               },
-              "index": 2,
-              "goalX": -9.895252513212075,
-              "goalY": -3.7554500096822583,
-              "plannedAt": 9.2,
               "avoid": [],
               "avoidUntil": {
                 "$n": "-Infinity"
               },
               "stall": {
-                "ax": -2.802994728637935,
-                "ay": -21.464395129540545,
-                "at": 9.95,
+                "ax": -10.397437576919858,
+                "ay": -25.925338783282378,
+                "at": 9.983333333333333,
                 "level": 0,
                 "rungAt": {
                   "$n": "-Infinity"
@@ -272,15 +275,126 @@
                 "reversing": false,
                 "count": 0
               },
-              "replans": 27,
+              "replans": 0,
+              "wants": false
+            },
+            "fc": {
+              "target": null,
+              "sx": 0.8614815401118319,
+              "sy": 0.5077888892507852,
+              "solved": true,
+              "exact": true,
+              "reload": 2.08333333333334,
+              "glint": 0
+            },
+            "order": {
+              "target": null,
+              "point": [
+                11.573248141487314,
+                -12.975008941531145
+              ],
+              "face": null,
+              "fire": false,
+              "ready": false
+            },
+            "special": null,
+            "shots": 0,
+            "spot": null,
+            "yieldAt": null,
+            "yieldUntil": {
+              "$n": "-Infinity"
+            },
+            "settleUntil": {
+              "$n": "-Infinity"
+            },
+            "flankAt": null,
+            "flankBan": null,
+            "flankBanUntil": {
+              "$n": "-Infinity"
+            },
+            "engaged": false,
+            "goal": null,
+            "face": [
+              21.97068571840717,
+              12.950329841751232
+            ]
+          },
+          {
+            "id": 8,
+            "role": "aegis",
+            "rng": {
+              "$x": "random"
+            },
+            "perception": {
+              "sees": false,
+              "sightAt": {
+                "$n": "-Infinity"
+              },
+              "delay": 0,
+              "lastX": 0,
+              "lastY": 0,
+              "lastAt": {
+                "$n": "-Infinity"
+              },
+              "known": false
+            },
+            "navigator": {
+              "path": {
+                "revision": 1,
+                "target": 317,
+                "breach": false,
+                "cost": 6,
+                "cells": [
+                  323,
+                  322,
+                  321,
+                  320,
+                  319,
+                  318,
+                  317
+                ],
+                "points": [
+                  [
+                    -13.625999788079358,
+                    -27.35539597833492
+                  ],
+                  [
+                    -19.586750975105108,
+                    -27.293297578321948
+                  ]
+                ]
+              },
+              "index": 1,
+              "goalX": -19.586750975105108,
+              "goalY": -27.293297578321948,
+              "plannedAt": 9.683333333333334,
+              "avoid": [],
+              "avoidUntil": {
+                "$n": "-Infinity"
+              },
+              "stall": {
+                "ax": -13.625999788079358,
+                "ay": -27.35539597833492,
+                "at": 9.683333333333334,
+                "level": 0,
+                "rungAt": {
+                  "$n": "-Infinity"
+                },
+                "reverseUntil": {
+                  "$n": "-Infinity"
+                },
+                "reversing": false,
+                "count": 0
+              },
+              "replans": 4,
               "wants": true
             },
             "fc": {
               "target": null,
-              "sx": -0.3805612395403075,
-              "sy": 0.9247557206957654,
+              "sx": 0,
+              "sy": 0,
               "solved": false,
-              "exact": true,
+              "exact": false,
               "reload": 0,
               "glint": 0
             },
@@ -292,65 +406,125 @@
               "ready": false
             },
             "special": null,
-            "shots": 1,
+            "shots": 0,
             "spot": null,
-            "yieldAt": [
-              3.7529832976245263,
-              -14.372526047535144
-            ],
-            "yieldUntil": 7.7,
+            "yieldAt": null,
+            "yieldUntil": {
+              "$n": "-Infinity"
+            },
             "settleUntil": {
               "$n": "-Infinity"
             },
-            "flankAt": {
-              "$r": 0
-            },
+            "flankAt": null,
             "flankBan": null,
             "flankBanUntil": {
               "$n": "-Infinity"
             },
             "engaged": false,
             "goal": {
-              "at": {
-                "$r": 0
+              "at": [
+                -18.372703181568763,
+                -27.232640139450712
+              ],
+              "radius": 1.2
+            },
+            "face": [
+              25.581634901689696,
+              14.564831833644087
+            ]
+          },
+          {
+            "id": 9,
+            "role": "hunter",
+            "rng": {
+              "$x": "random"
+            },
+            "perception": {
+              "sees": false,
+              "sightAt": {
+                "$n": "-Infinity"
               },
-              "radius": 1,
-              "avoid": [
-                517,
-                518,
-                519,
-                566,
-                567,
-                568,
-                569,
-                570,
-                616,
-                617,
-                618,
-                619,
-                620,
-                621,
-                666,
-                667,
-                668,
-                669,
-                670,
-                671,
-                716,
-                717,
-                718,
-                719,
-                720,
-                767,
-                768,
-                769,
-                770
-              ]
+              "delay": 0,
+              "lastX": 0,
+              "lastY": 0,
+              "lastAt": {
+                "$n": "-Infinity"
+              },
+              "known": false
+            },
+            "navigator": {
+              "path": null,
+              "index": 0,
+              "goalX": 0,
+              "goalY": 0,
+              "plannedAt": {
+                "$n": "-Infinity"
+              },
+              "avoid": [],
+              "avoidUntil": {
+                "$n": "-Infinity"
+              },
+              "stall": {
+                "ax": -15.66403927425338,
+                "ay": -25.943012349269782,
+                "at": 9.983333333333333,
+                "level": 0,
+                "rungAt": {
+                  "$n": "-Infinity"
+                },
+                "reverseUntil": {
+                  "$n": "-Infinity"
+                },
+                "reversing": false,
+                "count": 0
+              },
+              "replans": 0,
+              "wants": true
+            },
+            "fc": {
+              "target": null,
+              "sx": 0,
+              "sy": 0,
+              "solved": false,
+              "exact": false,
+              "reload": 0,
+              "glint": 0
+            },
+            "order": {
+              "target": null,
+              "point": null,
+              "face": null,
+              "fire": false,
+              "ready": false
+            },
+            "special": null,
+            "shots": 0,
+            "spot": null,
+            "yieldAt": null,
+            "yieldUntil": {
+              "$n": "-Infinity"
+            },
+            "settleUntil": {
+              "$n": "-Infinity"
+            },
+            "flankAt": null,
+            "flankBan": null,
+            "flankBanUntil": {
+              "$n": "-Infinity"
+            },
+            "engaged": false,
+            "goal": {
+              "at": [
+                11.573248141487314,
+                -12.975008941531145
+              ],
+              "key": "player",
+              "radius": 7
             },
             "face": null
           }
         ],
-        "nextId": 7,
+        "nextId": 10,
         "beacon": {
           "id": -1,
           "faction": "player",
@@ -358,7 +532,7 @@
           "armor": "structure",
           "beacon": true,
           "x": 1,
-          "y": 6,
+          "y": 11,
           "tier": 0,
           "h": 0,
           "fx": 1,
@@ -367,8 +541,8 @@
           "ty": 0,
           "vx": 0,
           "vy": 0,
-          "sp": 12,
-          "spMax": 12,
+          "sp": 20,
+          "spMax": 20,
           "invincible": 0
         },
         "convoy": null,
@@ -377,8 +551,8 @@
             "id": 1,
             "faction": "enemy",
             "hull": "heavy",
-            "x": -6,
-            "y": -7,
+            "x": -9,
+            "y": -9,
             "tier": 0,
             "h": 0,
             "fx": -0.14834045293024462,
@@ -395,17 +569,17 @@
             "strongpoint": true,
             "name": "西碉堡",
             "form": null,
-            "hx": -6,
-            "hy": -7,
-            "sp": 7,
+            "hx": -9,
+            "hy": -9,
+            "sp": 18,
             "spMax": 18
           },
           {
             "id": 2,
             "faction": "enemy",
             "hull": "heavy",
-            "x": 1.5,
-            "y": -9,
+            "x": 1,
+            "y": -12,
             "tier": 0,
             "h": 0,
             "fx": 0,
@@ -422,24 +596,26 @@
             "strongpoint": true,
             "name": "中碉堡",
             "form": null,
-            "hx": 1.5,
-            "hy": -9,
-            "sp": 18,
+            "hx": 1,
+            "hy": -12,
+            "sp": 0.75,
             "spMax": 18
           },
           {
             "id": 3,
             "faction": "enemy",
             "hull": "heavy",
-            "x": 7.5,
-            "y": -7.8,
+            "x": 11,
+            "y": -10,
             "tier": 0,
             "h": 0,
             "fx": -0.09950371902099893,
             "fy": 0.9950371902099893,
             "tx": -0.09950371902099893,
             "ty": 0.9950371902099893,
-            "vx": 0,
+            "vx": {
+              "$n": "-0"
+            },
             "vy": 0,
             "drive": 0,
             "reverseTimer": 0,
@@ -449,9 +625,9 @@
             "strongpoint": true,
             "name": "东碉堡",
             "form": null,
-            "hx": 7.5,
-            "hy": -7.8,
-            "sp": 18,
+            "hx": 11,
+            "hy": -10,
+            "sp": 0,
             "spMax": 18
           }
         ],
@@ -477,45 +653,35 @@
           "cooldown": {
             "$m": [
               [
-                5,
-                9
-              ],
-              [
                 4,
-                7.65
-              ],
-              [
-                6,
-                8.2
+                7.883333333333333
               ]
             ]
           },
           "special": null,
           "flankers": {
-            "$s": [
-              6
-            ]
+            "$s": []
           },
           "objective": [
-            -6,
-            -7
+            -9,
+            -9
           ],
           "known": {
-            "x": -6.310018158685417,
-            "y": -9.767612234965423,
-            "fx": 0.5121763363609512,
-            "fy": -0.858880317897595,
-            "at": 7.5
+            "x": 11.573248141487314,
+            "y": -12.975008941531145,
+            "fx": -0.465238741740868,
+            "fy": -0.8851852422986807,
+            "at": 6.383333333333333
           }
         },
         "shells": {
           "shells": [],
-          "nextShellId": 25
+          "nextShellId": 21
         },
         "world": {
           "step": 600,
-          "worldRevision": 3,
-          "sightRevision": 3,
+          "worldRevision": 1,
+          "sightRevision": 1,
           "rng": 3704507820,
           "nextFire": 1,
           "chunks": [
@@ -526,7 +692,7 @@
             },
             {
               "id": 1,
-              "state": "cleared",
+              "state": "whole",
               "hits": 0
             },
             {
@@ -541,7 +707,7 @@
             },
             {
               "id": 4,
-              "state": "cracked",
+              "state": "whole",
               "hits": 0
             },
             {
@@ -563,6 +729,26 @@
               "state": "intact",
               "tick": null,
               "sections": [
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
                 {
                   "state": "intact",
                   "due": null,
@@ -655,14 +841,13 @@
           "cover": [],
           "fires": [],
           "broken": [
-            71,
-            43
+            45
           ],
           "storm": {
             "front": 0,
-            "s": -7.560664005887709,
-            "lo": -14.560664005887709,
-            "hi": -0.560664005887709,
+            "s": -19.54766513173613,
+            "lo": -26.54766513173613,
+            "hi": -12.547665131736132,
             "ux": 0.9438583563660174,
             "uy": 0.33035042472810605
           }
@@ -722,12 +907,12 @@
           "mineCharges": 0,
           "drone": {
             "on": false,
-            "lastHit": 7.083333333333333,
-            "next": 17.083333333333332
+            "lastHit": 9.466666666666667,
+            "next": 19.46666666666667
           },
           "plate": {
             "on": false,
-            "lastHit": 7.083333333333333
+            "lastHit": 9.466666666666667
           },
           "burstLeft": 0,
           "burstPending": 0,
@@ -736,38 +921,38 @@
           "momentum": {
             "chain": {
               "multiplier": 1,
-              "lastKillAt": 7.5
+              "lastKillAt": null
             },
             "overdrive": {
               "active": false,
               "until": 0
             },
-            "support": 3
+            "support": 5
           }
         },
         "phase": 0,
         "objective": {
           "kind": "breach",
           "status": "active",
-          "progress": 0,
+          "progress": 0.3333333333333333,
           "markers": [
-            {
-              "$r": 1
-            },
-            {
-              "$r": 2
-            },
-            {
-              "$r": 3
-            }
+            [
+              -9,
+              -9
+            ],
+            [
+              1,
+              -12
+            ]
           ],
           "cause": null,
           "points": [
             {
               "name": "西碉堡",
-              "at": {
-                "$r": 1
-              },
+              "at": [
+                -9,
+                -9
+              ],
               "facing": [
                 -0.14834045293024462,
                 0.9889363528682975
@@ -778,9 +963,10 @@
             },
             {
               "name": "中碉堡",
-              "at": {
-                "$r": 2
-              },
+              "at": [
+                1,
+                -12
+              ],
               "facing": [
                 0,
                 1
@@ -791,9 +977,10 @@
             },
             {
               "name": "东碉堡",
-              "at": {
-                "$r": 3
-              },
+              "at": [
+                11,
+                -10
+              ],
               "facing": [
                 -0.09950371902099893,
                 0.9950371902099893
@@ -804,8 +991,8 @@
             }
           ],
           "total": 3,
-          "destroyed": 0,
-          "sp": 43,
+          "destroyed": 1,
+          "sp": 18.75,
           "spMax": 54
         },
         "intermission": null,
@@ -815,13 +1002,13 @@
           "cap": 5,
           "fired": [
             true,
-            false,
+            true,
             false,
             false
           ],
           "queue": [],
-          "timer": -6.783333333333313,
-          "spawned": 3,
+          "timer": -0.3833333333333312,
+          "spawned": 6,
           "blocked": 0,
           "emptySince": null
         },
@@ -845,33 +1032,7699 @@
       }
     },
     "nav": {
-      "revision": 3,
-      "lastBuild": 291,
-      "builds": 12,
+      "revision": 1,
+      "lastBuild": 533,
+      "builds": 17,
       "fields": [
         {
           "key": "objective",
-          "revision": 3,
-          "goal": 819,
+          "revision": 0,
+          "goal": 1753,
           "at": [
-            -6,
-            -7
+            -9,
+            -9
           ],
           "radius": 3,
           "breach": true,
-          "step": 273
+          "step": 0,
+          "dist": {
+            "$t": "Float64Array",
+            "v": [
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              36,
+              36.5,
+              37.5,
+              38.5,
+              39.5,
+              40.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              25.75,
+              25.75,
+              26.75,
+              27.75,
+              28.75,
+              29.75,
+              30.75,
+              31.75,
+              32.75,
+              33.75,
+              33.5,
+              32.5,
+              31.5,
+              30.5,
+              29.5,
+              30.5,
+              31.5,
+              32.5,
+              33.5,
+              34.5,
+              35.25,
+              36.25,
+              37.25,
+              38.25,
+              39.25,
+              40.5,
+              41.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              35.25,
+              33.75,
+              32.75,
+              31.75,
+              30.75,
+              29.75,
+              30.25,
+              29.25,
+              28.25,
+              27.25,
+              26.25,
+              25.25,
+              24.25,
+              24.25,
+              24.5,
+              25.5,
+              26.5,
+              27.5,
+              28.5,
+              29.5,
+              30.5,
+              31.5,
+              32.5,
+              32.25,
+              31.25,
+              30.25,
+              29.25,
+              28.25,
+              29.25,
+              30.25,
+              31.25,
+              32.25,
+              33.25,
+              34.25,
+              35.25,
+              36.25,
+              37.25,
+              38.25,
+              39.25,
+              40.25,
+              41.5,
+              42.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              33.75,
+              32.5,
+              31.5,
+              30.5,
+              29.5,
+              28.5,
+              29,
+              28,
+              27,
+              26,
+              25,
+              24,
+              23,
+              23,
+              23.5,
+              24.5,
+              25.5,
+              26.5,
+              27.5,
+              28.5,
+              29.5,
+              30.5,
+              31.5,
+              31.25,
+              30.25,
+              29.25,
+              28.25,
+              27.25,
+              28.25,
+              29.25,
+              30.25,
+              31.25,
+              32.25,
+              33.25,
+              34.25,
+              35.25,
+              36.25,
+              37.25,
+              38.25,
+              39.25,
+              40.25,
+              41.25,
+              42.5,
+              43.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              33.75,
+              32.5,
+              31.5,
+              30.5,
+              29.5,
+              28.5,
+              27.5,
+              28,
+              27,
+              26,
+              25,
+              24,
+              23,
+              22,
+              22,
+              22.5,
+              23.5,
+              24.5,
+              25.5,
+              26.5,
+              27.5,
+              28.5,
+              29.5,
+              30.5,
+              30.25,
+              29.25,
+              28.25,
+              27.25,
+              26.25,
+              27.25,
+              28.25,
+              29.25,
+              30.25,
+              31.25,
+              32.25,
+              33.25,
+              34.25,
+              35.25,
+              36.25,
+              37.25,
+              38.25,
+              39.25,
+              40.25,
+              41.25,
+              42.25,
+              43.5,
+              45,
+              46.5,
+              47.5,
+              48.5,
+              49.5,
+              51,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              34.25,
+              32.75,
+              31.5,
+              30.5,
+              29.5,
+              28.5,
+              27.5,
+              26.5,
+              27,
+              26,
+              25,
+              24,
+              23,
+              22,
+              21,
+              21,
+              21.5,
+              22.5,
+              23.5,
+              24.5,
+              25.5,
+              26.75,
+              28.25,
+              29.5,
+              30.25,
+              29.25,
+              28.25,
+              27.25,
+              26.25,
+              25.25,
+              26.25,
+              27.25,
+              28.25,
+              29.25,
+              30.25,
+              31.25,
+              32.25,
+              33.25,
+              34.25,
+              35.5,
+              37,
+              38.25,
+              39.25,
+              40.25,
+              41.25,
+              42.25,
+              43.25,
+              44.25,
+              45.25,
+              46.25,
+              47.25,
+              48.25,
+              49.5,
+              50.5,
+              51.5,
+              52.5,
+              53.5,
+              54.5,
+              55.5,
+              56.5,
+              57.5,
+              58.5,
+              59.5,
+              61,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              32.75,
+              31.5,
+              30.5,
+              29.5,
+              28.5,
+              27.5,
+              26.5,
+              25.5,
+              26,
+              25,
+              24,
+              23,
+              22,
+              21,
+              20,
+              20,
+              20.5,
+              21.5,
+              22.5,
+              23.75,
+              25.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              30.75,
+              29.5,
+              28.25,
+              27.25,
+              26.25,
+              25.25,
+              24.25,
+              25.25,
+              26.25,
+              27.25,
+              28.25,
+              29.25,
+              30.25,
+              31.25,
+              32.5,
+              34,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              39.5,
+              40.5,
+              41.25,
+              42.25,
+              41.25,
+              42.25,
+              43.25,
+              44.25,
+              45.25,
+              46.25,
+              47.25,
+              48.25,
+              49.25,
+              50.25,
+              51.25,
+              52.25,
+              53.25,
+              54.25,
+              55.25,
+              56.25,
+              57.25,
+              58.25,
+              59.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              30.75,
+              29.5,
+              28.5,
+              27.5,
+              26.5,
+              25.5,
+              24.5,
+              25,
+              24,
+              23,
+              22,
+              21,
+              20,
+              19,
+              19,
+              19.5,
+              20.5,
+              21.75,
+              23.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              28.5,
+              27.25,
+              26.25,
+              25.25,
+              24.25,
+              23.25,
+              24.25,
+              25.25,
+              26.25,
+              27.25,
+              28.25,
+              29.25,
+              30.25,
+              31.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              42,
+              41.25,
+              41.25,
+              40.25,
+              41.25,
+              42.25,
+              43.25,
+              44.25,
+              45.25,
+              46.25,
+              47.25,
+              48.25,
+              49.25,
+              50.25,
+              51.25,
+              52.25,
+              53.25,
+              54.25,
+              55.25,
+              56.25,
+              57.25,
+              58.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              28.75,
+              27.5,
+              26.5,
+              25.5,
+              24.5,
+              23.5,
+              24,
+              23,
+              22,
+              21,
+              20,
+              19,
+              18,
+              18,
+              18.5,
+              19.75,
+              21.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              26.5,
+              25.25,
+              24.25,
+              23.25,
+              22.25,
+              23.25,
+              24.25,
+              25.25,
+              26.25,
+              27.25,
+              28.25,
+              29.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              40,
+              40.25,
+              39.25,
+              40.25,
+              41.25,
+              42.25,
+              43.25,
+              44.25,
+              45.25,
+              46.25,
+              47.25,
+              48.25,
+              49.25,
+              50.25,
+              51.25,
+              52.25,
+              53.25,
+              54.25,
+              55.25,
+              56.25,
+              57.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              68.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              26.75,
+              25.5,
+              24.5,
+              23.5,
+              22.5,
+              23,
+              22,
+              21,
+              20,
+              19,
+              18,
+              17,
+              17,
+              17.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              25.5,
+              24.25,
+              23.25,
+              22.25,
+              21.25,
+              22.25,
+              23.25,
+              24.25,
+              25.25,
+              26.25,
+              27.25,
+              28.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38.5,
+              39.25,
+              38.25,
+              39.25,
+              40.25,
+              41.25,
+              42.25,
+              43.25,
+              44.25,
+              45.25,
+              46.25,
+              47.25,
+              48.25,
+              49.25,
+              50.25,
+              51.25,
+              52.25,
+              53.25,
+              54.25,
+              55.25,
+              56.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              68.25,
+              67,
+              66.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              24.75,
+              23.5,
+              22.5,
+              21.5,
+              22.75,
+              21.75,
+              20.25,
+              19,
+              18,
+              17,
+              16,
+              16,
+              15.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              25.5,
+              24.25,
+              23.25,
+              22.25,
+              21.25,
+              20.25,
+              21.25,
+              22.25,
+              23.25,
+              24.25,
+              25.25,
+              26.25,
+              27.25,
+              28.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38,
+              37.25,
+              38.25,
+              37.25,
+              38.25,
+              39.25,
+              40.25,
+              41.25,
+              42.25,
+              43.25,
+              44.25,
+              45.25,
+              46.25,
+              47.25,
+              48.25,
+              49.25,
+              50.25,
+              51.25,
+              52.25,
+              53.25,
+              54.25,
+              55.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              68.75,
+              67.25,
+              66,
+              65,
+              64.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              22.75,
+              21.5,
+              20.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              19.25,
+              17.75,
+              16.25,
+              14.75,
+              15,
+              14.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              26,
+              24.5,
+              23.25,
+              22.25,
+              21.25,
+              20.25,
+              19.25,
+              20.25,
+              21.25,
+              22.25,
+              23.5,
+              25,
+              26.5,
+              28,
+              29.5,
+              31,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              36.5,
+              36.25,
+              37.25,
+              36.25,
+              37.25,
+              38.25,
+              39.25,
+              40.25,
+              41.25,
+              42.25,
+              43.25,
+              44.25,
+              45.5,
+              47,
+              48.5,
+              49.75,
+              50.75,
+              51.75,
+              52.75,
+              53.75,
+              54.75,
+              56,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              67.25,
+              66,
+              65,
+              64,
+              63,
+              62.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              21.75,
+              20.25,
+              18.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              13.25,
+              14,
+              13,
+              12.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              30,
+              28.5,
+              27,
+              25.5,
+              24,
+              22.5,
+              21,
+              19.5,
+              18,
+              19,
+              20.5,
+              22,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              35,
+              35.25,
+              36.25,
+              35.25,
+              36.25,
+              37.25,
+              38.25,
+              39.25,
+              40.25,
+              41.25,
+              42.25,
+              43.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51,
+              52,
+              52.75,
+              53.75,
+              54.75,
+              55.75,
+              57,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              67.25,
+              66,
+              65,
+              64,
+              63,
+              62,
+              61.25,
+              61.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              18.75,
+              17.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              11.75,
+              13,
+              12,
+              11.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              16.5,
+              17.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              33.5,
+              34.25,
+              35.25,
+              34.25,
+              35.25,
+              36.25,
+              37.25,
+              38.25,
+              39.25,
+              40.25,
+              41.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              54,
+              55,
+              56,
+              56.75,
+              58,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              67.75,
+              66.25,
+              65,
+              64,
+              63,
+              62,
+              61,
+              60,
+              59.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              17.25,
+              15.75,
+              14.25,
+              13.25,
+              12.25,
+              11.25,
+              10.25,
+              9.25,
+              10.25,
+              11.75,
+              11,
+              9.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              15,
+              16,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              31.5,
+              29,
+              28,
+              28.5,
+              29.5,
+              31,
+              32.25,
+              33.25,
+              34.25,
+              33.25,
+              34.25,
+              35.25,
+              36.25,
+              37.25,
+              38.25,
+              39.5,
+              41,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              53.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              58,
+              59.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              66.25,
+              65,
+              64,
+              63,
+              62,
+              61,
+              60,
+              59,
+              58.25,
+              58.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              14.25,
+              13,
+              12,
+              11,
+              10,
+              9,
+              8,
+              8.75,
+              10.25,
+              9.75,
+              8.25,
+              6.75,
+              5.25,
+              4.5,
+              5.5,
+              6.5,
+              7.5,
+              8.5,
+              9.5,
+              10.5,
+              11.5,
+              12.5,
+              13.5,
+              14.5,
+              17,
+              20.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              33.5,
+              30,
+              27.75,
+              26.75,
+              27.25,
+              28.25,
+              29.5,
+              31,
+              32.5,
+              33,
+              32.25,
+              33.25,
+              34.25,
+              35.25,
+              36.25,
+              37.5,
+              39,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51.75,
+              52.25,
+              53.25,
+              54.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              66.25,
+              65,
+              64,
+              63,
+              62,
+              61,
+              60,
+              59,
+              58,
+              57,
+              56.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              13.75,
+              12.25,
+              11,
+              10,
+              9,
+              8,
+              7,
+              7.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              5.25,
+              4,
+              3.25,
+              4.25,
+              5.25,
+              6.25,
+              7.25,
+              8.25,
+              9.25,
+              10.25,
+              11.25,
+              12.25,
+              13.25,
+              15.25,
+              18.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              32,
+              28.75,
+              26.75,
+              25.75,
+              26.25,
+              27.5,
+              29,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              31.5,
+              31.25,
+              32.25,
+              33.25,
+              34.25,
+              35.25,
+              36.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              50.25,
+              51,
+              52,
+              53,
+              54.25,
+              55.25,
+              56.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              66.75,
+              65.25,
+              64,
+              63,
+              62,
+              61,
+              60,
+              59,
+              58,
+              57,
+              56,
+              55.25,
+              56.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              11.25,
+              10,
+              9,
+              8,
+              7,
+              6,
+              5.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              2.75,
+              2.25,
+              3.25,
+              4.25,
+              5.25,
+              6.5,
+              7.75,
+              8.75,
+              9.75,
+              10.75,
+              11.75,
+              12.75,
+              14.75,
+              18,
+              21.5,
+              25,
+              28.5,
+              27.75,
+              25.75,
+              24.75,
+              25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              30,
+              30.25,
+              31.25,
+              32.25,
+              33.25,
+              34.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              48.75,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56.25,
+              57.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              65.25,
+              64,
+              63,
+              62,
+              61,
+              60,
+              59,
+              58,
+              57,
+              56,
+              55,
+              54,
+              55.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              10.75,
+              9.25,
+              8,
+              7,
+              6,
+              5,
+              4.25,
+              3.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              1.5,
+              1.25,
+              1.25,
+              2.25,
+              3.5,
+              5,
+              6.5,
+              8,
+              9.5,
+              10.75,
+              11.75,
+              12.75,
+              13.75,
+              15,
+              17.5,
+              {
+                "$n": "Infinity"
+              },
+              28.5,
+              29,
+              26.5,
+              25,
+              23.75,
+              23.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              28,
+              28.5,
+              29.25,
+              30.25,
+              31.25,
+              32.5,
+              34,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              46.75,
+              47.25,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              65.25,
+              64,
+              63,
+              62,
+              61,
+              60,
+              59,
+              58,
+              57,
+              56,
+              55,
+              54,
+              53,
+              54.25,
+              55.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              8.25,
+              7,
+              6,
+              5,
+              4,
+              3,
+              2,
+              1.25,
+              0,
+              0,
+              0,
+              0,
+              1.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              10,
+              10.25,
+              11.25,
+              12.25,
+              13.25,
+              14.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              22.5,
+              22.25,
+              23.5,
+              24.5,
+              25.5,
+              26.5,
+              27.25,
+              28.25,
+              29.25,
+              30.5,
+              32,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              45.75,
+              45.25,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              64.25,
+              63,
+              62,
+              61,
+              60,
+              59,
+              58,
+              57,
+              56,
+              55,
+              54,
+              53,
+              52,
+              53,
+              54.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              7.75,
+              6.25,
+              5,
+              4,
+              3,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              8.5,
+              9.25,
+              10.25,
+              11.25,
+              12.25,
+              13.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              21,
+              21.25,
+              22.25,
+              23.25,
+              24.25,
+              25.25,
+              26.25,
+              27.25,
+              28.25,
+              29.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              44.25,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              63.25,
+              62,
+              61,
+              60,
+              59,
+              58,
+              57,
+              56,
+              55,
+              54,
+              53,
+              52,
+              51,
+              52,
+              53.25,
+              54.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              6.25,
+              5,
+              4,
+              3,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              5.5,
+              6.5,
+              7.25,
+              8.25,
+              9.25,
+              10.25,
+              11.25,
+              12.25,
+              13.5,
+              14.5,
+              15.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              19.5,
+              20.25,
+              21.25,
+              22.25,
+              23.25,
+              24.25,
+              25.25,
+              26.25,
+              27.25,
+              28.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              44.25,
+              43,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              62.25,
+              61,
+              60,
+              61,
+              59.75,
+              58.25,
+              56.75,
+              55.25,
+              54,
+              53,
+              52,
+              51,
+              50,
+              51,
+              52,
+              53.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              6.25,
+              5,
+              4,
+              3,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              2.5,
+              3.5,
+              4.25,
+              5.25,
+              6.25,
+              7.25,
+              8.25,
+              9.25,
+              10.25,
+              11.25,
+              12.25,
+              13.25,
+              14.25,
+              15.5,
+              16.5,
+              17.5,
+              18.25,
+              19.25,
+              20.25,
+              21.25,
+              22.25,
+              23.25,
+              24.25,
+              25.25,
+              26.25,
+              27.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              43.25,
+              42,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              61.25,
+              60,
+              59,
+              59.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              53.25,
+              52,
+              51,
+              50,
+              49,
+              50,
+              51,
+              52.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              7.75,
+              6.25,
+              5.25,
+              3.75,
+              2.25,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1.25,
+              2.25,
+              3.25,
+              4.25,
+              5.25,
+              6.25,
+              7.25,
+              8.25,
+              9.25,
+              10.25,
+              11.25,
+              12.25,
+              13.25,
+              14.25,
+              15.25,
+              16.25,
+              17.25,
+              18.25,
+              19.25,
+              20.25,
+              21.25,
+              22.25,
+              23.25,
+              24.25,
+              25.5,
+              27,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              42.25,
+              41,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              60.25,
+              59,
+              58,
+              58.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              52.25,
+              51,
+              50,
+              49,
+              48,
+              49,
+              50,
+              51.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              2.25,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23.25,
+              24.5,
+              25.5,
+              27,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              39.75,
+              40,
+              41,
+              42,
+              43,
+              44.25,
+              45.75,
+              47.25,
+              48.75,
+              50,
+              51,
+              52,
+              53.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              59.25,
+              58,
+              57,
+              56.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51.25,
+              50,
+              49,
+              48,
+              47,
+              48,
+              49,
+              50.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              3.25,
+              2,
+              1,
+              1,
+              1,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38.25,
+              39,
+              40,
+              41,
+              42.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51.25,
+              52,
+              53,
+              54.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              58.25,
+              57,
+              56,
+              55.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              50.25,
+              49,
+              48,
+              47,
+              46,
+              47,
+              48,
+              49,
+              50.25,
+              51.25,
+              52.25,
+              53.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              4.25,
+              3,
+              2,
+              2,
+              2,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              34.25,
+              35.25,
+              36.25,
+              37,
+              38,
+              39,
+              40,
+              41.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51.25,
+              51,
+              52,
+              53.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              57.25,
+              56,
+              55,
+              54,
+              53.25,
+              52.25,
+              51.25,
+              50.25,
+              49,
+              48,
+              47,
+              46,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              5.75,
+              4.25,
+              3,
+              3,
+              3,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26.25,
+              27.75,
+              29.25,
+              30.75,
+              32.25,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              49.75,
+              50,
+              51,
+              52.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              56.25,
+              55,
+              54,
+              53,
+              52,
+              51,
+              50,
+              49,
+              48,
+              47,
+              46,
+              45,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              5.25,
+              4,
+              4,
+              4,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              48.25,
+              49,
+              50,
+              51.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              55.25,
+              54,
+              53,
+              52,
+              51,
+              50,
+              49,
+              48,
+              47,
+              46,
+              45,
+              44,
+              43,
+              44,
+              45,
+              46.25,
+              47.75,
+              49.25,
+              50.75,
+              52.25,
+              53.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              6.25,
+              5,
+              5,
+              5,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41.25,
+              42.75,
+              44.25,
+              45.75,
+              47,
+              48,
+              49,
+              50.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              54.25,
+              53,
+              52,
+              51,
+              50,
+              49,
+              48,
+              47,
+              46,
+              45,
+              44,
+              43,
+              42,
+              43,
+              44.25,
+              45.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              53.75,
+              55.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              7.25,
+              6,
+              6,
+              6,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35.25,
+              36.25,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              53.25,
+              52,
+              51,
+              50,
+              49,
+              48,
+              47,
+              46,
+              45,
+              44,
+              43,
+              42,
+              41,
+              42,
+              43.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              11.25,
+              9.75,
+              8.25,
+              7,
+              7,
+              7,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31.25,
+              32.25,
+              33.25,
+              34.25,
+              35.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38.25,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              52.25,
+              51,
+              50,
+              49,
+              48,
+              47,
+              46,
+              45,
+              44,
+              43,
+              42,
+              41,
+              40,
+              41,
+              42.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              11.25,
+              10,
+              9,
+              8,
+              8,
+              8,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              40.25,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              52.75,
+              51.5,
+              50.5,
+              49.5,
+              48.5,
+              47.5,
+              46.5,
+              45.25,
+              43.75,
+              42.25,
+              41,
+              40,
+              39,
+              40.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              19.25,
+              17.75,
+              16.25,
+              14.75,
+              13.25,
+              12,
+              11,
+              10,
+              9,
+              9,
+              9,
+              9,
+              10,
+              11,
+              12.25,
+              13.25,
+              14.25,
+              15.25,
+              16,
+              17,
+              18,
+              19.25,
+              20.25,
+              21.25,
+              22.25,
+              23.25,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              41.75,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49.25,
+              50.25,
+              51.25,
+              52.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              54.25,
+              52.75,
+              51.75,
+              50.75,
+              49.75,
+              48.75,
+              47.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              40.25,
+              39,
+              38,
+              38.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              18.25,
+              17,
+              16,
+              15,
+              14,
+              13,
+              12,
+              11,
+              10,
+              10,
+              10,
+              10,
+              11,
+              12.25,
+              13.75,
+              15.75,
+              16.75,
+              16.75,
+              17.25,
+              18,
+              19,
+              20.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              25.25,
+              26.25,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34.25,
+              35.75,
+              37.25,
+              38.75,
+              40.25,
+              41.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              43.25,
+              43.25,
+              44.25,
+              45.25,
+              46.25,
+              47,
+              48,
+              49.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              55.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              39.25,
+              38,
+              37,
+              37.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              20.25,
+              19,
+              18,
+              17,
+              16,
+              15.25,
+              14,
+              13,
+              12,
+              11,
+              11,
+              11,
+              11,
+              12.25,
+              14.75,
+              16.25,
+              19.25,
+              20.25,
+              18.25,
+              18.5,
+              19,
+              20,
+              21.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              28.25,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              47.75,
+              48,
+              49,
+              50.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38.25,
+              37,
+              36,
+              35.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              21.75,
+              20.25,
+              19,
+              18,
+              17.25,
+              {
+                "$n": "Infinity"
+              },
+              15.25,
+              14.25,
+              13.25,
+              12,
+              12,
+              12,
+              12.25,
+              13.75,
+              16.25,
+              19.75,
+              22.75,
+              21.25,
+              19.75,
+              19.5,
+              20,
+              21,
+              22.25,
+              23.75,
+              25.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              29.75,
+              30.25,
+              31,
+              32,
+              33.25,
+              34.25,
+              35.25,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              49.25,
+              49,
+              50,
+              51.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              68.25,
+              68.75,
+              70.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              50.25,
+              48.75,
+              47.75,
+              46.75,
+              45.75,
+              45.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              37.25,
+              36,
+              35,
+              34.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              21.25,
+              20,
+              19,
+              18.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              13.25,
+              13.25,
+              13,
+              13.75,
+              16.25,
+              19.75,
+              23.25,
+              23.75,
+              22.25,
+              21,
+              20.5,
+              21,
+              22,
+              23,
+              24,
+              25.25,
+              26.75,
+              28.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              31.75,
+              32,
+              33.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              37.25,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43.25,
+              44.75,
+              46.25,
+              47.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              50.75,
+              50,
+              51,
+              52.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              66.75,
+              67.5,
+              68.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51.25,
+              49.75,
+              48.75,
+              47.5,
+              46.5,
+              45.5,
+              44.5,
+              44.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              36.75,
+              35.25,
+              34,
+              33,
+              32.5,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              22.25,
+              21,
+              20.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              14.75,
+              14.25,
+              16.25,
+              19.75,
+              23.25,
+              25.75,
+              24.25,
+              23,
+              22,
+              21.5,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28.25,
+              29.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              33.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              39.25,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              52.25,
+              51,
+              52,
+              53.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              65.25,
+              66.5,
+              67.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              49.75,
+              48.5,
+              47.5,
+              46.5,
+              45.5,
+              44.5,
+              43.5,
+              42.75,
+              41.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              34.25,
+              33,
+              32,
+              31,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              23.25,
+              22,
+              21.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              16.25,
+              15.75,
+              18.25,
+              21.75,
+              25.25,
+              24.75,
+              25,
+              24,
+              23,
+              22.75,
+              23.25,
+              24.25,
+              25.25,
+              26,
+              27,
+              28,
+              29,
+              30.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              34.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              41.25,
+              42.25,
+              43.25,
+              44,
+              45,
+              46,
+              47,
+              48.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              53.25,
+              52,
+              53,
+              54.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              63.75,
+              65.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              48.75,
+              47.5,
+              46.5,
+              45.5,
+              44.5,
+              43.5,
+              42.5,
+              41.5,
+              40.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              33.25,
+              32,
+              30.875,
+              29.375,
+              27.625,
+              25.875,
+              24.5,
+              23.25,
+              23.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              18.75,
+              17.5,
+              17,
+              18.25,
+              20.75,
+              22.75,
+              23.5,
+              24.5,
+              25,
+              24.25,
+              24.25,
+              25.75,
+              26.75,
+              26.75,
+              27.25,
+              28,
+              29,
+              30,
+              31,
+              32.25,
+              33.75,
+              35.25,
+              36,
+              37.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              45.25,
+              46,
+              47,
+              48,
+              49.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              54.25,
+              53,
+              54,
+              55.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              62.25,
+              63.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              48,
+              46.75,
+              45.75,
+              44.75,
+              43.75,
+              42.75,
+              41.75,
+              40.375,
+              38.625,
+              36.875,
+              35.125,
+              33.625,
+              32.375,
+              31.125,
+              29.875,
+              28.625,
+              27.375,
+              25.875,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              30.75,
+              {
+                "$n": "Infinity"
+              },
+              19.75,
+              18.5,
+              18,
+              19,
+              20.25,
+              21.5,
+              22.5,
+              23.5,
+              24.5,
+              25.75,
+              26.75,
+              29.25,
+              30.25,
+              29.25,
+              28.75,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              46.75,
+              47,
+              48,
+              49,
+              50.25,
+              51.75,
+              {
+                "$n": "Infinity"
+              },
+              55.25,
+              54,
+              55,
+              56.25,
+              57.75,
+              59.25,
+              60.75,
+              62.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              49,
+              47.75,
+              46.875,
+              45.875,
+              44.875,
+              44.125,
+              43.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38.125,
+              36.375,
+              34.875,
+              33.625,
+              32.375,
+              31.125,
+              29.875,
+              28.625,
+              27.625,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              28.25,
+              24.75,
+              21.5,
+              19.5,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26.25,
+              28.75,
+              32.25,
+              33.75,
+              32.75,
+              30.25,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40.25,
+              41.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              48.25,
+              48,
+              49,
+              50,
+              51,
+              52.25,
+              53.75,
+              55,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              50.375,
+              48.875,
+              48.125,
+              47.125,
+              46.125,
+              45.875,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              37.625,
+              36.125,
+              34.875,
+              33.625,
+              32.375,
+              31.125,
+              29.875,
+              29.375,
+              31.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38.75,
+              35.25,
+              31.75,
+              28.25,
+              24.75,
+              21.5,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27.25,
+              28.75,
+              31.25,
+              34.75,
+              33.25,
+              31.75,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51.375,
+              49.75,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51.625,
+              50.125,
+              49.375,
+              48.375,
+              47.625,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              37.625,
+              36.375,
+              34.875,
+              33.625,
+              32.375,
+              31.125,
+              30.875,
+              32.375,
+              34.125,
+              35.875,
+              38.625,
+              38.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              26.25,
+              23,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29.25,
+              30.75,
+              32.25,
+              33.75,
+              33,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44.25,
+              45.75,
+              48.375,
+              52.125,
+              53.875,
+              52.125,
+              50.125,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              52.875,
+              51.375,
+              50.625,
+              49.625,
+              49.375,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38.125,
+              36.375,
+              34.875,
+              33.625,
+              32.375,
+              32.125,
+              33.375,
+              34.875,
+              36.375,
+              38.625,
+              40.375,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              27.25,
+              24,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              47.125,
+              50.625,
+              54.375,
+              57.375,
+              55.625,
+              52.375,
+              52.125,
+              53.125,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              54.125,
+              52.625,
+              51.875,
+              50.875,
+              50.875,
+              52.375,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              37.625,
+              36.125,
+              34.875,
+              33.625,
+              33.375,
+              34.625,
+              35.875,
+              35.875,
+              35.625,
+              36.625,
+              35.375,
+              31.75,
+              28.25,
+              25,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46.125,
+              48.375,
+              51.875,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              59.125,
+              55.625,
+              53.375,
+              54.375,
+              55.125,
+              56.125,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              55.375,
+              53.875,
+              53.125,
+              52.125,
+              52.125,
+              53.625,
+              55.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              38.875,
+              37.375,
+              36.125,
+              34.875,
+              34.625,
+              35.875,
+              35.875,
+              34.625,
+              33.375,
+              33.125,
+              31.875,
+              30.125,
+              27,
+              25,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46.125,
+              47.375,
+              49.625,
+              53.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              60.375,
+              56.875,
+              54.625,
+              55.875,
+              56.625,
+              57.625,
+              58.375,
+              59.375,
+              60,
+              61,
+              62,
+              63.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              56.625,
+              55.125,
+              54.375,
+              53.375,
+              53.375,
+              54.625,
+              53.625,
+              52.625,
+              51.375,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              41.875,
+              40.125,
+              38.625,
+              37.375,
+              36.125,
+              35.875,
+              35.875,
+              34.625,
+              33.375,
+              32.125,
+              30.875,
+              29.625,
+              28.375,
+              27.125,
+              26,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46.125,
+              47.375,
+              48.625,
+              50.875,
+              54.375,
+              58.125,
+              61.375,
+              62.125,
+              58.625,
+              56.125,
+              57.625,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              61.125,
+              61.375,
+              62,
+              63.25,
+              64.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              57.875,
+              56.375,
+              55.625,
+              54.625,
+              54.625,
+              53.625,
+              52.375,
+              51.125,
+              49.625,
+              47.875,
+              46.125,
+              44.375,
+              42.625,
+              41.125,
+              39.875,
+              38.625,
+              37.375,
+              37.125,
+              36.875,
+              35.625,
+              34.375,
+              33.125,
+              31.875,
+              30.625,
+              29.375,
+              28.125,
+              27,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47.125,
+              48.375,
+              49.625,
+              50.875,
+              53.125,
+              56.375,
+              57.875,
+              59.875,
+              61.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              63.125,
+              63,
+              64.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              58.875,
+              57.375,
+              56.125,
+              54.875,
+              53.625,
+              52.375,
+              51.125,
+              49.875,
+              48.625,
+              47.375,
+              46.125,
+              44.875,
+              43.625,
+              42.375,
+              41.125,
+              39.875,
+              38.625,
+              38.375,
+              37.875,
+              36.625,
+              35.375,
+              34.125,
+              32.875,
+              31.625,
+              30.375,
+              29.125,
+              28,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48.125,
+              49.375,
+              50.625,
+              51.875,
+              53.125,
+              54.375,
+              55.625,
+              57.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              64.75,
+              64,
+              65.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              60.125,
+              58.625,
+              57.375,
+              56.125,
+              54.875,
+              53.625,
+              52.375,
+              51.125,
+              49.875,
+              48.625,
+              47.375,
+              46.125,
+              44.875,
+              43.625,
+              42.375,
+              41.125,
+              39.875,
+              39.625,
+              38.875,
+              37.625,
+              36.375,
+              35.125,
+              33.875,
+              32.625,
+              31.375,
+              30.125,
+              29,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48.125,
+              49.375,
+              50.625,
+              51.875,
+              53.125,
+              54.375,
+              55.625,
+              57.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              67.875,
+              66.25,
+              65.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              61.375,
+              59.875,
+              58.625,
+              57.375,
+              56.125,
+              54.875,
+              53.625,
+              52.375,
+              51.125,
+              49.875,
+              48.625,
+              47.375,
+              46.125,
+              44.875,
+              43.625,
+              42.375,
+              41.125,
+              40.875,
+              40.125,
+              38.875,
+              37.625,
+              36.375,
+              35.125,
+              33.875,
+              32.875,
+              31.625,
+              30.375,
+              29.25,
+              30.25,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49.125,
+              50.375,
+              51.625,
+              52.875,
+              54.125,
+              55.375,
+              56.625,
+              58.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              70.625,
+              68.875,
+              67.5,
+              66.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              62.625,
+              61.125,
+              59.875,
+              58.625,
+              57.375,
+              56.125,
+              54.875,
+              53.625,
+              52.375,
+              51.125,
+              49.875,
+              48.625,
+              47.375,
+              46.125,
+              44.875,
+              43.625,
+              42.375,
+              42.125,
+              41.375,
+              40.125,
+              38.875,
+              37.625,
+              36.375,
+              35.375,
+              34.625,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              31.75,
+              32.25,
+              33.25,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50.125,
+              51.375,
+              52.625,
+              53.875,
+              55.125,
+              56.375,
+              57.625,
+              58.875,
+              60.375,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              72.625,
+              71.375,
+              70.125,
+              68.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              64.375,
+              62.625,
+              61.375,
+              60.125,
+              58.875,
+              57.375,
+              56.125,
+              54.875,
+              53.625,
+              52.375,
+              51.125,
+              49.875,
+              48.625,
+              47.375,
+              46.125,
+              44.875,
+              43.625,
+              43.375,
+              42.625,
+              41.375,
+              40.125,
+              38.875,
+              37.625,
+              37.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              34.75,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51.125,
+              52.375,
+              53.625,
+              54.875,
+              56.125,
+              57.375,
+              58.625,
+              59.875,
+              61.375,
+              63.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              69.625,
+              70.875,
+              71.875,
+              71.25,
+              70.25,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              60.625,
+              58.875,
+              57.625,
+              56.375,
+              55.125,
+              53.875,
+              52.625,
+              51.375,
+              49.875,
+              48.625,
+              47.375,
+              46.125,
+              44.875,
+              44.625,
+              43.875,
+              42.625,
+              41.375,
+              40.125,
+              38.875,
+              38.875,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              36.25,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52.125,
+              53.375,
+              54.625,
+              55.875,
+              57.125,
+              58.375,
+              59.625,
+              60.875,
+              62.125,
+              63.375,
+              64.875,
+              66.625,
+              68.125,
+              69.375,
+              70.625,
+              72,
+              71.75,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              51.375,
+              50.125,
+              48.875,
+              47.625,
+              46.125,
+              45.875,
+              45.125,
+              43.875,
+              42.625,
+              41.375,
+              40.125,
+              40.625,
+              42.375,
+              44.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              39.25,
+              37.75,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53.125,
+              54.375,
+              55.625,
+              56.875,
+              58.125,
+              59.375,
+              60.625,
+              61.875,
+              63.125,
+              64.375,
+              65.625,
+              66.875,
+              68.125,
+              69.375,
+              70.625,
+              72,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              49.375,
+              47.625,
+              47.125,
+              46.375,
+              45.125,
+              43.875,
+              42.625,
+              41.375,
+              42.125,
+              43.375,
+              44.875,
+              44.875,
+              43.25,
+              41.75,
+              40.25,
+              39,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54.125,
+              55.375,
+              56.625,
+              57.875,
+              59.125,
+              60.375,
+              61.625,
+              62.875,
+              64.125,
+              65.375,
+              66.625,
+              67.875,
+              69.125,
+              70.375,
+              71.625,
+              73,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              48.625,
+              47.875,
+              46.375,
+              45.125,
+              43.875,
+              42.625,
+              43.375,
+              44.625,
+              45.375,
+              44.125,
+              43,
+              42,
+              41,
+              40,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54.375,
+              55.625,
+              56.875,
+              58.125,
+              59.375,
+              60.625,
+              61.875,
+              63.125,
+              64.375,
+              65.625,
+              66.875,
+              68.125,
+              69.375,
+              70.625,
+              71.875,
+              73.125,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              49.625,
+              47.875,
+              46.375,
+              45.125,
+              43.875,
+              44.625,
+              45.875,
+              46.625,
+              45.625,
+              44.375,
+              43.25,
+              42.25,
+              41.25,
+              40.25,
+              41.25,
+              42.25,
+              43.25,
+              44.25,
+              45.25,
+              46.25,
+              47.25,
+              48.25,
+              47.25,
+              48.25,
+              49.25,
+              50.25,
+              51.25,
+              52.25,
+              53.25,
+              54.25,
+              55.875,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              47.875,
+              46.625,
+              45.375,
+              46.125,
+              47.375,
+              48.125,
+              47.375,
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              },
+              {
+                "$n": "Infinity"
+              }
+            ]
+          }
         },
         {
           "key": "player",
-          "revision": 3,
-          "goal": 817,
+          "revision": 1,
+          "goal": 1473,
           "at": [
-            -7.818805703344631,
-            -6.061430428183766
+            11.573248141487314,
+            -12.975008941531145
           ],
           "radius": 7,
           "breach": false,
-          "step": 291
+          "step": 533
         }
       ]
     }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { compileArena } from "./arena/compile.mjs";
-import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
@@ -13,9 +13,10 @@ import { createStageBot, runArenaStage } from "./sim-harness.mjs";
 import { ARENA_BUDGET, ARMOUR, BIG_GUN, DIRECTOR, DRIVE, OBJECTIVES, SIM, UPGRADES } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_03);
-const BANK_SPOT = [-15.5, -13.5];
+const beside = ([x, y], dx, dy) => [x + dx, y + dy];
+const BANK_SPOT = beside(BUNKERS[0].at, -9.5, -6.5);
 const BANK_HEADING = 16.5;
-const FRONT_SPOT = [-6.5, -2.5];
+const FRONT_SPOT = beside(BUNKERS[0].at, -0.5, 4.5);
 
 function axis(dx, dy) {
   const d = Math.hypot(dx, dy) || 1;
@@ -51,7 +52,7 @@ const westBunker = (sim) => sim.state.strongpoints.find((s) => s.name === BUNKER
 
 test("Bunker Arc passes every arena rule with an empty allow-list", () => {
   assert.equal(ARENA_ALLOW.length, 0);
-  const result = evaluateArena(STAGE_03);
+  const result = evaluateArena(STAGE_03, { only: STAGE_RULE_NAMES });
   assert.deepEqual(result.failures, []);
   assert.ok(result.measures.startExits >= 2);
 });

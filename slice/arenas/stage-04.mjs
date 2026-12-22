@@ -23,7 +23,7 @@ const ACROSS = [-0.432, 0.9];
 const HALF = 2.6;
 
 function onCanal(t, side = 0) {
-  return [-26 + 52 * t + ACROSS[0] * side, -12.48 + 24.96 * t + ACROSS[1] * side];
+  return [-38 + 76 * t + ACROSS[0] * side, -18.24 + 36.48 * t + ACROSS[1] * side];
 }
 
 function canalPiece(t0, t1) {
@@ -34,14 +34,14 @@ function canalPiece(t0, t1) {
 }
 
 export const CANAL_BRIDGE = Object.freeze({ from: Object.freeze(onCanal(0.5, -5)), to: Object.freeze(onCanal(0.5, 5)), width: 5.2 });
-export const CANAL_CRANE = Object.freeze({ at: Object.freeze(onCanal(0.8, -4.2)), across: ACROSS, inland: Object.freeze([-ACROSS[0], -ACROSS[1]]) });
-export const CANAL_FORD = Object.freeze({ from: 0.18, to: 0.31, flow: Object.freeze([AXIS[0] * 0.6, AXIS[1] * 0.6]) });
+export const CANAL_CRANE = Object.freeze({ at: Object.freeze(onCanal(0.74, -4.2)), across: ACROSS, inland: Object.freeze([-ACROSS[0], -ACROSS[1]]) });
+export const CANAL_FORD = Object.freeze({ from: 0.2, to: 0.33, flow: Object.freeze([AXIS[0] * 0.6, AXIS[1] * 0.6]) });
 
-export const CANAL_PYLONS = Object.freeze([Object.freeze([12.5, -2.5]), Object.freeze([0.8, -14.6])]);
+export const CANAL_PYLONS = Object.freeze([Object.freeze([17, -5.5]), Object.freeze([1.5, -17.5]), Object.freeze([19.5, -20])]);
 
 export const HOLD_ZONES = Object.freeze([
-  Object.freeze({ name: "桥头", at: Object.freeze([-4.5, 8]), radius: 3.5, seconds: 47 }),
-  Object.freeze({ name: "渡口", at: Object.freeze([-13.5, -0.5]), radius: 3.5, seconds: 42 }),
+  Object.freeze({ name: "桥头", at: Object.freeze([-5, 9.5]), radius: 3.5, seconds: 40 }),
+  Object.freeze({ name: "渡口", at: Object.freeze([-22, 1]), radius: 3.5, seconds: 38 }),
 ]);
 
 export const STAGE_04 = arena({
@@ -50,57 +50,56 @@ export const STAGE_04 = arena({
   biome: "desert",
   landmark: "the stone bridge over the diagonal canal and the dock crane beside it",
   tacticalIdea: "three ways over the canal — hold the bridge, deny the ford, or drop the crane to make a fourth",
-  size: { w: 52, h: 46 },
-  outline: polygon([[-26, -14], [-18, -23], [12, -23], [26, -16], [26, 23], [-8, 23], [-14, 18], [-26, 18]]),
+  size: { w: 76, h: 64 },
+  outline: polygon([[-38, -20], [-28, -31], [18, -32], [38, -24], [38, 31], [-10, 32], [-19, 27], [-37, 26]]),
   terrain: [
     water({ shape: canalPiece(-0.02, CANAL_FORD.from), depth: "deep" }),
     water({ shape: canalPiece(CANAL_FORD.from, CANAL_FORD.to), depth: "ford", flow: [...CANAL_FORD.flow] }),
     water({ shape: canalPiece(CANAL_FORD.to, 1.02), depth: "deep" }),
-    surface({ kind: "road", shape: polygon([[-3, 4], [1, 2], [-6, 23], [-10, 23]]) }),
-    surface({ kind: "road", shape: polygon([[-1, -3], [3, -5], [8, -23], [4, -23]]) }),
-    surface({ kind: "sand", shape: polygon([[-26, 4], [-14, 2], [-12, 18], [-26, 18]]) }),
-    surface({ kind: "sand", shape: polygon([[14, -16], [26, -16], [26, -6], [14, -2]]) }),
+    surface({ kind: "road", shape: polygon([[-4, 4.5], [1, 2.5], [-7, 31], [-12, 31]]) }),
+    surface({ kind: "road", shape: polygon([[-1, -3], [3.5, -5], [8, -31], [3, -31]]) }),
+    surface({ kind: "sand", shape: polygon([[-38, 6], [-24, 4], [-20, 26], [-37, 26]]) }),
+    surface({ kind: "sand", shape: polygon([[22, -28], [38, -24], [38, -10], [24, -8]]) }),
   ],
   solids: [
-    wall({ material: "masonry", height: "full", path: arc(-9, 11, 4, 300, 400) }),
-    wall({ material: "steel", height: "full", path: polyline([[-18, 8], [-15, 12]]) }),
-    block({ material: "steel", height: "full", shape: box(4, 14, 3.2, 2.4, 30) }),
-    block({ material: "steel", height: "full", shape: box(-11, 5, 3, 2.4, -20) }),
+    wall({ material: "masonry", height: "full", path: arc(-10, 15, 5, 300, 400) }),
+    wall({ material: "steel", height: "full", path: polyline([[-29, 9], [-26, 13]]) }),
     ...CANAL_PYLONS.map(([x, y]) => block({ material: "steel", height: "full", shape: circle(x, y, 0.7) })),
-    block({ material: "rock", height: "full", shape: circle(17, 15, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(-3.5, -10.5, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(6.5, -18.5, 1.5) }),
-    block({ material: "timber", height: "full", shape: box(-7.5, -13, 4, 2.5, 24) }),
-    block({ material: "timber", height: "full", shape: box(18, -11, 3.5, 2.2, -15) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[-4, -14], [-1, -16]]) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[-9, 4], [-5.5, 4.6]]) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[1, 9.5], [3.5, 10.7]]) }),
-    block({ material: "timber", height: "full", shape: box(-19, -2, 4, 1.7, -20) }),
-    block({ material: "timber", height: "full", shape: box(-2, 15, 3.6, 1.8, 60) }),
-    block({ material: "masonry", height: "full", shape: box(5, 17, 4.5, 1.8, -22) }),
-    block({ material: "timber", height: "full", shape: box(18, -5, 4, 2, 42) }),
-    block({ material: "timber", height: "full", shape: box(-10, -1, 3.2, 1.4, 65) }),
+    block({ material: "steel", height: "full", shape: box(8, 17, 3.4, 2.4, 30) }),
+    block({ material: "masonry", height: "full", shape: box(11.5, 20, 4.2, 1.8, -22) }),
+    block({ material: "rock", height: "full", shape: circle(26, 22, 1.8) }),
+    block({ material: "rock", height: "full", shape: circle(28.6, 20.4, 1.3) }),
+    block({ material: "rock", height: "full", shape: circle(-8, -17, 1.8) }),
+    block({ material: "timber", height: "full", shape: box(-11, -20.5, 4, 2.4, 24) }),
+    block({ material: "timber", height: "full", shape: box(-16, -14.5, 3.6, 1.8, -30) }),
+    block({ material: "timber", height: "full", shape: box(27, -12, 4, 2.2, -15) }),
+    block({ material: "timber", height: "full", shape: box(25, -6.5, 4, 2, 80) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[-10, 6], [-6.5, 5.6]]) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[2, 11.5], [5, 13]]) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[-26, -1.5], [-23.5, -3]]) }),
+    block({ material: "timber", height: "full", shape: box(-31, 2, 4, 1.8, -20) }),
+    block({ material: "timber", height: "full", shape: box(-3, 22, 3.8, 1.8, 60) }),
   ],
   props: [
     bridge({ from: [...CANAL_BRIDGE.from], to: [...CANAL_BRIDGE.to], width: CANAL_BRIDGE.width }),
     topple({ form: "crane", at: [...CANAL_CRANE.at], falls: [[...CANAL_CRANE.across], [...CANAL_CRANE.inland]], becomes: "bridge" }),
-    pipeline({ path: polyline([[-13.5, -15.5], [-8, -18.5], [0, -19.5]]), buried: [[4.2, 12.6]] }),
-    barrel(10, -1),
-    barrel(11, -0.2),
-    barrel(-16, 6),
+    pipeline({ path: polyline([[-20, -20], [-12, -25.5], [-1, -27]]), buried: [[5, 15]] }),
+    barrel(13, -3),
+    barrel(14, -2.2),
+    barrel(-24, 11),
   ],
-  lamps: [[-2, 6], [3, -8], [-14, -4], [14, 8], [-10, 16], [20, -2], [10, -18], [-18, -12]],
+  lamps: [[-3, 8], [4, -9], [-22, -5], [20, 12], [-14, 22], [28, -4], [12, -25], [-26, -16]],
   weather: sandstorm({ heading: [-0.6, 1] }),
   markers: {
-    start: [-14, 14],
+    start: [-17, 19],
     beacon: null,
-    gates: [gate("north", [2, -20]), gate("west", [-20, -17]), gate("east", [23, -10]), gate("dock", [22.5, 1])],
+    gates: [gate("north", [6, -26]), gate("west", [-25, -24]), gate("east", [31, -18]), gate("dock", [32, 5])],
     perches: [],
-    supply: [[-12, 10]],
+    supply: [[-16, 11]],
     objectives: HOLD_ZONES.map((z) => objective(z.name, z.at)),
     convoy: [],
   },
-  boss: { gate: "dock", floor: circle(8, -10, 6.5) },
+  boss: { gate: "north", floor: circle(10.5, -13.5, 6.8) },
 });
 
 export const STAGE_04_MEDALS = Object.freeze([
@@ -122,7 +121,7 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
   phases: [
     {
       objective: { kind: "hold", zones: HOLD_ZONES.map((z) => ({ name: z.name, at: [...z.at], radius: z.radius, seconds: z.seconds })) },
-      cap: 5,
+      cap: 4,
       beats: [
         { id: "pickets", gates: ["north", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "ford-raid", gates: ["west"], trigger: { at: 10 }, units: [{ unit: "fast", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2, carrier: "support-charge" }] },

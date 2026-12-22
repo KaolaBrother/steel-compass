@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
+import { compileArena } from "./arena/compile.mjs";
 import { arenaView, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { nextRegisteredStage } from "./arenas/registry.mjs";
 import { HUB, STAGE_10_ENCOUNTER, STAGE_10_MEDALS } from "./arenas/stage-10.mjs";
@@ -205,19 +206,35 @@ test("a turret outside the gap cannot be hit even through the gap: the bare hull
   assert.equal(boss.sp, sp);
 });
 
+function bankShot([x, y]) {
+  const steel = compileArena(STAGE_10_ENCOUNTER.arena).solids.filter((q) => q.material === "steel").map((q) => q.shape.polygon);
+  const reach = ([p]) => Math.hypot(p[0] - FLOOR[0], p[1] - FLOOR[1]);
+  const [a, b] = steel.sort((p, q) => reach(p) - reach(q))[0];
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [nx, ny] = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
+  const [mx, my] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const depth = (x - mx) * nx + (y - my) * ny;
+  const [ix, iy] = [x - 2 * depth * nx - mx, y - 2 * depth * ny - my];
+  const d = Math.hypot(ix, iy);
+  const aim = [ix / d, iy / d];
+  return { from: [mx - aim[0] * 8, my - aim[1] * 8], aim };
+}
+
 test("a shell banked off the steel bastion enters the gap from the side the player cannot reach and damages a turret", () => {
   const d = fighting();
-  const boss = anchor(d, [19, -5], [-1, 0]);
+  const at = [FLOOR[0], FLOOR[1] + 2];
+  const { from, aim } = bankShot(at);
+  place(d.sim.state.player, from, aim);
+  const boss = anchor(d, at, [from[0] - at[0], from[1] - at[1]]);
   quiet(boss);
-  const hold = holdCollar(boss, 120);
+  const hold = holdCollar(boss, 78);
   hold();
-  const from = [8, -11];
   const [gx, gy] = gapHeading(boss);
   const bx = from[0] - boss.x;
   const by = from[1] - boss.y;
   assert.ok((bx * gx + by * gy) / Math.hypot(bx, by) < boss.gap.cos, "the player stands outside the gap");
   const sp = boss.sp;
-  const { hit, out } = shoot(d, from, [1, 0], hold);
+  const { hit, out } = shoot(d, from, aim, hold);
   const bounce = out.find((e) => e.type === "shell-ricochet" && e.surface === "steel");
   assert.ok(bounce, "the shell glances off steel");
   assert.equal(hit.collar, false);

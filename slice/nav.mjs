@@ -148,6 +148,7 @@ function copyNav(src) {
     distance: src.distance.slice(),
     clearance: src.clearance.slice(),
     cost: src.cost.slice(),
+    ground: src.ground,
   };
 }
 
@@ -174,6 +175,7 @@ export function createPlanner(arena) {
     g: new Float64Array(n),
     prev: new Int32Array(n),
     mark: new Uint8Array(n),
+    open: new Uint8Array(n),
   };
 }
 
@@ -200,50 +202,41 @@ export function setSolidsActive(planner, ids, on) {
   return rect ? refreshNav(planner, rect) : planner.revision;
 }
 
-function before(heap, a, b) {
-  const ka = heap.key[a];
-  const kb = heap.key[b];
-  return ka < kb || (ka === kb && heap.cell[a] < heap.cell[b]);
-}
-
-function swap(heap, a, b) {
-  const k = heap.key[a];
-  heap.key[a] = heap.key[b];
-  heap.key[b] = k;
-  const c = heap.cell[a];
-  heap.cell[a] = heap.cell[b];
-  heap.cell[b] = c;
-}
-
 function push(heap, key, cell) {
+  const { key: keys, cell: cells } = heap;
   let i = heap.size;
   heap.size += 1;
-  heap.key[i] = key;
-  heap.cell[i] = cell;
   while (i > 0) {
     const p = (i - 1) >> 1;
-    if (!before(heap, i, p)) break;
-    swap(heap, i, p);
+    if (keys[p] < key || (keys[p] === key && cells[p] <= cell)) break;
+    keys[i] = keys[p];
+    cells[i] = cells[p];
     i = p;
   }
+  keys[i] = key;
+  cells[i] = cell;
 }
 
 function pop(heap) {
   heap.size -= 1;
-  if (heap.size === 0) return;
-  heap.key[0] = heap.key[heap.size];
-  heap.cell[0] = heap.cell[heap.size];
+  const n = heap.size;
+  if (n === 0) return;
+  const { key: keys, cell: cells } = heap;
+  const key = keys[n];
+  const cell = cells[n];
   let i = 0;
   for (;;) {
-    const l = 2 * i + 1;
-    const r = l + 1;
-    let m = i;
-    if (l < heap.size && before(heap, l, m)) m = l;
-    if (r < heap.size && before(heap, r, m)) m = r;
-    if (m === i) return;
-    swap(heap, i, m);
+    let m = 2 * i + 1;
+    if (m >= n) break;
+    const r = m + 1;
+    if (r < n && (keys[r] < keys[m] || (keys[r] === keys[m] && cells[r] < cells[m]))) m = r;
+    if (key < keys[m] || (key === keys[m] && cell <= cells[m])) break;
+    keys[i] = keys[m];
+    cells[i] = cells[m];
     i = m;
   }
+  keys[i] = key;
+  cells[i] = cell;
 }
 
 function centreX(nav, i) {
@@ -261,10 +254,11 @@ function goalCells(planner, at, radius, breach) {
   let bestD = Infinity;
   const r2 = radius * radius;
   for (let i = 0; i < n; i += 1) {
-    if (!navPassable(nav, i, breach)) continue;
     const dx = centreX(nav, i) - at[0];
     const dy = centreY(nav, i) - at[1];
     const d = dx * dx + dy * dy;
+    if (d > r2 && d >= bestD) continue;
+    if (!navPassable(nav, i, breach)) continue;
     if (d <= r2) out.push(i);
     if (d < bestD) {
       bestD = d;
@@ -283,6 +277,12 @@ function forLinked(nav, i, visit) {
   if (i + nav.columns < nav.blocked.length) visit(i + nav.columns);
 }
 
+function openCells(planner, breach) {
+  const { nav, n, open } = planner;
+  for (let i = 0; i < n; i += 1) open[i] = navPassable(nav, i, breach) ? 1 : 0;
+  return open;
+}
+
 export function buildField(planner, at, { radius = 0, breach = false } = {}) {
   const { nav, n, heap, settled } = planner;
   const cost = nav.cost;
@@ -294,23 +294,33 @@ export function buildField(planner, at, { radius = 0, breach = false } = {}) {
     dist[s] = 0;
     push(heap, 0, s);
   }
-  let i = 0;
-  let d = 0;
-  const relax = (j) => {
-    if (settled[j] || !navPassable(nav, j, breach) || !navLinked(nav, i, j)) return;
-    const nd = d + (cost[i] + cost[j]) * half;
-    if (nd < dist[j]) {
-      dist[j] = nd;
-      push(heap, nd, j);
-    }
-  };
+  const { columns, tier, ramp } = nav;
+  const open = openCells(planner, breach);
   while (heap.size > 0) {
-    i = heap.cell[0];
-    d = heap.key[0];
+    const i = heap.cell[0];
+    const d = heap.key[0];
     pop(heap);
     if (settled[i]) continue;
     settled[i] = 1;
-    forLinked(nav, i, relax);
+    const c = i % columns;
+    const linked = ramp[i] > 0;
+    for (let k = 0; k < 4; k += 1) {
+      let j;
+      if (k === 0) {
+        if (c === 0) continue;
+        j = i - 1;
+      } else if (k === 1) {
+        if (c === columns - 1) continue;
+        j = i + 1;
+      } else j = k === 2 ? i - columns : i + columns;
+      if (j < 0 || j >= n || open[j] === 0 || settled[j] === 1) continue;
+      if (!linked && tier[i] !== tier[j] && !(ramp[j] > 0)) continue;
+      const nd = d + (cost[i] + cost[j]) * half;
+      if (nd < dist[j]) {
+        dist[j] = nd;
+        push(heap, nd, j);
+      }
+    }
   }
   planner.builds += 1;
   return {
@@ -538,23 +548,34 @@ export function findPath(planner, from, to, { breach = false } = {}) {
   heap.size = 0;
   g[start] = 0;
   push(heap, h(start), start);
-  let i = 0;
-  const relax = (j) => {
-    if (settled[j] || !navPassable(nav, j, breach) || !navLinked(nav, i, j)) return;
-    const ng = g[i] + (cost[i] + cost[j]) * half;
-    if (ng < g[j]) {
-      g[j] = ng;
-      prev[j] = i;
-      push(heap, ng + h(j), j);
-    }
-  };
+  const { columns, tier, ramp } = nav;
+  const open = openCells(planner, breach);
   while (heap.size > 0) {
-    i = heap.cell[0];
+    const i = heap.cell[0];
     pop(heap);
     if (settled[i]) continue;
     settled[i] = 1;
     if (i === goal) break;
-    forLinked(nav, i, relax);
+    const c = i % columns;
+    const linked = ramp[i] > 0;
+    for (let k = 0; k < 4; k += 1) {
+      let j;
+      if (k === 0) {
+        if (c === 0) continue;
+        j = i - 1;
+      } else if (k === 1) {
+        if (c === columns - 1) continue;
+        j = i + 1;
+      } else j = k === 2 ? i - columns : i + columns;
+      if (j < 0 || j >= n || open[j] === 0 || settled[j] === 1) continue;
+      if (!linked && tier[i] !== tier[j] && !(ramp[j] > 0)) continue;
+      const ng = g[i] + (cost[i] + cost[j]) * half;
+      if (ng < g[j]) {
+        g[j] = ng;
+        prev[j] = i;
+        push(heap, ng + h(j), j);
+      }
+    }
   }
   if (g[goal] === Infinity) return null;
   const cells = [];

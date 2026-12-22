@@ -10,26 +10,11 @@ import {
   plateau,
   polygon,
   polyline,
-  ramp,
   wall,
 } from "../arena/spec.mjs";
+import { polar, rampOn, round } from "./shapes.mjs";
 
-const GATE = [-12, -20.5];
-
-function along(a, b, t) {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-
-function rampOn(a, b, t0, t1, length) {
-  const p = along(a, b, t0);
-  const q = along(a, b, t1);
-  const ex = q[0] - p[0];
-  const ey = q[1] - p[1];
-  const l = Math.hypot(ex, ey);
-  const ox = (ey / l) * length;
-  const oy = (-ex / l) * length;
-  return ramp({ from: 0, to: 1, quad: [[p[0] + ox, p[1] + oy], [q[0] + ox, q[1] + oy], q, p] });
-}
+const GATE = [-14, -26];
 
 function gallery(a, b, from, to, depth, ramps, hoist, perch) {
   const ex = b[0] - a[0];
@@ -37,7 +22,7 @@ function gallery(a, b, from, to, depth, ramps, hoist, perch) {
   const l = Math.hypot(ex, ey);
   const ux = ex / l;
   const uy = ey / l;
-  const at = (s, d) => [Math.round((a[0] + ux * s - uy * d) * 100) / 100, Math.round((a[1] + uy * s + ux * d) * 100) / 100];
+  const at = (s, d) => [round(a[0] + ux * s - uy * d), round(a[1] + uy * s + ux * d)];
   const back = [at(from, -0.5), at(to, -0.5)];
   const front = [at(to, depth), at(from, depth)];
   return {
@@ -49,24 +34,19 @@ function gallery(a, b, from, to, depth, ramps, hoist, perch) {
 }
 
 export const GALLERIES = Object.freeze({
-  west: gallery([-10, 16], [-22, 6], 2, 14.6, 7, [[0.1, 0.44], [0.6, 0.96]], 0.5, 0.35),
-  east: gallery([17, -10], [25, 0], 0.5, 11.8, 6.5, [[0.04, 0.46], [0.54, 0.96]], 0.45, 0.25),
+  west: gallery([-17, 24], [-34, 10], 2, 19, 7.5, [[0.06, 0.36], [0.64, 0.95]], 0.5, 0.35),
+  east: gallery([25, -16], [38, 1], 2, 18, 7, [[0.05, 0.36], [0.64, 0.95]], 0.45, 0.25),
 });
 const WEST = GALLERIES.west;
 const EAST = GALLERIES.east;
 
-function onRing(r, degrees) {
-  const a = (degrees * Math.PI) / 180;
-  return [Math.round((GATE[0] + Math.cos(a) * r) * 100) / 100, Math.round((GATE[1] + Math.sin(a) * r) * 100) / 100];
-}
-
-export const COLONNADE = Object.freeze([10, 26.7, 43.3, 60, 76.7, 93.3, 110].map((a) => Object.freeze(onRing(16, a))));
+export const COLONNADE = Object.freeze([4, 20, 36, 52, 68, 84, 100, 116].map((a) => Object.freeze(polar(GATE, 20, a))));
 export const PILLAR_RADIUS = 0.55;
 export const WINCH_SP = 170;
 
 export const WINCH_HOUSES = Object.freeze([
-  Object.freeze({ name: "西绞盘房", at: Object.freeze([-17.5, -9.5]), facing: Object.freeze([1, 0.55]) }),
-  Object.freeze({ name: "东绞盘房", at: Object.freeze([0.5, -14.5]), facing: Object.freeze([0.2, 1]) }),
+  Object.freeze({ name: "西绞盘房", at: Object.freeze([-22, -14]), facing: Object.freeze([1, 0.55]) }),
+  Object.freeze({ name: "东绞盘房", at: Object.freeze([2, -18]), facing: Object.freeze([0.2, 1]) }),
 ]);
 
 export const STAGE_07 = arena({
@@ -76,8 +56,8 @@ export const STAGE_07 = arena({
   look: "forecourt",
   landmark: "the curved colonnade of steel pillars before the citadel gate",
   tacticalIdea: "a winch house's front is a wall — go round it through the colonnade, and let a pillar take the missile meant for you",
-  size: { w: 52, h: 48 },
-  outline: polygon([[4, 23], [17, 23], [25, 14], [25, 0], [17, -10], [8, -18], [-4, -23], [-16, -22.5], [-24, -15], [-26, -4], [-22, 6], [-10, 16]]),
+  size: { w: 76, h: 66 },
+  outline: polygon([[4, 33], [25, 33], [36, 22], [38, 1], [25, -16], [14, -28], [-4, -33], [-25, -33], [-36, -23], [-38, -5], [-34, 10], [-17, 24]]),
   terrain: [
     plateau({ tier: 1, shape: polygon(WEST.shape) }),
     ...WEST.ramps,
@@ -86,32 +66,30 @@ export const STAGE_07 = arena({
   ],
   solids: [
     ...COLONNADE.map(([x, y]) => block({ material: "steel", height: "full", shape: circle(x, y, PILLAR_RADIUS) })),
-    wall({ material: "masonry", height: "full", path: arc(GATE[0], GATE[1], 24, 40, 62) }),
-    wall({ material: "masonry", height: "full", path: arc(GATE[0], GATE[1], 21.5, 66, 82) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[2, 13], [5, 11], [8, 11]]) }),
-    block({ material: "steel", height: "full", shape: box(3, 17, 3, 2.2, 35) }),
-    block({ material: "steel", height: "full", shape: box(9.6, 1, 3.2, 2, -10) }),
-    block({ material: "steel", height: "full", shape: box(13.8, 7.8, 3.2, 2.2, 10) }),
-    block({ material: "steel", height: "full", shape: box(17.5, 12.5, 3, 2.2, -25) }),
-    block({ material: "timber", height: "full", shape: box(14, 18, 3.5, 1.8, 36) }),
-    block({ material: "timber", height: "full", shape: box(-4, 11, 3.6, 1.6, 31) }),
-    block({ material: "masonry", height: "full", shape: box(7, -9, 4, 1.6, -20) }),
+    wall({ material: "masonry", height: "full", path: arc(...GATE, 30, 38, 56) }),
+    wall({ material: "masonry", height: "full", path: arc(...GATE, 27, 66, 80) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[1, 17], [4.5, 15], [8, 15]]) }),
+    block({ material: "steel", height: "full", shape: box(-1, 21, 3.4, 2.2, 35) }),
+    block({ material: "timber", height: "full", shape: box(-4, 18, 3.6, 1.6, -20) }),
+    block({ material: "steel", height: "full", shape: box(20, 9, 3.6, 2.2, 10) }),
+    block({ material: "timber", height: "full", shape: box(23, 12, 3.4, 1.8, -50) }),
+    block({ material: "steel", height: "full", shape: box(26, 21, 3.4, 2.2, -25) }),
+    block({ material: "timber", height: "full", shape: box(2.5, 28, 3.8, 1.8, 24) }),
+    block({ material: "masonry", height: "full", shape: box(15, -11, 4, 1.7, -40) }),
+    block({ material: "timber", height: "full", shape: box(-28.5, -1, 3.6, 1.8, 62) }),
   ],
-  props: [
-    ammoDump(...WEST.hoist, 40),
-    ammoDump(...EAST.hoist, -50),
-  ],
-  lamps: [[-16, -16], [-4, -15], [-14, -4], [2, -6], [-6, 6], [14, 6], [6, 16], [18, 16]],
+  props: [ammoDump(...WEST.hoist, 40), ammoDump(...EAST.hoist, -50), ammoDump(-26, -19, 62), ammoDump(-3, -23.5, 10)],
+  lamps: [[-19, -20], [-6, -19], [-18, -1], [4, -8], [-8, 8], [18, 4], [8, 20], [26, 26]],
   markers: {
-    start: [10, 19],
+    start: [9, 27.5],
     beacon: null,
-    gates: [gate("north", GATE), gate("west-postern", [-24, -5]), gate("east-postern", [10.5, -12]), gate("sally", [22.4, 6])],
+    gates: [gate("north", GATE), gate("west-postern", [-31, -8]), gate("east-postern", [9, -24]), gate("sally", [31.8, 6.6])],
     perches: [WEST.perch, EAST.perch],
-    supply: [[2, 4]],
+    supply: [[2, 8]],
     objectives: WINCH_HOUSES.map((w) => objective(w.name, w.at, { facing: w.facing, form: "winch" })),
     convoy: [],
   },
-  boss: { gate: "north", floor: circle(-8, -13.5, 6.3) },
+  boss: { gate: "north", floor: circle(-9.5, -16, 7) },
 });
 
 export const STAGE_07_MEDALS = Object.freeze([

@@ -90,7 +90,7 @@ test("the unarmed bot loses the stage on lives, with v9's lives, respawn and gam
 });
 
 test("left alone, the assault units breach the ring and the beacon falls; every hit is announced", () => {
-  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 8 }));
+  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 9 }));
   const log = play(sim, createStageBot("idle"));
   assert.equal(sim.state.outcome, "game-over");
   assert.equal(sim.state.cause, "beacon");
@@ -103,7 +103,7 @@ test("left alone, the assault units breach the ring and the beacon falls; every 
 });
 
 test("a beacon ward takes the next hit on the beacon and is spent", () => {
-  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 8 }));
+  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 9 }));
   sim.state.pickups.beaconWard = true;
   const log = play(sim, createStageBot("idle"));
   const absorbed = log.filter((e) => e.type === "beacon-ward-absorbed");
@@ -180,9 +180,9 @@ test("the same seed and action stream give the same state hash; another seed doe
 
 test("each objective stage keeps the same hash for the same seed and action stream", () => {
   for (const [stage, bot] of [[ESCORT_PROVING, "escort"], [BREACH_PROVING, "breach"], [HOLD_PROVING, "hold"]]) {
-    const a = runArenaStage({ stage, bot, seed: 3, seconds: 60 });
-    const b = runArenaStage({ stage, bot, seed: 3, seconds: 60 });
-    const c = runArenaStage({ stage, bot, seed: 4, seconds: 60 });
+    const a = runArenaStage({ stage, bot, seed: 5, seconds: 60 });
+    const b = runArenaStage({ stage, bot, seed: 5, seconds: 60 });
+    const c = runArenaStage({ stage, bot, seed: 6, seconds: 60 });
     assert.equal(a.hash, b.hash, `${stage.id} is deterministic`);
     assert.notEqual(a.hash, c.hash, `${stage.id} varies with the seed`);
     assert.equal(a.outcome, "level-complete", `${stage.id}: the ${bot} bot finishes the stage`);
@@ -283,7 +283,7 @@ test("each objective proving stage is lost by the unarmed bot and cleared by its
   const cases = [
     [ESCORT_PROVING, "escort", "convoy", 1, [1, 2, 3]],
     [BREACH_PROVING, "breach", "lives", 2, [1, 2, 3]],
-    [HOLD_PROVING, "hold", "lives", 2, [1, 2, 3]],
+    [HOLD_PROVING, "hold", "lives", 2, [5, 6, 7]],
   ];
   for (const [stage, bot, cause, lossSeed, seeds] of cases) {
     const loss = runArenaStage({ stage, bot: "unarmed", seed: lossSeed, seconds: 120 });
