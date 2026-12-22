@@ -4,7 +4,9 @@ import test from "node:test";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./arena/loadout-card.mjs";
 import { createArenaSession, hudInput, viewKindOf } from "./arena/session.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
-import { LOADOUT, UNLOCKS } from "../slice/tuning.mjs";
+import { serviceRank } from "../slice/service.mjs";
+import { LOADOUT, SERVICE, UNLOCKS } from "../slice/tuning.mjs";
+import { PAINTS } from "./arena/paints.mjs";
 
 function fakeElement(tag = "div") {
   const listeners = new Map();
@@ -14,6 +16,12 @@ function fakeElement(tag = "div") {
     children: [],
     dataset: {},
     attributes: {},
+    style: {
+      values: {},
+      setProperty(name, value) {
+        node.style.values[name] = value;
+      },
+    },
     innerHTML: "",
     _text: "",
     get textContent() {
@@ -227,4 +235,48 @@ test("the session starts with the chosen loadout: the player's view follows the 
   const plain = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4 });
   assert.equal(viewKindOf(plain.sim.state.player), "vanguard");
   assert.equal(hudInput(plain.sim, { stageLabel: "x", level: 1 }).buttons[0].name, "导弹齐射");
+});
+
+test("the hull row shows the chosen hull's rank, its experience and what the rank gives", () => {
+  const xp = { vanguard: 0, scout: SERVICE.xp[2] + 100, bastion: SERVICE.xp.at(-1) };
+  const c = createLoadoutCard({ doc });
+  c.render(loadoutCardModel({ loadout: LOADOUT.start, stars: 30, service: (hull) => serviceRank(xp[hull]) }));
+  const row = rowsOf(c).find((r) => r.dataset.slot === "hull");
+  const rank = () => row.children[0].children[0].textContent;
+  const share = () => Number(row.children[2].style.values["--share"]);
+  const desc = () => row.children[3].textContent;
+  assert.equal(rank(), "1级");
+  assert.match(desc(), /经验 0\/150$/);
+  c.select("hull", "scout");
+  assert.equal(rank(), "3级");
+  assert.equal(share(), 100 / (SERVICE.xp[3] - SERVICE.xp[2]));
+  assert.match(desc(), /装填 −2% · 移动 \+2% · 经验 100\/400$/);
+  c.select("hull", "bastion");
+  assert.equal(rank(), "10级");
+  assert.equal(share(), 1);
+  assert.match(desc(), /经验已满$/);
+  const others = loadoutCardModel({ loadout: LOADOUT.start, stars: 30, service: (hull) => serviceRank(xp[hull]) }).rows.filter((r) => r.slot !== "hull");
+  assert.ok(others.every((r) => r.choices.every((choice) => choice.service === undefined)));
+});
+
+test("the paint row shows every paint as a swatch, names what opens a locked one, and reports the pick", () => {
+  const changes = [];
+  const c = createLoadoutCard({ doc, onChange: (l) => changes.push(l) });
+  c.render(loadoutCardModel({ loadout: LOADOUT.start, stars: 8, paint: "gold", paints: ["gold", "porcelain"] }));
+  const row = rowsOf(c).find((r) => r.dataset.slot === "paint");
+  const buttons = row.children[1].children;
+  assert.equal(buttons.length, PAINTS.length);
+  for (const button of buttons) {
+    assert.match(button.children[0].style.values["--hull"], /^#[0-9a-f]{6}$/);
+    assert.ok(button.attributes["aria-label"].length > 0);
+  }
+  const locked = buttonOf(c, "paint", "monarch");
+  assert.equal(locked.attributes["aria-label"], "王者（任一车体升到 10 级）");
+  assert.match(locked.textContent, /10级/);
+  locked.click();
+  assert.equal(c.loadout().paint, "gold");
+  assert.equal(changes.length, 0);
+  buttonOf(c, "paint", "porcelain").click();
+  assert.equal(changes.at(-1).paint, "porcelain");
+  assert.equal(loadoutCardModel({ loadout: LOADOUT.start, stars: 8 }).rows.some((r) => r.slot === "paint"), false);
 });

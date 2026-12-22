@@ -434,9 +434,23 @@ simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
   `secret: true` in its medal list. [`slice/medals.mjs`](../slice/medals.mjs) shows it as
   「隐藏目标」 with its `hint` until it is earned once; from then on the map card and the results
   name it. It counts like any other medal.
+- **Hull ranks.** Each of the three hulls earns its own experience, one point for every 100 points
+  of stage score and half of that for a lost stage, and climbs ten ranks (`SERVICE` in
+  [`slice/tuning.mjs`](../slice/tuning.mjs), [`slice/service.mjs`](../slice/service.mjs)). Every
+  rank after the first gives one small gain; the tenth stands at +2 armour points, −8% reload and
+  +6% speed, and nothing goes past it. The gains multiply with the picked cards and hold in the
+  Gauntlet. Rank 1 adds no state, so its simulation, hashes and replays are the plain ones. One
+  pass of the campaign in one hull reaches about rank 6. The mission card shows the rank, the
+  experience bar and the gains; the results and the game-over panel show what the stage paid.
+- **Paints.** Eight paints recolour the player's tank and nothing else: the standard gold, two for
+  stars, two for medals, one for hidden objectives, and one each at rank 5 and rank 10 of any hull
+  ([`web/arena/paints.mjs`](../web/arena/paints.mjs)). A paint must stand off all ten grounds and
+  every enemy hull at least as well as the gold does; `web/arena-paints.test.mjs` measures it, so
+  no paint may drift towards the enemy's blue-grey or a stage's ground.
 - **Records.** [`web/arena/records.mjs`](../web/arena/records.mjs) keeps
   `3dbattlecity:records:v2`: best score, best time, stars and medals per stage,
-  plus the selected loadout, `unlockedThrough` and the best Gauntlet run. Clearing stage N
+  plus the selected loadout, the experience of each hull, the chosen paint, `unlockedThrough` and
+  the best Gauntlet run. Clearing stage N
   unlocks N+1. Missing or unreadable v2 records are seeded from the read-only
   `3dbattlecity:records:v1` key. The results and map read this record through [`web/stage-flow.mjs`](../web/stage-flow.mjs)
   and [`web/arena/campaign-map.mjs`](../web/arena/campaign-map.mjs).

@@ -1,8 +1,11 @@
-import { normalizeLoadout } from "../../slice/loadout.mjs";
+import { ARENA_REGISTRY } from "../../slice/arenas/registry.mjs";
+import { LOADOUT_CHOICES, normalizeLoadout } from "../../slice/loadout.mjs";
 import { parseGauntlet, serializeGauntlet } from "../../slice/gauntlet.mjs";
+import { serviceRank } from "../../slice/service.mjs";
 import { DIFFICULTY, LOADOUT, difficultyKey } from "../../slice/tuning.mjs";
 import { normalizeBuild } from "../../slice/upgrades.mjs";
 import { QUALITY_SETTINGS, qualitySetting, rememberedQuality } from "../quality.mjs";
+import { PAINT_START, openPaints, paintById } from "./paints.mjs";
 
 export const ARENA_RECORDS = Object.freeze({
   key: "3dbattlecity:records:v2",
@@ -12,6 +15,9 @@ export const ARENA_RECORDS = Object.freeze({
   version: 2,
   stages: 10,
 });
+
+const HULLS = Object.freeze(LOADOUT_CHOICES.hull.map((choice) => choice.id));
+const SECRET_MEDALS = new Set(ARENA_REGISTRY.flatMap((entry) => (entry.stage.medals ?? []).filter((medal) => medal.secret === true).map((medal) => medal.id)));
 
 function defaultStorage() {
   try {
@@ -42,7 +48,7 @@ function isAmount(value) {
 }
 
 function emptyRecords() {
-  return { v: ARENA_RECORDS.version, unlockedThrough: 1, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], gauntlet: null, seeded: null };
+  return { v: ARENA_RECORDS.version, unlockedThrough: 1, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null };
 }
 
 function stageEntry(stars, bestScore = null, bestTime = null, medals = [], build = []) {
@@ -114,6 +120,8 @@ export function parseArenaRecords(raw) {
   if (isPlainObject(value.seen)) {
     for (const [key, entry] of Object.entries(value.seen)) if (key.length > 0 && key.length <= 64 && entry === true) seen[key] = true;
   }
+  const service = {};
+  for (const hull of HULLS) if (isAmount(value.service?.[hull])) service[hull] = Math.floor(value.service[hull]);
   return {
     v: ARENA_RECORDS.version,
     unlockedThrough: value.unlockedThrough,
@@ -122,6 +130,8 @@ export function parseArenaRecords(raw) {
     loadout: normalizeLoadout(value.loadout),
     difficulty: difficultyKey(value.difficulty),
     quality: qualitySetting(value.quality),
+    service,
+    paint: paintById(value.paint).id,
     gauntlet: isGauntletRun(value.gauntlet) ? gauntletEntry(value.gauntlet) : null,
     seeded: value.seeded === "v1" ? "v1" : null,
   };
@@ -131,10 +141,16 @@ export function starTotal(stages) {
   return Object.values(stages).reduce((sum, entry) => sum + entry.stars, 0);
 }
 
+function medalIds(stages) {
+  return new Set(Object.values(stages).flatMap((entry) => entry.medals ?? []));
+}
+
 export function medalTotal(stages) {
-  const ids = new Set();
-  for (const entry of Object.values(stages)) for (const id of entry.medals ?? []) ids.add(id);
-  return ids.size;
+  return medalIds(stages).size;
+}
+
+export function secretTotal(stages) {
+  return [...medalIds(stages)].filter((id) => SECRET_MEDALS.has(id)).length;
 }
 
 export function createArenaRecords({ storage = defaultStorage(), session = defaultSession(), search = "" } = {}) {
@@ -224,6 +240,35 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
       }
     },
   };
+
+  function service(hull) {
+    return serviceRank(data.service[hull]);
+  }
+
+  function addService(hull, xp) {
+    if (!HULLS.includes(hull) || !isAmount(xp)) return null;
+    const before = service(hull);
+    data.service[hull] = before.xp + Math.floor(xp);
+    write();
+    return { hull, gained: Math.floor(xp), before, after: service(hull) };
+  }
+
+  function paints() {
+    const secrets = unlockAll ? Infinity : secretTotal(data.stages);
+    const rank = unlockAll ? Infinity : Math.max(...HULLS.map((hull) => service(hull).rank));
+    return openPaints({ stars: stars(), medals: medals(), secrets, rank });
+  }
+
+  function paint() {
+    return paints().includes(data.paint) ? data.paint : PAINT_START;
+  }
+
+  function setPaint(id) {
+    if (!paints().includes(id)) return paint();
+    data.paint = id;
+    write();
+    return id;
+  }
 
   function stage(level) {
     const entry = data.stages[level];
@@ -328,6 +373,11 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     quality,
     setQuality,
     qualityMemory,
+    service,
+    addService,
+    paints,
+    paint,
+    setPaint,
     stage,
     build,
     seen,
@@ -349,6 +399,8 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
       loadout: { ...data.loadout },
       difficulty: difficulty(),
       quality: quality(),
+      service: { ...data.service },
+      paint: paint(),
       stages: Object.fromEntries(Object.keys(data.stages).map((level) => [level, stage(level)])),
       gauntlet: data.gauntlet ? { ...data.gauntlet, mutators: [...data.gauntlet.mutators] } : null,
     }),

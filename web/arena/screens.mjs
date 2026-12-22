@@ -1,7 +1,9 @@
 import { iconSvg, medalIcon } from "../icons.mjs";
+import { LOADOUT_CHOICES } from "../../slice/loadout.mjs";
 import { CARDS, cardLevel, cardMax } from "../../slice/upgrades.mjs";
 import { ENEMY_LOOKS, resultsModel, tallyDuration, tallyFrame } from "../stage-flow.mjs";
 import { createTallyView } from "../stage-panels.mjs";
+import { paintById } from "./paints.mjs";
 import { createQualityControl } from "./quality-control.mjs";
 
 export const ARENA_SCREEN_LABELS = Object.freeze({
@@ -13,6 +15,10 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   mutatorActive: "生效中",
   build: "当前强化",
   buildLevel: (n) => `${n}级`,
+  service: (gained) => `经验 +${gained}`,
+  rank: (n) => `${n}级`,
+  rankUp: (from, to) => `${from}级 → ${to}级`,
+  newPaint: (name) => `新涂装：${name}`,
   newType: "新",
   complete: "关卡完成！",
   over: "游戏结束",
@@ -59,6 +65,20 @@ export function buildModel(picked) {
   return out;
 }
 
+export function serviceModel(service, paints = []) {
+  if (!service) return null;
+  const { hull, gained, before, after } = service;
+  const L = ARENA_SCREEN_LABELS;
+  return {
+    name: LOADOUT_CHOICES.hull.find((choice) => choice.id === hull)?.name ?? hull,
+    gained: L.service(gained),
+    rank: after.rank > before.rank ? L.rankUp(before.rank, after.rank) : L.rank(after.rank),
+    up: after.rank > before.rank,
+    share: after.share,
+    paints: paints.map((id) => L.newPaint(paintById(id).name)),
+  };
+}
+
 export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [], build = [] }) {
   const counts = new Map();
   for (const phase of stage.phases) {
@@ -79,7 +99,7 @@ export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [],
   };
 }
 
-export function arenaResultsModel(state, { medals = [], mutators = [], newBestScore = false, newBestTime = false, stageScore = null } = {}) {
+export function arenaResultsModel(state, { medals = [], mutators = [], newBestScore = false, newBestTime = false, stageScore = null, service = null } = {}) {
   const result = state.result;
   return {
     ...resultsModel({
@@ -92,6 +112,7 @@ export function arenaResultsModel(state, { medals = [], mutators = [], newBestSc
     medals,
     mutators,
     build: buildModel(state.upgrades.picked),
+    service,
   };
 }
 
@@ -180,6 +201,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   node(overCard, "modal-title", "h2", L.over);
   const overCause = node(overCard, "modal-message arena-cause", "p");
   const overScore = node(overCard, "modal-message arena-over-score", "p");
+  const overService = node(overCard, "arena-service");
   button(overCard, L.retry, "button-primary", onRestart);
   button(overCard, L.map, "", onMap);
 
@@ -190,6 +212,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   const tallyHost = node(card, "arena-tally");
   const tallyView = createTallyView(tallyHost, { labels: L });
   const timeRow = node(card, "tally-time", "p");
+  const serviceHost = node(card, "arena-service");
   const medalHost = node(card, "arena-medals");
   const mutatorHost = node(card, "arena-mutators");
   const buildHost = node(card, "arena-build");
@@ -213,6 +236,19 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
       node(chip, "arena-build-name", "span", card.name);
       if (card.max > 1) node(chip, "arena-build-level", "span", L.buildLevel(card.level));
     }
+  }
+
+  function drawService(host, service) {
+    host.textContent = "";
+    host.hidden = service === null;
+    if (service === null) return;
+    const line = node(host, "arena-service-line");
+    line.dataset.up = String(service.up);
+    node(line, "arena-service-name", "span", service.name);
+    node(line, "arena-service-rank", "span", service.rank);
+    node(line, "arena-service-gained", "span", service.gained);
+    node(host, "aload-xp arena-service-bar", "span").style.setProperty("--share", String(service.share));
+    for (const text of service.paints) node(host, "arena-service-paint", "span", text);
   }
 
   function showIntro(model, { card = null, hint = L.skip } = {}) {
@@ -256,6 +292,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
     tally = { model, elapsed: 0 };
     tallyView.show(model);
     timeRow.textContent = `${L.time} ${model.time}`;
+    drawService(serviceHost, model.service);
     medalHost.textContent = "";
     medalHost.hidden = model.medals.length === 0;
     if (model.medals.length > 0) {
@@ -285,9 +322,10 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
     complete.hidden = false;
   }
 
-  function showOver({ cause, score }) {
+  function showOver({ cause, score, service = null }) {
     overCause.textContent = L.causes[cause] ?? "";
     overScore.textContent = `${L.runScore} ${score}`;
+    drawService(overService, service);
     over.hidden = false;
   }
 

@@ -6,11 +6,11 @@ import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
 import { FORECOURT_LOOK } from "./citadel.mjs";
 import { COURTYARD_LOOK } from "./courtyard.mjs";
 import { DESERT_LOOK } from "./desert.mjs";
+import { PAINTS, turretOf } from "./paints.mjs";
 import { HARBOUR_LOOK, SIEGE_LOOK } from "./siege.mjs";
 import { UNIT_ROLE_COLORS, unitGeometry, unitModel } from "./unit-models.mjs";
 
-const GOLD = [0.48, 0.33, 0.07];
-const TEAL = [0.08, 0.5, 0.44];
+const { hull: GOLD, accent: TEAL } = PAINTS[0];
 const ENEMY_HULL = [0.28, 0.34, 0.44];
 const TRACK_RGB = [0.12, 0.12, 0.13];
 const DARK = [0.07, 0.07, 0.08];
@@ -862,9 +862,9 @@ function trackGeometry(t) {
   return parts;
 }
 
-function modelParts(model, c, kind) {
+function modelParts(model, c, kind, skin) {
   const colorOf = (role, authored) => c[role] ?? UNIT_ROLE_COLORS[role] ?? authored;
-  const cache = `model:${kind}:${model.name}`;
+  const cache = `model:${kind}:${model.name}${skin}`;
   const e = model.extras;
   return {
     hull: kindGeometry(cache, "hull", () => unitGeometry(model, "hull", colorOf)),
@@ -891,15 +891,19 @@ export function tankModelName(kind, look = null) {
   return variant ? `${kind}-${variant}` : kind;
 }
 
-function kindParts(kind, look = null) {
+function kindParts(kind, look = null, paint = null) {
   const info = KIND_INFO[kind];
   if (!info) throw new Error(`unknown tank view kind: ${kind}`);
-  const c = { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent, blade: info.blade ?? info.accent };
+  const painted = paint !== null && PLAYER_VIEW_KINDS.includes(kind) ? paint : null;
+  const skin = painted === null ? "" : `:${painted.id}`;
+  const c = painted === null
+    ? { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent, blade: info.blade ?? info.accent }
+    : { hull: painted.hull, turret: turretOf(painted), accent: painted.accent, blade: painted.accent };
   const variant = convoyVariant(kind, look);
   const model = unitModel(tankModelName(kind, look));
-  if (model) return modelParts(model, c, kind);
+  if (model) return modelParts(model, c, kind, skin);
   const built = BUILDS[kind](c, variant);
-  const cache = variant ? `${kind}:${variant}` : kind;
+  const cache = `${variant ? `${kind}:${variant}` : kind}${skin}`;
   const scale = info.scale;
   const track = built.track ?? {};
   return {
@@ -924,9 +928,9 @@ export function facingYaw(fx, fy) {
   return Math.atan2(-fx, -fy);
 }
 
-export function createTankView({ kind, id, height = () => 0, look = null }) {
+export function createTankView({ kind, id, height = () => 0, look = null, paint = null }) {
   if (!KIND_INFO[kind]) throw new Error(`unknown tank view kind: ${kind}`);
-  let parts = kindParts(kind, look);
+  let parts = kindParts(kind, look, paint);
   const root = new Group();
   const slope = new Group();
   root.add(slope);
@@ -1079,13 +1083,20 @@ export function createTankView({ kind, id, height = () => 0, look = null }) {
       if (!KIND_INFO[nextKind]) throw new Error(`unknown tank view kind: ${nextKind}`);
       kind = nextKind;
       id = nextId;
-      parts = kindParts(kind, look);
+      parts = kindParts(kind, look, paint);
       view.faction = KIND_INFO[kind].faction;
       recoilClock = 0;
       kickClock = 0;
       glintClock = 0;
       lastV = null;
       lastPose = null;
+      buildMeshes();
+    },
+    repaint(next) {
+      if (next === paint) return;
+      paint = next;
+      parts = kindParts(kind, look, paint);
+      glintClock = 0;
       buildMeshes();
     },
     enterScene(scene) {

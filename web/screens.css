@@ -1320,6 +1320,47 @@
   font-weight: 700;
 }
 
+.arena-service {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: min(100%, 320px);
+  margin: 0 auto;
+}
+
+.arena-service[hidden] {
+  display: none;
+}
+
+.arena-service-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px var(--ui-space-2);
+  font-size: var(--ui-text-sm);
+  font-weight: 700;
+}
+
+.arena-service-line[data-up="true"] .arena-service-rank,
+.arena-service-paint {
+  color: var(--ui-player);
+}
+
+.arena-service-gained {
+  color: var(--ui-steel);
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-service .arena-service-bar {
+  grid-column: 1;
+  width: 100%;
+}
+
+.arena-service-paint {
+  font-size: var(--ui-text-sm);
+  font-weight: 700;
+}
+
 .arena-build {
   display: flex;
   flex-wrap: wrap;

@@ -138,7 +138,8 @@ function destructionKind(event) {
   return event.variant ?? "basic";
 }
 
-function paletteFor(kind) {
+function paletteFor(kind, painted) {
+  if (kind === "player" && painted !== null) return painted;
   try {
     return tankKindPalette(kind);
   } catch {
@@ -149,6 +150,7 @@ function paletteFor(kind) {
 export function createDestructionFx(scene, options) {
   const { explosions } = options;
   const groundTop = options.groundTop ?? 0;
+  const playerPalette = options.playerPalette ?? (() => null);
   const isReducedMotion = typeof options.isReducedMotion === "function" ? options.isReducedMotion : prefersReducedMotion;
   const stats = { spawned: 0, dropped: 0, reclaimed: 0, started: 0 };
   const sequences = [];
@@ -371,7 +373,7 @@ export function createDestructionFx(scene, options) {
   }
 
   function paint(kind) {
-    const p = paletteFor(kind);
+    const p = paletteFor(kind, playerPalette());
     return [p.hull, 0x2f2a24, p.turret, p.track, p.accent];
   }
 

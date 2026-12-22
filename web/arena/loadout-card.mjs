@@ -1,15 +1,19 @@
 import { arsenalLevel } from "../../slice/arsenal.mjs";
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, loadoutUnlocks, normalizeLoadout } from "../../slice/loadout.mjs";
 import { MUTATOR_CHOICES, mutatorUnlocks, normalizeMutators } from "../../slice/mutators.mjs";
+import { perkText } from "../../slice/service.mjs";
 import { UNLOCKS } from "../../slice/tuning.mjs";
 import { iconSvg } from "../icons.mjs";
+import { PAINTS, paintCss, paintNeed, turretOf } from "./paints.mjs";
 
 export const LOADOUT_LABELS = Object.freeze({
   title: "出战配置",
-  slots: Object.freeze({ hull: "车体", gun: "大炮", drone: "无人机", support: "支援", mutators: "变异" }),
+  slots: Object.freeze({ hull: "车体", gun: "大炮", drone: "无人机", support: "支援", paint: "涂装", mutators: "变异" }),
   level: (n) => `${n}级`,
   next: (n) => `★${n} 升级`,
   maxed: "满级",
+  xp: ({ xp, from, to }) => (to === null ? "经验已满" : `经验 ${xp - from}/${to - from}`),
+  lockedPaint: (name, need) => `${name}（${need}）`,
   start: "出击",
   stars: (n) => `★ ${n}`,
   price: (n) => `★${n}`,
@@ -25,7 +29,7 @@ const PAD_BUTTONS = Object.freeze({ 12: "up", 13: "down", 14: "left", 15: "right
 
 const SLOT_LINES = Object.freeze({ gun: "big", drone: "drone" });
 
-export function loadoutCardModel({ loadout, stars, medals = null, mutators = [], table = UNLOCKS }) {
+export function loadoutCardModel({ loadout, stars, medals = null, mutators = [], service = null, paint = null, paints = [], table = UNLOCKS }) {
   const unlocks = loadoutUnlocks(stars, table);
   const pick = normalizeLoadout(loadout);
   const rows = LOADOUT_SLOTS.map((slot) => ({
@@ -41,8 +45,29 @@ export function loadoutCardModel({ loadout, stars, medals = null, mutators = [],
       price: unlocks[slot][choice.id].price,
       locked: !unlocks[slot][choice.id].unlocked,
       selected: pick[slot] === choice.id,
+      ...(slot === "hull" && service !== null ? { service: service(choice.id) } : {}),
     })),
   }));
+  if (paint !== null) {
+    rows.push({
+      slot: "paint",
+      label: LOADOUT_LABELS.slots.paint,
+      choices: PAINTS.map((choice) => {
+        const need = paintNeed(choice);
+        const locked = !paints.includes(choice.id);
+        return {
+          id: choice.id,
+          name: choice.name,
+          desc: choice.name,
+          swatch: { hull: paintCss(choice.hull), turret: paintCss(turretOf(choice)), accent: paintCss(choice.accent) },
+          price: need?.short ?? null,
+          need: need?.long ?? null,
+          locked,
+          selected: choice.id === paint,
+        };
+      }),
+    });
+  }
   if (medals !== null && medals !== undefined) {
     const unlocksMut = mutatorUnlocks(medals, table);
     const picked = normalizeMutators(mutators, { medals, table });
@@ -132,6 +157,17 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
     return out;
   }
 
+  function describe(choice) {
+    const parts = [choice.desc];
+    if (choice.multiplier !== undefined) parts.push(LOADOUT_LABELS.multiplier(choice.multiplier));
+    if (choice.service) {
+      const perks = perkText(choice.service.rank);
+      if (perks !== "") parts.push(perks);
+      parts.push(LOADOUT_LABELS.xp(choice.service));
+    }
+    return parts.join(" · ");
+  }
+
   function paint() {
     rows.forEach((row, k) => {
       const data = model.rows[k];
@@ -143,7 +179,11 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
         button.setAttribute("aria-pressed", choice.selected ? "true" : "false");
       });
       const shown = data.multiple === true ? data.choices[data.cursor ?? 0] : data.choices.find((c) => c.selected);
-      row.desc.textContent = shown ? (shown.multiplier !== undefined ? `${shown.desc} · ${LOADOUT_LABELS.multiplier(shown.multiplier)}` : shown.desc) : "";
+      row.desc.textContent = shown ? describe(shown) : "";
+      if (shown?.service) {
+        row.rank.textContent = LOADOUT_LABELS.level(shown.service.rank);
+        row.xp.style.setProperty("--share", String(shown.service.share));
+      }
     });
     startButton.classList.toggle("is-focus", focus === rows.length);
   }
@@ -160,6 +200,9 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
         slotLabel.append(el("span", "aload-level", LOADOUT_LABELS.level(data.level.level)));
         slotLabel.append(el("span", "aload-next", data.level.next === null ? LOADOUT_LABELS.maxed : LOADOUT_LABELS.next(data.level.next)));
       }
+      const ranked = data.choices.some((choice) => choice.service);
+      const rank = ranked ? el("span", "aload-level", "") : null;
+      if (ranked) slotLabel.append(rank);
       element.append(slotLabel);
       const list = el("div", "aload-choices");
       const buttons = data.choices.map((choice) => {
@@ -167,11 +210,15 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
         button.type = "button";
         button.dataset.choice = choice.id;
         button.dataset.locked = choice.locked ? "true" : "false";
-        const glyph = el("span", "aload-icon");
+        const glyph = el("span", choice.swatch ? "aload-swatch" : "aload-icon");
         glyph.setAttribute("aria-hidden", "true");
-        glyph.innerHTML = iconSvg(choice.icon, 22);
+        if (choice.swatch) {
+          for (const [part, color] of Object.entries(choice.swatch)) glyph.style.setProperty(`--${part}`, color);
+          button.setAttribute("aria-label", choice.name);
+          button.title = choice.name;
+        } else glyph.innerHTML = iconSvg(choice.icon, 22);
         button.append(glyph);
-        button.append(el("span", "aload-choice-name", choice.name));
+        if (!choice.swatch) button.append(el("span", "aload-choice-name", choice.name));
         if (choice.multiplier !== undefined) button.append(el("span", "aload-mult", `×${choice.multiplier}`));
         if (choice.locked) {
           const priceEl = el("span", "aload-price");
@@ -181,10 +228,10 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
             coin.innerHTML = iconSvg("medal", 14);
             priceEl.append(coin);
             priceEl.append(el("span", "aload-price-num", String(choice.price)));
-          } else priceEl.textContent = LOADOUT_LABELS.price(choice.price);
+          } else priceEl.textContent = choice.need ? choice.price : LOADOUT_LABELS.price(choice.price);
           button.append(priceEl);
           button.setAttribute("aria-disabled", "true");
-          button.setAttribute("aria-label", data.multiple === true ? LOADOUT_LABELS.lockedMedal(choice.name, choice.price) : LOADOUT_LABELS.locked(choice.name, choice.price));
+          button.setAttribute("aria-label", choice.need ? LOADOUT_LABELS.lockedPaint(choice.name, choice.need) : data.multiple === true ? LOADOUT_LABELS.lockedMedal(choice.name, choice.price) : LOADOUT_LABELS.locked(choice.name, choice.price));
         }
         button.addEventListener("click", (event) => {
           event?.stopPropagation?.();
@@ -194,10 +241,15 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
         return button;
       });
       element.append(list);
+      const xp = ranked ? el("span", "aload-xp") : null;
+      if (ranked) {
+        xp.setAttribute("aria-hidden", "true");
+        element.append(xp);
+      }
       const desc = el("p", "aload-desc", "");
       element.append(desc);
       rowsHost.append(element);
-      return { element, buttons, desc };
+      return { element, buttons, desc, rank, xp };
     });
     focus = Math.min(focus, rows.length);
     open = true;

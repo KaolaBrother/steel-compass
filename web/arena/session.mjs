@@ -98,9 +98,9 @@ export function sessionFromSim(sim) {
   };
 }
 
-export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, difficulty = null, levels = null, build = [], sim: restored = null } = {}) {
+export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0, difficulty = null, levels = null, build = [], rank = 1, sim: restored = null } = {}) {
   if (restored !== null && !sameSessionStage(restored.stage, stage)) throw new Error("restored arena session belongs to another stage");
-  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase, difficulty, levels, build }));
+  return sessionFromSim(restored ?? createArenaSlice(stage, { seed, loadout, phase, difficulty, levels, build, rank }));
 }
 
 function enemiesLeft(state) {
