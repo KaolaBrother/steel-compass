@@ -241,11 +241,12 @@ function validLoadout(value) {
     && typeof value.hull === "string"
     && typeof value.gun === "string"
     && typeof value.support === "string"
-    && (value.drone === undefined || typeof value.drone === "string");
+    && (value.drone === undefined || typeof value.drone === "string")
+    && (value.companion === undefined || typeof value.companion === "string");
 }
 
 function sameLoadout(a, b) {
-  return validLoadout(a) && validLoadout(b) && a.hull === b.hull && a.gun === b.gun && a.support === b.support && a.drone === b.drone;
+  return validLoadout(a) && validLoadout(b) && a.hull === b.hull && a.gun === b.gun && a.support === b.support && a.drone === b.drone && a.companion === b.companion;
 }
 
 function validMutatorIds(value, path) {

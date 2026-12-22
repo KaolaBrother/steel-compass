@@ -744,6 +744,134 @@ body[data-screen="intro"] .ahud-callouts {
   font-weight: 800;
 }
 
+.ahud-companion {
+  --order: var(--ahud-own);
+  position: absolute;
+  right: calc(max(16px, var(--ui-safe-right)) + 98px);
+  bottom: calc(max(16px, var(--ui-safe-bottom)) + 20px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 48px;
+  padding: 0 10px 0 5px;
+  border: 1px solid var(--ui-plate-line);
+  border-bottom: 3px solid var(--order);
+  border-radius: 12px;
+  background: var(--ui-panel);
+  color: var(--ui-paper);
+  font-family: var(--ui-font);
+  text-align: left;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.ahud-companion[data-order="hold"] {
+  --order: var(--ui-player);
+}
+
+.ahud-companion[data-away="true"] {
+  --order: var(--ui-steel);
+}
+
+.ahud-companion.pressed {
+  border-color: var(--order);
+  background: rgba(159, 178, 200, 0.4);
+}
+
+.ahud-companion-face {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: rgba(63, 169, 255, 0.2);
+  color: var(--ahud-own);
+}
+
+.ahud-companion-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+
+.ahud-companion[data-away="true"] .ahud-companion-face {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.ahud-companion-text {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 96px;
+}
+
+.ahud-companion-name {
+  font-size: var(--ui-text-sm);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.ahud-companion-status {
+  order: 1;
+  color: var(--order);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ahud-companion-bar {
+  order: 2;
+  grid-column: 1 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.ahud-companion-fill {
+  display: block;
+  height: 100%;
+  background: var(--ahud-own);
+}
+
+.ahud-companion[data-low="true"] .ahud-companion-fill {
+  background: var(--ui-alert);
+}
+
+.ahud-companion-order {
+  display: none;
+}
+
+@media (pointer: fine) {
+  body:not([data-touch]) .ahud-companion-order {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--ui-steel);
+    border-radius: 5px;
+    color: var(--ui-steel);
+    font-size: var(--ui-text-xs);
+    font-weight: 800;
+  }
+
+  body:not([data-touch]) .ahud-companion-order::after {
+    content: "E";
+  }
+}
+
+@media (orientation: portrait) and (max-width: 599px) {
+  .ahud-companion {
+    right: calc(max(16px, var(--ui-safe-right)) + 84px);
+    bottom: calc(max(16px, var(--ui-safe-bottom)) + 160px);
+  }
+}
+
 .ahud-button {
   position: absolute;
   display: flex;

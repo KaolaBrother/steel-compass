@@ -7,7 +7,7 @@ export const ARENA_INPUT = Object.freeze({
   deadzone: 0.16,
   stickRadius: 52,
   ease: 0.05,
-  padButtons: Object.freeze({ fire: 7, ability: 6, support: 2 }),
+  padButtons: Object.freeze({ fire: 7, ability: 6, support: 2, command: 3 }),
 });
 
 const KEY_DIRS = Object.freeze({
@@ -72,6 +72,8 @@ export function createArenaInput(options = {}) {
   let supportKey = false;
   let touchAbility = false;
   let touchSupport = false;
+  let commandKey = false;
+  let touchCommand = false;
   let fireButton = null;
   let padFireWas = false;
   let stick = null;
@@ -88,13 +90,15 @@ export function createArenaInput(options = {}) {
     supportKey = false;
     touchAbility = false;
     touchSupport = false;
+    commandKey = false;
+    touchCommand = false;
     mouse.ability = false;
     stick = null;
     fireButton = null;
     padFireWas = false;
     if (controls?.move) controls.move.dataset.active = "false";
     if (controls?.fire) controls.fire.dataset.active = "false";
-    for (const b of [controls?.ability, controls?.support]) b?.classList.toggle("pressed", false);
+    for (const b of [controls?.ability, controls?.support, controls?.command]) b?.classList.toggle("pressed", false);
   }
 
   const unbinders = [];
@@ -135,6 +139,11 @@ export function createArenaInput(options = {}) {
       if (event.code === "KeyQ") {
         event.preventDefault();
         supportKey = true;
+        return;
+      }
+      if (event.code === "KeyE") {
+        event.preventDefault();
+        commandKey = true;
       }
     });
     on(target, "keyup", (event) => {
@@ -155,6 +164,11 @@ export function createArenaInput(options = {}) {
       if (event.code === "KeyQ") {
         event.preventDefault();
         supportKey = false;
+        return;
+      }
+      if (event.code === "KeyE") {
+        event.preventDefault();
+        commandKey = false;
       }
     });
     on(target, "blur", resetHeld);
@@ -226,6 +240,7 @@ export function createArenaInput(options = {}) {
   for (const [el, set] of [
     [controls?.ability, (v) => (touchAbility = v)],
     [controls?.support, (v) => (touchSupport = v)],
+    [controls?.command, (v) => (touchCommand = v)],
   ]) {
     if (!el) continue;
     on(el, "pointerdown", (event) => {
@@ -287,6 +302,7 @@ export function createArenaInput(options = {}) {
 
     const p = pick;
     pick = null;
+    const commanding = touchCommand || commandKey || padButton(gp, ARENA_INPUT.padButtons.command);
     const command = {
       move,
       aim,
@@ -295,6 +311,7 @@ export function createArenaInput(options = {}) {
       ability: touchAbility || mouse.ability || shift || padAbility,
       support: touchSupport || supportKey || padSupport,
       pick: p,
+      ...(commanding ? { command: true } : {}),
     };
     orders?.apply(command, stick || keys.size || padMove.x || padMove.y, padAim);
     return command;
@@ -312,6 +329,7 @@ export function createArenaInput(options = {}) {
       space,
       shift,
       supportKey,
+      commandKey,
       mouse: { ...mouse },
       pad: {
         move: { ...pad.move },
@@ -325,6 +343,7 @@ export function createArenaInput(options = {}) {
       fireButton,
       touchAbility,
       touchSupport,
+      touchCommand,
       pick,
     };
   }

@@ -1,5 +1,5 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { MARSHAL, WARDEN } from "../../slice/tuning.mjs";
+import { HIVE, MARSHAL, WARDEN } from "../../slice/tuning.mjs";
 import { enter, leave, shown, stow } from "../fx-park.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
 
@@ -62,12 +62,13 @@ function shade(material, look, urgency, locked, time, pulse) {
 }
 
 export function duelLineState(boss) {
-  const a = boss?.warden?.attack ?? boss?.marshal?.attack ?? null;
+  const a = boss?.warden?.attack ?? boss?.marshal?.attack ?? boss?.hive?.attack ?? null;
   if (!a) return null;
   if ((a.kind === "shot" || a.kind === "double") && a.stage === "aim") {
     const [dx, dy] = a.lock ?? [boss.tx, boss.ty];
-    const range = boss.marshal ? MARSHAL.range : WARDEN.range;
-    return { kind: "aim", x: boss.x + dx * DUEL_LINE_LOOK.muzzle, y: boss.y + dy * DUEL_LINE_LOOK.muzzle, dx, dy, length: range, urgency: a.t / a.aim, locked: a.lock !== null };
+    const range = boss.hive ? HIVE.sight : boss.marshal ? MARSHAL.range : WARDEN.range;
+    const muzzle = boss.hive ? HIVE.length / 2 : DUEL_LINE_LOOK.muzzle;
+    return { kind: "aim", x: boss.x + dx * muzzle, y: boss.y + dy * muzzle, dx, dy, length: range, urgency: a.t / a.aim, locked: a.lock !== null };
   }
   if (a.kind === "charge" && (a.stage === "aim" || a.stage === "run") && a.line) {
     const { x0, y0, x1, y1, length } = a.line;

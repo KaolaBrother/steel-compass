@@ -4,7 +4,7 @@ import { ARENA_VIEW, BIG_GUN, TERRAIN } from "../../slice/tuning.mjs";
 import { sluiceWaters, tideWaters } from "../../slice/world-props.mjs";
 import { CITADEL_LOOKS, dressCitadel } from "./citadel.mjs";
 import { COURTYARD_LOOK, dressCourtyard, parapetSolid } from "./courtyard.mjs";
-import { DESERT_LOOK, dressDesert } from "./desert.mjs";
+import { DESERT_LOOKS, dressDesert } from "./desert.mjs";
 import { shoreEdges } from "./ambience.mjs";
 import { RIVER_LOOKS, dressRiver } from "./river.mjs";
 import { SIEGE_LOOKS, dressSiegeKit } from "./siege.mjs";
@@ -149,7 +149,7 @@ export function tidalWater(arena) {
   return out;
 }
 
-export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK, desert: DESERT_LOOK, ...RIVER_LOOKS, ...CITADEL_LOOKS, ...SIEGE_LOOKS });
+export const LOOKS = Object.freeze({ courtyard: COURTYARD_LOOK, ...DESERT_LOOKS, ...RIVER_LOOKS, ...CITADEL_LOOKS, ...SIEGE_LOOKS });
 
 function groundLayer(arena, world, b, P) {
   const g = createBuilder();
@@ -388,7 +388,7 @@ export function buildWorldLayers(arena, { look = null } = {}) {
   }
   solidLayers(arena, world, layers, P);
   if (look === "courtyard") dressCourtyard(arena, world, layers);
-  if (look === "desert") dressDesert(arena, world, layers, { top: solidHeight });
+  if (DESERT_LOOKS[look]) dressDesert(arena, world, layers, { top: solidHeight }, DESERT_LOOKS[look]);
   if (RIVER_LOOKS[look]) dressRiver(arena, world, layers, RIVER_LOOKS[look]);
   if (CITADEL_LOOKS[look]) dressCitadel(arena, world, layers, CITADEL_LOOKS[look]);
   if (SIEGE_LOOKS[look]) dressSiegeKit(arena, world, layers, SIEGE_LOOKS[look]);

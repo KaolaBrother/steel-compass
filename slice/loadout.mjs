@@ -6,7 +6,7 @@ import { homeOf, towerOf } from "./launch-tower.mjs";
 import { launchHomingMissile } from "./missiles.mjs";
 import { drawHeavyShell } from "./pickups.mjs";
 import { fireRailBeam } from "./special-attacks.mjs";
-import { BIG_GUN, FIRE, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNLOCKS, UPGRADES } from "./tuning.mjs";
+import { BIG_GUN, COMPANIONS, FIRE, GUNS, HULLS, LOADOUT, SIM, SUPPORT, UNLOCKS, UPGRADES } from "./tuning.mjs";
 import { placeTurret, refitTurrets } from "./turrets.mjs";
 import { cardLevel } from "./upgrades.mjs";
 import { fortifyChunks } from "./world-props.mjs";
@@ -39,6 +39,12 @@ export const LOADOUT_CHOICES = Object.freeze({
     Object.freeze({ id: "air", name: "空袭", en: "Air support", icon: "bomber", desc: "轰炸机一路投弹 · 炸向敌人最密处" }),
     Object.freeze({ id: "fortify", name: "工事", en: "Fortify", icon: "fortify", desc: "附近砖墙复原并加固 · 坦克修复 2 点" }),
     Object.freeze({ id: "turret", name: "自动炮台", en: "Turret", icon: "turret", desc: "车前放一座炮台自动开火 · 最多两座" }),
+  ]),
+  companion: Object.freeze([
+    Object.freeze({ id: "none", icon: "arrow", name: "独自出战", en: "Alone", vehicle: "", desc: "不带伙伴" }),
+    Object.freeze({ id: "sparrow", icon: COMPANIONS.crew.sparrow.icon, name: COMPANIONS.crew.sparrow.name, en: "Sparrow", vehicle: "轻型快车", desc: "盯住危险的敌人 · 被标记的多受四分之一伤害" }),
+    Object.freeze({ id: "wrench", icon: COMPANIONS.crew.wrench.icon, name: COMPANIONS.crew.wrench.name, en: "Wrench", vehicle: "中型工程车", desc: "停火一会儿就来修你 · 也修信标、炮台和友军" }),
+    Object.freeze({ id: "anvil", icon: COMPANIONS.crew.anvil.icon, name: COMPANIONS.crew.anvil.name, en: "Anvil", vehicle: "重型坦克", desc: "正面很硬 · 附近的敌人先打他" }),
   ]),
 });
 
@@ -80,13 +86,15 @@ export function isUnlocked(slot, id, stars, table = UNLOCKS) {
   return price !== null && starCount(stars) >= price;
 }
 
-export function normalizeLoadout(value, { stars = Infinity, table = UNLOCKS } = {}) {
+export function normalizeLoadout(value, { stars = Infinity, table = UNLOCKS, companions = null } = {}) {
   const out = {};
   for (const slot of LOADOUT_SLOTS) {
     const id = value && typeof value === "object" ? value[slot] : undefined;
     const known = SLOT_IDS[slot].includes(id);
     out[slot] = known && (stars === Infinity || isUnlocked(slot, id, stars, table)) ? id : LOADOUT.start[slot];
   }
+  const who = value && typeof value === "object" ? value.companion : undefined;
+  if (typeof who === "string" && Object.hasOwn(COMPANIONS.crew, who) && (companions === null || companions.includes(who))) out.companion = who;
   return out;
 }
 

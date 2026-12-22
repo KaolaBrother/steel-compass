@@ -384,7 +384,7 @@ function identityRule(ctx) {
   if (!ctx.compiled.markers.gates.some((g) => g.name === boss.gate)) {
     failures.push(fail(ctx, "identity", middle(ctx), `boss gate ${boss.gate} is not a gate of the arena`));
   }
-  if (boss.rail) return failures;
+  if (boss.rail || boss.lake) return failures;
   const floor = boss.floor?.circle;
   if (!floor || 2 * floor[2] < ARENA_RULES.duelFloor) {
     failures.push(fail(ctx, "identity", floor ?? middle(ctx), `the duel floor is narrower than ${ARENA_RULES.duelFloor} m`));

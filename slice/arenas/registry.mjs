@@ -1,5 +1,9 @@
 import { chineseNumber } from "../screens.mjs";
+import { OASIS_ENCOUNTER } from "./oasis.mjs";
+import { MIST_LAKE_ENCOUNTER } from "./mist-lake.mjs";
+import { OLD_DAM_ENCOUNTER } from "./old-dam.mjs";
 import { RING_LINE_ENCOUNTER } from "./ring-line.mjs";
+import { SALT_LAKE_ENCOUNTER } from "./salt-lake.mjs";
 import { SOUTH_GATE_ENCOUNTER } from "./south-gate.mjs";
 import { STAGE_01_ENCOUNTER } from "./stage-01.mjs";
 import { STAGE_02_ENCOUNTER } from "./stage-02.mjs";
@@ -11,6 +15,8 @@ import { STAGE_07_ENCOUNTER } from "./stage-07.mjs";
 import { STAGE_08_ENCOUNTER } from "./stage-08.mjs";
 import { STAGE_09_ENCOUNTER } from "./stage-09.mjs";
 import { STAGE_10_ENCOUNTER } from "./stage-10.mjs";
+import { TWIN_GORGE_ENCOUNTER } from "./twin-gorge.mjs";
+import { THREE_WAYS_ENCOUNTER } from "./three-ways.mjs";
 import { TWIN_TOWERS_ENCOUNTER } from "./twin-towers.mjs";
 
 export function numberStages(entries) {
@@ -24,9 +30,15 @@ export const ARENA_REGISTRY = numberStages([
   { stage: TWIN_TOWERS_ENCOUNTER, name: "双塔大街", chapter: "old-town", hour: "sun", theme: 2, track: 1 },
   { stage: RING_LINE_ENCOUNTER, name: "环城铁路", chapter: "old-town", hour: "sunset", theme: 1, track: 4 },
   { stage: STAGE_03_ENCOUNTER, name: "碉堡弧线", chapter: "desert", hour: "sun", theme: 3, track: 3 },
+  { stage: SALT_LAKE_ENCOUNTER, name: "白盐湖", chapter: "desert", hour: "sun", theme: 3, track: 3 },
+  { stage: OASIS_ENCOUNTER, name: "绿洲营地", chapter: "desert", hour: "sunset", theme: 4, track: 4 },
+  { stage: TWIN_GORGE_ENCOUNTER, name: "双峡", chapter: "desert", hour: "cloud", theme: 3, track: 5 },
   { stage: STAGE_04_ENCOUNTER, name: "运河大桥", chapter: "desert", hour: "sunset", theme: 4, track: 4 },
   { stage: STAGE_05_ENCOUNTER, name: "河畔星堡", chapter: "river", hour: "sunset", theme: 5, track: 5 },
   { stage: STAGE_06_ENCOUNTER, name: "暮色林地", chapter: "river", hour: "moon", theme: 6, track: 6 },
+  { stage: OLD_DAM_ENCOUNTER, name: "老水坝", chapter: "river", hour: "cloud", theme: 5, track: 6 },
+  { stage: THREE_WAYS_ENCOUNTER, name: "林中三路", chapter: "river", hour: "moon", theme: 6, track: 5 },
+  { stage: MIST_LAKE_ENCOUNTER, name: "雾湖", chapter: "river", hour: "moon", theme: 6, track: 10 },
   { stage: STAGE_08_ENCOUNTER, name: "铸造厂", chapter: "citadel", hour: "moon", theme: 8, track: 8 },
   { stage: STAGE_07_ENCOUNTER, name: "钢铁城门", chapter: "citadel", hour: "cloud", theme: 7, track: 7 },
   { stage: STAGE_09_ENCOUNTER, name: "月下港湾", chapter: "siege", hour: "moon", theme: 9, track: 9 },

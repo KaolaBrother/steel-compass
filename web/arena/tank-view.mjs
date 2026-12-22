@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { ARENA_VIEW, CROWN, FIRE } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, COMPANIONS, CROWN, FIRE } from "../../slice/tuning.mjs";
 import { uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
 import { enter, leave, shown, stow } from "../fx-park.mjs";
 import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
@@ -766,6 +766,57 @@ const BUILDS = {
       turretZ: 0.1,
     };
   },
+  hive(c) {
+    const rim = [[-1.42, 2.62], [1.42, 2.62], [1.7, 2.3], [1.7, -1.8], [1.05, -2.6], [-1.05, -2.6], [-1.7, -1.8], [-1.7, 2.3]];
+    const ring = (kx, kz) => rim.map(([x, z]) => [x * kx, z * kz]);
+    const rubber = [0.1, 0.1, 0.12];
+    const deck = [0.52, 0.47, 0.5];
+    const fan = (x) => [
+      tube(0.64, 0.54, 0.42, 16, { x, y: 1.44, z: 2.3, rx: Math.PI / 2, color: c.turret }),
+      box(1.1, 0.07, 0.08, { x, y: 1.44, z: 2.24, color: DARK }),
+      box(0.07, 1.1, 0.08, { x, y: 1.44, z: 2.24, color: DARK }),
+      box(0.16, 0.3, 0.3, { x, y: 0.86, z: 2.3, color: DARK }),
+    ];
+    const edges = [-1, 1].flatMap((s) => [
+      box(0.09, 0.16, 3.7, { x: s * 1.7, y: 0.66, z: 0.2, color: c.accent }),
+      box(0.07, 0.03, 3.3, { x: s * 1.34, y: 0.92, z: 0.2, color: c.accent }),
+      box(0.12, 0.16, 1.96, { x: s * 0.98, y: 0.97, z: 0.35, color: DARK }),
+      box(2.08, 0.16, 0.12, { y: 0.97, z: 0.35 + s * 0.98, color: DARK }),
+    ]);
+    const teeth = [-0.72, -0.24, 0.24, 0.72].map((x) => box(0.2, 0.34, 0.06, { x, y: 0.66, z: -2.72, rx: 0.2, color: c.accent }));
+    return {
+      hull: [
+        { geometry: frustumGeometry(0.03, 0.5, ring(0.98, 0.98), ring(1.06, 1.03)), color: rubber },
+        { geometry: frustumGeometry(0.48, 0.86, ring(1.03, 1.01), ring(0.95, 0.97)), color: c.hull },
+        { geometry: frustumGeometry(0.85, 0.89, ring(0.95, 0.97), ring(0.92, 0.95)), color: deck },
+        box(2.15, 0.5, 0.16, { y: 0.64, z: -2.62, rx: 0.2, color: c.blade }),
+        ...teeth,
+        ...edges,
+        box(0.5, 0.72, 0.86, { x: 1.2, y: 1.24, z: -1.02, color: c.turret }),
+        box(0.54, 0.16, 0.9, { x: 1.2, y: 1.42, z: -1.04, color: [0.98, 0.62, 0.24] }),
+        box(0.56, 0.07, 0.94, { x: 1.2, y: 1.63, z: -1.02, color: c.accent }),
+        box(0.06, 0.6, 0.06, { x: 1.2, y: 1.94, z: -0.84, color: DARK }),
+        box(0.5, 0.05, 0.05, { x: 1.2, y: 2.16, z: -0.84, color: DARK }),
+        ...fan(-0.8),
+        ...fan(0.8),
+      ],
+      turret: [
+        drum(0.46, 0.54, 0.34, 12, { y: 0.17, color: c.turret }),
+        box(0.44, 0.2, 0.5, { y: 0.4, z: 0.04, color: c.hull }),
+        barrel(0.085, 1.2, -0.15, 0.22, -0.92, { color: DARK }),
+        barrel(0.085, 1.2, 0.15, 0.22, -0.92, { color: DARK }),
+        box(0.5, 0.1, 0.12, { y: 0.22, z: -1.44, color: c.accent }),
+      ],
+      sides: [
+        drum(0.3, 0.3, 4.1, 10, { y: 0, z: 0.2, rx: -Math.PI / 2, color: rubber }),
+        ...[-1.4, -0.6, 0.2, 1, 1.8].map((z) => drum(0.33, 0.33, 0.08, 10, { z, rx: -Math.PI / 2, color: DARK })),
+      ],
+      track: { x: 1.62, h: 0.56, len: 4.4 },
+      muzzle: { x: 0, y: 0.22, z: -1.56 },
+      turretY: 0.9,
+      turretZ: -1.62,
+    };
+  },
   bastion(c) {
     return {
       hull: [
@@ -888,7 +939,7 @@ export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor"
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
 export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
-export const BOSS_VIEW_KINDS = Object.freeze(["warden", "marshal", "crown", ...TRAIN_VIEW_KINDS]);
+export const BOSS_VIEW_KINDS = Object.freeze(["warden", "marshal", "crown", "hive", ...TRAIN_VIEW_KINDS]);
 
 const KIND_INFO = Object.freeze({
   basic: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f8a74), scale: 1 }),
@@ -913,6 +964,7 @@ const KIND_INFO = Object.freeze({
   warden: Object.freeze({ faction: "enemy", hull: hex(0x3d4036), accent: hex(0xd07a18), blade: DESERT_LOOK.palette.steel, scale: 1 }),
   marshal: Object.freeze({ faction: "enemy", hull: hex(0x39414c), accent: hex(0xd88a1c), blade: hex(0x23272e), scale: 1 }),
   crown: Object.freeze({ faction: "enemy", hull: hex(0x4a3f38), accent: hex(0xc9a227), blade: hex(0x2a2522), scale: 1 }),
+  hive: Object.freeze({ faction: "enemy", hull: hex(0xc8444a), accent: hex(0xffb62a), blade: hex(0x4a343c), scale: 1 }),
   convoy: Object.freeze({ faction: "player", hull: hex(0xc9b98f), accent: TEAL, scale: 1 }),
   vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
   scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),
@@ -922,13 +974,75 @@ const KIND_INFO = Object.freeze({
   "troop-car": Object.freeze({ faction: "enemy", hull: hex(0x40413c), accent: hex(0xc98a1c), scale: 1 }),
 });
 
+const YELLOW = Object.freeze([1, 0.88, 0.22]);
+const ORANGE = Object.freeze([1, 0.5, 0.1]);
+const STEEL = Object.freeze([0.66, 0.72, 0.8]);
+
+export const COMPANION_KITS = Object.freeze({
+  sparrow: Object.freeze({
+    paint: Object.freeze({ hull: Object.freeze([0.12, 0.6, 0.86]), turret: Object.freeze([0.3, 0.8, 1]), accent: YELLOW }),
+    hull: () => [-1, 1].flatMap((s) => [
+      box(0.09, 0.1, 1.5, { x: s * 0.8, y: 0.84, z: 0.1, color: YELLOW }),
+      box(0.32, 0.07, 0.72, { x: s * 0.5, y: 0.98, z: 1.12, rx: 0.42, rz: s * 0.5, color: YELLOW }),
+    ]),
+    turret: () => [
+      drum(0.06, 0.08, 0.42, 6, { y: 0.8, z: 0.06, color: DARK }),
+      drum(0.34, 0.24, 0.2, 14, { y: 1.12, z: -0.02, rx: -Math.PI / 2, color: DARK }),
+      drum(0.27, 0.27, 0.05, 14, { y: 1.12, z: -0.14, rx: -Math.PI / 2, color: YELLOW }),
+      box(0.05, 1.5, 0.05, { x: 0.32, y: 1.15, z: 0.3, color: DARK }),
+      box(0.04, 0.3, 0.6, { x: 0.32, y: 1.7, z: 0.6, color: YELLOW }),
+    ],
+  }),
+  wrench: Object.freeze({
+    paint: Object.freeze({ accent: ORANGE }),
+    hull: () => [
+      box(1.9, 0.5, 0.56, { y: 0.92, z: 1.68, color: ORANGE }),
+      box(1.98, 0.1, 0.62, { y: 1.2, z: 1.68, color: DARK }),
+      box(0.5, 0.14, 0.1, { y: 1.3, z: 1.68, color: STEEL }),
+    ],
+    turret: () => [
+      drum(0.17, 0.2, 0.7, 10, { x: 0.46, y: 1.32, z: 0.5, color: DARK }),
+      box(0.22, 0.2, 2.5, { x: 0.46, y: 1.98, z: -0.52, rx: 0.32, color: ORANGE }),
+      ...[-0.9, -0.1, 0.7].map((k) => box(0.24, 0.22, 0.24, { x: 0.46, y: 1.98 - k * 0.315, z: -0.52 + k * 0.95, rx: 0.32, color: DARK })),
+      box(0.05, 0.95, 0.05, { x: 0.46, y: 1.84, z: -1.68, color: DARK }),
+      box(0.26, 0.22, 0.26, { x: 0.46, y: 1.32, z: -1.68, color: STEEL }),
+    ],
+  }),
+  anvil: Object.freeze({
+    paint: Object.freeze({ hull: Object.freeze([0.03, 0.26, 0.56]), turret: Object.freeze([0.06, 0.42, 0.78]), accent: STEEL }),
+    hull: () => [
+      box(3, 0.78, 0.3, { y: 0.66, z: -1.5, rx: -0.3, color: STEEL }),
+      box(3.02, 0.12, 0.32, { y: 0.94, z: -1.42, rx: -0.3, color: DARK }),
+      ...[-1, 1].map((s) => box(0.2, 0.62, 2.2, { x: s * 1.5, y: 0.66, z: 0.1, color: STEEL })),
+    ],
+    turret: () => [
+      ...[-1, 1].map((s) => box(0.72, 0.72, 0.24, { x: s * 0.6, y: 0.5, z: -0.86, ry: s * -0.42, color: STEEL })),
+      box(1, 0.16, 0.44, { y: 1.42, z: 0.22, color: STEEL }),
+      box(0.4, 0.2, 0.3, { y: 1.26, z: 0.22, color: STEEL }),
+    ],
+  }),
+});
+
+export function isCompanionKind(kind) {
+  return isAllyKind(kind) && Object.hasOwn(COMPANION_KITS, unitOf(kind));
+}
+
+function kitOf(kind) {
+  return isCompanionKind(kind) ? COMPANION_KITS[unitOf(kind)] : null;
+}
+
+function plainUnit(kind) {
+  return isCompanionKind(kind) ? COMPANIONS.crew[unitOf(kind)].unit : unitOf(kind);
+}
+
 const allyInfo = new Map();
 
 function infoOf(kind) {
   if (!isAllyKind(kind)) return KIND_INFO[kind];
   const unit = unitOf(kind);
-  if (!KIND_INFO[unit]) return undefined;
-  if (!allyInfo.has(unit)) allyInfo.set(unit, Object.freeze({ ...KIND_INFO[unit], ...ALLY_PAINT, faction: "player" }));
+  const plain = KIND_INFO[plainUnit(kind)];
+  if (!plain) return undefined;
+  if (!allyInfo.has(unit)) allyInfo.set(unit, Object.freeze({ ...plain, ...ALLY_PAINT, ...kitOf(kind)?.paint, faction: "player" }));
   return allyInfo.get(unit);
 }
 
@@ -995,9 +1109,14 @@ function modelParts(model, c, kind, skin) {
   const colorOf = (role, authored) => c[role] ?? UNIT_ROLE_COLORS[role] ?? authored;
   const cache = `model:${kind}:${model.name}${skin}`;
   const e = model.extras;
+  const kit = kitOf(kind);
+  const fitted = (slot) => {
+    const geometry = unitGeometry(model, slot, colorOf);
+    return kit === null ? geometry : joinGeometries([{ geometry }, { geometry: mergeColored(kit[slot]()) }]);
+  };
   return {
-    hull: kindGeometry(cache, "hull", () => unitGeometry(model, "hull", colorOf)),
-    turret: kindGeometry(cache, "turret", () => unitGeometry(model, "turret", colorOf)),
+    hull: kindGeometry(cache, "hull", () => fitted("hull")),
+    turret: kindGeometry(cache, "turret", () => fitted("turret")),
     track: kindGeometry(cache, "track", () => unitGeometry(model, "track", colorOf)),
     trackRight: kindGeometry(cache, "track-right", () => unitGeometry(model, "track", colorOf, { mirror: true })),
     trackX: e.track.x,
@@ -1015,7 +1134,7 @@ function convoyVariant(kind, look) {
 }
 
 export function tankModelName(viewKind, look = null) {
-  const kind = unitOf(viewKind);
+  const kind = plainUnit(viewKind);
   if (kind === "hauler") return "convoy-harbour";
   const variant = convoyVariant(kind, look);
   return variant ? `${kind}-${variant}` : kind;
@@ -1032,13 +1151,14 @@ function kindParts(kind, look = null, paint = null) {
   const variant = convoyVariant(kind, look);
   const model = unitModel(tankModelName(kind, look));
   if (model) return modelParts(model, c, kind, skin);
-  const built = BUILDS[unitOf(kind)](c, variant);
+  const built = BUILDS[plainUnit(kind)](c, variant);
+  const kit = kitOf(kind);
   const cache = `${variant ? `${kind}:${variant}` : kind}${skin}`;
   const scale = info.scale;
   const track = built.track ?? {};
   return {
-    hull: kindGeometry(cache, "hull", () => mergeColored(scaleParts(built.hull, scale))),
-    turret: kindGeometry(cache, "turret", () => mergeColored(scaleParts(built.turret, scale))),
+    hull: kindGeometry(cache, "hull", () => mergeColored(scaleParts([...built.hull, ...(kit?.hull() ?? [])], scale))),
+    turret: kindGeometry(cache, "turret", () => mergeColored(scaleParts([...built.turret, ...(kit?.turret() ?? [])], scale))),
     track: kindGeometry(cache, "track", () => mergeColored(scaleParts(built.sides ?? trackGeometry(track), scale))),
     trackX: (track.x ?? 1.02) * scale,
     trackY: ((track.h ?? 0.56) / 2) * scale,
@@ -1339,7 +1459,7 @@ export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, stock = 
 
   function build(kind, id) {
     created += 1;
-    return createTankView({ kind, id, label: `unit-${created}`, height, look, slim: slim || TRAIN_VIEW_KINDS.includes(kind) });
+    return createTankView({ kind, id, label: `unit-${created}`, height, look, slim: slim || TRAIN_VIEW_KINDS.includes(kind) || isCompanionKind(kind) });
   }
 
   function take(kind, id) {

@@ -28,6 +28,8 @@ export const ENEMY_LOOKS = Object.freeze({
   train: Object.freeze({ name: "装甲列车", icon: "enemy-train", does: "speed" }),
   "gun-car": Object.freeze({ name: "炮塔车厢", icon: "enemy-train", does: "heavy-shell" }),
   "troop-car": Object.freeze({ name: "运兵车厢", icon: "enemy-train", does: "shell" }),
+  hive: Object.freeze({ name: "蜂巢", icon: "enemy-boss", does: "drone" }),
+  wasp: Object.freeze({ name: "攻击机", icon: "drone", does: "speed" }),
 });
 
 const BONUS_ROWS = Object.freeze([

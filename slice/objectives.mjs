@@ -477,7 +477,7 @@ function roadBlocked(objective, view, convoy, x, y) {
     if (circleContact(roadContact, world.shapes[i], x, y, r) > 0) return true;
   }
   for (const t of view.tanks ?? []) {
-    if (t === convoy || !(t.sp > 0)) continue;
+    if (t === convoy || !(t.sp > 0) || t.yields === true) continue;
     const dx = t.x - x;
     const dy = t.y - y;
     if (dx * dx + dy * dy < 4 * TANK.radius * TANK.radius) return true;

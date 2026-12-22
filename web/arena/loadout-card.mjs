@@ -4,15 +4,17 @@ import { MUTATOR_CHOICES, mutatorUnlocks, normalizeMutators } from "../../slice/
 import { perkText } from "../../slice/service.mjs";
 import { UNLOCKS } from "../../slice/tuning.mjs";
 import { iconSvg } from "../icons.mjs";
+import { createFace } from "./companion-face.mjs";
 import { PAINTS, paintCss, paintNeed, turretOf } from "./paints.mjs";
 
 export const LOADOUT_LABELS = Object.freeze({
   title: "出战配置",
-  slots: Object.freeze({ hull: "车体", gun: "大炮", drone: "无人机", support: "支援", paint: "涂装", mutators: "变异" }),
+  slots: Object.freeze({ hull: "车体", gun: "大炮", drone: "无人机", support: "支援", companion: "伙伴", paint: "涂装", mutators: "变异" }),
   level: (n) => `${n}级`,
   next: (n) => `★${n} 升级`,
   maxed: "满级",
   xp: ({ xp, from, to }) => (to === null ? "经验已满" : `经验 ${xp - from}/${to - from}`),
+  joins: (number) => (number === null ? "以后加入" : `第 ${number} 关后加入`),
   lockedPaint: (name, need) => `${name}（${need}）`,
   start: "出击",
   stars: (n) => `★ ${n}`,
@@ -29,7 +31,7 @@ const PAD_BUTTONS = Object.freeze({ 12: "up", 13: "down", 14: "left", 15: "right
 
 const SLOT_LINES = Object.freeze({ gun: "big", drone: "drone" });
 
-export function loadoutCardModel({ loadout, stars, medals = null, mutators = [], service = null, paint = null, paints = [], table = UNLOCKS }) {
+export function loadoutCardModel({ loadout, stars, medals = null, mutators = [], service = null, companions = null, paint = null, paints = [], table = UNLOCKS }) {
   const unlocks = loadoutUnlocks(stars, table);
   const pick = normalizeLoadout(loadout);
   const rows = LOADOUT_SLOTS.map((slot) => ({
@@ -48,6 +50,19 @@ export function loadoutCardModel({ loadout, stars, medals = null, mutators = [],
       ...(slot === "hull" && service !== null ? { service: service(choice.id) } : {}),
     })),
   }));
+  if (companions !== null) {
+    const { open, gates, out = [] } = companions;
+    const who = open.includes(pick.companion) && !out.includes(pick.companion) ? pick.companion : "none";
+    rows.push({
+      slot: "companion",
+      label: LOADOUT_LABELS.slots.companion,
+      choices: LOADOUT_CHOICES.companion.filter((choice) => !out.includes(choice.id)).map((choice) => {
+        const locked = choice.id !== "none" && !open.includes(choice.id);
+        const need = locked ? LOADOUT_LABELS.joins(gates[choice.id] ?? null) : null;
+        return { id: choice.id, icon: choice.icon, name: choice.name, en: choice.en, desc: choice.desc, vehicle: choice.vehicle, price: null, need, locked, selected: choice.id === who };
+      }),
+    });
+  }
   if (paint !== null) {
     rows.push({
       slot: "paint",
@@ -210,17 +225,25 @@ export function createLoadoutCard({ doc = globalThis.document, onChange = () => 
         button.type = "button";
         button.dataset.choice = choice.id;
         button.dataset.locked = choice.locked ? "true" : "false";
-        const glyph = el("span", choice.swatch ? "aload-swatch" : "aload-icon");
+        const face = choice.vehicle ? createFace(doc, "aload-icon aload-face") : null;
+        const glyph = face?.element ?? el("span", choice.swatch ? "aload-swatch" : "aload-icon");
         glyph.setAttribute("aria-hidden", "true");
         if (choice.swatch) {
           for (const [part, color] of Object.entries(choice.swatch)) glyph.style.setProperty(`--${part}`, color);
           button.setAttribute("aria-label", choice.name);
           button.title = choice.name;
+        } else if (face) {
+          face.show(choice.id, choice.icon);
+          button.title = `${choice.name} · ${choice.vehicle} · ${choice.desc}`;
         } else glyph.innerHTML = iconSvg(choice.icon, 22);
         button.append(glyph);
         if (!choice.swatch) button.append(el("span", "aload-choice-name", choice.name));
+        if (choice.vehicle) button.append(el("span", "aload-vehicle", choice.need ?? choice.vehicle));
         if (choice.multiplier !== undefined) button.append(el("span", "aload-mult", `×${choice.multiplier}`));
-        if (choice.locked) {
+        if (choice.locked && choice.vehicle) {
+          button.setAttribute("aria-disabled", "true");
+          button.setAttribute("aria-label", LOADOUT_LABELS.lockedPaint(choice.name, choice.need));
+        } else if (choice.locked) {
           const priceEl = el("span", "aload-price");
           if (data.multiple === true) {
             const coin = el("span", "aload-price-icon");

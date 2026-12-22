@@ -7,14 +7,14 @@ import { SIM, TANK, TRAIN, paceOf } from "./tuning.mjs";
 const EPS = 1e-9;
 const railCache = new WeakMap();
 
-function measure(points, closed) {
+export function measure(points, closed) {
   const line = closed ? [...points, points[0]] : points;
   const at = [0];
   for (let i = 1; i < line.length; i += 1) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   return { line, at, length: at[at.length - 1] };
 }
 
-function along(track, s) {
+export function along(track, s) {
   const d = Math.max(0, Math.min(track.length, s));
   let i = 1;
   while (i < track.at.length - 1 && track.at[i] < d) i += 1;

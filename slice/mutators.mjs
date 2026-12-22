@@ -146,6 +146,10 @@ function mirrorRail(rail, mx) {
   };
 }
 
+function mirrorLake(lake, mx) {
+  return { entry: mx(lake.entry), stations: lake.stations.map(mx), landings: lake.landings.map((l) => ({ ...l, path: l.path.map(mx) })) };
+}
+
 export function mirrorArenaSpec(spec) {
   const c = mirrorX(spec);
   const mx = (p) => [c - p[0], p[1]];
@@ -166,7 +170,7 @@ export function mirrorArenaSpec(spec) {
     lamps: spec.lamps.map(mx),
     ...(spec.weather ? { weather: { ...spec.weather, heading: mv(spec.weather.heading) } } : {}),
     markers: mirrorMarkers(spec.markers, mx, mv),
-    boss: spec.boss ? { gate: spec.boss.gate, floor: mirrorShape(spec.boss.floor, mx), ...(spec.boss.rail ? { rail: mirrorRail(spec.boss.rail, mx) } : {}) } : null,
+    boss: spec.boss ? { gate: spec.boss.gate, floor: mirrorShape(spec.boss.floor, mx), ...(spec.boss.rail ? { rail: mirrorRail(spec.boss.rail, mx) } : {}), ...(spec.boss.lake ? { lake: mirrorLake(spec.boss.lake, mx) } : {}) } : null,
   };
 }
 

@@ -93,8 +93,8 @@ The stages run in story order in [`slice/arenas/registry.mjs`](../slice/arenas/r
 each entry carries its `STAGE_*_ENCOUNTER` from `slice/arenas/stage-*.mjs`, the Chinese name,
 the chapter, the hour, the light (`theme`) and the music (`track`). The stage number and the title
 come from the place in the list. The `level` in a stage file is its strength, not its number. The world dressing comes from the `LOOKS` table in
-[`web/arena/world-mesh.mjs`](../web/arena/world-mesh.mjs) — courtyard, desert, river,
-citadel and siege — and the light from [`web/stage-themes.mjs`](../web/stage-themes.mjs).
+[`web/arena/world-mesh.mjs`](../web/arena/world-mesh.mjs) — the look named in the table below — and
+the light from [`web/stage-themes.mjs`](../web/stage-themes.mjs).
 
 | Stage | Title | Look | Hour | Boss |
 |---|---|---|---|---|
@@ -104,19 +104,25 @@ citadel and siege — and the light from [`web/stage-themes.mjs`](../web/stage-t
 | 4 | 第四关 · 双塔大街 | courtyard | sun | — |
 | 5 | 第五关 · 环城铁路 | courtyard | sunset | 装甲列车 (train) |
 | 6 | 第六关 · 碉堡弧线 | desert | sun | — |
-| 7 | 第七关 · 运河大桥 | desert | sunset | 桥头守卫 (warden) |
-| 8 | 第八关 · 河畔星堡 | river | sunset | — |
-| 9 | 第九关 · 暮色林地 | river | moon | — |
-| 10 | 第十关 · 铸造厂 | citadel | moon | — |
-| 11 | 第十一关 · 钢铁城门 | citadel | cloud | 导弹元帅 (marshal) |
-| 12 | 第十二关 · 月下港湾 | siege | moon | — |
-| 13 | 第十三关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
+| 7 | 第七关 · 白盐湖 | salt | sun | — |
+| 8 | 第八关 · 绿洲营地 | oasis | sunset | — |
+| 9 | 第九关 · 双峡 | gorge | cloud | — |
+| 10 | 第十关 · 运河大桥 | desert | sunset | 桥头守卫 (warden) |
+| 11 | 第十一关 · 河畔星堡 | fort | sunset | — |
+| 12 | 第十二关 · 暮色林地 | forest | moon | — |
+| 13 | 第十三关 · 老水坝 | fort | cloud | — |
+| 14 | 第十四关 · 林中三路 | forest | moon | — |
+| 15 | 第十五关 · 雾湖 | forest | moon | 蜂巢 (hive) |
+| 16 | 第十六关 · 铸造厂 | foundry | moon | — |
+| 17 | 第十七关 · 钢铁城门 | forecourt | cloud | 导弹元帅 (marshal) |
+| 18 | 第十八关 · 月下港湾 | harbour | moon | — |
+| 19 | 第十九关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
 
 Elsewhere in this document "stage N" names the file `stage-0N.mjs`, not the place in the story.
-The duels are the four stages with a boss above, entered through the gate each stage declares in its
+The duels are the five stages with a boss above, entered through the gate each stage declares in its
 `boss` marker; the duel choreography lives in [`slice/duel.mjs`](../slice/duel.mjs),
-[`slice/marshal.mjs`](../slice/marshal.mjs) and
-[`slice/crown.mjs`](../slice/crown.mjs). Each stage's encounter is authored in its
+[`slice/marshal.mjs`](../slice/marshal.mjs), [`slice/train.mjs`](../slice/train.mjs),
+[`slice/hive.mjs`](../slice/hive.mjs) and [`slice/crown.mjs`](../slice/crown.mjs). Each stage's encounter is authored in its
 `slice/arenas/stage-*.mjs` file as one to three phases; every phase names an objective kind
 and a list of beats — `{ id, gates, trigger, units }` — whose units carry role, carrier,
 mark and structure points. [`slice/ai/director.mjs`](../slice/ai/director.mjs) validates
@@ -446,6 +452,30 @@ closed ring and two sidings, each with a lever.
 All of it is in the scene before the stage starts, and `web/arena-train.test.mjs` plays the fight and
 counts that nothing joins later.
 
+## The hive
+
+The boss of 雾湖 (`mist-lake`, #222) is a drone carrier on an air cushion. The rules are in
+[`slice/hive.mjs`](../slice/hive.mjs) and `HIVE`; the water stations and the landings are `boss.lake`
+in [`slice/arenas/mist-lake.mjs`](../slice/arenas/mist-lake.mjs).
+
+- **On the water.** It moves between the stations. The front stops every hit and the sides and rear
+  let a quarter through.
+- **The swarm.** It opens the hatch and lets four to six drones out, one after the other. They circle
+  the player and dive one by one after a mark. While the hatch is open the hull takes normal damage.
+  Each drone shot down keeps the hatch open longer and the last one of a wave adds a bonus, up to
+  nine seconds. A drone dies when it dives, when it hits something or after fourteen seconds.
+- **Ashore.** It crosses the shore on one of the landings, rams what stands in the way, friend or
+  foe, and has a bare engine at the rear until it is back on the water.
+- **The page.** [`web/arena/hive-view.mjs`](../web/arena/hive-view.mjs) draws the carrier, the hatch,
+  the wake and the drones from meshes that are in the scene before the stage starts.
+
+## The open dam
+
+老水坝 (`old-dam`, #222) has one wheel. A shell on it opens the sluice: the lake empties into the
+spillway and onto the lower road, and what stands there in deep water drowns. The dry lake bed is a
+new way across meanwhile. After a while (`PROPS.sluice`) the lake fills again and the wheel can be
+shot once more. All ten trucks of the second phase use the lower road.
+
 ## The scene stands still during a fight
 
 In Safari, adding or removing one engine node costs the page 2 to 6 ms on a desktop chip and
@@ -595,6 +625,46 @@ and structures in a lane battle carry health bars from one instanced mesh (`web/
 Bases and their ruins are in `web/arena/bases.mjs`. Everything is built at the start of the stage and
 parked, so a wave adds no scene node. `?stage=lane-trial` opens a two-road trial battle that is in no
 menu; it needs `slice/fixtures/lane-stage.mjs` in the published files.
+
+## Companions
+
+One friend may join the player on a stage (#220). `slice/companions.mjs` runs all three on top of the
+friends of the lane battles: a companion is a tank in `state.allies` with a `guard` order whose place
+moves. The numbers live in `COMPANIONS`, the choice is `companion` in the loadout.
+
+| | 麻雀 Sparrow | 扳手 Wrench | 铁砧 Anvil |
+| --- | --- | --- | --- |
+| Tank, health points | light, 8 | medium, 8 | heavy, 18 |
+| Joins after the stage before | `south-gate` | `stage-03` | `oasis` |
+| Skill | marks the enemy it aims at | repairs | draws fire |
+
+- **Orders.** One command switches between 跟我走 and 守住这里 (E, the pad's top button, or a tap on
+  the companion's plate). Following, it stands 3 to 7 m beside or behind the player, never in the
+  gun's line; holding, it stays where the order was given. It never parks on a road, gives way to the
+  player instead of pushing, and a convoy drives through it.
+- **Mark.** An aimed-at enemy takes a quarter more damage for 5 s after the last look. There is one
+  mark at a time. Specialists, elites and heavies come before plain tanks; a building is not marked.
+- **Repair.** Within 7 m, one point at a time: the player every 20 s once the last hit is 6 s old, else
+  the beacon every 9 s, else the most damaged turret, friend or own base every 4 s. The launch tower
+  has no health, so there is nothing to repair on it.
+- **Draw.** An enemy within 9 m that sees the Anvil aims at it instead of the player.
+- **Fall and return.** A destroyed companion drives in again at the player's start after 25 s, with a
+  warning 3 s before. It costs no life and is no lost ally: it raises `companion-down`, never
+  `ally-destroyed`. The player's shells pass it, and its kills score for the player.
+- **Rest.** After 15 s without any input the companion stops shooting, marking and repairing, so a
+  player who does nothing is not carried.
+- **Who is there.** A companion opens when the stage before its own is cleared; while a stage is not in
+  the registry it stays closed. A stage that frees a character of that name offers no companion of
+  that name. Nobody is the choice until the first one is open; then that one comes along until the
+  player picks. The Gauntlet takes the same loadout.
+- A stage without a companion keeps no field of it: its state is the same to the last bit.
+
+On the page the companion keeps the body of its unit with its own gear and paint (`COMPANION_KITS` in
+`web/arena/tank-view.mjs`). `web/arena/companion-view.mjs` draws the mark (a frame on the ground and a
+sight above the enemy), the order sign and the repair ring; the meshes are made at the start of a
+stage that has a companion and are hidden while they are not due. The plate in the HUD shows name,
+health and order, or the seconds until the return, and is the touch button. A portrait takes the
+place of the icon once its picture has loaded.
 
 ## Scoring, stars, lives and records
 
