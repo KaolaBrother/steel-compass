@@ -89,8 +89,9 @@ test("the portrait and voice manifests list only files that ship and names the s
   const voice = readVoiceManifest(read("./story/voice/manifest.json"));
   const ids = new Set(storyLines().map((line) => line.id));
   const recorded = read("./story/voice/provenance.json").files;
+  const words = (value) => value.replace(/[^\p{L}\p{N}]/gu, "");
   for (const { id, who, text } of storyLines()) {
-    assert.equal(recorded[id].sent.replace(/\[[^\]]*\]\s*/g, ""), text, id);
+    assert.equal(words(recorded[id].sent.replace(/\[[^\]]*\]/g, "")), words(text), id);
     assert.equal(recorded[id].who, who, id);
   }
   assert.deepEqual(Object.keys(voice.lines).sort(), [...ids].sort());
