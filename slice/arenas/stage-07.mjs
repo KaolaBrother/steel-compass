@@ -118,6 +118,7 @@ export const STAGE_07_MEDALS = Object.freeze([
   Object.freeze({ id: "unbroken", name: "无损", desc: "破袭阶段不损失一辆坦克", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "breach", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed", phase: 0 }) })]) }),
   Object.freeze({ id: "gallery-gun", name: "高台", desc: "从高台击毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "high" }) }) }),
   Object.freeze({ id: "hoist-blast", name: "吊仓", desc: "用连锁爆炸摧毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
+  Object.freeze({ id: "return-to-sender", name: "拒收", desc: "引一枚导弹撞上墙", hint: "跟着你飞的东西，不会绕墙", secret: true, check: Object.freeze({ event: Object.freeze({ type: "missile-wall-impact" }) }) }),
 ]);
 
 export const STAGE_07_ENCOUNTER = Object.freeze({
@@ -127,6 +128,8 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
   level: 7,
   par: 160,
   medals: STAGE_07_MEDALS,
+  aces: 0.12,
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
   phases: [
     {
       objective: { kind: "breach", points: WINCH_HOUSES.map((w) => ({ name: w.name, at: [...w.at], facing: [...w.facing], sp: WINCH_SP, form: "winch", armor: "heavy" })) },

@@ -7,7 +7,7 @@ import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, 
 import { createPerception, perceive, sightReady } from "./perception.mjs";
 import { createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
 
-export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin", "aegis", "ram", "mender"]);
+export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin", "aegis", "ram", "mender", "hauler"]);
 
 const DEG = Math.PI / 180;
 const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
@@ -666,6 +666,10 @@ function runner(squad, brain, tank, player, time) {
   brain.goal = brain.exit ? { at: brain.exit, radius: ROLES.runner.reach } : null;
 }
 
+function hauler(squad, brain) {
+  brain.goal = brain.exit ? { at: brain.exit, radius: ROLES.runner.reach } : null;
+}
+
 const TWIN_BACK_COS = Math.cos(ROLES.twin.back * DEG);
 const TWIN_ALIGN_COS = Math.cos(ROLES.twin.align * DEG);
 const TWIN_TURNED_COS = Math.cos(ROLES.twin.turned * DEG);
@@ -908,7 +912,7 @@ function ram(squad, brain, tank, player, time) {
   brain.goal = huntGoal(squad, 0);
 }
 
-const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin, aegis: attend, ram, mender: attend });
+const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin, aegis: attend, ram, mender: attend, hauler });
 
 export function thinkSquad(squad, brains, tanks, player, time, step, events) {
   const actions = new Map();

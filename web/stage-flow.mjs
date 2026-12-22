@@ -16,6 +16,7 @@ export const ENEMY_LOOKS = Object.freeze({
   aegis: Object.freeze({ name: "护盾车", icon: "enemy-aegis", does: "shield" }),
   ram: Object.freeze({ name: "自爆车", icon: "enemy-ram", does: "flame" }),
   mender: Object.freeze({ name: "维修车", icon: "enemy-mender", does: "heart" }),
+  hauler: Object.freeze({ name: "运输车", icon: "enemy-hauler", does: "speed" }),
   boss: Object.freeze({ name: "首领", icon: "enemy-boss", does: "crown" }),
   guard: Object.freeze({ name: "桥头守卫", icon: "enemy-boss", does: "rapid-fire" }),
   marshal: Object.freeze({ name: "导弹元帅", icon: "enemy-boss", does: "missile" }),
@@ -38,6 +39,7 @@ export function resultsModel({ stats, tally, score, newBestScore = false, newBes
       count: tally.kills[kind],
       value: tally.kills[kind] * STAKES.score[kind],
     }));
+  const aces = tally.aces > 0 ? [{ key: "aces", icon: "crown", label: LABELS.aces, count: tally.aces, value: tally.aceBonus }] : [];
   const chain = {
     key: "chain",
     icon: "rapid-fire",
@@ -49,7 +51,7 @@ export function resultsModel({ stats, tally, score, newBestScore = false, newBes
     .filter((row) => stats.bonuses[row.key])
     .map((row) => ({ ...row, count: null }));
   return {
-    rows: [...kills, chain, ...bonuses],
+    rows: [...kills, ...aces, chain, ...bonuses],
     total: stats.stageScore,
     runScore: score,
     stars: stats.stars,

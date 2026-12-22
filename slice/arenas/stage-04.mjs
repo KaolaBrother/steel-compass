@@ -107,6 +107,7 @@ export const STAGE_04_MEDALS = Object.freeze([
   Object.freeze({ id: "span-drop", name: "断桥", desc: "把一辆坦克从断桥上击落", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "fall", faction: "enemy" }) }) }),
   Object.freeze({ id: "crane-drop", name: "吊臂", desc: "用倒塌的吊臂砸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "crush" }) }) }),
   Object.freeze({ id: "span-held", name: "桥在人在", desc: "通关时大桥没有被摧毁", check: Object.freeze([Object.freeze({ state: Object.freeze({ outcome: "level-complete" }) }), Object.freeze({ absent: Object.freeze({ type: "prop-settled", kind: "bridge", state: "destroyed" }) })]) }),
+  Object.freeze({ id: "wall-bait", name: "撞晕", desc: "引桥头守卫撞上钢柱或桥台，把它撞晕", hint: "它冲起来，可不会刹车", secret: true, check: Object.freeze({ event: Object.freeze({ type: "warden-charge-ended", stunned: true }) }) }),
 ]);
 
 export const STAGE_04_ENCOUNTER = Object.freeze({
@@ -116,6 +117,8 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
   level: 4,
   par: 145,
   medals: STAGE_04_MEDALS,
+  aces: 0.1,
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
   phases: [
     {
       objective: { kind: "hold", zones: HOLD_ZONES.map((z) => ({ name: z.name, at: [...z.at], radius: z.radius, seconds: z.seconds })) },

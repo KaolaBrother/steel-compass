@@ -87,6 +87,8 @@ test("every enemy unit has a view, a results row, an icon, a bulk and sounds for
   const kills = Object.fromEntries(Object.keys(STAKES.score).map((kind) => [kind, 1]));
   const model = resultsModel({ stats: { bonuses: {}, stageScore: 0, stars: 1, timeSeconds: 60 }, tally: { kills, bestChain: 1, chainBonus: 0 }, score: 0 });
   assert.equal(model.rows.length, Object.keys(STAKES.score).length + 1);
+  const aces = resultsModel({ stats: { bonuses: {}, stageScore: 0, stars: 1, timeSeconds: 60 }, tally: { kills: {}, bestChain: 1, chainBonus: 0, aces: 2, aceBonus: 400 }, score: 0 });
+  assert.deepEqual(aces.rows.map((row) => [row.key, row.count, row.value]), [["aces", 2, 400], ["chain", null, 0]]);
   assert.equal(cueForEvent({ type: "tank-hit", faction: "enemy", absorbed: true, blocked: true, cause: "shell" }), "ward-absorb");
   for (const type of ["ward-raised", "ward-dropped", "unit-mended", "ram-armed", "ram-blast"]) assert.ok(cueForEvent({ type }), type);
 });

@@ -220,6 +220,7 @@ export const UNITS = Object.freeze({
   aegis: Object.freeze({ armor: "medium", sp: 8, gun: "light", hull: "medium", roles: Object.freeze(["aegis"]) }),
   ram: Object.freeze({ armor: "light", sp: 4, gun: "light", hull: "fast", roles: Object.freeze(["ram"]) }),
   mender: Object.freeze({ armor: "light", sp: 6, gun: "light", hull: "light", roles: Object.freeze(["mender"]) }),
+  hauler: Object.freeze({ armor: "medium", sp: 12, gun: "light", hull: "medium", roles: Object.freeze(["hauler"]) }),
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
   warden: Object.freeze({ armor: "fortress", sp: 160, gun: "power", frontArc: 75, hull: "casemate", roles: Object.freeze([]) }),
   marshal: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "launcher", roles: Object.freeze([]) }),
@@ -310,6 +311,27 @@ export const ROLES = Object.freeze({
   twin: Object.freeze({ gap: 2.4, rejoin: 4, dock: 0.35, align: 25, lead: 0.5, wait: 3, together: 1.2, back: 30, apart: 3, turned: 75, cause: 2.5 }),
 });
 
+export const ACES = Object.freeze({
+  units: Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper"]),
+  active: 2,
+  score: 2,
+  drops: Object.freeze(["rapid-fire", "shield", "heavy-shell", "repair", "support-charge", "freeze"]),
+  traits: Object.freeze({
+    plated: Object.freeze({ sp: 1.5, armor: 1 }),
+    frenzied: Object.freeze({ sp: 1.25, speed: 1.3, turret: 1.4, reload: 0.6 }),
+    mending: Object.freeze({ sp: 1.5, wait: 2.5, rate: 0.9 }),
+  }),
+});
+export const FIELD = Object.freeze({
+  at: Object.freeze([Object.freeze([14, 26]), Object.freeze([44, 62])]),
+  retry: 2,
+  tries: 24,
+  spill: 1.6,
+  airdrop: Object.freeze({ reach: Object.freeze([5, 11]), fall: 3, drops: Object.freeze(["repair", "shield", "rapid-fire", "heavy-shell", "support-charge", "freeze"]) }),
+  shelling: Object.freeze({ shells: 5, lead: 1.6, gap: 0.9, warn: 1.6, track: 0.6, reach: 3.5, blast: 2.6, damage: 2 }),
+  bombers: Object.freeze({ foes: 2, crowd: 6 }),
+  hauler: Object.freeze({ stay: 45, reach: 2.5, drops: Object.freeze(["repair", "shield", "rapid-fire", "heavy-shell", "support-charge", "extra-life"]) }),
+});
 export const SPECIALISTS = Object.freeze({
   aegis: Object.freeze({ reach: 6.5, first: 1.5, interval: 4 }),
   mender: Object.freeze({ reach: 5.5, interval: 1, sp: 1 }),

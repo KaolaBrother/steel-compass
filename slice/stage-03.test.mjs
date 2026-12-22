@@ -139,7 +139,7 @@ function botRun(seed) {
 }
 
 test("a scripted run earns each stage-3 medal, and other runs do not", () => {
-  assert.equal(STAGE_03_ENCOUNTER.medals.length, 3);
+  assert.equal(STAGE_03_ENCOUNTER.medals.length, 4);
   assert.ok(STAGE_03_ENCOUNTER.arena.props.some((p) => p.prop === "pipeline"));
   assert.equal(STAGE_03_ENCOUNTER.arena.props.some((p) => p.prop === "ammo-dump"), false);
   assert.match(STAGE_03_ENCOUNTER.medals.find((m) => m.id === "fire-line").desc, /输油管/);

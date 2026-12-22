@@ -189,7 +189,7 @@ test("on a few seeds the unarmed bot loses and the escort bot clears both phases
 });
 
 test("an escort run delivers the convoy unhurt and sinks the gunboat within three salvos", () => {
-  assert.equal(STAGE_09_ENCOUNTER.medals.length, 3);
+  assert.equal(STAGE_09_ENCOUNTER.medals.length, 4);
   const r = play(createStageBot("escort"), 14);
   const earned = evaluateMedals(r.log, r.sim.state, STAGE_09_ENCOUNTER.medals).filter((m) => m.earned).map((m) => m.id);
   assert.ok(earned.includes("clean-convoy"));
@@ -224,7 +224,7 @@ test("an idle run earns no stage-9 medal: the convoy is hit before the hunt begi
   assert.equal(sim.state.outcome, "game-over");
   assert.equal(log.some((e) => e.type === "objective-progress" && e.kind === "escort"), true);
   assert.equal(log.some((e) => e.cause === "fall"), false);
-  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_09_ENCOUNTER.medals).map((m) => m.earned), [false, false, false]);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_09_ENCOUNTER.medals).map((m) => m.earned), [false, false, false, false]);
 });
 
 test("an enemy cut off on the mole by the raised bridge and the high tide holds instead of stalling", () => {

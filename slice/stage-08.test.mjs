@@ -174,7 +174,7 @@ function play(script, seed) {
 }
 
 test("a stage-8 medal is no gift to plain hold runs, and a barrel run earns the barrel chain", () => {
-  assert.equal(STAGE_08_ENCOUNTER.medals.length, 3);
+  assert.equal(STAGE_08_ENCOUNTER.medals.length, 4);
   const won = (r) => evaluateMedals(r.log, r.sim.state, STAGE_08_ENCOUNTER.medals).filter((m) => m.earned).map((m) => m.id);
   const plain = [1, 2, 3, 4].map((seed) => won(play(createStageBot("hold"), seed)));
   for (const { id } of STAGE_08_ENCOUNTER.medals) assert.ok(plain.some((ids) => !ids.includes(id)), `${id} in every plain run`);

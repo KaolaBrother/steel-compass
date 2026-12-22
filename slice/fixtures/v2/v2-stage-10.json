@@ -3,7 +3,7 @@
   "kind": "campaign",
   "screen": "play",
   "level": 10,
-  "score": 100,
+  "score": 200,
   "lives": 3,
   "medalEvents": [],
   "arena": {
@@ -17,7 +17,7 @@
       "revision": "c7f5f53d2e5208a5"
     },
     "revision": "f0888d61d19b1ee3",
-    "score": 100,
+    "score": 200,
     "lives": 3,
     "seed": 110,
     "loadout": {
@@ -60,14 +60,16 @@
         "time": 8.083333333333334,
         "outcome": null,
         "cause": null,
-        "score": 100,
+        "score": 200,
         "livesLost": 0,
         "tally": {
           "kills": {
             "basic": 1
           },
           "chainBonus": 0,
-          "bestChain": 1
+          "bestChain": 1,
+          "aces": 1,
+          "aceBonus": 100
         },
         "player": {
           "id": 0,
@@ -79,8 +81,8 @@
           "h": 0,
           "fx": -0.9954954725939522,
           "fy": 0.09480909262799544,
-          "tx": -0.9905497118594113,
-          "ty": 0.13715417724311985,
+          "tx": -0.9987416977173685,
+          "ty": 0.05014998744395268,
           "vx": {
             "$n": "-0"
           },
@@ -120,8 +122,8 @@
         ],
         "playerFc": {
           "target": null,
-          "sx": -0.9905497118594113,
-          "sy": 0.13715417724311985,
+          "sx": -0.9987416977173685,
+          "sy": 0.05014998744395268,
           "solved": false,
           "exact": true,
           "reload": 0,
@@ -552,7 +554,7 @@
             "$m": [
               [
                 1,
-                8.899999999999999
+                9.416666666666668
               ]
             ]
           },
@@ -571,37 +573,11 @@
             "y": -2.82668234103294,
             "fx": -0.9954954725939522,
             "fy": 0.09480909262799544,
-            "at": 7.3999999999999995
+            "at": 7.916666666666667
           }
         },
         "shells": {
           "shells": [
-            {
-              "id": 6,
-              "owner": 0,
-              "faction": "player",
-              "x": -23.455959001828873,
-              "y": -0.5743869562457786,
-              "h": 0,
-              "dx": -0.9892472266703937,
-              "dy": 0.1462529470641016,
-              "speed": 22,
-              "damage": 9,
-              "radius": 0.12,
-              "originTier": 0,
-              "tier": 0,
-              "bounces": 1,
-              "pierced": -1,
-              "range": 44.59999999999998,
-              "bounced": false,
-              "bounceDamage": 1,
-              "frontShift": 0,
-              "splash": 1.75,
-              "he": false,
-              "pierceFront": false,
-              "kind": "big",
-              "breach": true
-            },
             {
               "id": 7,
               "owner": 0,
@@ -1003,15 +979,25 @@
           }
         },
         "pickups": {
-          "pickups": [],
+          "pickups": [
+            {
+              "id": "pickup-1",
+              "type": "support-charge",
+              "x": -21.524133226153594,
+              "y": -1.4705110434524977,
+              "lifetime": 14.849999999999993,
+              "age": 0.15,
+              "collected": false
+            }
+          ],
           "activeBonuses": [],
           "heavyShell": 0,
           "supportCharges": 0,
           "beaconWard": false,
           "lives": 3,
-          "nextPickupId": 1,
+          "nextPickupId": 2,
           "counters": {
-            "bonusesSpawned": 0,
+            "bonusesSpawned": 1,
             "bonusesCollected": 0,
             "bonusesExpired": 0
           }
@@ -1060,7 +1046,7 @@
           "momentum": {
             "chain": {
               "multiplier": 1,
-              "lastKillAt": 7.3999999999999995
+              "lastKillAt": 7.916666666666667
             },
             "overdrive": {
               "active": false,
@@ -1109,7 +1095,21 @@
         },
         "result": null,
         "mutators": null,
-        "rain": null
+        "rain": null,
+        "field": {
+          "rng": 2905552141,
+          "plan": [
+            {
+              "kind": "hauler",
+              "at": 22.742572324350476
+            },
+            {
+              "kind": "airdrop",
+              "at": 44.311025579459965
+            }
+          ],
+          "live": null
+        }
       }
     },
     "nav": {

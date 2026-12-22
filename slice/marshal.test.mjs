@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
 import { arenaView, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
-import { COLONNADE, GALLERIES, PILLAR_RADIUS, STAGE_07_ENCOUNTER } from "./arenas/stage-07.mjs";
+import { COLONNADE, GALLERIES, PILLAR_RADIUS, STAGE_07_ENCOUNTER, STAGE_07_MEDALS } from "./arenas/stage-07.mjs";
+import { evaluateMedals } from "./medals.mjs";
 import { navCellIndex } from "./arena/compile.mjs";
 import { createNavigator, navigate } from "./ai/steering.mjs";
 import { fireShell } from "./ballistics.mjs";
@@ -218,6 +219,7 @@ test("a missile led into a colonnade pillar dies there and the player behind it 
   const launched = only(out, "missile-launched").map((e) => e.id);
   const bursts = only(out, "missile-wall-impact").filter((e) => launched.includes(e.id));
   assert.equal(bursts.length, launched.length, "every missile of the volley bursts on a wall");
+  assert.equal(evaluateMedals(out, d.sim.state, STAGE_07_MEDALS).at(-1).earned, true, "and finds the stage's secret");
   for (const b of bursts) {
     assert.equal(b.material, "steel");
     assert.ok(Math.hypot(b.x - pillar[0], b.y - pillar[1]) <= PILLAR_RADIUS + 0.5, "it bursts on the pillar");

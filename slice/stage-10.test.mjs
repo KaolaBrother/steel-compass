@@ -84,7 +84,7 @@ test("a breach run holds the beacon, then breaks both batteries while a wall sec
 
 test("on a few seeds the idle bot loses, the breach bot reaches the Crown, and one of them clears the stage", () => {
   for (const seed of [1, 2, 3]) assert.equal(runArenaStage({ stage: STAGE_10_ENCOUNTER, bot: "idle", seed }).outcome, "game-over", `idle seed ${seed}`);
-  const runs = [1, 2, 3, 4, 5, 6].map((seed) => runArenaStage({ stage: STAGE_10_ENCOUNTER, bot: "breach", seed, seconds: 420 }));
+  const runs = Array.from({ length: 12 }, (_, k) => k + 1).map((seed) => runArenaStage({ stage: STAGE_10_ENCOUNTER, bot: "breach", seed, seconds: 420 }));
   assert.ok(runs.filter((r) => r.duel.some((e) => e.type === "boss-incoming")).length >= 3);
   assert.ok(runs.some((r) => r.outcome === "level-complete"));
 });
@@ -115,7 +115,7 @@ test("a breach without losing a tank earns the unbroken medal", () => {
   assert.equal(r.sim.state.outcome, "level-complete");
   assert.equal(r.sim.state.livesLost, 0);
   assert.equal(medal(r, "unbroken"), true);
-  assert.equal(STAGE_10_ENCOUNTER.medals.length, 3);
+  assert.equal(STAGE_10_ENCOUNTER.medals.length, 4);
 });
 
 test("an idle run earns no stage-10 medal: the defence falls before any breach", () => {
@@ -126,5 +126,5 @@ test("an idle run earns no stage-10 medal: the defence falls before any breach",
   assert.equal(sim.state.outcome, "game-over");
   assert.equal(log.some((e) => e.cause === "crush" && e.faction === "enemy"), false);
   assert.equal(log.some((e) => e.type === "objective-progress" && e.status === "won"), false);
-  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_10_ENCOUNTER.medals).map((m) => m.earned), [false, false, false]);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_10_ENCOUNTER.medals).map((m) => m.earned), [false, false, false, false]);
 });

@@ -50,7 +50,7 @@ test("the encounter breaches two batteries, then holds the keep, with three supp
   assert.ok(roster >= DIRECTOR.roster[0] && roster <= DIRECTOR.roster[1]);
   assert.equal(STAGE_05_ENCOUNTER.arena, STAGE_05);
   assert.equal(STAGE_05_ENCOUNTER.level, STAGE_05.level);
-  assert.equal(STAGE_05_MEDALS.length, 3);
+  assert.equal(STAGE_05_MEDALS.length, 4);
   assert.deepEqual(STAGE_05_ENCOUNTER.phases.map((p) => p.objective.kind), ["breach", "hold"]);
   const sim = createArenaSlice(STAGE_05_ENCOUNTER, { seed: 1 });
   assert.equal(sim.state.upgrades.dropsLeft, UPGRADES.supplies);
@@ -103,7 +103,7 @@ test("the three medals fire on their events", () => {
     { type: "style-kill", kind: "rear", target: 9 },
   ];
   const medals = evaluateMedals(events, {}, STAGE_05_MEDALS);
-  assert.deepEqual(medals.map((m) => m.earned), [true, true, true]);
+  assert.deepEqual(medals.map((m) => m.earned), [true, true, true, false]);
 });
 
 test("scripted runs earn each medal with real events", () => {
@@ -146,7 +146,7 @@ test("scripted runs earn each medal with real events", () => {
     if (log.some((e) => e.type === "style-kill" && e.kind === "rear")) break;
   }
   const medals = evaluateMedals(log, {}, STAGE_05_MEDALS);
-  assert.deepEqual(medals.map((m) => [m.id, m.earned]), [["open-sluice", true], ["refilled", true], ["rear-post", true]]);
+  assert.deepEqual(medals.map((m) => [m.id, m.earned]), [["open-sluice", true], ["refilled", true], ["rear-post", true], ["powder-keg", false]]);
 });
 
 function fallOnShielded(stage, kind, along, side) {
@@ -184,5 +184,5 @@ test("an idle run earns no stage-5 medal", () => {
   for (let k = 0; k < Math.round(60 / SIM.dt) && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, idle(sim)));
   assert.equal(sim.state.outcome, "game-over");
   assert.equal(log.some((e) => e.type === "prop-triggered" && e.kind === "sluice"), false);
-  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_05_MEDALS).map((m) => m.earned), [false, false, false]);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_05_MEDALS).map((m) => m.earned), [false, false, false, false]);
 });

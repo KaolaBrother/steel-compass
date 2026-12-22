@@ -501,6 +501,7 @@
 
 .amap-medals {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 2px;
   color: var(--ui-player);
@@ -538,6 +539,10 @@
 .amap-card-medal[data-earned="true"] {
   color: #e8eef5;
   border-color: #4a6789;
+}
+
+.amap-card-medal[data-secret="true"][data-earned="false"] {
+  border-style: dashed;
 }
 
 .amap-card-medal-icon {
@@ -1269,6 +1274,10 @@
 .arena-medal[data-earned="true"] {
   color: var(--ui-player);
   background: rgba(255, 200, 61, 0.12);
+}
+
+.arena-medal[data-secret="true"][data-earned="true"] {
+  box-shadow: inset 0 0 0 1px var(--ui-player);
 }
 
 .arena-medal-text {

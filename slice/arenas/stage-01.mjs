@@ -107,6 +107,7 @@ export const STAGE_01_MEDALS = Object.freeze([
   Object.freeze({ id: "bell-toll", name: "塔落", desc: "用倒塌的钟楼砸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "crush" }) }) }),
   Object.freeze({ id: "drum-bloom", name: "桶爆", desc: "用油桶连锁炸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
   Object.freeze({ id: "banked-shell", name: "弹反", desc: "让炮弹跳弹击毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "ricochet" }) }) }),
+  Object.freeze({ id: "ace-hunter", name: "斩草除根", desc: "击毁一辆会自愈的王牌敌车", hint: "有一种王牌，伤口会自己长好", secret: true, check: Object.freeze({ event: Object.freeze({ type: "ace-destroyed", trait: "mending" }) }) }),
 ]);
 
 export const STAGE_01_ENCOUNTER = Object.freeze({
@@ -116,6 +117,8 @@ export const STAGE_01_ENCOUNTER = Object.freeze({
   level: 1,
   par: 85,
   medals: STAGE_01_MEDALS,
+  aces: 0.07,
+  events: Object.freeze(["airdrop", "bombers", "hauler"]),
   phases: [
     {
       objective: { kind: "defend" },

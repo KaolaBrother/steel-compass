@@ -224,6 +224,22 @@ or mender with no ally left fights as a hunter. [`web/arena/specialist-fx.mjs`](
 draws the ward as a violet bubble, the help as a short line between the two trucks, and the armed
 ram's exact blast radius on the ground.
 
+A stage's `aces` chance turns some of its ordinary units into **aces**
+([`slice/aces.mjs`](../slice/aces.mjs), numbers in `ACES`): plated (more SP and thicker plate),
+frenzied (faster hull, turret and gun) or mending (closes its own wounds after a pause). The stage
+seed and the unit's id decide who and which, at most two live at once, and marked targets, escorts
+and the trucks never turn. An ace pays double and always drops a pickup.
+
+A stage's `events` list feeds two **field events** a run
+([`slice/field-events.mjs`](../slice/field-events.mjs), numbers in `FIELD`), different kinds at
+seeded times: an airdrop near the player, an enemy shelling that follows the player and hurts both
+sides, a friendly bomber pass over a crowd, and a **hauler**, a truck that crosses the arena
+without firing and spills two pickups when it is shot down. No event starts during a boss fight or
+an intermission, a hauler leaves by itself, and a phase can end while one is still on the road.
+[`web/arena/field-fx.mjs`](../web/arena/field-fx.mjs) draws one mark per ace — a dashed ring with
+stacked plates, spikes or a cross above it, so the trait reads without its colour — the falling
+crate with its green landing ring, and the red ring of the next shell.
+
 A destroyed unit bursts in its own paint at a size set by its bulk, and
 [`web/arena/wrecks.mjs`](../web/arena/wrecks.mjs) leaves its own model behind: the turret is
 thrown up, turns over and lands on open ground beside the charred hull — or back on the hull
@@ -269,7 +285,9 @@ To add a stage:
    [`slice/arena/spec.mjs`](../slice/arena/spec.mjs) helpers: outline, walls with materials,
    gates, water, props and the markers the objective and boss need.
 2. Add its encounter in the same file: `id`, `par`, one to three phases with an objective
-   kind each, and the beats' gates, triggers and units.
+   kind each, the beats' gates, triggers and units, the `aces` chance, the `events` list and
+   four medals, the last one hidden. No mix of fallen props and lost bridges may cut the player
+   off from the enemies; `slice/stage-06.test.mjs` shows how to check it.
 3. Register it in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs) with the next
    number, a Chinese title and an hour, and add its theme entry to
    [`web/stage-themes.mjs`](../web/stage-themes.mjs).
@@ -397,6 +415,10 @@ simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
   above the base value is banked in `chainBonus`.
 - **Clear bonuses.** No life lost 1,000; strictly under the authored par 500.
 - **Stars.** One for clearing, a second for losing no life, a third for also beating par.
+- **Medals.** Each stage has three open medals and one hidden objective, the entry with
+  `secret: true` in its medal list. [`slice/medals.mjs`](../slice/medals.mjs) shows it as
+  「隐藏目标」 with its `hint` until it is earned once; from then on the map card and the results
+  name it. It counts like any other medal.
 - **Records.** [`web/arena/records.mjs`](../web/arena/records.mjs) keeps
   `3dbattlecity:records:v2`: best score, best time, stars and medals per stage,
   plus the selected loadout, `unlockedThrough` and the best Gauntlet run. Clearing stage N

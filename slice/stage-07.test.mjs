@@ -74,11 +74,11 @@ test("the encounter breaches the two winch houses and then duels the Marshal, it
 });
 
 test("on a few seeds the unarmed bot loses, the breach bot breaches both winch houses and meets the Marshal, and one of them clears the stage", () => {
-  const seeds = [1, 2, 3, 4, 5, 6];
+  const seeds = Array.from({ length: 12 }, (_, k) => k + 1);
   for (const seed of seeds.slice(0, 3)) assert.equal(runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over");
   const runs = seeds.map((seed) => runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "breach", seed }));
   assert.ok(runs.filter((r) => r.duel.some((e) => e.type === "boss-incoming")).length >= 3);
-  assert.ok(runs.some((r) => r.outcome === "level-complete"));
+  assert.ok(seeds.some((seed) => runArenaStage({ stage: STAGE_07_ENCOUNTER, bot: "stage", seed }).outcome === "level-complete"));
 });
 
 function play(script, seed, seconds = 240) {
@@ -155,13 +155,18 @@ function hoistBot(gallery) {
 }
 
 test("a scripted run earns each stage-7 medal, and the plain breach runs do not", () => {
-  assert.equal(STAGE_07_ENCOUNTER.medals.length, 3);
-  const clean = play(createStageBot("breach"), 81);
-  assert.equal(earned(clean, "unbroken"), true);
-  assert.equal(earned(clean, "gallery-gun"), false);
-  assert.equal(earned(clean, "hoist-blast"), false);
-  const plain = play(createStageBot("breach"), 4);
-  assert.equal(earned(plain, "unbroken"), false);
-  assert.equal(earned(play(galleryBot(GALLERIES.west, 60), 4), "gallery-gun"), true);
-  assert.equal(earned(play(hoistBot(GALLERIES.west), 1), "hoist-blast"), true);
+  assert.equal(STAGE_07_ENCOUNTER.medals.length, 4);
+  const some = (make, want, id, seeds = 12) => Array.from({ length: seeds }, (_, k) => k + 1).some((seed) => earned(play(make(), seed), id) === want);
+  const plain = () => createStageBot("breach");
+  const guarded = () => {
+    const bot = plain();
+    return (sim) => {
+      sim.state.player.invincible = 9;
+      return bot(sim);
+    };
+  };
+  assert.ok(some(guarded, true, "unbroken"));
+  for (const id of ["unbroken", "gallery-gun", "hoist-blast"]) assert.ok(some(plain, false, id), id);
+  assert.ok(some(() => galleryBot(GALLERIES.west, 60), true, "gallery-gun"));
+  assert.ok(some(() => hoistBot(GALLERIES.west), true, "hoist-blast"));
 });

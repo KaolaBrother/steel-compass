@@ -1,4 +1,5 @@
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { medalFace } from "./medals.mjs";
 
 export function arenaMapLevels(registry = ARENA_REGISTRY) {
   return registry.map((entry) => entry.number);
@@ -12,12 +13,7 @@ function stageStars(record) {
 
 function stageMedals(stage, record) {
   const earned = new Set(Array.isArray(record?.medals) ? record.medals : []);
-  return (stage.medals ?? []).map((medal) => ({
-    id: medal.id,
-    name: medal.name,
-    desc: medal.desc ?? "",
-    earned: earned.has(medal.id),
-  }));
+  return (stage.medals ?? []).map((medal) => medalFace(medal, earned.has(medal.id)));
 }
 
 export function openThrough(unlockedThrough, registry = ARENA_REGISTRY) {

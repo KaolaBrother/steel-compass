@@ -184,8 +184,29 @@ function craneBot() {
   };
 }
 
+test("a tank on the bridge when it goes down earns the span drop", () => {
+  const sim = createArenaSlice(STAGE_04_ENCOUNTER, { seed: 1 });
+  const { state } = sim;
+  const bridge = compiled.props.find((p) => p.kind === "bridge");
+  const mid = [(bridge.from[0] + bridge.to[0]) / 2, (bridge.from[1] + bridge.to[1]) / 2];
+  const log = [];
+  for (let k = 0; k < 3600 && state.world.props[bridge.id].state === "intact"; k += 1) {
+    state.player.invincible = 9;
+    const [foe] = state.enemies;
+    if (foe) {
+      Object.assign(foe, { x: mid[0], y: mid[1], vx: 0, vy: 0 });
+      state.world.props[bridge.id].sp = 1;
+      const length = Math.hypot(bridge.to[0] - bridge.from[0], bridge.to[1] - bridge.from[1]);
+      const side = [-(bridge.to[1] - bridge.from[1]) / length, (bridge.to[0] - bridge.from[0]) / length];
+      fireShell(state.shells, state.player, [], { x: mid[0] + side[0] * bridge.width, y: mid[1] + side[1] * bridge.width, dx: -side[0], dy: -side[1], breach: true });
+    }
+    log.push(...stepArenaSlice(sim, { move: { x: 0, y: 0 } }));
+  }
+  assert.equal(earned({ sim, log }, "span-drop"), true);
+});
+
 test("a scripted run earns each stage-4 medal, and other runs do not", () => {
-  assert.equal(STAGE_04_ENCOUNTER.medals.length, 3);
+  assert.equal(STAGE_04_ENCOUNTER.medals.length, 4);
   const seeds = Array.from({ length: 40 }, (_, k) => k + 1);
   const gentle = () => {
     const guard = createStageBot("stage");
@@ -199,5 +220,5 @@ test("a scripted run earns each stage-4 medal, and other runs do not", () => {
     return (sim) => ({ ...crane(sim), support: false });
   };
   const some = (make, want, id) => seeds.some((seed) => earned(play(make(), seed), id) === want);
-  for (const [make, want, id] of [[gentle, true, "span-held"], [holdBot, false, "span-held"], [quietCrane, true, "span-drop"], [quietCrane, true, "crane-drop"], [holdBot, false, "crane-drop"]]) assert.ok(some(make, want, id), `${id} ${want}`);
+  for (const [make, want, id] of [[gentle, true, "span-held"], [holdBot, false, "span-held"], [quietCrane, true, "crane-drop"], [holdBot, false, "crane-drop"]]) assert.ok(some(make, want, id), `${id} ${want}`);
 });

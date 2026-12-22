@@ -13,6 +13,7 @@ export const ORDNANCE_VIEW = Object.freeze({
   launch: Object.freeze({ puffs: Object.freeze({ high: 6, low: 3 }), life: 1.3, size: Object.freeze([0.35, 1.25]), speed: 1.6, color: 0xb9b2a4 }),
 });
 
+const AREA_SHELLS = new Set(["field-shell", "iron-rain-shell", "gunboat-shelled", "crown-shelled"]);
 const BLAST_EVENTS = new Set(["missile-impact", "missile-wall-impact", "missile-ground-impact"]);
 const UP = new Vector3(0, 1, 0);
 
@@ -184,6 +185,7 @@ export function createOrdnanceView(scene, { explosions, height = () => 0 }) {
         if (event.type === "missile-launched" && event.kind !== "drone") launch(event);
         else if (BLAST_EVENTS.has(event.type)) blast(event.x, event.y, event.altitude, missiles.get(event.id)?.small ? ORDNANCE_VIEW.micro.blast : EXPLOSIONS.blast.missile);
         else if (event.type === "bomb-exploded" && event.position) blast(event.position.x, event.position.z, event.position.y, event.radius ?? 3);
+        else if (AREA_SHELLS.has(event.type)) blast(event.x, event.y, height(event.x, event.y), event.radius);
         else if (event.type === "mortar-impact" && event.gun === "grenade") blast(event.x, event.y, height(event.x, event.y), event.blast);
       }
       syncMissiles(rockets.length > 0 ? [...list, ...rockets] : list, dt);
