@@ -106,7 +106,7 @@ export function selectTarget(fc, tank, candidates) {
   let best = null;
   let bestD = Infinity;
   for (const c of candidates) {
-    if (units && c.strongpoint === true) continue;
+    if (c.strongpoint === true && (units || c.invincible === Infinity)) continue;
     if (!solve(probe, tank, c)) continue;
     const dx = c.x - tank.x;
     const dy = c.y - tank.y;

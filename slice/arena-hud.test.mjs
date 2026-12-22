@@ -257,6 +257,32 @@ test("the band carries stage, lives, enemies, score, momentum and danger state",
   assert.equal(model({ overdrive: { seconds: 3 } }).band.momentum.overdrive, true);
 });
 
+test("a push banner carries both base shares and every outpost", () => {
+  const posts = [{ owner: "own", fill: 1, contested: false }, { owner: null, fill: -0.25, contested: true }];
+  const { objective } = model({ objective: { kind: "push", phase: { index: 1, count: 1 }, progress: 0.5, tug: { own: 1.2, foe: 0.5, posts } } });
+  assert.equal(objective.label, "推线");
+  assert.deepEqual(objective.tug, { own: 1, foe: 0.5, posts });
+  assert.equal(model({ objective: { kind: "hold", phase: { index: 1, count: 1 }, progress: 0.5 } }).objective.tug, undefined);
+  assert.throws(() => model({ objective: { kind: "push", phase: { index: 1, count: 1 }, progress: 0.5, tug: { own: 1, foe: 1, posts: [{ owner: "someone", fill: 0 }] } } }), /objective\.tug/);
+});
+
+test("lane events say who took an outpost and whose base lost its shield", () => {
+  const say = (event) => {
+    const call = arenaCalloutFor(event);
+    return call && [call.tone, call.text];
+  };
+  assert.deepEqual(say({ type: "outpost-changed", name: "西路", owner: "own", from: null }), ["support", "占领西路据点"]);
+  assert.deepEqual(say({ type: "outpost-changed", name: "西路", owner: "foe", from: null }), ["danger", "敌军占领西路据点"]);
+  assert.deepEqual(say({ type: "outpost-changed", name: "西路", owner: null, from: "own" }), ["danger", "西路据点失守"]);
+  assert.equal(say({ type: "outpost-changed", name: "西路", owner: null, from: "foe" }), null);
+  assert.deepEqual(say({ type: "base-shield", name: "敌西兵营", side: "foe", open: true }), ["player", "敌西兵营护盾已破 · 进攻"]);
+  assert.deepEqual(say({ type: "base-shield", name: "西兵营", side: "own", open: true }), ["danger", "西兵营失去护盾 · 回防"]);
+  assert.equal(say({ type: "base-shield", name: "西兵营", side: "own", open: false }), null);
+  assert.deepEqual(say({ type: "tank-destroyed", fort: { side: "foe", form: "barracks", name: "敌西兵营" } }), ["player", "摧毁敌西兵营！"]);
+  assert.deepEqual(say({ type: "tank-destroyed", fort: { side: "own", form: "hq", name: "指挥部" } }), ["danger", "指挥部被摧毁"]);
+  assert.equal(say({ type: "tank-destroyed" }), null);
+});
+
 test("callouts map arena events to Chinese text and tone", () => {
   for (const [kind, text] of Object.entries(ARENA_STYLE_KILLS)) {
     const callout = arenaCalloutFor({ type: "style-kill", kind });

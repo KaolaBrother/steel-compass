@@ -43,7 +43,9 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
     beacon: "信标被摧毁",
     lives: "坦克全部被摧毁",
     escaped: "目标逃脱",
+    headquarters: "指挥部被摧毁",
   }),
+  wins: Object.freeze({ headquarters: "敌方指挥部被摧毁" }),
 });
 
 export const OBJECTIVE_FACES = Object.freeze({
@@ -52,6 +54,7 @@ export const OBJECTIVE_FACES = Object.freeze({
   escort: Object.freeze({ icon: "arrow", text: "护送" }),
   breach: Object.freeze({ icon: "shell", text: "破袭" }),
   hold: Object.freeze({ icon: "star", text: "坚守" }),
+  push: Object.freeze({ icon: "tank", text: "推线 · 摧毁敌方指挥部" }),
 });
 
 const FALLBACK_LOOK = Object.freeze({ name: "敌军", icon: "tank", does: "shell" });
@@ -85,6 +88,7 @@ export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [],
     for (const beat of phase.beats) {
       for (const entry of beat.units) counts.set(entry.unit, (counts.get(entry.unit) ?? 0) + 1);
     }
+    for (const unit of phase.objective.squads?.flat() ?? []) counts.set(unit, Infinity);
   }
   return {
     title,
@@ -101,7 +105,9 @@ export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [],
 
 export function arenaResultsModel(state, { medals = [], mutators = [], newBestScore = false, newBestTime = false, stageScore = null, service = null } = {}) {
   const result = state.result;
+  const won = ARENA_SCREEN_LABELS.wins[state.cause];
   return {
+    ...(won ? { won } : {}),
     ...resultsModel({
       stats: { bonuses: result.bonuses, stageScore: stageScore ?? state.score, stars: result.stars, timeSeconds: result.timeSeconds },
       tally: state.tally,
@@ -209,6 +215,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   complete.hidden = true;
   const card = node(complete, "complete");
   node(card, "complete-title", "h2", L.complete);
+  const wonLine = node(card, "modal-message arena-cause", "p");
   const tallyHost = node(card, "arena-tally");
   const tallyView = createTallyView(tallyHost, { labels: L });
   const timeRow = node(card, "tally-time", "p");
@@ -259,9 +266,10 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
     const roster = node(band, "intro-roster", "ul");
     for (const unit of model.roster) {
       const item = node(roster, "intro-unit", "li");
-      item.setAttribute("aria-label", `${unit.name} ×${unit.count}`);
+      const count = Number.isFinite(unit.count) ? `×${unit.count}` : "×∞";
+      item.setAttribute("aria-label", `${unit.name} ${count}`);
       icon(item, unit.icon, 36, "stage-icon intro-enemy");
-      node(item, "intro-count", "span", `×${unit.count}`);
+      node(item, "intro-count", "span", count);
     }
     for (const goal of model.goals) {
       const row = node(band, "intro-goal arena-goal");
@@ -289,6 +297,8 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
     replayButton.classList.toggle("button-primary", next === null);
     lastLine.textContent = lastText ?? L.lastStage;
     lastLine.hidden = !last;
+    wonLine.textContent = model.won ?? "";
+    wonLine.hidden = model.won === undefined;
     tally = { model, elapsed: 0 };
     tallyView.show(model);
     timeRow.textContent = `${L.time} ${model.time}`;

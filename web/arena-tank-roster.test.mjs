@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
-import { ARENA_VIEW } from "../slice/tuning.mjs";
-import { stageRoster } from "./arena/tank-roster.mjs";
+import { LANE_STAGE } from "../slice/fixtures/lane-stage.mjs";
+import { ARENA_VIEW, LANES } from "../slice/tuning.mjs";
+import { poolBudget, stageRoster } from "./arena/tank-roster.mjs";
 import { BOSS_VIEW_KINDS, OBJECTIVE_VIEW_KINDS, TANK_VIEW_KINDS } from "./arena/tank-view.mjs";
 
 const VIEW_KINDS = [...TANK_VIEW_KINDS, ...OBJECTIVE_VIEW_KINDS, ...BOSS_VIEW_KINDS];
@@ -24,4 +25,21 @@ test("a roster counts the busiest two beats in a row plus room for wrecks, and n
   assert.deepEqual(stageRoster(stage), { fast: 1, warden: 1, hauler: 1, basic: 4 });
   assert.equal(stageRoster({ phases: [{ beats: Array.from({ length: 6 }, () => beat("basic")) }] }).basic, 3);
   assert.equal(stageRoster({ phases: [] }, ["strongpoint", "strongpoint"]).strongpoint, 2);
+});
+
+test("a push stage prepares both sides' troops, and every other stage keeps the shared tank budget", () => {
+  for (const { stage } of ARENA_REGISTRY) if (!stage.allies && !stage.phases.some(({ objective }) => objective.kind === "push")) assert.deepEqual(poolBudget(stage), {});
+  const roster = stageRoster(LANE_STAGE);
+  for (const unit of ["basic", "power"]) {
+    assert.ok(roster[unit] >= roster[`ally-${unit}`], unit);
+    assert.ok(roster[`ally-${unit}`] >= 4 && roster[`ally-${unit}`] <= LANES.cap, unit);
+  }
+  const budget = poolBudget(LANE_STAGE);
+  const count = Object.values(roster).reduce((sum, n) => sum + n, 0);
+  assert.equal(budget.slim, true);
+  assert.equal(budget.size, ARENA_VIEW.budget.tanks + 2 * LANES.cap);
+  assert.ok(budget.stock > count, `${budget.stock} views for ${count} prepared`);
+  const squad = { phases: [{ beats: [], objective: { kind: "assault" } }], allies: [{ unit: "power" }, { unit: "power" }] };
+  assert.equal(stageRoster(squad)["ally-power"], 2);
+  assert.equal(poolBudget(squad).size, ARENA_VIEW.budget.tanks + 2);
 });

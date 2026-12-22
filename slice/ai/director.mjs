@@ -1,5 +1,7 @@
-import { DIRECTOR, UNITS } from "../tuning.mjs";
+import { navCellIndex } from "../arena/compile.mjs";
+import { DIRECTOR, LANES, UNITS } from "../tuning.mjs";
 import { ROLE_NAMES } from "./roles.mjs";
+import { TROOP_ORDERS } from "./troops.mjs";
 
 const EPS = 1e-9;
 const TRIGGERS = Object.freeze(["at", "left", "progress"]);
@@ -55,16 +57,40 @@ function triggerOf(beat) {
   return [keys[0], t[keys[0]]];
 }
 
+function openAt(arena, [x, y]) {
+  const i = navCellIndex(arena.nav, x, y);
+  return i >= 0 && arena.nav.blocked[i] === 0;
+}
+
+function lanesProblems(spec, arena) {
+  const problems = [];
+  const { lanes = [], squads = [], own, foe } = spec;
+  if (lanes.length < 2 || lanes.length > 3) problems.push(`has ${lanes.length} lanes; a push has two or three`);
+  if (squads.length === 0) problems.push("names no squad");
+  for (const squad of squads) for (const unit of squad) if (!UNITS[unit] || !(UNITS[unit].sp > 0)) problems.push(`marches unknown unit ${unit}`);
+  for (const [side, plan] of [["own", own], ["foe", foe]]) if (!plan?.hq || plan.barracks?.length !== lanes.length) problems.push(`needs a headquarters and one barracks per lane for ${side}`);
+  if (problems.length > 0) return problems;
+  const spots = [own.hq, foe.hq, ...own.barracks, ...foe.barracks].map((b) => [b.name, b.at]);
+  for (const lane of lanes) {
+    spots.push([`${lane.name} outpost`, lane.outpost]);
+    lane.path.forEach((at, i) => spots.push([`${lane.name} point ${i}`, at]));
+    if (!lane.path.some((at) => Math.hypot(at[0] - lane.outpost[0], at[1] - lane.outpost[1]) <= LANES.outpost.radius)) problems.push(`lane ${lane.name} passes its outpost by`);
+  }
+  for (const [name, at] of spots) if (!openAt(arena, at)) problems.push(`puts ${name} on blocked ground`);
+  return problems;
+}
+
 export function validateStage(stage, arena) {
   const problems = [];
   const roster = stageRoster(stage);
-  const [lo, hi] = DIRECTOR.roster;
+  const [least, hi] = DIRECTOR.roster;
+  const lo = stage.phases.some((phase) => phase.objective.kind === "push") ? 0 : least;
   if (roster < lo || roster > hi) problems.push(`roster ${roster} is outside ${lo}–${hi}`);
   if (stage.phases.length < 1 || stage.phases.length > 3) problems.push(`${stage.phases.length} phases; a stage has one to three`);
   const gates = new Set(arena.markers.gates.map((g) => g.name));
   let marked = 0;
   stage.phases.forEach((phase, p) => {
-    if (phase.beats.length === 0 && !phase.objective.boss) problems.push(`phase ${p} has no beat`);
+    if (phase.beats.length === 0 && !phase.objective.boss && phase.objective.kind !== "push") problems.push(`phase ${p} has no beat`);
     let phaseMarked = 0;
     for (const beat of phase.beats) {
       triggerOf(beat);
@@ -81,9 +107,14 @@ export function validateStage(stage, arena) {
     const wanted = alone ? 0 : twins === 2 ? 2 : 1;
     if (phase.objective.kind === "hunt" && phaseMarked !== wanted) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs ${phase.objective.gunboat ? "none beside its gunboat" : phase.objective.boss ? "none beside its boss" : "one, or a pair of twins"}`);
     if (phase.objective.boss && (phase.objective.kind !== "hunt" || !stage.arena?.boss)) problems.push(`phase ${p} names boss ${phase.objective.boss} without a hunt and the arena's boss gate`);
+    if (phase.objective.kind === "push") problems.push(...lanesProblems(phase.objective, arena).map((text) => `phase ${p} ${text}`));
     if (phase.objective.kind !== "hunt" && phaseMarked > 0) problems.push(`phase ${p} marks a unit but is not a hunt`);
     marked += phaseMarked;
   });
+  for (const ally of stage.allies ?? []) {
+    if (!UNITS[ally.unit] || !TROOP_ORDERS.includes(ally.order?.kind)) problems.push(`ally ${ally.unit} needs a known unit and order`);
+    if (!openAt(arena, ally.at)) problems.push(`ally ${ally.unit} starts on blocked ground`);
+  }
   if (stage.phases.length > 1 && !arena.markers.supply?.length) problems.push("a stage with several phases needs a supply marker");
   return { roster, marked, problems };
 }

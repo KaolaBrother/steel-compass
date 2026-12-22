@@ -31,8 +31,8 @@ a player who can read the board at a glance. Every change is judged against thes
    [`web/camera-feedback.mjs`](../web/camera-feedback.mjs),
    [`web/combat-fx.mjs`](../web/combat-fx.mjs) and
    [`web/destruction-fx.mjs`](../web/destruction-fx.mjs) own that response.
-5. **The objective is the story.** Each phase declares one of the five kinds —
-   `defend`, `hunt`, `escort`, `breach`, `hold` — in
+5. **The objective is the story.** Each phase declares one of the six kinds —
+   `defend`, `hunt`, `escort`, `breach`, `hold`, `push` — in
    [`slice/objectives.mjs`](../slice/objectives.mjs). The enemy directors under
    [`slice/ai/`](../slice/ai/) give every unit a reason to raid, hunt or hold ground, and
    [`web/arena/hud.mjs`](../web/arena/hud.mjs) announces the objective's danger state.
@@ -448,6 +448,31 @@ the north, the player starts in the south, and the supply points sit on the play
 allow-list is empty, so a new arena that breaks a rule fails
 `node --test slice/arena-registry.test.mjs` until it is fixed.
 [`slice/arenas/shapes.mjs`](../slice/arenas/shapes.mjs) holds the curves the stage files share.
+
+## Lane battles and friends
+
+`push` is the sixth objective (#215). Both sides own one headquarters, one barracks per road and a
+road map in the stage file (`own`, `foe`, `lanes`); `slice/lanes.mjs` runs the war and
+`slice/ai/troops.mjs` drives the vehicles in it. The numbers live in `LANES` and `TROOPS`.
+
+- Every barracks that still stands sends a squad down its road every 20 s. A side has at most 7
+  vehicles on the march and 4 on one road, and every minute the squads gain one health point.
+- Each road has an outpost. Standing in it without an opponent takes it in 5 s. The side that holds
+  it gets one more vehicle per squad on that road, repairs its vehicles there, and opens the other
+  side's barracks on that road to fire. A fallen barracks opens the headquarters. The headquarters
+  that falls first loses the battle.
+- Troops march two abreast, stand behind a stopped friend instead of pushing it, spread out where
+  the road ends, and stop to shoot at whatever they see. Without the player the front holds near the
+  middle; the player decides which road breaks.
+- Troops, structures and friends are ordinary tanks with `troop: true` or `strongpoint: true` and a
+  `faction`, so ballistics, armour, repair and saves treat them like any other. Friends live in
+  `state.allies`; the player's shells pass their own side.
+
+On the page friends wear one blue-green paint on every biome (`web/arena/sides.mjs`), and vehicles
+and structures in a lane battle carry health bars from one instanced mesh (`web/arena/bars.mjs`).
+Bases and their ruins are in `web/arena/bases.mjs`. Everything is built at the start of the stage and
+parked, so a wave adds no scene node. `?stage=lane-trial` opens a two-road trial battle that is in no
+menu; it needs `slice/fixtures/lane-stage.mjs` in the published files.
 
 ## Scoring, stars, lives and records
 

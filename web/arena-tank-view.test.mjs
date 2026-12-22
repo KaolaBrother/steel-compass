@@ -20,6 +20,7 @@ import {
   facingYaw,
   tankKindFaction,
 } from "./arena/tank-view.mjs";
+import { ALLY_PAINT, allyKind } from "./arena/sides.mjs";
 import { shown } from "./fx-park.mjs";
 
 const B = ARENA_VIEW.budget;
@@ -263,6 +264,41 @@ test("posing a stage while the player is down leaves the enemy list as it was", 
   for (let k = 0; k < 5; k += 1) capturePoses(session.sim);
   assert.equal(state.enemies.length, before);
   assert.equal(capturePoses(session.sim).filter((p) => p.kind === "strongpoint").length, 3);
+});
+
+test("an allied unit is the roster model in the friends' own colours, and a re-skin changes side and paint", () => {
+  const colours = (view) => Array.from(view.meshes[0].geometry.getAttribute("color").array);
+  for (const unit of ["basic", "power"]) {
+    const foe = createTankView({ kind: unit, id: 1 });
+    const ally = createTankView({ kind: allyKind(unit), id: 2 });
+    assert.equal(ally.faction, "player");
+    assert.equal(ally.meshes.length, B.tankMeshes);
+    assert.equal(ally.meshes[0].geometry.getAttribute("position").count, foe.meshes[0].geometry.getAttribute("position").count, `${unit} keeps its shape`);
+    assert.notDeepEqual(colours(ally), colours(foe));
+    assert.equal(ally.meshes[0].material.emissiveIntensity, ALLY_PAINT.glow.intensity);
+    assert.notEqual(ally.meshes[0].material, foe.meshes[0].material);
+    foe.reskin(allyKind(unit), 3);
+    assert.equal(foe.faction, "player");
+    assert.equal(foe.meshes[0].material, ally.meshes[0].material);
+    assert.deepEqual(colours(foe), colours(ally));
+  }
+  assert.equal(tankKindFaction("ally-nothing"), null);
+  assert.throws(() => createTankView({ kind: "ally-nothing", id: 4 }), /unknown tank view kind/);
+});
+
+test("a slim view draws a tank in two meshes with the vertices of the four", () => {
+  const vertices = (view) => view.meshes.reduce((sum, mesh) => sum + mesh.geometry.getAttribute("position").count, 0);
+  const full = createTankView({ kind: "basic", id: 1 });
+  const slim = createTankView({ kind: "basic", id: 2, slim: true });
+  assert.equal(slim.meshes.length, 2);
+  assert.equal(vertices(slim), vertices(full));
+  for (const mesh of slim.meshes) assertLayout(mesh.geometry, mesh.name);
+  const wide = (mesh) => Math.max(...Array.from(mesh.geometry.getAttribute("position").array).filter((_, i) => i % 3 === 0));
+  assert.ok(wide(slim.meshes[0]) >= full.meshes[2].position.x, "the tracks sit at the hull's sides");
+  slim.pose({ ...POSE, x: 3, y: 4 });
+  assert.equal(slim.root.position.x, 3);
+  const pool = createTankPool({ scene: new Group(), size: 3, stock: 3, slim: true });
+  assert.equal(pool.acquire({ kind: "basic", id: 5 }).meshes.length, 2);
 });
 
 test("a barrel glint mounts on the turret muzzle for FIRE.glint seconds then hides", () => {

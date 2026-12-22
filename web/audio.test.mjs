@@ -346,7 +346,7 @@ const NON_EVENT_TYPE_LITERALS = new Set([
 
 const WEB_SYNTHETIC_EVENT_TYPES = new Set(["reload-ready"]);
 
-const COMPUTED_EVENT_TYPES = new Set(["enemy-shot-fired"]);
+const COMPUTED_EVENT_TYPES = new Set(["enemy-shot-fired", "ally-spawned"]);
 
 function sliceSourceMentions(literal) {
   for (const dir of ["../slice/", "../slice/ai/"]) {
@@ -620,6 +620,20 @@ test("the arena audio pass maps the new event kinds to their own cues", () => {
   assert.equal(cueForEvent({ type: "overdrive-ended" }), "overdrive-end");
   assert.equal(cueForEvent({ type: "beat-started" }), "warning");
   assert.equal(cueForEvent({ type: "enemy-stalled" }), null);
+});
+
+test("lane events choose their cue by side, and an ally's gun never sounds like the player's", () => {
+  assert.equal(cueForEvent({ type: "outpost-changed", owner: "own", from: null }), "duel-open");
+  assert.equal(cueForEvent({ type: "outpost-changed", owner: "foe", from: null }), "threat");
+  assert.equal(cueForEvent({ type: "outpost-changed", owner: null, from: "own" }), "threat");
+  assert.equal(cueForEvent({ type: "outpost-changed", owner: null, from: "foe" }), "duel-close");
+  assert.equal(cueForEvent({ type: "base-shield", side: "foe", open: true }), "duel-break");
+  assert.equal(cueForEvent({ type: "base-shield", side: "own", open: true }), "siren");
+  assert.equal(cueForEvent({ type: "base-shield", side: "own", open: false }), "fortify");
+  assert.equal(cueForEvent({ type: "tank-destroyed", fort: { side: "foe", form: "barracks" } }), "big-destroy");
+  assert.equal(cueForEvent({ type: "tank-destroyed", fort: { side: "own", form: "hq" } }), "boss-destroy");
+  assert.equal(cueForEvent({ type: "shot-fired", source: "player", kind: "shell" }), "player-shot");
+  assert.equal(cueForEvent({ type: "shot-fired", source: "player", kind: "shell", helper: true }), "enemy-shot");
 });
 
 test("repeats inside one batch dedupe to one voice per cue", () => {
@@ -1389,4 +1403,3 @@ test("explosions scale from a mine to a tank to a boss", async () => {
   assert.ok(rmsBetween(boss, 1, 1.5) > rmsBetween(tank, 1, 1.5) * 3, "the boss blast rolls on longer");
   for (const samples of [mine, barrel, tank, dump, boss]) assert.ok(lowShare(samples) > 0.5, "blasts are low-heavy");
 });
-

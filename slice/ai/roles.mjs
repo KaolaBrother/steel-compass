@@ -189,10 +189,24 @@ function engage(squad, brain, tank, player, time) {
     return;
   }
   releaseToken(squad, brain.id, time);
-  order.target = null;
-  order.fire = false;
-  order.ready = false;
-  if (p.known) order.point = [p.lastX, p.lastY];
+  const other = squad.others ? otherMark(squad, brain, tank) : null;
+  order.target = other;
+  order.fire = other !== null;
+  order.ready = other !== null;
+  if (other === null && p.known) order.point = [p.lastX, p.lastY];
+}
+
+function otherMark(squad, brain, tank) {
+  let best = null;
+  let bestD = Infinity;
+  for (const t of squad.others) {
+    if (!(t.sp > 0) || t.invincible === Infinity) continue;
+    const d = dist(tank.x, tank.y, t.x, t.y);
+    if (d >= bestD || !inReach(brain, d) || !lineOfFire(squad.planner, tank.x, tank.y, tank.tier, t.x, t.y, t.tier)) continue;
+    best = t;
+    bestD = d;
+  }
+  return best;
 }
 
 function knownPoint(squad) {

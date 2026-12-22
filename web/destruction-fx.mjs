@@ -1,5 +1,6 @@
 import { Mesh, MeshStandardMaterial, Object3D } from "@vrpai/sdk";
 import { unitBulk } from "./arena/explosions.mjs";
+import { ALLY_DEBRIS, FORT_DEBRIS, allyKind, isAllyKind } from "./arena/sides.mjs";
 import { uv2BoxGeometry } from "./fx-cards.mjs";
 import { tankKindPalette } from "./tank-models.mjs";
 import { prefersReducedMotion } from "./feel.mjs";
@@ -109,7 +110,7 @@ export function lethalClusters(events) {
       cluster = { x: event.x, z: event.y, event, rank: 0 };
       clusters.push(cluster);
     }
-    const rank = LETHAL_RANK[event.type];
+    const rank = event.fort ? LETHAL_RANK["boss-destroyed"] : LETHAL_RANK[event.type];
     if (rank >= cluster.rank) {
       cluster.rank = rank;
       cluster.event = {
@@ -127,12 +128,15 @@ export function lethalClusters(events) {
 }
 
 function destructionKind(event) {
+  if (event.fort) return event.fort.form;
+  if (event.friend === true) return event.variant ?? allyKind("basic");
   if (event.type === "player-destroyed" || event.target === "player" || event.faction === "player") return "player";
   if (event.type === "boss-destroyed") return event.encounter ?? event.variant ?? "boss";
   return event.variant ?? "basic";
 }
 
 function paletteFor(kind, painted) {
+  if (isAllyKind(kind)) return ALLY_DEBRIS;
   if (kind === "player" && painted !== null) return painted;
   try {
     return tankKindPalette(kind);
@@ -345,16 +349,16 @@ export function createDestructionFx(scene, options) {
     });
   }
 
-  function paint(kind) {
-    const p = paletteFor(kind, playerPalette());
+  function paint(kind, fort) {
+    const p = fort ? FORT_DEBRIS[fort.side] : paletteFor(kind, playerPalette());
     return [p.hull, 0x2f2a24, p.turret, p.track, p.accent];
   }
 
-  function burst(x, z, bulk, kind, share = 1, debris = KILL.debris) {
+  function burst(x, z, bulk, kind, share = 1, debris = KILL.debris, fort = null) {
     const radius = KILL.radius * bulk * share;
     const dim = Math.min(1, KILL.light.reach / radius);
     const { intensity, range, duration, priority } = KILL.light;
-    explosions.blast(x, z, explosions.groundAt(x, z) + KILL.lift * bulk, radius, { paint: paint(kind), debris, light: { intensity: intensity * dim, range: range * dim, duration, priority }, hot: KILL.hot, glare: KILL.glare });
+    explosions.blast(x, z, explosions.groundAt(x, z) + KILL.lift * bulk, radius, { paint: paint(kind, fort), debris, light: { intensity: intensity * dim, range: range * dim, duration, priority }, hot: KILL.hot, glare: KILL.glare });
   }
 
   function begin(steps) {
@@ -368,23 +372,24 @@ export function createDestructionFx(scene, options) {
     runSteps(seq);
   }
 
-  function kill(x, z, kind) {
+  function kill(x, z, kind, fort = null) {
     const bulk = unitBulk(kind);
     if (isReducedMotion()) {
       explosions.calm(x, z, KILL.radius * bulk);
       return;
     }
-    burst(x, z, bulk, kind);
+    burst(x, z, bulk, kind, 1, KILL.debris, fort);
     stats.started += 1;
+    if (fort) finale(x, z, kind, fort);
   }
 
-  function finale(x, z, kind) {
+  function finale(x, z, kind, fort = null) {
     const bulk = unitBulk(kind);
     if (isReducedMotion()) {
       explosions.calm(x, z, KILL.radius * bulk * KILL.finale.radius);
       return;
     }
-    begin(KILL.finale.steps.map(([at, dx, dz]) => ({ at, run: () => burst(x + dx * bulk, z + dz * bulk, bulk, kind, KILL.finale.radius, KILL.finale.debris) })));
+    begin(KILL.finale.steps.map(([at, dx, dz]) => ({ at, run: () => burst(x + dx * bulk, z + dz * bulk, bulk, kind, KILL.finale.radius, KILL.finale.debris, fort) })));
   }
 
   function runSteps(seq) {
@@ -437,7 +442,7 @@ export function createDestructionFx(scene, options) {
   function handleEvents(events) {
     let dirty = false;
     for (const cluster of lethalClusters(events)) {
-      kill(cluster.x, cluster.z, destructionKind(cluster.event));
+      kill(cluster.x, cluster.z, destructionKind(cluster.event), cluster.event.fort);
       dirty = true;
     }
     for (const event of events ?? []) {

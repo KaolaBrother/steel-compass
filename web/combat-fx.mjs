@@ -186,7 +186,7 @@ export function createCombatFx(scene, options = {}) {
   }
 
   function isPlayerLethal(event) {
-    return event.type === "player-destroyed" || event.target === "player" || event.faction === "player";
+    return event.type === "player-destroyed" || event.target === "player" || (event.faction === "player" && event.friend !== true);
   }
 
   function handleEvents(events) {

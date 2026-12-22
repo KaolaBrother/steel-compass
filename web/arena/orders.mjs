@@ -1,9 +1,10 @@
 import { findPath } from "../../slice/nav.mjs";
 import { stormCuts } from "../../slice/weather.mjs";
+import { isBase } from "./sides.mjs";
 
 function selectable(state, t) {
   const p = state.player;
-  return t && t.sp > 0 && !t.hidden && (t.strongpoint || t === state.gunboat || !stormCuts(state.world.storm, p.x, p.y, t.x, t.y));
+  return t && t.sp > 0 && !t.hidden && t.faction !== "player" && (t.strongpoint || t === state.gunboat || !stormCuts(state.world.storm, p.x, p.y, t.x, t.y));
 }
 
 function tappedEnemy(state, project, x, y) {
@@ -22,6 +23,8 @@ function tappedEnemy(state, project, x, y) {
   return nearest;
 }
 
+const shielded = (t) => isBase(t) && t.invincible === Infinity;
+
 const charged = (state) => state.bigGun.charges >= 1;
 
 function autoTarget(state) {
@@ -30,7 +33,7 @@ function autoTarget(state) {
   return [...state.enemies, ...state.strongpoints, state.gunboat].find((t) => t?.id === id) ?? null;
 }
 
-export function createOrders({ simulation, project, unproject, onEmpty = () => {} }) {
+export function createOrders({ simulation, project, unproject, onEmpty = () => {}, onShielded = () => {} }) {
   let route = null;
   let target = null;
   const taps = [];
@@ -45,6 +48,8 @@ export function createOrders({ simulation, project, unproject, onEmpty = () => {
     const sim = simulation();
     if (!sim?.state.alive) return;
     const { state, ctx } = sim;
+    const aimed = tappedEnemy(state, project, x, y);
+    if (aimed && shielded(aimed)) return onShielded(aimed);
     if (touch) {
       const point = unproject(x, y);
       if (!point) return;
@@ -55,7 +60,7 @@ export function createOrders({ simulation, project, unproject, onEmpty = () => {
       return;
     }
     taps.length = 0;
-    target = tappedEnemy(state, project, x, y);
+    target = aimed;
     if (target && !charged(state)) {
       target = null;
       return onEmpty();
