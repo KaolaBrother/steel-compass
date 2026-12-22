@@ -53,6 +53,9 @@ const PICTURES = Object.freeze({
     `<g opacity="0.85">${iconBody("enemy-tank")}</g>` +
     `<path d="M18.6 1.4 l1.1 2.3 2.3 1.1 -2.3 1.1 -1.1 2.3 -1.1 -2.3 -2.3 -1.1 2.3 -1.1 Z"/>`,
   ),
+  "unit-aegis": () => svg(iconBody("enemy-aegis")),
+  "unit-ram": () => svg(iconBody("enemy-ram")),
+  "unit-mender": () => svg(iconBody("enemy-mender")),
   "toy-masonry": () => svg(
     `<rect x="3" y="3.5" width="18" height="17" fill="none" stroke="currentColor" stroke-width="1.7"/>` +
     `<path d="M3 8.7 h18 M3 14 h18 M3 19.3 h18 M10.5 3.5 v5.2 M15 8.7 v5.3 M10.5 14 v5.3" fill="none" stroke="currentColor" stroke-width="1.3"/>`,
@@ -168,6 +171,9 @@ export const ARENA_HINTS = Object.freeze({
   "unit-armor": Object.freeze({ art: "unit-armor", touch: "装甲坦克 · 正面免疫，绕到侧后打", fine: "装甲坦克 · 正面免疫，绕到侧后打" }),
   "unit-bulwark": Object.freeze({ art: "unit-bulwark", touch: "盾墙坦克 · 超宽正面盾，只有侧后能伤", fine: "盾墙坦克 · 超宽正面盾，只有侧后能伤" }),
   "unit-sapper": Object.freeze({ art: "unit-sapper", touch: "工兵坦克 · 它在拆你的掩体", fine: "工兵坦克 · 它在拆你的掩体" }),
+  "unit-aegis": Object.freeze({ art: "unit-aegis", touch: "护盾车 · 给同伴套护罩，挡一炮，先打它", fine: "护盾车 · 给同伴套护罩，挡一炮，先打它" }),
+  "unit-ram": Object.freeze({ art: "unit-ram", touch: "自爆车 · 冲过来引爆，趁远打掉还能炸敌人", fine: "自爆车 · 冲过来引爆，趁远打掉还能炸敌人" }),
+  "unit-mender": Object.freeze({ art: "unit-mender", touch: "维修车 · 不停修同伴，先打它", fine: "维修车 · 不停修同伴，先打它" }),
   "toy-masonry": Object.freeze({ art: "toy-masonry", touch: "砖墙 · 大炮打几下碎成瓦砾，能开路", fine: "砖墙 · 大炮打几下碎成瓦砾，能开路" }),
   "toy-barrel": Object.freeze({ art: "toy-barrel", touch: "油桶 · 大炮打中即爆，烈焰会蔓延", fine: "油桶 · 大炮打中即爆，烈焰会蔓延" }),
   "toy-ammo": Object.freeze({ art: "toy-ammo", touch: "弹药堆 · 大炮两发击毁，余弹四散", fine: "弹药堆 · 大炮两发击毁，余弹四散" }),
@@ -198,6 +204,9 @@ const UNIT_HINTS = Object.freeze({
   armor: "unit-armor",
   bulwark: "unit-bulwark",
   sapper: "unit-sapper",
+  aegis: "unit-aegis",
+  ram: "unit-ram",
+  mender: "unit-mender",
 });
 
 const PROP_HINTS = Object.freeze({

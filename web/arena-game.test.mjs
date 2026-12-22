@@ -282,7 +282,7 @@ function shownIds(teaching, state, events = [], extra = {}) {
 }
 
 test("each new unit callout fires once on its first spawn and never for a boss", () => {
-  for (const unit of ["basic", "fast", "power", "mortar", "rail", "armor", "bulwark", "sapper"]) {
+  for (const unit of ["basic", "fast", "power", "mortar", "rail", "armor", "bulwark", "sapper", "aegis", "ram", "mender"]) {
     const teaching = createArenaTeaching();
     const state = teachingState();
     const events = [{ type: "enemy-spawned", enemy: 7, unit, variant: unit, marked: false }];

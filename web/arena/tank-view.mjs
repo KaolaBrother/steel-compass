@@ -400,6 +400,69 @@ const BUILDS = {
       turretY: HULL_TOP,
     };
   },
+  aegis(c) {
+    return {
+      hull: [
+        ...baseHull(c),
+        ...fenders(c),
+        box(0.24, 0.2, 1.4, { x: -0.93, y: 0.8, color: c.accent }),
+        box(0.24, 0.2, 1.4, { x: 0.93, y: 0.8, color: c.accent }),
+      ],
+      turret: [
+        ...roundTurret(c, 0.6, 0.36),
+        barrel(0.06, 0.7, 0, 0.2, -0.85, { color: c.turret }),
+        drum(0.15, 0.15, 0.36, 8, { y: 0.5, color: DARK }),
+        tube(0.74, 0.6, 0.12, 20, { y: 0.74, color: c.accent }),
+        box(1.24, 0.06, 0.07, { y: 0.7, color: DARK }),
+        box(0.07, 0.06, 1.24, { y: 0.7, color: DARK }),
+        drum(0.18, 0.18, 0.24, 10, { y: 0.8, color: hex(0xffe2a8) }),
+      ],
+      track: {},
+      muzzle: { x: 0, y: 0.2, z: -1.3 },
+      turretY: HULL_TOP,
+    };
+  },
+  ram(c) {
+    const at = [[-0.27, -0.02], [0.27, -0.02], [-0.27, 0.5], [0.27, 0.5]];
+    return {
+      hull: [
+        ...baseHull(c),
+        box(1.05, 0.5, 0.18, { x: -0.5, y: 0.44, z: -1.3, ry: 0.3, color: c.accent }),
+        box(1.05, 0.5, 0.18, { x: 0.5, y: 0.44, z: -1.3, ry: -0.3, color: c.accent }),
+        box(0.16, 0.54, 0.22, { x: -0.5, y: 0.44, z: -1.3, ry: 0.3, color: DARK }),
+        box(0.16, 0.54, 0.22, { x: 0.5, y: 0.44, z: -1.3, ry: -0.3, color: DARK }),
+      ],
+      turret: [
+        ...at.map(([x, z]) => drum(0.22, 0.22, 0.54, 10, { x, y: 0.27, z, color: c.accent })),
+        box(1.02, 0.12, 0.1, { y: 0.3, z: 0.24, color: DARK }),
+        drum(0.1, 0.1, 0.2, 8, { y: 0.64, z: 0.24, color: hex(0xffe2a8) }),
+      ],
+      track: { x: 0.95, len: 2.0 },
+      muzzle: { x: 0, y: 0.24, z: -1.2 },
+      turretY: HULL_TOP,
+    };
+  },
+  mender(c) {
+    return {
+      hull: [
+        ...baseHull(c),
+        box(0.3, 0.3, 0.9, { x: -0.64, y: 1.06, z: 0.54, color: c.accent }),
+        box(0.3, 0.3, 0.9, { x: 0.64, y: 1.06, z: 0.54, color: c.accent }),
+      ],
+      turret: [
+        box(0.74, 0.34, 0.74, { y: 0.17, color: c.turret }),
+        box(0.66, 0.05, 0.66, { y: 0.37, color: hex(0xffe2a8) }),
+        box(0.5, 0.05, 0.17, { y: 0.41, color: c.accent }),
+        box(0.17, 0.05, 0.5, { y: 0.41, color: c.accent }),
+        barrel(0.05, 0.7, 0, 0.2, -0.66, { color: c.turret }),
+        box(0.13, 0.9, 0.13, { x: 0.5, y: 0.6, z: 0.36, rx: 0.4, color: c.accent }),
+        box(0.13, 0.13, 1.1, { x: 0.46, y: 1.08, z: 0.06, rx: 0.2, color: c.accent }),
+      ],
+      track: {},
+      muzzle: { x: 0, y: 0.2, z: -1 },
+      turretY: HULL_TOP,
+    };
+  },
   vanguard(c) {
     return {
       hull: [
@@ -712,7 +775,7 @@ const BUILDS = {
   },
 };
 
-export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper"]);
+export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender"]);
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
 export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
@@ -727,6 +790,9 @@ const KIND_INFO = Object.freeze({
   rail: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x123a80), scale: 1 }),
   bulwark: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x4a3012), scale: 1.12 }),
   sapper: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x6b7524), scale: 1 }),
+  aegis: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x6a48c8), scale: 1 }),
+  ram: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0xe0a010), scale: 0.85 }),
+  mender: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x2f9a4a), scale: 0.95 }),
   strongpoint: Object.freeze({ faction: "enemy", hull: DESERT_LOOK.clay, accent: hex(0x7a3b1c), scale: 1 }),
   winch: Object.freeze({ faction: "enemy", hull: FORECOURT_LOOK.gallery, accent: hex(0x3a3f4c), scale: 1 }),
   battery: Object.freeze({ faction: "enemy", hull: SIEGE_LOOK.ruin, accent: hex(0xa8321a), scale: 1 }),

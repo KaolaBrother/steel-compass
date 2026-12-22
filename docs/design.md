@@ -198,6 +198,17 @@ smoke, a low dust dome, thrown debris and a light pulse on the timing of
 tier caps the kit's pools, and the Low tier keeps every layer. A barrel's dust dome reaches its
 damage radius.
 
+Three enemy trucks change what the player shoots first; their numbers sit in `SPECIALISTS` and
+[`slice/specialists.mjs`](../slice/specialists.mjs) steps them. The **aegis** truck follows its
+nearest ally and every four seconds puts a ward on one ally in reach that swallows the next hit
+whole; its wards drop when it dies. The **ram** truck never shoots: it drives at the player, arms
+when it is close and sees a target, and bursts after its fuse. A burst hurts every side, so a ram
+shot down among its own is a chain kill, and driving off during the fuse spares the player. The
+**mender** truck gives a damaged ally one point a second, never a marked target or a boss. An aegis
+or mender with no ally left fights as a hunter. [`web/arena/specialist-fx.mjs`](../web/arena/specialist-fx.mjs)
+draws the ward as a violet bubble, the help as a short line between the two trucks, and the armed
+ram's exact blast radius on the ground.
+
 A destroyed unit bursts in its own paint at a size set by its bulk, and
 [`web/arena/wrecks.mjs`](../web/arena/wrecks.mjs) leaves its own model behind: the turret is
 thrown up, turns over and lands on open ground beside the charred hull — or back on the hull

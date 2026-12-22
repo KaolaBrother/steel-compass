@@ -217,6 +217,9 @@ export const UNITS = Object.freeze({
   armor: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy", hull: "heavy", roles: Object.freeze(["bulwark"]) }),
   bulwark: Object.freeze({ armor: "heavy", sp: 12, gun: "heavy", frontArc: 75, hull: "heavy", roles: Object.freeze(["bulwark"]) }),
   sapper: Object.freeze({ armor: "light", sp: 6, gun: "power", hull: "light", roles: Object.freeze(["sapper"]) }),
+  aegis: Object.freeze({ armor: "medium", sp: 8, gun: "light", hull: "medium", roles: Object.freeze(["aegis"]) }),
+  ram: Object.freeze({ armor: "light", sp: 4, gun: "light", hull: "fast", roles: Object.freeze(["ram"]) }),
+  mender: Object.freeze({ armor: "light", sp: 6, gun: "light", hull: "light", roles: Object.freeze(["mender"]) }),
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
   warden: Object.freeze({ armor: "fortress", sp: 160, gun: "power", frontArc: 75, hull: "casemate", roles: Object.freeze([]) }),
   marshal: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "launcher", roles: Object.freeze([]) }),
@@ -302,8 +305,15 @@ export const ROLES = Object.freeze({
   bulwark: Object.freeze({ hold: 10 }),
   sapper: Object.freeze({ range: 16 }),
   runner: Object.freeze({ reach: 2 }),
+  attend: Object.freeze({ gap: 3, arrive: 1.2 }),
   ghost: Object.freeze({ sense: 11, flee: 7.5, interval: 2.6, nestShots: 2, shift: 3, arrive: 1.5, travel: 8, linger: 0.8 }),
   twin: Object.freeze({ gap: 2.4, rejoin: 4, dock: 0.35, align: 25, lead: 0.5, wait: 3, together: 1.2, back: 30, apart: 3, turned: 75, cause: 2.5 }),
+});
+
+export const SPECIALISTS = Object.freeze({
+  aegis: Object.freeze({ reach: 6.5, first: 1.5, interval: 4 }),
+  mender: Object.freeze({ reach: 5.5, interval: 1, sp: 1 }),
+  ram: Object.freeze({ arm: 3.2, fuse: 0.8, blast: 3, damage: 4 }),
 });
 
 export const GHOST = Object.freeze({
