@@ -283,19 +283,10 @@ function openCells(planner, breach) {
   return open;
 }
 
-export function buildField(planner, at, { radius = 0, breach = false } = {}) {
+function flood(planner, dist, open) {
   const { nav, n, heap, settled } = planner;
-  const cost = nav.cost;
+  const { cost, columns, tier, ramp } = nav;
   const half = nav.cell / 2;
-  const dist = new Float64Array(n).fill(Infinity);
-  settled.fill(0);
-  heap.size = 0;
-  for (const s of goalCells(planner, at, radius, breach)) {
-    dist[s] = 0;
-    push(heap, 0, s);
-  }
-  const { columns, tier, ramp } = nav;
-  const open = openCells(planner, breach);
   while (heap.size > 0) {
     const i = heap.cell[0];
     const d = heap.key[0];
@@ -322,6 +313,18 @@ export function buildField(planner, at, { radius = 0, breach = false } = {}) {
       }
     }
   }
+}
+
+export function buildField(planner, at, { radius = 0, breach = false } = {}) {
+  const { nav, n, heap, settled } = planner;
+  const dist = new Float64Array(n).fill(Infinity);
+  settled.fill(0);
+  heap.size = 0;
+  for (const s of goalCells(planner, at, radius, breach)) {
+    dist[s] = 0;
+    push(heap, 0, s);
+  }
+  flood(planner, dist, openCells(planner, breach));
   planner.builds += 1;
   return {
     revision: planner.revision,
