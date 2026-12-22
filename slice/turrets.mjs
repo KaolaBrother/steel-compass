@@ -3,6 +3,7 @@ import { rampAt, spinAt, tierAt } from "./kinematics.mjs";
 import { dismissTroop, musterTroop } from "./lanes.mjs";
 import { lineDistance, towerOf } from "./launch-tower.mjs";
 import { lineOfFire } from "./nav.mjs";
+import { onTrack } from "./rails.mjs";
 import { SUPPORT, TANK, UNITS, UPGRADES } from "./tuning.mjs";
 import { cardLevel } from "./upgrades.mjs";
 import { onActiveDeck } from "./world-props.mjs";
@@ -43,7 +44,7 @@ export function turretSpot(sim) {
   const fits = (x, y) => {
     const i = navCellIndex(nav, x, y);
     if (i < 0 || nav.blocked[i] !== 0 || nav.lane[i] !== 0) return false;
-    if (rampAt(world, x, y) || spinAt(world, x, y) || onActiveDeck(ctx.props, x, y)) return false;
+    if (rampAt(world, x, y) || spinAt(world, x, y) || onActiveDeck(ctx.props, x, y) || onTrack(ctx.compiled.props, x, y, TANK.radius)) return false;
     if (tanks.some((t) => Math.hypot(t.x - x, t.y - y) < reachOf(t) + TANK.radius + (t.fixed === true ? apart : gap))) return false;
     if (Math.hypot(tower.x - x, tower.y - y) < SUPPORT.tower.foot + TANK.radius) return false;
     if (convoy && lineDistance(convoy, x, y) < road) return false;

@@ -653,6 +653,16 @@ const RECIPES = Object.freeze({
       noise({ type: "lp", f: 300, dur: 1, a: 0.1, gain: 0.9 }),
     ],
   },
+  "freight-roll": {
+    dur: 4.2,
+    parts: [
+      tone({ from: 233, dur: 0.9, a: 0.05, r: 0.2, partials: BRASS, gain: 0.34 }),
+      tone({ from: 311, dur: 0.9, a: 0.05, r: 0.2, partials: BRASS, gain: 0.3 }),
+      noise({ type: "lp", f: 190, at: 0.2, dur: 3.9, a: 0.6, r: 1.2, gain: 1 }),
+      noise({ type: "bp", f: 1500, q: 2, at: 0.4, dur: 3.6, a: 0.5, r: 1.1, am: [3.6, 0.95], gain: 0.34 }),
+      noise({ type: "bp", f: 620, q: 1.4, at: 0.52, dur: 3.5, a: 0.5, r: 1.1, am: [3.6, 0.95], gain: 0.4 }),
+    ],
+  },
   "fire-ignite": {
     dur: 0.68,
     parts: [

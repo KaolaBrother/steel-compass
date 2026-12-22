@@ -100,7 +100,7 @@ export function demolitionTargets(compiled) {
     let toggle = false;
     let allowed = () => true;
     let hub = null;
-    if (prop.kind === "crucible" || prop.kind === "tide" || prop.kind === "collapse") continue;
+    if (prop.kind === "crucible" || prop.kind === "tide" || prop.kind === "collapse" || prop.kind === "freight") continue;
     if (prop.kind === "turntable") {
       at = prop.post;
       toggle = true;

@@ -208,6 +208,7 @@ function interceptObjective(spec) {
     gap: spec.gap ?? INTERCEPT.gap,
     speed: spec.speed ?? INTERCEPT.speed,
     truckSp: spec.truckSp ?? INTERCEPT.sp,
+    ...(spec.guard ? { guard: [...spec.guard] } : {}),
     trucks: [],
     next: 0,
     sent: 0,

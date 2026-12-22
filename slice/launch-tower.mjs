@@ -2,6 +2,7 @@ import { crucibleSegments, navCellIndex } from "./arena/compile.mjs";
 import { circleContact, pointInPolygon, pointInShape, queryCircle } from "./geom.mjs";
 import { createWorld, heightAt, rampAt, tierAt } from "./kinematics.mjs";
 import { createPlanner, findPath } from "./nav.mjs";
+import { onTrack } from "./rails.mjs";
 import { SUPPORT } from "./tuning.mjs";
 
 const TURNS = 32;
@@ -91,7 +92,7 @@ function findTower(stage, compiled) {
       if (tierAt(world, px, py) !== tier || rampAt(world, px, py) || compiled.water.some((w) => pointInShape(w.shape, px, py)) || compiled.cover.some((c) => pointInShape(c.shape, px, py))) return false;
     }
     if (marks.some((at) => Math.hypot(at[0] - x, at[1] - y) < T.clear)) return false;
-    return !compiled.props.some((p) => propBlocks(p, x, y, T.foot + T.gap));
+    return !onTrack(compiled.props, x, y, T.foot) && !compiled.props.some((p) => propBlocks(p, x, y, T.foot + T.gap));
   };
   let best = null;
   for (let r = T.near; r <= T.far; r += 0.5) {

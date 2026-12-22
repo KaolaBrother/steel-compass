@@ -114,9 +114,12 @@ the light from [`web/stage-themes.mjs`](../web/stage-themes.mjs).
 | 14 | 第十四关 · 林中三路 | forest | moon | — |
 | 15 | 第十五关 · 雾湖 | forest | moon | 蜂巢 (hive) |
 | 16 | 第十六关 · 铸造厂 | foundry | moon | — |
-| 17 | 第十七关 · 钢铁城门 | forecourt | cloud | 导弹元帅 (marshal) |
-| 18 | 第十八关 · 月下港湾 | harbour | moon | — |
-| 19 | 第十九关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
+| 17 | 第十七关 · 编组站 | foundry | moon | — |
+| 18 | 第十八关 · 外城墙 | forecourt | cloud | — |
+| 19 | 第十九关 · 兵工厂大道 | forecourt | cloud | — |
+| 20 | 第二十关 · 钢铁城门 | forecourt | cloud | 导弹元帅 (marshal) |
+| 21 | 第二十一关 · 月下港湾 | harbour | moon | — |
+| 22 | 第二十二关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
 
 Elsewhere in this document "stage N" names the file `stage-0N.mjs`, not the place in the story.
 The duels are the five stages with a boss above, entered through the gate each stage declares in its
@@ -475,6 +478,22 @@ in [`slice/arenas/mist-lake.mjs`](../slice/arenas/mist-lake.mjs).
 spillway and onto the lower road, and what stands there in deep water drowns. The dry lake bed is a
 new way across meanwhile. After a while (`PROPS.sluice`) the lake fills again and the wheel can be
 shot once more. All ten trucks of the second phase use the lower road.
+
+## The iron city's new ground
+
+- **编组站** (`rail-yard`, #223). Goods trains cross on a timetable (`freight` in
+  [`slice/arenas/rail-yard.mjs`](../slice/arenas/rail-yard.mjs), rules in
+  [`slice/rails.mjs`](../slice/rails.mjs), numbers in `PROPS.freight`). The signals turn red and a
+  bell rings three seconds before. A passing train stops shells and crushes whatever stands on the
+  rails, friend or foe. The radio calls it out.
+- **外城墙** (`outer-wall`, #223). A phase with `waves` sends an allied squad every 22 s, six tanks at
+  most ([`slice/waves.mjs`](../slice/waves.mjs), `ALLIED_WAVES`). Each breach is held by one wall gun.
+  While it stands the squad waits at the ditch; when it falls, `breach-opened` sends the squad
+  through. The player decides which breach opens first.
+- **兵工厂大道** (`arsenal-avenue`, #223). A lane battle on three streets with a harder barracks and
+  headquarters. Workshop gates send heavies on their own clock: `keepTime` keeps the beats of a phase
+  from coming early. The gantry crane beside the middle outpost falls across the avenue and becomes a
+  wall.
 
 ## The scene stands still during a fight
 

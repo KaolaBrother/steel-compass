@@ -43,3 +43,11 @@ export function lane(a, b, width) {
     [round(a[0] - ox), round(a[1] - oy)],
   ]);
 }
+
+export function road(path, width) {
+  return path.slice(1).map((to, k) => {
+    const from = path[k];
+    const over = width / 8 / Math.hypot(to[0] - from[0], to[1] - from[1]);
+    return lane(along(from, to, k === 0 ? 0 : -over), along(from, to, k === path.length - 2 ? 1 : 1 + over), width);
+  });
+}

@@ -15,6 +15,7 @@ import { PROVING_STAGE } from "../../slice/arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "../../slice/arenas/proving-objectives.mjs";
 import { pointInShape } from "../../slice/geom.mjs";
 import { heightAt } from "../../slice/kinematics.mjs";
+import { crewedStage } from "../../slice/waves.mjs";
 import { towerOf } from "../../slice/launch-tower.mjs";
 import { arsenalLevels } from "../../slice/arsenal.mjs";
 import { serviceXp } from "../../slice/service.mjs";
@@ -400,7 +401,7 @@ async function main() {
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
   const lampLook = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look] ?? SIEGE_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
   const lampStyle = { ...lampLook, intensity: lampLook.intensity * theme.lampGain };
-  const pool = createTankPool({ scene: app.scene, height, look, ...poolBudget(stage, records.companions().open.length > 0 ? 1 : 0) });
+  const pool = createTankPool({ scene: app.scene, height, look, ...poolBudget(crewedStage(stage), records.companions().open.length > 0 ? 1 : 0) });
   const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look, tanks: pool, outposts: session.markers().outposts, playerPalette: () => paintPalette(paintById(records.paint())) });
   const baseViews = createBaseViews(app.scene, { stage, height, explosions: worldView.explosions });
   let bars = session.sim.state.allies || baseViews.sites.length > 0 || stage.phases.some((phase) => phase.objective.captives) ? createBars(app.scene, { height, bases: baseViews.sites.length }) : null;
@@ -409,7 +410,7 @@ async function main() {
   const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
   await unitModels;
-  const roster = stageRoster(stage, session.poses().map((p) => p.kind).filter((kind) => kind !== SWARM_KIND));
+  const roster = stageRoster(crewedStage(stage), session.poses().map((p) => p.kind).filter((kind) => kind !== SWARM_KIND));
   pool.prepare(roster);
   const playerViews = new Map();
   const playerViewFor = (kind) => {

@@ -555,6 +555,24 @@ export const PROPS = Object.freeze({
     cool: 4,
   }),
   tide: Object.freeze({ period: 40, first: 10, travel: 3, low: 17, drop: 0.3 }),
+  freight: Object.freeze({
+    half: 1.3,
+    height: "full",
+    segment: 2,
+    speed: 7,
+    length: 26,
+    period: 28,
+    first: 9,
+    warn: 3,
+    bite: 0.75,
+    margin: 0.4,
+    lead: 1.3,
+    alert: 2.6,
+    look: 6,
+    stop: 2,
+    spare: 0.6,
+    pace: 5,
+  }),
   collapse: Object.freeze({ warn: 3, reach: 2.6, inset: 3.6, rubble: 0.7, match: 0.5 }),
 });
 
@@ -794,6 +812,15 @@ export const LANES = Object.freeze({
   bonus: "power",
   repair: Object.freeze({ radius: 6, rate: 0.7 }),
   grow: Object.freeze({ every: 60, most: 5, sp: 1 }),
+});
+
+export const ALLIED_WAVES = Object.freeze({
+  first: 3,
+  every: 22,
+  cap: 6,
+  reach: 4,
+  stand: 13,
+  abeam: -0.3,
 });
 
 export const RESCUE = Object.freeze({
