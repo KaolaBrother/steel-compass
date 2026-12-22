@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { TALK_LEVEL, createBgm } from "./bgm.mjs";
-import { createVoice } from "./story/voice.mjs";
+import { createStorySwitches } from "./story/settings.mjs";
+import { VOICE, createVoice } from "./story/voice.mjs";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -103,6 +104,15 @@ test("a missing manifest, line or file leaves the text alone", async () => {
   assert.equal(context.sources.length, 0);
 });
 
+test("each recording plays at the level its line lists", async () => {
+  const { voice, context, play } = booth({ lines: { a: { gain: 2.5 }, b: {} } });
+  await play("a");
+  assert.equal(context.gains.at(-1).gain.value, 2.5);
+  await play("b");
+  assert.equal(context.gains.at(-1).gain.value, 1);
+  voice.stop();
+});
+
 test("the next line cuts the one before it and skipping stops the voice", async () => {
   const { voice, context, talk, play } = booth();
   await play("a");
@@ -162,6 +172,26 @@ test("mute silences the voice and the switch asks for nothing", async () => {
   assert.equal(await off.play("a"), "on");
   off.voice.setOn(false);
   assert.equal(off.voice.step(), "none");
+});
+
+test("the soft setting halves the voice and the row steps through on, soft and off", async () => {
+  const { voice, context, play } = booth({ on: "soft" });
+  await play("a");
+  assert.equal(context.gains[0].gain.value, VOICE.soft);
+  voice.setOn(true);
+  assert.equal(context.gains[0].gain.value, 1);
+  const element = () => ({ dataset: {}, children: [], attributes: {}, setAttribute(key, value) { this.attributes[key] = value; }, append(...nodes) { this.children.push(...nodes); }, addEventListener(type, run) { this.press = run; } });
+  const values = { dialogue: true, voice: true };
+  const row = createStorySwitches({ createElement: element }, { read: (key) => values[key], onChange: (key, value) => { values[key] = value; } });
+  const [, dialogue, button] = row.children;
+  const seen = [button.textContent];
+  for (let k = 0; k < 3; k += 1) {
+    button.press();
+    seen.push(button.textContent);
+  }
+  assert.deepEqual(seen, ["配音 开", "配音 轻", "配音 关", "配音 开"]);
+  dialogue.press();
+  assert.deepEqual([dialogue.textContent, values.dialogue], ["对白 关", false]);
 });
 
 test("the music steps back while someone speaks", () => {

@@ -4,6 +4,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   CUE_BUS_GAIN,
+  CUE_TALK_LEVEL,
   CUE_LAYERS,
   CUE_PRIORITY,
   ENGINE_IDLE_HZ,
@@ -765,6 +766,27 @@ test("muting drops events without building voices", () => {
   audio.playEvents([{ type: "shot-fired" }]);
   assert.equal(audio.snapshot().voices, 1);
   assert.ok(CUE_BUS_GAIN > BGM_VOLUME, `cue bus ${CUE_BUS_GAIN} sits above BGM ${BGM_VOLUME}`);
+});
+
+test("the effects step back while someone speaks, also through a mute", () => {
+  const gains = [];
+  class Recorded extends FakeAudioContext {
+    createGain() {
+      gains.push(super.createGain());
+      return gains.at(-1);
+    }
+  }
+  const audio = makeAudio({ AudioContext: Recorded });
+  audio.unlock();
+  const master = gains.find((node) => node.gain.value === CUE_BUS_GAIN);
+  audio.setTalking(true);
+  assert.equal(master.gain.value, CUE_BUS_GAIN * CUE_TALK_LEVEL);
+  audio.setMuted(true);
+  assert.equal(master.gain.value, 0);
+  audio.setMuted(false);
+  assert.equal(master.gain.value, CUE_BUS_GAIN * CUE_TALK_LEVEL);
+  audio.setTalking(false);
+  assert.equal(master.gain.value, CUE_BUS_GAIN);
 });
 
 test("backgrounding suspends the context and drops events until visible again", () => {

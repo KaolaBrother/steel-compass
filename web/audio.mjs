@@ -1,6 +1,7 @@
 import { SYNTH_RATE, bakeLoop, renderImpulse, renderSynth } from "./audio/sfx-synth.mjs";
 
 export const CUE_BUS_GAIN = 0.75;
+export const CUE_TALK_LEVEL = 0.5;
 export const TOTAL_VOICE_CAP = 8;
 export const ENGINE_IDLE_HZ = 55;
 export const ENGINE_TOP_HZ = 104;
@@ -707,6 +708,7 @@ export function createAudio(options = {}) {
   let ctx = null;
   let mix = null;
   let master = null;
+  let talking = false;
   let compressor = null;
   let bus = null;
   let reverb = null;
@@ -1178,7 +1180,7 @@ export function createAudio(options = {}) {
       mix.connect(ctx.destination);
     }
     master = ctx.createGain();
-    pin(master.gain, muted ? 0 : CUE_BUS_GAIN);
+    pin(master.gain, cueLevel());
     master.connect(mix);
     compressor = ctx.createDynamicsCompressor();
     pin(compressor.threshold, BUS_THRESHOLD_DB);
@@ -1281,13 +1283,26 @@ export function createAudio(options = {}) {
     if (ctx !== null) applyEngine();
   }
 
+  function cueLevel() {
+    return muted ? 0 : CUE_BUS_GAIN * (talking ? CUE_TALK_LEVEL : 1);
+  }
+
+  function glide(tau) {
+    if (ctx === null || master === null) return;
+    const t = ctx.currentTime;
+    master.gain.cancelScheduledValues(t);
+    master.gain.setTargetAtTime(cueLevel(), t, tau);
+  }
+
   function setMuted(value) {
     muted = Boolean(value);
-    if (ctx !== null && master !== null) {
-      const t = ctx.currentTime;
-      master.gain.cancelScheduledValues(t);
-      master.gain.setTargetAtTime(muted ? 0 : CUE_BUS_GAIN, t, 0.015);
-    }
+    glide(0.015);
+  }
+
+  function setTalking(value) {
+    if (talking === value) return;
+    talking = value;
+    glide(talking ? 0.06 : 0.2);
   }
 
   function setBackgrounded(value) {
@@ -1349,6 +1364,7 @@ export function createAudio(options = {}) {
     },
     playEvents,
     setMuted,
+    setTalking,
     setBackgrounded,
     setEngine,
     setRumble,

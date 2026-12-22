@@ -23,6 +23,10 @@ export const SCENE_SEEN = "scene:";
 const HULLS = Object.freeze(LOADOUT_CHOICES.hull.map((choice) => choice.id));
 const SECRET_MEDALS = new Set(ARENA_REGISTRY.flatMap((entry) => (entry.stage.medals ?? []).filter((medal) => medal.secret === true).map((medal) => medal.id)));
 
+function voiceSetting(value) {
+  return value === "soft" ? value : value !== false;
+}
+
 function defaultStorage() {
   try {
     return globalThis.localStorage ?? null;
@@ -136,7 +140,7 @@ function cleanRecords(value, registry) {
     gauntlet: isGauntletRun(value.gauntlet, registry) ? gauntletEntry(value.gauntlet) : null,
     seeded: ["v1", "v2"].includes(value.seeded) ? value.seeded : null,
     dialogue: value.dialogue !== false,
-    voice: value.voice !== false,
+    voice: voiceSetting(value.voice),
     turret: value.turret === true || value.loadout?.support === "turret",
   };
 }
@@ -265,6 +269,12 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     data[key] = on === true;
     write();
     return data[key];
+  }
+
+  function setVoice(value) {
+    data.voice = voiceSetting(value);
+    write();
+    return data.voice;
   }
 
   const qualityMemory = {
@@ -454,7 +464,7 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     dialogue: () => data.dialogue,
     setDialogue: (on) => setSwitch("dialogue", on),
     voice: () => data.voice,
-    setVoice: (on) => setSwitch("voice", on),
+    setVoice,
     service,
     addService,
     paints,

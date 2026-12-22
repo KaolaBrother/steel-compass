@@ -16,7 +16,7 @@ The Mac mini Kaola Archiver lists static site `3dbattlecity` as **钢铁罗盘 �
 
 - Stay strictly within the requested scope; do not add unrequested features or refactors.
 - Write current work as plain ES modules against the pinned vrpai SDK (`web/vendor/vrpai-pin.json`), and keep `slice/` free of DOM, engine and rendering imports.
-- Keep all assets procedural (vrpai geometry and procedural materials) unless explicitly asked otherwise. The Owner-approved exceptions (#181) are the Forma-baked unit models in `web/models/` and the sound-effect stems in `web/audio/sfx/`; both load by relative URL and keep a procedural fallback.
+- Keep all assets procedural (vrpai geometry and procedural materials) unless explicitly asked otherwise. The Owner-approved exceptions are the Forma-baked unit models in `web/models/` and the sound-effect stems in `web/audio/sfx/` (#181), and the character portraits in `web/story/portraits/` and the voice recordings in `web/story/voice/` (#225). All load by relative URL and keep a fallback: a procedural build, a drawn silhouette or the text alone.
 - Implement game behavior in `slice/` and `web/`; do not reintroduce Godot project files, scenes or GDScript.
 - Do not add code comments or docstrings in project code (per the KPM global `no-comments` rule).
 
