@@ -9,7 +9,7 @@ import { createShellFx } from "./shell-fx.mjs";
 import { createCoverViews } from "./arena/covers.mjs";
 import { createExplosions } from "./arena/explosions.mjs";
 import { createDemolition, demolitionTargets } from "./arena/demolition.mjs";
-import { CHUNK_STATES } from "./arena/masonry.mjs";
+import { CHUNK_STATES, instanceShown } from "./arena/masonry.mjs";
 import { createMarkerViews, markerGeometry } from "./arena/markers.mjs";
 import { buildScene } from "./arena/scenes.mjs";
 import { meshGroups } from "./arena/readout.mjs";
@@ -90,7 +90,7 @@ function breaches(demo) {
 function shownState(view, id) {
   const out = [];
   view.masonry.meshes.forEach((mesh, k) => {
-    if (mesh.getMatrixAt(id)[13] > -10) out.push(CHUNK_STATES[k]);
+    if (instanceShown(mesh.getMatrixAt(id))) out.push(CHUNK_STATES[k]);
   });
   return out;
 }

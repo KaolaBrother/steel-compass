@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { compileArena } from "../slice/arena/compile.mjs";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { ARENA_BUDGET, ARENA_VIEW, BIG_GUN } from "../slice/tuning.mjs";
-import { CHUNK_STATES, MASONRY_LOOK, chunkBoxes, chunkGeometry, chunkMatrix, chunkMetres, createInstancedMasonry, runMeshes } from "./arena/masonry.mjs";
+import { CHUNK_STATES, MASONRY_LOOK, chunkBoxes, chunkGeometry, chunkMatrix, chunkMetres, createInstancedMasonry, instanceShown, runMeshes } from "./arena/masonry.mjs";
 import { detailMean } from "./arena/detail-patterns.mjs";
 import { triangulate } from "./arena/mesh-builder.mjs";
 import { BUDGET_ARENA, buildScene } from "./arena/scenes.mjs";
@@ -64,7 +64,7 @@ test("every compiled campaign solid has a render layer and each standalone break
       const label = `stage ${number} ${material} solid ${id}`;
       if (chunkOf !== null) {
         assert.equal(material, "masonry", label);
-        assert.ok(walls.meshes.some((mesh) => mesh.getMatrixAt(chunkOf)[13] > MASONRY_LOOK.park), label);
+        assert.ok(walls.meshes.some((mesh) => instanceShown(mesh.getMatrixAt(chunkOf))), label);
       } else if (material === "prop") {
         assert.ok(props.has(id), label);
       } else if (BIG_GUN.breaks.includes(material)) {
@@ -128,8 +128,12 @@ test("instanced masonry keeps one matrix per chunk in exactly one of three meshe
   assert.equal(masonry.meshes.length, CHUNK_STATES.length);
   assert.equal(masonry.count, ARENA_BUDGET.chunks);
   for (const mesh of masonry.meshes) assert.equal(mesh.count, ARENA_BUDGET.chunks);
+  for (const box of masonry.boxes) for (const mesh of masonry.meshes) {
+    const m = mesh.getMatrixAt(box.id);
+    assert.ok(Math.hypot(m[12] - box.x, m[14] - box.y) < 1e-6 && m[13] >= box.base - 1e-6, "a hidden chunk stays at its wall so the engine keeps the mesh in view");
+  }
   for (let id = 0; id < masonry.count; id += 1) {
-    const shown = masonry.meshes.filter((mesh) => mesh.getMatrixAt(id)[13] > -10);
+    const shown = masonry.meshes.filter((mesh) => instanceShown(mesh.getMatrixAt(id)));
     assert.equal(shown.length, 1);
     assert.equal(masonry.meshes.indexOf(shown[0]), CHUNK_STATES.indexOf(scene.states[id]));
   }
