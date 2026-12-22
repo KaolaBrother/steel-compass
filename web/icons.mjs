@@ -72,6 +72,15 @@ const ICONS = Object.freeze({
   "aim": "M12 4 a8 8 0 1 0 0.1 0 Z M12 6.4 a5.6 5.6 0 1 1 -0.1 0 Z M10.9 1 h2.2 v6.4 h-2.2 Z M10.9 16.6 h2.2 V23 h-2.2 Z M1 10.9 h6.4 v2.2 H1 Z M16.6 10.9 H23 v2.2 h-6.4 Z M12 10 a2 2 0 1 0 0.1 0 Z",
   "wrench": "M20.6 5.4 L17 9 L14.8 6.8 L18.4 3.2 A5.6 5.6 0 0 0 11.2 10.3 L3.2 18.3 a2 2 0 0 0 0 2.8 l0.6 0.6 a2 2 0 0 0 2.8 0 L14.6 13.7 A5.6 5.6 0 0 0 20.6 5.4 Z",
   "anvil": "M2 6 H6.5 V5 H22 C21.6 8.6 18.6 10.4 15.6 10.8 C15.4 13 16.4 14.6 18.4 15.4 V19.5 H6.4 V15.4 C8.4 14.6 9.4 13 9.2 10.8 C5 10.6 2.6 9 2 6 Z",
+  "chain-blast": "M8.6 7 L10 11.3 L14 9.2 L11.9 13.2 L16.2 14.6 L11.9 16 L14 20 L10 17.9 L8.6 22.2 L7.2 17.9 L3.2 20 L5.3 16 L1 14.6 L5.3 13.2 L3.2 9.2 L7.2 11.3 Z M20 1.4 L20.1 4.4 L23.1 4.2 L20.8 6.2 L22.8 8.4 L19.8 7.8 L19.3 10.7 L17.9 8.1 L15.3 9.5 L16.6 6.8 L13.8 5.6 L16.7 4.9 L15.9 2 L18.3 3.8 Z M20.6 14.7 L20.9 16.6 L22.8 16.6 L21.4 17.9 L22.2 19.6 L20.4 18.9 L19.4 20.5 L19.1 18.6 L17.2 18.6 L18.6 17.3 L17.8 15.6 L19.6 16.3 Z",
+  magnet: "M4 2 h5 v3 H4 Z M15 2 h5 v3 h-5 Z M4 6.5 h5 V13 a3 3 0 0 0 6 0 V6.5 h5 V13 a8 8 0 0 1 -16 0 Z",
+  "cracked-shield": "M11.4 2.2 L4 5.2 V11 C4 16.2 7 20 10.8 21.6 L9.2 15.4 L12.4 12.6 L9.4 8.6 Z M13.4 2.5 L20 5.2 V11 C20 16.4 16.7 20.3 12.9 21.7 L11.6 16.2 L15 13.2 L11.8 9 Z",
+  flank: "M2 4 h3.2 v16 H2 Z M10.8 4 H14 v16 h-3.2 Z M6 6.5 h4 v11 H6 Z M23 10.4 h-3.8 V7 L15 12 L19.2 17 v-3.4 H23 Z",
+  "spare-rack": "M2.4 17 V9 C2.4 6.4 3.6 4.2 5 2.8 C6.4 4.2 7.6 6.4 7.6 9 V17 Z M9 17 V9 C9 6.4 10.2 4.2 11.6 2.8 C13 4.2 14.2 6.4 14.2 9 V17 Z M17.4 5.5 h2.6 v3 h3 v2.6 h-3 v3 h-2.6 v-3 h-2.4 V8.5 h2.4 Z M2 18.6 h20 V21.6 H2 Z",
+  "side-by-side": "M1.5 7 h2.6 v14 H1.5 Z M7.9 7 h2.6 v14 H7.9 Z M4.7 9 h2.6 v10 H4.7 Z M5.3 3 h1.4 v6 H5.3 Z M13.5 7 h2.6 v14 h-2.6 Z M19.9 7 h2.6 v14 h-2.6 Z M16.7 9 h2.6 v10 h-2.6 Z M17.3 3 h1.4 v6 h-1.4 Z",
+  salvage: "M12 2 l5 4.5 -5 4.5 V8.2 a6.3 6.3 0 1 0 6.3 6.1 h2.5 A8.8 8.8 0 1 1 12 3.6 Z M10.9 11.4 h2.2 v2 h2 v2.2 h-2 v2 h-2.2 v-2 h-2 v-2.2 h2 Z",
+  shockwave: "M12 9 a3 3 0 1 0 0.1 0 Z M16.2 7 a7 7 0 0 1 0 10 l-1.6 -1.6 a4.8 4.8 0 0 0 0 -6.8 Z M19.4 3.8 a11.6 11.6 0 0 1 0 16.4 l-1.6 -1.6 a9.3 9.3 0 0 0 0 -13.2 Z M7.8 7 a7 7 0 0 0 0 10 l1.6 -1.6 a4.8 4.8 0 0 1 0 -6.8 Z M4.6 3.8 a11.6 11.6 0 0 0 0 16.4 l1.6 -1.6 a9.3 9.3 0 0 1 0 -13.2 Z",
+  morale: "M12 2.5 L20.5 9.5 V13.5 L12 6.8 L3.5 13.5 V9.5 Z M12 10.5 L20.5 17.5 V21.5 L12 14.8 L3.5 21.5 V17.5 Z",
 });
 
 export const PICKUP_ICONS = Object.freeze({
@@ -83,6 +92,33 @@ export const PICKUP_ICONS = Object.freeze({
   repair: "fortify",
   "heavy-shell": "heavy-shell",
   "beacon-ward": "fortify",
+});
+
+export const CARD_ICONS = Object.freeze({
+  "ap-core": "shell",
+  "he-shells": "heavy-shell",
+  "double-tap": "rapid-fire",
+  "bank-shot": "lob",
+  "tuned-engine": "speed",
+  "wide-tracks": "tank",
+  "fast-traverse": "retry",
+  "side-skirts": "shield",
+  "repair-drone": "drone",
+  "reactive-plate": "front-shield",
+  mines: "grenade",
+  demolition: "flame",
+  "tower-watch": "missile",
+  "turret-kit": "turret",
+  "chain-blast": "chain-blast",
+  magnet: "magnet",
+  "last-stand": "cracked-shield",
+  ignite: "flame",
+  flank: "flank",
+  "spare-rack": "spare-rack",
+  "side-by-side": "side-by-side",
+  salvage: "salvage",
+  "shock-call": "shockwave",
+  morale: "morale",
 });
 
 export function medalIcon(medal) {

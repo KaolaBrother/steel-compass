@@ -1,8 +1,8 @@
 import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/game-slice.mjs";
-import { bigWeapon, levelsOf } from "../../slice/arsenal.mjs";
+import { levelsOf } from "../../slice/arsenal.mjs";
 import { companionTank } from "../../slice/companions.mjs";
 import { lakeOf } from "../../slice/hive.mjs";
-import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
+import { choiceOf, playerBigGun, supportBusy } from "../../slice/loadout.mjs";
 import { along } from "../../slice/train.mjs";
 import { COMPANIONS, LANES, LOADOUT, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
 import { beaconsOf } from "../../slice/objectives.mjs";
@@ -384,7 +384,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   const charges = state.pickups.supportCharges;
   const support = choiceOf("support", state.loadout.support);
   const lv = levelsOf(state);
-  const big = bigWeapon(lv.big);
+  const big = playerBigGun(state);
   const gun = choiceOf("gun", state.loadout.gun);
   const drone = choiceOf("drone", state.loadout.drone ?? LOADOUT.start.drone);
   const buttons = [

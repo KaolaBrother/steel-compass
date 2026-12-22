@@ -1439,8 +1439,9 @@ function stepFires(ctx, state, tanks, events, at, time) {
       const reach = fire.radius + TANK.radius;
       for (const tank of tanks) {
         if (!live(tank)) continue;
-        if (dist2(tank, fire.x, fire.y) > reach * reach) continue;
-        applyDamage(tank, BURN.damage, events, { at, x: fire.x, y: fire.y, cause: "fire", zone: null, shell: null, source: "prop", owner: `fire:${fire.id}` });
+        if (tank.faction === fire.spare || dist2(tank, fire.x, fire.y) > reach * reach) continue;
+        const from = fire.spare === undefined ? { damage: BURN.damage, cause: "fire", source: "prop", owner: `fire:${fire.id}` } : { damage: UPGRADES.ignite.damage, cause: "burn", source: "burn", owner: fire.owner };
+        applyDamage(tank, from.damage, events, { at, x: fire.x, y: fire.y, cause: from.cause, zone: null, shell: null, source: from.source, owner: from.owner });
       }
     }
     state.fires[kept] = fire;

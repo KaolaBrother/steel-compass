@@ -236,6 +236,43 @@ shells, so they are never offered to the Howitzer or the Railgun (`cardFits` in
 [`slice/upgrades.mjs`](../slice/upgrades.mjs)). An HE shell's blast spares the player's own side,
 as a direct shell does.
 
+The deck grows in three batches. A card with `after: n` joins it once the build holds `n` picks, at
+the pick that makes the number full or at the start of the stage: 连锁爆炸, 磁力回收 and 背水一战
+after six, 点燃, 侧袭, 备用弹舱 and 并肩作战 after twelve, 战地回收, 震荡信号 and 士气 after eighteen.
+New cards stand at the end of `CARDS` and are pushed behind the shuffled deck, so a run that stays
+below the first batch draws the same offers as before. A card is also left out where it could do
+nothing: 并肩作战 needs a companion, 士气 any friend on the stage (an ally, a companion or the
+turret as the support), and 侧袭 a gun that shoots straight. Everything a card has to remember (the blasts
+to come, the kills counted, the fire on a tank) exists only once the card is held, so a stage without it
+keeps its state and its hashes.
+
+The rules of the second set are in [`slice/upgrades.mjs`](../slice/upgrades.mjs) and their numbers in
+`UPGRADES`:
+
+- 连锁爆炸 (`chainBlast`): a tank the player destroys explodes `delay` later. The blast spares the
+  player's side and stops at walls, and a tank it kills explodes in turn. One wreck gives one
+  blast, so a chain ends with the last tank it can reach.
+- 点燃 (`ignite`): a drone hit sets the target alight, and a fresh hit starts the time again. At level
+  2 a tank that dies alight leaves a patch of fire, never more than `slick.most` at once. The
+  patch burns enemies only.
+- 侧袭 (`flank`): a big-gun hit on the side or the rear deals more, the Railgun's beam included.
+- 背水一战 (`lastStand`): at a third of the SP or less the guns load faster and the tank drives faster,
+  until a repair lifts it again.
+- 战地回收 (`salvage`): every fifth kill within `reach` metres of the player gives back 1 SP, every
+  fourth at level 2, so it pays for close fights. The count waits at the full number while the tank is
+  whole. Drones of the hive and strongpoints do not count, here or for a chain.
+- 磁力回收 (`magnet`): pickups and a landed supply crate slide to the player from `reach` metres.
+- 震荡信号 (`shockCall`): calling any support stuns the enemies close to the player as the freeze
+  pickup does, a boss for half the time.
+- 并肩作战 (`sideBySide`): the companion is back sooner and does the own special better: the Sparrow's
+  marks count for more, the Wrench repairs faster and the Anvil draws fire from further away.
+- 士气 (`morale`): allies, the companion and turrets within `reach` of the player load faster.
+- 备用弹舱 (`spareRack`): one more shot in the magazine of the big gun, for every gun.
+
+A kill by a blast or a fire belongs to the player and counts for objectives and medals. The effects are
+in [`web/arena/card-fx.mjs`](../web/arena/card-fx.mjs): rings, plus signs and the sign of morale come
+from batches that are made with the stage, and only when its build can reach the first batch.
+
 ## Surfaces and their signatures
 
 An arena is a polygon authored with the spec helpers in

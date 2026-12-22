@@ -703,7 +703,7 @@ export const UPGRADES = Object.freeze({
   kills: Object.freeze([7, 18, 24]),
   familyPull: 0.5,
   familyCap: 4,
-  levels: Object.freeze({ "ap-core": 2, "he-shells": 3, "double-tap": 2, "bank-shot": 3, "tuned-engine": 3, "fast-traverse": 3, "repair-drone": 3, "reactive-plate": 3, mines: 3, demolition: 2, "tower-watch": 3, "turret-kit": 3 }),
+  levels: Object.freeze({ "ap-core": 2, "he-shells": 3, "double-tap": 2, "bank-shot": 3, "tuned-engine": 3, "fast-traverse": 3, "repair-drone": 3, "reactive-plate": 3, mines: 3, demolition: 2, "tower-watch": 3, "turret-kit": 3, "chain-blast": 3, ignite: 2, flank: 2, "last-stand": 2, salvage: 2, "shock-call": 2, "side-by-side": 3, morale: 3, "spare-rack": 2 }),
   apCore: Object.freeze({ frontShift: 1 }),
   heShells: Object.freeze({ splash: Object.freeze([2, 2.6, 3.2]) }),
   doubleTap: Object.freeze({ burst: Object.freeze([2, 3]), reload: Object.freeze([1.25, 1.75]), gap: 0.12 }),
@@ -716,6 +716,16 @@ export const UPGRADES = Object.freeze({
   demolition: Object.freeze({ reach: 0.4 }),
   turretKit: Object.freeze({ reload: Object.freeze([0.85, 0.72, 0.6]), sp: Object.freeze([4, 8, 12]), cap: Object.freeze([2, 2, 3]) }),
   towerWatch: Object.freeze({ first: 4, damage: 2, wait: Object.freeze([16, 13, 10]), count: Object.freeze([3, 4, 5]) }),
+  chainBlast: Object.freeze({ delay: 0.15, radius: Object.freeze([2.2, 2.6, 3]), damage: Object.freeze([1, 1.5, 2]) }),
+  ignite: Object.freeze({ seconds: 3, interval: 0.5, damage: 0.25, slick: Object.freeze({ radius: 2.2, seconds: 3, most: 2 }) }),
+  flank: Object.freeze({ damage: Object.freeze([1.4, 1.8]) }),
+  lastStand: Object.freeze({ share: 1 / 3, reload: Object.freeze([0.85, 0.75]), speed: Object.freeze([1.12, 1.25]) }),
+  salvage: Object.freeze({ every: Object.freeze([5, 4]), reach: 8, sp: 1 }),
+  magnet: Object.freeze({ reach: 4, speed: 8 }),
+  shockCall: Object.freeze({ reach: Object.freeze([8, 11]), seconds: Object.freeze([2, 3]), boss: 0.5 }),
+  sideBySide: Object.freeze({ back: Object.freeze([18, 13, 9]), mark: Object.freeze([1.35, 1.45, 1.55]), mend: Object.freeze([0.8, 0.65, 0.5]), draw: Object.freeze([2, 4, 6]) }),
+  morale: Object.freeze({ reach: 10, reload: Object.freeze([0.85, 0.72, 0.6]) }),
+  spareRack: Object.freeze({ shots: 1 }),
 });
 
 export const ARSENAL = Object.freeze({

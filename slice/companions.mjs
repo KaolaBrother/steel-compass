@@ -3,7 +3,8 @@ import { rampAt, spinAt, tierAt } from "./kinematics.mjs";
 import { dismissTroop, enlist, freeSpot, musterTroop } from "./lanes.mjs";
 import { lineDistance } from "./launch-tower.mjs";
 import { lineOfFire } from "./nav.mjs";
-import { COMPANIONS, NAV_COST, SIM, TANK } from "./tuning.mjs";
+import { COMPANIONS, NAV_COST, SIM, TANK, UPGRADES } from "./tuning.mjs";
+import { cardLevel } from "./upgrades.mjs";
 import { onActiveDeck } from "./world-props.mjs";
 
 const EPS = 1e-9;
@@ -12,6 +13,10 @@ const LETHAL = Math.min(NAV_COST.molten, NAV_COST.danger);
 const AROUND = Object.freeze(Array.from({ length: 12 }, (_, k) => Object.freeze([Math.cos((k * Math.PI) / 6), Math.sin((k * Math.PI) / 6)])));
 
 export const COMPANION_IDS = Object.freeze(Object.keys(COMPANIONS.crew));
+
+function better(state, key, plain) {
+  return UPGRADES.sideBySide[key][cardLevel(state.upgrades.picked, "side-by-side") - 1] ?? plain;
+}
 
 function gate(who, registry) {
   return registry.findIndex((entry) => entry.stage.id === COMPANIONS.crew[who].from);
@@ -151,9 +156,10 @@ export function startCompanion(sim, who, events) {
 export function companionFell(sim, tank, events) {
   const { state } = sim;
   const { companion } = state;
-  Object.assign(companion, { id: null, spot: null, backAt: state.time + COMPANIONS.back, warned: false });
+  const seconds = better(state, "back", COMPANIONS.back);
+  Object.assign(companion, { id: null, spot: null, backAt: state.time + seconds, warned: false });
   if (companion.mark) clearMark(state);
-  events.push({ type: "companion-down", at: state.time, who: companion.who, ally: tank.id, x: tank.x, y: tank.y, seconds: COMPANIONS.back });
+  events.push({ type: "companion-down", at: state.time, who: companion.who, ally: tank.id, x: tank.x, y: tank.y, seconds });
 }
 
 function comeBack(sim, events) {
@@ -203,7 +209,7 @@ function stepMark(sim, tank, tanks, events) {
     return;
   }
   if (companion.mark !== null) clearMark(state);
-  target.spotted = COMPANIONS.mark.damage;
+  target.spotted = better(state, "mark", COMPANIONS.mark.damage);
   companion.mark = { id: target.id, until: at + COMPANIONS.mark.seconds };
   events.push({ type: "target-marked", at, enemy: target.id, unit: target.unit ?? null, x: target.x, y: target.y, seconds: COMPANIONS.mark.seconds });
 }
@@ -231,7 +237,7 @@ function stepMend(sim, tank, events) {
   const { kind, patient } = found;
   const amount = Math.min(COMPANIONS.mend.sp, patient.spMax - patient.sp);
   patient.sp += amount;
-  companion.mendAt = at + COMPANIONS.mend.interval[kind];
+  companion.mendAt = at + COMPANIONS.mend.interval[kind] * better(state, "mend", 1);
   events.push({ type: "companion-mended", at, by: tank.id, target: patient.id, kind, amount, sp: patient.sp, x: patient.x, y: patient.y });
 }
 
@@ -253,6 +259,7 @@ export function stepCompanion(sim, action, events, tanksOf) {
   const ordered = takeOrder(sim, action?.command === true, events);
   if (companion.id === null) comeBack(sim, events);
   const tank = companionTank(state);
+  if (tank?.draw !== undefined) tank.draw = COMPANIONS.crew[companion.who].draw + better(state, "draw", 0);
   if (tank !== null && (ordered || (state.step + tank.id) % LOOK === 0)) placeCompanion(sim, tank);
   const resting = rests(state, tank);
   if (companion.mark !== undefined) stepMark(sim, tank, tanksOf(state), events);

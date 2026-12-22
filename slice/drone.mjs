@@ -36,7 +36,7 @@ function fireLaser(tank, from, target, weapon, events, at) {
   const dy = target.y - from.y;
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   events.push({ type: "shot-fired", at, shell: null, x: from.x, y: from.y, heading: { x: dx / l, y: dy / l }, source: tank.faction, owner: tank.id, kind: "drone", beam: true, laser: true, end: { x: target.x, y: target.y }, target: target.id });
-  return { target, damage: weapon.damage, info: { at, x: target.x, y: target.y, cause: "laser", zone: null, shell: null, source: tank.faction, owner: tank.id } };
+  return { target, damage: weapon.damage, info: { at, x: target.x, y: target.y, cause: "laser", zone: null, shell: null, source: tank.faction, owner: tank.id, ...(tank.mods?.ignite ? { ignite: true } : {}) } };
 }
 
 export function strikeLasers(hits, events) {
@@ -64,6 +64,7 @@ function launchMicro(missiles, tank, from, target, weapon, events, at) {
       loft: weapon.loft,
     });
     missile.kind = "drone";
+    if (tank.mods?.ignite) missile.ignite = true;
     events.push({ type: "missile-launched", at, id: missile.id, x: missile.x, y: missile.y, altitude: missile.altitude, damage: missile.damage, target: target.id, targetPresent: true, source: tank.faction, owner: tank.id, kind: "drone" });
   }
 }

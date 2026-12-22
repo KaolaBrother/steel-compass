@@ -250,7 +250,8 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
     const zone = armourZone(tank, ux, uy);
     const struck = opts.pierceFront === true && zone === "front" ? "side" : zone;
     const multiplier = ARMOUR.classes[armourClassOf(tank, struck)] ? weakPointMultiplier(tank, struck, ux, uy, hx, hy) : 1;
-    const dealt = damage * multiplier;
+    const flank = opts.flank !== undefined && zone !== "front";
+    const dealt = damage * multiplier * (flank ? opts.flank : 1);
     events.push({
       type: "armour-hit",
       at,
@@ -263,6 +264,7 @@ export function fireRailBeam(ctx, attacker, direction, tanks, events = [], opts 
       damage: dealt,
       ricochet: false,
       beam: true,
+      ...(flank && dealt > 0 ? { flank: true } : {}),
       ...(tank.gap !== undefined ? { collar: !inGap(tank, hx, hy) } : {}),
       heading: { x: ux, y: uy },
       source: attacker.faction,

@@ -117,6 +117,8 @@ export function fireShell(state, tank, events, opts = {}) {
     pierceFront: opts.pierceFront === true,
     ...(opts.kind ? { kind: opts.kind } : {}),
     ...(opts.breach ? { breach: true } : {}),
+    ...(tank.mods?.ignite && opts.kind === "drone" ? { ignite: true } : {}),
+    ...(tank.mods?.flank && opts.kind !== "drone" ? { flank: tank.mods.flank } : {}),
   };
   state.nextShellId += 1;
   state.shells.push(shell);
@@ -499,14 +501,15 @@ function hitTank(shell, tank, nx, ny, events, at) {
       events.push({ type: "shell-ricochet", at, shell: shell.id, x: shell.x, y: shell.y, heading: { x: shell.dx, y: shell.dy }, speed: shell.speed, surface: "armour", target: tank.id, solid: null });
       return true;
     }
-    if (damage > 0) applyDamage(tank, damage, events, { at, x: shell.x, y: shell.y, cause: "shell", zone, shell: shell.id, bounced: shell.bounced, originTier: shell.originTier, source: shell.faction, owner: shell.owner });
+    if (damage > 0) applyDamage(tank, damage, events, { at, x: shell.x, y: shell.y, cause: "shell", zone, shell: shell.id, bounced: shell.bounced, originTier: shell.originTier, source: shell.faction, owner: shell.owner, ...(shell.ignite ? { ignite: true } : {}) });
     return false;
   }
   const effZone = zone === "side" && tank.mods?.sideAsFront ? "front" : zone;
   const damageZone = shell.pierceFront === true && effZone === "front" ? "side" : effZone;
   const grille = grilleHit(tank, damageZone, shell.dx, shell.dy);
   const multiplier = grille ? tank.grille.multiplier : zoneMultiplier(tank, armourKey(tank, damageZone, shell), damageZone);
-  const damage = shell.damage * multiplier;
+  const flank = shell.flank !== undefined && zone !== "front";
+  const damage = shell.damage * multiplier * (flank ? shell.flank : 1);
   const bounce = multiplier === 0 && shell.bounces > 0;
   events.push({
     type: "armour-hit",
@@ -523,6 +526,7 @@ function hitTank(shell, tank, nx, ny, events, at) {
     source: shell.faction,
     owner: shell.owner,
     ...(tank.grille !== undefined ? { grille } : {}),
+    ...(flank && damage > 0 ? { flank: true } : {}),
   });
   if (bounce) {
     ricochet(shell, nx, ny);
@@ -530,7 +534,7 @@ function hitTank(shell, tank, nx, ny, events, at) {
     return true;
   }
   if (damage > 0) {
-    applyDamage(tank, damage, events, { at, x: shell.x, y: shell.y, cause: "shell", zone, shell: shell.id, bounced: shell.bounced, originTier: shell.originTier, source: shell.faction, owner: shell.owner });
+    applyDamage(tank, damage, events, { at, x: shell.x, y: shell.y, cause: "shell", zone, shell: shell.id, bounced: shell.bounced, originTier: shell.originTier, source: shell.faction, owner: shell.owner, ...(shell.ignite ? { ignite: true } : {}) });
   }
   return false;
 }

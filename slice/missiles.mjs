@@ -556,6 +556,7 @@ function hitArenaMissileTarget(slice, missile, events, at, contact = null) {
     shell: null,
     source: missile.source?.faction ?? null,
     owner: missile.source?.id ?? null,
+    ...(missile.ignite ? { ignite: true } : {}),
   });
   return {
     appliedDamage: blocked ? 0 : before - target.sp,

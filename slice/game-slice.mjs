@@ -6,9 +6,9 @@ import { aceBonus, aceTrait, crownAce, stepAces } from "./aces.mjs";
 import { armTank, createShellState, fireShell, splash, stepShells } from "./ballistics.mjs";
 import { concealedAt, findPath } from "./nav.mjs";
 import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
-import { createBigGun, equipLoadout, firePlayerGun, normalizeLoadout, startSupport, stepBigGun, stepPlayerGun, stepSupports } from "./loadout.mjs";
+import { createBigGun, equipLoadout, playerBigGun, firePlayerGun, normalizeLoadout, startSupport, stepBigGun, stepPlayerGun, stepSupports } from "./loadout.mjs";
 import { createArenaMissileContext, createMissileState, finishMissile, stepArenaMissiles, stepMissileEffects } from "./missiles.mjs";
-import { bigWeapon, droneWeapon, levelsOf, normalizeLevels, upgraded } from "./arsenal.mjs";
+import { droneWeapon, levelsOf, normalizeLevels, upgraded } from "./arsenal.mjs";
 import { createDrones, stepDrones, strikeLasers } from "./drone.mjs";
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
@@ -27,7 +27,7 @@ import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleS
 import { createField, spillGifts, stepField } from "./field-events.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
 import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
-import { applyBuild, createUpgradeState, createUpgrades, killSupply, normalizeBuild, oweSupply, settleSupply, stepUpgrades } from "./upgrades.mjs";
+import { applyBuild, cardLevel, countCards, createUpgradeState, createUpgrades, killSupply, normalizeBuild, oweSupply, settleSupply, stepCards, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
 import { createWorldProps, createWorldPropsState, lightBridge, onActiveDeck, stepWorldProps } from "./world-props.mjs";
 
@@ -131,6 +131,18 @@ function supplyPlan(stage) {
   return { drops: gaps + kills.length, kills };
 }
 
+function cardKit({ stage, state }) {
+  const { support, companion } = state.loadout;
+  const friends = companion !== undefined || support === "turret" || stage.allies !== undefined || stage.phases.some((p) => p.objective.kind === "push");
+  return { support, companion, friends };
+}
+
+export function moraleOf(state) {
+  const level = cardLevel(state.upgrades.picked, "morale");
+  if (level === 0 || !state.alive) return null;
+  return { x: state.player.x, y: state.player.y, reach: UPGRADES.morale.reach, reload: UPGRADES.morale.reload[level - 1] };
+}
+
 export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loadout = null, phase = 0, difficulty = null, levels = null, build = null, rank = 1 } = {}) {
   const key = difficultyKey(difficulty);
   const pace = difficultyPace(key);
@@ -164,7 +176,7 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
     respawnAt: null,
     spawnHeading: [player.fx, player.fy],
     playerFc: createFireControl(),
-    bigGun: createBigGun(bigWeapon(lv.big).max),
+    bigGun: null,
     drones: createDrones(droneWeapon(drone, lv.drone).count),
     supportWas: false,
     loadout: drone === LOADOUT.start.drone ? plain : kit,
@@ -207,7 +219,8 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
   }
   const carried = normalizeBuild(build);
   if (carried.length > 0) state.build = carried;
-  if (carried.length > 0 || service > 1) applyBuild(state.upgrades, player, carried);
+  if (carried.length > 0 || service > 1) applyBuild(state.upgrades, player, carried, cardKit({ stage, state }));
+  state.bigGun = createBigGun(playerBigGun(state).max);
   state.squad = createSquad(ctx.arena, ctx.planner, { level: stage.level ?? 1, intel: player, target: beacon, difficulty: pace ? key : null });
   const events = [];
   const start = Number.isInteger(phase) && phase > 0 && phase < stage.phases.length ? phase : 0;
@@ -802,7 +815,7 @@ export function stepArenaSlice(sim, input = null) {
   const p = state.player;
   const at = state.time;
   if (state.upgrades.drop?.phase === "offer") {
-    stepUpgrades(ctx.upgrades, state.upgrades, liveTanks(state), state.shells, events, { action, player: p });
+    stepUpgrades(ctx.upgrades, state.upgrades, liveTanks(state), state.shells, events, { action, player: p, kit: cardKit(sim) });
     playerReload(state);
     if (state.intermission !== null) advancePhase(sim, events);
     return events;
@@ -871,7 +884,7 @@ export function stepArenaSlice(sim, input = null) {
   let lasers = [];
   if (state.alive) {
     const lv = levelsOf(state);
-    const big = bigWeapon(lv.big);
+    const big = playerBigGun(state);
     stepBigGun(state.bigGun, big);
     if (stepFireControl(state.playerFc, p, playerAction, { tanks: all, visible: ctx.visible, big: state.bigGun.charges >= 1 })) {
       const point = playerAction.aimPoint;
@@ -900,7 +913,7 @@ export function stepArenaSlice(sim, input = null) {
     }
     fireShell(state.shells, shooter, events, { at });
   }
-  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty })) fireShell(state.shells, shooter, events, { at });
+  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty, morale: moraleOf(state) })) fireShell(state.shells, shooter, events, { at });
   if (boss && state.duel.stage === "fight") bossHooks.fire(ctx, state, state.duel, boss, duelView, events);
 
   const from = events.length;
@@ -930,6 +943,7 @@ export function stepArenaSlice(sim, input = null) {
 
   const escort = state.objective.kind === "escort" && state.objective.status === "active" ? state.objective : null;
   stepWorldProps(ctx.props, state.world, all, state.shells, events, { from, road: escort });
+  stepCards(ctx.upgrades, state.upgrades, { tanks: all, pickups: state.pickups.pickups, player: state.alive ? p : null, owner: p.id, at }, events);
   burstRams(sim, struck, events, at, from);
   if (boss) {
     bossHooks.hits(ctx, state, state.duel, boss, events, from, at);
@@ -963,6 +977,7 @@ export function stepArenaSlice(sim, input = null) {
     stepPickupEffects(state.pickups, p, state.enemies, events, { at });
   }
   stepUpgrades(ctx.upgrades, state.upgrades, all, state.shells, events, { action: playerAction, player: state.alive ? p : null });
+  countCards(state.upgrades, { tanks: all, world: state.world, player: state.alive ? p : null, owner: p.id, from, at }, events);
   settleSupply(ctx.upgrades, state.upgrades, events, at, p.gun);
   if (drawSupportCharge(state.upgrades.momentum, state.pickups.supportCharges < PICKUP.supportChargeMax)) grantSupportCharge(state.pickups, events, { at, source: "momentum" });
   playerReload(state);

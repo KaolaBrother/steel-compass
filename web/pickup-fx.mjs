@@ -1026,6 +1026,10 @@ export function createPickupFx(scene, options = {}) {
     resetPeak();
   }
 
+  function prepareFrosts(count) {
+    while (frosts.length < Math.min(count, PICKUP_FX_CAPS.frost)) hideFrost(allocateFrost(frosts.length));
+  }
+
   function prepare() {
     for (const type of ["shield", "rapid-fire", "support-charge", "shield", "rapid-fire"]) {
       const slot = allocateBeacon(beacons.length);
@@ -1128,6 +1132,7 @@ export function createPickupFx(scene, options = {}) {
     triggerCollectBurst,
     sync,
     clear,
+    prepareFrosts,
     prepare,
     resetPeak,
     snapshot,
