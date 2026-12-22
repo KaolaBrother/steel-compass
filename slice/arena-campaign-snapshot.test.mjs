@@ -40,6 +40,7 @@ test("a version-2 campaign snapshot embeds the arena snapshot and resumes exactl
   const hydrated = hydrateArenaCampaignSnapshot(JSON.parse(JSON.stringify(wire)));
   assert.equal(hydrated.sourceVersion, 2);
   assert.equal(hydrated.stageStart, false);
+  assert.equal(hydrated.stage, STAGE_01_ENCOUNTER.id);
   assert.equal(hydrated.arena.stage, STAGE_01_ENCOUNTER);
   assert.equal(arenaHash(hydrated.arena), arenaHash(sim));
 
@@ -86,11 +87,12 @@ test("a v1 stage-2 save maps to the registered second arena stage, not the provi
   };
   const hydrated = hydrateArenaCampaignSnapshot(JSON.parse(JSON.stringify(v1)));
   assert.equal(hydrated.arena.stage, STAGE_02_ENCOUNTER);
+  assert.equal(hydrated.stage, STAGE_02_ENCOUNTER.id);
   assert.equal(hydrated.level, 2);
 });
 
 test("a version-2 save inside each boss duel hydrates and continues exactly", () => {
-  for (const entry of ARENA_REGISTRY.filter((e) => [4, 7, 10].includes(e.number))) {
+  for (const entry of ARENA_REGISTRY.filter((e) => ["stage-04", "stage-07", "stage-10"].includes(e.stage.id))) {
     const sim = createArenaSlice(entry.stage, { seed: 44, phase: entry.stage.phases.length - 1 });
     sim.state.player.invincible = Infinity;
     sim.state.player.invincibleSource = null;

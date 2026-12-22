@@ -1332,8 +1332,8 @@ function quantile(values, q) {
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))];
 }
 
-export function campaignBand(number) {
-  return CAMPAIGN_SIM.bands.find((b) => number >= b.from && number <= b.to) ?? null;
+export function campaignBand(level) {
+  return CAMPAIGN_SIM.bands.find((b) => level >= b.from && level <= b.to) ?? null;
 }
 
 export function suggestedPar(p75, previous) {
@@ -1363,7 +1363,7 @@ export function runCampaignTable(options = {}) {
     const losses = {};
     for (const r of runs) if (r.outcome !== "level-complete") losses[r.cause ?? r.outcome] = (losses[r.cause ?? r.outcome] ?? 0) + 1;
     const medals = (stage.medals ?? []).map((md) => ({ id: md.id, earned: runs.filter((r) => r.medals.includes(md.id)).length }));
-    const band = campaignBand(entry.number);
+    const band = campaignBand(stage.level);
     const share = wins.length / runs.length;
     const medianClear = median(clears);
     const p75 = quantile(clears, CAMPAIGN_SIM.parQuantile);

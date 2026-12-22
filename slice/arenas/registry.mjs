@@ -1,3 +1,4 @@
+import { chineseNumber } from "../screens.mjs";
 import { STAGE_01_ENCOUNTER } from "./stage-01.mjs";
 import { STAGE_02_ENCOUNTER } from "./stage-02.mjs";
 import { STAGE_03_ENCOUNTER } from "./stage-03.mjs";
@@ -9,18 +10,35 @@ import { STAGE_08_ENCOUNTER } from "./stage-08.mjs";
 import { STAGE_09_ENCOUNTER } from "./stage-09.mjs";
 import { STAGE_10_ENCOUNTER } from "./stage-10.mjs";
 
-export const ARENA_REGISTRY = Object.freeze([
-  Object.freeze({ number: 1, stage: STAGE_01_ENCOUNTER, title: "第一关 · 集市广场", hour: "sunrise" }),
-  Object.freeze({ number: 2, stage: STAGE_02_ENCOUNTER, title: "第二关 · 老城弯街", hour: "sunrise" }),
-  Object.freeze({ number: 3, stage: STAGE_03_ENCOUNTER, title: "第三关 · 碉堡弧线", hour: "sun" }),
-  Object.freeze({ number: 4, stage: STAGE_04_ENCOUNTER, title: "第四关 · 运河大桥", hour: "sunset" }),
-  Object.freeze({ number: 5, stage: STAGE_05_ENCOUNTER, title: "第五关 · 河畔星堡", hour: "sunset" }),
-  Object.freeze({ number: 6, stage: STAGE_06_ENCOUNTER, title: "第六关 · 暮色林地", hour: "moon" }),
-  Object.freeze({ number: 7, stage: STAGE_07_ENCOUNTER, title: "第七关 · 钢铁城门", hour: "cloud" }),
-  Object.freeze({ number: 8, stage: STAGE_08_ENCOUNTER, title: "第八关 · 铸造厂", hour: "moon" }),
-  Object.freeze({ number: 9, stage: STAGE_09_ENCOUNTER, title: "第九关 · 月下港湾", hour: "moon" }),
-  Object.freeze({ number: 10, stage: STAGE_10_ENCOUNTER, title: "第十关 · 最后的围城", hour: "flame" }),
+export function numberStages(entries) {
+  return Object.freeze(entries.map((entry, index) => Object.freeze({ ...entry, number: index + 1, title: `第${chineseNumber(index + 1)}关 · ${entry.name}` })));
+}
+
+export const ARENA_REGISTRY = numberStages([
+  { stage: STAGE_01_ENCOUNTER, name: "集市广场", chapter: "old-town", hour: "sunrise", theme: 1, track: 1 },
+  { stage: STAGE_02_ENCOUNTER, name: "老城弯街", chapter: "old-town", hour: "sunrise", theme: 2, track: 2 },
+  { stage: STAGE_03_ENCOUNTER, name: "碉堡弧线", chapter: "desert", hour: "sun", theme: 3, track: 3 },
+  { stage: STAGE_04_ENCOUNTER, name: "运河大桥", chapter: "desert", hour: "sunset", theme: 4, track: 4 },
+  { stage: STAGE_05_ENCOUNTER, name: "河畔星堡", chapter: "river", hour: "sunset", theme: 5, track: 5 },
+  { stage: STAGE_06_ENCOUNTER, name: "暮色林地", chapter: "river", hour: "moon", theme: 6, track: 6 },
+  { stage: STAGE_07_ENCOUNTER, name: "钢铁城门", chapter: "citadel", hour: "cloud", theme: 7, track: 7 },
+  { stage: STAGE_08_ENCOUNTER, name: "铸造厂", chapter: "citadel", hour: "moon", theme: 8, track: 8 },
+  { stage: STAGE_09_ENCOUNTER, name: "月下港湾", chapter: "siege", hour: "moon", theme: 9, track: 9 },
+  { stage: STAGE_10_ENCOUNTER, name: "最后的围城", chapter: "siege", hour: "flame", theme: 10, track: 10 },
 ]);
+
+export const LEGACY_STAGE_IDS = Object.freeze({
+  1: "stage-01",
+  2: "stage-02",
+  3: "stage-03",
+  4: "stage-04",
+  5: "stage-05",
+  6: "stage-06",
+  7: "stage-07",
+  8: "stage-08",
+  9: "stage-09",
+  10: "stage-10",
+});
 
 export function registeredStage(key, registry = ARENA_REGISTRY) {
   return registry.find((entry) => String(entry.number) === String(key) || entry.stage.id === key) ?? null;

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ARENA_RECORDS, createArenaRecords, parseArenaRecords } from "./arena/records.mjs";
+import { ARENA_RECORDS, CHAPTER_SEEN, createArenaRecords, migrateRecords, parseArenaRecords } from "./arena/records.mjs";
 import { createGauntlet, gauntletDay } from "../slice/gauntlet.mjs";
 import { STAKES } from "../slice/stakes.mjs";
-import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
+import { ARENA_REGISTRY, numberStages } from "../slice/arenas/registry.mjs";
 import { LOADOUT, SERVICE, UNLOCKS } from "../slice/tuning.mjs";
 
 function memoryStorage(initial = {}) {
@@ -35,18 +35,139 @@ const V1 = JSON.stringify({
   seen: { fire: true, ward: true },
 });
 
-test("a v1 record with stars seeds v2 once: unlocks and stars carry, best score and time start empty, hints restart", () => {
+const V2 = JSON.stringify({
+  v: 2,
+  unlockedThrough: 4,
+  stages: {
+    1: { stars: 3, bestScore: 11100, bestTime: 52.35, medals: [], build: ["tuned-engine", "bank-shot", "side-skirts"] },
+    2: { stars: 3, bestScore: 28500, bestTime: 94.967, medals: ["roof-shot", "rear-lane", "untouched-convoy", "hijack"], build: ["tuned-engine", "bank-shot", "side-skirts", "reactive-plate", "bank-shot"] },
+    3: { stars: 3, bestScore: 31100, bestTime: 55.85, medals: ["under-the-shells"], build: ["tuned-engine", "bank-shot", "side-skirts", "reactive-plate", "bank-shot", "bank-shot", "he-shells", "wide-tracks"] },
+  },
+  seen: { aim: true, "unit-basic": true, drive: true },
+  loadout: { hull: "scout", gun: "autocannon", drone: "gun", support: "air" },
+  difficulty: "easy",
+  quality: "medium",
+  service: { vanguard: 707 },
+  paint: "porcelain",
+  gauntlet: { day: "2026-01-04", cleared: 7, score: 9000, time: 500, mutators: ["rush", "blackout"] },
+  seeded: null,
+});
+
+const EMPTY_V2 = JSON.stringify({ v: 2, unlockedThrough: 1, stages: {}, seen: {}, loadout: LOADOUT.start, gauntlet: null, seeded: null });
+
+function widerRegistry() {
+  const stages = [...ARENA_REGISTRY];
+  stages.splice(2, 0, { ...ARENA_REGISTRY[1], stage: { ...ARENA_REGISTRY[1].stage, id: "stage-new", medals: [] }, name: "新关" });
+  return numberStages(stages);
+}
+
+test("a v2 save moves to stage ids with every star, medal, build, rank, purchase, choice and expedition record", () => {
+  const storage = memoryStorage({ [ARENA_RECORDS.v2Key]: V2 });
+  const records = createArenaRecords({ storage });
+  const old = JSON.parse(V2);
+  const kept = JSON.parse(storage.map.get(ARENA_RECORDS.key));
+  assert.equal(kept.v, 3);
+  assert.equal(kept.seeded, "v2");
+  assert.deepEqual(kept.passed, ["stage-01", "stage-02", "stage-03"]);
+  assert.deepEqual(kept.stages, { "stage-01": old.stages["1"], "stage-02": old.stages["2"], "stage-03": old.stages["3"] });
+  for (const field of ["seen", "loadout", "difficulty", "quality", "service", "paint", "gauntlet"]) assert.deepEqual(kept[field], old[field], field);
+  assert.deepEqual([records.stars(), records.medals(), records.paint(), records.service("vanguard").xp], [9, 5, "porcelain", 707]);
+  assert.deepEqual([records.story().entry.stage.id, records.story().started], ["stage-04", true]);
+  assert.equal(storage.map.get(ARENA_RECORDS.v2Key), V2, "the v2 key is byte-for-byte unchanged");
+  assert.deepEqual([...new Set(storage.writes)], [ARENA_RECORDS.key]);
+});
+
+test("moving an old save twice gives the same record, and a moved save is never read from the old key again", () => {
+  assert.deepEqual(migrateRecords({ v2: V2, v1: V1 }), migrateRecords({ v2: V2, v1: V1 }));
+  const storage = memoryStorage({ [ARENA_RECORDS.v2Key]: V2 });
+  createArenaRecords({ storage }).recordClear("stage-04", { stars: 2, score: 50, time: 60 });
+  const before = storage.map.get(ARENA_RECORDS.key);
+  const again = createArenaRecords({ storage });
+  assert.equal(storage.map.get(ARENA_RECORDS.key), before);
+  assert.deepEqual(again.passed(), ["stage-01", "stage-02", "stage-03", "stage-04"]);
+  const damaged = memoryStorage({ [ARENA_RECORDS.key]: "{broken", [ARENA_RECORDS.v2Key]: V2, [ARENA_RECORDS.v1Key]: V1 });
+  assert.equal(createArenaRecords({ storage: damaged }).stars(), 9);
+});
+
+test("an old save that opened a stage without a record keeps it passed", () => {
+  const storage = memoryStorage({ [ARENA_RECORDS.v2Key]: JSON.stringify({ ...JSON.parse(V2), unlockedThrough: 6 }) });
+  const records = createArenaRecords({ storage });
+  assert.deepEqual(records.passed(), ["stage-01", "stage-02", "stage-03", "stage-04", "stage-05"]);
+  assert.equal(records.story().entry.stage.id, "stage-06");
+});
+
+test("a stage put in the middle moves the numbers and no record", () => {
+  const registry = widerRegistry();
+  assert.equal(registry.length, ARENA_REGISTRY.length + 1);
+  assert.deepEqual(registry.slice(0, 4).map((entry) => [entry.number, entry.stage.id]), [[1, "stage-01"], [2, "stage-02"], [3, "stage-new"], [4, "stage-03"]]);
+  assert.equal(registry[3].title, `第四关 · ${ARENA_REGISTRY[2].name}`);
+  for (const [name, source] of [["an old save", ARENA_RECORDS.v2Key], ["a moved save", ARENA_RECORDS.key]]) {
+    const first = memoryStorage({ [ARENA_RECORDS.v2Key]: V2 });
+    createArenaRecords({ storage: first });
+    const storage = memoryStorage({ [source]: first.map.get(source) });
+    const records = createArenaRecords({ storage, registry });
+    const old = JSON.parse(V2);
+    assert.deepEqual(records.stage("stage-03"), old.stages["3"], name);
+    assert.equal(records.stage("stage-new"), null, name);
+    assert.deepEqual([records.stars(), records.medals()], [9, 5], name);
+    assert.deepEqual(records.passed(), ["stage-01", "stage-02", "stage-03"], name);
+    assert.equal(records.story().entry.stage.id, "stage-new", `${name}: the story leads to the first stage not passed`);
+    records.recordClear("stage-new", { stars: 1, score: 1, time: 1, build: ["mines"] });
+    assert.equal(records.story().entry.stage.id, "stage-04", name);
+    assert.deepEqual(records.build("stage-03"), ["mines"], name);
+  }
+});
+
+test("the expedition opens on the last stage of the registry, whatever its number", () => {
+  const registry = widerRegistry();
+  const records = createArenaRecords({ storage: memoryStorage(), registry });
+  assert.equal(records.gauntlet().unlocked, false);
+  records.recordClear("stage-10", { stars: 1, score: 1, time: 1 });
+  assert.equal(records.gauntlet().unlocked, true);
+  assert.deepEqual(records.recordGauntlet({ day: "2026-01-09", cleared: 11, score: 1, time: 1, mutators: [] }), { newBest: true });
+  assert.equal(records.recordGauntlet({ day: "2026-01-09", cleared: 12, score: 1, time: 1, mutators: [] }), null);
+});
+
+test("the story runs from the first stage to the last and can start again without losing a record", () => {
+  const storage = memoryStorage();
+  const records = createArenaRecords({ storage });
+  assert.deepEqual([records.story().entry.stage.id, records.story().started], ["stage-01", false]);
+  assert.equal(records.markSeen(`${CHAPTER_SEEN}old-town`), true);
+  assert.equal(records.markSeen("drive"), true);
+  for (const { stage } of ARENA_REGISTRY) {
+    assert.equal(records.story().entry.stage.id, stage.id);
+    records.recordClear(stage.id, { stars: 2, score: 100, time: 50, medals: [stage.medals[0].id] });
+  }
+  assert.equal(records.story().entry, null);
+  records.setDifficulty("easy");
+  const kept = records.snapshot().stages;
+  records.restartStory();
+  const again = createArenaRecords({ storage });
+  assert.deepEqual([again.story().entry.stage.id, again.story().started], ["stage-01", true]);
+  assert.deepEqual(again.snapshot().stages, kept);
+  assert.equal(again.passed().length, ARENA_REGISTRY.length);
+  assert.deepEqual([again.seen(`${CHAPTER_SEEN}old-town`), again.seen("drive")], [false, true], "chapter cards show again, hints do not");
+  again.recordClear("stage-05", { stars: 1, score: 1, time: 90 });
+  assert.equal(again.story().entry.stage.id, "stage-01", "a replayed stage does not move the story");
+  again.recordClear("stage-01", { stars: 1, score: 1, time: 90 });
+  assert.equal(createArenaRecords({ storage }).story().entry.stage.id, "stage-02");
+  assert.equal(again.stage("stage-01").stars, 2);
+  for (const { stage } of ARENA_REGISTRY.slice(1)) again.recordClear(stage.id, { stars: 1, score: 1, time: 90 });
+  assert.equal(again.story().entry, null);
+});
+
+test("a v1 record with stars seeds v3 once: passed stages and stars carry, best score and time start empty, hints restart", () => {
   const storage = memoryStorage({ [ARENA_RECORDS.v1Key]: V1 });
   const records = createArenaRecords({ storage });
-  const v2 = JSON.parse(storage.map.get(ARENA_RECORDS.key));
-  assert.equal(v2.v, 2);
-  assert.equal(v2.seeded, "v1");
-  assert.equal(v2.unlockedThrough, 4);
-  assert.deepEqual(v2.stages["1"], { stars: 3, bestScore: null, bestTime: null, medals: [], build: [] });
-  assert.deepEqual(v2.stages["2"], { stars: 2, bestScore: null, bestTime: null, medals: [], build: [] });
-  assert.deepEqual(v2.seen, {});
-  assert.deepEqual(v2.loadout, LOADOUT.start);
-  assert.equal(v2.gauntlet, null);
+  const kept = JSON.parse(storage.map.get(ARENA_RECORDS.key));
+  assert.equal(kept.v, 3);
+  assert.equal(kept.seeded, "v1");
+  assert.deepEqual(kept.passed, ["stage-01", "stage-02", "stage-03"]);
+  assert.deepEqual(kept.stages["stage-01"], { stars: 3, bestScore: null, bestTime: null, medals: [], build: [] });
+  assert.deepEqual(kept.stages["stage-02"], { stars: 2, bestScore: null, bestTime: null, medals: [], build: [] });
+  assert.deepEqual(kept.seen, {});
+  assert.deepEqual(kept.loadout, LOADOUT.start);
+  assert.equal(kept.gauntlet, null);
   assert.equal(records.stars(), 6);
   assert.equal(storage.map.get(ARENA_RECORDS.v1Key), V1, "the v1 key is byte-for-byte unchanged");
   assert.deepEqual([...new Set(storage.writes)], [ARENA_RECORDS.key]);
@@ -61,13 +182,13 @@ test("a second load does not seed again, even when the v1 record has moved on", 
   const writes = storage.writes.length;
   const again = createArenaRecords({ storage });
   assert.equal(again.stars(), 6);
-  assert.equal(again.unlockedThrough, 4);
+  assert.deepEqual(again.passed(), ["stage-01", "stage-02", "stage-03"]);
   assert.equal(storage.map.get(ARENA_RECORDS.key), before);
-  assert.equal(storage.writes.length, writes, "a valid v2 record is not rewritten on load");
+  assert.equal(storage.writes.length, writes, "a valid record is not rewritten on load");
   assert.equal(storage.map.get(ARENA_RECORDS.v1Key), later);
 });
 
-test("without a v1 record v2 starts empty, and a damaged v2 record is reseeded from v1", () => {
+test("without an old record the record starts empty, and a damaged one is seeded from v1 again", () => {
   const fresh = memoryStorage();
   const records = createArenaRecords({ storage: fresh });
   assert.equal(records.stars(), 0);
@@ -77,23 +198,24 @@ test("without a v1 record v2 starts empty, and a damaged v2 record is reseeded f
   assert.equal(createArenaRecords({ storage: damaged }).stars(), 6);
 });
 
-test("a clear writes the stage's stars, best score and best time to v2 and never touches v1", () => {
+test("a clear writes the stage's stars, best score and best time by stage id and never touches v1", () => {
   const storage = memoryStorage({ [ARENA_RECORDS.v1Key]: V1 });
   const records = createArenaRecords({ storage });
-  assert.deepEqual(records.recordClear(1, { stars: 2, score: 4000, time: 70 }), { newBestScore: false, newBestTime: false });
-  assert.deepEqual(records.stage(1), { stars: 3, bestScore: 4000, bestTime: 70, medals: [], build: [] });
-  assert.deepEqual(records.recordClear(1, { stars: 3, score: 4500, time: 65 }), { newBestScore: true, newBestTime: true });
-  assert.deepEqual(records.recordClear(5, { stars: 1, score: 800, time: 200 }), { newBestScore: false, newBestTime: false });
-  assert.equal(records.unlockedThrough, 6);
-  const v2 = parseArenaRecords(storage.map.get(ARENA_RECORDS.key));
-  assert.deepEqual(v2.stages["1"], { stars: 3, bestScore: 4500, bestTime: 65, medals: [], build: [] });
-  assert.equal(v2.stages["5"].stars, 1);
+  assert.deepEqual(records.recordClear("stage-01", { stars: 2, score: 4000, time: 70 }), { newBestScore: false, newBestTime: false });
+  assert.deepEqual(records.stage("stage-01"), { stars: 3, bestScore: 4000, bestTime: 70, medals: [], build: [] });
+  assert.deepEqual(records.recordClear("stage-01", { stars: 3, score: 4500, time: 65 }), { newBestScore: true, newBestTime: true });
+  assert.deepEqual(records.recordClear("stage-05", { stars: 1, score: 800, time: 200 }), { newBestScore: false, newBestTime: false });
+  assert.deepEqual(records.passed(), ["stage-01", "stage-02", "stage-03", "stage-05"]);
+  assert.equal(records.story().entry.stage.id, "stage-04");
+  const kept = parseArenaRecords(storage.map.get(ARENA_RECORDS.key));
+  assert.deepEqual(kept.stages["stage-01"], { stars: 3, bestScore: 4500, bestTime: 65, medals: [], build: [] });
+  assert.equal(kept.stages["stage-05"].stars, 1);
   assert.equal(records.stars(), 3 + 2 + 1 + 1);
   assert.equal(storage.map.get(ARENA_RECORDS.v1Key), V1);
-  assert.equal(records.recordClear(11, { stars: 3, score: 1, time: 1 }), null);
+  assert.equal(records.recordClear("stage-11", { stars: 3, score: 1, time: 1 }), null);
 });
 
-test("the chosen loadout is kept in v2, and a choice the stars do not buy falls back to the start", () => {
+test("the chosen loadout is kept, and a choice the stars do not buy falls back to the start", () => {
   const storage = memoryStorage({ [ARENA_RECORDS.v1Key]: V1 });
   const records = createArenaRecords({ storage });
   assert.ok(records.stars() >= UNLOCKS.gun.autocannon.stars && records.stars() < UNLOCKS.hull.bastion.stars);
@@ -108,16 +230,16 @@ test("records survive a storage that throws", () => {
   const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
   const records = createArenaRecords({ storage: broken });
   assert.equal(records.stars(), 0);
-  assert.deepEqual(records.recordClear(1, { stars: 2, score: 10, time: 30 }), { newBestScore: false, newBestTime: false });
+  assert.deepEqual(records.recordClear("stage-01", { stars: 2, score: 10, time: 30 }), { newBestScore: false, newBestTime: false });
   assert.equal(records.stars(), 2);
   assert.deepEqual(createArenaRecords({ storage: null }).loadout(), LOADOUT.start);
 });
 
-test("the gauntlet entry unlocks once stage ten is cleared and the best run is kept", () => {
+test("the gauntlet entry unlocks once the last stage is cleared and the best run is kept", () => {
   const storage = memoryStorage();
   const records = createArenaRecords({ storage });
   assert.deepEqual(records.gauntlet(), { unlocked: false, best: null });
-  records.recordClear(10, { stars: 1, score: 100, time: 10 });
+  records.recordClear(ARENA_REGISTRY.at(-1).stage.id, { stars: 1, score: 100, time: 10 });
   assert.equal(records.gauntlet().unlocked, true);
   const run = { day: "2026-01-05", cleared: 7, score: 9000, time: 500, mutators: ["rush", "blackout"] };
   assert.deepEqual(records.recordGauntlet(run), { newBest: true });
@@ -167,14 +289,14 @@ test("a gauntlet in flight lives in session storage and a finished or damaged ru
   assert.equal(denied.clearRun(), false);
 });
 
-test("the chosen difficulty is kept in v2; saves without it read as standard", () => {
-  const legacy = JSON.stringify({ v: 2, unlockedThrough: 3, stages: { 1: { stars: 2, bestScore: 10, bestTime: 20, medals: [], build: [] } }, seen: {}, loadout: LOADOUT.start, gauntlet: null, seeded: null });
-  assert.equal(parseArenaRecords(legacy).difficulty, "normal");
-  const storage = memoryStorage({ [ARENA_RECORDS.key]: legacy });
+test("the chosen difficulty is kept; saves without it read as standard", () => {
+  const legacy = JSON.stringify({ ...JSON.parse(EMPTY_V2), unlockedThrough: 3, stages: { 1: { stars: 2, bestScore: 10, bestTime: 20, medals: [], build: [] } } });
+  assert.equal(migrateRecords({ v2: legacy }).difficulty, "normal");
+  const storage = memoryStorage({ [ARENA_RECORDS.v2Key]: legacy });
   const records = createArenaRecords({ storage });
   assert.equal(records.difficulty(), "normal");
-  assert.equal(records.unlockedThrough, 3);
-  assert.deepEqual(records.stage(1), { stars: 2, bestScore: 10, bestTime: 20, medals: [], build: [] });
+  assert.deepEqual(records.passed(), ["stage-01", "stage-02"]);
+  assert.deepEqual(records.stage("stage-01"), { stars: 2, bestScore: 10, bestTime: 20, medals: [], build: [] });
   assert.equal(records.setDifficulty("easy"), "easy");
   assert.equal(JSON.parse(storage.map.get(ARENA_RECORDS.key)).difficulty, "easy");
   assert.equal(createArenaRecords({ storage }).difficulty(), "easy");
@@ -184,15 +306,15 @@ test("the chosen difficulty is kept in v2; saves without it read as standard", (
   assert.equal(createArenaRecords({ storage }).difficulty(), "normal");
   const damaged = JSON.parse(legacy);
   damaged.difficulty = "nightmare";
-  assert.equal(parseArenaRecords(JSON.stringify(damaged)).difficulty, "normal");
+  assert.equal(migrateRecords({ v2: JSON.stringify(damaged) }).difficulty, "normal");
   assert.equal(createArenaRecords({ storage: memoryStorage() }).difficulty(), "normal");
   assert.equal(createArenaRecords({ storage: null }).setDifficulty("easy"), "easy");
 });
 
-test("the chosen quality is kept in v2; saves without it read as auto", () => {
-  const legacy = JSON.stringify({ v: 2, unlockedThrough: 3, stages: {}, seen: {}, loadout: LOADOUT.start, difficulty: "easy", gauntlet: null, seeded: null });
-  assert.equal(parseArenaRecords(legacy).quality, "auto");
-  const storage = memoryStorage({ [ARENA_RECORDS.key]: legacy });
+test("the chosen quality is kept; saves without it read as auto", () => {
+  const legacy = JSON.stringify({ ...JSON.parse(EMPTY_V2), difficulty: "easy" });
+  assert.equal(migrateRecords({ v2: legacy }).quality, "auto");
+  const storage = memoryStorage({ [ARENA_RECORDS.v2Key]: legacy });
   const records = createArenaRecords({ storage });
   assert.equal(records.quality(), "auto");
   assert.equal(records.setQuality("low"), "low");
@@ -205,11 +327,11 @@ test("the chosen quality is kept in v2; saves without it read as auto", () => {
   assert.equal(createArenaRecords({ storage }).quality(), "high");
   const damaged = JSON.parse(legacy);
   damaged.quality = "lite";
-  assert.equal(parseArenaRecords(JSON.stringify(damaged)).quality, "auto");
+  assert.equal(migrateRecords({ v2: JSON.stringify(damaged) }).quality, "auto");
   assert.equal(createArenaRecords({ storage: null }).setQuality("low"), "low");
 });
 
-test("what the quality monitor learns lives in session storage and never in the v2 record", () => {
+test("what the quality monitor learns lives in session storage and never in the record", () => {
   const storage = memoryStorage();
   const session = memoryStorage();
   const { qualityMemory } = createArenaRecords({ storage, session });
@@ -239,20 +361,20 @@ test("a clear keeps the build for the next stage, a shorter replay never replace
   const storage = memoryStorage();
   const records = createArenaRecords({ storage });
   const clear = { stars: 2, score: 10, time: 30 };
-  assert.deepEqual(records.build(1), []);
-  records.recordClear(1, { ...clear, build: ["mines", "ap-core", "nonsense", "wide-tracks", "wide-tracks"] });
-  assert.deepEqual(records.build(2), ["mines", "ap-core", "wide-tracks"], "unknown and over-levelled cards are dropped");
-  assert.deepEqual(records.build(1), [], "stage 1 always starts bare");
-  records.recordClear(1, { ...clear, build: ["he-shells"] });
-  assert.deepEqual(records.build(2), ["mines", "ap-core", "wide-tracks"]);
-  records.recordClear(1, { ...clear, build: ["he-shells", "he-shells", "mines"] });
-  assert.deepEqual(createArenaRecords({ storage }).build(2), ["he-shells", "he-shells", "mines"], "an equal build replaces it and survives a reload");
-  assert.deepEqual(records.build(5), ["he-shells", "he-shells", "mines"], "a stage opened past a gap takes the nearest earlier build");
+  assert.deepEqual(records.build("stage-01"), []);
+  records.recordClear("stage-01", { ...clear, build: ["mines", "ap-core", "nonsense", "wide-tracks", "wide-tracks"] });
+  assert.deepEqual(records.build("stage-02"), ["mines", "ap-core", "wide-tracks"], "unknown and over-levelled cards are dropped");
+  assert.deepEqual(records.build("stage-01"), [], "stage 1 always starts bare");
+  records.recordClear("stage-01", { ...clear, build: ["he-shells"] });
+  assert.deepEqual(records.build("stage-02"), ["mines", "ap-core", "wide-tracks"]);
+  records.recordClear("stage-01", { ...clear, build: ["he-shells", "he-shells", "mines"] });
+  assert.deepEqual(createArenaRecords({ storage }).build("stage-02"), ["he-shells", "he-shells", "mines"], "an equal build replaces it and survives a reload");
+  assert.deepEqual(records.build("stage-05"), ["he-shells", "he-shells", "mines"], "a stage opened past a gap takes the nearest earlier build");
   const old = JSON.parse(storage.map.get(ARENA_RECORDS.key));
-  delete old.stages["1"].build;
+  delete old.stages["stage-01"].build;
   const read = createArenaRecords({ storage: memoryStorage({ [ARENA_RECORDS.key]: JSON.stringify(old) }) });
-  assert.deepEqual(read.build(2), []);
-  assert.equal(read.stage(1).stars, 2);
+  assert.deepEqual(read.build("stage-02"), []);
+  assert.equal(read.stage("stage-01").stars, 2);
 });
 
 test("each hull keeps its own experience across a reload, and an old record starts at rank 1 with the default paint", () => {
@@ -281,7 +403,7 @@ test("stars, medals, hidden goals and rank each open their paints, and the pick 
   assert.deepEqual(records.paints(), ["gold"]);
   assert.equal(records.setPaint("porcelain"), "gold", "a locked paint is refused");
   const secrets = ARENA_REGISTRY.map(({ stage }) => stage.medals.find((medal) => medal.secret === true).id);
-  for (const level of [1, 2, 3]) records.recordClear(level, { stars: 3, score: 10, time: 30, medals: [secrets[level - 1]] });
+  for (const level of [1, 2, 3]) records.recordClear(`stage-0${level}`, { stars: 3, score: 10, time: 30, medals: [secrets[level - 1]] });
   assert.deepEqual(records.paints(), ["gold", "porcelain", "neon"]);
   assert.equal(records.setPaint("neon"), "neon");
   assert.equal(createArenaRecords({ storage }).paint(), "neon");

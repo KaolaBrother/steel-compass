@@ -69,10 +69,11 @@ function engineState(engine) {
   return { globals: Object.fromEntries([...engine.globals].sort()), lights: enabledLights };
 }
 
-test("the table holds ten stage themes and a menu theme with every field", () => {
-  assert.equal(ARENA_REGISTRY.length, 10);
+const DAY = Object.keys(STAGE_THEMES).filter((key) => key !== "menu").map(Number).sort((a, b) => a - b);
+
+test("the table holds a theme for every registered stage and a menu theme with every field", () => {
   const keys = Object.keys(STAGE_THEMES);
-  assert.deepEqual(keys.sort(), ["1", "10", "2", "3", "4", "5", "6", "7", "8", "9", "menu"].sort());
+  for (const entry of ARENA_REGISTRY) assert.ok(DAY.includes(entry.theme), `${entry.stage.id} names a theme`);
   for (const key of keys) {
     const theme = STAGE_THEMES[key];
     assert.ok(Object.isFrozen(theme) && Object.isFrozen(theme.palette) && Object.isFrozen(theme.sun.color));
@@ -96,8 +97,8 @@ test("the table holds ten stage themes and a menu theme with every field", () =>
   }
 });
 
-test("the campaign walks five biomes, two stages each, along one day", () => {
-  const biomes = ARENA_REGISTRY.map((entry) => stageTheme(entry.number).biome);
+test("the themes walk five biomes, two themes each, along one day", () => {
+  const biomes = DAY.map((key) => stageTheme(key).biome);
   assert.deepEqual(biomes, ["courtyard", "courtyard", "desert", "desert", "river", "river", "citadel", "citadel", "siege", "siege"]);
   assert.deepEqual(STAGE_THEMES[1].sun, { azimuthDeg: 35, elevationDeg: 48, intensity: 2.6, color: [1, 0.95, 0.84] });
   assert.equal(STAGE_THEMES[2].hour, "late morning");
@@ -106,12 +107,12 @@ test("the campaign walks five biomes, two stages each, along one day", () => {
   assert.deepEqual(STAGE_THEMES[9].sun, { azimuthDeg: 300, elevationDeg: 52, intensity: 0.9, color: [0.5, 0.62, 1] });
   assert.deepEqual(STAGE_THEMES[9].clear, [0.012, 0.016, 0.035]);
   assert.equal(stageTheme(99), STAGE_THEMES.menu);
-  const intensities = ARENA_REGISTRY.map((entry) => stageTheme(entry.number).sun.intensity);
+  const intensities = DAY.map((key) => stageTheme(key).sun.intensity);
   assert.ok(intensities[0] > intensities[9] * 2);
 });
 
 test("applying theme A and then theme B leaves the same engine state as applying B alone", () => {
-  const order = ["menu", ...ARENA_REGISTRY.map((entry) => entry.number)];
+  const order = ["menu", ...DAY];
   for (const quality of Object.values(QUALITY_PRESETS)) {
     for (let index = 0; index + 1 < order.length; index += 1) {
       for (const [a, b] of [[order[index], order[index + 1]], [order[index + 1], order[index]]]) {

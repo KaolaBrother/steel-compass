@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
 import { compileArena } from "./arena/compile.mjs";
 import { arenaView, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
-import { nextRegisteredStage } from "./arenas/registry.mjs";
+import { nextRegisteredStage, registeredStage } from "./arenas/registry.mjs";
 import { HUB, STAGE_10_ENCOUNTER, STAGE_10_MEDALS } from "./arenas/stage-10.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { createNavigator, navigate } from "./ai/steering.mjs";
@@ -466,7 +466,7 @@ test("a scripted run that takes the stern in phase 3 brings the Crown down: the 
   assert.equal(down.encounter, "crown");
   assert.ok(done && done.at >= down.at);
   assert.equal(d.sim.state.outcome, "level-complete");
-  assert.equal(nextRegisteredStage(STAGE_10_ENCOUNTER.level), null, "stage 10's results are the campaign's last");
+  assert.equal(nextRegisteredStage(registeredStage(STAGE_10_ENCOUNTER.id).number), null, "stage 10's results are the campaign's last");
 });
 
 test("in phase 1 a beam or blast that lands outside the gap does nothing either; inside it reaches a turret", () => {

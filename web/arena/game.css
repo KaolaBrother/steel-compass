@@ -416,6 +416,48 @@ body[data-screen="refused"] #stick-zone {
   text-decoration: none;
 }
 
+.arena-chapter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: max(20px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(120% 90% at 50% 0%, #16202e 0%, #0b1119 55%, #060a10 100%);
+  text-align: center;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.arena-chapter-label,
+.arena-chapter-name,
+.arena-chapter-line {
+  margin: 0;
+}
+
+.arena-chapter-label {
+  color: var(--ui-steel);
+  font-size: var(--ui-text-md, 16px);
+  letter-spacing: 0.3em;
+}
+
+.arena-chapter-name {
+  color: var(--ui-player);
+  font-size: clamp(44px, 10vw, 84px);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  line-height: 1.1;
+}
+
+.arena-chapter-line {
+  max-width: 26em;
+  font-size: clamp(16px, 2.4vw, 22px);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
 .arena-skip {
   margin: 6px 0 0;
   color: #9fb0c2;

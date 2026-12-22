@@ -42,11 +42,35 @@ a player who can read the board at a glance. Every change is judged against thes
    them, and [`web/arena/input.mjs`](../web/arena/input.mjs) shows touch controls only when
    the pointer is coarse or the first touch has arrived.
 
+## The story
+
+The campaign is one story in five chapters (#216). [`slice/arenas/chapters.mjs`](../slice/arenas/chapters.mjs)
+names them — 老城, 大漠, 雾河, 铁城, 围城 — with one line each, and groups the registry by each
+entry's `chapter`; a chapter opens with its first registry stage.
+
+- **Main menu.** One main button leads the story: 「开始故事」 for a new player, 「继续故事」 with the
+  chapter and the stage after that, and 「重新开始故事」 once the last stage is passed. Starting again
+  keeps every record. The menu also holds the difficulty, the 画质 setting, 「章节回顾」 and the 远征.
+- **From stage to stage.** The button opens `?run=story`, which plays the stage the
+  [record](save-format.md#records) stands on. After a win the results count down
+  `ARENA_FLOW.nextSeconds` once the tally ends and go on to the next stage; a tap on the results or
+  a key stops the countdown. After the last stage the results say so and lead back to the menu.
+- **Chapter card.** The first stage of a chapter opens with a card: chapter, name and one line. A tap
+  or a key passes it, `ARENA_FLOW.chapterSeconds` does so too. It shows once for each time through
+  the story, and never in front of a saved fight.
+- **Places for dialogue.** [`web/arena/story.mjs`](../web/arena/story.mjs) has one hook for each
+  place: `chapter` before the chapter card, `opening` before the loadout card, `closing` after the
+  results. A script is a function of the registry entry that returns `(done) => …`; while it plays the
+  flow stands on the `scene` screen. A place without a script goes straight on.
+- **Chapter review.** 「章节回顾」 lists the passed stages under their chapters with stars and medals,
+  and replays one with `?stage=N`. A replay shows no chapter card and does not go on by itself.
+
 ## The day arc and the five looks
 
 The ten stages run along one day in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs);
-each entry carries the stage number, its `STAGE_*_ENCOUNTER` from `slice/arenas/stage-*.mjs`,
-the Chinese title and the hour. The world dressing comes from the `LOOKS` table in
+each entry carries its `STAGE_*_ENCOUNTER` from `slice/arenas/stage-*.mjs`, the Chinese name,
+the chapter, the hour, the light (`theme`) and the music (`track`). The stage number and the title
+come from the place in the list. The `level` in a stage file is its strength, not its number. The world dressing comes from the `LOOKS` table in
 [`web/arena/world-mesh.mjs`](../web/arena/world-mesh.mjs) — courtyard, desert, river,
 citadel and siege — and the light from [`web/stage-themes.mjs`](../web/stage-themes.mjs).
 
@@ -311,9 +335,11 @@ To add a stage:
    kind each, the beats' gates, triggers and units, the `aces` chance, the `events` list and
    four medals, the last one hidden. No mix of fallen props and lost bridges may cut the player
    off from the enemies; `slice/stage-06.test.mjs` shows how to check it.
-3. Register it in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs) with the next
-   number, a Chinese title and an hour, and add its theme entry to
-   [`web/stage-themes.mjs`](../web/stage-themes.mjs).
+3. Add one line at its place in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs): the
+   encounter, a Chinese name, its `chapter`, an `hour`, a `theme` of
+   [`web/stage-themes.mjs`](../web/stage-themes.mjs) (a new one when the light is new) and a
+   `track`. The numbers and titles of the stages after it move by themselves and records stay with
+   their stages. Do not touch `LEGACY_STAGE_IDS`.
 4. Pass the arena rules and the director check —
    `node --test slice/arena-registry.test.mjs` runs both for every registered stage. A
    mid-fight v2 fixture must be recorded for the new stage (see saves).
@@ -390,7 +416,7 @@ The tier is chosen in this order:
 1. `?quality=high`, `?quality=medium` or `?quality=low` (`full`, `med` and `lite` still work
    as aliases) forces a tier and stops the monitor.
 2. The player's 画质 setting — 自动, 高, 中 or 低 — is kept in the records and offered on the
-   campaign map and in the pause card
+   main menu and in the pause card
    ([`web/arena/quality-control.mjs`](../web/arena/quality-control.mjs)). 高, 中 and 低 pin
    the tier.
 3. On 自动 the tier is what the monitor learned earlier in this browser session, else the
@@ -483,7 +509,7 @@ simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
   Standard or 5 on Easy. Campaign records persist. An extra life raises the count to
   at most 9. A clear without losing a life adds one if below 5. The Gauntlet carries
   score and lives between stages and restarts from stage 1 after game over.
-- **Difficulty.** The campaign map toggles 简单 (Easy) and 标准 (Standard, the default);
+- **Difficulty.** The main menu toggles 简单 (Easy) and 标准 (Standard, the default);
   the values are `DIFFICULTY` in [`slice/tuning.mjs`](../slice/tuning.mjs). Easy starts a
   stage with 2 more lives, slows enemy reloads ×1.6, lengthens the barrel glint ×1.8, slows
   enemy driving to 0.8 and turret slew to 0.7, and lets one enemy hold a fire token at a time
@@ -516,11 +542,10 @@ simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
   every enemy hull at least as well as the gold does; `web/arena-paints.test.mjs` measures it, so
   no paint may drift towards the enemy's blue-grey or a stage's ground.
 - **Records.** [`web/arena/records.mjs`](../web/arena/records.mjs) keeps
-  `3dbattlecity:records:v2`: best score, best time, stars and medals per stage,
-  plus the selected loadout, the experience of each hull, the chosen paint, `unlockedThrough` and
-  the best Gauntlet run. Clearing stage N
-  unlocks N+1. Missing or unreadable v2 records are seeded from the read-only
-  `3dbattlecity:records:v1` key. The results and map read this record through [`web/stage-flow.mjs`](../web/stage-flow.mjs)
+  `3dbattlecity:records:v3`: best score, best time, stars and medals by stage id,
+  plus the passed stages, the story's place, the selected loadout, the experience of each hull, the
+  chosen paint and the best Gauntlet run. Missing or unreadable records are made from the read-only
+  v2 or v1 key. The results and the menu read this record through [`web/stage-flow.mjs`](../web/stage-flow.mjs)
   and [`web/arena/campaign-map.mjs`](../web/arena/campaign-map.mjs).
 
 ## Saves

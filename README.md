@@ -54,12 +54,13 @@ build step — the page runs the shipped ES modules directly through an import m
 resolves every module by relative URL, so it also plays from a nested path on a static
 host.
 
-A bare URL boots the campaign map. Query parameters:
+A bare URL boots the main menu. Query parameters:
 
 | Parameter | Effect |
 | --- | --- |
-| `?stage=N` | opens campaign stage N directly |
-| `?run=gauntlet` | opens the Gauntlet (远征) — ten stages back-to-back on shared lives, unlocked by clearing stage 10 |
+| `?run=story` | plays the story from the stage the record stands on |
+| `?stage=N` | opens campaign stage N (or a stage id) directly |
+| `?run=gauntlet` | opens the Gauntlet (远征) — every stage back-to-back on shared lives, unlocked by clearing the last stage |
 | `?day=YYYY-MM-DD` | selects the Gauntlet's day seed and mutator set |
 | `?mut=<id>+<id>` | adds unlocked mutators to a stage run |
 | `?phase=N` | starts a stage at phase N |
@@ -143,25 +144,26 @@ that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
   props — barrels, awnings, towers, toppling cover — that fight back.
 - Five mutators unlocked with medals — 镜像 mirror, 精英 elite armour, 铁雨 iron
   rain shelling, 夜战 blackout and 急行 earlier reinforcements — and the
-  Gauntlet (远征): ten stages back-to-back on shared lives with upgrades carried
-  over, unlocked by clearing stage 10, with a daily seed and mutator set.
+  Gauntlet (远征): every stage back-to-back on shared lives with upgrades carried
+  over, unlocked by clearing the last stage, with a daily seed and mutator set.
 - Each campaign stage starts with three lives on Standard or five on Easy.
   Kills within four seconds chain for a score multiplier. Losing no lives and
   beating par each earn bonus points. Clear for one star, lose no lives for two,
-  and also beat par for three. Best score, best time and stars are kept per stage, and
-  stage N+1 unlocks when stage N is cleared.
-- A campaign map, stage and loadout cards, pause, results and game-over
+  and also beat par for three. Best score, best time and stars are kept per stage.
+- One story in five chapters: the main menu starts or continues it, each win leads
+  to the next stage, and passed stages can be replayed from the chapter review.
+- A main menu, chapter, stage and loadout cards, pause, results and game-over
   screens in one Chinese interface, with a HUD for lives, structure points, score,
   enemies and the objective's danger state.
 - Ten stage themes on one day arc, up to eight dynamic lights, and `high`/`medium`/`low`
   quality tiers: chosen per device, stepped down automatically when frames run slow,
-  or set by the player (画质: 自动 / 高 / 中 / 低) on the campaign map and in the pause
+  or set by the player (画质: 自动 / 高 / 中 / 低) in the main menu and in the pause
   card. All models, textures, effects and music cues are procedural or local; nothing
   is fetched from a CDN.
 - Checkpoints: an autosave resumes a run mid-stage, and records survive a browser
   restart. Storage keys keep the `3dbattlecity:` prefix
-  (`3dbattlecity:checkpoint:v2`, `3dbattlecity:records:v2`,
-  `3dbattlecity:gauntlet:run`, `3dbattlecity:quality:session`); v9 records seed v2
+  (`3dbattlecity:checkpoint:v2`, `3dbattlecity:records:v3`,
+  `3dbattlecity:gauntlet:run`, `3dbattlecity:quality:session`); v1 and v2 records seed v3
   once. A v1 checkpoint remains a read-only fallback when no usable v2 save exists.
 
 The exact rules, tables and code links are in the [design record](docs/design.md).

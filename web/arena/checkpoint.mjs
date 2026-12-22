@@ -1,5 +1,5 @@
 import { captureArenaCampaignSnapshot, hydrateArenaCampaignSnapshot } from "../../slice/arena-snapshot.mjs";
-import { ARENA_REGISTRY } from "../../slice/arenas/registry.mjs";
+import { registeredStage } from "../../slice/arenas/registry.mjs";
 import { LABELS } from "../../slice/screens.mjs";
 import { createCheckpointSaver } from "../checkpoint.mjs";
 
@@ -34,10 +34,6 @@ export function validateArenaCheckpointSnapshot(state) {
   }
 }
 
-function stageTitle(level) {
-  return ARENA_REGISTRY.find((entry) => entry.number === level)?.title ?? `第${level}关`;
-}
-
 export function arenaCheckpointSummary(snapshot) {
   if (snapshot === null || typeof snapshot !== "object") return null;
   let hydrated;
@@ -46,10 +42,10 @@ export function arenaCheckpointSummary(snapshot) {
   } catch {
     return null;
   }
-  const stage = stageTitle(hydrated.level);
-  const named = hydrated.stageStart ? `${stage}（${LABELS.stageRestart}）` : stage;
+  const title = registeredStage(hydrated.stage)?.title ?? hydrated.arena.stage.name;
+  const named = hydrated.stageStart ? `${title}（${LABELS.stageRestart}）` : title;
   return {
-    level: hydrated.level,
+    stage: hydrated.stage,
     score: hydrated.score,
     lives: hydrated.lives,
     screen: hydrated.screen,
@@ -74,7 +70,7 @@ export function sameArenaCheckpointMutators(snapshot, ids) {
 export function createArenaCheckpoint(options = {}) {
   const current = options.current ?? (() => null);
   const restore = options.restore ?? (() => false);
-  const levelOf = options.level ?? (() => current()?.sim?.stage?.level ?? null);
+  const stageOf = options.stage ?? (() => current()?.sim?.stage?.id ?? null);
   const accepts = options.accepts ?? (() => true);
   const enabled = options.enabled !== false;
   let flow = null;
@@ -112,16 +108,11 @@ export function createArenaCheckpoint(options = {}) {
     return revision;
   }
 
-  function currentLevel() {
-    const level = levelOf();
-    return Number.isInteger(level) && level > 0 ? level : null;
-  }
-
   function saveable() {
     if (!enabled) return false;
-    const level = currentLevel();
+    const stage = stageOf();
     const c = current();
-    if (level === null || c?.sim?.stage?.level !== level) return false;
+    if (stage === null || c?.sim?.stage?.id !== stage) return false;
     if (!SAVEABLE_SCREENS.has(c.screen)) return false;
     return c.sim.state.outcome === null;
   }
@@ -164,8 +155,8 @@ export function createArenaCheckpoint(options = {}) {
       return null;
     }
     const loaded = saver.load() ?? legacy.load();
-    const level = currentLevel();
-    if (loaded === null || loaded.state.level !== level || !accepts(loaded.state)) {
+    const summary = arenaCheckpointSummary(loaded?.state);
+    if (summary === null || summary.stage !== stageOf() || !accepts(loaded.state)) {
       offered = null;
       return null;
     }
@@ -173,7 +164,7 @@ export function createArenaCheckpoint(options = {}) {
     offered = {
       tick: loaded.tick,
       snapshot: loaded.state,
-      summary: arenaCheckpointSummary(loaded.state),
+      summary,
     };
     return offered;
   }

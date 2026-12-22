@@ -28,8 +28,10 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   retry: "重试本关",
   replay: "重玩",
   next: "下一关",
-  map: "地图",
+  nextIn: (n) => `下一关（${n}）`,
+  menu: "主菜单",
   lastStage: "已通过最后一关",
+  storyDone: "故事全部通关！",
   gauntlet: "远征",
   gauntletDone: "远征完成",
   unknownStage: "找不到这一关",
@@ -39,6 +41,7 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   continueHint: "按 C 继续存档",
   time: "用时",
   skip: "点击或按任意键开始",
+  passChapter: "点击或按任意键继续",
   causes: Object.freeze({
     beacon: "信标被摧毁",
     lives: "坦克全部被摧毁",
@@ -172,9 +175,19 @@ export function showStageRefusal(root, model) {
   return panel;
 }
 
-export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {}, onMap = () => {}, quality = null }) {
+export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {}, onMenu = () => {}, quality = null }) {
   const L = ARENA_SCREEN_LABELS;
   root.classList.add("screens");
+
+  const chapter = node(root, "arena-chapter", "section");
+  chapter.hidden = true;
+  chapter.setAttribute("role", "status");
+  const chapterLabel = node(chapter, "arena-chapter-label", "p");
+  const chapterName = node(chapter, "arena-chapter-name", "h2");
+  const chapterLine = node(chapter, "arena-chapter-line", "p");
+  node(chapter, "arena-skip", "p", L.passChapter);
+  chapter.addEventListener("click", () => passChapter());
+  let chapterDone = null;
 
   const intro = node(root, "intro-card arena-intro", "section");
   intro.hidden = true;
@@ -197,7 +210,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   node(pauseCard, "modal-title", "h2", L.paused);
   button(pauseCard, L.resume, "button-primary", onResume);
   button(pauseCard, L.restart, "", onRestart);
-  button(pauseCard, L.map, "", onMap);
+  button(pauseCard, L.menu, "", onMenu);
   const qualityControl = quality ? createQualityControl(document, { value: quality.value, onChange: quality.onChange }) : null;
   if (qualityControl) pauseCard.append(qualityControl.row);
 
@@ -209,13 +222,15 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   const overScore = node(overCard, "modal-message arena-over-score", "p");
   const overService = node(overCard, "arena-service");
   button(overCard, L.retry, "button-primary", onRestart);
-  button(overCard, L.map, "", onMap);
+  button(overCard, L.menu, "", onMenu);
 
   const complete = node(root, "panel panel-level-complete arena-complete", "section");
   complete.hidden = true;
   const card = node(complete, "complete");
   node(card, "complete-title", "h2", L.complete);
   const wonLine = node(card, "modal-message arena-cause", "p");
+  const lastLine = node(card, "modal-message arena-last", "p", L.lastStage);
+  lastLine.hidden = true;
   const tallyHost = node(card, "arena-tally");
   const tallyView = createTallyView(tallyHost, { labels: L });
   const timeRow = node(card, "tally-time", "p");
@@ -223,15 +238,47 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   const medalHost = node(card, "arena-medals");
   const mutatorHost = node(card, "arena-mutators");
   const buildHost = node(card, "arena-build");
-  const lastLine = node(card, "modal-message arena-last", "p", L.lastStage);
-  lastLine.hidden = true;
   const actions = node(card, "complete-actions");
-  const nextButton = button(actions, L.next, "button-primary", onNext);
+  const nextButton = button(actions, L.next, "button-primary", goNext);
   nextButton.hidden = true;
   const replayButton = button(actions, L.replay, "button-primary", onRestart);
-  button(actions, L.map, "", onMap);
+  button(actions, L.menu, "", onMenu);
+
+  complete.addEventListener("pointerdown", (event) => {
+    if (!nextButton.contains(event.target)) stay();
+  });
 
   let tally = null;
+  let nextLeft = null;
+
+  function goNext() {
+    nextLeft = null;
+    onNext();
+  }
+
+  function stay() {
+    if (nextLeft === null || tally.elapsed <= tallyDuration(tally.model)) return false;
+    nextLeft = null;
+    nextButton.textContent = L.next;
+    return true;
+  }
+
+  function showChapter(model, done) {
+    chapterLabel.textContent = model.label;
+    chapterName.textContent = model.name;
+    chapterLine.textContent = model.line;
+    chapterDone = done;
+    chapter.hidden = false;
+  }
+
+  function passChapter() {
+    const done = chapterDone;
+    if (done === null) return false;
+    chapterDone = null;
+    chapter.hidden = true;
+    done();
+    return true;
+  }
 
   function drawBuild(host, build) {
     node(host, "arena-build-title", "span", L.build);
@@ -292,8 +339,10 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
     intro.hidden = false;
   }
 
-  function showResults(model, { next = null, last = false, lastText = null } = {}) {
+  function showResults(model, { next = null, last = false, lastText = null, nextSeconds = null } = {}) {
     nextButton.hidden = next === null;
+    nextButton.textContent = L.next;
+    nextLeft = next === null ? null : nextSeconds;
     replayButton.classList.toggle("button-primary", next === null);
     lastLine.textContent = lastText ?? L.lastStage;
     lastLine.hidden = !last;
@@ -347,18 +396,32 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
     if (screen !== "complete") {
       complete.hidden = true;
       tally = null;
+      nextLeft = null;
     }
   }
 
   function update(dt) {
     if (tally === null) return;
-    if (tally.elapsed > tallyDuration(tally.model)) return;
+    if (tally.elapsed > tallyDuration(tally.model)) {
+      if (nextLeft === null) return;
+      nextLeft -= dt;
+      if (nextLeft > 0) {
+        const label = L.nextIn(Math.ceil(nextLeft));
+        if (nextButton.textContent !== label) nextButton.textContent = label;
+        return;
+      }
+      goNext();
+      return;
+    }
     tally.elapsed += dt;
     tallyView.paint(tallyFrame(tally.model, tally.elapsed));
   }
 
   return {
     root,
+    showChapter,
+    passChapter,
+    stay,
     showIntro,
     showResults,
     showOver,
@@ -368,11 +431,13 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
     nextButton,
     replayButton,
     snapshot: () => ({
+      chapter: chapter.hidden ? null : chapterName.textContent,
       intro: !intro.hidden,
       paused: !pause.hidden,
       over: !over.hidden,
       complete: !complete.hidden,
       next: !complete.hidden && !nextButton.hidden,
+      nextLeft,
       last: !complete.hidden && !lastLine.hidden,
       tally: tally === null ? null : { elapsed: tally.elapsed, total: tally.model.total, stars: tally.model.stars },
       cause: overCause.textContent,

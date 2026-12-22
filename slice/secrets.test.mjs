@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { arenaStageCard } from "./arena-map.mjs";
-import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { ARENA_REGISTRY, LEGACY_STAGE_IDS, registeredStage } from "./arenas/registry.mjs";
 import { fireShell } from "./ballistics.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { SECRET_NAME, evaluateMedals } from "./medals.mjs";
@@ -11,7 +11,7 @@ import { SIM } from "./tuning.mjs";
 import { tideOpen } from "./world-props.mjs";
 
 const IDLE = Object.freeze({ move: { x: 0, y: 0 } });
-const stageOf = (number) => ARENA_REGISTRY[number - 1].stage;
+const stageOf = (number) => registeredStage(LEGACY_STAGE_IDS[number]).stage;
 const secretOf = (number) => stageOf(number).medals.at(-1);
 const found = (number, log, state = {}) => evaluateMedals(log, state, [secretOf(number)])[0].earned;
 
@@ -31,10 +31,10 @@ test("each stage hides one objective of its own behind a hint", () => {
   for (const { number, stage } of ARENA_REGISTRY) {
     assert.equal(stage.medals.length, 4, `stage ${number}`);
     assert.deepEqual(stage.medals.map((m) => m.secret === true), [false, false, false, true], `stage ${number}`);
-    const secret = secretOf(number);
+    const secret = stage.medals.at(-1);
     assert.ok(secret.hint.length > 4 && secret.hint !== secret.desc && !secret.hint.includes(secret.name), `stage ${number}`);
   }
-  const all = ARENA_REGISTRY.map(({ number }) => secretOf(number));
+  const all = ARENA_REGISTRY.map(({ stage }) => stage.medals.at(-1));
   assert.equal(new Set(all.map((m) => m.id)).size, all.length);
   assert.equal(new Set(all.map((m) => m.hint)).size, all.length);
 });
@@ -47,8 +47,8 @@ test("a secret shows its hint until it is found, now or in an earlier run", () =
   assert.deepEqual([now.name, now.desc, now.earned], [secret.name, secret.desc, true]);
   const [before] = evaluateMedals([], {}, [secret], [secret.id]);
   assert.deepEqual([before.name, before.desc, before.earned], [secret.name, secret.desc, false]);
-  assert.equal(arenaStageCard(1, null).medals.at(-1).name, SECRET_NAME);
-  assert.equal(arenaStageCard(1, { stars: 1, medals: [secret.id] }).medals.at(-1).name, secret.name);
+  assert.equal(arenaStageCard(stageOf(1).id, null).medals.at(-1).name, SECRET_NAME);
+  assert.equal(arenaStageCard(stageOf(1).id, { stars: 1, medals: [secret.id] }).medals.at(-1).name, secret.name);
 });
 
 test("the stage bot finds the secrets that ask for a target or a clean run", () => {
