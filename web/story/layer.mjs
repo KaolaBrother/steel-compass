@@ -6,7 +6,7 @@ import { createPortraits } from "./portraits.mjs";
 import { createRadioPanel, createRadioQueue } from "./radio.mjs";
 import { createSceneView } from "./scene.mjs";
 import { createStorySwitches } from "./settings.mjs";
-import { createOwnMix, createVoice } from "./voice.mjs";
+import { VOICE, createOwnMix, createVoice } from "./voice.mjs";
 
 export const STORY_LABELS = Object.freeze({ prologue: "序章", epilogue: "尾声", ending: "看结局", replay: "看剧情" });
 
@@ -36,7 +36,7 @@ export function stageScenes(entry, registry = ARENA_REGISTRY) {
 export function createStoryLayer({ document, records, mix = null, onTalk = () => {}, stage = null, registry = ARENA_REGISTRY }) {
   const window = document.defaultView;
   const own = mix === null ? createOwnMix() : null;
-  const voice = createVoice({ mix: mix ?? own.mix, on: records.voice(), onSpeak: onTalk });
+  const voice = createVoice({ mix: mix ?? own.mix, on: records.voice(), gain: own === null ? VOICE.battle : VOICE.gain, onSpeak: onTalk });
   const portraits = createPortraits({ document });
   const view = createSceneView({
     document,

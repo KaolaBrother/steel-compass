@@ -82,15 +82,22 @@ test("every character has a drawn figure with the callsign", () => {
 test("the portrait and voice manifests list only files that ship and names the script uses", () => {
   const portraits = readPortraitManifest(read("./story/portraits/manifest.json"));
   const known = new Set(Object.entries(CAST).flatMap(([who, { faces }]) => faces.map((face) => `${who}-${face}`)));
+  assert.deepEqual([...portraits.faces].sort(), [...known].sort());
   for (const face of portraits.faces) {
-    assert.ok(known.has(face), face);
     assert.ok(existsSync(new URL(`./story/portraits/${face}.${portraits.format}`, import.meta.url)), face);
   }
   const voice = readVoiceManifest(read("./story/voice/manifest.json"));
   const ids = new Set(storyLines().map((line) => line.id));
-  for (const id of Object.keys(voice.lines)) {
-    assert.ok(ids.has(id), id);
+  const recorded = read("./story/voice/provenance.json").files;
+  for (const { id, who, text } of storyLines()) {
+    assert.equal(recorded[id].sent.replace(/\[[^\]]*\]\s*/g, ""), text, id);
+    assert.equal(recorded[id].who, who, id);
+  }
+  assert.deepEqual(Object.keys(voice.lines).sort(), [...ids].sort());
+  for (const [id, { duration, gain }] of Object.entries(voice.lines)) {
     assert.ok(existsSync(new URL(`./story/voice/${id}.${voice.format}`, import.meta.url)), id);
+    assert.ok(duration > 0.5 && duration < 15, id);
+    assert.ok(gain > 0.5 && gain < 5.5, id);
   }
   assert.equal(readPortraitManifest({ format: "webp" }), null);
   assert.equal(readVoiceManifest(null), null);
@@ -107,6 +114,8 @@ test("the switches and the scenes seen are kept, and a new story shows its scene
   const open = () => createArenaRecords({ storage, session: memoryStorage() });
   const records = open();
   assert.deepEqual([records.dialogue(), records.voice()], [true, true]);
+  assert.equal(records.setVoice("soft"), "soft");
+  assert.equal(open().voice(), "soft");
   assert.equal(records.setVoice(false), false);
   assert.equal(records.setDialogue(false), false);
   records.markSeen(`${SCENE_SEEN}prologue`);

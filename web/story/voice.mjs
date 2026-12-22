@@ -1,6 +1,6 @@
 import { resolveAudioContextCtor } from "../audio.mjs";
 
-export const VOICE = Object.freeze({ base: "./story/voice/", gain: 1, fade: 0.05 });
+export const VOICE = Object.freeze({ base: "./story/voice/", gain: 1, battle: 1.5, soft: 0.5, fade: 0.05 });
 
 export function readVoiceManifest(value) {
   const { format, lines } = value ?? {};
@@ -41,8 +41,8 @@ function decode(context, bytes) {
   });
 }
 
-export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globalThis), base = VOICE.base, on = true, onSpeak = () => {} }) {
-  let enabled = on;
+export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globalThis), base = VOICE.base, on = true, gain: full = VOICE.gain, onSpeak = () => {} }) {
+  let setting = on;
   let muted = false;
   let paused = false;
   let speaking = false;
@@ -57,12 +57,20 @@ export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globa
     onSpeak(value);
   }
 
+  function level() {
+    return muted ? 0 : full * (setting === "soft" ? VOICE.soft : 1);
+  }
+
+  function glide() {
+    if (gain !== null) gain.gain.setTargetAtTime(level(), gain.context.currentTime, 0.015);
+  }
+
   function output() {
     const shared = mix();
     if (shared === null) return null;
     if (gain === null) {
       gain = shared.context.createGain();
-      gain.gain.value = muted ? 0 : VOICE.gain;
+      gain.gain.value = level();
       gain.connect(shared.input);
     }
     return shared.context;
@@ -75,12 +83,16 @@ export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globa
   }
 
   function load(id) {
-    if (!enabled) return Promise.resolve(null);
+    if (setting === false) return Promise.resolve(null);
     manifest ??= read("manifest.json", "json").then(readVoiceManifest).catch(() => null);
     if (!takes.has(id)) {
       takes.set(id, manifest
-        .then((table) => (table === null || table.lines[id] === undefined ? null : read(`${id}.${table.format}`, "arrayBuffer")))
-        .then((bytes) => (bytes === null ? null : { bytes, buffer: null, broken: false }))
+        .then(async (table) => {
+          const entry = table?.lines[id];
+          if (entry === undefined) return null;
+          const bytes = await read(`${id}.${table.format}`, "arrayBuffer");
+          return { bytes, gain: entry.gain ?? 1, buffer: null, broken: false };
+        })
         .catch(() => null));
     }
     return takes.get(id);
@@ -102,31 +114,32 @@ export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globa
 
   function begin(line, context) {
     const source = context.createBufferSource();
-    const level = context.createGain();
+    const loud = context.createGain();
     source.buffer = line.take.buffer;
-    source.connect(level);
-    level.connect(gain);
+    loud.gain.value = line.take.gain;
+    source.connect(loud);
+    loud.connect(gain);
     source.onended = () => {
       source.disconnect();
-      level.disconnect();
+      loud.disconnect();
       if (line.source !== source) return;
       line.source = null;
       line.state = "done";
       speak(false);
     };
     source.start(0, line.offset);
-    Object.assign(line, { source, level, from: context.currentTime, state: "on" });
+    Object.assign(line, { source, loud, from: context.currentTime, state: "on" });
     speak(true);
   }
 
   function halt(line) {
     if (line?.source == null) return;
-    const { source, level } = line;
+    const { source, loud } = line;
     const at = source.context.currentTime;
     line.offset += at - line.from;
     line.source = null;
-    level.gain.setValueAtTime(1, at);
-    level.gain.linearRampToValueAtTime(0, at + VOICE.fade);
+    loud.gain.setValueAtTime(line.take.gain, at);
+    loud.gain.linearRampToValueAtTime(0, at + VOICE.fade);
     source.stop(at + VOICE.fade);
     speak(false);
   }
@@ -151,8 +164,8 @@ export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globa
     load,
     say(id) {
       stop();
-      if (!enabled || muted) return;
-      const line = { id, state: "wait", take: null, source: null, level: null, from: 0, offset: 0 };
+      if (setting === false || muted) return;
+      const line = { id, state: "wait", take: null, source: null, loud: null, from: 0, offset: 0 };
       now = line;
       load(id).then((take) => {
         if (take === null) line.state = "none";
@@ -171,12 +184,13 @@ export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globa
     },
     setMuted(value) {
       muted = value;
-      if (gain !== null) gain.gain.setTargetAtTime(muted ? 0 : VOICE.gain, gain.context.currentTime, 0.015);
+      glide();
     },
     setOn(value) {
-      enabled = value;
-      if (!enabled) stop();
+      setting = value;
+      if (setting === false) stop();
+      glide();
     },
-    snapshot: () => ({ on: enabled, muted, paused, speaking, line: now?.id ?? null, state: now?.state ?? "none" }),
+    snapshot: () => ({ on: setting, muted, paused, speaking, line: now?.id ?? null, state: now?.state ?? "none" }),
   };
 }

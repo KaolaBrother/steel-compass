@@ -475,7 +475,10 @@ async function main() {
     document,
     records,
     mix: () => audio.mixBus(),
-    onTalk: bgm.setTalking,
+    onTalk(on) {
+      bgm.setTalking(on);
+      audio.setTalking(on);
+    },
     stage: gauntlet === null && chosen.number !== null ? chosen.stage.id : null,
   });
   const story = createStory({ scripts: tales.scripts, onScene: () => interlude("scene") });

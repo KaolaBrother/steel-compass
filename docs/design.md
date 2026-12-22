@@ -82,10 +82,13 @@ entry's `chapter`; a chapter opens with its first registry stage.
   script to the phase clock, an event or the state of the fight; a cue marked `later` has no source
   yet. Each line comes once a run, two at most wait, and none starts under a hint or a danger call.
 - **Portraits and voices.** `web/story/portraits/manifest.json` and `web/story/voice/manifest.json`
-  list what ships. A face that is not listed is drawn as a silhouette in the character's colour, a
-  line that is not listed is text only.
-- **Switches.** 「剧情对白」 turns scenes and radio off, 「配音」 the recordings. The 远征 has neither
-  scenes nor radio.
+  list what ships: 18 faces and one recording for each line, with its length and a `gain` that
+  brings all speakers to about the same loudness. `provenance.json` beside each names the
+  generator, the words that were sent and a hash of every file. A file loads only for the scene or
+  the call that needs it. A face that is not listed is drawn as a silhouette in the character's
+  colour, a line that is not listed is text only. A changed line needs a new recording.
+- **Switches.** 「剧情对白」 turns scenes and radio off, 「配音」 steps the recordings through
+  on, soft and off. The 远征 has neither scenes nor radio.
 
 ## The day arc and the five looks
 
@@ -440,8 +443,9 @@ A sound cue is one to three layers in [`web/audio.mjs`](../web/audio.mjs): a rec
 from [`web/audio/sfx/`](../web/audio/sfx/) when it has decoded, the seeded recipe of
 [`web/audio/sfx-synth.mjs`](../web/audio/sfx-synth.mjs) otherwise. Effects and the music of
 [`web/bgm.mjs`](../web/bgm.mjs) meet on one bus with a shared reverb, a compressor and a
-ceiling below full scale, and a heavy cue ducks the music for a moment. The recipes render in
-short slices from page load, before the first gesture creates the audio context, and
+ceiling below full scale, and a heavy cue ducks the music for a moment. While a character
+speaks, the music and the effects step back and the voice stays above the battle. The recipes
+render in short slices from page load, before the first gesture creates the audio context, and
 [`web/quality.mjs`](../web/quality.mjs) is not fed the frames those slices stretch, so the
 warm-up cannot cost a phone its `high` tier.
 

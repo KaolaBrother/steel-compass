@@ -1,1 +1,23 @@
-{ "format": "webp", "faces": [] }
+{
+  "format": "webp",
+  "faces": [
+    "lan-calm",
+    "lan-warm",
+    "lan-grave",
+    "wei-easy",
+    "wei-worried",
+    "wei-proud",
+    "man-grin",
+    "man-worried",
+    "man-fierce",
+    "batu-calm",
+    "batu-fierce",
+    "batu-smile",
+    "xu-tense",
+    "xu-resolve",
+    "ye-cold",
+    "ye-tired",
+    "gu-gentle",
+    "gu-grave"
+  ]
+}

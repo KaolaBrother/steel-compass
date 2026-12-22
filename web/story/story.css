@@ -115,7 +115,7 @@
 }
 
 .story-figure[data-speaking="false"] {
-  filter: brightness(0.4) saturate(0.7);
+  filter: brightness(0.5) saturate(0.75);
   transform: translateY(10px) scale(0.97);
 }
 
@@ -133,6 +133,11 @@
 .story-portrait img {
   object-fit: contain;
   object-position: 50% 100%;
+}
+
+.story-figure .story-portrait img {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
 }
 
 .story-place {

@@ -1,0 +1,98 @@
+{
+  "generator": "Codex image generation",
+  "model": "built-in imagegen, driven by gpt-6.1-terra",
+  "date": "2026-12-23",
+  "processing": "own side mirrored to face the centre, scaled to 600x800, WebP quality 80 with alpha",
+  "files": {
+    "lan-calm": {
+      "source": "48de4cbcac18fcb4765131c1e957a607611a73ffe7dcb663c104a7318f688f13",
+      "sha256": "867e7e123919f7cea395bf1039e151175f38e63f7efda77e173f826f1b1a8a55",
+      "prompt": "Portrait 3:4, genuinely transparent alpha background. Painted graphic-novel dialogue portrait, clean silhouette, soft brush shading, firm ink accents, muted colours for dark navy UI, warm upper-left key and faint turquoise rim at right shoulder. Bust from mid chest, body slightly viewer's left, face forward, head centered upper half, small gap above hair, head two fifths image height, shoulders cut by lower edge. Fictional 36-year-old East Asian woman lighthouse keeper turned radio commander, jaw-length short dark hair tucked behind one ear, steady dark eyes, no makeup, navy stand-collar work coat with brass buttons and small brass compass-rose pin, old radio headset around neck. Calm attentive composed closed mouth. Crisp edges, no background shadow or glow, no text, letters, flags, real insignia, frame or watermark."
+    },
+    "lan-warm": {
+      "source": "d4e7c87237e79709eacdc27ac0752edb2ae26b9f5e08cf44cb590647ab70c124",
+      "sha256": "0d54695982ca3e8d5038615c4af0d6130380bf48347a1897e528636396029867",
+      "prompt": "Edit this exact portrait: change only facial expression to a small warm smile and softened eyes, greeting someone she trusts. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "lan-grave": {
+      "source": "b143a0585949d20db1ac9606146f4d9c985e772eb160b585e73d16af6db10c30",
+      "sha256": "351190014bee7b62b7fedd1b062533e5767fe258b36afd22d69332a6cbd6473b",
+      "prompt": "Edit this exact portrait, change only expression: sorrowful and heavy, inner ends of eyebrows slightly raised, no frown lines between brows, eyes clearly open looking at the viewer, slightly wet, lips closed with corners slightly down. She brings bad news and feels it; no anger. Keep the same person, facial identity, hair, clothes, pose, head position, framing, scale, lighting, brushwork and genuinely transparent alpha background. Make the expression readable at 200 pixels height. No text."
+    },
+    "wei-easy": {
+      "source": "8506d19398577e4b3ac305fdedd922c34d5c6bede70d4a7249bf32a1d295569f",
+      "sha256": "b8c32927b64ffdb383bca99484775a453a53d6a5ceea3768700a2e5b3f29cc50",
+      "prompt": "Use reference image ONLY for style, brushwork, lighting, framing and head size, not identity. New fictional adult portrait for tank game dialogue, portrait 3:4, genuine transparent alpha, bust from middle chest, body slightly viewer's left, face forward, head centered upper half, shoulders cut by lower edge. Painted graphic novel, soft brush shading, ink accents, muted colours, warm upper left light, faint turquoise rim on right shoulder. No text, letters, flags, real insignia, watermark, frame, background shadow or glow. Subject: 57-year-old East Asian man, warm-hearted tank mechanic, broad friendly face, grey stubble, laughter lines, oil smear on cheek, worn olive flat cap, patched blue-grey overalls over rolled-up checked shirt, steel wrench in breast pocket. Relaxed half smile, eyes narrowed with good humour."
+    },
+    "wei-worried": {
+      "source": "3984ab5beff5cf5128de64b52912023ea0cfef763e87a93f1d765a4116151c5e",
+      "sha256": "a1b6d23c9b4e84bcc05c57fb8245456e45663007eebb221037767dc59a48be07",
+      "prompt": "Edit this exact portrait: change only facial expression to worried, brows raised in the middle, no smile, lips slightly parted. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "wei-proud": {
+      "source": "3a6a3a4f34205a36ef47549e0f72da71867f47bd09eb9ba73025de09b105fdca",
+      "sha256": "fdb6a4c233835305c46d359d866f01c19d7cdd4e304a327002c061e06c16b723",
+      "prompt": "Edit this exact portrait: change only facial expression to proud, chin a little raised, a broad closed-mouth smile, moist bright eyes. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "man-grin": {
+      "source": "cae9aae20b341636596b8dadca34c45bdebfad1cbe5549c792c71b0dcab1d9df",
+      "sha256": "5619bd3587be44a07db4cbd6c014ac2c5c7313f701bc616ee9619153e5d192fd",
+      "prompt": "Use reference image ONLY for style, brushwork, lighting, framing and head size, not identity. New fictional adult portrait for tank game dialogue, portrait 3:4, genuine transparent alpha, bust from middle chest, body slightly viewer's left, face forward, head centered upper half, shoulders cut by lower edge. Painted graphic novel, soft brush shading, ink accents, muted colours, warm upper left light, faint turquoise rim on right shoulder. No text, letters, flags, real insignia, watermark, frame, background shadow or glow. Subject: 21-year-old East Asian woman scout, messy dark brown ponytail with loose strands, freckles across nose, round driving goggles on forehead, light brown canvas jacket turned-up collar, dull turquoise shirt. Wide cheeky grin and bright eyes."
+    },
+    "man-worried": {
+      "source": "18664f3b05878afabc934ddb01be237f468a56ebe100b52831faa7cf5a3fbb76",
+      "sha256": "7fd1944acdc40c773f38814f37ec3632a7c2ca0f636f76ef65ead6653e99ac3b",
+      "prompt": "Edit this exact portrait: change only facial expression to worried, brows drawn up, mouth small and closed, eyes wide. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "man-fierce": {
+      "source": "df4e13131299f10a7928109a9852d8b7c81d9fb05e0af49e170017eee4f4e8f5",
+      "sha256": "c31b397fba7cae011dec320aa169621ff64dfbc000da57bc21a8af15db19f916",
+      "prompt": "Edit this exact portrait: change only facial expression to fierce and determined, brows down, teeth set, eyes narrowed. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "batu-calm": {
+      "source": "9c35dc7b026dc0408a06850e6ee877ff824acca23a1e6a247501a1b81d7a7432",
+      "sha256": "3d030cc8ef3996e01f5b602b1c1264fba294dcd9500c8d53581b3ac461f812af",
+      "prompt": "Use reference image ONLY for style, brushwork, lighting, framing and head size, not identity. New fictional adult portrait for tank game dialogue, portrait 3:4, genuine transparent alpha, bust from middle chest, body slightly viewer's left, face forward, head centered upper half, shoulders cut by lower edge. Painted graphic novel, soft brush shading, ink accents, muted colours, warm upper left light, faint turquoise rim on right shoulder. No text, letters, flags, real insignia, watermark, frame, background shadow or glow. Subject: 34-year-old Central Asian man, broad heavy desert tank commander, weathered sun-browned skin, strong jaw, short dark beard, thick neck and shoulders, old padded brown leather tank helmet, sand-coloured scarf, faded khaki field jacket without badges. Calm patient closed mouth."
+    },
+    "batu-fierce": {
+      "source": "5b08aa64cb71ae4e33c0a4130d5a1608ab1f2ca4945d8af70568f56daa5591bd",
+      "sha256": "9d23bd9b5630b9229dca3c0880e7abcdd49f36abc5d1089238cd5e84f9a58079",
+      "prompt": "Edit this exact portrait: change only facial expression to fierce, brows hard down, jaw set, mouth slightly open as if giving a battle order. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "batu-smile": {
+      "source": "f2246de3b97c6502c0617812a7b4cb6cd17894b945aff6aed4f8d14aaffcaca3",
+      "sha256": "af183ce5f1120aed9985de43f758b87eec9b263b70bafcd052bf4c883adb928c",
+      "prompt": "Edit this exact portrait: change only facial expression to a quiet broad closed-mouth smile, crow's feet, kind eyes. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "xu-tense": {
+      "source": "8fef9bdffb682ab3748b60f0d5f2c9f53145ee3ccba5f597a0788d11989fd7a0",
+      "sha256": "a5bc71dc3d39cf356c22bf57ecaa62fb46b22cfd275d90be8395803ee6e8b1a1",
+      "prompt": "Use reference image ONLY for style, brushwork, lighting, framing and head size, not identity. New fictional adult portrait for tank game dialogue, portrait 3:4, genuine transparent alpha, bust from middle chest, body slightly viewer's left, face forward, head centered upper half, shoulders cut by lower edge. Painted graphic novel, soft brush shading, ink accents, muted colours, warm upper left light, faint turquoise rim on right shoulder. No text, letters, flags, real insignia, watermark, frame, background shadow or glow. Subject: 29-year-old East Asian man, thin engineer, narrow face, untidy black hair, round thin-rimmed glasses, pencil behind ear, shadows under eyes, grey buttoned-collar uniform jacket with no badges and bare thread marks where badge was. Tense worried brows and pressed lips."
+    },
+    "xu-resolve": {
+      "source": "0db367e93f3187efe26ad6a993954e947ca20c228662a1a967bc411b091ab2b0",
+      "sha256": "7c0bf641f69dbf0e5a1e57805072660bb724a2ef97d9f92ae3ddaceec8090f7b",
+      "prompt": "Edit this exact portrait: change only facial expression to resolved, brows level and firm, steady look, lips closed, worry gone. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "ye-cold": {
+      "source": "7e0c72cd15c2a05a1489a92375458b195d86a200e2da06a7dd66a6311533246b",
+      "sha256": "e294970f7a377609ff18670c306cddd547f4427cdcdf79e126243c5730397595",
+      "prompt": "Use the provided Gu portrait as STYLE REFERENCE ONLY for painted graphic-novel brushwork, lighting, framing and scale; do not copy his identity. Create a different fictional adult: Ye, 41-year-old East Asian woman missile tank commander. Long narrow oval face, high sharp cheekbones and hollow cheeks, longer straight high-bridge nose, thin pale lips, thin high arched eyebrows, hooded narrow light-grey eyes with fine corner lines, no mole or freckles, pale cool skin. Black hair combed tightly back from free forehead, no loose strands, into a low knot, one clear silver streak from temple. Black high-neck military-style coat, dark red collar, small plain iron ring-crown pin. Cold controlled level stare, mouth closed. Bust portrait 3:4, genuinely transparent alpha, shoulders cut by lower edge, warm upper-left light and faint turquoise rim on right shoulder. No text, letters, flags, real insignia, frame, watermark, background shadow or glow."
+    },
+    "ye-tired": {
+      "source": "6ad5c88996ed1e5251cfb744e1678bcc32c5c24aae843005289674c90b42b590",
+      "sha256": "b5edb4a07571db2bd0189f23b89216ef5bf0df3478a94252d0090070532e0297",
+      "prompt": "Edit this exact portrait, change only expression: quiet defeat and respect, eyes half open with grey irises clearly visible and looking at the viewer, upper eyelids a little heavy, brows relaxed, mouth closed and soft. Do not close the eyes. Keep the same person, facial identity, hair, clothes, pose, head position, framing, scale, lighting, brushwork and genuinely transparent alpha background. Make the expression readable at 200 pixels height. No text."
+    },
+    "gu-gentle": {
+      "source": "91371a862b867159a9738135501906e99c7d6033e9bf3d5d96c3fe00304fcff6",
+      "sha256": "a45c3b18c271c98573a98b046f6876b97144f1394f4348423d6f3c94020e3cad",
+      "prompt": "Use reference image ONLY for style, brushwork, lighting, framing and head size, not identity. New fictional adult portrait for tank game dialogue, portrait 3:4, genuine transparent alpha, bust from middle chest, body slightly viewer's left, face forward, head centered upper half, shoulders cut by lower edge. Painted graphic novel, soft brush shading, ink accents, muted colours, warm upper left light, faint turquoise rim on right shoulder. No text, letters, flags, real insignia, watermark, frame, background shadow or glow. Subject: 62-year-old East Asian man former teacher, white hair combed back, clean-shaven lined face, kind tired eyes, beloved teacher appearance, long dark charcoal coat with wide lapel over dark grey knitted vest and buttoned white shirt, small plain iron ring-crown lapel pin. Gentle faint sad smile."
+    },
+    "gu-grave": {
+      "source": "44c656fbcd8cca3752a330b6ff1e6725df4ac6c0be72020df54d1b4aaddef467",
+      "sha256": "4374f379333ae6d7e64024d65009c19ba3b2ac9ffa414585cc938f844c341c5b",
+      "prompt": "Edit this exact portrait: change only facial expression to grave, no smile, brows lowered with sorrow, a heavy steady look. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    }
+  }
+}
