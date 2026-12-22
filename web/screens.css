@@ -1428,7 +1428,12 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--ui-space-3);
+  position: sticky;
+  bottom: 0;
   margin-top: var(--ui-space-2);
+  padding: var(--ui-space-1) 0;
+  background: #141428;
+  box-shadow: 0 34px 0 #141428;
 }
 
 .complete-actions[data-ready="false"] {
@@ -1849,13 +1854,6 @@ body[data-screen]:not([data-screen="playing"]) #special {
   .arena-medal-text {
     flex-direction: column;
     gap: 0;
-  }
-
-  .complete-actions {
-    position: sticky;
-    bottom: 0;
-    padding: var(--ui-space-1) 0;
-    background: #171730;
   }
 
   #screens .modal {
