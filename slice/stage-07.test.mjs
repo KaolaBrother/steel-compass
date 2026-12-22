@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { compileArena } from "./arena/compile.mjs";
-import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createNavigator, navigate } from "./ai/steering.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
@@ -19,7 +19,7 @@ const GATE = compiled.markers.gates.find((g) => g.name === STAGE_07.boss.gate).a
 
 test("Citadel Gate passes every arena rule with an empty allow-list, its boss gate and duel floor included", () => {
   assert.equal(ARENA_ALLOW.length, 0);
-  assert.deepEqual(evaluateArena(STAGE_07).failures, []);
+  assert.deepEqual(evaluateArena(STAGE_07, { only: STAGE_RULE_NAMES }).failures, []);
   assert.ok(ARENA_RULES.bossLevels.includes(STAGE_07.level));
   assert.ok(2 * STAGE_07.boss.floor.circle[2] >= ARENA_RULES.duelFloor, "the duel floor is wide enough");
   for (const [key, limit] of Object.entries(ARENA_BUDGET)) assert.ok(compiled.budget[key] <= limit, `${key} ${compiled.budget[key]} > ${limit}`);
@@ -31,7 +31,7 @@ test("Citadel Gate is stage 7 of the citadel: a steel colonnade round the gate, 
   assert.equal(compiled.markers.beacon, null);
   const pillars = compiled.solids.filter((s) => s.material === "steel" && s.height === "full" && s.shape?.circle?.[2] === PILLAR_RADIUS);
   assert.equal(pillars.length, COLONNADE.length);
-  assert.equal(compiled.props.filter((p) => p.kind === "ammo-dump").length, 2);
+  assert.equal(compiled.props.filter((p) => p.kind === "ammo-dump").length, 4);
   assert.deepEqual(compiled.markers.objectives.map((o) => o.name), WINCH_HOUSES.map((w) => w.name));
   for (const g of Object.values(GALLERIES)) {
     const i = Math.floor((g.perch[1] - compiled.nav.origin[1]) / compiled.nav.cell) * compiled.nav.columns + Math.floor((g.perch[0] - compiled.nav.origin[0]) / compiled.nav.cell);

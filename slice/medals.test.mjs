@@ -5,7 +5,8 @@ import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { createStageBot } from "./sim-harness.mjs";
 import { evaluateCheck, evaluateMedals, matchEvent, medalEventMatches } from "./medals.mjs";
-import { SIM } from "./tuning.mjs";
+import { findPath } from "./nav.mjs";
+import { GUNS, PROPS, SIM, UNITS } from "./tuning.mjs";
 
 test("matchEvent compares fields and the comparator object", () => {
   const hit = { type: "tank-hit", cause: "shell", damage: 4, bounced: false };
@@ -64,12 +65,13 @@ function moveToward(p, x, y) {
   return { x: (dx / d) * 127, y: (dy / d) * 127 };
 }
 
-function drive(sim, route) {
+function drive(sim, plan) {
   const p = sim.state.player;
-  const step = route[0];
+  plan.route ??= findPath(sim.ctx.planner, [p.x, p.y], plan.to).points.slice(1);
+  const step = plan.route[0];
   if (!step) return null;
   const move = moveToward(p, step[0], step[1]);
-  if (move === null) route.shift();
+  if (move === null) plan.route.shift();
   return { move: move ?? { x: 0, y: 0 } };
 }
 
@@ -87,26 +89,27 @@ function alignedAt(p, x, y, cos = 0.985) {
   return (p.tx * ax + p.ty * ay) / al > cos;
 }
 
-const TOWER = [14, -5.2];
-const TOWER_FALL = [-1, 0.15];
+const propsOf = (kind) => STAGE.arena.props.filter((p) => p.prop === kind);
+const { at: TOWER, falls: [TOWER_FALL], form: TOWER_FORM } = propsOf("topple")[0];
+const TOWER_SPOT = [TOWER[0] + 5.5, TOWER[1] - 0.5];
 const TOWER_TIP = (() => {
   const l = Math.hypot(...TOWER_FALL);
-  return [TOWER[0] + (TOWER_FALL[0] / l) * 8, TOWER[1] + (TOWER_FALL[1] / l) * 8];
+  return [TOWER[0] + (TOWER_FALL[0] / l) * PROPS.topple.length[TOWER_FORM], TOWER[1] + (TOWER_FALL[1] / l) * PROPS.topple.length[TOWER_FORM]];
 })();
 const inTowerLane = (x, y, pad) => segDist(x, y, TOWER[0], TOWER[1], TOWER_TIP[0], TOWER_TIP[1]) < pad;
 
 function towerScriptFactory() {
-  const route = [[10, 2.5]];
+  const plan = { to: TOWER_SPOT };
   return (sim) => {
     const p = sim.state.player;
-    const move = drive(sim, route);
+    const move = drive(sim, plan);
     if (move) return { ...move, aim: null, fire: sim.state.playerFc.target !== null };
     let want = false;
+    const lead = PROPS.topple.creak + Math.hypot(TOWER[0] - p.x, TOWER[1] - p.y) / GUNS[UNITS.player.gun].speed;
     for (const e of sim.state.enemies) {
       if (e.sp <= 0) continue;
       const vx = e.vx ?? 0, vy = e.vy ?? 0;
-      const ex = e.x + vx, ey = e.y + vy;
-      if ((vx * vx + vy * vy < 1 && inTowerLane(e.x, e.y, 1.4)) || (inTowerLane(ex, ey, 1.2) && inTowerLane(ex + vx * 0.5, ey + vy * 0.5, 1.2))) want = true;
+      if ([lead - 0.15, lead, lead + 0.15].every((t) => inTowerLane(e.x + vx * t, e.y + vy * t, 1.25))) want = true;
     }
     const near = sim.state.enemies.some((e) => e.sp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 7 && !inTowerLane(e.x, e.y, 3.5));
     if (near && !want) return { move: { x: 0, y: 0 }, aim: null, aimPoint: null, fire: sim.state.playerFc.target !== null };
@@ -114,16 +117,16 @@ function towerScriptFactory() {
   };
 }
 
-const BARRELS = [[-4.5, -11.5], [-3.4, -12]];
-const POCKET_ROUTE = [[-1.5, -11], [-2.5, -13], [-4.5, -14], [-6.5, -13.5], [-7.4, -12.6]];
+const BARRELS = propsOf("barrel").slice(0, 2).map((p) => p.at);
+const BARREL_SPOT = [BARRELS[0][0] + 3, BARRELS[0][1] + 4];
 const barrelDist = (e) => Math.min(Math.hypot(e.x - BARRELS[0][0], e.y - BARRELS[0][1]), Math.hypot(e.x - BARRELS[1][0], e.y - BARRELS[1][1]));
 
 function barrelScriptFactory() {
-  const route = POCKET_ROUTE.map((w) => [...w]);
+  const plan = { to: BARREL_SPOT };
   return (sim) => {
     const p = sim.state.player;
     if (p.mods && !p.mods.demolition) p.mods.demolition = 1;
-    const move = drive(sim, route);
+    const move = drive(sim, plan);
     if (move) return { ...move, aim: null, fire: sim.state.playerFc.target !== null };
     let best = null, bestD = 99;
     for (const e of sim.state.enemies) {

@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { compileArena } from "./arena/compile.mjs";
-import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { evaluateMedals } from "./medals.mjs";
-import { STAGE_05, STAGE_05_ENCOUNTER, STAGE_05_MEDALS } from "./arenas/stage-05.mjs";
+import { FORT, STAGE_05, STAGE_05_ENCOUNTER, STAGE_05_MEDALS } from "./arenas/stage-05.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
 import { staticPenetration } from "./kinematics.mjs";
 import { ARENA_BUDGET, COLLISION, DIRECTOR, PROPS, SIM, UPGRADES } from "./tuning.mjs";
@@ -15,22 +15,23 @@ const compiled = compileArena(STAGE_05);
 
 test("Star Fort passes every arena rule with an empty allow-list", () => {
   assert.equal(ARENA_ALLOW.length, 0);
-  const result = evaluateArena(STAGE_05);
+  const result = evaluateArena(STAGE_05, { only: STAGE_RULE_NAMES });
   assert.deepEqual(result.failures, []);
   assert.ok(result.measures.startExits >= 2);
   assert.ok(result.measures.approaches["西炮台"]);
   assert.ok(result.measures.approaches["东炮台"]);
   assert.ok(result.measures.approaches["主堡"]);
+  assert.ok(result.measures.approaches["外墙"]);
   assert.ok(result.measures.narrowestRoute >= 2.6);
 });
 
-test("Star Fort is stage 5 of the river: a scalloped moat ring, one causeway, one postern, a sluice, two batteries and a keep", () => {
+test("Star Fort is stage 5 of the river: a scalloped moat ring, one causeway, one postern, a sluice, two batteries, a keep and an outer wall", () => {
   assert.equal(STAGE_05.level, 5);
   assert.equal(STAGE_05.biome, "river");
   assert.equal(STAGE_05.look, "fort");
   assert.equal(compiled.markers.gates.length, 3);
   assert.equal(compiled.markers.supply.length, 2);
-  assert.equal(compiled.markers.objectives.length, 3);
+  assert.deepEqual(compiled.markers.objectives.map((o) => o.name), ["西炮台", "东炮台", "主堡", "外墙"]);
   const moat = compiled.water.filter((w) => w.name.startsWith("moat"));
   assert.equal(moat.length, 2);
   assert.ok(moat.every((w) => w.depth === "deep"));
@@ -89,11 +90,11 @@ test("a hold run lands a supply, picks a card and reaches the hold", () => {
   assert.equal(sim.state.phase, 1);
 });
 
-test("on a few seeds the idle bot loses and the objective bot clears", () => {
+test("on a few seeds the idle bot loses and the stage bot clears", () => {
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
   for (const seed of seeds) assert.equal(runArenaStage({ stage: STAGE_05_ENCOUNTER, bot: "idle", seed }).outcome, "game-over");
-  const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_05_ENCOUNTER, bot: "hold", seed }).outcome === "level-complete");
-  assert.ok(cleared.length >= 2, `hold bot cleared ${cleared.length} of ${seeds.length}`);
+  const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_05_ENCOUNTER, bot: "stage", seed }).outcome === "level-complete");
+  assert.ok(cleared.length >= 3, `stage bot cleared ${cleared.length} of ${seeds.length}`);
 });
 
 test("the three medals fire on their events", () => {
@@ -109,8 +110,8 @@ test("the three medals fire on their events", () => {
 test("scripted runs earn each medal with real events", () => {
   const drain = createArenaSlice(STAGE_05_ENCOUNTER, { seed: 1 });
   drain.state.player.invincible = Infinity;
-  const wheel = [20.5, -2.5];
-  const bed = [[4, -14.5], [13.5, -3.5], [4, 6.5], [-7, -3.5]];
+  const { wheel, bed } = FORT;
+  const [startX, startY] = compiled.markers.start;
   const log = [];
   let dunked = false;
   for (let k = 0; k < 24000 && drain.state.outcome === null; k += 1) {
@@ -118,12 +119,12 @@ test("scripted runs earn each medal with real events", () => {
     const open = log.some((e) => e.type === "prop-triggered" && e.kind === "sluice");
     let act = { move: { x: 0, y: 0 }, aim: { x: 0, y: -127 }, fire: false, assist: false };
     if (!open) {
-      p.x = 23; p.y = -4;
+      p.x = wheel[0] + 2.5; p.y = wheel[1] - 1.5;
       const dx = wheel[0] - p.x, dy = wheel[1] - p.y;
       const d = Math.hypot(dx, dy);
       act = { move: { x: 0, y: 0 }, aim: { x: (dx / d) * 127, y: (dy / d) * 127 }, fire: true, assist: false };
     } else {
-      p.x = 15; p.y = -21;
+      p.x = startX; p.y = startY;
       const sluice = drain.state.world.props.find((q) => q.kind === "sluice");
       if (!dunked && sluice?.state === "filling" && sluice.t > 1 && drain.state.enemies.length > 0) {
         dunked = true;

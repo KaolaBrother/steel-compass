@@ -11,7 +11,7 @@ import { ARENA_SIM, DUEL_SIM, bossPhaseOf, formatDuelTable, runArenaStage, runAr
 import { DUEL, FIRE, GUNS, PROPS, SIM, UNITS, WARDEN } from "./tuning.mjs";
 
 const PHASE = bossPhaseOf(STAGE_04_ENCOUNTER);
-const FLOOR = [8, -10];
+const FLOOR = STAGE_04_ENCOUNTER.arena.boss.floor.circle.slice(0, 2);
 const DT = SIM.dt;
 const EPS = 1e-6;
 const DAMAGE = GUNS[UNITS.player.gun].damage;

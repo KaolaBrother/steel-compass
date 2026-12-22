@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { validateStage } from "./ai/director.mjs";
 import { compileArena } from "./arena/compile.mjs";
-import { evaluateArena } from "./arena/rules.mjs";
+import { STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { ARENA_STAGES } from "./arena-snapshot.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { ARENA_REGISTRY, nextRegisteredStage, registeredStage } from "./arenas/registry.mjs";
@@ -24,7 +24,7 @@ test("every registered stage compiles, passes the arena rules and the director's
     assert.match(entry.title, /[一-鿿]/, `stage ${entry.number} has a Chinese title`);
     assert.equal(typeof entry.hour, "string");
     const compiled = compileArena(entry.stage.arena);
-    assert.deepEqual(evaluateArena(entry.stage.arena).failures, [], `stage ${entry.number} arena rules`);
+    assert.deepEqual(evaluateArena(entry.stage.arena, { only: STAGE_RULE_NAMES }).failures, [], `stage ${entry.number} arena rules`);
     assert.deepEqual(validateStage(entry.stage, compiled).problems, [], `stage ${entry.number} encounter`);
   }
   assert.deepEqual([...numbers], [...numbers].sort((a, b) => a - b), "the registry is in stage order");

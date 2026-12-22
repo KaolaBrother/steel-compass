@@ -237,6 +237,7 @@ export const UNITS = Object.freeze({
 
 export const FIRE = Object.freeze({
   range: 30,
+  engage: 20,
   leadCap: 1.2,
   lockBonus: 0.15,
   holdCone: 4,
@@ -561,6 +562,10 @@ export const ARENA_RULES = Object.freeze({
   axisShareLimit: 0.5,
   diagonalSightline: 18,
   diagonalOffAxis: 20,
+  frontArc: 200,
+  gateDistance: 28,
+  gateRoom: Object.freeze({ radius: 6, cells: 84 }),
+  ground: Object.freeze({ cells: 3600, open: 0.72 }),
 });
 
 export const ARENA_BUDGET = Object.freeze({
@@ -569,7 +574,7 @@ export const ARENA_BUDGET = Object.freeze({
   props: 24,
   concealment: 8,
   lamps: 8,
-  navCells: 3000,
+  navCells: 5800,
 });
 
 const VIEW_SCALE = 1.5;
@@ -673,7 +678,7 @@ export const MOMENTUM = Object.freeze({
 });
 
 export const OBJECTIVES = Object.freeze({
-  beacon: Object.freeze({ sp: 12, pip: 2 }),
+  beacon: Object.freeze({ sp: 20, pip: 2 }),
   warning: Object.freeze({ lead: 0.75, margin: 0.4 }),
   hunt: Object.freeze({ escapeReach: 2.5 }),
   escort: Object.freeze({ sp: 10, armor: "medium", hull: "medium", speed: 2.4, lookAhead: 2.8, blockGap: 0.45, waypointReach: 0.6 }),
@@ -757,8 +762,8 @@ export const DIRECTOR = Object.freeze({
   squad: Object.freeze({ size: 3, room: 2, gap: 0.6 }),
   field: 6,
   intermission: 15,
-  spawnSpread: 3,
-  spawnGap: 2.4,
+  spawnSpread: 6,
+  spawnGap: 5,
   spawnTries: 24,
   gateWarning: 0.8,
   paced: Object.freeze({ end: 0.85, slack: 1.6, ahead: 3 }),

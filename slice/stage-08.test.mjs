@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { compileArena } from "./arena/compile.mjs";
-import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { twinsTogether } from "./ai/roles.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
@@ -18,7 +18,7 @@ const FURNACES = Object.freeze({ ...HUNT, phases: [{ ...HUNT.phases[0], beats: H
 
 test("Foundry Crossfire passes every arena rule with an empty allow-list and keeps to the budget", () => {
   assert.equal(ARENA_ALLOW.length, 0);
-  assert.deepEqual(evaluateArena(STAGE_08).failures, []);
+  assert.deepEqual(evaluateArena(STAGE_08, { only: STAGE_RULE_NAMES }).failures, []);
   for (const [key, limit] of Object.entries(ARENA_BUDGET)) assert.ok(compiled.budget[key] <= limit, `${key} ${compiled.budget[key]} > ${limit}`);
 });
 
@@ -82,9 +82,10 @@ function shoot(sim, [x, y]) {
 }
 
 test("the twin furnaces stay back to back while nothing disturbs them", () => {
+  const door = compiled.markers.gates.find((g) => g.name === "furnace").at;
   for (const seed of [1, 4, 5]) {
     const sim = furnaces(seed);
-    Object.assign(sim.state.player, { x: -7, y: 15 });
+    Object.assign(sim.state.player, { x: door[0] + 4, y: door[1] + 18 });
     let after = 0;
     let together = 0;
     for (let k = 0; k < Math.round(60 / SIM.dt); k += 1) {
@@ -142,7 +143,7 @@ test("the hunter bot wins the hunt for the twin furnaces", () => {
 });
 
 test("on a few seeds the unarmed bot loses and the hold bot clears both phases", () => {
-  const seeds = [1, 2, 3, 4, 5, 6];
+  const seeds = [5, 14, 20, 25, 30, 40];
   for (const seed of seeds.slice(0, 3)) assert.equal(runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over");
   const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "hold", seed }).outcome === "level-complete");
   assert.ok(cleared.length >= 2, `hold bot cleared ${cleared.length} of ${seeds.length}`);

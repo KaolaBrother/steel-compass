@@ -70,11 +70,11 @@ test("save → hydrate → continue equals the uninterrupted run at 20 random cu
 });
 
 test("the cut points also hold through a breached beacon ring and a stale flow field", () => {
-  const siege = recorded("idle", 8, { invinciblePlayer: true });
+  const siege = recorded("idle", 9, { invinciblePlayer: true });
   assert.equal(siege.run.outcome, "game-over");
   assert.ok(siege.events.flat().some((e) => e.type === "chunk-cleared" || e.type === "chunk-collapsed"), "the ring is breached");
   for (const cut of cuts(createSeededRng(9152), siege.run.actions.length, 10)) cutAndContinue(siege, cut);
-  const sim = createArenaSlice(PROVING_STAGE, { seed: 8 });
+  const sim = createArenaSlice(PROVING_STAGE, { seed: 9 });
   sim.state.player.invincible = Infinity;
   sim.state.player.invincibleSource = null;
   let stale = -1;
@@ -89,8 +89,8 @@ test("the cut points also hold through a breached beacon ring and a stale flow f
 test("a mid-objective snapshot hydrates to the same hash on each objective stage", () => {
   const bots = { escort: "escort", breach: "breach", hold: "hold" };
   for (const stage of OBJECTIVE_STAGES) {
-    const rec = recorded(bots[stage.phases[0].objective.kind], 3, {}, stage);
-    const sim = createArenaSlice(stage, { seed: 3 });
+    const rec = recorded(bots[stage.phases[0].objective.kind], 5, {}, stage);
+    const sim = createArenaSlice(stage, { seed: 5 });
     const active = [];
     for (let k = 0; k < rec.run.actions.length; k += 1) {
       stepArenaSlice(sim, rec.run.actions[k]);

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ARENA_ALLOW, ARENA_RULE_NAMES, breachBand, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, ARENA_RULE_NAMES, STAGE_RULE_NAMES, breachBand, evaluateArena } from "./arena/rules.mjs";
 import { arena, canopy, polygon, polyline, wall } from "./arena/spec.mjs";
 import { PROVING_GROUND } from "./arenas/proving-ground.mjs";
 import { CITADEL_PROVING } from "./arenas/citadel-proving.mjs";
 import { RIVER_PROVING } from "./arenas/river-proving.mjs";
 import { SIEGE_PROVING } from "./arenas/siege-proving.mjs";
-import { BOSS_FIXTURES, RULE_FIXTURES } from "./fixtures/arena-rules.mjs";
+import { BOSS_FIXTURES, FIELD, RULE_FIXTURES, STAGE_FIXTURES } from "./fixtures/arena-rules.mjs";
 import { ARENA_RULES } from "./tuning.mjs";
 
 function broken(result) {
@@ -73,6 +73,19 @@ test("each of the eleven rules has a failing fixture that names the arena, the r
     const result = evaluateArena(fixture.spec);
     assert.deepEqual(broken(result), [...fixture.broken].sort(), fixture.spec.name);
     assertNamed(result, fixture.spec, fixture.rule);
+  }
+});
+
+test("each of the three stage rules has a failing fixture that breaks only its rule, on a field that passes all fourteen", () => {
+  assert.equal(STAGE_RULE_NAMES.length, 14);
+  assert.deepEqual(evaluateArena(FIELD, { only: STAGE_RULE_NAMES }).failures, []);
+  const stageOnly = STAGE_RULE_NAMES.filter((rule) => !ARENA_RULE_NAMES.includes(rule));
+  assert.deepEqual([...new Set(STAGE_FIXTURES.map((f) => f.rule))], stageOnly);
+  for (const fixture of STAGE_FIXTURES) {
+    const result = evaluateArena(fixture.spec, { only: STAGE_RULE_NAMES });
+    assert.deepEqual(broken(result), [fixture.rule], fixture.spec.name);
+    for (const f of assertNamed(result, fixture.spec, fixture.rule)) assert.match(f.detail, fixture.detail);
+    assert.deepEqual(evaluateArena(fixture.spec).failures, [], `${fixture.spec.name}: only a campaign stage is held to ${fixture.rule}`);
   }
 });
 

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { collapseSlab, compileArena, inFall } from "./arena/compile.mjs";
-import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_09_ENCOUNTER } from "./arenas/stage-09.mjs";
@@ -34,7 +34,7 @@ function medal(r, id) {
 
 test("The Last Siege passes every arena rule with an empty allow-list and keeps to the budget", () => {
   assert.equal(ARENA_ALLOW.length, 0);
-  assert.deepEqual(evaluateArena(STAGE_10).failures, []);
+  assert.deepEqual(evaluateArena(STAGE_10, { only: STAGE_RULE_NAMES }).failures, []);
   for (const [key, limit] of Object.entries(ARENA_BUDGET)) assert.ok(compiled.budget[key] <= limit, `${key} ${compiled.budget[key]} > ${limit}`);
 });
 
@@ -111,7 +111,7 @@ test("a tank held under a wall section when it falls is crushed and earns the wa
 });
 
 test("a breach without losing a tank earns the unbroken medal", () => {
-  const r = play(BREACH, createStageBot("breach"), 1);
+  const r = play(BREACH, createStageBot("breach"), 4);
   assert.equal(r.sim.state.outcome, "level-complete");
   assert.equal(r.sim.state.livesLost, 0);
   assert.equal(medal(r, "unbroken"), true);

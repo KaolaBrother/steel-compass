@@ -170,13 +170,19 @@ function onLane(planner, tank) {
   return i >= 0 && planner.nav.lane[i] !== 0;
 }
 
+function inReach(brain, d) {
+  return d <= (brain.role === "sniper" ? FIRE.range : FIRE.engage);
+}
+
 function engage(squad, brain, tank, player, time) {
   const p = brain.perception;
   const order = brain.order;
   order.point = null;
   order.face = null;
   if (p.sees) {
-    const token = requestToken(squad, brain.id, time);
+    const near = inReach(brain, dist(tank.x, tank.y, player.x, player.y));
+    if (!near) releaseToken(squad, brain.id, time);
+    const token = near && requestToken(squad, brain.id, time);
     order.target = player;
     order.fire = token;
     order.ready = token && sightReady(p, time);
@@ -226,11 +232,11 @@ function breachChunk(squad, tank) {
   return null;
 }
 
-function beaconAim(squad, tank) {
+function beaconAim(squad, brain, tank) {
   const b = squad.target;
   if (!b || !(b.sp > 0)) return null;
   const d = dist(tank.x, tank.y, b.x, b.y);
-  if (d > FIRE.range) return null;
+  if (!inReach(brain, d)) return null;
   if (lineOfFire(squad.planner, tank.x, tank.y, tank.tier, b.x, b.y, b.tier)) return { target: b, point: null };
   if (d > ROLES.assault.breach) return null;
   const chunk = chunkBetween(squad, tank, b);
@@ -240,7 +246,7 @@ function beaconAim(squad, tank) {
 function assault(squad, brain, tank, player, time) {
   engage(squad, brain, tank, player, time);
   brain.goal = { at: squad.objective, key: "objective", radius: ROLES.assault.arrive, breach: true };
-  const aim = brain.order.fire ? null : beaconAim(squad, tank);
+  const aim = brain.order.fire ? null : beaconAim(squad, brain, tank);
   if (aim) {
     const order = brain.order;
     order.target = aim.target;

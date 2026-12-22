@@ -137,8 +137,8 @@ test("a hidden ghost is dropped from poses and the HUD entities", () => {
   runUntil(session, createStageBot("hunter"), (sim) => sim.state.enemies.some((t) => t.ghost === true), 5 / SIM.dt);
   const ghost = state.enemies.find((t) => t.ghost === true);
   assert.ok(ghost, "the ghost spawns in the hunt phase");
-  ghost.x = -15.5;
-  ghost.y = 0.5;
+  const canopy = session.sim.ctx.compiled.cover.find((c) => c.kind === "canopy");
+  [ghost.x, ghost.y] = canopy.shape.circle;
   ghost.revealUntil = -Infinity;
   session.step({});
   assert.equal(ghost.hidden, true, "under canopy with no reveal pending the ghost is hidden");

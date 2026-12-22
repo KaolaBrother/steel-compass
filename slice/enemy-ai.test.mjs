@@ -181,6 +181,38 @@ test("no enemy fires before its sight delay and its 0.3 s glint have run", () =>
   }
 });
 
+test("an ordinary enemy that sees the player at 25 m holds its fire until it is inside its engage range; a sniper fires from 25 m", () => {
+  const a = yard();
+  const planner = createPlanner(a);
+  const steps = Math.round(4 / SIM.dt);
+  const watch = (unit, role, distance) => {
+    const enemy = tankIn(planner, 1, "enemy", unit, 0, -12);
+    const player = tankIn(planner, 0, "player", "player", 0, -12 + distance);
+    const tanks = [player, enemy];
+    const squad = createSquad(a, planner, { level: 2, intel: player });
+    const brain = createBrain(enemy, role, createSeededRng(4));
+    const seen = { sees: 0, glints: 0, shots: 0, tokens: 0 };
+    for (let step = 0; step < steps; step += 1) {
+      const time = step * SIM.dt;
+      const events = [];
+      thinkSquad(squad, [brain], tanks, player, time, step, events);
+      seen.shots += fireSquad(squad, [brain], tanks, player, time, events).length;
+      seen.glints += events.filter((e) => e.type === "barrel-glint").length;
+      seen.sees += brain.perception.sees ? 1 : 0;
+      seen.tokens = Math.max(seen.tokens, squad.tokens.size);
+    }
+    return seen;
+  };
+  assert.ok(FIRE.engage < 25 && 25 < FIRE.range);
+  for (const [unit, role] of [["basic", "hunter"], ["basic", "assault"], ["power", "hunter"], ["fast", "flanker"], ["armor", "bulwark"]]) {
+    assert.deepEqual(watch(unit, role, 25), { sees: steps, glints: 0, shots: 0, tokens: 0 }, `${role} at 25 m sees the player, holds its fire and takes no attack token`);
+    assert.equal(watch(unit, role, FIRE.engage + 0.5).shots, 0, `${role} just outside its engage range`);
+    assert.ok(watch(unit, role, FIRE.engage - 0.5).shots > 0, `${role} fires inside its engage range`);
+  }
+  assert.ok(watch("rail", "sniper", 25).shots > 0, "a sniper fires from 25 m");
+  assert.equal(watch("rail", "sniper", FIRE.range + 0.5).shots, 0, "a sniper holds beyond the fire range");
+});
+
 test("attack tokens cap at two, three from stage 7, and rotate after their hold", () => {
   assert.equal(tokenCap(1), TOKENS.cap);
   assert.equal(tokenCap(6), 2);

@@ -14,9 +14,9 @@
     "mutators": [],
     "arena": {
       "name": "运河大桥 · Canal Bridge",
-      "revision": "c89b59dd1d189075"
+      "revision": "29c2d8dfe18088f5"
     },
-    "revision": "38d9eb63f1db1a8f",
+    "revision": "8e7f35965a0d532c",
     "score": 900,
     "lives": 3,
     "seed": 104,
@@ -27,52 +27,20 @@
     },
     "state": {
       "table": [
-        [
-          -4.5,
-          8
-        ],
-        [
-          -4.5,
-          8
-        ],
-        [
-          "north",
-          "west"
-        ]
-      ],
-      "root": {
-        "rng": 2079754405,
-        "seed": 104,
-        "step": 480,
-        "time": 8,
-        "outcome": null,
-        "cause": null,
-        "score": 900,
-        "livesLost": 0,
-        "tally": {
-          "kills": {
-            "basic": 2,
-            "fast": 1
-          },
-          "chainBonus": 500,
-          "bestChain": 3
-        },
-        "player": {
+        {
           "id": 0,
           "faction": "player",
           "hull": "vanguard",
-          "x": -4.366136659227666,
-          "y": 6.9517403671417055,
+          "x": -5.266185288579423,
+          "y": 9.380078411469395,
           "tier": 0,
           "h": 0,
-          "fx": -0.9751303943303281,
-          "fy": -0.22163193373965512,
-          "tx": 0.6150317986938771,
-          "ty": -0.7885023060177911,
+          "fx": 0.9125093245149513,
+          "fy": 0.40905590409290915,
+          "tx": 0.5419479568267588,
+          "ty": -0.8404120489922201,
           "vx": 0,
-          "vy": {
-            "$n": "-0"
-          },
+          "vy": 0,
           "drive": 0,
           "reverseTimer": 0,
           "unit": "player",
@@ -100,6 +68,38 @@
             "demolition": 0
           }
         },
+        [
+          -5,
+          9.5
+        ],
+        [
+          -5,
+          9.5
+        ],
+        [
+          "west"
+        ]
+      ],
+      "root": {
+        "rng": 1575801129,
+        "seed": 104,
+        "step": 960,
+        "time": 16,
+        "outcome": null,
+        "cause": null,
+        "score": 900,
+        "livesLost": 0,
+        "tally": {
+          "kills": {
+            "basic": 2,
+            "fast": 1
+          },
+          "chainBonus": 500,
+          "bestChain": 3
+        },
+        "player": {
+          "$r": 0
+        },
         "alive": true,
         "respawnAt": null,
         "spawnHeading": [
@@ -108,16 +108,16 @@
         ],
         "playerFc": {
           "target": null,
-          "sx": 0.5384696379592881,
-          "sy": -0.8426449127574398,
+          "sx": 0.41220764764080586,
+          "sy": -0.9110899270798867,
           "solved": false,
           "exact": true,
-          "reload": 0,
+          "reload": 0.3833333333333331,
           "glint": 0
         },
         "bigGun": {
-          "charges": 3,
-          "timer": 1.0833333333333344
+          "charges": 0,
+          "timer": 0.9500000000000013
         },
         "drones": [
           {
@@ -141,17 +141,17 @@
             "id": 4,
             "faction": "enemy",
             "hull": "medium",
-            "x": 23.61891547844375,
-            "y": -7.186421445804793,
+            "x": 21.998430413187258,
+            "y": -12.681459860188873,
             "tier": 0,
             "h": 0,
-            "fx": -0.859086548872334,
-            "fy": 0.5118303444957353,
-            "tx": -0.6861057210458263,
-            "ty": 0.7275018484843778,
-            "vx": 8.366411346290471e-25,
-            "vy": 1.4042683336823745e-24,
-            "drive": 0,
+            "fx": -0.8344646097517324,
+            "fy": 0.5510615347417102,
+            "tx": -0.7966531127978762,
+            "ty": 0.6044367773964903,
+            "vx": -3.254411978031756,
+            "vy": 2.1491399854926696,
+            "drive": 3.9,
             "reverseTimer": 0,
             "unit": "aegis",
             "armor": "medium",
@@ -159,24 +159,24 @@
             "sp": 6,
             "spMax": 6,
             "invincible": 0,
-            "wardAt": 8.7
+            "wardAt": 13.933333333333334
           },
           {
             "id": 5,
             "faction": "enemy",
             "hull": "light",
-            "x": 21.403422533574116,
-            "y": -5.637200572166022,
+            "x": 3.9011352167054785,
+            "y": -4.89108973928763,
             "tier": 0,
             "h": 0,
-            "fx": -0.036137758496451754,
-            "fy": 0.9993468178819865,
-            "tx": -0.8083515160306319,
-            "ty": 0.5887001159597127,
-            "vx": 0.11744771511346824,
-            "vy": -3.2478771581164576,
-            "drive": -3.2500000000000013,
-            "reverseTimer": 0.24999999999999997,
+            "fx": -0.9125093245149513,
+            "fy": 0.40905590409290915,
+            "tx": -0.5404654689490113,
+            "ty": 0.841366196655015,
+            "vx": -5.21955333622552,
+            "vy": 2.33979977141144,
+            "drive": 5.719999999999999,
+            "reverseTimer": 0,
             "unit": "basic",
             "armor": "light",
             "gun": "light",
@@ -197,17 +197,17 @@
             "id": 6,
             "faction": "enemy",
             "hull": "light",
-            "x": 12.247965114360426,
-            "y": -11.499702508149667,
+            "x": 14.872467075073528,
+            "y": -7.575734997680075,
             "tier": 0,
             "h": 0,
-            "fx": -0.7071067811865475,
-            "fy": 0.7071067811865475,
-            "tx": -0.7910362039619339,
-            "ty": 0.6117693389027385,
-            "vx": -3.111269837220808,
-            "vy": 3.111269837220808,
-            "drive": 4.399999999999999,
+            "fx": -0.8083965546241219,
+            "fy": 0.5886382679301858,
+            "tx": -0.8766701427167723,
+            "ty": 0.48109194637714947,
+            "vx": -3.5569448403461363,
+            "vy": 2.5900083788928177,
+            "drive": 4.4,
             "reverseTimer": 0,
             "unit": "basic",
             "armor": "light",
@@ -240,88 +240,54 @@
             "navigator": {
               "path": {
                 "revision": 0,
-                "target": 882,
+                "target": 1652,
                 "breach": false,
-                "cost": 19.5,
+                "cost": 7,
                 "cells": [
-                  778,
-                  830,
-                  882
+                  1428,
+                  1427,
+                  1426,
+                  1425,
+                  1424,
+                  1500,
+                  1576,
+                  1652
                 ],
                 "points": [
                   [
-                    24.163865921996546,
-                    -8.702077191194386
+                    22.804731876568226,
+                    -13.227905220523049
                   ],
                   [
-                    24.100554229756813,
-                    -6.537006378015586
+                    18.097243961991573,
+                    -10.094474989021935
                   ]
                 ]
               },
               "index": 1,
-              "goalX": 24.100554229756813,
-              "goalY": -6.537006378015586,
-              "plannedAt": 6.683333333333334,
-              "avoid": [
-                723,
-                724,
-                774,
-                775,
-                776,
-                827,
-                828,
-                725,
-                777,
-                778,
-                829,
-                830,
-                831,
-                879,
-                880,
-                881,
-                882,
-                931,
-                932,
-                933,
-                934,
-                461,
-                462,
-                463,
-                512,
-                513,
-                514,
-                515,
-                516,
-                564,
-                565,
-                566,
-                567,
-                568,
-                616,
-                617,
-                618,
-                619,
-                620,
-                669,
-                670,
-                671
-              ],
-              "avoidUntil": 9.283333333333333,
+              "goalX": 18.097243961991573,
+              "goalY": -10.094474989021935,
+              "plannedAt": 15.75,
+              "avoid": [],
+              "avoidUntil": {
+                "$n": "-Infinity"
+              },
               "stall": {
-                "ax": 23.61891547844375,
-                "ay": -7.186421445804793,
-                "at": 7.983333333333333,
+                "ax": 22.21539121172271,
+                "ay": -12.824735859221718,
+                "at": 15.933333333333334,
                 "level": 0,
-                "rungAt": 5.283333333333333,
+                "rungAt": {
+                  "$n": "-Infinity"
+                },
                 "reverseUntil": {
                   "$n": "-Infinity"
                 },
                 "reversing": false,
-                "count": 1
+                "count": 0
               },
-              "replans": 5,
-              "wants": false
+              "replans": 17,
+              "wants": true
             },
             "fc": {
               "target": null,
@@ -355,10 +321,16 @@
               "$n": "-Infinity"
             },
             "engaged": false,
-            "goal": null,
+            "goal": {
+              "at": [
+                17.227032091840886,
+                -9.550656905828516
+              ],
+              "radius": 1.2
+            },
             "face": [
-              -27.985052137671417,
-              14.1381618129465
+              -27.318855901400543,
+              22.097357271416477
             ]
           },
           {
@@ -368,159 +340,68 @@
               "$x": "random"
             },
             "perception": {
-              "sees": false,
-              "sightAt": {
-                "$n": "-Infinity"
-              },
-              "delay": 0,
-              "lastX": 0,
-              "lastY": 0,
-              "lastAt": {
-                "$n": "-Infinity"
-              },
-              "known": false
+              "sees": true,
+              "sightAt": 15.65,
+              "delay": 0.508998470462393,
+              "lastX": -5.266185288579423,
+              "lastY": 9.380078411469395,
+              "lastAt": 15.983333333333333,
+              "known": true
             },
             "navigator": {
-              "path": {
-                "revision": 0,
-                "target": 1633,
-                "breach": true,
-                "cost": 56.625,
-                "cells": [
-                  931,
-                  879,
-                  878,
-                  826,
-                  825,
-                  824,
-                  772,
-                  771,
-                  770,
-                  769,
-                  768,
-                  767,
-                  766,
-                  765,
-                  764,
-                  763,
-                  762,
-                  761,
-                  760,
-                  759,
-                  758,
-                  757,
-                  756,
-                  808,
-                  860,
-                  912,
-                  964,
-                  963,
-                  1015,
-                  1067,
-                  1066,
-                  1118,
-                  1170,
-                  1169,
-                  1221,
-                  1273,
-                  1272,
-                  1324,
-                  1376,
-                  1375,
-                  1427,
-                  1479,
-                  1531,
-                  1530,
-                  1582,
-                  1581,
-                  1633
-                ],
-                "points": [
-                  [
-                    21.38776283822565,
-                    -5.204150284417161
-                  ],
-                  [
-                    17.5,
-                    -8.5
-                  ],
-                  [
-                    1.5,
-                    -4.5
-                  ],
-                  [
-                    -4.5,
-                    8
-                  ]
-                ]
+              "path": null,
+              "index": 0,
+              "goalX": 0,
+              "goalY": 0,
+              "plannedAt": {
+                "$n": "-Infinity"
               },
-              "index": 1,
-              "goalX": -4.5,
-              "goalY": 8,
-              "plannedAt": 7.75,
-              "avoid": [
-                776,
-                777,
-                827,
-                828,
-                829,
-                880,
-                881,
-                620,
-                621,
-                671,
-                672,
-                673,
-                674,
-                722,
-                723,
-                724,
-                725,
-                726,
-                774,
-                775,
-                778
-              ],
-              "avoidUntil": 9.733333333333334,
+              "avoid": [],
+              "avoidUntil": {
+                "$n": "-Infinity"
+              },
               "stall": {
-                "ax": 21.38776283822565,
-                "ay": -5.204150284417161,
-                "at": 7.75,
+                "ax": 4.250694527341662,
+                "ay": -5.041864554181808,
+                "at": 15.933333333333334,
                 "level": 0,
-                "rungAt": 5.733333333333333,
+                "rungAt": {
+                  "$n": "-Infinity"
+                },
                 "reverseUntil": {
                   "$n": "-Infinity"
                 },
                 "reversing": false,
-                "count": 1
+                "count": 0
               },
-              "replans": 3,
+              "replans": 0,
               "wants": true
             },
             "fc": {
               "target": null,
-              "sx": 0,
-              "sy": 0,
-              "solved": false,
+              "sx": -0.5404654689490113,
+              "sy": 0.841366196655015,
+              "solved": true,
               "exact": false,
               "reload": 0,
               "glint": 0
             },
             "order": {
-              "target": null,
+              "target": {
+                "$r": 0
+              },
               "point": null,
               "face": null,
-              "fire": false,
+              "fire": true,
               "ready": false
             },
             "special": null,
             "shots": 0,
             "spot": null,
-            "yieldAt": [
-              21.44265626756424,
-              -5.2063012187886635
-            ],
-            "yieldUntil": 7.75,
+            "yieldAt": null,
+            "yieldUntil": {
+              "$n": "-Infinity"
+            },
             "settleUntil": {
               "$n": "-Infinity"
             },
@@ -532,7 +413,7 @@
             "engaged": false,
             "goal": {
               "at": {
-                "$r": 0
+                "$r": 1
               },
               "key": "objective",
               "radius": 3,
@@ -572,9 +453,9 @@
                 "$n": "-Infinity"
               },
               "stall": {
-                "ax": 12.455383103508481,
-                "ay": -11.707120497297723,
-                "at": 7.933333333333334,
+                "ax": 15.230027493287862,
+                "ay": -7.83179060582544,
+                "at": 15.9,
                 "level": 0,
                 "rungAt": {
                   "$n": "-Infinity"
@@ -622,7 +503,7 @@
             "engaged": false,
             "goal": {
               "at": {
-                "$r": 0
+                "$r": 1
               },
               "key": "objective",
               "radius": 3,
@@ -652,21 +533,26 @@
           "level": 4,
           "cap": 2,
           "tokens": {
-            "$m": []
+            "$m": [
+              [
+                5,
+                19.65
+              ]
+            ]
           },
           "cooldown": {
             "$m": [
               [
                 2,
-                5.666666666666667
-              ],
-              [
-                3,
-                5.783333333333333
+                9.916666666666666
               ],
               [
                 1,
-                5.8
+                11.933333333333334
+              ],
+              [
+                3,
+                15.366666666666667
               ]
             ]
           },
@@ -675,22 +561,49 @@
             "$s": []
           },
           "objective": {
-            "$r": 0
+            "$r": 1
           },
           "known": {
-            "x": -4.366136659227666,
-            "y": 6.9517403671417055,
-            "fx": -0.9751303943303281,
-            "fy": -0.22163193373965512,
-            "at": 5.616666666666666
+            "x": -5.266185288579423,
+            "y": 9.380078411469395,
+            "fx": 0.9125093245149513,
+            "fy": 0.40905590409290915,
+            "at": 15.983333333333333
           }
         },
         "shells": {
-          "shells": [],
-          "nextShellId": 4
+          "shells": [
+            {
+              "id": 15,
+              "owner": 0,
+              "faction": "player",
+              "x": -2.316991561018848,
+              "y": 5.178487347547483,
+              "h": 0,
+              "dx": 0.5745182586156963,
+              "dy": -0.8184917656990741,
+              "speed": 22,
+              "damage": 9,
+              "radius": 0.12,
+              "originTier": 0,
+              "tier": 0,
+              "bounces": 1,
+              "pierced": -1,
+              "range": 54.86666666666666,
+              "bounced": false,
+              "bounceDamage": 1,
+              "frontShift": 0,
+              "splash": 1.75,
+              "he": false,
+              "pierceFront": false,
+              "kind": "big",
+              "breach": true
+            }
+          ],
+          "nextShellId": 16
         },
         "world": {
-          "step": 480,
+          "step": 960,
           "worldRevision": 0,
           "sightRevision": 0,
           "rng": 1289422451,
@@ -710,30 +623,55 @@
               "id": 2,
               "state": "whole",
               "hits": 0
+            },
+            {
+              "id": 3,
+              "state": "whole",
+              "hits": 0
             }
           ],
           "props": [
             {
               "id": 0,
               "kind": "bridge",
-              "t": 7.999999999999977,
+              "t": 16.000000000000373,
               "state": "intact",
               "sp": 16
             },
             {
               "id": 1,
               "kind": "topple",
-              "t": 7.999999999999977,
+              "t": 16.000000000000373,
               "state": "standing",
               "dir": -1
             },
             {
               "id": 2,
               "kind": "pipeline",
-              "t": 7.999999999999977,
+              "t": 16.000000000000373,
               "state": "intact",
               "tick": null,
               "sections": [
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
+                {
+                  "state": "intact",
+                  "due": null,
+                  "fire": null
+                },
                 {
                   "state": "intact",
                   "due": null,
@@ -774,21 +712,21 @@
             {
               "id": 3,
               "kind": "barrel",
-              "t": 7.999999999999977,
+              "t": 16.000000000000373,
               "state": "idle",
               "fuse": null
             },
             {
               "id": 4,
               "kind": "barrel",
-              "t": 7.999999999999977,
+              "t": 16.000000000000373,
               "state": "idle",
               "fuse": null
             },
             {
               "id": 5,
               "kind": "barrel",
-              "t": 7.999999999999977,
+              "t": 16.000000000000373,
               "state": "idle",
               "fuse": null
             }
@@ -796,7 +734,14 @@
           "cover": [],
           "fires": [],
           "broken": [],
-          "storm": null
+          "storm": {
+            "front": 0,
+            "s": -29.130668923347073,
+            "lo": -36.13066892334707,
+            "hi": -22.130668923347073,
+            "ux": -0.5144957554275266,
+            "uy": 0.8574929257125443
+          }
         },
         "missiles": {
           "missiles": [],
@@ -823,7 +768,7 @@
           }
         },
         "upgrades": {
-          "step": 480,
+          "step": 960,
           "rng": 170138108,
           "deck": [
             8,
@@ -867,7 +812,7 @@
           "momentum": {
             "chain": {
               "multiplier": 3,
-              "lastKillAt": 5.616666666666666
+              "lastKillAt": 13.866666666666667
             },
             "overdrive": {
               "active": false,
@@ -880,10 +825,10 @@
         "objective": {
           "kind": "hold",
           "status": "active",
-          "progress": 0.0423758865248226,
+          "progress": 0.16666666666666968,
           "markers": [
             {
-              "$r": 1
+              "$r": 2
             }
           ],
           "cause": null,
@@ -891,21 +836,21 @@
             {
               "name": "桥头",
               "at": {
-                "$r": 1
+                "$r": 2
               },
               "radius": 3.5,
-              "seconds": 47,
+              "seconds": 40,
               "form": null,
-              "fill": 3.983333333333324
+              "fill": 13.333333333333576
             },
             {
               "name": "渡口",
               "at": [
-                -13.5,
-                -0.5
+                -22,
+                1
               ],
               "radius": 3.5,
-              "seconds": 42,
+              "seconds": 38,
               "form": null,
               "fill": 0
             }
@@ -917,15 +862,15 @@
         "director": {
           "phase": 0,
           "phaseAt": 0,
-          "cap": 5,
+          "cap": 4,
           "fired": [
             true,
-            false,
+            true,
             true,
             false,
             false,
             false,
-            true,
+            false,
             false,
             false,
             false,
@@ -933,49 +878,49 @@
           ],
           "queue": [
             {
-              "beat": 6,
+              "beat": 1,
               "slot": 0,
               "mates": 3,
-              "unit": "basic",
-              "role": "assault",
-              "gate": "north",
+              "unit": "fast",
+              "role": "hunter",
+              "gate": "west",
               "gates": {
-                "$r": 2
+                "$r": 3
               },
               "mark": false,
               "carrier": null,
               "sp": 2
             },
             {
-              "beat": 6,
+              "beat": 1,
               "slot": 1,
               "mates": 0,
-              "unit": "mender",
+              "unit": "fast",
               "role": null,
-              "gate": "north",
+              "gate": "west",
               "gates": {
-                "$r": 2
+                "$r": 3
               },
               "mark": false,
               "carrier": null,
-              "sp": 4
+              "sp": 2
             },
             {
-              "beat": 6,
+              "beat": 1,
               "slot": 2,
               "mates": 0,
               "unit": "basic",
-              "role": "hunter",
-              "gate": "north",
+              "role": "assault",
+              "gate": "west",
               "gates": {
-                "$r": 2
+                "$r": 3
               },
               "mark": false,
-              "carrier": null,
+              "carrier": "support-charge",
               "sp": 2
             }
           ],
-          "timer": -1.1999999999999986,
+          "timer": -3.533333333333324,
           "spawned": 6,
           "blocked": 0,
           "emptySince": null
@@ -1001,16 +946,16 @@
     },
     "nav": {
       "revision": 0,
-      "lastBuild": 296,
-      "builds": 9,
+      "lastBuild": 351,
+      "builds": 3,
       "fields": [
         {
           "key": "objective",
           "revision": 0,
-          "goal": 1633,
+          "goal": 3149,
           "at": [
-            -4.5,
-            8
+            -5,
+            9.5
           ],
           "radius": 3,
           "breach": true,
@@ -1019,14 +964,14 @@
         {
           "key": "player",
           "revision": 0,
-          "goal": 1529,
+          "goal": 3148,
           "at": [
-            -4.366136659227666,
-            6.9517403671417055
+            -5.266185288579423,
+            9.380078411469395
           ],
           "radius": 7,
           "breach": false,
-          "step": 296
+          "step": 351
         }
       ]
     }

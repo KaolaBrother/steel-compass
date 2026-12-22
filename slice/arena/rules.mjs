@@ -1,7 +1,7 @@
-import { pointInShape } from "../geom.mjs";
+import { pointInPolygon, pointInShape } from "../geom.mjs";
 import { createWorld } from "../kinematics.mjs";
 import { lineCost as navLineCost, navLinked, sightSolids } from "../nav.mjs";
-import { ARENA_BUDGET, ARENA_RULES } from "../tuning.mjs";
+import { ARENA_BUDGET, ARENA_RULES, FIRE } from "../tuning.mjs";
 import { compileArena, navCellCentre, navCellIndex } from "./compile.mjs";
 
 export const ARENA_RULE_NAMES = Object.freeze([
@@ -17,6 +17,7 @@ export const ARENA_RULE_NAMES = Object.freeze([
   "not-a-grid",
   "budget",
 ]);
+export const STAGE_RULE_NAMES = Object.freeze([...ARENA_RULE_NAMES, "front", "gate-room", "open-ground"]);
 
 export const ARENA_ALLOW = Object.freeze([]);
 
@@ -265,6 +266,7 @@ function fairStartRule(ctx, measures) {
     ...ctx.compiled.markers.perches.map((p, k) => ({ name: `perch ${k}`, at: p })),
   ];
   for (const w of watchers) {
+    if (Math.hypot(w.at[0] - start[0], w.at[1] - start[1]) > FIRE.range) continue;
     const wi = navCellIndex(nav, w.at[0], w.at[1]);
     const wtier = wi >= 0 ? nav.tier[wi] : 0;
     if (!lineBlocked(ctx, w.at[0], w.at[1], wtier, start[0], start[1], stier, true)) {
@@ -274,19 +276,88 @@ function fairStartRule(ctx, measures) {
   return failures;
 }
 
-export function mirrorShares(nav) {
-  const { columns, rows, blocked } = nav;
-  let lr = 0;
-  let tb = 0;
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < columns; c += 1) {
-      const v = blocked[r * columns + c];
-      if (v === blocked[r * columns + (columns - 1 - c)]) lr += 1;
-      if (v === blocked[(rows - 1 - r) * columns + c]) tb += 1;
+export function gateArc(from, gates) {
+  const bearings = gates.map((g) => Math.atan2(g.at[1] - from[1], g.at[0] - from[0]) / DEG).sort((a, b) => a - b);
+  let gap = 0;
+  for (let i = 0; i < bearings.length; i += 1) {
+    const next = i + 1 < bearings.length ? bearings[i + 1] : bearings[0] + 360;
+    gap = Math.max(gap, next - bearings[i]);
+  }
+  return 360 - gap;
+}
+
+function frontRule(ctx, measures) {
+  const failures = [];
+  const m = ctx.compiled.markers;
+  const held = [
+    { name: "start", at: m.start },
+    ...(m.beacon ? [{ name: "beacon", at: m.beacon }] : []),
+    ...ctx.spec.markers.objectives.filter((o) => !o.facing),
+  ];
+  measures.front = {};
+  for (const p of held) {
+    const arc = gateArc(p.at, m.gates);
+    measures.front[p.name] = arc;
+    if (arc > ARENA_RULES.frontArc) failures.push(fail(ctx, "front", p.at, `the gates surround the ${p.name} over ${arc.toFixed(0)}°; the limit is ${ARENA_RULES.frontArc}°`));
+  }
+  for (const p of [{ name: "start", at: m.start }, ...(m.beacon ? [{ name: "beacon", at: m.beacon }] : [])]) {
+    for (const g of m.gates) {
+      const d = Math.hypot(g.at[0] - p.at[0], g.at[1] - p.at[1]);
+      if (d < ARENA_RULES.gateDistance) failures.push(fail(ctx, "front", g.at, `gate ${g.name} is ${d.toFixed(1)} m from the ${p.name}; it needs ${ARENA_RULES.gateDistance} m`));
     }
   }
-  const n = columns * rows;
-  return { leftRight: lr / n, topBottom: tb / n };
+  return failures;
+}
+
+function gateRoomRule(ctx) {
+  const { radius, cells } = ARENA_RULES.gateRoom;
+  const failures = [];
+  for (const g of ctx.compiled.markers.gates) {
+    const room = cellsWithin(ctx, g.at, radius, openNow).length;
+    if (room < cells) failures.push(fail(ctx, "gate-room", g.at, `gate ${g.name} opens on ${room} cells within ${radius} m; a squad needs ${cells}`));
+  }
+  return failures;
+}
+
+function openGroundRule(ctx, measures) {
+  const outline = ctx.compiled.outline;
+  const waters = ctx.spec.terrain.filter((t) => t.terrain === "water" || t.terrain === "ravine").map((t) => t.shape);
+  let inside = 0;
+  let land = 0;
+  let open = 0;
+  for (let i = 0; i < ctx.n; i += 1) {
+    const [x, y] = centre(ctx, i);
+    if (!pointInPolygon(outline, x, y)) continue;
+    inside += 1;
+    if (openNow(ctx, i)) {
+      land += 1;
+      open += 1;
+    } else if (!waters.some((w) => pointInShape(w, x, y))) land += 1;
+  }
+  const share = land > 0 ? open / land : 0;
+  measures.ground = { inside, land, open, share };
+  const failures = [];
+  if (inside < ARENA_RULES.ground.cells) failures.push(fail(ctx, "open-ground", middle(ctx), `the arena holds ${inside} cells; it needs ${ARENA_RULES.ground.cells}`));
+  if (share < ARENA_RULES.ground.open) failures.push(fail(ctx, "open-ground", middle(ctx), `${(share * 100).toFixed(1)} % of the land can be driven on; it needs ${ARENA_RULES.ground.open * 100} %`));
+  return failures;
+}
+
+export function mirrorShares(nav) {
+  const { columns, rows, blocked } = nav;
+  const pair = (mirror) => {
+    let both = 0;
+    let either = 0;
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < columns; c += 1) {
+        const a = blocked[r * columns + c];
+        const b = blocked[mirror(r, c)];
+        if (a && b) both += 1;
+        if (a || b) either += 1;
+      }
+    }
+    return either > 0 ? both / either : 0;
+  };
+  return { leftRight: pair((r, c) => r * columns + (columns - 1 - c)), topBottom: pair((r, c) => (rows - 1 - r) * columns + c) };
 }
 
 function asymmetryRule(ctx, measures) {
@@ -296,7 +367,7 @@ function asymmetryRule(ctx, measures) {
   const failures = [];
   for (const [axis, share] of [["left–right", shares.leftRight], ["top–bottom", shares.topBottom]]) {
     if (share > ARENA_RULES.mirrorLimit) {
-      failures.push(fail(ctx, "asymmetry", middle(ctx), `${(share * 100).toFixed(1)} % of the nav cells match their ${axis} mirror cell; the limit is ${ARENA_RULES.mirrorLimit * 100} %`));
+      failures.push(fail(ctx, "asymmetry", middle(ctx), `${(share * 100).toFixed(1)} % of the blocked cells match their ${axis} mirror cell; the limit is ${ARENA_RULES.mirrorLimit * 100} %`));
     }
   }
   return failures;
@@ -549,6 +620,9 @@ const RULES = Object.freeze({
   "two-approaches": twoApproachesRule,
   "breach-cost": breachRule,
   "fair-start": fairStartRule,
+  front: frontRule,
+  "gate-room": gateRoomRule,
+  "open-ground": openGroundRule,
   asymmetry: asymmetryRule,
   identity: identityRule,
   "no-pocket": noPocketRule,

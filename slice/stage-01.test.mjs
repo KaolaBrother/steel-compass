@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { compileArena } from "./arena/compile.mjs";
-import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_01, STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
@@ -14,7 +14,7 @@ const compiled = compileArena(STAGE_01);
 
 test("Market Plaza passes every arena rule with an empty allow-list", () => {
   assert.equal(ARENA_ALLOW.length, 0);
-  const result = evaluateArena(STAGE_01);
+  const result = evaluateArena(STAGE_01, { only: STAGE_RULE_NAMES });
   assert.deepEqual(result.failures, []);
   assert.equal(result.measures.breach, 1);
   assert.ok(result.measures.startExits >= 2);

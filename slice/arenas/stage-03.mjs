@@ -11,37 +11,26 @@ import {
   plateau,
   polygon,
   polyline,
-  ramp,
   sandstorm,
   surface,
   wall,
 } from "../arena/spec.mjs";
+import { rampOn } from "./shapes.mjs";
 
-const WEST = [[-25, -12], [-17, -20.8], [-15, -16], [-12, -9], [-13, 0], [-24, 3]];
-const EAST = [[14.5, -9], [19, -14], [24, -12.5], [24, 1], [16, 2]];
-
-function along(a, b, t) {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-
-function rampOn(a, b, t0, t1, length) {
-  const p = along(a, b, t0);
-  const q = along(a, b, t1);
-  const ex = q[0] - p[0];
-  const ey = q[1] - p[1];
-  const l = Math.hypot(ex, ey);
-  const ox = (ey / l) * length;
-  const oy = (-ex / l) * length;
-  return ramp({ from: 0, to: 1, quad: [[p[0] + ox, p[1] + oy], [q[0] + ox, q[1] + oy], q, p] });
-}
+const WEST = [[-37, -12], [-29, -24], [-24, -19], [-19, -9], [-20, 3], [-37, 6]];
+const EAST = [[21, -10], [27, -18], [37, -14], [37, 4], [23, 5]];
 
 export const BUNKER_SP = 18;
 
 export const BUNKERS = Object.freeze([
-  Object.freeze({ name: "西碉堡", at: Object.freeze([-6, -7]), facing: Object.freeze([-0.15, 1]) }),
-  Object.freeze({ name: "中碉堡", at: Object.freeze([1.5, -9]), facing: Object.freeze([0, 1]) }),
-  Object.freeze({ name: "东碉堡", at: Object.freeze([7.5, -7.8]), facing: Object.freeze([-0.1, 1]) }),
+  Object.freeze({ name: "西碉堡", at: Object.freeze([-9, -9]), facing: Object.freeze([-0.15, 1]) }),
+  Object.freeze({ name: "中碉堡", at: Object.freeze([1, -12]), facing: Object.freeze([0, 1]) }),
+  Object.freeze({ name: "东碉堡", at: Object.freeze([11, -10]), facing: Object.freeze([-0.1, 1]) }),
 ]);
+
+function rearPlate([x, y], a, b) {
+  return wall({ material: "steel", height: "full", path: polyline([[x + a[0], y + a[1]], [x + b[0], y + b[1]]]) });
+}
 
 export const STAGE_03 = arena({
   level: 3,
@@ -49,70 +38,57 @@ export const STAGE_03 = arena({
   biome: "desert",
   landmark: "the arc of steel bunkers across the pass between the two dunes",
   tacticalIdea: "a bunker's front is immune — skim a shell along the pass wall into its rear door, or cross the dune behind it",
-  size: { w: 50, h: 46 },
-  outline: polygon([[-25, -12], [-15, -23], [9, -23], [13, -20], [25, -20], [25, 6], [19, 23], [-13, 23], [-15, 21], [-25, 21]]),
+  size: { w: 76, h: 64 },
+  outline: polygon([[-37, -14], [-26, -30], [12, -32], [20, -28], [37, -27], [38, 8], [29, 29], [-16, 31], [-22, 27], [-37, 25]]),
   terrain: [
     plateau({ tier: 1, shape: polygon(WEST) }),
-    rampOn(WEST[4], WEST[5], 0.04, 0.44, 5),
-    rampOn(WEST[4], WEST[5], 0.58, 0.96, 5),
+    rampOn(WEST[4], WEST[5], 0.06, 0.42, 5),
+    rampOn(WEST[3], WEST[4], 0.22, 0.78, 5),
     plateau({ tier: 1, shape: polygon(EAST) }),
-    rampOn(EAST[4], EAST[0], 0.2, 0.74, 5),
-    rampOn(EAST[3], EAST[4], 0.2, 0.7, 5),
-    surface({ kind: "sand", shape: polygon([[-25, 7], [-13, 5], [-6, 12], [-4, 23], [-25, 20]]) }),
-    surface({ kind: "sand", shape: polygon([[13, 7], [19, 13], [17, 23], [8, 23], [9, 12]]) }),
-    surface({ kind: "road", shape: polygon([[-1, 23], [3, 23], [4, -2], [0, -2]]) }),
+    rampOn(EAST[4], EAST[0], 0.24, 0.72, 5),
+    rampOn(EAST[3], EAST[4], 0.3, 0.72, 5),
+    surface({ kind: "sand", shape: polygon([[-37, 12], [-20, 9], [-10, 17], [-8, 31], [-37, 26]]) }),
+    surface({ kind: "sand", shape: polygon([[20, 12], [30, 17], [27, 30], [12, 30], [14, 17]]) }),
+    surface({ kind: "road", shape: polygon([[-1, 31], [4, 31], [5, -3], [0, -3]]) }),
   ],
   solids: [
-    wall({ material: "steel", height: "full", path: polyline([[-9.18, -12.32], [-7.62, -11.08]]) }),
-    wall({ material: "steel", height: "full", path: polyline([[11.64, -11.74], [9.96, -10.66]]) }),
-    wall({ material: "masonry", height: "full", path: arc(1, 6, 1.2, 0, 360) }),
-    wall({ material: "masonry", height: "full", path: arc(1, 6, 5.5, 200, 255) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[-17, 13], [-14, 15], [-11, 15]]) }),
-    block({ material: "rock", height: "full", shape: circle(-4, -17, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(15.5, -19, 1.3) }),
-    block({ material: "rock", height: "full", shape: circle(-21, 14, 1.4) }),
-    block({ material: "rock", height: "full", shape: circle(7, 15.5, 1.3) }),
-    block({ material: "steel", height: "full", shape: box(-6, 9.5, 3, 2.2, 20) }),
-    block({ material: "rock", height: "full", shape: circle(-21, 0, 1.4) }),
-    block({ material: "rock", height: "full", shape: circle(-8, 17, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(17, 9, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(-1, -13, 1.2) }),
-    block({ material: "rock", height: "full", shape: circle(-19.5, -7, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(12, 4.5, 1.4) }),
-    block({ material: "rock", height: "full", shape: circle(9.5, 20.5, 1.3) }),
-    block({ material: "rock", height: "full", shape: circle(-4, -19, 1.3) }),
-    block({ material: "rock", height: "full", shape: circle(-17.5, -11.5, 1.2) }),
-    block({ material: "rock", height: "full", shape: circle(-3, 17, 1.3) }),
-    block({ material: "rock", height: "full", shape: circle(-6.5, 21, 1.3) }),
-    block({ material: "steel", height: "full", shape: box(-7, 11, 2.6, 2, -25) }),
-    block({ material: "rock", height: "full", shape: circle(3, 13, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(7.5, 7.5, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(3.5, -20.5, 1.5) }),
-    block({ material: "rock", height: "full", shape: circle(6.5, -21.8, 1.4) }),
-    block({ material: "rock", height: "full", shape: circle(-10, 19.5, 1.5) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[-4.9, -7.3], [-1.6, -8.4], [0.4, -8.8]]) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[2.6, -8.9], [4.6, -8.6], [6.4, -8.0]]) }),
-    wall({ material: "sandbag", height: "low", path: polyline([[-4, -3.5], [-1.5, -2]]) }),
-    block({ material: "masonry", height: "full", shape: box(-9, -1, 3.8, 1.4, 74) }),
-    block({ material: "timber", height: "full", shape: box(5, -2, 3.6, 1.6, -18) }),
-    block({ material: "timber", height: "full", shape: box(-14, 9, 3, 1.4, -23) }),
-    block({ material: "masonry", height: "full", shape: box(12, 12, 3.5, 1.6, 44) }),
-    block({ material: "timber", height: "full", shape: box(16, 12, 3, 1.5, 24) }),
+    rearPlate(BUNKERS[0].at, [-3.18, -5.32], [-1.62, -4.08]),
+    rearPlate(BUNKERS[2].at, [4.14, -3.94], [2.46, -2.86]),
+    wall({ material: "masonry", height: "full", path: arc(1, 11, 1.2, 0, 360) }),
+    wall({ material: "masonry", height: "full", path: arc(1, 11, 8, 200, 242) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[4, 4], [7.5, 5], [9.5, 8]]) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[-7, -9.6], [-3.4, -11.2]]) }),
+    wall({ material: "sandbag", height: "low", path: polyline([[5.2, -11.4], [9, -10.4]]) }),
+    block({ material: "rock", height: "full", shape: circle(-6, -22, 1.8) }),
+    block({ material: "rock", height: "full", shape: circle(-8.6, -20.4, 1.3) }),
+    block({ material: "rock", height: "full", shape: circle(12, -22, 1.7) }),
+    block({ material: "rock", height: "full", shape: circle(-30, -6, 1.5) }),
+    block({ material: "rock", height: "full", shape: circle(30, -4, 1.4) }),
+    block({ material: "rock", height: "full", shape: circle(-28, 14, 1.8) }),
+    block({ material: "rock", height: "full", shape: circle(-25.4, 16, 1.4) }),
+    block({ material: "rock", height: "full", shape: circle(24, 21, 1.8) }),
+    block({ material: "rock", height: "full", shape: circle(26.6, 19, 1.3) }),
+    block({ material: "steel", height: "full", shape: box(-13, 8, 3.4, 2.2, 20) }),
+    block({ material: "timber", height: "full", shape: box(-15.5, 11, 3, 1.6, -40) }),
+    block({ material: "masonry", height: "full", shape: box(15, 8.5, 3.6, 1.8, 44) }),
+    block({ material: "timber", height: "full", shape: box(18.5, 11, 3, 1.6, -15) }),
+    block({ material: "timber", height: "full", shape: box(-9, 24, 3.6, 1.8, 18) }),
+    block({ material: "masonry", height: "full", shape: box(-14, -2.5, 3.8, 1.5, 74) }),
   ],
   props: [
-    pipeline({ path: polyline([[-15, -16.6], [-8, -15.5], [3, -15], [8, -16.5]]), buried: [[4.5, 10.5], [15.5, 20]] }),
-    barrel(5.5, -12.5),
-    barrel(-9, 13),
-    barrel(15, 16.5),
+    pipeline({ path: polyline([[-19, -18.5], [-9, -17], [4, -17], [13, -18.6]]), buried: [[4.5, 11], [19, 24]] }),
+    barrel(6, -15),
+    barrel(-12, 14),
+    barrel(20, 16),
   ],
-  lamps: [[-6, -4], [8, -4], [1, 2], [-17, -6], [18, 0], [-3, 16], [10, 18], [1, -18]],
+  lamps: [[-9, -5], [11, -6], [1, 3], [-26, -4], [28, 0], [-6, 21], [14, 22], [1, -23]],
   weather: sandstorm({ heading: [1, 0.35], first: 4 }),
   markers: {
-    start: [2, 19],
-    beacon: [1, 6],
-    gates: [gate("north", [-1, -21]), gate("northwest", [-12, -20.5]), gate("northeast", [20, -18])],
-    perches: [[-17, -3], [21, -9]],
-    supply: [[-6, 2]],
+    start: [3, 23],
+    beacon: [1, 11],
+    gates: [gate("north", [2, -25.5]), gate("northwest", [-19, -24.5]), gate("northeast", [28, -22.5])],
+    perches: [[-26, -4], [29, -8]],
+    supply: [[-6, 4]],
     objectives: BUNKERS.map((b) => objective(b.name, b.at, { facing: b.facing })),
     convoy: [],
   },

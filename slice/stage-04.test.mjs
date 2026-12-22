@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { compileArena } from "./arena/compile.mjs";
-import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
+import { ARENA_ALLOW, STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { STAGE_03_ENCOUNTER } from "./arenas/stage-03.mjs";
@@ -47,7 +47,7 @@ const cost = (w, a, b) => findPath(w.ctx.planner, a, b)?.cost ?? Infinity;
 
 test("Canal Bridge passes every arena rule with an empty allow-list, its boss gate and duel floor included", () => {
   assert.equal(ARENA_ALLOW.length, 0);
-  const result = evaluateArena(STAGE_04);
+  const result = evaluateArena(STAGE_04, { only: STAGE_RULE_NAMES });
   assert.deepEqual(result.failures, []);
   assert.ok(ARENA_RULES.bossLevels.includes(STAGE_04.level));
   assert.ok(compiled.markers.gates.some((g) => g.name === STAGE_04.boss.gate), "the boss gate is a gate of the arena");

@@ -9,6 +9,7 @@ import { WORLD_DETAIL, footShade, groundDetail, groundShade, layerDetail, mottle
 import { createWorldMeshes } from "./arena/world-mesh.mjs";
 
 const SQUARE = [[-8, -8], [8, -8], [8, 8], [-8, 8]];
+const WORLD_TRIANGLES = { total: 90000, perSquareMetre: 19 };
 const POST = { solids: [{ id: 0, shape: { circle: [0, 0, 1] }, material: "steel", chunkOf: null }] };
 
 function squareGround() {
@@ -24,6 +25,13 @@ function area(mesh) {
     sum += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
   }
   return sum;
+}
+
+function ringArea(ring) {
+  return Math.abs(ring.reduce((sum, [x, y], i) => {
+    const [u, v] = ring[(i + 1) % ring.length];
+    return sum + x * v - u * y;
+  }, 0)) / 2;
 }
 
 function openEdges(mesh) {
@@ -164,6 +172,8 @@ test("every stage world carries the engine attribute layout, a detail map and a 
       assert.equal(Boolean(mesh.material.map), !water, `${mesh.name} map`);
       if (mesh.name === "arena:ground" || mesh.name === "arena:apron") assert.equal(mesh.castShadow, false);
     }
-    assert.ok(triangles <= 60000, `stage ${entry.number} world uses ${triangles} triangles`);
+    assert.ok(triangles <= WORLD_TRIANGLES.total, `stage ${entry.number} world uses ${triangles} triangles`);
+    const density = triangles / ringArea(arena.outline);
+    assert.ok(density <= WORLD_TRIANGLES.perSquareMetre, `stage ${entry.number} world uses ${density.toFixed(1)} triangles a square metre`);
   }
 });
