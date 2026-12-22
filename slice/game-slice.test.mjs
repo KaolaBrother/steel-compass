@@ -12,7 +12,7 @@ import { STAKES } from "./stakes.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { threatAhead } from "./fire-control.mjs";
 import { DIRECTOR, DRIVE, HULLS, SIM, SPECIALS, STAGE, SUPPORT, TANK, UPGRADES } from "./tuning.mjs";
-import { CARDS } from "./upgrades.mjs";
+import { CARDS, cardMax } from "./upgrades.mjs";
 
 const DT = SIM.dt;
 const LIMIT = Math.round(300 / DT);
@@ -286,7 +286,7 @@ test("each objective proving stage is lost by the unarmed bot and cleared by its
   const cases = [
     [ESCORT_PROVING, "escort", "convoy", 1, [1, 2, 3]],
     [BREACH_PROVING, "breach", "lives", 2, [1, 2, 3]],
-    [HOLD_PROVING, "hold", "lives", 2, [5, 6, 7]],
+    [HOLD_PROVING, "hold", "lives", 2, [5, 6, 8]],
   ];
   for (const [stage, bot, cause, lossSeed, seeds] of cases) {
     const loss = runArenaStage({ stage, bot: "unarmed", seed: lossSeed, seconds: 120 });
@@ -372,6 +372,16 @@ test("the enemy jams the campaign sweep found stay under the stall limit: a brea
     const r = runArenaStage({ stage: registeredStage(LEGACY_STAGE_IDS[number]).stage, bot, seed, seconds: ARENA_SIM.seconds, sweep: true, invinciblePlayer: true });
     assert.ok(r.sweep.maxStall <= ARENA_SIM.stallLimit, `stage ${number} ${bot} seed ${seed}: ${r.sweep.maxStall.toFixed(2)} s`);
   }
+});
+
+test("a player who carries a chapter's cards gets two supplies a stage, so the deck lasts to the last one", () => {
+  const { from, supplies } = UPGRADES.steady;
+  const deck = CARDS.flatMap((card) => Array(cardMax(card.id)).fill(card.id));
+  for (const { number, stage } of ARENA_REGISTRY) {
+    const left = (count) => createArenaSlice(stage, { seed: number, build: deck.slice(0, count) }).state.upgrades.dropsLeft;
+    assert.deepEqual([left(from - 1), left(from)], [UPGRADES.supplies, supplies], `stage ${number}`);
+  }
+  assert.ok(from + UPGRADES.supplies - 1 + supplies * (ARENA_REGISTRY.length - 6) < deck.length);
 });
 
 test("a stage hands out three supplies, starts from the carried build and remembers it", () => {

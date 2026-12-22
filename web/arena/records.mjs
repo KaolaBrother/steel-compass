@@ -52,7 +52,7 @@ function isAmount(value) {
 }
 
 function emptyRecords() {
-  return { v: ARENA_RECORDS.version, passed: [], story: null, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null, dialogue: true, voice: true };
+  return { v: ARENA_RECORDS.version, passed: [], story: null, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null, dialogue: true, voice: true, turret: false };
 }
 
 function stageEntry(stars, bestScore = null, bestTime = null, medals = [], build = []) {
@@ -137,6 +137,7 @@ function cleanRecords(value, registry) {
     seeded: ["v1", "v2"].includes(value.seeded) ? value.seeded : null,
     dialogue: value.dialogue !== false,
     voice: value.voice !== false,
+    turret: value.turret === true || value.loadout?.support === "turret",
   };
 }
 
@@ -204,22 +205,31 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     return unlockAll ? Infinity : medalTotal(data.stages);
   }
 
+  function openCrew() {
+    return unlockAll ? [...COMPANION_IDS] : openCompanions(passed(), registry);
+  }
+
+  function gifts() {
+    return data.turret ? [...openCrew(), "turret"] : openCrew();
+  }
+
   function companions() {
     return {
-      open: unlockAll ? [...COMPANION_IDS] : openCompanions(passed(), registry),
+      open: openCrew(),
+      gifts: gifts(),
       gates: Object.fromEntries(COMPANION_IDS.map((who) => [who, companionGate(who, registry)?.number ?? null])),
     };
   }
 
   function loadout() {
-    const { open } = companions();
-    const kit = normalizeLoadout(data.loadout, { stars: stars(), companions: open });
+    const open = openCrew();
+    const kit = normalizeLoadout(data.loadout, { stars: stars(), companions: gifts() });
     return data.loadout.companion === undefined && open.length > 0 ? { ...kit, companion: open[0] } : kit;
   }
 
   function setLoadout(next, { out = [] } = {}) {
-    const { open } = companions();
-    const clean = normalizeLoadout(next, { stars: stars(), companions: open });
+    const open = openCrew();
+    const clean = normalizeLoadout(next, { stars: stars(), companions: gifts() });
     const before = data.loadout.companion;
     const asked = next?.companion === "none" && !out.includes(before) && open.some((who) => !out.includes(who)) ? "none" : before;
     const companion = clean.companion ?? asked;

@@ -59,7 +59,7 @@ function mount(session, explosions = fakeExplosions()) {
     const poses = session.poses();
     for (const e of events) if (e.type === "tank-destroyed") pool.release(e.target);
     for (const p of poses) if (pool.active.has(p.id) || pool.acquire({ kind: p.kind, id: p.id })) pool.active.get(p.id).pose(p);
-    view.frame({ boss: bossOf(session), poses, events, objective: state.objective, zones: state.objective.zones ?? null, time: state.time, alpha: 1, dt: SIM.dt, viewOf: (id) => pool.active.get(id) ?? null });
+    view.frame({ boss: bossOf(session), poses, events, time: state.time, alpha: 1, dt: SIM.dt, viewOf: (id) => pool.active.get(id) ?? null });
   };
   const run = (seconds, until = () => false, stand = null) => {
     for (let k = 0; k < Math.round(seconds / SIM.dt); k += 1) {

@@ -150,8 +150,11 @@ must arrive together, like the stage 8 twins, is written as two beats.
 
 A build carried through the campaign grows the player's gun, so the enemies answer it at the point
 where damage lands: past six carried cards every enemy, strongpoint and boss divides the damage it
-takes by a toughness that grows with each card up to the twentieth (`VETERANS`). SP numbers, bars
-and medals stay as authored, and a fall or a crush still kills outright. The first stages and the
+takes by a toughness that grows by `VETERANS.tough` with each card up to the last one
+`VETERANS.cards` counts, and every hit on the player bites deeper by `VETERANS.bite` a card
+(#226). A lane base takes `VETERANS.base` of that toughness, so a lane battle stays a push and not
+a wait, and on the normal difficulty one more enemy may fire at the same time for every
+`VETERANS.gun` of those cards. SP numbers, bars and medals stay as authored, and a fall or a crush still kills outright. The first stages and the
 Gauntlet's early stages are untouched.
 
 In a `hold` or `escort` phase the director releases the phase roster along the progress bar.
@@ -163,8 +166,15 @@ phases are not paced.
 
 Enemies fight at a distance the player can see (#214). A tank keeps track of the player up to
 `FIRE.range` (30 m) and opens fire inside `FIRE.engage` (20 m), on the player and on the beacon
-alike; until then it drives closer. A sniper keeps the full range, so a shot from beyond the screen
+alike; until then it drives closer, and on a stage with troops it fires on a friend within its reach
+meanwhile. A sniper keeps the full range, so a shot from beyond the screen
 always comes from the one unit that is announced for it.
+
+No enemy waits where nothing happens (#226). A mortar without a young fix leaves its firing spot and
+drives towards the player until somebody sees them again; a sniper that has seen nobody for
+`ROLES.sniper.wait` seconds takes another spot; an assault tank that guards ground looks for a lost
+player until it has met them; and in a hunt phase the assault tanks go for the
+player, because the ground they were sent to belongs to the phase before.
 
 Three rules keep a phase from waiting on nothing (#184). The escort objective keeps the convoy on
 its road: a ford current or a push from another tank no longer moves it, so a convoy held up in
@@ -195,7 +205,8 @@ gets its turn; a missile whose target dies picks a new one, and a started salvo 
 player's tank is out. The card 值守发射 (`UPGRADES.towerWatch`) makes the tower fire three to five
 missiles by itself every 16 to 10 s, without a charge and only when there is something to hit.
 
-The turret support (#229) stands a gun in front of the player's tank for one charge.
+The turret support (#229) stands a gun in front of the player's tank for one charge. It costs no
+stars: 扳手 hands it over at the start of chapter two, with the same gate as the companion (#226).
 [`slice/turrets.mjs`](../slice/turrets.mjs) looks for the spot: `SUPPORT.turret.front` metres ahead,
 else the nearest free ground around it, clear of walls, water, ramps, decks, tanks, the launch tower
 and the convoy's road, and in the player's line of fire; with no such spot the charge stays. A turret
@@ -218,7 +229,9 @@ heavy-shell pickup also lets the next three Railgun beams read side armour on a 
 
 A stage pays three supplies (`UPGRADES.supplies` and `UPGRADES.kills` in
 [`slice/tuning.mjs`](../slice/tuning.mjs)): one in every intermission between
-objectives, and the rest at kill counts. A kill supply lands on the wreck when that spot
+objectives, and the rest at kill counts. Once the player carries `UPGRADES.steady.from` cards, about
+the end of the first chapter, a stage pays two, so the deck still has a choice to offer in the last
+stage. A kill supply lands on the wreck when that spot
 can be driven to and is not a bridge deck, and at a supply point otherwise, and a supply that comes due while another is out
 waits its turn, so two never lie on the field together. A picked card goes back into the deck until
 it reaches its top level in `UPGRADES.levels`; each level is a row of that card's table, and every

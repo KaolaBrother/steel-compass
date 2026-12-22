@@ -90,6 +90,17 @@ test("the card offers four slots in Chinese; a locked choice shows its price in 
   assert.match(c.root.children[0].textContent, /★ 5/);
 });
 
+test("the turret waits for the companion who builds it and says after which stage", () => {
+  const gates = { sparrow: 2, wrench: 5, anvil: 7 };
+  const supports = (companions) => loadoutCardModel({ loadout: LOADOUT.start, stars: 75, companions }).rows[3].choices;
+  const turret = (companions) => supports(companions).find((choice) => choice.id === "turret");
+  assert.deepEqual([turret({ open: ["sparrow"], gates }).locked, turret({ open: ["sparrow"], gates }).price], [true, "第 5 关后"]);
+  assert.equal(turret({ open: ["sparrow"], gates }).need, "第 5 关后由扳手交给你");
+  assert.equal(turret({ open: ["sparrow", "wrench"], gates }).locked, false);
+  assert.equal(turret({ open: ["sparrow"], gifts: ["sparrow", "turret"], gates }).locked, false);
+  assert.ok(supports({ open: [], gates }).filter((choice) => choice.id !== "turret").every((choice) => !choice.locked));
+});
+
 test("unlock prices are read from the one table: change the table and the card follows", () => {
   const cheaper = { ...UNLOCKS, gun: { ...UNLOCKS.gun, railgun: { stars: 2 } } };
   const { c } = card(5, LOADOUT.start, cheaper);

@@ -260,6 +260,19 @@ test("the chosen loadout is kept, and a choice the stars do not buy falls back t
   assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "cannon", drone: "gun", support: "air", companion: "sparrow" }, "the unlock-all view does not buy what the stars do not");
 });
 
+test("the turret comes with 扳手, and a record that already held it keeps it", () => {
+  const passing = (passed, loadout = LOADOUT.start) => JSON.stringify({ v: 3, passed, stages: {}, loadout });
+  const load = (raw) => createArenaRecords({ storage: memoryStorage({ [ARENA_RECORDS.key]: raw }) });
+  const kit = { ...LOADOUT.start, support: "turret" };
+  const early = load(passing(["stage-01", "stage-02"]));
+  assert.equal(early.setLoadout(kit).support, LOADOUT.start.support);
+  assert.equal(load(passing(["stage-01", "stage-02", "south-gate", "twin-towers", "ring-line"])).setLoadout(kit).support, "turret");
+  const kept = load(passing(["stage-01", "stage-02"], kit));
+  assert.equal(kept.loadout().support, "turret");
+  assert.equal(kept.setLoadout({ ...kit, support: "air" }).support, "air");
+  assert.equal(kept.setLoadout(kit).support, "turret", "it can be put away and taken again");
+});
+
 test("records survive a storage that throws", () => {
   const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
   const records = createArenaRecords({ storage: broken });

@@ -125,9 +125,10 @@ export function createArenaContext(stage) {
   };
 }
 
-function supplyPlan(stage) {
+function supplyPlan(stage, carried) {
   const gaps = stage.phases.length - 1;
-  const kills = UPGRADES.kills.slice(0, Math.max(0, UPGRADES.supplies - gaps));
+  const supplies = carried < UPGRADES.steady.from ? UPGRADES.supplies : UPGRADES.steady.supplies;
+  const kills = UPGRADES.kills.slice(0, Math.max(0, supplies - gaps));
   return { drops: gaps + kills.length, kills };
 }
 
@@ -200,7 +201,7 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
     world: createWorldPropsState(ctx.props, { seed: mix(seed, 0x51ed270b) }),
     missiles: createMissileState(),
     pickups: createPickupState({ lives: startLives }),
-    upgrades: createUpgradeState(ctx.upgrades, { seed: mix(seed, 0x2c1b3c6d), support: kit.support, ...supplyPlan(stage) }),
+    upgrades: createUpgradeState(ctx.upgrades, { seed: mix(seed, 0x2c1b3c6d), support: kit.support, ...supplyPlan(stage, normalizeBuild(build).length) }),
     phase: 0,
     objective: null,
     intermission: null,
@@ -219,9 +220,11 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
   }
   const carried = normalizeBuild(build);
   if (carried.length > 0) state.build = carried;
+  if (carriedCards(state) > 0) player.tough = 1 / (1 + VETERANS.bite * carriedCards(state));
   if (carried.length > 0 || service > 1) applyBuild(state.upgrades, player, carried, cardKit({ stage, state }));
   state.bigGun = createBigGun(playerBigGun(state).max);
   state.squad = createSquad(ctx.arena, ctx.planner, { level: stage.level ?? 1, intel: player, target: beacon, difficulty: pace ? key : null });
+  if (!pace && carriedCards(state) > 0) state.squad.cap += Math.floor(carriedCards(state) / VETERANS.gun);
   const events = [];
   const start = Number.isInteger(phase) && phase > 0 && phase < stage.phases.length ? phase : 0;
   beginPhase({ stage, ctx, state }, start, events);
@@ -241,6 +244,7 @@ function beginPhase(sim, index, events) {
   state.gunboat = null;
   state.duel = spec.objective.kind === "hunt" && spec.objective.boss ? createDuel(stage.arena, ctx.compiled, spec.objective.boss) : null;
   startPhase(state.director, stage, index, state.time);
+  state.squad.hunting = spec.objective.kind === "hunt";
   if (spec.objective.kind === "defend" && state.beacon) {
     state.squad.objective = [state.beacon.x, state.beacon.y];
     state.squad.target = state.beacon;
@@ -259,7 +263,7 @@ function beginPhase(sim, index, events) {
     state.squad.objective = state.strongpoints.length > 0 ? [state.strongpoints[0].x, state.strongpoints[0].y] : null;
     state.squad.target = null;
   } else if (spec.objective.kind === "push") {
-    startLanes(sim, (tank) => harden(state, tank));
+    startLanes(sim, (tank) => harden(state, tank, VETERANS.base));
   } else if (spec.objective.kind === "rescue") {
     startRescue(sim, events, (entry, at) => spawnUnit(sim, entry, at, events));
   } else if (spec.objective.kind === "intercept") {
@@ -339,10 +343,14 @@ function placeEnemy(sim, entry) {
   return null;
 }
 
-function harden(state, tank) {
+function carriedCards(state) {
   const [free, most] = VETERANS.cards;
-  const extra = Math.min(state.build?.length ?? 0, most) - free;
-  if (extra > 0) tank.tough = 1 + VETERANS.tough * extra;
+  return Math.min(state.build?.length ?? 0, most) - free;
+}
+
+function harden(state, tank, share = 1) {
+  const extra = carriedCards(state);
+  if (extra > 0) tank.tough = 1 + VETERANS.tough * share * extra;
   return tank;
 }
 

@@ -9,8 +9,8 @@ import { LANE_STAGE } from "./fixtures/lane-stage.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { createTank } from "./kinematics.mjs";
 import { lineDistance } from "./launch-tower.mjs";
-import { isUnlocked } from "./loadout.mjs";
-import { SIM, SUPPORT, TANK, UNITS, UNLOCKS, UPGRADES } from "./tuning.mjs";
+import { isUnlocked, normalizeLoadout } from "./loadout.mjs";
+import { LOADOUT, SIM, SUPPORT, TANK, UNITS, UNLOCKS, UPGRADES } from "./tuning.mjs";
 import { turretCap, turretSpot, turretsOf } from "./turrets.mjs";
 import { CARDS } from "./upgrades.mjs";
 
@@ -92,10 +92,13 @@ function dummy(s, unit, x, y, { fx = 0, fy = 1, still = true } = {}) {
 
 const gapTo = (a, x, y) => Math.hypot(a.x - x, a.y - y);
 
-test("the turret support opens with stars and the start loadout does not have it", () => {
-  assert.equal(isUnlocked("support", "turret", UNLOCKS.support.turret.stars - 1), false);
-  assert.equal(isUnlocked("support", "turret", UNLOCKS.support.turret.stars), true);
-  assert.ok(UNLOCKS.support.turret.stars > 0);
+test("the turret support comes with the companion who builds it, whatever the stars", () => {
+  assert.deepEqual(UNLOCKS.support.turret, { by: "wrench" });
+  assert.equal(isUnlocked("support", "turret", 75, UNLOCKS, ["sparrow"]), false);
+  assert.equal(isUnlocked("support", "turret", 0, UNLOCKS, ["sparrow", "wrench"]), true);
+  assert.equal(isUnlocked("support", "turret", 0, UNLOCKS, ["turret"]), true, "a player who already had it keeps it");
+  assert.equal(normalizeLoadout({ support: "turret" }, { stars: 75, companions: [] }).support, LOADOUT.start.support);
+  assert.equal(normalizeLoadout({ support: "turret" }).support, "turret");
 });
 
 test("a call puts one turret in front of the hull for one charge and keeps it on its spot", () => {

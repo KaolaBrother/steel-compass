@@ -312,6 +312,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": null,
             "yieldUntil": {
               "$n": "-Infinity"
@@ -398,6 +400,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": null,
             "yieldUntil": {
               "$n": "-Infinity"
@@ -488,6 +492,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": null,
             "yieldUntil": {
               "$n": "-Infinity"
@@ -561,6 +567,7 @@
             "fy": -0.940483748636357,
             "at": 14.983333333333333
           },
+          "hunting": false,
           "others": {
             "$r": 2
           }
@@ -1077,7 +1084,7 @@
     "nav": {
       "revision": 4,
       "lastBuild": 899,
-      "builds": 107,
+      "builds": 108,
       "fields": [
         {
           "key": "objective",

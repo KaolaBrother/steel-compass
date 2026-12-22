@@ -314,6 +314,8 @@
             "spot": {
               "$r": 0
             },
+            "spotAt": null,
+            "roam": false,
             "yieldAt": null,
             "yieldUntil": {
               "$n": "-Infinity"
@@ -444,7 +446,8 @@
             "fx": -0.46607197826468494,
             "fy": -0.884746806197368,
             "at": 7.666666666666667
-          }
+          },
+          "hunting": false
         },
         "shells": {
           "shells": [

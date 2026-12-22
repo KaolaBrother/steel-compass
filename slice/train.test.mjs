@@ -146,7 +146,7 @@ test("a run of the whole stage beats the train, and an idle one does not", () =>
     while (sim.state.outcome === null && sim.state.time < 300) log.push(...stepArenaSlice(sim, act(sim)));
     return { state: sim.state, log };
   };
-  const won = play("stage", 2);
+  const won = play("stage", 4);
   assert.equal(won.state.outcome, "level-complete");
   assert.equal(evaluateMedals(won.log, won.state, RING_LINE_ENCOUNTER.medals).find((m) => m.id === "siding").earned, true);
   assert.notEqual(play("idle", 2).state.outcome, "level-complete");

@@ -80,7 +80,7 @@ test("a player who stands still loses, and the squads do not win the stage for h
 
 test("the bot clears the wall, and two medals fall to some of its runs", () => {
   const earned = new Set();
-  for (const seed of [9, 14]) {
+  for (const seed of [15, 17]) {
     const result = runArenaStage({ stage: OUTER_WALL_ENCOUNTER, bot: "stage", seed, medals: true });
     assert.equal(result.outcome, "level-complete", `seed ${seed}`);
     for (const id of result.medals) earned.add(id);

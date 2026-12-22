@@ -377,6 +377,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": {
               "$r": 0
             },
@@ -482,6 +484,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": {
               "$r": 1
             },
@@ -661,6 +665,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": null,
             "yieldUntil": {
               "$n": "-Infinity"
@@ -752,6 +758,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": null,
             "yieldUntil": {
               "$n": "-Infinity"
@@ -836,7 +844,8 @@
             "fx": 0.9754410020677065,
             "fy": 0.2202608714346434,
             "at": 13
-          }
+          },
+          "hunting": false
         },
         "shells": {
           "shells": [],
@@ -1209,7 +1218,7 @@
             -14.708789292086625,
             -12.345603630301918
           ],
-          "radius": 21,
+          "radius": 6,
           "breach": false,
           "step": 968
         }
