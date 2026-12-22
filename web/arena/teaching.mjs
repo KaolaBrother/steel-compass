@@ -148,7 +148,12 @@ export const ARENA_HINT_TIMING = Object.freeze({
   backstepFallback: 25,
   armourFallback: 9,
   watchNear: 24,
+  limit: 2,
+  fieldLimit: 1,
+  queueSeconds: 8,
 });
+
+const CONTROL_HINTS = Object.freeze(["drive", "aim", "backstep", "armour"]);
 
 export const ARENA_HINTS = Object.freeze({
   drive: Object.freeze({ art: "move", touch: "拖左摇杆移动", fine: "点击地面或 WASD 移动" }),
@@ -310,6 +315,7 @@ function spotAnchor(spot) {
 export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null } = {}) {
   const seen = new Set();
   const active = new Map();
+  const queue = new Map();
   let origin = null;
   let travelled = 0;
   let last = null;
@@ -326,14 +332,39 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     records?.markSeen?.(id);
   }
 
-  function open(id, anchor, out) {
+  function open(id, anchor, hold = 0) {
     if (hasSeen(id) || anchor === null || anchor === undefined) return;
-    noteSeen(id);
-    active.set(id, { id, anchor, left: timing.seconds });
-    out.show.push({ id, anchor });
+    queue.set(id, { anchor, left: Math.max(hold, queue.get(id)?.left ?? 0) });
+  }
+
+  function hasRoom(id) {
+    if (active.size >= timing.limit) return false;
+    if (CONTROL_HINTS.includes(id)) return true;
+    return [...active.keys()].filter((key) => !CONTROL_HINTS.includes(key)).length < timing.fieldLimit;
+  }
+
+  function anchorLives(anchor, state) {
+    return anchor.kind !== "tank" || anchorTank(state, anchor.id) !== null;
+  }
+
+  function promote(state, out) {
+    const waiting = [...CONTROL_HINTS.filter((id) => queue.has(id)), ...[...queue.keys()].filter((id) => !CONTROL_HINTS.includes(id))];
+    for (const id of waiting) {
+      const { anchor } = queue.get(id);
+      if (!anchorLives(anchor, state)) {
+        queue.delete(id);
+        continue;
+      }
+      if (!hasRoom(id)) continue;
+      queue.delete(id);
+      noteSeen(id);
+      active.set(id, { id, anchor, left: timing.seconds });
+      out.show.push({ id, anchor });
+    }
   }
 
   function close(id, out) {
+    if (queue.delete(id)) noteSeen(id);
     if (!active.has(id)) return;
     active.delete(id);
     out.hide.push(id);
@@ -353,6 +384,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
 
   function reset() {
     active.clear();
+    queue.clear();
     origin = null;
     travelled = 0;
     last = null;
@@ -361,7 +393,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     markedId = null;
   }
 
-  function watchProps(arena, worldState, onScreen, out) {
+  function watchProps(arena, worldState, onScreen) {
     for (const [id, kinds] of Object.entries(PROP_WATCH)) {
       if (hasSeen(id) || !onScreen) continue;
       for (const q of arena?.props ?? []) {
@@ -370,15 +402,15 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
         if (s !== null && GONE_PROP_STATES[q.kind] !== undefined && s.state === GONE_PROP_STATES[q.kind]) continue;
         for (const [x, y] of propPoints(q)) {
           if (!onScreen(x, y)) continue;
-          open(id, { kind: "world", id: `prop:${q.id}`, x, y }, out);
+          open(id, { kind: "world", id: `prop:${q.id}`, x, y });
           break;
         }
-        if (hasSeen(id)) break;
+        if (hasSeen(id) || queue.has(id)) break;
       }
     }
   }
 
-  function watchCover(arena, worldState, onScreen, out) {
+  function watchCover(arena, worldState, onScreen) {
     for (const [id, kinds] of Object.entries(COVER_WATCH)) {
       if (hasSeen(id) || !onScreen) continue;
       for (const c of arena?.cover ?? []) {
@@ -387,15 +419,15 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
         if (s !== null && s.state === "burned") continue;
         for (const [x, y] of coverPoints(c.shape)) {
           if (!onScreen(x, y)) continue;
-          open(id, { kind: "world", id: `cover:${c.id}`, x, y }, out);
+          open(id, { kind: "world", id: `cover:${c.id}`, x, y });
           break;
         }
-        if (hasSeen(id)) break;
+        if (hasSeen(id) || queue.has(id)) break;
       }
     }
   }
 
-  function watchChunks(arena, worldState, onScreen, out) {
+  function watchChunks(arena, worldState, onScreen) {
     if (hasSeen(MASONRY_HINT) || !onScreen) return;
     for (const c of arena?.chunks ?? []) {
       const s = worldState?.chunks?.[c.id];
@@ -403,12 +435,12 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       const x = (c.a[0] + c.b[0]) / 2;
       const y = (c.a[1] + c.b[1]) / 2;
       if (!onScreen(x, y)) continue;
-      open(MASONRY_HINT, { kind: "world", id: `chunk:${c.id}`, x, y }, out);
+      open(MASONRY_HINT, { kind: "world", id: `chunk:${c.id}`, x, y });
       return;
     }
   }
 
-  function watchRegions(state, world, arena, out) {
+  function watchRegions(state, world, arena) {
     if (!state.alive) return;
     const worldState = state.world;
     const p = state.player;
@@ -421,26 +453,26 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       const band = worldState.storm;
       for (const spot of spots) {
         if (!inStorm(band, spot.x, spot.y)) continue;
-        open("mech-sandstorm", spotAnchor(spot), out);
+        open("mech-sandstorm", spotAnchor(spot));
         break;
       }
     }
     if (world !== null && world !== undefined) {
       for (const spot of spots) {
         if (currentAt(world, spot.x, spot.y) === null) continue;
-        open("mech-current", spotAnchor(spot), out);
+        open("mech-current", spotAnchor(spot));
         break;
       }
     }
     for (const spot of spots) {
       if (coverAt(arena, worldState, COVER_WATCH[CONCEAL_HINT], spot.x, spot.y) !== null) {
-        open(CONCEAL_HINT, spotAnchor(spot), out);
+        open(CONCEAL_HINT, spotAnchor(spot));
         break;
       }
     }
     for (const spot of spots) {
       if (coverAt(arena, worldState, COVER_WATCH[AWNING_HINT], spot.x, spot.y) !== null) {
-        open(AWNING_HINT, spotAnchor(spot), out);
+        open(AWNING_HINT, spotAnchor(spot));
         break;
       }
     }
@@ -462,15 +494,19 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       entry.left -= step;
       if (entry.left <= 0) close(id, out);
     }
-    if (playTime >= timing.driveDelay && state.alive) open("drive", { kind: "tank", id: p.id }, out);
+    for (const [id, entry] of queue) {
+      entry.left -= step;
+      if (entry.left <= 0) queue.delete(id);
+    }
+    if (playTime >= timing.driveDelay && state.alive) open("drive", { kind: "tank", id: p.id });
     if (travelled >= timing.driveMeters) close("drive", out);
 
     for (const e of events) {
       if (e.type === "shot-fired" && e.owner === p.id && e.kind !== "drone") close("aim", out);
       if (e.type === "armour-hit" && e.target !== p.id && e.owner === p.id && (e.ricochet === true || e.multiplier === 0)) {
-        open("armour", { kind: "tank", id: e.target }, out);
+        open("armour", { kind: "tank", id: e.target }, timing.queueSeconds);
       }
-      if ((e.type === "tank-hit" || e.type === "armour-hit") && e.target === p.id) open("backstep", { kind: "tank", id: p.id }, out);
+      if ((e.type === "tank-hit" || e.type === "armour-hit") && e.target === p.id) open("backstep", { kind: "tank", id: p.id }, timing.queueSeconds);
       if (e.type === "enemy-spawned") {
         if (e.marked === true) {
           markedAt = playTime;
@@ -478,31 +514,31 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
         }
         if (e.variant !== "boss") {
           const id = UNIT_HINTS[e.unit];
-          if (id !== undefined) open(id, { kind: "tank", id: e.enemy }, out);
+          if (id !== undefined) open(id, { kind: "tank", id: e.enemy }, timing.queueSeconds);
         }
       }
       if ((e.type === "prop-triggered" || e.type === "prop-settled") && PROP_HINTS[e.kind] !== undefined) {
-        open(PROP_HINTS[e.kind], eventAnchor(e, arena, `prop:${e.prop}`), out);
+        open(PROP_HINTS[e.kind], eventAnchor(e, arena, `prop:${e.prop}`), timing.queueSeconds);
       }
       if ((e.type === "cover-triggered" || e.type === "cover-settled") && e.kind === "awning") {
-        open(AWNING_HINT, eventAnchor(e, arena, `cover:${e.cover}`), out);
+        open(AWNING_HINT, eventAnchor(e, arena, `cover:${e.cover}`), timing.queueSeconds);
       }
       if ((e.type === "chunk-cracked" || e.type === "chunk-collapsed" || e.type === "chunk-cleared") && e.state !== "whole") {
-        open(MASONRY_HINT, eventAnchor(e, arena, `chunk:${e.chunk}`), out);
+        open(MASONRY_HINT, eventAnchor(e, arena, `chunk:${e.chunk}`), timing.queueSeconds);
       }
       if (e.type === "ghost-hidden") {
-        open(CONCEAL_HINT, { kind: "tank", id: e.enemy }, out);
+        open(CONCEAL_HINT, { kind: "tank", id: e.enemy }, timing.queueSeconds);
       }
       if (e.type === "shot-fired" && typeof e.owner === "string" && e.owner.startsWith("prop:")) {
         const q = arena?.props?.[Number(e.owner.slice(5))];
         const id = q === undefined || q === null ? undefined : PROP_HINTS[q.kind];
-        if (id !== undefined) open(id, eventAnchor(e, arena, e.owner), out);
+        if (id !== undefined) open(id, eventAnchor(e, arena, e.owner), timing.queueSeconds);
       }
     }
     if (state.alive && !hasSeen("aim")) {
       const visible = (t) => !t.hidden && t.sp !== 0 && (!onScreen || onScreen(t.x, t.y));
       const enemy = state.enemies.find(visible) ?? state.strongpoints?.find(visible);
-      if (enemy) open("aim", { kind: "tank", id: enemy.id }, out);
+      if (enemy) open("aim", { kind: "tank", id: enemy.id });
     }
     if (state.alive && !seen.has("backstep") && !hasSeen("backstep")) {
       const fx = p.fx;
@@ -513,19 +549,20 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
         const d = Math.hypot(dx, dy);
         return d < timing.backstepNear && dx * fx + dy * fy > d * 0.5;
       });
-      if (near || playTime >= timing.backstepFallback) open("backstep", { kind: "tank", id: p.id }, out);
+      if (near || playTime >= timing.backstepFallback) open("backstep", { kind: "tank", id: p.id });
     }
     if (markedAt !== null && playTime - markedAt >= timing.armourFallback && state.enemies.some((t) => t.id === markedId)) {
-      open("armour", { kind: "tank", id: markedId }, out);
+      open("armour", { kind: "tank", id: markedId });
     }
     if (arena !== null) {
-      watchRegions(state, world, arena, out);
+      watchRegions(state, world, arena);
       if (typeof onScreen === "function") {
-        watchProps(arena, state.world, onScreen, out);
-        watchCover(arena, state.world, onScreen, out);
-        watchChunks(arena, state.world, onScreen, out);
+        watchProps(arena, state.world, onScreen);
+        watchCover(arena, state.world, onScreen);
+        watchChunks(arena, state.world, onScreen);
       }
     }
+    promote(state, out);
     return out;
   }
 
@@ -534,6 +571,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     reset,
     seen: () => [...seen],
     active: () => [...active.values()].map((entry) => ({ ...entry })),
+    waiting: () => [...queue.keys()],
   };
 }
 
@@ -563,16 +601,20 @@ function chipSpot(point, w, h, level, bounds, obstacles) {
     spot.x = clamp(spot.x, bounds.x + w / 2, bounds.x + bounds.w - w / 2);
     spot.y = clamp(spot.y, bounds.y + h / 2, bounds.y + bounds.h - h / 2);
   }
-  for (const spot of spots) {
-    const rect = { x: spot.x - w / 2, y: spot.y - h / 2, w, h };
-    if (!rectHits(rect, obstacles, 8)) return spot;
+  const free = (spot) => !rectHits({ x: spot.x - w / 2, y: spot.y - h / 2, w, h }, obstacles, 8);
+  const near = spots.find(free);
+  if (near) return near;
+  const rows = [];
+  for (let y = bounds.y + h / 2; y <= bounds.y + bounds.h - h / 2; y += h / 2) {
+    for (const x of [spots[0].x, bounds.x + w / 2, bounds.x + bounds.w - w / 2]) rows.push({ x, y });
   }
-  return spots[0];
+  rows.sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y));
+  return rows.find(free) ?? spots[0];
 }
 
 export function anchorTank(state, id) {
   if (id === state.player.id) return state.alive ? state.player : null;
-  return state.enemies.find((t) => t.id === id) ?? state.strongpoints.find((t) => t.id === id) ?? null;
+  return state.enemies.find((t) => t.id === id) ?? state.strongpoints?.find((t) => t.id === id) ?? null;
 }
 
 export function createHintLayer(root, { doc = globalThis.document } = {}) {

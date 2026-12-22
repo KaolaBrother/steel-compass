@@ -2,6 +2,7 @@ import { CanvasTexture, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMa
 import { PICKUP_VISUALS } from "./pickup-symbols.mjs";
 import { PICKUP_ICONS, iconPath } from "./icons.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2PlaneGeometry } from "./fx-cards.mjs";
+import { enter, leave } from "./fx-park.mjs";
 import { facingYaw } from "./tank-models.mjs";
 import { removeSubtree } from "./bomber-pass-view.mjs";
 
@@ -528,7 +529,6 @@ export function createPickupFx(scene, options = {}) {
       roughness: 0.3,
     });
     const halo = fxMesh("fx:pickup:protection:halo", haloGeometry, haloMat);
-    scene.add(halo);
     const arcs = [];
     for (let i = 0; i < 4; i += 1) {
       const arcMat = new MeshStandardMaterial({
@@ -540,7 +540,6 @@ export function createPickupFx(scene, options = {}) {
         roughness: 0.3,
       });
       const mesh = fxMesh(`fx:pickup:protection:arc:${i}`, arcGeometry, arcMat);
-      scene.add(mesh);
       arcs.push({
         mesh,
         state: {
@@ -652,13 +651,18 @@ export function createPickupFx(scene, options = {}) {
     return changed;
   }
 
+  function showProtection(mesh, visible) {
+    const changed = setVisible(mesh, visible);
+    return (visible ? enter(scene, mesh) : leave(mesh)) || changed;
+  }
+
   function hideProtection() {
     protectionMode = "none";
     if (!protection) return false;
     let changed = false;
-    if (setVisible(protection.halo, false)) changed = true;
+    if (showProtection(protection.halo, false)) changed = true;
     for (const arc of protection.arcs) {
-      if (setVisible(arc.mesh, false)) changed = true;
+      if (showProtection(arc.mesh, false)) changed = true;
     }
     protection.active = false;
     return changed;
@@ -863,14 +867,14 @@ export function createPickupFx(scene, options = {}) {
     ) {
       changed = true;
     }
-    if (setVisible(rig.halo, true)) changed = true;
+    if (showProtection(rig.halo, true)) changed = true;
 
     const orbit = protectionPhase * style.orbitSpeed;
     for (let i = 0; i < rig.arcs.length; i += 1) {
       const arc = rig.arcs[i];
       const useArc = style.arcCount === 4 || (style.arcCount === 2 && i % 2 === 0);
       if (!useArc) {
-        if (setVisible(arc.mesh, false)) changed = true;
+        if (showProtection(arc.mesh, false)) changed = true;
         continue;
       }
       const angle = orbit + (i * Math.PI) / 2;
@@ -891,7 +895,7 @@ export function createPickupFx(scene, options = {}) {
       ) {
         changed = true;
       }
-      if (setVisible(arc.mesh, true)) changed = true;
+      if (showProtection(arc.mesh, true)) changed = true;
     }
     return changed;
   }
@@ -1026,8 +1030,8 @@ export function createPickupFx(scene, options = {}) {
     }
     carriers.length = 0;
     if (protection) {
-      scene.remove(protection.halo);
-      for (const arc of protection.arcs) scene.remove(arc.mesh);
+      leave(protection.halo);
+      for (const arc of protection.arcs) leave(arc.mesh);
       protection = null;
     }
     for (const slot of frosts) {

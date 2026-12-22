@@ -278,11 +278,17 @@ test("player protection aura distinguishes vulnerable, spawn immunity, hit grace
 
   fx.sync(slice, 0);
   assert.equal(fx.snapshot().protectionMode, "spawn");
+  assert.equal(collectMeshes(scene).length, 3, "an unused shield arc never enters the scene");
+  slice.player.invincibleSource = "pickup";
+  fx.sync(slice, 0);
   const meshes = collectMeshes(scene);
   assert.equal(meshes.length, 5);
   for (const mesh of meshes) assertUv2Safe(mesh);
   const halo = meshes.find((mesh) => mesh.name === "fx:pickup:protection:halo");
   const arcs = meshes.filter((mesh) => mesh.name.startsWith("fx:pickup:protection:arc:"));
+  slice.player.invincibleSource = "spawn";
+  fx.sync(slice, 0);
+  assert.equal(collectMeshes(scene).length, 3);
   assert.equal(halo.visible, true);
   assert.equal(halo.material.color, 0xc8f0ff);
   assert.equal(arcs.filter((mesh) => mesh.visible).length, 2);
@@ -293,6 +299,7 @@ test("player protection aura distinguishes vulnerable, spawn immunity, hit grace
   assert.equal(fx.snapshot().protectionMode, "none");
   assert.equal(halo.visible, false);
   assert.equal(arcs.filter((mesh) => mesh.visible).length, 0);
+  assert.equal(collectMeshes(scene).length, 0);
 
   slice.player.invincible = 1.5;
   slice.player.invincibleSource = "hit";
@@ -313,6 +320,7 @@ test("player protection aura distinguishes vulnerable, spawn immunity, hit grace
   assert.equal(fx.snapshot().protectionMode, "none");
   assert.equal(halo.visible, false);
   assert.equal(arcs.filter((mesh) => mesh.visible).length, 0);
+  assert.equal(collectMeshes(scene).length, 0);
 });
 
 test("frost overlay tracks only frozen enemies, spares late spawns and clears on thaw or clear", () => {
