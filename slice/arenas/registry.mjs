@@ -27,8 +27,8 @@ export const ARENA_REGISTRY = numberStages([
   { stage: STAGE_04_ENCOUNTER, name: "运河大桥", chapter: "desert", hour: "sunset", theme: 4, track: 4 },
   { stage: STAGE_05_ENCOUNTER, name: "河畔星堡", chapter: "river", hour: "sunset", theme: 5, track: 5 },
   { stage: STAGE_06_ENCOUNTER, name: "暮色林地", chapter: "river", hour: "moon", theme: 6, track: 6 },
-  { stage: STAGE_07_ENCOUNTER, name: "钢铁城门", chapter: "citadel", hour: "cloud", theme: 7, track: 7 },
   { stage: STAGE_08_ENCOUNTER, name: "铸造厂", chapter: "citadel", hour: "moon", theme: 8, track: 8 },
+  { stage: STAGE_07_ENCOUNTER, name: "钢铁城门", chapter: "citadel", hour: "cloud", theme: 7, track: 7 },
   { stage: STAGE_09_ENCOUNTER, name: "月下港湾", chapter: "siege", hour: "moon", theme: 9, track: 9 },
   { stage: STAGE_10_ENCOUNTER, name: "最后的围城", chapter: "siege", hour: "flame", theme: 10, track: 10 },
 ]);

@@ -204,7 +204,7 @@ export const UNLOCKS = Object.freeze({
     missiles: Object.freeze({ stars: 0 }),
     air: Object.freeze({ stars: 0 }),
     fortify: Object.freeze({ stars: 0 }),
-    turret: Object.freeze({ stars: 6 }),
+    turret: Object.freeze({ stars: 5 }),
   }),
   drone: Object.freeze({
     gun: Object.freeze({ stars: 0 }),

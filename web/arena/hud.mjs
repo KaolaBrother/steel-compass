@@ -454,5 +454,5 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   show(cars, false);
   show(clock, false);
 
-  return { band, fire, buttons: buttonChips, render, update, bind, empty, say: pushCallout };
+  return { band, fire, buttons: buttonChips, render, update, bind, empty, say: pushCallout, critical: () => queue.some((item) => item.tone === "danger") };
 }

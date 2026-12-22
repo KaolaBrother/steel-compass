@@ -65,6 +65,7 @@ import { createBars } from "./bars.mjs";
 import { createBaseViews } from "./bases.mjs";
 import { createSideTags } from "./sides.mjs";
 import { createStory } from "./story.mjs";
+import { STORY_LABELS, createStoryLayer } from "../story/layer.mjs";
 import { poolBudget, stageRoster } from "./tank-roster.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { loadUnitModels } from "./unit-models.mjs";
@@ -255,15 +256,17 @@ async function main() {
   }
   if (chosen.map) {
     document.title = stagePageTitle(MAP_LABELS.title);
+    const tales = createStoryLayer({ document, records });
     const map = createCampaignMenu(document.getElementById("screens"), {
       records,
+      tales,
       gauntlet: () => ({ ...records.gauntlet(), day: dayFromParams() ?? gauntletDay() }),
-      onStory: () => window.location.assign(storyHref(window.location.search)),
+      onStory: (entry) => tales.prologue(entry, () => window.location.assign(storyHref(window.location.search))),
       onStart: (number) => window.location.assign(stageHref(window.location.search, number)),
       onGauntlet: () => window.location.assign(runHref(window.location.search)),
     });
     document.body.dataset.screen = "map";
-    Object.assign(report, { state: "map", map: map.state() });
+    Object.assign(report, { state: "map", map: map.state(), tales });
     window.__arenaMap = map;
     return;
   }
@@ -448,12 +451,19 @@ async function main() {
   const hud = createArenaHud(hudRoot);
   const minimap = createMinimap(hudRoot, arena, theme.palette);
   const flow = createArenaFlow({ introSeconds: Infinity });
-  const story = createStory({ onScene: () => interlude("scene") });
   const teaching = createArenaTeaching({ records });
   const hints = createHintLayer(teachingRoot);
   const bgm = createBgm({ mix: () => audio.mixBus() });
   bgm.setStage(chosen.track);
   bgm.setScene("stage");
+  const tales = createStoryLayer({
+    document,
+    records,
+    mix: () => audio.mixBus(),
+    onTalk: bgm.setTalking,
+    stage: gauntlet === null && chosen.number !== null ? chosen.stage.id : null,
+  });
+  const story = createStory({ scripts: tales.scripts, onScene: () => interlude("scene") });
 
   let viewport = { w: Math.max(1, canvas.clientWidth), h: Math.max(1, canvas.clientHeight) };
   let fit = fitFollowView({ aspect: viewport.w / viewport.h, shortSide: Math.min(viewport.w, viewport.h), play: playInsets(hud, stickEl, viewport) });
@@ -625,7 +635,7 @@ async function main() {
     }
     story.play("chapter", entry, () => {
       interlude("chapter");
-      screens.showChapter(chapter, opening);
+      screens.showChapter(tales.chapterCard(chapter), opening);
     });
   }
 
@@ -651,6 +661,7 @@ async function main() {
       lampAnchor = null;
     }
     settleSession();
+    tales.reset(session.sim.state);
     outcomeShown = null;
     outcomeShot = false;
     lastTremor = -Infinity;
@@ -739,6 +750,7 @@ async function main() {
     },
     onMenu: () => window.location.assign(mapHref(window.location.search)),
     quality: { value: quality.setting, onChange: (key) => chooseQuality(key) },
+    storyRow: gauntlet === null ? tales.settings : null,
     onNext: () => {
       if (gauntlet) {
         note("next-stage", { run: "gauntlet", index: gauntlet.index + 1 });
@@ -746,7 +758,10 @@ async function main() {
         return;
       }
       const next = nextEntry();
-      if (next === null) return;
+      if (next === null) {
+        if (chosen.tale) story.play("closing", chosen.tale, () => window.location.assign(mapHref(window.location.search)));
+        return;
+      }
       note("next-stage", { from: chosen.number, to: next.number });
       const follows = next.stage.id === records.story().entry?.stage.id;
       const leave = () => window.location.assign(follows ? storyHref(window.location.search) : stageHref(window.location.search, next.number));
@@ -787,6 +802,7 @@ async function main() {
       muted = !muted;
       audio.setMuted(muted);
       bgm.setMuted(muted);
+      tales.setMuted(muted);
     }
   }, true);
   document.addEventListener("visibilitychange", () => {
@@ -1024,8 +1040,10 @@ async function main() {
           const choice = mutatorChoice(id);
           return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
         });
+        const ending = chosen.tale && nextEntry() === null && tales.unseenClosing(chosen.tale) ? STORY_LABELS.ending : null;
         screens.showResults(arenaResultsModel(state, { ...(best ?? {}), service, medals: medalResults, mutators: active }), {
-          next: nextEntry(),
+          next: nextEntry() ?? (ending === null ? null : chosen.tale),
+          ending,
           last: chosen.tale ? nextEntry() === null : chosen.last,
           lastText: chosen.tale && records.story().entry === null ? ARENA_SCREEN_LABELS.storyDone : null,
           nextSeconds: chosen.tale ? ARENA_FLOW.nextSeconds : null,
@@ -1043,7 +1061,7 @@ async function main() {
       }
       screens.showOver({ cause: outcomeCause(state), score: state.score, service });
     }
-    bgm.setPaused(screen === "paused");
+    bgm.setPaused(screen === "paused" || screen === "scene");
     if (screen === "paused") checkpoint.writeCheckpoint();
     document.body.dataset.screen = screen;
     if (screen !== "play") shots.skip();
@@ -1060,7 +1078,7 @@ async function main() {
       const { state } = session.sim;
       const result = loop.frame(flow.running() && !shots.blocksSim() ? seconds : 0);
       const offer = state.upgrades.drop?.phase === "offer";
-      if (flow.screen === "chapter" && flow.clock >= ARENA_FLOW.chapterSeconds) screens.passChapter();
+      if (flow.screen === "chapter" && flow.clock >= ARENA_FLOW.chapterSeconds && !tales.talking()) screens.passChapter();
       const screen = flow.update(seconds, { outcome: state.outcome, offer });
       if (screen !== previousScreen) {
         note("screen", { from: previousScreen, to: screen, time: state.time });
@@ -1174,6 +1192,7 @@ async function main() {
       } else if (screen !== "paused") {
         hints.clear();
       }
+      tales.frame(seconds, { screen, state, events, hint: hints.visible().length > 0, busy: hud.critical() || shots.blocksSim() });
       const hintObstacles = [];
       if (state.alive) {
         const sp = worldToScreen(basis, state.player.x, state.player.y, state.player.h, viewport);
@@ -1326,6 +1345,7 @@ async function main() {
       bars: bars?.snapshot() ?? null,
       duel: state.duel ? { stage: state.duel.stage, phase: state.duel.phase, boss: state.duel.boss } : null,
       hints: { seen: teaching.seen(), visible: hints.visible() },
+      tales: tales.snapshot(),
       screens: screens.snapshot(),
       audio: audio.snapshot(),
       bgm: (({ track, path, scene, paused, playing, unlocked, muted }) => ({ track, path, scene, paused, playing, unlocked, muted }))(bgm.snapshot()),
