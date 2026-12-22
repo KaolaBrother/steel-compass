@@ -273,6 +273,43 @@ body[data-screen="intro"] .ahud-callouts {
   border-width: 1px;
 }
 
+.ahud-cars {
+  display: flex;
+  order: 1;
+  gap: 3px;
+  margin-left: 6px;
+}
+
+.ahud-car {
+  width: 22px;
+  height: 12px;
+  overflow: hidden;
+  border: 1px solid var(--ahud-foe);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ahud-car[data-unit="troop-car"] {
+  border-color: var(--ui-player);
+}
+
+.ahud-car-fill {
+  display: block;
+  height: 100%;
+  background: var(--ahud-foe);
+  transition: width var(--ui-motion-med) ease;
+}
+
+.ahud-car[data-unit="troop-car"] .ahud-car-fill {
+  background: var(--ui-player);
+}
+
+.ahud-car[data-lost="true"] {
+  border-style: dashed;
+  border-color: var(--ui-steel);
+  opacity: 0.55;
+}
+
 .ahud-right {
   justify-content: flex-end;
   gap: 8px;
@@ -559,6 +596,32 @@ body[data-screen="intro"] .ahud-callouts {
 
 .ahud-marker[data-kind="neutral"] {
   color: var(--ahud-neutral);
+}
+
+.ahud-marker[data-kind="captive"],
+.ahud-marker[data-kind="captive-held"],
+.ahud-marker[data-kind="ally"] {
+  margin-top: -22px;
+  color: var(--ahud-own);
+}
+
+.ahud-marker[data-kind="captive-held"],
+.ahud-marker[data-kind="exit"] {
+  color: var(--ahud-foe);
+}
+
+.ahud-marker[data-kind="captive"] .ahud-marker-label,
+.ahud-marker[data-kind="captive-held"] .ahud-marker-label {
+  max-width: 160px;
+}
+
+.ahud-marker[data-kind="ally"] {
+  margin-top: 0;
+  animation: none;
+}
+
+.ahud-marker[data-kind="ally"] .ahud-marker-icon {
+  display: none;
 }
 
 .ahud-controls {
@@ -896,6 +959,14 @@ body[data-screen="intro"] .ahud-callouts {
 
   .ahud-tug-bar {
     width: 72px;
+  }
+
+  .ahud-cars {
+    margin-left: 3px;
+  }
+
+  .ahud-car {
+    width: 14px;
   }
 
   .ahud-enemies .ahud-icon {

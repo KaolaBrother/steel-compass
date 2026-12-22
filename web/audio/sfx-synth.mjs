@@ -256,6 +256,30 @@ const RECIPES = Object.freeze({
       noise({ type: "bp", f: 1650, q: 8, dur: 1.08, a: 0.001, r: 0.001, gain: 0.9 }),
     ],
   },
+  "steam-whistle": {
+    dur: 1.5,
+    lp: 5200,
+    parts: [
+      tone({ from: 372, to: 392, glide: 0.12, dur: 0.42, a: 0.03, r: 0.08, partials: REED, vib: [6, 0.006], gain: 0.7 }),
+      tone({ from: 470, to: 494, glide: 0.12, dur: 0.42, a: 0.03, r: 0.08, partials: REED, vib: [6, 0.006], gain: 0.6 }),
+      tone({ from: 588, glide: 0.12, dur: 0.42, a: 0.04, r: 0.08, partials: SOFT, vib: [6, 0.006], gain: 0.5 }),
+      tone({ from: 380, to: 392, glide: 0.14, at: 0.5, dur: 0.95, a: 0.03, r: 0.3, partials: REED, vib: [6, 0.007], gain: 0.8 }),
+      tone({ from: 480, to: 494, glide: 0.14, at: 0.5, dur: 0.95, a: 0.03, r: 0.3, partials: REED, vib: [6, 0.007], gain: 0.7 }),
+      tone({ from: 588, at: 0.5, dur: 0.95, a: 0.04, r: 0.3, partials: SOFT, vib: [6, 0.007], gain: 0.55 }),
+      noise({ type: "bp", f: 2300, q: 1.2, dur: 0.42, a: 0.03, r: 0.08, gain: 0.3 }),
+      noise({ type: "bp", f: 2300, q: 1.2, at: 0.5, dur: 0.95, a: 0.03, r: 0.3, gain: 0.32 }),
+    ],
+  },
+  "brake-squeal": {
+    dur: 0.95,
+    lp: 7000,
+    parts: [
+      tone({ from: 2150, to: 1720, dur: 0.85, a: 0.06, r: 0.25, partials: SOFT, vib: [17, 0.012], gain: 0.7 }),
+      tone({ from: 2890, to: 2360, dur: 0.7, a: 0.1, r: 0.25, vib: [23, 0.012], gain: 0.3 }),
+      noise({ type: "bp", f: 2600, to: 1500, q: 2.2, sweep: 0.7, dur: 0.8, a: 0.05, r: 0.2, gain: 0.7 }),
+      noise({ type: "lp", f: 260, dur: 0.8, a: 0.03, gain: 0.7 }),
+    ],
+  },
   "charge-whine": {
     dur: 1,
     loop: 0.08,

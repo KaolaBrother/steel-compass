@@ -3,14 +3,10 @@ import test from "node:test";
 
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { SERVICE } from "../slice/tuning.mjs";
-import { CITADEL_LOOKS } from "./arena/citadel.mjs";
-import { COURTYARD_LOOK } from "./arena/courtyard.mjs";
-import { DESERT_LOOK } from "./arena/desert.mjs";
 import { PAINTS, PAINT_START, openPaints, paintById, paintCss, paintNeed, paintPalette, turretOf } from "./arena/paints.mjs";
-import { RIVER_LOOKS } from "./arena/river.mjs";
 import { serviceModel } from "./arena/screens.mjs";
-import { SIEGE_LOOKS } from "./arena/siege.mjs";
 import { createTankView } from "./arena/tank-view.mjs";
+import { LOOKS } from "./arena/world-mesh.mjs";
 import { serviceRank } from "../slice/service.mjs";
 
 function lab([r, g, b]) {
@@ -29,15 +25,15 @@ function apart(a, b) {
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
-const LOOKS = { courtyard: COURTYARD_LOOK, desert: DESERT_LOOK, ...RIVER_LOOKS, ...CITADEL_LOOKS, ...SIEGE_LOOKS };
-const GROUNDS = ARENA_REGISTRY.map(({ stage }) => LOOKS[stage.arena.look ?? stage.arena.biome].ground);
+const lookOf = (stage) => LOOKS[stage.arena.look ?? stage.arena.biome];
+const GROUNDS = ARENA_REGISTRY.map(({ stage }) => lookOf(stage)?.ground).filter((ground) => ground !== undefined);
 const ENEMY_HULLS = ["basic", "warden", "marshal", "crown"].map((kind) => {
   const { array } = createTankView({ kind, id: 1 }).meshes[0].geometry.getAttribute("color");
   return [array[0], array[1], array[2]];
 });
 
-test("every paint stands off all ten grounds and every enemy hull at least as well as the standard gold", () => {
-  assert.equal(GROUNDS.length, 10);
+test("every paint stands off the ground of every stage and every enemy hull at least as well as the standard gold", () => {
+  for (const { stage } of ARENA_REGISTRY) assert.ok(lookOf(stage), `${stage.id} has a dressed look`);
   const worst = (paint, others) => Math.min(...others.map((other) => apart(paint.hull, other)));
   const gold = paintById(PAINT_START);
   for (const paint of PAINTS) {

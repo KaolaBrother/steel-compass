@@ -36,6 +36,8 @@ export const UNIT_BULK = Object.freeze({
   scout: 0.92, fast: 0.88, basic: 1, sapper: 1, mortar: 1.05, rail: 1.05, mender: 1.05, vanguard: 1.05, convoy: 1.1, hauler: 1.35, power: 1.12,
   aegis: 1.15, bastion: 1.2, armor: 1.22, bulwark: 1.35, strongpoint: 1.35, winch: 1.35, battery: 1.4, ram: 1.4, gunboat: 1.5,
   warden: 1.6, marshal: 1.75, crown: 2.3, barracks: 1.8, hq: 2.2,
+  train: 2.1, "gun-car": 1.6, "troop-car": 1.6,
+  command: 1.15, transport: 1.5, truck: 1.3,
 });
 
 export function unitBulk(kind) {

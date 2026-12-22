@@ -51,7 +51,7 @@ function tankIn(planner, id, faction, unit, x, y, fx = 0, fy = 1) {
 
 test("every enemy unit has a hull and a role of the roster", () => {
   const enemies = Object.keys(UNITS).filter((u) => UNITS[u].roles.length > 0);
-  assert.deepEqual(enemies, ["basic", "fast", "power", "mortar", "rail", "armor", "bulwark", "sapper", "aegis", "ram", "mender", "hauler"]);
+  assert.deepEqual(enemies, ["basic", "fast", "power", "mortar", "rail", "armor", "bulwark", "sapper", "aegis", "ram", "mender", "hauler", "command", "transport"]);
   for (const unit of enemies) {
     assert.ok(HULLS[UNITS[unit].hull], `${unit} hull`);
     for (const role of rolesOf(unit)) assert.ok(ROLE_NAMES.includes(role), `${unit} role ${role}`);

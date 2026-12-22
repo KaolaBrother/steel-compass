@@ -67,6 +67,8 @@ export const ARENA_HUD_LABELS = Object.freeze({
   level: (n) => `${n}级`,
   tug: (own, foe, held, posts) => `我方基地 ${own}% · 敌方基地 ${foe}% · 据点 ${held}/${posts}`,
   shielded: (name) => `${name}有护盾 · 先占据点`,
+  cars: (left, count) => `车厢剩 ${left}/${count}`,
+  captive: (name) => `${name}等你来救 · 开进光圈`,
 });
 
 function normalizeArenaDrone(drone) {
@@ -84,6 +86,8 @@ export const ARENA_OBJECTIVE_LABELS = Object.freeze({
   hold: "坚守",
   hunt: "猎杀",
   push: "推线",
+  rescue: "救援",
+  intercept: "拦截",
 });
 
 export const ARENA_CLOCK_KINDS = Object.freeze({
@@ -158,6 +162,11 @@ function normalizeTug(tug) {
   };
 }
 
+function normalizeCars(cars) {
+  if (!Array.isArray(cars) || cars.some((car) => typeof car?.unit !== "string")) throw new TypeError("invalid objective.cars");
+  return cars.map(({ unit, fill }) => ({ unit, fill: clampUnitInterval(fill, "objective.cars.fill") }));
+}
+
 function normalizeArenaObjective(input) {
   if (input === undefined || input === null) return null;
   if (typeof input !== "object" || !OBJECTIVE_KINDS.has(input.kind)) {
@@ -199,6 +208,7 @@ function normalizeArenaObjective(input) {
     progress,
     pips,
     ...(input.tug ? { tug: normalizeTug(input.tug) } : {}),
+    ...(input.cars ? { cars: normalizeCars(input.cars) } : {}),
   };
 }
 
@@ -468,9 +478,18 @@ export function arenaHudModel(input, seams) {
   };
 }
 
-export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠" });
-export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头", racks: "弹架打开 · 打尾部" });
+export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠", train: "装甲列车" });
+export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头", racks: "弹架打开 · 打尾部", siding: "锅炉暴露 · 集中开火" });
 export const ARENA_DUEL_CALLS = Object.freeze({ volley: "导弹齐射", rackLost: "击落弹架", sweep: "光束横扫", turretLost: "击毁角炮", collar: "护盾落下", core: "核心开启 · 打尾部" });
+export const ARENA_TRAIN_CALLS = Object.freeze({
+  siding: (name) => `${name}已接通`,
+  main: (name) => `${name}已断开`,
+  diverted: "列车开进岔线",
+  leaving: "列车倒车离站",
+  car: Object.freeze({ "gun-car": "击毁炮塔车厢", "troop-car": "击毁运兵车厢" }),
+  faster: "列车加速",
+  rammed: "被列车撞飞 · 离开铁轨",
+});
 
 function laneCallout(event) {
   if (event.type === "outpost-changed") {
@@ -490,10 +509,41 @@ function laneCallout(event) {
     : { icon: "warning", tone: "danger", text: `${event.fort.name}被摧毁` };
 }
 
+function trainCallout(event) {
+  const T = ARENA_TRAIN_CALLS;
+  if (event.type === "switch-thrown") return event.thrown ? { icon: "star", tone: "player", text: T.siding(event.name) } : { icon: "arrow", tone: "info", text: T.main(event.name) };
+  if (event.type === "train-diverted") return { icon: "enemy-train", tone: "player", text: T.diverted };
+  if (event.type === "duel-weak-window-closed" && event.cause === "siding") return { icon: "warning", tone: "danger", text: T.leaving };
+  if (event.type === "train-rammed" && event.faction === "player") return { icon: "warning", tone: "danger", text: T.rammed };
+  if (event.type === "car-destroyed") return { icon: "star", tone: "player", text: `${T.car[event.unit]} · ${T.faster}` };
+  return null;
+}
+
+const MISSION_PHASES = Object.freeze({ rescue: "救出队友", intercept: "拦住卡车队" });
+
+function missionCallout(event) {
+  const name = event.name ?? "队友";
+  if (event.type === "phase-changed" && MISSION_PHASES[event.objective] !== undefined && Number.isInteger(event.phase) && Number.isInteger(event.phases)) {
+    return { icon: "arrow", tone: "info", text: `阶段 ${event.phase}/${event.phases} · ${MISSION_PHASES[event.objective]}` };
+  }
+  if (event.type === "captive-freed") return { icon: "heart", tone: "support", text: `${name}：多谢！我跟你走` };
+  if (event.type === "command-destroyed") return { icon: "star", tone: "player", text: "指挥车没了 · 敌人慢下来了" };
+  if (event.type === "transport-opening") return { icon: "enemy-transport", tone: "info", text: "运兵车放下跳板了" };
+  if (event.type === "truck-escaped") {
+    const left = event.limit - event.escaped;
+    return { icon: "enemy-truck", tone: "danger", text: left > 0 ? `跑掉一辆卡车 · 还能放 ${left} 辆` : left === 0 ? "跑掉一辆卡车 · 不能再放了" : "放跑的卡车太多了" };
+  }
+  return null;
+}
+
 export function arenaCalloutFor(event) {
   if (event === null || typeof event !== "object" || typeof event.type !== "string") return null;
+  const train = trainCallout(event);
+  if (train !== null) return train;
   const lane = laneCallout(event);
   if (lane !== null) return lane;
+  const mission = missionCallout(event);
+  if (mission !== null) return mission;
   if (event.type === "style-kill") {
     const text = ARENA_STYLE_KILLS[event.kind];
     if (text === undefined) return null;

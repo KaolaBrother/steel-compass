@@ -6,7 +6,7 @@ import { AMBIENCE, MOTES, STAGE_AIR, createAmbience, mistPixels, rippleSites, sh
 import { shapeDistance } from "./arena/world-detail.mjs";
 import { LOOKS } from "./arena/world-mesh.mjs";
 
-const STAGES = ARENA_REGISTRY.map((entry) => ({ number: entry.number, arena: compileArena(entry.stage.arena), look: entry.stage.arena.look ?? entry.stage.arena.biome }));
+const STAGES = ARENA_REGISTRY.map((entry) => ({ id: entry.stage.id, number: entry.number, arena: compileArena(entry.stage.arena), look: entry.stage.arena.look ?? entry.stage.arena.biome }));
 const tier = (name) => ({ preset: { name } });
 
 function matrices(ambience) {
@@ -97,7 +97,7 @@ test("foam follows open shore only, never the seam between two waters", () => {
 });
 
 test("ripples move within a second and sink out of sight with their water", () => {
-  const { arena, look } = STAGES.find((s) => s.number === 9);
+  const { arena, look } = STAGES.find((s) => s.id === "stage-09");
   const ambience = createAmbience(arena, { look });
   const ripples = ambience.meshes.find((m) => m.name === "air:ripples");
   const read = () => Array.from({ length: ripples.count }, (_, i) => [...ripples.getMatrixAt(i)]);
@@ -114,7 +114,7 @@ test("ripples move within a second and sink out of sight with their water", () =
 });
 
 test("reduced motion freezes the water and clears the particles", () => {
-  const { arena, look } = STAGES.find((s) => s.number === 6);
+  const { arena, look } = STAGES.find((s) => s.id === "stage-06");
   const ambience = createAmbience(arena, { look, isReducedMotion: () => true });
   run(ambience, 0.1);
   const first = JSON.stringify(matrices(ambience));

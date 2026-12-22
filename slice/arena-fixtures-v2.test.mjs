@@ -18,6 +18,9 @@ const SPECS = new Map([
   ["stage-08", { hash: "8c83c285e0e57b87", bot: "hold", cut: 960 }],
   ["stage-09", { hash: "8e5ceeb9bd00a50b", bot: "escort", cut: 540 }],
   ["stage-10", { hash: "b0c71097403b5497", bot: "defender", cut: 900 }],
+  ["south-gate", { hash: "33c43c8bae875ca5", bot: "stage", cut: 900 }],
+  ["twin-towers", { hash: "1ee69ead2d9dc91b", bot: "stage", cut: 2400 }],
+  ["ring-line", { hash: "9de197ade61b9468", bot: "stage", cut: 1200 }],
 ]);
 
 function fixture(name) {
@@ -26,7 +29,8 @@ function fixture(name) {
 
 test("one committed mid-fight version-2 fixture per arena stage hydrates and resumes to the uninterrupted hash", () => {
   const names = readdirSync(new URL("./fixtures/v2/", import.meta.url)).filter((name) => name.endsWith(".json")).sort();
-  assert.deepEqual(names, [...SPECS.keys()].map((id) => `v2-${id}.json`));
+  assert.deepEqual(names, [...SPECS.keys()].map((id) => `v2-${id}.json`).sort());
+  for (const { stage } of ARENA_REGISTRY) assert.ok(SPECS.has(stage.id), `${stage.id}: record a mid-fight fixture for the new stage`);
   for (const entry of ARENA_REGISTRY) {
     const spec = SPECS.get(entry.stage.id);
     const name = `v2-${entry.stage.id}.json`;

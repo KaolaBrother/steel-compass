@@ -5,7 +5,7 @@ import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "./arenas/proving-objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
 import { arenaView, compiledArena, createArenaSlice, normalizeAction, stepArenaSlice } from "./game-slice.mjs";
-import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { ARENA_REGISTRY, LEGACY_STAGE_IDS, registeredStage } from "./arenas/registry.mjs";
 import { STAGE_03_ENCOUNTER } from "./arenas/stage-03.mjs";
 import { ARENA_BOTS, ARENA_SIM, CAMPAIGN_SIM, STAGE_BOT, createStageBot, formatArenaStageTable, formatCampaignTable, runArenaSeedSet, runArenaStage, runCampaignTable, suggestedPar } from "./sim-harness.mjs";
 import { STAKES } from "./stakes.mjs";
@@ -340,36 +340,36 @@ test("the stage bot steps out of a mortar mark before the shell lands", () => {
   assert.equal(p.sp, sp);
 });
 
-test("a par is the 75th-percentile clear in 5 s steps and rises by a step at least over the stage before", () => {
+test("a par is the 75th-percentile clear in 5 s steps, whatever the stage before it takes", () => {
   assert.equal(CAMPAIGN_SIM.parQuantile, 0.75);
-  assert.equal(suggestedPar(54.4, null), 55);
-  assert.equal(suggestedPar(73, 55), 75);
-  assert.equal(suggestedPar(89.4, 130), 135);
-  assert.equal(suggestedPar(null, 130), null);
+  assert.equal(suggestedPar(54.4), 55);
+  assert.equal(suggestedPar(73), 75);
+  assert.equal(suggestedPar(130), 130);
+  assert.equal(suggestedPar(null), null);
 });
 
 test("the campaign table rows carry the stage bot, the idle bot, the band, the par checks, the medals and the boss duel", () => {
-  const table = runCampaignTable({ registry: [ARENA_REGISTRY[0], ARENA_REGISTRY[3]], seeds: 1 });
+  const registry = [registeredStage("stage-01"), registeredStage("stage-04")];
+  const table = runCampaignTable({ registry, seeds: 1 });
   assert.equal(table.rows.length, 2);
   const [one, four] = table.rows;
   assert.equal(one.number, 1);
   assert.equal(one.idleWins, 0);
-  assert.equal(one.par, ARENA_REGISTRY[0].stage.par);
-  assert.deepEqual(one.medals.map((m) => m.id), ARENA_REGISTRY[0].stage.medals.map((m) => m.id));
+  assert.equal(one.par, registry[0].stage.par);
+  assert.deepEqual(one.medals.map((m) => m.id), registry[0].stage.medals.map((m) => m.id));
   assert.equal(one.duel, null);
   assert.equal(four.duel.boss, "warden");
-  assert.equal(four.rising, four.par > one.par);
   const text = formatCampaignTable(table);
   assert.match(text, /^campaign table: stage bot and idle bot, 1 seeds/);
-  assert.match(text, /^duel 4 warden: hunter \d\/1/m);
+  assert.match(text, new RegExp(`^duel ${registry[1].number} warden: hunter \\d/1`, "m"));
   assert.match(text, /run digest: [0-9a-f]{8}$/);
-  assert.equal(formatCampaignTable(runCampaignTable({ registry: [ARENA_REGISTRY[0], ARENA_REGISTRY[3]], seeds: 1 })), text);
+  assert.equal(formatCampaignTable(runCampaignTable({ registry, seeds: 1 })), text);
 });
 
 test("the enemy jams the campaign sweep found stay under the stall limit: a breach route into masonry, a yield onto a battery or a tank, a dithering mortar", () => {
   const cases = [[6, "defender", 64], [6, "defender", 36], [5, "defender", 127], [5, "idle", 84], [5, "idle", 132], [5, "defender", 11], [5, "defender", 143], [3, "hunter", 85], [3, "hunter", 163], [3, "hunter", 27], [3, "hunter", 125]];
   for (const [number, bot, seed] of cases) {
-    const r = runArenaStage({ stage: ARENA_REGISTRY[number - 1].stage, bot, seed, seconds: ARENA_SIM.seconds, sweep: true, invinciblePlayer: true });
+    const r = runArenaStage({ stage: registeredStage(LEGACY_STAGE_IDS[number]).stage, bot, seed, seconds: ARENA_SIM.seconds, sweep: true, invinciblePlayer: true });
     assert.ok(r.sweep.maxStall <= ARENA_SIM.stallLimit, `stage ${number} ${bot} seed ${seed}: ${r.sweep.maxStall.toFixed(2)} s`);
   }
 });

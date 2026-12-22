@@ -300,8 +300,21 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
   }
 
   function story() {
-    const entry = registry[place(data.story)] ?? registry.find(({ stage: { id } }) => !data.passed.includes(id)) ?? null;
-    return { entry, started: data.passed.length > 0 };
+    const behind = registry.find(({ stage: { id } }) => !data.passed.includes(id)) ?? null;
+    const ahead = registry[Math.max(...data.passed.map(place)) + 1] ?? null;
+    const entry = registry[place(data.story)] ?? behind;
+    let other = null;
+    if (entry !== null && ahead !== null && ahead.number > entry.number) other = { entry: ahead, ahead: true };
+    else if (entry !== null && behind !== null && behind.number < entry.number) other = { entry: behind, ahead: false };
+    return { entry, started: data.passed.length > 0, other };
+  }
+
+  function switchStory() {
+    const { other } = story();
+    if (other === null) return false;
+    data.story = other.ahead ? other.entry.stage.id : null;
+    write();
+    return true;
   }
 
   function restartStory() {
@@ -409,6 +422,7 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     passed,
     story,
     restartStory,
+    switchStory,
     seen,
     markSeen,
     recordClear,

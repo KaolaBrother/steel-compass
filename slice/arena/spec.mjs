@@ -279,7 +279,7 @@ export function arena(spec) {
       objectives: [...(markers.objectives ?? [])],
       convoy: (markers.convoy ?? []).map((p) => point(p, "convoy")),
     },
-    boss: spec.boss ? { gate: spec.boss.gate, floor: spec.boss.floor } : null,
+    boss: spec.boss ? { gate: spec.boss.gate, floor: spec.boss.floor, ...(spec.boss.rail ? { rail: spec.boss.rail } : {}) } : null,
     ...(spec.look ? { look: spec.look } : {}),
   });
 }

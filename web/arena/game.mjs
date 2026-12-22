@@ -7,6 +7,7 @@ import { createGauntlet, gauntletDay } from "../../slice/gauntlet.mjs";
 import { applyMutators, mutatorChoice, normalizeMutators } from "../../slice/mutators.mjs";
 import { DESERT_PROVING_STAGE } from "../../slice/arenas/desert-proving.mjs";
 import { LANE_STAGE } from "../../slice/fixtures/lane-stage.mjs";
+import { INTERCEPT_STAGE, RESCUE_STAGE } from "../../slice/fixtures/mission-stages.mjs";
 import { RIVER_PROVING_STAGE } from "../../slice/arenas/river-proving.mjs";
 import { CITADEL_PROVING_STAGE } from "../../slice/arenas/citadel-proving.mjs";
 import { SIEGE_PROVING_STAGE } from "../../slice/arenas/siege-proving.mjs";
@@ -45,15 +46,16 @@ import { MAP_LABELS, createCampaignMenu } from "./campaign-map.mjs";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
 import { createLoadoutFx } from "./loadout-fx.mjs";
 import { createFieldFx } from "./field-fx.mjs";
-import { createSpecialistFx } from "./specialist-fx.mjs";
+import { createSpecialistFx, rampShare } from "./specialist-fx.mjs";
+import { createMissionFx } from "./mission-fx.mjs";
 import { loadOrdnanceModels } from "./ordnance-models.mjs";
 import { ORDNANCE_VIEW, createOrdnanceView } from "./ordnance-view.mjs";
 import { createDroneView } from "./drone-view.mjs";
 import { blendPose, createFixedLoop } from "./loop.mjs";
 import { createPickScreen } from "./pick-screen.mjs";
 import { countMeshes, createFrameStats, installPassCounter, meshGroups } from "./readout.mjs";
-import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, serviceModel, showStageRefusal } from "./screens.mjs";
-import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, sessionFromSim, worldToScreen } from "./session.mjs";
+import { ARENA_SCREEN_LABELS, arenaIntroModel, arenaRefusalModel, arenaResultsModel, createArenaScreens, outcomeCause, serviceModel, showStageRefusal } from "./screens.mjs";
+import { ARENA_SESSION, cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, sessionFromSim, worldToScreen } from "./session.mjs";
 import { paintById, paintPalette } from "./paints.mjs";
 import { CHAPTER_SEEN, createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
@@ -75,6 +77,7 @@ import { createCrownView } from "./crown-view.mjs";
 import { createTelegraphs } from "./telegraph.mjs";
 import { createTowerView } from "./tower-view.mjs";
 import { createTurretView } from "./turret-view.mjs";
+import { TRAIN_TOP, createTrainView, isTrainCar } from "./train-view.mjs";
 import { createWorldView } from "./world-view.mjs";
 import { nearestLamps } from "./lamps.mjs";
 import { RIVER_LOOKS } from "./river.mjs";
@@ -92,6 +95,7 @@ export const ARENA_GAME = Object.freeze({
   supply: Object.freeze({ size: 1.1, color: 0x2f8f6a, lift: 0.55, spin: 1.4 }),
   pauseKeys: Object.freeze(["Escape", "KeyP"]),
   gpuErrorGraceFrames: 3,
+  tremor: Object.freeze({ every: 0.18, strength: 0.055, buzz: 120 }),
 });
 
 const ARENA_KITS = Object.freeze({
@@ -104,7 +108,7 @@ const ARENA_KITS = Object.freeze({
 const params = new URLSearchParams(window.location.search);
 
 const PROVING_STAGES = Object.freeze(Object.fromEntries(
-  [PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING, LANE_STAGE].map((stage) => [stage.id, stage]),
+  [PROVING_STAGE, ESCORT_PROVING, BREACH_PROVING, HOLD_PROVING, LANE_STAGE, RESCUE_STAGE, INTERCEPT_STAGE].map((stage) => [stage.id, stage]),
 ));
 
 function stageFace({ stage, number, title, hour, theme, track }) {
@@ -391,7 +395,7 @@ async function main() {
   const pool = createTankPool({ scene: app.scene, height, look, ...poolBudget(stage) });
   const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look, tanks: pool, outposts: session.markers().outposts, playerPalette: () => paintPalette(paintById(records.paint())) });
   const baseViews = createBaseViews(app.scene, { stage, height, explosions: worldView.explosions });
-  const bars = session.sim.state.allies || baseViews.sites.length > 0 ? createBars(app.scene, { height, bases: baseViews.sites.length }) : null;
+  const bars = session.sim.state.allies || baseViews.sites.length > 0 || stage.phases.some((phase) => phase.objective.captives) ? createBars(app.scene, { height, bases: baseViews.sites.length }) : null;
   const sideTags = createSideTags();
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const alarm = createAlarm(engine, { arena, base: theme.grade });
@@ -411,6 +415,7 @@ async function main() {
   let playerView = playerViewFor(playerKind);
   const loadoutFx = createLoadoutFx(app.scene, { height });
   const specialistFx = createSpecialistFx(app.scene, { height });
+  const missionFx = createMissionFx(app.scene, { height, lights: lightPool });
   const fieldFx = createFieldFx(app.scene, { height });
   const ordnance = createOrdnanceView(app.scene, { explosions: worldView.explosions, height });
   const turretView = createTurretView(app.scene, { explosions: worldView.explosions, height });
@@ -422,9 +427,11 @@ async function main() {
   const marshalRacks = createMarshalRacks(app.scene);
   const crownView = createCrownView(app.scene, { height });
   const crownShelling = createShellingMark(app.scene, { height, name: "crown", radius: CROWN.barrage.blast, warn: CROWN.barrage.warn });
+  const trainView = roster.train ? createTrainView(app.scene, { arena, rail: stage.arena.boss.rail, height, pool, explosions: worldView.explosions }) : null;
   pickupFx.prepare();
   loadoutFx.prepare();
   specialistFx.prepare(Object.keys(roster));
+  missionFx.prepare(stage);
   fieldFx.prepare();
   droneView.prepare(2);
   shelling.prepare();
@@ -434,6 +441,7 @@ async function main() {
     crownView.prepare();
     crownShelling.prepare();
   }
+  trainView?.prepare();
   const feedback = createCameraFeedback();
   const shots = createShots();
 
@@ -476,6 +484,7 @@ async function main() {
       },
       onEmpty: () => hud.empty(),
       onShielded: (base) => hud.say({ icon: "lock", tone: "info", text: ARENA_HUD_LABELS.shielded(base.name) }),
+      onCaptive: (tank) => hud.say({ icon: "heart", tone: "info", text: ARENA_HUD_LABELS.captive(tank.name ?? ARENA_SESSION.captiveLabel) }),
     }),
     controls: { field: canvas, move: stickZone, fire: hud.fire, support: hud.buttons.get("support")?.element ?? null, ability: hud.buttons.get("ability")?.element ?? null },
   });
@@ -496,6 +505,8 @@ async function main() {
   const telegraphs = createTelegraphs();
   let loop = null;
   let lampAnchor = null;
+  let lastTremor = -Infinity;
+  const leverSpots = stage.arena.boss?.rail?.spurs.map((spur) => spur.lever) ?? [];
   let outcomeShown = null;
   let outcomeShot = false;
   let dofOn = false;
@@ -532,6 +543,7 @@ async function main() {
     marshalRacks.clear();
     crownView.clear();
     crownShelling.clear();
+    trainView?.clear();
     baseViews.clear();
     sideTags.clear();
     for (const event of session.opening) {
@@ -626,6 +638,7 @@ async function main() {
       pickupFx.clear();
       loadoutFx.clear();
       specialistFx.clear();
+      missionFx.clear();
       fieldFx.clear();
       ordnance.clear();
       towerView.clear();
@@ -640,6 +653,7 @@ async function main() {
     settleSession();
     outcomeShown = null;
     outcomeShot = false;
+    lastTremor = -Infinity;
     lastHeading = null;
     lastCharges = null;
     if (restore !== null) {
@@ -692,7 +706,7 @@ async function main() {
   }
 
   function nextEntry() {
-    return chosen.tale ? records.story().entry : chosen.next;
+    return chosen.tale && !chosen.last ? records.story().entry : chosen.next;
   }
 
   const card = createLoadoutCard({
@@ -928,7 +942,7 @@ async function main() {
       if (!view) continue;
       const { kind, lastPose } = view;
       if (pool.release(e.target)) gone.add(e.target);
-      worldView.wreck(kind, lastPose);
+      if (!isTrainCar(kind)) worldView.wreck(kind, lastPose);
     }
     for (const p of poses) {
       if (gone.has(p.id)) continue;
@@ -1013,7 +1027,7 @@ async function main() {
         screens.showResults(arenaResultsModel(state, { ...(best ?? {}), service, medals: medalResults, mutators: active }), {
           next: nextEntry(),
           last: chosen.tale ? nextEntry() === null : chosen.last,
-          lastText: chosen.tale ? ARENA_SCREEN_LABELS.storyDone : null,
+          lastText: chosen.tale && records.story().entry === null ? ARENA_SCREEN_LABELS.storyDone : null,
           nextSeconds: chosen.tale ? ARENA_FLOW.nextSeconds : null,
         });
       }
@@ -1027,7 +1041,7 @@ async function main() {
         records.clearRun();
         note("gauntlet-record", { best, outcome: gauntlet.outcome });
       }
-      screens.showOver({ cause: state.cause, score: state.score, service });
+      screens.showOver({ cause: outcomeCause(state), score: state.score, service });
     }
     bgm.setPaused(screen === "paused");
     if (screen === "paused") checkpoint.writeCheckpoint();
@@ -1077,6 +1091,8 @@ async function main() {
       baseViews.frame({ dt: seconds, bases: state.strongpoints, events });
       loadoutFx.frame({ time: state.time, events });
       specialistFx.frame({ time: state.time, enemies: state.enemies, poses, events });
+      missionFx.frame({ state, events });
+      for (const t of state.enemies) if (t.unit === "transport") pool.active.get(t.id)?.lower(rampShare(t, state.time));
       fieldFx.frame({ time: state.time, field: state.field ?? null, enemies: state.enemies, poses });
       ordnance.frame({ dt: seconds, missiles: state.missiles.missiles, rockets: flight.rockets, grenades: flight.grenades, air: state.air, events });
       towerView.frame({ dt: seconds, events });
@@ -1098,6 +1114,13 @@ async function main() {
       marshalRacks.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, state.time);
       crownView.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, state.time);
       crownShelling.sync(duelBoss?.crown?.mark ?? null, state.time);
+      trainView?.frame({ boss: duelBoss, poses, events, objective: state.objective, zones: markers.zones, time: state.time, alpha: result.alpha, dt: flow.running() ? seconds : 0, viewOf: tankViewOf });
+      const passing = flow.running() ? trainView?.near(subject.x, subject.y) ?? null : null;
+      if (passing !== null && passing.level > 0.3 && state.time - lastTremor > ARENA_GAME.tremor.every) {
+        lastTremor = state.time;
+        feedback.trigger(ARENA_GAME.tremor.strength * passing.level);
+      }
+      if (events.some((e) => e.type === "train-rammed" && e.faction === "player")) navigator.vibrate?.(ARENA_GAME.tremor.buzz);
 
       let threats = 0;
       for (const t of state.enemies) if (Math.hypot(t.x - subject.x, t.y - subject.y) < ARENA_GAME.threatRadius) threats += 1;
@@ -1141,7 +1164,7 @@ async function main() {
           const s = worldToScreen(basis, x, y, height(x, y), viewport);
           return s.x >= 0 && s.x <= viewport.w && s.y >= 0 && s.y <= viewport.h;
         };
-        const out = teaching.update(seconds, { state, events, arena: session.sim.ctx.arena, world: session.sim.ctx.world, onScreen });
+        const out = teaching.update(seconds, { state, events, arena: session.sim.ctx.arena, world: session.sim.ctx.world, onScreen, levers: leverSpots });
         const device = document.body.dataset.touch === "true" || coarse ? "touch" : "fine";
         for (const shown of out.show) {
           hints.show(shown.id, shown.anchor, device);
@@ -1197,6 +1220,8 @@ async function main() {
       }
       if (Number.isFinite(subject.h)) lastHeading = subject.h;
       audio.setEngine(state.alive && flow.running() ? Math.min(1, Math.hypot(p.vx, p.vy) / 6.5) : 0, state.alive && flow.running() ? turn : 0);
+
+      if (trainView) audio.setRumble(passing === null ? 0 : hear(passing.x, passing.y).level, Math.abs(duelBoss?.train?.speed ?? 0) / TRAIN_TOP);
 
       screens.update(seconds);
       syncInputVisuals();
@@ -1286,6 +1311,7 @@ async function main() {
       medals: { events: medalEvents.length },
       loadoutFx: loadoutFx.snapshot(),
       specialistFx: specialistFx.snapshot(),
+      missionFx: missionFx.snapshot(),
       fieldFx: fieldFx.snapshot(),
       ordnance: ordnance.snapshot(),
       tower: towerView.snapshot(),
@@ -1295,6 +1321,7 @@ async function main() {
       marshalRacks: marshalRacks.snapshot(),
       crownView: crownView.snapshot(),
       crownShelling: crownShelling.snapshot(),
+      train: trainView?.snapshot() ?? null,
       bases: baseViews.snapshot(),
       bars: bars?.snapshot() ?? null,
       duel: state.duel ? { stage: state.duel.stage, phase: state.duel.phase, boss: state.duel.boss } : null,

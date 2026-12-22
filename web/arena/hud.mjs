@@ -83,6 +83,9 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   const tugFoe = tugSide("foe");
   const objectivePips = node(objective, "ahud-objective-pips");
   const objectivePipList = [];
+  const cars = node(objectivePips, "ahud-cars");
+  cars.setAttribute("role", "img");
+  const carList = [];
 
   const right = node(band, "ahud-group ahud-right", "div");
   const enemies = node(right, "ahud-enemies");
@@ -225,6 +228,24 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     attr(tug, "aria-label", ARENA_HUD_LABELS.tug(Math.ceil(entry.own * 100), Math.ceil(entry.foe * 100), entry.posts.filter((post) => post.owner === "own").length, entry.posts.length));
   }
 
+  function renderCars(entry) {
+    show(cars, entry !== null);
+    if (entry === null) return;
+    while (carList.length < entry.length) {
+      const element = node(cars, "ahud-car");
+      carList.push({ element, fill: node(element, "ahud-car-fill", "i") });
+    }
+    carList.forEach(({ element, fill }, index) => {
+      const car = entry[index] ?? null;
+      show(element, car !== null);
+      if (car === null) return;
+      attr(element, "data-unit", car.unit);
+      attr(element, "data-lost", car.fill <= 0);
+      css(fill, "width", `${Math.round(car.fill * 100)}%`);
+    });
+    attr(cars, "aria-label", ARENA_HUD_LABELS.cars(entry.filter((car) => car.fill > 0).length, entry.length));
+  }
+
   function renderObjective(model) {
     const entry = model.objective;
     show(objective, entry !== null);
@@ -235,6 +256,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     if (phaseText !== "") text(objectivePhase, phaseText);
     css(objectiveFill, "width", `${Math.round(entry.progress * 1000) / 10}%`);
     renderTug(entry.tug ?? null);
+    renderCars(entry.cars ?? null);
     const pips = entry.pips ?? [];
     while (objectivePipList.length < pips.length) objectivePipList.push(node(objectivePips, "ahud-sp"));
     show(objectivePips, pips.length > 0);
@@ -429,6 +451,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   show(momentum, false);
   show(objective, false);
   show(tug, false);
+  show(cars, false);
   show(clock, false);
 
   return { band, fire, buttons: buttonChips, render, update, bind, empty, say: pushCallout };

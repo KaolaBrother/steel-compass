@@ -17,11 +17,17 @@ export const ENEMY_LOOKS = Object.freeze({
   ram: Object.freeze({ name: "自爆车", icon: "enemy-ram", does: "flame" }),
   mender: Object.freeze({ name: "维修车", icon: "enemy-mender", does: "heart" }),
   hauler: Object.freeze({ name: "运输车", icon: "enemy-hauler", does: "speed" }),
+  command: Object.freeze({ name: "指挥车", icon: "enemy-command", does: "rapid-fire" }),
+  transport: Object.freeze({ name: "运兵车", icon: "enemy-transport", does: "tank" }),
+  truck: Object.freeze({ name: "卡车", icon: "enemy-truck", does: "speed" }),
   boss: Object.freeze({ name: "首领", icon: "enemy-boss", does: "crown" }),
   guard: Object.freeze({ name: "桥头守卫", icon: "enemy-boss", does: "rapid-fire" }),
   marshal: Object.freeze({ name: "导弹元帅", icon: "enemy-boss", does: "missile" }),
   crown: Object.freeze({ name: "城堡王冠", icon: "enemy-boss", does: "flame" }),
   warden: Object.freeze({ name: "桥头守卫", icon: "enemy-boss", does: "heavy-shell" }),
+  train: Object.freeze({ name: "装甲列车", icon: "enemy-train", does: "speed" }),
+  "gun-car": Object.freeze({ name: "炮塔车厢", icon: "enemy-train", does: "heavy-shell" }),
+  "troop-car": Object.freeze({ name: "运兵车厢", icon: "enemy-train", does: "shell" }),
 });
 
 const BONUS_ROWS = Object.freeze([

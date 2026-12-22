@@ -50,11 +50,14 @@ entry's `chapter`; a chapter opens with its first registry stage.
 
 - **Main menu.** One main button leads the story: 「开始故事」 for a new player, 「继续故事」 with the
   chapter and the stage after that, and 「重新开始故事」 once the last stage is passed. Starting again
-  keeps every record. The menu also holds the difficulty, the 画质 setting, 「章节回顾」 and the 远征.
+  keeps every record. When an update puts new stages behind the farthest passed one, 「继续故事」 leads
+  to the first of them and a second button, 「从最远的一关继续」, goes on from the farthest; after that
+  the second button reads 「回去补打新关」 and leads back. The menu also holds the difficulty, the 画质 setting, 「章节回顾」 and the 远征.
 - **From stage to stage.** The button opens `?run=story`, which plays the stage the
   [record](save-format.md#records) stands on. After a win the results count down
   `ARENA_FLOW.nextSeconds` once the tally ends and go on to the next stage; a tap on the results or
-  a key stops the countdown. After the last stage the results say so and lead back to the menu.
+  a key stops the countdown. After the last stage the results say so and lead back to the menu, also
+  when new stages before it are still open.
 - **Chapter card.** The first stage of a chapter opens with a card: chapter, name and one line. A tap
   or a key passes it, `ARENA_FLOW.chapterSeconds` does so too. It shows once for each time through
   the story, and never in front of a saved fight.
@@ -67,7 +70,7 @@ entry's `chapter`; a chapter opens with its first registry stage.
 
 ## The day arc and the five looks
 
-The ten stages run along one day in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs);
+The stages run in story order in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs);
 each entry carries its `STAGE_*_ENCOUNTER` from `slice/arenas/stage-*.mjs`, the Chinese name,
 the chapter, the hour, the light (`theme`) and the music (`track`). The stage number and the title
 come from the place in the list. The `level` in a stage file is its strength, not its number. The world dressing comes from the `LOOKS` table in
@@ -78,16 +81,20 @@ citadel and siege — and the light from [`web/stage-themes.mjs`](../web/stage-t
 |---|---|---|---|---|
 | 1 | 第一关 · 集市广场 | courtyard | sunrise | — |
 | 2 | 第二关 · 老城弯街 | courtyard | sunrise | — |
-| 3 | 第三关 · 碉堡弧线 | desert | sun | — |
-| 4 | 第四关 · 运河大桥 | desert | sunset | 桥头守卫 (warden) |
-| 5 | 第五关 · 河畔星堡 | river | sunset | — |
-| 6 | 第六关 · 暮色林地 | river | moon | — |
-| 7 | 第七关 · 钢铁城门 | citadel | cloud | 导弹元帅 (marshal) |
-| 8 | 第八关 · 铸造厂 | citadel | moon | — |
-| 9 | 第九关 · 月下港湾 | siege | moon | — |
-| 10 | 第十关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
+| 3 | 第三关 · 南门货场 | courtyard | cloud | — |
+| 4 | 第四关 · 双塔大街 | courtyard | sun | — |
+| 5 | 第五关 · 环城铁路 | courtyard | sunset | 装甲列车 (train) |
+| 6 | 第六关 · 碉堡弧线 | desert | sun | — |
+| 7 | 第七关 · 运河大桥 | desert | sunset | 桥头守卫 (warden) |
+| 8 | 第八关 · 河畔星堡 | river | sunset | — |
+| 9 | 第九关 · 暮色林地 | river | moon | — |
+| 10 | 第十关 · 钢铁城门 | citadel | cloud | 导弹元帅 (marshal) |
+| 11 | 第十一关 · 铸造厂 | citadel | moon | — |
+| 12 | 第十二关 · 月下港湾 | siege | moon | — |
+| 13 | 第十三关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
 
-The three duels are stages 4, 7 and 10, entered through the gate each stage declares in its
+Elsewhere in this document "stage N" names the file `stage-0N.mjs`, not the place in the story.
+The duels are the four stages with a boss above, entered through the gate each stage declares in its
 `boss` marker; the duel choreography lives in [`slice/duel.mjs`](../slice/duel.mjs),
 [`slice/marshal.mjs`](../slice/marshal.mjs) and
 [`slice/crown.mjs`](../slice/crown.mjs). Each stage's encounter is authored in its
@@ -299,6 +306,20 @@ or mender with no ally left fights as a hunter. [`web/arena/specialist-fx.mjs`](
 draws the ward as a violet bubble, the help as a short line between the two trucks, and the armed
 ram's exact blast radius on the ground.
 
+The page side of a rescue and an intercept lives in
+[`web/arena/mission-fx.mjs`](../web/arena/mission-fx.mjs). A captive stands in a pen with a ring at
+the distance that frees him; the ring takes the enemy colour while guards are near and fills while
+he is being freed, and the rescue is one wave, one beam and one light pulse. The road of an
+intercept is one mesh per phase with arrows and an exit gate. The session's HUD input carries the
+words: his marker says guards, distance, progress or falling health, and the road note counts the
+trucks stopped and how many may still pass. A lost captive and too many escaped trucks have their
+own cause line. The **command car**, the **transport** and the **truck** are procedural builds in
+[`web/arena/tank-view.mjs`](../web/arena/tank-view.mjs); the transport's ramp is an extra mesh on a
+hinge. The specialist effects draw the command car's reach as a dashed ring and one yellow double
+chevron over every unit it drives on, all signs in one instanced draw. Everything is built and parked at stage start, so a fight adds no node
+to the scene, and `poolBudget` widens the tank pool and drops to two draws a tank for a stage with
+captives or trucks. `?stage=rescue-trial` and `?stage=intercept-trial` open the two trial stages.
+
 A stage's `aces` chance turns some of its ordinary units into **aces**
 ([`slice/aces.mjs`](../slice/aces.mjs), numbers in `ACES`): plated (more SP and thicker plate),
 frenzied (faster hull, turret and gun) or mending (closes its own wounds after a pause). The stage
@@ -359,9 +380,9 @@ To add a stage:
 1. Author the arena in a new `slice/arenas/stage-*.mjs` with the
    [`slice/arena/spec.mjs`](../slice/arena/spec.mjs) helpers: outline, walls with materials,
    gates, water, props and the markers the objective and boss need.
-2. Add its encounter in the same file: `id`, `par`, one to three phases with an objective
-   kind each, the beats' gates, triggers and units, the `aces` chance, the `events` list and
-   four medals, the last one hidden. No mix of fallen props and lost bridges may cut the player
+2. Add its encounter in the same file: `id`, `par` (a 5 s step from 60 to 240 s), one to three phases with an objective
+   kind each, the beats' gates, triggers and units with one to six pickup carriers (a support
+   charge among them), the `aces` chance, an `events` list of three kinds at least and four medals, the last one hidden. No mix of fallen props and lost bridges may cut the player
    off from the enemies; `slice/stage-06.test.mjs` shows how to check it.
 3. Add one line at its place in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs): the
    encounter, a Chinese name, its `chapter`, an `hour`, a `theme` of
@@ -377,6 +398,34 @@ To add a stage:
 To tune a stage, edit its one theme entry or its look constants and recapture; do not
 hard-code a place colour in a mesh or effect. `node --test web/stage-themes.test.mjs`
 checks the table's completeness, the mid-value ground and the no-leak property.
+
+## The armoured train
+
+The boss of 环城铁路 (`ring-line`, #219) runs on rails. The rules are in
+[`slice/train.mjs`](../slice/train.mjs) and `TRAIN`, the track is `boss.rail` in
+[`slice/arenas/ring-line.mjs`](../slice/arenas/ring-line.mjs): an entry line out of the tunnel, a
+closed ring and two sidings, each with a lever.
+
+- **The fight.** Two switches are held first. Then the engine rolls out of the tunnel with a gun
+  car, a troop car and a second gun car behind it and circles on the ring. A lost car never comes
+  back and makes the train faster. The engine throws aside whatever stands on the rails, friend or
+  foe, and the last car does it when the train backs out. The troop car sets down tanks.
+- **The switch.** The player stands within 2.4 m of a lever for 1.2 s. At the fork the train runs
+  into that siding, stands there for eight seconds with its boiler bare and backs out; the switch
+  falls back and stays locked for ten seconds. Outside the siding the plate lets a quarter of a hit
+  through at the side and rear and nothing at the front.
+- **The page.** [`web/arena/train-models.mjs`](../web/arena/train-models.mjs) builds the shapes and
+  [`web/arena/train-view.mjs`](../web/arena/train-view.mjs) moves them. The track is one mesh. The
+  switch blades and the lever's arrow and lamp share one colour: red for the ring, green for the
+  siding, grey while the lever is locked. The engine and cars are pool tanks in two meshes each;
+  what moves on them (boiler plates, rods, doors, lamps) sits in one kit that follows the view. The
+  rail glows ahead of the way the train is moving, also into a set siding and behind the last car.
+  A lost car slides off the track, burns and sinks, and a burnt frame keeps its place in the train.
+- **HUD.** `hudInput` adds `objective.cars` (one bar for each car), a note (进站, 锅炉暴露, 离站)
+  and `rail` for the minimap; the markers and one edge arrow name the levers while no switch is set.
+
+All of it is in the scene before the stage starts, and `web/arena-train.test.mjs` plays the fight and
+counts that nothing joins later.
 
 ## The scene stands still during a fight
 

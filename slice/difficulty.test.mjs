@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
-import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { LEGACY_STAGE_IDS, registeredStage } from "./arenas/registry.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { createSquad, releaseToken, requestToken, tokenCap } from "./ai/roles.mjs";
 import { createFireControl, stepEnemyGun } from "./fire-control.mjs";
@@ -11,8 +11,8 @@ import { STAKES } from "./stakes.mjs";
 import { CROWN, DIFFICULTY, DRIVE, FIRE, GUNS, HULLS, MARSHAL, SIM, TOKENS, WARDEN, difficultyKey, difficultyPace, paceOf } from "./tuning.mjs";
 
 const EASY = DIFFICULTY.levels.easy;
-const STAGE_ONE = ARENA_REGISTRY[0].stage;
-const STAGE_EIGHT = ARENA_REGISTRY[7].stage;
+const STAGE_ONE = registeredStage("stage-01").stage;
+const STAGE_EIGHT = registeredStage("stage-08").stage;
 
 function invincible(sim) {
   sim.state.player.invincible = Infinity;
@@ -101,7 +101,7 @@ test("easy lengthens the barrel glint and the reload after an enemy shot", () =>
 });
 
 function duel(level, difficulty, seconds = 60) {
-  const stage = ARENA_REGISTRY[level - 1].stage;
+  const stage = registeredStage(LEGACY_STAGE_IDS[level]).stage;
   const sim = invincible(createArenaSlice(stage, { seed: 2, phase: stage.phases.length - 1, difficulty }));
   const log = [];
   const missiles = new Map();

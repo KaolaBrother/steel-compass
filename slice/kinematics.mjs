@@ -8,7 +8,7 @@ import {
   stepRotation,
   turnToward,
 } from "./geom.mjs";
-import { COLLISION, DRIVE, GRIP, HULLS, SIM, SLOPE, TANK, TERRAIN } from "./tuning.mjs";
+import { COLLISION, DRIVE, GRIP, HULLS, SIM, SLOPE, SPECIALISTS, TANK, TERRAIN } from "./tuning.mjs";
 
 const DEG = Math.PI / 180;
 const BACK_STEP_COS = Math.cos(DRIVE.backStepAngle * DEG);
@@ -237,7 +237,7 @@ export function driveTank(world, tank, action) {
   const d = derive(hull);
   const dt = SIM.dt;
   const mods = tank.mods;
-  const top = hull.topSpeed * (mods?.speed ?? 1) * (tank.pace?.speed ?? 1);
+  const top = hull.topSpeed * (mods?.speed ?? 1) * (tank.pace?.speed ?? 1) * (tank.rallied === undefined ? 1 : SPECIALISTS.command.speed);
   const mx = action?.move?.x ?? 0;
   const my = action?.move?.y ?? 0;
   const ml = Math.sqrt(mx * mx + my * my);

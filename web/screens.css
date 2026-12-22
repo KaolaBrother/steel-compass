@@ -249,6 +249,23 @@
   padding: 14px 16px;
 }
 
+.amap-story[data-other] {
+  gap: 10px;
+}
+
+#screens .amap-story[data-other] .amap-story-map {
+  max-width: min(260px, 24vh);
+}
+
+#screens .amap-story-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 12px;
+  width: 100%;
+}
+
 .amap-story-label {
   font-size: var(--ui-text-xl, 28px);
   font-weight: 800;

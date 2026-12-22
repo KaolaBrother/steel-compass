@@ -8,11 +8,13 @@ import { STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { ARENA_STAGES } from "./arena-snapshot.mjs";
 import { CHAPTERS, chapterGroups, chapterOf, opensChapter } from "./arenas/chapters.mjs";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
-import { ARENA_REGISTRY, LEGACY_STAGE_IDS, nextRegisteredStage, numberStages, registeredStage } from "./arenas/registry.mjs";
+import { ARENA_REGISTRY, LEGACY_STAGE_IDS, nextRegisteredStage, registeredStage } from "./arenas/registry.mjs";
 import { STAGE_01_ENCOUNTER } from "./arenas/stage-01.mjs";
+import { TEN_STAGES, withNewStages } from "./fixtures/ten-stages.mjs";
 import { createGauntlet, gauntletDay } from "./gauntlet.mjs";
 import { PICKUP_TYPES, canonicalPickupType } from "./pickups.mjs";
 import { chineseNumber } from "./screens.mjs";
+import { CAMPAIGN_SIM } from "./sim-harness.mjs";
 
 test("every registered stage compiles, passes the arena rules and the director's check, and is numbered by its place", () => {
   assert.ok(ARENA_REGISTRY.length >= 1);
@@ -29,11 +31,7 @@ test("every registered stage compiles, passes the arena rules and the director's
   }
 });
 
-function withMiddleStage() {
-  const stages = [...ARENA_REGISTRY];
-  stages.splice(3, 0, { ...ARENA_REGISTRY[2], stage: { ...ARENA_REGISTRY[2].stage, id: "stage-new" }, name: "新关" });
-  return numberStages(stages);
-}
+const withMiddleStage = () => withNewStages(TEN_STAGES, 3, TEN_STAGES[2]);
 
 test("every number of an old save names a registered stage, and the table never grows", () => {
   assert.deepEqual(Object.keys(LEGACY_STAGE_IDS), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
@@ -45,12 +43,12 @@ test("a stage put in the middle moves the numbers after it, in the titles, the n
   assert.deepEqual(registry.map((entry) => entry.number), registry.map((_, index) => index + 1));
   assert.equal(registeredStage(4, registry).stage.id, "stage-new");
   assert.equal(registeredStage("stage-04", registry).number, 5);
-  assert.equal(registeredStage("stage-04", registry).title, `第五关 · ${ARENA_REGISTRY[3].name}`);
-  assert.equal(registry.at(-1).title, `第十一关 · ${ARENA_REGISTRY.at(-1).name}`);
+  assert.equal(registeredStage("stage-04", registry).title, `第五关 · ${TEN_STAGES[3].name}`);
+  assert.equal(registry.at(-1).title, `第十一关 · ${TEN_STAGES.at(-1).name}`);
   assert.equal(nextRegisteredStage(3, registry).stage.id, "stage-new");
   assert.equal(nextRegisteredStage(registry.length, registry), null);
   const run = createGauntlet({ day: gauntletDay("2026-01-05"), registry, state: { index: registry.length - 1, cleared: registry.length - 1, score: 1, lives: 1, time: 1, outcome: null, carry: null } });
-  assert.equal(run.entry().stage.id, ARENA_REGISTRY.at(-1).stage.id);
+  assert.equal(run.entry().stage.id, TEN_STAGES.at(-1).stage.id);
 });
 
 test("the five chapters hold every stage in order, and a new stage joins its chapter by its registry line", () => {
@@ -116,6 +114,9 @@ test("every pickup type is carried somewhere in the campaign, and each stage dro
   assert.deepEqual([...carried].sort(), [...PICKUP_TYPES].sort());
 });
 
-test("pars rise from stage 1 to the last stage", () => {
-  for (let i = 1; i < ARENA_REGISTRY.length; i += 1) assert.ok(ARENA_REGISTRY[i].stage.par > ARENA_REGISTRY[i - 1].stage.par, `stage ${ARENA_REGISTRY[i].number} par ${ARENA_REGISTRY[i].stage.par} after ${ARENA_REGISTRY[i - 1].stage.par}`);
+test("every par is a whole 5 s step between one and four minutes: a rescue, a push and a train run take different times, but no stage is over in a blink or drags", () => {
+  for (const { number, stage } of ARENA_REGISTRY) {
+    assert.equal(stage.par % CAMPAIGN_SIM.parStep, 0, `stage ${number} par ${stage.par}`);
+    assert.ok(stage.par >= 60 && stage.par <= 240, `stage ${number} par ${stage.par}`);
+  }
 });

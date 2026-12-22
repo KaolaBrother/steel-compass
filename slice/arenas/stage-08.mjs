@@ -150,8 +150,8 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
       objective: { kind: "hunt" },
       cap: 6,
       beats: [
-        { id: "furnaces", gates: ["furnace"], trigger: { at: 0 }, units: [{ unit: "armor", role: "twin", mark: true }] },
-        { id: "furnace-mate", gates: ["furnace"], trigger: { at: 3 }, units: [{ unit: "armor", role: "twin", mark: true }] },
+        { id: "furnaces", gates: ["furnace"], trigger: { at: 0 }, units: [{ unit: "armor", role: "twin", mark: true, sp: 20 }] },
+        { id: "furnace-mate", gates: ["furnace"], trigger: { at: 1.5 }, units: [{ unit: "armor", role: "twin", mark: true, sp: 20 }] },
         { id: "stokers", gates: ["east", "west"], trigger: { at: 6 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "ram", sp: 2 }] },
         { id: "last", gates: ["north", "east"], trigger: { progress: 0.5 }, units: [{ unit: "power", role: "hunter", sp: 6, carrier: "shield" }, { unit: "mender", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }] },
       ],

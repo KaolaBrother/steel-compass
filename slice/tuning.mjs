@@ -117,6 +117,16 @@ export const HULLS = Object.freeze({
     reverseShare: 0.5,
     mass: 16,
   }),
+  train: Object.freeze({
+    turnRate: 90,
+    turretRate: 90,
+    topSpeed: 7,
+    accel: 8,
+    brake: 20,
+    backStepGrace: 0.45,
+    reverseShare: 0.5,
+    mass: 40,
+  }),
   medium: Object.freeze({
     turnRate: 110,
     turretRate: 120,
@@ -240,9 +250,15 @@ export const UNITS = Object.freeze({
   ram: Object.freeze({ armor: "light", sp: 4, gun: "light", hull: "fast", roles: Object.freeze(["ram"]) }),
   mender: Object.freeze({ armor: "light", sp: 6, gun: "light", hull: "light", roles: Object.freeze(["mender"]) }),
   hauler: Object.freeze({ armor: "medium", sp: 12, gun: "light", hull: "medium", roles: Object.freeze(["hauler"]) }),
+  command: Object.freeze({ armor: "medium", sp: 10, gun: "light", hull: "medium", roles: Object.freeze(["commander"]) }),
+  transport: Object.freeze({ armor: "heavy", sp: 16, gun: "light", hull: "heavy", roles: Object.freeze(["transport"]) }),
+  truck: Object.freeze({ armor: "medium", sp: 10, gun: "light", hull: "medium", roles: Object.freeze([]) }),
   turret: Object.freeze({ armor: "medium", sp: 12, gun: "sentry", hull: "mount", roles: Object.freeze([]) }),
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
   warden: Object.freeze({ armor: "fortress", sp: 160, gun: "power", frontArc: 75, hull: "casemate", roles: Object.freeze([]) }),
+  train: Object.freeze({ armor: "fortress", sp: 76, gun: "heavy", frontArc: 75, hull: "train", roles: Object.freeze([]) }),
+  "gun-car": Object.freeze({ armor: "medium", sp: 16, gun: "light", hull: "train", roles: Object.freeze([]) }),
+  "troop-car": Object.freeze({ armor: "medium", sp: 16, gun: "light", hull: "train", roles: Object.freeze([]) }),
   marshal: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "launcher", roles: Object.freeze([]) }),
   crown: Object.freeze({ armor: "fortress", sp: 84, gun: "power", frontArc: 75, hull: "crawler", roles: Object.freeze([]) }),
 });
@@ -329,7 +345,7 @@ export const ROLES = Object.freeze({
   runner: Object.freeze({ reach: 2 }),
   attend: Object.freeze({ gap: 3, arrive: 1.2 }),
   ghost: Object.freeze({ sense: 11, flee: 7.5, interval: 2.6, nestShots: 2, shift: 3, arrive: 1.5, travel: 8, linger: 0.8 }),
-  twin: Object.freeze({ gap: 2.4, rejoin: 4, dock: 0.35, align: 25, lead: 0.5, wait: 3, together: 1.2, back: 30, apart: 3, turned: 75, cause: 2.5 }),
+  twin: Object.freeze({ gap: 2.4, rejoin: 4, dock: 0.35, align: 25, lead: 0.5, meet: 9, slack: 0.7, together: 1.2, back: 30, apart: 2, turned: 75, cause: 2.5 }),
 });
 
 export const ACES = Object.freeze({
@@ -357,6 +373,8 @@ export const SPECIALISTS = Object.freeze({
   aegis: Object.freeze({ reach: 6.5, first: 1.5, interval: 4 }),
   mender: Object.freeze({ reach: 5.5, interval: 1, sp: 1 }),
   ram: Object.freeze({ arm: 3.2, fuse: 0.8, blast: 3, damage: 4 }),
+  command: Object.freeze({ reach: 9, speed: 1.2, reload: 0.8 }),
+  transport: Object.freeze({ reach: 13, open: 1.6, squad: Object.freeze(["basic", "basic", "basic"]), sp: 2, role: "hunter" }),
 });
 
 export const GHOST = Object.freeze({
@@ -566,7 +584,6 @@ export const ARENA_RULES = Object.freeze({
   startExitCore: 2,
   mirrorLimit: 0.6,
   mirrorExemptLevels: Object.freeze([1]),
-  bossLevels: Object.freeze([4, 7, 10]),
   duelFloor: 12,
   minPassage: 2.6,
   hiddenApproachEnd: 4,
@@ -643,7 +660,7 @@ export const UPGRADES = Object.freeze({
   offer: 3,
   supplyTake: 1.4,
   supplies: 3,
-  kills: Object.freeze([7, 18]),
+  kills: Object.freeze([7, 18, 24]),
   familyPull: 0.5,
   familyCap: 4,
   levels: Object.freeze({ "ap-core": 2, "he-shells": 3, "double-tap": 2, "bank-shot": 3, "tuned-engine": 3, "fast-traverse": 3, "repair-drone": 3, "reactive-plate": 3, mines: 3, demolition: 2, "tower-watch": 3, "turret-kit": 3 }),
@@ -731,6 +748,25 @@ export const LANES = Object.freeze({
   grow: Object.freeze({ every: 60, most: 5, sp: 1 }),
 });
 
+export const RESCUE = Object.freeze({
+  radius: 4,
+  seconds: 4,
+  clear: 9,
+  lasts: 110,
+  floor: 1,
+  brink: 6,
+  sp: 24,
+});
+
+export const INTERCEPT = Object.freeze({
+  first: 6,
+  gap: 9,
+  limit: 1,
+  speed: 0.55,
+  reach: 2.5,
+  sp: 10,
+});
+
 export const DUEL = Object.freeze({
   wait: 12,
   incoming: 3,
@@ -738,6 +774,29 @@ export const DUEL = Object.freeze({
   finale: 1.5,
   entrance: 6,
   entranceReach: 0.5,
+});
+
+export const TRAIN = Object.freeze({
+  length: 4.4,
+  width: 2.5,
+  body: 1.7,
+  spacing: 4.9,
+  cars: Object.freeze(["gun-car", "troop-car", "gun-car"]),
+  loot: Object.freeze({ "gun-car": "repair", "troop-car": "shield" }),
+  thresholds: Object.freeze([38]),
+  phases: Object.freeze([Object.freeze(["patrol"]), Object.freeze(["patrol", "cannon"])]),
+  escorts: Object.freeze([Object.freeze([]), Object.freeze([])]),
+  weak: Object.freeze({ front: 0, side: 0.25, rear: 0.25 }),
+  open: Object.freeze({ front: 1, side: 1.5, rear: 1.5 }),
+  speed: 3.4,
+  gain: 0.7,
+  rush: 1.2,
+  accel: 2.4,
+  back: 2.6,
+  stop: 8,
+  lever: Object.freeze({ radius: 2.4, seconds: 1.2, lock: 10 }),
+  ram: Object.freeze({ damage: 3, foe: 8, again: 1.5, shove: 6, reach: 0.5, slow: 1 }),
+  drop: Object.freeze({ first: 10, every: 15, units: Object.freeze(["basic"]), most: 2, sp: 2, side: 3.2 }),
 });
 
 export const WARDEN = Object.freeze({
