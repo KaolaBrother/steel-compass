@@ -3,6 +3,7 @@ import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA, ARENA_VIEW } from "../../slice/tuning.mjs";
 import { detailMean } from "./detail-patterns.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
+import { FORMS } from "./solid-forms.mjs";
 import { BRICK, WORLD_DETAIL, worldUv } from "./world-detail.mjs";
 import { brickMaterial } from "./world-mesh.mjs";
 
@@ -100,12 +101,22 @@ export function runMeshes(arena, states) {
   return meshes;
 }
 
+const PLAIN = Object.freeze([1, 1, 1]);
+const STONE = FORMS.brick.stone;
+
 const UNIT_PIECES = Object.freeze({
-  whole: Object.freeze([[-0.5, -0.5, -0.5, 1, 1, 1, 0]]),
+  whole: Object.freeze([
+    [-0.5, -0.5, -0.46, 1, 0.92, 0.92, 0],
+    [-0.5, -0.5, -0.5, 1, 0.1, 1, 0],
+    [-0.485, 0.42, -0.5, 0.47, 0.08, 1, 0, STONE],
+    [0.015, 0.42, -0.5, 0.47, 0.08, 1, 0, STONE],
+  ]),
   cracked: Object.freeze([
-    [-0.5, -0.5, -0.5, 0.47, 1, 1, 0],
-    [-0.01, -0.5, -0.5, 0.51, 0.84, 1, 0],
-    [0.05, 0.34, -0.42, 0.3, 0.1, 0.62, 0.35],
+    [-0.5, -0.5, -0.46, 0.47, 0.9, 0.92, 0],
+    [-0.01, -0.5, -0.46, 0.51, 0.84, 0.92, 0],
+    [-0.5, -0.5, -0.5, 1, 0.1, 1, 0],
+    [-0.485, 0.4, -0.5, 0.36, 0.1, 1, 0, STONE],
+    [0.05, 0.34, -0.42, 0.3, 0.1, 0.62, 0.35, STONE],
   ]),
   rubble: Object.freeze([
     [-0.5, -0.5, -0.5, 1, 0.38, 1, 0],
@@ -128,8 +139,8 @@ export function chunkMetres(state) {
 
 export function chunkGeometry(state) {
   const g = createBuilder();
-  for (const [x, y, z, sx, sy, sz, yaw] of UNIT_PIECES[state]) g.box(x + sx / 2, y, z + sz / 2, sx, sy, sz, yaw, [1, 1, 1]);
-  const { positions, normals } = g.arrays();
+  for (const [x, y, z, sx, sy, sz, yaw, tint] of UNIT_PIECES[state]) g.box(x + sx / 2, y, z + sz / 2, sx, sy, sz, yaw, tint ?? PLAIN);
+  const { positions, normals, colors: tints } = g.arrays();
   const count = positions.length / 3;
   const [length, height, width] = chunkMetres(state);
   const metres = new Float32Array(count * 3);
@@ -144,9 +155,7 @@ export function chunkGeometry(state) {
     const t = Math.min(1, Math.max(0, up / rise));
     const side = MASONRY_LOOK.foot + (1 - MASONRY_LOOK.foot) * t * t * (3 - 2 * t);
     const shade = (normals[i * 3 + 1] >= 0.6 ? MASONRY_LOOK.cap : side) * gain;
-    colors[i * 3] = shade;
-    colors[i * 3 + 1] = shade;
-    colors[i * 3 + 2] = shade;
+    for (let k = 0; k < 3; k += 1) colors[i * 3 + k] = shade * tints[i * 3 + k];
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));

@@ -1,6 +1,7 @@
 import { heightAt } from "../../slice/kinematics.mjs";
 import { ARENA_VIEW, TERRAIN } from "../../slice/tuning.mjs";
 import { shapeCentre, shapeRing } from "./mesh-builder.mjs";
+import { house } from "./solid-forms.mjs";
 
 export const COURTYARD_LOOK = Object.freeze({
   ground: Object.freeze([0.53, 0.47, 0.38]),
@@ -178,7 +179,7 @@ function houses(arena, backdrop, L) {
       }
       const [lo, hi] = L.houseHeight;
       const tall = lo + (((i * 13 + j * 5) % 7) / 6) * (hi - lo);
-      backdrop.prism(ring, -0.02, tall, L.plaster[variant], L.roof[(variant + j) % L.roof.length]);
+      house(backdrop, ring, -0.02, tall, L.plaster[variant], L.roof[(variant + j) % L.roof.length], i * 31 + j);
     }
   }
 }
