@@ -1,4 +1,4 @@
-import { iconSvg } from "../icons.mjs";
+import { iconSvg, medalIcon } from "../icons.mjs";
 import { CARDS, cardLevel, cardMax } from "../../slice/upgrades.mjs";
 import { ENEMY_LOOKS, resultsModel, tallyDuration, tallyFrame } from "../stage-flow.mjs";
 import { createTallyView } from "../stage-panels.mjs";
@@ -264,7 +264,8 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
       for (const medal of model.medals) {
         const row = node(list, "arena-medal", "li");
         row.dataset.earned = String(medal.earned === true);
-        icon(row, medal.earned === true ? "medal" : "medal-empty", 26, "stage-icon arena-medal-icon");
+        row.dataset.secret = String(medal.secret === true);
+        icon(row, medalIcon(medal), 26, "stage-icon arena-medal-icon");
         const text = node(row, "arena-medal-text");
         node(text, "arena-medal-name", "span", medal.name);
         node(text, "arena-medal-desc", "span", medal.desc ?? "");

@@ -597,6 +597,9 @@ const BUILDS = {
       turretZ: 0.9,
     };
   },
+  hauler(c) {
+    return BUILDS.convoy(c, "harbour");
+  },
   battery(c) {
     const S = SIEGE_LOOK;
     const bottom = [[-1.35, 1.2], [1.35, 1.2], [1.35, -1.2], [-1.35, -1.2]];
@@ -775,7 +778,7 @@ const BUILDS = {
   },
 };
 
-export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender"]);
+export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender", "hauler"]);
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
 export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
@@ -793,6 +796,7 @@ const KIND_INFO = Object.freeze({
   aegis: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x6a48c8), scale: 1 }),
   ram: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0xe0a010), scale: 0.85 }),
   mender: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x2f9a4a), scale: 0.95 }),
+  hauler: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0xe08a1e), scale: 1 }),
   strongpoint: Object.freeze({ faction: "enemy", hull: DESERT_LOOK.clay, accent: hex(0x7a3b1c), scale: 1 }),
   winch: Object.freeze({ faction: "enemy", hull: FORECOURT_LOOK.gallery, accent: hex(0x3a3f4c), scale: 1 }),
   battery: Object.freeze({ faction: "enemy", hull: SIEGE_LOOK.ruin, accent: hex(0xa8321a), scale: 1 }),
@@ -858,9 +862,9 @@ function trackGeometry(t) {
   return parts;
 }
 
-function modelParts(model, c) {
+function modelParts(model, c, kind) {
   const colorOf = (role, authored) => c[role] ?? UNIT_ROLE_COLORS[role] ?? authored;
-  const cache = `model:${model.name}`;
+  const cache = `model:${kind}:${model.name}`;
   const e = model.extras;
   return {
     hull: kindGeometry(cache, "hull", () => unitGeometry(model, "hull", colorOf)),
@@ -877,13 +881,23 @@ function modelParts(model, c) {
   };
 }
 
+function convoyVariant(kind, look) {
+  return kind === "convoy" ? (look === "courtyard" ? "courtyard" : "harbour") : null;
+}
+
+export function tankModelName(kind, look = null) {
+  if (kind === "hauler") return "convoy-harbour";
+  const variant = convoyVariant(kind, look);
+  return variant ? `${kind}-${variant}` : kind;
+}
+
 function kindParts(kind, look = null) {
   const info = KIND_INFO[kind];
   if (!info) throw new Error(`unknown tank view kind: ${kind}`);
   const c = { hull: info.hull, turret: darkened(info.hull, 0.16), accent: info.accent, blade: info.blade ?? info.accent };
-  const variant = kind === "convoy" ? (look === "courtyard" ? "courtyard" : "harbour") : null;
-  const model = unitModel(variant ? `${kind}-${variant}` : kind);
-  if (model) return modelParts(model, c);
+  const variant = convoyVariant(kind, look);
+  const model = unitModel(tankModelName(kind, look));
+  if (model) return modelParts(model, c, kind);
   const built = BUILDS[kind](c, variant);
   const cache = variant ? `${kind}:${variant}` : kind;
   const scale = info.scale;

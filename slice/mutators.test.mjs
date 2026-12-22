@@ -159,6 +159,26 @@ test("iron rain marks and shells around the player", () => {
   for (const m of marks) assert.equal(m.radius, MUTATORS.ironRain.blast);
 });
 
+test("a shell of the iron rain that empties the player's SP costs a life, and the player comes back", () => {
+  const sim = createArenaSlice(applyMutators(STAGE_01, ["ironRain"]), { seed: 3 });
+  const { state } = sim;
+  const lives = state.pickups.lives;
+  let killed = false;
+  for (let k = 0; k < 6000 && !killed; k += 1) {
+    const mark = state.rain.mark;
+    state.player.invincibleSource = null;
+    state.player.invincible = mark ? 0 : 9;
+    if (mark) Object.assign(state.player, { x: mark.x, y: mark.y, sp: 1 });
+    killed = stepArenaSlice(sim, { move: { x: 0, y: 0 } }).some((e) => e.type === "player-destroyed");
+  }
+  assert.ok(killed);
+  assert.equal(state.alive, false);
+  assert.equal(state.pickups.lives, lives - 1);
+  for (let k = 0; k < 600 && !state.alive; k += 1) stepArenaSlice(sim, { move: { x: 0, y: 0 } });
+  assert.equal(state.alive, true);
+  assert.equal(state.player.sp, state.player.spMax);
+});
+
 test("score multiplier lands on level-complete", () => {
   const stage = applyMutators(STAGE_01, ["mirror", "rush"]);
   const { seen } = playEvents(stage, "defender", 240, 1);

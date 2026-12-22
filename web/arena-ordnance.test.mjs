@@ -150,6 +150,15 @@ test("bombs fall nose-first, the bomber flies its heading, and a bomb blast is l
   clearOrdnanceModels();
 });
 
+test("a shell from off the map lands with a blast of its own size", () => {
+  const view = ordnanceOn(new Scene(), { quality: HIGH });
+  for (const type of ["field-shell", "iron-rain-shell", "gunboat-shelled", "crown-shelled"]) {
+    const before = view.snapshot().started.blasts;
+    view.frame({ dt: 1 / 60, events: [{ type, x: 1, y: 2, radius: 2.6 }] });
+    assert.equal(view.snapshot().started.blasts, before + 1, type);
+  }
+});
+
 test("a launch kicks up backblast smoke at the launcher", () => {
   const scene = new Scene();
   const view = ordnanceOn(scene, { quality: HIGH });

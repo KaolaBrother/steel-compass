@@ -128,6 +128,7 @@ export const STAGE_08_MEDALS = Object.freeze([
   Object.freeze({ id: "turned-apart", name: "转盘分兵", desc: "用转盘把双子坦克分开", check: Object.freeze({ event: Object.freeze({ type: "twins-split", cause: "turntable" }) }) }),
   Object.freeze({ id: "pour-apart", name: "铁水分兵", desc: "用浇注的铁水把双子坦克分开", check: Object.freeze({ event: Object.freeze({ type: "twins-split", cause: "pour" }) }) }),
   Object.freeze({ id: "barrel-chain", name: "铁桶", desc: "用铁桶连锁炸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
+  Object.freeze({ id: "hot-iron", name: "一气呵成", desc: "在 135 秒内通关", hint: "铁要趁热打", secret: true, check: Object.freeze({ state: Object.freeze({ outcome: "level-complete", "result.timeSeconds": Object.freeze({ lte: 135 }) }) }) }),
 ]);
 
 export const STAGE_08_ENCOUNTER = Object.freeze({
@@ -137,6 +138,8 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
   level: 8,
   par: 165,
   medals: STAGE_08_MEDALS,
+  aces: 0.12,
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
   phases: [
     {
       objective: { kind: "hold", zones: RELAYS.map((r) => ({ name: r.name, at: [...r.at], radius: r.radius, seconds: r.seconds, form: "relay" })) },

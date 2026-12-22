@@ -4,7 +4,7 @@ import { compileArena } from "../../slice/arena/compile.mjs";
 import { mutatorChoice } from "../../slice/mutators.mjs";
 import { LABELS, formatDuration } from "../../slice/screens.mjs";
 import { DIFFICULTY, difficultyKey } from "../../slice/tuning.mjs";
-import { iconSvg } from "../icons.mjs";
+import { iconSvg, medalIcon } from "../icons.mjs";
 import { stageTheme } from "../stage-themes.mjs";
 import { createQualityControl } from "./quality-control.mjs";
 
@@ -285,7 +285,7 @@ export function createArenaCampaignMap(host, options = {}) {
     target.slots.forEach((slot, index) => {
       const medal = medals[index];
       slot.dataset.earned = String(medal?.earned === true);
-      slot.innerHTML = iconSvg(medal?.earned === true ? "medal" : "medal-empty", target.size ?? 12);
+      slot.innerHTML = iconSvg(medalIcon(medal), target.size ?? 12);
     });
   }
 
@@ -526,8 +526,9 @@ export function createArenaCampaignMap(host, options = {}) {
 
   function fillMedalRow(medal, item) {
     item.dataset.earned = String(medal.earned);
+    item.dataset.secret = String(medal.secret === true);
     const icon = element(document, "span", "amap-card-medal-icon");
-    icon.innerHTML = iconSvg(medal.icon ?? (medal.earned ? "medal" : "medal-empty"), 22);
+    icon.innerHTML = iconSvg(medal.icon ?? medalIcon(medal), 22);
     item.append(icon);
     const text = element(document, "span", "amap-card-medal-text");
     text.append(element(document, "span", "amap-card-medal-name", medal.name));

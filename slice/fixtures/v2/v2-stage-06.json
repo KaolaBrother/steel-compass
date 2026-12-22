@@ -3,7 +3,7 @@
   "kind": "campaign",
   "screen": "play",
   "level": 6,
-  "score": 1500,
+  "score": 2000,
   "lives": 3,
   "medalEvents": [
     {
@@ -23,10 +23,10 @@
     "mutators": [],
     "arena": {
       "name": "暮色林地 · Twilight Forest",
-      "revision": "b0970ab9843baf61"
+      "revision": "183c3fbbe80b862d"
     },
-    "revision": "8a200a61b8f69ea7",
-    "score": 1500,
+    "revision": "d5d68ffb84c96e39",
+    "score": 2000,
     "lives": 3,
     "seed": 106,
     "loadout": {
@@ -40,22 +40,22 @@
           "id": 0,
           "faction": "player",
           "hull": "vanguard",
-          "x": -17.392466337264626,
-          "y": 4.290683764768799,
+          "x": -17.399234105006347,
+          "y": 4.295546044505568,
           "tier": 0,
           "h": 0,
           "fx": 0.8121321290062673,
           "fy": -0.5834735684122697,
-          "tx": 0.9365729594479141,
-          "ty": 0.3504726688787243,
-          "vx": 5.271653543307086,
-          "vy": -3.7874015748031495,
-          "drive": 6.49112792737006,
+          "tx": 0.9026921287538578,
+          "ty": 0.43028702128443136,
+          "vx": 4.865587478803953,
+          "vy": -3.4956647905970146,
+          "drive": 5.99112792737006,
           "reverseTimer": 0,
           "unit": "player",
           "armor": "medium",
           "gun": "cannon",
-          "sp": 8,
+          "sp": 6,
           "spMax": 8,
           "invincible": 0,
           "invincibleSource": null,
@@ -65,7 +65,7 @@
             "grip": false,
             "slope": false,
             "turret": 1,
-            "reload": 0.6,
+            "reload": 1,
             "reloadCard": 1,
             "burst": 1,
             "frontShift": 0,
@@ -103,6 +103,10 @@
         [
           24,
           10.5
+        ],
+        [
+          "north",
+          "south"
         ]
       ],
       "root": {
@@ -112,15 +116,17 @@
         "time": 12,
         "outcome": null,
         "cause": null,
-        "score": 1500,
+        "score": 2000,
         "livesLost": 0,
         "tally": {
           "kills": {
             "fast": 2,
             "basic": 2
           },
-          "chainBonus": 900,
-          "bestChain": 5
+          "chainBonus": 1100,
+          "bestChain": 3,
+          "aces": 2,
+          "aceBonus": 300
         },
         "player": {
           "$r": 0
@@ -132,12 +138,12 @@
           1
         ],
         "playerFc": {
-          "target": 4,
-          "sx": 0.9365729594479141,
-          "sy": 0.3504726688787243,
+          "target": 6,
+          "sx": -0.8894170212244985,
+          "sy": 0.4570966663148398,
           "solved": true,
           "exact": true,
-          "reload": 0.4999999999999997,
+          "reload": 0.48333333333333306,
           "glint": 0
         },
         "bigGun": {
@@ -147,7 +153,7 @@
         "drones": [
           {
             "phase": 0,
-            "target": 4,
+            "target": 6,
             "reload": 0.13333333333333314
           }
         ],
@@ -254,8 +260,8 @@
             },
             "fc": {
               "target": null,
-              "sx": 0.8558358502988485,
-              "sy": -0.5172475203838555,
+              "sx": 0.8585992042322311,
+              "sy": -0.5126474485372762,
               "solved": true,
               "exact": true,
               "reload": 0,
@@ -340,11 +346,11 @@
               ],
               [
                 5,
-                11.033333333333333
+                11.2
               ],
               [
                 4,
-                13.483333333333333
+                13.466666666666667
               ]
             ]
           },
@@ -366,7 +372,7 @@
         },
         "shells": {
           "shells": [],
-          "nextShellId": 11
+          "nextShellId": 13
         },
         "world": {
           "step": 720,
@@ -525,15 +531,34 @@
           }
         },
         "pickups": {
-          "pickups": [],
+          "pickups": [
+            {
+              "id": "pickup-1",
+              "type": "rapid-fire",
+              "x": -27.221990003137744,
+              "y": 5.270844322542182,
+              "lifetime": 12.716666666666553,
+              "age": 2.28333333333333,
+              "collected": false
+            },
+            {
+              "id": "pickup-2",
+              "type": "support-charge",
+              "x": -14.084789279917759,
+              "y": 5.391047654207228,
+              "lifetime": 14.983333333333333,
+              "age": 0.016666666666666666,
+              "collected": false
+            }
+          ],
           "activeBonuses": [],
           "heavyShell": 0,
           "supportCharges": 0,
           "beaconWard": false,
           "lives": 3,
-          "nextPickupId": 1,
+          "nextPickupId": 3,
           "counters": {
-            "bonusesSpawned": 0,
+            "bonusesSpawned": 2,
             "bonusesCollected": 0,
             "bonusesExpired": 0
           }
@@ -569,12 +594,12 @@
           "mineCharges": 0,
           "drone": {
             "on": false,
-            "lastHit": 0,
-            "next": 10
+            "lastHit": 9.9,
+            "next": 19.9
           },
           "plate": {
             "on": false,
-            "lastHit": 0
+            "lastHit": 9.9
           },
           "burstLeft": 0,
           "burstPending": 0,
@@ -582,12 +607,12 @@
           "abilityWas": false,
           "momentum": {
             "chain": {
-              "multiplier": 5,
-              "lastKillAt": 11.983333333333333
+              "multiplier": 2,
+              "lastKillAt": 11.966666666666667
             },
             "overdrive": {
-              "active": true,
-              "until": 17.983333333333334
+              "active": false,
+              "until": 0
             },
             "support": 5
           }
@@ -708,13 +733,38 @@
             false,
             true,
             false,
-            false,
+            true,
             false,
             false,
             false,
             false
           ],
-          "queue": [],
+          "queue": [
+            {
+              "beat": 4,
+              "slot": 0,
+              "unit": "power",
+              "role": "hunter",
+              "gates": {
+                "$r": 3
+              },
+              "mark": false,
+              "carrier": null,
+              "sp": null
+            },
+            {
+              "beat": 4,
+              "slot": 1,
+              "unit": "basic",
+              "role": "assault",
+              "gates": {
+                "$r": 3
+              },
+              "mark": false,
+              "carrier": null,
+              "sp": null
+            }
+          ],
           "timer": 3,
           "spawned": 5,
           "blocked": 0,
@@ -722,7 +772,21 @@
         },
         "result": null,
         "mutators": null,
-        "rain": null
+        "rain": null,
+        "field": {
+          "rng": 638393297,
+          "plan": [
+            {
+              "kind": "shelling",
+              "at": 25.71458212658763
+            },
+            {
+              "kind": "hauler",
+              "at": 52.73769767768681
+            }
+          ],
+          "live": null
+        }
       }
     },
     "nav": {

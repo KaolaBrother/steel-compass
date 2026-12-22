@@ -164,6 +164,7 @@ export const STAGE_02_MEDALS = Object.freeze([
       Object.freeze({ absent: Object.freeze({ type: "tank-hit", target: 1, damage: Object.freeze({ gt: 0 }) }) }),
     ]),
   }),
+  Object.freeze({ id: "hijack", name: "截货", desc: "拦下并击毁运输车", hint: "有时会有一辆车只顾赶路，从不开炮", secret: true, check: Object.freeze({ event: Object.freeze({ type: "hauler-destroyed" }) }) }),
 ]);
 
 export const STAGE_02_ENCOUNTER = Object.freeze({
@@ -173,6 +174,8 @@ export const STAGE_02_ENCOUNTER = Object.freeze({
   level: 2,
   par: 100,
   medals: STAGE_02_MEDALS,
+  aces: 0.08,
+  events: Object.freeze(["airdrop", "shelling", "hauler"]),
   phases: [
     {
       objective: { kind: "escort" },

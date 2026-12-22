@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
 import { arenaView, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
-import { CANAL_BRIDGE, CANAL_CRANE, CANAL_PYLONS, STAGE_04_ENCOUNTER } from "./arenas/stage-04.mjs";
+import { CANAL_BRIDGE, CANAL_CRANE, CANAL_PYLONS, STAGE_04_ENCOUNTER, STAGE_04_MEDALS } from "./arenas/stage-04.mjs";
+import { evaluateMedals } from "./medals.mjs";
 import { fireShell } from "./ballistics.mjs";
 import { chargeLine } from "./duel.mjs";
 import { ARENA_SIM, DUEL_SIM, bossPhaseOf, formatDuelTable, runArenaStage, runArenaStageSweep, runDuelTable } from "./sim-harness.mjs";
@@ -221,6 +222,7 @@ test("a charge that ends against a steel pylon stuns the Warden for 3 s", () => 
   const ended = out.find((e) => e.type === "warden-charge-ended");
   assert.equal(ended.cause, "pylon");
   assert.equal(ended.stunned, true);
+  assert.equal(evaluateMedals(out, d.sim.state, STAGE_04_MEDALS).at(-1).earned, true, "and finds the stage's secret");
   const opened = out.find((e) => e.type === "duel-weak-window-opened");
   assert.equal(opened.cause, "pylon");
   assert.equal(opened.duration, WARDEN.charge.stun);

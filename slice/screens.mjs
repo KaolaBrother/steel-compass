@@ -22,6 +22,7 @@ export const LABELS = Object.freeze({
   par: "标准时间",
   bestScore: "最佳得分",
   bestTime: "最佳用时",
+  aces: "王牌",
   bestChain: "最佳连击",
   bonusNoDeath: "无损通关",
   bonusUnderPar: "限时达成",
@@ -89,6 +90,15 @@ export const ARENA_STYLE_KILLS = Object.freeze({
   chain: "连锁",
   high: "高地",
   crush: "碾压",
+});
+
+export const ACE_NAMES = Object.freeze({ plated: "重甲", frenzied: "狂热", mending: "自愈" });
+
+const FIELD_CALLS = Object.freeze({
+  airdrop: Object.freeze({ icon: "fortify", tone: "support", text: "空投物资 · 绿圈处接" }),
+  shelling: Object.freeze({ icon: "warning", tone: "info", text: "敌方炮击 · 避开红圈" }),
+  bombers: Object.freeze({ icon: "missile", tone: "support", text: "友军空袭 · 轰炸机到了" }),
+  hauler: Object.freeze({ icon: "enemy-hauler", tone: "player", text: "运输车出现 · 截下补给" }),
 });
 
 const ARROW_KINDS = new Set(["threat", "objective", "pickup"]);
@@ -448,6 +458,13 @@ export function arenaCalloutFor(event) {
   if (event.type === "overdrive-started") {
     return { icon: "rapid-fire", tone: "player", text: `${ARENA_HUD_LABELS.overdrive}！` };
   }
+  if (event.type === "field-event") return FIELD_CALLS[event.event] ?? null;
+  if (event.type === "hauler-destroyed") return { icon: "star", tone: "player", text: "截获运输车！" };
+  if (event.type === "hauler-escaped") return { icon: "enemy-hauler", tone: "info", text: "运输车开走了" };
+  if (event.type === "enemy-spawned" && ACE_NAMES[event.ace] !== undefined) {
+    return { icon: "crown", tone: "info", text: `王牌来袭 · ${ACE_NAMES[event.ace]}` };
+  }
+  if (event.type === "ace-destroyed") return { icon: "star", tone: "player", text: "击毁王牌！" };
   if (event.type === "supply-landed") {
     return { icon: "heart", tone: "support", text: "补给已着陆" };
   }

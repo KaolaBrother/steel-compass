@@ -681,7 +681,21 @@
         },
         "result": null,
         "mutators": null,
-        "rain": null
+        "rain": null,
+        "field": {
+          "rng": 1265020606,
+          "plan": [
+            {
+              "kind": "bombers",
+              "at": 16.968576826155186
+            },
+            {
+              "kind": "shelling",
+              "at": 61.768050108104944
+            }
+          ],
+          "live": null
+        }
       }
     },
     "nav": {

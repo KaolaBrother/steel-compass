@@ -55,6 +55,22 @@ export function medalEventMatches(event, medals = []) {
   return false;
 }
 
-export function evaluateMedals(events, state, medals = []) {
-  return medals.map((medal) => ({ id: medal.id, name: medal.name, desc: medal.desc ?? null, earned: evaluateCheck(medal.check, events, state) }));
+export const SECRET_NAME = "隐藏目标";
+
+export function medalFace(medal, earned, known = earned) {
+  const hidden = medal.secret === true && !known;
+  return {
+    id: medal.id,
+    name: hidden ? SECRET_NAME : medal.name,
+    desc: (hidden ? medal.hint : medal.desc) ?? null,
+    earned,
+    secret: medal.secret === true,
+  };
+}
+
+export function evaluateMedals(events, state, medals = [], known = []) {
+  return medals.map((medal) => {
+    const earned = evaluateCheck(medal.check, events, state);
+    return medalFace(medal, earned, earned || known.includes(medal.id));
+  });
 }

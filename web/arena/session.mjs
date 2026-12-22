@@ -13,6 +13,8 @@ export const ARENA_SESSION = Object.freeze({
   targetLabel: "目标",
   bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠" }),
   convoyLabel: "车队",
+  haulerLabel: "运输车",
+  airdropLabel: "空投",
   gunboatLabel: "炮艇",
   shellingLabel: "炮击",
   strongpointLabel: "据点",
@@ -102,7 +104,7 @@ export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0,
 }
 
 function enemiesLeft(state) {
-  return state.enemies.length + state.director.queue.length;
+  return state.enemies.filter((t) => t.unit !== "hauler").length + state.director.queue.length;
 }
 
 export function hudInput(sim, { stageLabel, level, glints = null }) {
@@ -119,6 +121,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     if (glints?.has(t.id) === true) entity.pulse = true;
     entities.push(entity);
     if (marked) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.bossLabels[t.boss] ?? ARENA_SESSION.targetLabel });
+    if (t.unit === "hauler") markers.push({ x: t.x, y: t.y, kind: "pickup", label: ARENA_SESSION.haulerLabel });
   }
   if (state.objective.kind === "defend" && state.beacon) {
     entities.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective" });
@@ -149,6 +152,12 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
       markers.push({ x: zone.at[0], y: zone.at[1], kind: "objective", label: zone.name ?? ARENA_SESSION.zoneLabel });
     }
   }
+  const live = state.field?.live ?? null;
+  if (live?.kind === "airdrop") {
+    entities.push({ x: live.x, y: live.y, kind: "pickup", priority: 25 });
+    markers.push({ x: live.x, y: live.y, kind: "pickup", label: ARENA_SESSION.airdropLabel });
+  }
+  if (live?.kind === "shelling" && live.mark !== null) markers.push({ x: live.mark.x, y: live.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   for (const pickup of state.pickups.pickups) entities.push({ x: pickup.x, y: pickup.y, kind: "pickup" });
   const drop = state.upgrades.drop;
   if (drop && drop.phase === "ground") {

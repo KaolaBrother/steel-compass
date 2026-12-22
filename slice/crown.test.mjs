@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
 import { arenaView, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { nextRegisteredStage } from "./arenas/registry.mjs";
-import { HUB, STAGE_10_ENCOUNTER } from "./arenas/stage-10.mjs";
+import { HUB, STAGE_10_ENCOUNTER, STAGE_10_MEDALS } from "./arenas/stage-10.mjs";
+import { evaluateMedals } from "./medals.mjs";
 import { createNavigator, navigate } from "./ai/steering.mjs";
 import { applyDamage, fireShell } from "./ballistics.mjs";
 import { crownHits, gapHeading, turretInGap, turretPoint } from "./crown.mjs";
@@ -361,6 +362,7 @@ test("in phase 2 a wall section stops the beam once and is destroyed, so the nex
   const sp = p.sp;
   const first = sweep();
   assert.ok(first.some((e) => e.type === "crown-beam-blocked" && e.chunk === chunk.id), "the section stops the beam");
+  assert.equal(evaluateMedals(first, state, STAGE_10_MEDALS).at(-1).earned, true, "and finds the stage's secret");
   assert.ok(first.some((e) => e.type === "chunk-cleared" && e.chunk === chunk.id && e.by === boss.id), "and the beam destroys it");
   assert.equal(first.filter((e) => e.type === "crown-beam-hit").length, 0);
   assert.equal(p.sp, sp);

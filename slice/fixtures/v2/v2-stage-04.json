@@ -723,7 +723,21 @@
         },
         "result": null,
         "mutators": null,
-        "rain": null
+        "rain": null,
+        "field": {
+          "rng": 1652297523,
+          "plan": [
+            {
+              "kind": "bombers",
+              "at": 16.123340549878776
+            },
+            {
+              "kind": "airdrop",
+              "at": 47.08211611537263
+            }
+          ],
+          "live": null
+        }
       }
     },
     "nav": {

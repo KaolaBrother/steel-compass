@@ -17,6 +17,7 @@ export const STAKES = Object.freeze({
     aegis: 300,
     ram: 200,
     mender: 300,
+    hauler: 500,
     boss: 400,
     guard: 2000,
     marshal: 3000,
@@ -143,9 +144,13 @@ export function createTally() {
   return { kills: {}, chainBonus: 0, bestChain: 1 };
 }
 
-export function recordKill(tally, kind, value, multiplier) {
+export function recordKill(tally, kind, value, multiplier, bonus = 0) {
   tally.kills[kind] = (tally.kills[kind] ?? 0) + 1;
-  tally.chainBonus += value * (multiplier - 1);
+  tally.chainBonus += (value + bonus) * (multiplier - 1);
+  if (bonus > 0) {
+    tally.aces = (tally.aces ?? 0) + 1;
+    tally.aceBonus = (tally.aceBonus ?? 0) + bonus;
+  }
   tally.bestChain = Math.max(tally.bestChain, multiplier);
 }
 

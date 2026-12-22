@@ -117,6 +117,7 @@ export const STAGE_05_MEDALS = Object.freeze([
   Object.freeze({ id: "open-sluice", name: "扳闸", desc: "扳动水闸放干河水", check: Object.freeze({ event: Object.freeze({ type: "prop-triggered", kind: "sluice", state: "draining" }) }) }),
   Object.freeze({ id: "refilled", name: "回水", desc: "让回灌的河水淹毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "drown", faction: "enemy" }) }) }),
   Object.freeze({ id: "rear-post", name: "袭背", desc: "从背后击毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "rear" }) }) }),
+  Object.freeze({ id: "powder-keg", name: "殉爆", desc: "用连锁爆炸炸毁一辆坦克", hint: "炮台边上堆的东西，比你的炮更响", secret: true, check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
 ]);
 
 export const STAGE_05_ENCOUNTER = Object.freeze({
@@ -126,6 +127,8 @@ export const STAGE_05_ENCOUNTER = Object.freeze({
   level: 5,
   par: 150,
   medals: STAGE_05_MEDALS,
+  aces: 0.1,
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
   phases: [
     {
       objective: { kind: "breach", points: [BATTERY_W, BATTERY_E] },

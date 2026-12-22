@@ -778,7 +778,21 @@
         },
         "result": null,
         "mutators": null,
-        "rain": null
+        "rain": null,
+        "field": {
+          "rng": 490466772,
+          "plan": [
+            {
+              "kind": "airdrop",
+              "at": 24.32894162554294
+            },
+            {
+              "kind": "shelling",
+              "at": 51.33117671171203
+            }
+          ],
+          "live": null
+        }
       }
     },
     "nav": {

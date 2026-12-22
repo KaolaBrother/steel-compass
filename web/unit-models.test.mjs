@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { TANK_VIEW_KINDS, createTankView } from "./arena/tank-view.mjs";
+import { TANK_VIEW_KINDS, createTankView, tankModelName } from "./arena/tank-view.mjs";
 import { UNIT_MODELS_URL, UNIT_MODEL_SLOTS, UNIT_ROLE_COLORS, clearUnitModels, installUnitModels, loadUnitModels, unitGeometry, unitModel, unitModelDigest, unitModelNames } from "./arena/unit-models.mjs";
 import { glbNodes, glbPrimitives, parseGlb, readAccessor } from "./glb-geometry.mjs";
 import { sourceDigest } from "./models/bake.mjs";
@@ -91,7 +91,7 @@ test("the shipped unit models are baked from the checked-in Forma sources", () =
 
 test("every tank view kind has a model inside its triangle budget with a pivot, a muzzle and a track", () => {
   shipped();
-  const wanted = TANK_VIEW_KINDS.flatMap((kind) => (kind === "convoy" ? ["convoy-courtyard", "convoy-harbour"] : [kind]));
+  const wanted = [...new Set([...TANK_VIEW_KINDS, "convoy"].flatMap((kind) => [tankModelName(kind), tankModelName(kind, "courtyard")]))];
   for (const name of wanted) {
     const model = unitModel(name);
     assert.ok(model, `${name} has a model`);

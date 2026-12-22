@@ -56,6 +56,8 @@ const PICTURES = Object.freeze({
   "unit-aegis": () => svg(iconBody("enemy-aegis")),
   "unit-ram": () => svg(iconBody("enemy-ram")),
   "unit-mender": () => svg(iconBody("enemy-mender")),
+  "unit-hauler": () => svg(iconBody("enemy-hauler")),
+  ace: () => svg(iconBody("crown")),
   "toy-masonry": () => svg(
     `<rect x="3" y="3.5" width="18" height="17" fill="none" stroke="currentColor" stroke-width="1.7"/>` +
     `<path d="M3 8.7 h18 M3 14 h18 M3 19.3 h18 M10.5 3.5 v5.2 M15 8.7 v5.3 M10.5 14 v5.3" fill="none" stroke="currentColor" stroke-width="1.3"/>`,
@@ -174,6 +176,8 @@ export const ARENA_HINTS = Object.freeze({
   "unit-aegis": Object.freeze({ art: "unit-aegis", touch: "护盾车 · 给同伴套护罩，挡一炮，先打它", fine: "护盾车 · 给同伴套护罩，挡一炮，先打它" }),
   "unit-ram": Object.freeze({ art: "unit-ram", touch: "自爆车 · 冲过来引爆，趁远打掉还能炸敌人", fine: "自爆车 · 冲过来引爆，趁远打掉还能炸敌人" }),
   "unit-mender": Object.freeze({ art: "unit-mender", touch: "维修车 · 不停修同伴，先打它", fine: "维修车 · 不停修同伴，先打它" }),
+  "unit-hauler": Object.freeze({ art: "unit-hauler", touch: "运输车 · 不开炮只赶路，击毁掉两件补给", fine: "运输车 · 不开炮只赶路，击毁掉两件补给" }),
+  ace: Object.freeze({ art: "ace", touch: "王牌 · 头顶发光，更难打，击毁必掉补给", fine: "王牌 · 头顶发光，更难打，击毁必掉补给" }),
   "toy-masonry": Object.freeze({ art: "toy-masonry", touch: "砖墙 · 大炮打几下碎成瓦砾，能开路", fine: "砖墙 · 大炮打几下碎成瓦砾，能开路" }),
   "toy-barrel": Object.freeze({ art: "toy-barrel", touch: "油桶 · 大炮打中即爆，烈焰会蔓延", fine: "油桶 · 大炮打中即爆，烈焰会蔓延" }),
   "toy-ammo": Object.freeze({ art: "toy-ammo", touch: "弹药堆 · 大炮两发击毁，余弹四散", fine: "弹药堆 · 大炮两发击毁，余弹四散" }),
@@ -207,6 +211,7 @@ const UNIT_HINTS = Object.freeze({
   aegis: "unit-aegis",
   ram: "unit-ram",
   mender: "unit-mender",
+  hauler: "unit-hauler",
 });
 
 const PROP_HINTS = Object.freeze({
@@ -524,6 +529,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
         if (e.variant !== "boss") {
           const id = UNIT_HINTS[e.unit];
           if (id !== undefined) open(id, { kind: "tank", id: e.enemy }, timing.queueSeconds);
+          if (e.ace) open("ace", { kind: "tank", id: e.enemy }, timing.queueSeconds);
         }
       }
       if ((e.type === "prop-triggered" || e.type === "prop-settled") && PROP_HINTS[e.kind] !== undefined) {

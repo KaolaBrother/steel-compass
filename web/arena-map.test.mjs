@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { arenaMapNodes, arenaStageCard, openThrough } from "../slice/arena-map.mjs";
+import { SECRET_NAME } from "../slice/medals.mjs";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
 import { compileArena } from "../slice/arena/compile.mjs";
 import { gauntletDay } from "../slice/gauntlet.mjs";
@@ -139,7 +140,7 @@ test("arenaMapNodes locks past the frontier, carries stars and earned medals, hi
   assert.equal(nodes[0].stars, 3);
   assert.equal(nodes[2].locked, false);
   assert.equal(nodes[3].locked, true);
-  assert.deepEqual(nodes[0].medals.map((m) => [m.id, m.earned]), STAGE_01_MEDALS.map((m) => [m.id, m.id !== "drum-bloom"]));
+  assert.deepEqual(nodes[0].medals.map((m) => [m.id, m.earned]), STAGE_01_MEDALS.map((m) => [m.id, m.id === "bell-toll" || m.id === "banked-shell"]));
   assert.equal(nodes[2].highlighted, true);
   assert.equal(nodes[1].highlighted, false);
 });
@@ -153,6 +154,10 @@ test("arenaStageCard returns records-backed model or null for a stranger", () =>
   assert.equal(card.medals[0].earned, true);
   assert.equal(card.medals[1].earned, false);
   assert.equal(card.medals[1].name, "桶爆");
+  const secret = STAGE_01_MEDALS.at(-1);
+  assert.deepEqual([card.medals.at(-1).name, card.medals.at(-1).desc], [SECRET_NAME, secret.hint]);
+  const found = arenaStageCard(1, { stars: 1, medals: [secret.id] }).medals.at(-1);
+  assert.deepEqual([found.name, found.desc, found.earned], [secret.name, secret.desc, true]);
 });
 
 test("the map paints a node per stage with hour groups, thumbnails, stars and medal pips", () => {
@@ -169,7 +174,7 @@ test("the map paints a node per stage with hour groups, thumbnails, stars and me
   const stars = node.children[3].children;
   assert.deepEqual(stars.map((s) => s.dataset.earned), ["true", "true", "false"]);
   const medals = node.children[4].children;
-  assert.deepEqual(medals.map((s) => s.dataset.earned), ["true", "false", "false"]);
+  assert.deepEqual(medals.map((s) => s.dataset.earned), ["true", "false", "false", "false"]);
   const second = nodeOf(host, 2);
   assert.equal(second.classList.contains("is-current"), true);
   assert.equal(nodeOf(host, 3).classList.contains("is-current"), false);
@@ -200,11 +205,13 @@ test("the card lists each medal's ask with its earned state", () => {
   m.open(1);
   const medalList = host.children[1].children[0].children[3];
   const items = medalList.children;
-  assert.equal(items.length, 3);
+  assert.equal(items.length, STAGE_01_MEDALS.length);
   assert.equal(items[1].dataset.earned, "true");
   assert.match(items[1].textContent, /桶爆/);
   assert.match(items[1].textContent, /油桶连锁炸毁一辆坦克/);
   assert.equal(items[0].dataset.earned, "false");
+  assert.deepEqual(items.map((item) => item.dataset.secret), ["false", "false", "false", "true"]);
+  assert.match(items[3].textContent, new RegExp(SECRET_NAME));
 });
 
 test("the gauntlet node sits after the ten stages and stays locked until stage ten clears", () => {

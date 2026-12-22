@@ -63,7 +63,7 @@ export const STAGE_06 = arena({
     tree({ at: [3.2, -9], falls: [[0.75, 0.66], [-0.75, -0.66]], becomes: "bridge" }),
     tree({ at: [-20, -1], falls: [[-0.5, 1], [-0.6, -0.8]], becomes: "wall" }),
     tree({ at: [-9, 12], falls: [[1, 0.2], [-0.8, -0.6]], becomes: "low-cover" }),
-    tree({ at: [12, 10], falls: [[-0.8, -0.6], [-0.9, 0.4]], becomes: "wall" }),
+    tree({ at: [12, 10], falls: [[-0.8, -0.6], [-1, 0.15]], becomes: "wall" }),
     barrel(-16.5, -7),
     barrel(9, 6),
     barrel(18, -8),
@@ -107,6 +107,7 @@ export const STAGE_06_MEDALS = Object.freeze([
   Object.freeze({ id: "on-trail", name: "循迹", desc: "追踪到幽轨留下的足迹", check: Object.freeze({ event: Object.freeze({ type: "ghost-track" }) }) }),
   Object.freeze({ id: "unblocked", name: "一路平川", desc: "车队全程没有被阻挡", check: Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "escort", cause: "blocked" }) }) }),
   Object.freeze({ id: "felled", name: "伐倒", desc: "伐倒树木砸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "crush" }) }) }),
+  Object.freeze({ id: "unseen-rail", name: "躲过幽轨", desc: "通关且没有被磁轨炮击中", hint: "看不见它的时候，先看那道瞄准线", secret: true, check: Object.freeze([Object.freeze({ state: Object.freeze({ outcome: "level-complete" }) }), Object.freeze({ absent: Object.freeze({ type: "tank-hit", target: 0, cause: "beam" }) })]) }),
 ]);
 
 export const STAGE_06_ENCOUNTER = Object.freeze({
@@ -116,6 +117,8 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
   level: 6,
   par: 155,
   medals: STAGE_06_MEDALS,
+  aces: 0.11,
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
   phases: [
     {
       objective: {

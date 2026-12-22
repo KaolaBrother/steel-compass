@@ -102,6 +102,7 @@ export const STAGE_10_MEDALS = Object.freeze([
   Object.freeze({ id: "beacon-unscathed", name: "烽火不熄", desc: "信标不受任何损伤完成防守", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "defend", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "defend", sp: Object.freeze({ gte: 0 }) }) })]) }),
   Object.freeze({ id: "wall-crush", name: "塌墙", desc: "用倒塌的城墙砸毁一辆坦克", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "crush", faction: "enemy" }) }) }),
   Object.freeze({ id: "unbroken", name: "无损", desc: "破袭炮位不损失一辆坦克", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "breach", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed", phase: Object.freeze({ lte: 1 }) }) })]) }),
+  Object.freeze({ id: "shade", name: "挡光", desc: "让别的东西替你挡下城堡王冠的光束", hint: "光再亮，也照不穿一堵墙", secret: true, check: Object.freeze({ event: Object.freeze({ type: "crown-beam-blocked" }) }) }),
 ]);
 
 export const STAGE_10_ENCOUNTER = Object.freeze({
@@ -111,6 +112,8 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
   level: 10,
   par: 195,
   medals: STAGE_10_MEDALS,
+  aces: 0.14,
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
   phases: [
     {
       objective: { kind: "defend" },

@@ -154,9 +154,15 @@
             "unit": "rail",
             "armor": "medium",
             "gun": "light",
-            "sp": 8,
-            "spMax": 8,
-            "invincible": 0
+            "sp": 12,
+            "spMax": 12,
+            "invincible": 0,
+            "ace": "mending",
+            "carrier": "freeze",
+            "scar": {
+              "sp": 12,
+              "next": 7.783333333333333
+            }
           }
         ],
         "brains": [
@@ -714,7 +720,21 @@
         },
         "result": null,
         "mutators": null,
-        "rain": null
+        "rain": null,
+        "field": {
+          "rng": 2278924832,
+          "plan": [
+            {
+              "kind": "bombers",
+              "at": 25.833618450909853
+            },
+            {
+              "kind": "hauler",
+              "at": 47.19353453302756
+            }
+          ],
+          "live": null
+        }
       }
     },
     "nav": {

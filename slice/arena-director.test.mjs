@@ -200,7 +200,7 @@ function fastRun(st, phase) {
   while (sim.state.outcome === null && sim.state.phase === phase && sim.state.objective.kind === kind && sim.state.objective.status === "active") {
     const o = sim.state.objective;
     if (kind === "hold") Object.assign(sim.state.player, { x: o.zones[o.index].at[0], y: o.zones[o.index].at[1], vx: 0, vy: 0 });
-    for (const e of stepArenaSlice(sim, { move: { x: 0, y: 0 } })) if (e.type === "enemy-spawned") spawns.push(sim.state.objective.progress);
+    for (const e of stepArenaSlice(sim, { move: { x: 0, y: 0 } })) if (e.type === "enemy-spawned" && e.unit !== "hauler") spawns.push(sim.state.objective.progress);
     for (const t of sim.state.enemies) if (!born.has(t.id)) born.set(t.id, sim.state.time);
     const dead = new Set(sim.state.enemies.filter((t) => sim.state.time - born.get(t.id) >= 0.5).map((t) => t.id));
     sim.state.enemies = sim.state.enemies.filter((t) => !dead.has(t.id));

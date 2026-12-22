@@ -2,6 +2,7 @@ import { arenaRevision, compileArena, navCellCentre, navCellIndex } from "./aren
 import { canSee } from "./ai/perception.mjs";
 import { createDirector, phaseMarks, phaseSpent, progressPaced, startPhase, stepDirector } from "./ai/director.mjs";
 import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad, twinsApart, twinsTogether } from "./ai/roles.mjs";
+import { aceBonus, aceTrait, crownAce, stepAces } from "./aces.mjs";
 import { armTank, createShellState, fireShell, splash, stepShells } from "./ballistics.mjs";
 import { concealedAt, findPath } from "./nav.mjs";
 import { createTank, spinAt, stepTanks, tierAt, updateTier } from "./kinematics.mjs";
@@ -16,6 +17,7 @@ import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { burstRams, stepSpecialists } from "./specialists.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
+import { createField, spillGifts, stepField } from "./field-events.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
 import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, UPGRADES, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { applyBuild, createUpgradeState, createUpgrades, killSupply, normalizeBuild, oweSupply, settleSupply, stepUpgrades } from "./upgrades.mjs";
@@ -186,6 +188,8 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
     rain: stage.mutators?.ironRain ? { mark: null, next: stage.mutators.ironRain.first } : null,
   });
   if (pace) state.difficulty = key;
+  const field = createField(stage.events, mix(seed, 0x6a09e667));
+  if (field !== null) state.field = field;
   const carried = normalizeBuild(build);
   if (carried.length > 0) {
     state.build = carried;
@@ -293,7 +297,7 @@ function placeEnemy(sim, entry) {
 }
 
 function spawnEnemy(sim, entry, [x, y], events) {
-  const { ctx, state } = sim;
+  const { stage, ctx, state } = sim;
   const goal = state.beacon && state.objective.kind === "defend" ? state.beacon : state.player;
   const id = state.nextId;
   state.nextId += 1;
@@ -306,6 +310,8 @@ function spawnEnemy(sim, entry, [x, y], events) {
   if (entry.carrier) tank.carrier = entry.carrier;
   const pace = difficultyPace(state.difficulty);
   if (pace) tank.pace = { speed: pace.speed, turret: pace.turret };
+  const ace = aceTrait(state, stage.aces, entry, id);
+  if (ace !== null) crownAce(tank, ace, state.seed);
   if (entry.mark) tank.marked = true;
   if (entry.escort) tank.escort = true;
   const role = entry.role ?? roleOf(entry.unit, Math.floor(ctx.random() * rolesOf(entry.unit).length));
@@ -328,6 +334,7 @@ function spawnEnemy(sim, entry, [x, y], events) {
     y,
     heading: { x: tank.fx, y: tank.fy },
     carrier: tank.carrier ?? null,
+    ace,
     marked: entry.mark === true,
     escort: entry.escort === true,
     phase: state.phase,
@@ -408,15 +415,28 @@ function stepEscorts(sim, events) {
   state.duel.escorts = left;
 }
 
+function withdraw(state, tank, at) {
+  state.enemies.splice(state.enemies.indexOf(tank), 1);
+  const b = state.brains.findIndex((x) => x.id === tank.id);
+  if (b >= 0) state.brains.splice(b, 1);
+  releaseToken(state.squad, tank.id, at);
+  state.squad.flankers.delete(tank.id);
+}
+
+function haul(sim, gate, exit, events) {
+  const entry = { unit: "hauler", role: "hauler", gates: [gate], mark: false, carrier: null, escort: false };
+  const place = placeEnemy(sim, entry);
+  if (place === null) return null;
+  const tank = spawnEnemy(sim, entry, place, events);
+  sim.state.brains.find((b) => b.id === tank.id).exit = [...exit];
+  return tank;
+}
+
 function removeEscorts(sim, events) {
   const { state } = sim;
   const at = state.time;
   for (const tank of state.enemies.filter((t) => t.escort === true)) {
-    state.enemies.splice(state.enemies.indexOf(tank), 1);
-    const b = state.brains.findIndex((x) => x.id === tank.id);
-    if (b >= 0) state.brains.splice(b, 1);
-    releaseToken(state.squad, tank.id, at);
-    state.squad.flankers.delete(tank.id);
+    withdraw(state, tank, at);
     events.push({ type: "duel-escort-removed", at, enemy: tank.id, variant: tank.unit, x: tank.x, y: tank.y });
   }
   state.duel.escorts = [];
@@ -514,23 +534,22 @@ function reap(sim, from, events) {
       else state.respawnAt = at + STAGE.respawnDelay;
       continue;
     }
-    const i = state.enemies.findIndex((t) => t.id === e.target);
-    if (i < 0) continue;
-    const tank = state.enemies[i];
+    const tank = state.enemies.find((t) => t.id === e.target);
+    if (!tank) continue;
     if (e.owner === state.player.id || e.by === state.player.id) {
       const value = enemyScore(tank.unit);
+      const bonus = aceBonus(tank, value);
       const multiplier = state.upgrades.momentum.chain.multiplier;
-      state.score += value * multiplier;
-      recordKill(state.tally, tank.unit, value, multiplier);
+      state.score += (value + bonus) * multiplier;
+      recordKill(state.tally, tank.unit, value, multiplier, bonus);
+      if (tank.ace !== undefined) events.push({ type: "ace-destroyed", at, enemy: tank.id, unit: tank.unit, trait: tank.ace, x: tank.x, y: tank.y });
+      if (tank.unit === "hauler") events.push({ type: "hauler-destroyed", at, enemy: tank.id, x: tank.x, y: tank.y });
       const count = Object.values(state.tally.kills).reduce((sum, n) => sum + n, 0);
       killSupply(sim.ctx.upgrades, state.upgrades, events, at, state.player.gun, count, supplySpot(sim, tank));
     }
     if (tank.carrier) spawnPickup(state.pickups, tank.carrier, tank.x, tank.y, events, { at, enemy: tank.id });
-    state.enemies.splice(i, 1);
-    const b = state.brains.findIndex((x) => x.id === tank.id);
-    if (b >= 0) state.brains.splice(b, 1);
-    releaseToken(state.squad, tank.id, at);
-    state.squad.flankers.delete(tank.id);
+    if (tank.loot) spillGifts(state, tank.loot, tank.x, tank.y, events, { at, enemy: tank.id });
+    withdraw(state, tank, at);
   }
   if (state.outcome !== null) return;
   if (!state.alive && state.respawnAt !== null && at >= state.respawnAt - EPS) respawn(sim, events);
@@ -731,7 +750,6 @@ export function stepArenaSlice(sim, input = null) {
     };
     for (const { entry, tank } of stepDirector(state.director, stage, view, events)) spawnEnemy(sim, entry, tank, events);
     if (state.duel) stepDuelArrival(sim, events);
-    stepIronRain(sim, events);
   }
   const all = liveTanks(state);
   const beacon = state.objective.kind === "defend" ? state.beacon : null;
@@ -805,6 +823,9 @@ export function stepArenaSlice(sim, input = null) {
   if (boss && state.duel.stage === "fight") bossHooks.fire(ctx, state, state.duel, boss, duelView, events);
 
   const from = events.length;
+  if (state.intermission === null) stepIronRain(sim, events);
+  stepField(sim, events, at, { haul: (gate, exit) => haul(sim, gate, exit, events), withdraw: (tank) => withdraw(state, tank, at) });
+  stepAces(state, at);
   if (boss) bossHooks.impact(ctx, state, state.duel, boss, duelView, events);
   if (beacon) beacon.absorb = state.pickups.beaconWard === true;
   strikeLasers(lasers, events);
@@ -846,7 +867,7 @@ export function stepArenaSlice(sim, input = null) {
     world: ctx.world,
     nav: ctx.planner.nav,
     active: ctx.isActive,
-    spent: state.intermission === null && phaseSpent(state.director) && state.enemies.length === 0,
+    spent: state.intermission === null && phaseSpent(state.director) && state.enemies.every((t) => t.unit === "hauler"),
   }, events);
 
   if (state.alive) {

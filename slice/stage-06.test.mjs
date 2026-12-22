@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { compileArena } from "./arena/compile.mjs";
+import { compileArena, navCellIndex } from "./arena/compile.mjs";
 import { ARENA_ALLOW, evaluateArena } from "./arena/rules.mjs";
 import { validateStage } from "./ai/director.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { STAGE_06, STAGE_06_ENCOUNTER, STAGE_06_MEDALS } from "./arenas/stage-06.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
+import { syncWorldProps } from "./world-props.mjs";
 import { currentAt } from "./kinematics.mjs";
 import { fireShell } from "./ballistics.mjs";
 import { ARENA_BUDGET, DIRECTOR, OBJECTIVES, SIM, UPGRADES } from "./tuning.mjs";
@@ -49,7 +50,7 @@ test("the encounter escorts the convoy over the gully, then hunts a marked rail 
   assert.ok(roster >= DIRECTOR.roster[0] && roster <= DIRECTOR.roster[1]);
   assert.equal(STAGE_06_ENCOUNTER.arena, STAGE_06);
   assert.equal(STAGE_06_ENCOUNTER.level, STAGE_06.level);
-  assert.equal(STAGE_06_MEDALS.length, 3);
+  assert.equal(STAGE_06_MEDALS.length, 4);
   assert.deepEqual(STAGE_06_ENCOUNTER.phases.map((p) => p.objective.kind), ["escort", "hunt"]);
   const ghostBeat = STAGE_06_ENCOUNTER.phases[1].beats.find((b) => b.units.some((u) => u.role === "ghost"));
   assert.equal(ghostBeat.units[0].unit, "rail");
@@ -87,6 +88,36 @@ test("the convoy can finish the escort after any tree falls in either direction"
       assert.equal(prop.state, "fallen");
       assert.equal(s.objective.cause, "arrived", `tree at ${tree.at}, direction ${dir}, leg ${s.objective.leg}`);
     }
+  }
+});
+
+test("no mix of fallen trees and a lost bridge cuts the forest in two", () => {
+  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 1 });
+  const { nav } = sim.ctx.planner;
+  const props = sim.state.world.props;
+  const movable = compiled.props.filter((p) => p.kind === "topple" || p.kind === "bridge");
+  const states = movable.map((p) => (p.kind === "bridge" ? [["intact", -1], ["destroyed", -1]] : [["standing", -1], ...p.falls.map((_, dir) => ["fallen", dir])]));
+  const mixes = states.reduce((rows, choices) => rows.flatMap((row) => choices.map((choice) => [...row, choice])), [[]]);
+  assert.equal(mixes.length, 2 * 3 ** 4);
+  const width = nav.columns;
+  for (const mix of mixes) {
+    mix.forEach(([state, dir], k) => Object.assign(props[movable[k].id], { state, dir }));
+    syncWorldProps(sim.ctx.props, sim.state.world);
+    const seen = new Uint8Array(nav.blocked.length);
+    const stack = [navCellIndex(nav, ...compiled.markers.start)];
+    let reached = 0;
+    seen[stack[0]] = 1;
+    while (stack.length > 0) {
+      const i = stack.pop();
+      reached += 1;
+      for (const j of [i - 1, i + 1, i - width, i + width]) {
+        if (seen[j] !== 0 || nav.blocked[j] !== 0) continue;
+        seen[j] = 1;
+        stack.push(j);
+      }
+    }
+    const open = nav.blocked.reduce((sum, v) => sum + (v === 0 ? 1 : 0), 0);
+    assert.ok(reached / open > 0.95, `${JSON.stringify(mix)} leaves ${reached} of ${open} cells`);
   }
 });
 
@@ -184,7 +215,7 @@ test("the three medals fire on their events", () => {
     { type: "style-kill", kind: "crush", target: 9 },
   ];
   const medals = evaluateMedals(events, {}, STAGE_06_MEDALS);
-  assert.deepEqual(medals.map((m) => m.earned), [true, true, true]);
+  assert.deepEqual(medals.map((m) => m.earned), [true, true, true, false]);
 });
 
 test("scripted runs earn each medal with real events", () => {
@@ -233,5 +264,5 @@ test("an idle run earns no stage-6 medal: the escort is blocked, nothing tracked
   assert.equal(sim.state.outcome, "game-over");
   assert.equal(log.some((e) => e.type === "objective-progress" && e.cause === "blocked"), true);
   assert.equal(log.some((e) => e.type === "ghost-track"), false);
-  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_06_MEDALS).map((m) => m.earned), [false, false, false]);
+  assert.deepEqual(evaluateMedals(log, sim.state, STAGE_06_MEDALS).map((m) => m.earned), [false, false, false, false]);
 });

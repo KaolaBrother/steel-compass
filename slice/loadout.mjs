@@ -360,10 +360,9 @@ function airTarget(sim) {
   return { x: p.x + p.tx * SUPPORT.air.reach, y: p.y + p.ty * SUPPORT.air.reach };
 }
 
-function startAir(sim, events) {
+export function callAir(sim, target, events) {
   const { ctx, state } = sim;
   const p = state.player;
-  const target = airTarget(sim);
   const [ux, uy] = unitVector(target.x - p.x, target.y - p.y, p.tx, p.ty);
   const b = arenaBomberBounds(ctx.arena);
   let back = Infinity;
@@ -376,6 +375,10 @@ function startAir(sim, events) {
   const seed = Math.floor(ctx.random() * 4294967296) >>> 0;
   state.air = createArenaBomberPass(ctx.arena, { approach, seed });
   events.push({ type: "air-support-called", at: state.time, x: target.x, y: target.y, heading: { x: ux, y: uy } });
+}
+
+function startAir(sim, events) {
+  callAir(sim, airTarget(sim), events);
   return true;
 }
 

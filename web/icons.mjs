@@ -37,6 +37,7 @@ const ICONS = Object.freeze({
   "enemy-bulwark": "M2.5 16.5 h14 v1 a2.6 2.6 0 0 1 -2.6 2.6 H5.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M2 12.5 h13 v4 H2 Z M5 12.5 v-1.8 a3.5 3.5 0 0 1 7 0 v1.8 Z M18 5 h4 v15 h-4 Z",
   "enemy-sapper": "M4.5 16.5 h12 v1 a2.6 2.6 0 0 1 -2.6 2.6 H7.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M4 12.5 h11 v4 H4 Z M7 12.5 v-1.6 a3 3 0 0 1 6 0 v1.6 Z M16.5 11 L21 9 V20 L16.5 18 Z M4 8 h2 v3.5 H4 Z M4 5.5 h2 v1.5 H4 Z",
   "enemy-aegis": "M4.5 17 h15 v0.8 a2.4 2.4 0 0 1 -2.4 2.4 H6.9 a2.4 2.4 0 0 1 -2.4 -2.4 Z M5 13.5 h14 v3 H5 Z M8.5 13.5 V11 h7 v2.5 Z M2 13 A10 10 0 0 1 22 13 h-1.9 A8.1 8.1 0 0 0 3.9 13 Z M12 6.4 a1.9 1.9 0 1 0 0.1 0 Z",
+  "enemy-hauler": "M1.5 5.5 h12.5 v9.5 H1.5 Z M15.2 8 h4 L22.5 12 V15 h-7.3 Z M3.4 17.6 a2.4 2.4 0 1 1 4.8 0 a2.4 2.4 0 1 1 -4.8 0 Z M15.6 17.6 a2.4 2.4 0 1 1 4.8 0 a2.4 2.4 0 1 1 -4.8 0 Z",
   "enemy-ram": "M2.5 16.5 h14 v1 a2.6 2.6 0 0 1 -2.6 2.6 H5.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M2 13 h13 v3.5 H2 Z M17 12 L22.5 16 L17 20 Z M4 6.5 h3.4 V13 H4 Z M9 6.5 h3.4 V13 H9 Z M7.4 1.5 h1.6 v3.6 H7.4 Z M4.4 2.6 L5.6 1.8 L7 4.6 L5.9 5.2 Z M12 2.6 L10.8 1.8 L9.4 4.6 L10.5 5.2 Z",
   "enemy-mender": "M4.5 16.5 h15 v1 a2.6 2.6 0 0 1 -2.6 2.6 H7.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M4 12.5 h16 v4 H4 Z M10.6 2 h2.8 v2.9 h2.9 v2.8 h-2.9 v2.9 h-2.8 V7.7 H7.7 V4.9 h2.9 Z",
   "enemy-boss": "M4.5 16.5 h15 v1 a2.6 2.6 0 0 1 -2.6 2.6 H7.1 a2.6 2.6 0 0 1 -2.6 -2.6 Z M4 12.5 h13 v4 H4 Z M8.5 12.5 v-1 h7 v1 Z M6 4 L9 6.5 L12 2 L15 6.5 L18 4 L17 10 H7 Z M17 11 h6 v1.5 h-6 Z",
@@ -56,6 +57,7 @@ const ICONS = Object.freeze({
   "map": "M3 5 L9 3 v16 L3 21 Z M10 3 l4 2 v16 l-4 -2 Z M15 5 l6 -2 v16 l-6 2 Z",
   medal: "M8 2 h8 l-2.2 6.5 a6 6 0 0 1 2.2 4.6 a6 6 0 1 1 -8 0 A6 6 0 0 1 10.2 8.5 Z M12 9.5 l1.2 2.4 l2.6 0.4 l-1.9 1.9 l0.5 2.6 L12 15.6 L9.6 16.8 L10.1 14.2 L8.2 12.3 L10.8 11.9 Z",
   "medal-empty": "M8 2 h8 l-2.2 6.5 a6 6 0 0 1 2.2 4.6 a6 6 0 1 1 -8 0 A6 6 0 0 1 10.2 8.5 Z M12 9 a4.1 4.1 0 1 0 0.1 0 Z",
+  "medal-secret": "M8 2 h8 l-2.2 6.5 a6 6 0 0 1 2.2 4.6 a6 6 0 1 1 -8 0 A6 6 0 0 1 10.2 8.5 Z M12 8.9 a4.2 4.2 0 1 0 0.1 0 Z M12 10.2 a1.6 1.6 0 0 1 0.9 2.9 L13.4 15.8 h-2.8 L11.1 13.1 A1.6 1.6 0 0 1 12 10.2 Z",
   mirror: "M10.5 2 h3 v20 h-3 Z M2 4.5 L8 12 L2 19.5 Z M22 4.5 L16 12 L22 19.5 Z",
   drone:
     "M2 5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z M16 5 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z M2 19 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z M16 19 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z M4.3 5.7 L5.7 4.3 L19.7 18.3 L18.3 19.7 Z M18.3 4.3 L19.7 5.7 L5.7 19.7 L4.3 18.3 Z M9 9 h6 v6 h-6 Z",
@@ -74,6 +76,11 @@ export const PICKUP_ICONS = Object.freeze({
   "heavy-shell": "heavy-shell",
   "beacon-ward": "fortify",
 });
+
+export function medalIcon(medal) {
+  if (medal?.earned === true) return "medal";
+  return medal?.secret === true ? "medal-secret" : "medal-empty";
+}
 
 export const ICON_NAMES = Object.freeze(Object.keys(ICONS));
 
