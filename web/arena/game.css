@@ -115,6 +115,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--ui-space-2);
   min-height: 150px;
   padding: var(--ui-space-3);
@@ -130,6 +131,16 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.apick-option-icon {
+  display: flex;
+  color: var(--ui-player);
+}
+
+.apick-option-icon svg {
+  width: 30px;
+  height: 30px;
 }
 
 .apick-option-name {

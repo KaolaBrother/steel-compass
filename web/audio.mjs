@@ -351,6 +351,7 @@ function shotCue(event) {
 }
 
 function tankHitCue(event) {
+  if (event.cause === "burn") return null;
   if (event.absorbed === true && event.faction === "enemy") return "ward-absorb";
   if (event.weak === true) return "weak-hit";
   if (event.blocked === true) return "tank-clank";
@@ -376,7 +377,7 @@ function baseShieldCue(event) {
 function armourCue(event) {
   if (event.ricochet === true) return null;
   if (!(event.damage > 0)) return "tank-clank";
-  return event.multiplier > 1 ? "weak-hit" : "armour-pierce";
+  return event.multiplier > 1 || event.flank === true ? "weak-hit" : "armour-pierce";
 }
 
 export const EVENT_CUES = Object.freeze({
@@ -479,6 +480,13 @@ export const EVENT_CUES = Object.freeze({
   "upgrade-offered": "ui-confirm",
   "upgrade-picked": "upgrade-picked",
   "mine-dropped": "mine-drop",
+  "chain-blast": "barrel-blast",
+  "tank-ignited": "fire-ignite",
+  "last-stand-started": "overdrive",
+  "last-stand-ended": "overdrive-end",
+  "salvage-repaired": "ability-complete",
+  "pickup-pulled": "target-lock",
+  "shock-wave": "duel-land",
   "ghost-hidden": "windup-cancel",
   "ward-raised": "fortify",
   "ward-dropped": "fortify-off",

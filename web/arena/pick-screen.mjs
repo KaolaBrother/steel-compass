@@ -1,4 +1,5 @@
 import { cardLevel, cardMax, cardOf } from "../../slice/upgrades.mjs";
+import { CARD_ICONS, iconSvg } from "../icons.mjs";
 
 export const PICK_LABELS = Object.freeze({
   title: "战地改装",
@@ -92,6 +93,9 @@ export function createPickScreen(parent, { doc = globalThis.document, target = n
       button.dataset.pick = String(index);
       button.dataset.family = card.family;
       button.append(el("kbd", "ui-hint", String(index + 1)));
+      const icon = el("span", "apick-option-icon");
+      icon.innerHTML = iconSvg(CARD_ICONS[id]);
+      button.append(icon);
       const label = el("span", "ui-button-label apick-option-label");
       label.append(el("span", "apick-option-name", card.name));
       button.append(label);

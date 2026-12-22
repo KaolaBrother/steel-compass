@@ -35,7 +35,11 @@ export function upgraded(levels) {
 }
 
 export function firesShells(gun) {
-  return GUNS[gun]?.arc !== true && gun !== "railgun";
+  return !lobs(gun) && gun !== "railgun";
+}
+
+export function lobs(gun) {
+  return GUNS[gun]?.arc === true;
 }
 
 export function levelsOf(state) {

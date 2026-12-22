@@ -36,7 +36,7 @@ export const FEEL_EVENTS = Object.freeze({
   "beacon-ward-absorbed": null,
   "beacon-threatened": null,
   "tank-hit": (event) => {
-    if (!damaged(event)) return null;
+    if (!damaged(event) || event.cause === "burn") return null;
     if (event.faction === "player") return Number(event.damage) >= 2 ? "heavy-tank-hit" : "player-hit";
     return event.destroyed ? null : "enemy-hit";
   },
@@ -124,6 +124,13 @@ export const FEEL_EVENTS = Object.freeze({
   "upgrade-offered": null,
   "upgrade-picked": null,
   "mine-dropped": null,
+  "chain-blast": null,
+  "tank-ignited": null,
+  "last-stand-started": null,
+  "last-stand-ended": null,
+  "salvage-repaired": null,
+  "pickup-pulled": null,
+  "shock-wave": "missile-ground-impact",
   "mine-detonated": "bomb-exploded",
   "fire-started": null,
   "fire-ended": null,

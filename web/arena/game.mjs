@@ -18,6 +18,7 @@ import { heightAt } from "../../slice/kinematics.mjs";
 import { crewedStage } from "../../slice/waves.mjs";
 import { towerOf } from "../../slice/launch-tower.mjs";
 import { arsenalLevels } from "../../slice/arsenal.mjs";
+import { moraleOf } from "../../slice/game-slice.mjs";
 import { serviceXp } from "../../slice/service.mjs";
 import { lobPose } from "../../slice/loadout.mjs";
 import { COMPANION_IDS, companionStaysOut } from "../../slice/companions.mjs";
@@ -51,6 +52,7 @@ import { createLoadoutFx } from "./loadout-fx.mjs";
 import { createFieldFx } from "./field-fx.mjs";
 import { createSpecialistFx, rampShare } from "./specialist-fx.mjs";
 import { createMissionFx } from "./mission-fx.mjs";
+import { CARD_FX, cardsAhead, createCardFx } from "./card-fx.mjs";
 import { createCompanionView } from "./companion-view.mjs";
 import { loadOrdnanceModels } from "./ordnance-models.mjs";
 import { ORDNANCE_VIEW, createOrdnanceView } from "./ordnance-view.mjs";
@@ -430,6 +432,7 @@ async function main() {
   const turretView = createTurretView(app.scene, { explosions: worldView.explosions, height });
   const towerView = createTowerView(app.scene, { spot: towerOf(stage, arena), explosions: worldView.explosions, lightPool });
   let companionView = null;
+  let cardFx = null;
   const droneView = createDroneView(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
   const shelling = createShellingMark(app.scene, { height, name: "gunboat" });
@@ -562,9 +565,17 @@ async function main() {
     companionView ??= createCompanionView(app.scene, { height });
   }
 
+  function readyCards() {
+    if (cardFx !== null || !cardsAhead(session.sim.state)) return;
+    cardFx = createCardFx(app.scene, { explosions: worldView.explosions, height });
+    worldView.fires.prepare(CARD_FX.fires);
+    pickupFx.prepareFrosts(CARD_FX.frosts);
+  }
+
   function settleSession() {
     shots.skip();
     readyCompanion();
+    readyCards();
     pending.length = 0;
     medalEvents.length = 0;
     telegraphs.clear();
@@ -674,6 +685,7 @@ async function main() {
       ordnance.clear();
       towerView.clear();
       turretView.clear();
+      cardFx?.clear();
       releaseAll();
       hints.clear();
       teaching.reset();
@@ -1139,6 +1151,7 @@ async function main() {
       towerView.frame({ dt: seconds, events });
       turretView.frame({ dt: seconds, state, events });
       companionView?.frame({ dt: seconds, state, poses, events });
+      cardFx?.frame({ dt: flow.running() ? seconds : 0, state, poses, events, morale: moraleOf(state) });
       droneView.frame({ drones: state.alive ? state.drones : null, player, time: state.time - (1 - result.alpha) * SIM.dt, targets: state.enemies });
       if (state.world.storm !== undefined) {
         const veil = veilLevel(stormView.frame(state.world.storm, subject.x, subject.y, Math.hypot(pose.position.x - pose.target.x, pose.position.y - pose.target.y, pose.position.z - pose.target.z)).k);
@@ -1362,6 +1375,7 @@ async function main() {
       tower: towerView.snapshot(),
       turrets: turretView.snapshot(),
       companion: companionView?.snapshot() ?? null,
+      cardFx: cardFx?.snapshot() ?? null,
       shelling: shelling.snapshot(),
       duelLines: duelLines.snapshot(),
       marshalRacks: marshalRacks.snapshot(),

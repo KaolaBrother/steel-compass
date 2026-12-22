@@ -116,15 +116,15 @@ function give(w, cardIds, { index = 0, at = null } = {}) {
   return picked.card;
 }
 
-test("the card table lists fourteen cards in four families", () => {
-  assert.equal(CARDS.length, 14);
+test("the card table lists twenty-four cards in four families", () => {
+  assert.equal(CARDS.length, 24);
   const families = {};
   for (const card of CARDS) {
     families[card.family] = (families[card.family] ?? 0) + 1;
     assert.equal(cardOf(card.id), card);
     assert.ok(card.name && card.text, `${card.id} carries text`);
   }
-  assert.deepEqual(families, { firepower: 4, mobility: 3, protection: 3, battlefield: 4 });
+  assert.deepEqual(families, { firepower: 8, mobility: 4, protection: 5, battlefield: 7 });
 });
 
 test("a supply drop lands at a marked point and repeats under one seed", () => {

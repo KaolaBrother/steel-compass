@@ -404,7 +404,7 @@ export function createDestructionFx(scene, options) {
 
   function arenaEvent(event) {
     if (!event || !Number.isFinite(event.x) || !Number.isFinite(event.y)) return false;
-    if (event.type === "prop-triggered" && Number.isFinite(event.blast)) {
+    if ((event.type === "prop-triggered" || event.type === "chain-blast") && Number.isFinite(event.blast)) {
       const palette = ARENA_PALETTE[event.kind] ?? ARENA_PALETTE.barrel;
       const radius = event.blast / KILL.dome;
       if (isReducedMotion()) explosions.calm(event.x, event.y, radius);

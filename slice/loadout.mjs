@@ -261,6 +261,7 @@ function stepCharge(sim, targets, events, at) {
     pierce: GUNS.railgun.pierce,
     damage: bigWeapon(levelsOf(state).big).damage,
     pierceFront: drawHeavyShell(state.pickups),
+    flank: p.mods?.flank,
   });
 }
 
@@ -269,6 +270,17 @@ export function firePlayerGun(sim, action, events, at, weapon, fireShellFn) {
   if (GUNS[gun].arc === true) return launchLob(sim, action, events, at, weapon.damage);
   if (gun === "railgun") return sim.state.charge === null ? startCharge(sim, events, at) : null;
   return fireShellFn(weapon.damage);
+}
+
+export function playerBigGun(state) {
+  const weapon = bigWeapon(levelsOf(state).big);
+  const { picked } = state.upgrades;
+  const stand = state.player.stand === true ? cardLevel(picked, "last-stand") : 0;
+  return {
+    ...weapon,
+    max: weapon.max + cardLevel(picked, "spare-rack") * UPGRADES.spareRack.shots,
+    recharge: weapon.recharge * (stand > 0 ? UPGRADES.lastStand.reload[stand - 1] : 1),
+  };
 }
 
 export function createBigGun(max = BIG_GUN.max) {
@@ -521,6 +533,22 @@ export function supportBusy(state) {
   return false;
 }
 
+function shockCall({ state }, events) {
+  const level = cardLevel(state.upgrades.picked, "shock-call");
+  if (level === 0) return;
+  const { reach, seconds, boss } = UPGRADES.shockCall;
+  const p = state.player;
+  const radius = reach[level - 1];
+  let count = 0;
+  for (const t of liveTargets(state)) {
+    if (Math.hypot(t.x - p.x, t.y - p.y) > radius + EPS) continue;
+    t.frozen = true;
+    t.frozenTimer = Math.max(t.frozenTimer ?? 0, seconds[level - 1] * (t.boss ? boss : 1));
+    count += 1;
+  }
+  events.push({ type: "shock-wave", at: state.time, x: p.x, y: p.y, radius, count });
+}
+
 export function startSupport(sim, events) {
   const { state } = sim;
   if (!state.alive || state.pickups.supportCharges <= 0 || supportBusy(state)) return false;
@@ -529,8 +557,10 @@ export function startSupport(sim, events) {
     : kind === "air" ? startAir(sim, events)
       : kind === "turret" ? placeTurret(sim, events)
         : startFortify(sim, events);
-  if (started) state.pickups.supportCharges -= 1;
-  return started;
+  if (!started) return false;
+  state.pickups.supportCharges -= 1;
+  shockCall(sim, events);
+  return true;
 }
 
 export function stepSupports(sim, targets, events) {

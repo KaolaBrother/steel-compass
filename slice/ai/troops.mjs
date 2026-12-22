@@ -166,13 +166,17 @@ export function thinkTroops(ctx, troops, own, tanks, { time, step, leader = null
   return actions;
 }
 
-export function fireTroops(troops, own, { time, events, difficulty = null }) {
+function cheer(tank, morale) {
+  return morale !== null && tank.faction === "player" && Math.hypot(tank.x - morale.x, tank.y - morale.y) <= morale.reach ? morale.reload : 1;
+}
+
+export function fireTroops(troops, own, { time, events, difficulty = null, morale = null }) {
   const shooters = [];
   const pace = difficultyPace(difficulty);
   for (const troop of troops) {
     const tank = own.find((t) => t.id === troop.id);
     if (!tank || !(tank.sp > 0) || tank.frozen === true) continue;
-    const drag = tank.faction === "enemy" && pace ? pace.reload * TROOPS.reload : TROOPS.reload;
+    const drag = (tank.faction === "enemy" && pace ? pace.reload * TROOPS.reload : TROOPS.reload) * cheer(tank, morale);
     if (stepEnemyGun(troop.fc, tank, troop.aim, { events, at: time, pace: { reload: drag, glint: tank.faction === "enemy" && pace ? pace.glint : 1 } })) shooters.push(tank);
   }
   return shooters;

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PICKUP_TYPES } from "../slice/pickups.mjs";
+import { CARDS } from "../slice/upgrades.mjs";
 import { PICKUP_VISUALS } from "./pickup-symbols.mjs";
-import { ICON_NAMES, PICKUP_ICONS, iconPath, iconSvg } from "./icons.mjs";
+import { CARD_ICONS, ICON_NAMES, PICKUP_ICONS, iconPath, iconSvg } from "./icons.mjs";
 
 const REQUIRED = [
   "heart",
@@ -69,6 +70,15 @@ const REQUIRED = [
   "aim",
   "wrench",
   "anvil",
+  "chain-blast",
+  "magnet",
+  "cracked-shield",
+  "flank",
+  "spare-rack",
+  "side-by-side",
+  "salvage",
+  "shockwave",
+  "morale",
 ];
 
 test("every required icon name has 24x24 path data", () => {
@@ -104,6 +114,13 @@ test("every pickup type maps to an icon that exists", () => {
     assert.equal(PICKUP_VISUALS[type] !== undefined, true);
   }
   assert.deepEqual(Object.keys(PICKUP_ICONS).sort(), [...PICKUP_TYPES].sort());
+});
+
+test("every upgrade card maps to an icon that exists, and each new card has its own", () => {
+  assert.deepEqual(Object.keys(CARD_ICONS), CARDS.map((card) => card.id));
+  for (const [id, name] of Object.entries(CARD_ICONS)) assert.ok(iconPath(name), `${id} maps to missing icon ${name}`);
+  const added = CARDS.filter((card) => card.after !== undefined).map((card) => CARD_ICONS[card.id]);
+  assert.equal(new Set(added).size, added.length);
 });
 
 test("unknown names answer with empty results", () => {
