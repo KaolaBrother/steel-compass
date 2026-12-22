@@ -27,7 +27,7 @@ function firstEnemy(stage, build) {
   return sim.state.enemies[0];
 }
 
-test("enemies wear each hit thinner once the carried build passes six cards, and no thinner past twenty", () => {
+test("enemies wear each hit thinner once the carried build passes the free cards, and no thinner past the last one", () => {
   const [free, most] = VETERANS.cards;
   assert.ok(DECK.length > most);
   for (const n of [0, free]) assert.equal(firstEnemy(PROVING_STAGE, DECK.slice(0, n)).tough, undefined, `${n} cards`);
@@ -39,13 +39,19 @@ test("enemies wear each hit thinner once the carried build passes six cards, and
   assert.ok(Math.abs(tank.sp - (10 - 2 / tank.tough)) < 1e-9);
 });
 
-test("strongpoints and bosses are hardened by the same build, the player never", () => {
+test("strongpoints and bosses are hardened by the same build, and hits on the player bite deeper", () => {
   const { stage } = registeredStage("stage-07");
   const build = DECK.slice(0, VETERANS.cards[1]);
   const breach = createArenaSlice(stage, { seed: 1, build });
   assert.ok(breach.state.strongpoints.length > 0);
   assert.ok(breach.state.strongpoints.every((s) => s.tough > 1));
-  assert.equal(breach.state.player.tough, undefined);
+  const extra = VETERANS.cards[1] - VETERANS.cards[0];
+  assert.equal(breach.state.player.tough, 1 / (1 + VETERANS.bite * extra));
+  const { player } = breach.state;
+  Object.assign(player, { sp: 8, invincible: 0 });
+  applyDamage(player, 1, [], { at: 0 });
+  assert.ok(Math.abs(player.sp - (8 - (1 + VETERANS.bite * extra))) < 1e-9);
+  assert.equal(createArenaSlice(stage, { seed: 1, build: DECK.slice(0, VETERANS.cards[0]) }).state.player.tough, undefined);
   const duel = createArenaSlice({ ...stage, phases: [stage.phases[1]] }, { seed: 1, build });
   run(duel, 20, (s) => (s.state.player.invincible = 9), (log) => log.some((e) => e.variant === "boss"));
   assert.ok(duel.state.enemies.find((t) => t.id === duel.state.duel.boss).tough > 1);

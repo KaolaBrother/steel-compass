@@ -230,7 +230,7 @@ function dropMine(state, player, events, at) {
   events.push({ type: "mine-dropped", at, mine: mine.id, x: mine.x, y: mine.y, owner: player.id });
 }
 
-function stepMines(ctx, state, tanks, player, events, at) {
+function stepMines(ctx, state, tanks, owner, events, at) {
   const table = UPGRADES.mines;
   let kept = 0;
   for (const mine of state.mines) {
@@ -242,7 +242,7 @@ function stepMines(ctx, state, tanks, player, events, at) {
     }
     let hot = null;
     for (const tank of tanks) {
-      if (!(tank.sp > 0) || tank.id === player?.id || tank.faction === (player?.faction ?? "player")) continue;
+      if (!(tank.sp > 0) || tank.faction === "player") continue;
       const d2 = (tank.x - mine.x) * (tank.x - mine.x) + (tank.y - mine.y) * (tank.y - mine.y);
       if (d2 <= table.trigger * table.trigger) {
         hot = tank;
@@ -254,13 +254,13 @@ function stepMines(ctx, state, tanks, player, events, at) {
       kept += 1;
       continue;
     }
-    events.push({ type: "mine-detonated", at, mine: mine.id, x: mine.x, y: mine.y, owner: player?.id ?? null });
+    events.push({ type: "mine-detonated", at, mine: mine.id, x: mine.x, y: mine.y, owner });
     if (ctx.ballistics) {
       splash(ctx.ballistics, tanks, mine.x, mine.y, table.blast, table.damage, events, {
         at,
         source: "mine",
-        owner: player?.id ?? null,
-        exclude: player?.id ?? null,
+        owner,
+        exclude: owner,
         active: ctx.isActive,
       });
     }
@@ -378,7 +378,6 @@ export function stepUpgrades(ctx, state, tanks, shells, events, { action = null,
     dropMine(state, player, events, at);
   }
   state.abilityWas = action?.ability === true;
-  stepMines(ctx, state, tanks, player, events, at);
 
   const drone = state.drone;
   if (drone.on && player && player.sp > 0 && player.sp < player.spMax && at - drone.lastHit >= UPGRADES.repairDrone.wait - EPS && at >= drone.next - EPS) {
@@ -452,6 +451,7 @@ function stepStand(state, player, events, at) {
 }
 
 export function stepCards(ctx, state, { tanks, pickups, player, owner, at }, events) {
+  stepMines(ctx, state, tanks, owner, events, at);
   if (state.blasts !== undefined) strikeBlasts(ctx, state, tanks, owner, events, at);
   if (cardLevel(state.picked, "ignite") > 0) stepBurns(tanks, owner, events, at);
   if (player === null) return;

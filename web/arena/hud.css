@@ -1229,3 +1229,14 @@ body[data-touch] .ahud-map {
     width: min(23vw, 90px);
   }
 }
+
+@media (max-width: 560px) {
+  .ahud-callouts {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ahud-callout {
+    font-size: var(--ui-text-sm);
+  }
+}

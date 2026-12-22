@@ -281,6 +281,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": null,
             "yieldUntil": {
               "$n": "-Infinity"
@@ -369,6 +371,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": null,
             "yieldUntil": {
               "$n": "-Infinity"
@@ -467,6 +471,7 @@
             "fy": -0.7873104524792739,
             "at": 14.983333333333333
           },
+          "hunting": false,
           "others": {
             "$r": 2
           }

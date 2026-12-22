@@ -79,7 +79,7 @@ export const STAGE_09 = arena({
 });
 
 export const STAGE_09_MEDALS = Object.freeze([
-  Object.freeze({ id: "clean-convoy", name: "无损护航", desc: "车队不受任何损伤完成护送", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "escort", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "escort", sp: Object.freeze({ gte: 0 }) }) })]) }),
+  Object.freeze({ id: "clean-convoy", name: "平安护航", desc: "护送全程，车队耐久不低于四分之三", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "escort", status: "won" }) }), Object.freeze({ absent: Object.freeze({ type: "objective-progress", kind: "escort", sp: Object.freeze({ gte: 0, lt: 13.5 }) }) })]) }),
   Object.freeze({ id: "bridge-drop", name: "吊桥", desc: "让敌人从吊桥上坠落", check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "fall", faction: "enemy" }) }) }),
   Object.freeze({ id: "quick-sink", name: "三炮沉船", desc: "三炮之内击沉炮艇", check: Object.freeze([Object.freeze({ event: Object.freeze({ type: "objective-progress", kind: "hunt", status: "won" }) }), Object.freeze({ state: Object.freeze({ "gunboat.salvo": Object.freeze({ lte: 3 }) }) })]) }),
   Object.freeze({ id: "tide-grave", name: "潮葬", desc: "让涨起的潮水吞没一辆坦克", hint: "潮水会回来，有些车不会看时间", secret: true, check: Object.freeze({ event: Object.freeze({ type: "tank-hit", cause: "drown", faction: "enemy" }) }) }),

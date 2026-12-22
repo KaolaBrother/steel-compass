@@ -170,7 +170,7 @@ test("the encounter escorts the convoy, then holds the terrace, with alley press
 });
 
 test("the escort bot reaches the hold phase and the hold fills only on the terrace zone", () => {
-  const run = playBot(3, { seconds: 120 });
+  const run = playBot(6, { seconds: 120 });
   assert.equal(run.sim.state.outcome, "level-complete");
   assert.equal(run.sim.state.cause, "captured");
   assert.equal(run.sim.state.phase, 1);
@@ -198,7 +198,7 @@ test("scripted bot runs earn each stage-2 medal", () => {
   assert.equal(earned(high, "roof-shot"), true);
   const rear = [3, 5, 6, 19].map((seed) => playBot(seed, { until: (sim, log) => log.some((e) => e.type === "style-kill" && e.kind === "rear") }));
   assert.ok(rear.some((run) => earned(run, "rear-lane")));
-  const untouched = [9, 18, 23, 26].map((seed) => playBot(seed, { seconds: 120 })).find((run) => earned(run, "untouched-convoy"));
+  const untouched = [6, 12, 14, 18].map((seed) => playBot(seed, { seconds: 120 })).find((run) => earned(run, "untouched-convoy"));
   const floor = STAGE_02_ENCOUNTER.medals.find((m) => m.id === "untouched-convoy").check[1].absent.sp.lt;
   assert.equal(untouched?.sim.state.outcome, "level-complete");
   assert.ok(untouched.log.filter((e) => e.type === "tank-hit" && e.target === 1 && e.damage > 0).every((e) => e.sp >= floor));

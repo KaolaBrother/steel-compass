@@ -640,6 +640,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": {
               "$r": 3
             },
@@ -808,6 +810,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": {
               "$r": 4
             },
@@ -966,6 +970,8 @@
             "special": null,
             "shots": 0,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": {
               "$r": 5
             },
@@ -1244,6 +1250,7 @@
             "fy": 0.9591147545964189,
             "at": 39.983333333333334
           },
+          "hunting": false,
           "others": {
             "$r": 7
           }

@@ -52,6 +52,7 @@ import { createLoadoutFx } from "./loadout-fx.mjs";
 import { createFieldFx } from "./field-fx.mjs";
 import { createSpecialistFx, rampShare } from "./specialist-fx.mjs";
 import { createMissionFx } from "./mission-fx.mjs";
+import { createHoldRing, hasHoldRing } from "./hold-ring.mjs";
 import { CARD_FX, cardsAhead, createCardFx } from "./card-fx.mjs";
 import { createCompanionView } from "./companion-view.mjs";
 import { loadOrdnanceModels } from "./ordnance-models.mjs";
@@ -441,6 +442,7 @@ async function main() {
   const crownView = createCrownView(app.scene, { height });
   const crownShelling = createShellingMark(app.scene, { height, name: "crown", radius: CROWN.barrage.blast, warn: CROWN.barrage.warn });
   const trainView = roster.train ? createTrainView(app.scene, { arena, rail: stage.arena.boss.rail, height, pool, explosions: worldView.explosions }) : null;
+  const holdRing = hasHoldRing(stage) ? createHoldRing(app.scene, { height }) : null;
   const hiveView = createHiveView(app.scene, { height, lake: roster.hive ? stage.arena.boss.lake : null, dry: (x, y) => !arena.water.some((w) => w.depth === "deep" && pointInShape(w.shape, x, y)) });
   pickupFx.prepare();
   loadoutFx.prepare();
@@ -457,6 +459,7 @@ async function main() {
     crownShelling.prepare();
   }
   trainView?.prepare();
+  holdRing?.prepare();
   const feedback = createCameraFeedback();
   const shots = createShots();
 
@@ -585,6 +588,7 @@ async function main() {
     crownView.clear();
     crownShelling.clear();
     trainView?.clear();
+    holdRing?.clear();
     hiveView.clear();
     baseViews.clear();
     sideTags.clear();
@@ -1169,7 +1173,8 @@ async function main() {
       marshalRacks.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, state.time);
       crownView.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, state.time);
       crownShelling.sync(duelBoss?.crown?.mark ?? null, state.time);
-      trainView?.frame({ boss: duelBoss, poses, events, objective: state.objective, zones: markers.zones, time: state.time, alpha: result.alpha, dt: flow.running() ? seconds : 0, viewOf: tankViewOf });
+      trainView?.frame({ boss: duelBoss, poses, events, time: state.time, alpha: result.alpha, dt: flow.running() ? seconds : 0, viewOf: tankViewOf });
+      holdRing?.frame(state.objective, markers.zones);
       const passing = flow.running() ? trainView?.near(subject.x, subject.y) ?? null : null;
       if (passing !== null && passing.level > 0.3 && state.time - lastTremor > ARENA_GAME.tremor.every) {
         lastTremor = state.time;
@@ -1236,7 +1241,7 @@ async function main() {
         const sp = worldToScreen(basis, state.player.x, state.player.y, state.player.h, viewport);
         hintObstacles.push({ x: sp.x - 44, y: sp.y - 82, w: 88, h: 96 });
       }
-      for (const el of [screens.pauseButton, ...hudRoot.querySelectorAll(".ahud-fire, .ahud-button, .ahud-companion, .ahud-map, .ahud-marker-label, .ahud-callout")]) {
+      for (const el of [screens.pauseButton, ...hudRoot.querySelectorAll(".ahud-fire, .ahud-fire-pips, .ahud-drone, .ahud-button, .ahud-companion, .ahud-map, .ahud-marker-label, .ahud-callout")]) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) hintObstacles.push({ x: r.left, y: r.top, w: r.width, h: r.height });
       }

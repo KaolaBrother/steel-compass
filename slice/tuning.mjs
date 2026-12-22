@@ -224,7 +224,7 @@ export const UNLOCKS = Object.freeze({
     missiles: Object.freeze({ stars: 0 }),
     air: Object.freeze({ stars: 0 }),
     fortify: Object.freeze({ stars: 0 }),
-    turret: Object.freeze({ stars: 5 }),
+    turret: Object.freeze({ by: "wrench" }),
   }),
   drone: Object.freeze({
     gun: Object.freeze({ stars: 0 }),
@@ -317,7 +317,7 @@ export const DRONE = Object.freeze({
 
 export const PERCEPTION = Object.freeze({
   memory: 3,
-  search: 12,
+  search: 8,
 });
 
 export const STEERING = Object.freeze({
@@ -360,7 +360,7 @@ export const ROLES = Object.freeze({
   assault: Object.freeze({ arrive: 3, breach: 8 }),
   hunter: Object.freeze({ near: 7, far: 14, behindBulwark: 3, escort: 12, escortOffsets: Object.freeze([0, 2.6, -2.6, 5.2, -5.2]) }),
   flanker: Object.freeze({ paths: 2, distances: Object.freeze([7, 5.5, 4]), turns: Object.freeze([0, 20, 35]), clear: 3, ban: 2.5, banTime: 4 }),
-  sniper: Object.freeze({ shots: 3, ring: 18, minMove: 6, candidates: 24 }),
+  sniper: Object.freeze({ shots: 3, ring: 18, minMove: 6, candidates: 24, wait: 8 }),
   artillery: Object.freeze({ flee: 6, fleeTo: 10, minRange: 6, maxRange: 26, hide: 5, candidates: 16, interval: 4 }),
   bulwark: Object.freeze({ hold: 10 }),
   sapper: Object.freeze({ range: 16 }),
@@ -665,7 +665,7 @@ export const ARENA_VIEW = Object.freeze({
     far: 400,
   }),
   loop: Object.freeze({ maxSteps: 3 }),
-  storm: Object.freeze({ veil: 0.72, color: Object.freeze([0.78, 0.6, 0.38]), edge: 6, step: 0.001 }),
+  storm: Object.freeze({ veil: 0.56, color: Object.freeze([0.78, 0.6, 0.38]), edge: 6, step: 0.001 }),
   shadow: Object.freeze({ half: 17, near: 1, far: 160, mapSize: 1024, texel: 34 / 1024, large: Object.freeze({ half: 34, mapSize: 2048 }) }),
   shots: Object.freeze({
     blend: 0.3,
@@ -700,6 +700,7 @@ export const UPGRADES = Object.freeze({
   offer: 3,
   supplyTake: 1.4,
   supplies: 3,
+  steady: Object.freeze({ from: 14, supplies: 2 }),
   kills: Object.freeze([7, 18, 24]),
   familyPull: 0.5,
   familyCap: 4,
@@ -881,7 +882,7 @@ export const TRAIN = Object.freeze({
   stop: 8,
   lever: Object.freeze({ radius: 2.4, seconds: 1.2, lock: 10 }),
   ram: Object.freeze({ damage: 3, foe: 8, again: 1.5, shove: 6, reach: 0.5, slow: 1 }),
-  drop: Object.freeze({ first: 10, every: 15, units: Object.freeze(["basic"]), most: 2, sp: 2, side: 3.2 }),
+  drop: Object.freeze({ first: 14, every: 20, units: Object.freeze(["basic"]), most: 2, sp: 2, side: 3.2 }),
 });
 
 export const HIVE = Object.freeze({
@@ -979,7 +980,7 @@ export const DIRECTOR = Object.freeze({
   paced: Object.freeze({ end: 0.85, slack: 1.6, ahead: 3 }),
 });
 
-export const VETERANS = Object.freeze({ cards: Object.freeze([6, 20]), tough: 0.17 });
+export const VETERANS = Object.freeze({ cards: Object.freeze([6, 51]), tough: 0.15, base: 0.6, bite: 0.04, gun: 12 });
 
 export const STAGE = Object.freeze({
   respawnDelay: 2,

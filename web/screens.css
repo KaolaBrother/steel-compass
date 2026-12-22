@@ -1906,8 +1906,38 @@ body[data-screen]:not([data-screen="playing"]) #special {
 
 @media (max-height: 560px) {
   .complete {
-    gap: var(--ui-space-1);
-    width: min(820px, 94vw);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--ui-space-4);
+    row-gap: var(--ui-space-1);
+    width: min(860px, 94vw);
+  }
+
+  .complete > * {
+    grid-column: 1 / -1;
+  }
+
+  .complete > .tally-time {
+    grid-column: 1;
+    justify-content: flex-end;
+  }
+
+  .complete > .arena-service:not([hidden]) {
+    grid-column: 2;
+    justify-items: start;
+    width: 100%;
+  }
+
+  .arena-tally {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--ui-space-4);
+  }
+
+  .arena-tally > .tally-stars,
+  .arena-tally > .tally-rows {
+    grid-column: 1 / -1;
   }
 
   .complete-title {
@@ -1921,7 +1951,7 @@ body[data-screen]:not([data-screen="playing"]) #special {
 
   .tally-rows {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     column-gap: var(--ui-space-3);
   }
 

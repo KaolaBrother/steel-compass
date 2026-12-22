@@ -2,7 +2,7 @@ import { arsenalLevel } from "../../slice/arsenal.mjs";
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, loadoutUnlocks, normalizeLoadout } from "../../slice/loadout.mjs";
 import { MUTATOR_CHOICES, mutatorUnlocks, normalizeMutators } from "../../slice/mutators.mjs";
 import { perkText } from "../../slice/service.mjs";
-import { UNLOCKS } from "../../slice/tuning.mjs";
+import { COMPANIONS, UNLOCKS } from "../../slice/tuning.mjs";
 import { iconSvg } from "../icons.mjs";
 import { createFace } from "./companion-face.mjs";
 import { PAINTS, paintCss, paintNeed, turretOf } from "./paints.mjs";
@@ -14,6 +14,8 @@ export const LOADOUT_LABELS = Object.freeze({
   next: (n) => `★${n} 升级`,
   maxed: "满级",
   xp: ({ xp, from, to }) => (to === null ? "经验已满" : `经验 ${xp - from}/${to - from}`),
+  gives: (number, name) => (number === null ? `以后由${name}交给你` : `第 ${number} 关后由${name}交给你`),
+  givesShort: (number) => (number === null ? "以后" : `第 ${number} 关后`),
   joins: (number) => (number === null ? "以后加入" : `第 ${number} 关后加入`),
   lockedPaint: (name, need) => `${name}（${need}）`,
   start: "出击",
@@ -32,23 +34,28 @@ const PAD_BUTTONS = Object.freeze({ 12: "up", 13: "down", 14: "left", 15: "right
 const SLOT_LINES = Object.freeze({ gun: "big", drone: "drone" });
 
 export function loadoutCardModel({ loadout, stars, medals = null, mutators = [], service = null, companions = null, paint = null, paints = [], table = UNLOCKS }) {
-  const unlocks = loadoutUnlocks(stars, table);
+  const unlocks = loadoutUnlocks(stars, table, companions?.gifts ?? companions?.open ?? null);
   const pick = normalizeLoadout(loadout);
   const rows = LOADOUT_SLOTS.map((slot) => ({
     slot,
     label: LOADOUT_LABELS.slots[slot],
     ...(SLOT_LINES[slot] ? { level: arsenalLevel(SLOT_LINES[slot], stars) } : {}),
-    choices: LOADOUT_CHOICES[slot].map((choice) => ({
-      id: choice.id,
-      icon: choice.icon,
-      name: choice.name,
-      en: choice.en,
-      desc: choice.desc,
-      price: unlocks[slot][choice.id].price,
-      locked: !unlocks[slot][choice.id].unlocked,
-      selected: pick[slot] === choice.id,
-      ...(slot === "hull" && service !== null ? { service: service(choice.id) } : {}),
-    })),
+    choices: LOADOUT_CHOICES[slot].map((choice) => {
+      const { price, by, unlocked } = unlocks[slot][choice.id];
+      const gate = by === null ? null : companions?.gates?.[by] ?? null;
+      return {
+        id: choice.id,
+        icon: choice.icon,
+        name: choice.name,
+        en: choice.en,
+        desc: choice.desc,
+        price: by === null ? price : LOADOUT_LABELS.givesShort(gate),
+        ...(by === null ? {} : { need: LOADOUT_LABELS.gives(gate, COMPANIONS.crew[by].name) }),
+        locked: !unlocked,
+        selected: pick[slot] === choice.id,
+        ...(slot === "hull" && service !== null ? { service: service(choice.id) } : {}),
+      };
+    }),
   }));
   if (companions !== null) {
     const { open, gates, out = [] } = companions;

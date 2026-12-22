@@ -61,18 +61,15 @@ export function choiceOf(slot, id) {
 }
 
 export function unlockPrice(slot, id, table = UNLOCKS) {
-  const entry = table[slot]?.[id];
-  return entry ? entry.stars : null;
+  return table[slot]?.[id]?.stars ?? null;
 }
 
-export function loadoutUnlocks(stars, table = UNLOCKS) {
-  const have = starCount(stars);
+export function loadoutUnlocks(stars, table = UNLOCKS, companions = null) {
   const out = {};
   for (const slot of LOADOUT_SLOTS) {
     out[slot] = {};
     for (const id of SLOT_IDS[slot]) {
-      const price = unlockPrice(slot, id, table);
-      out[slot][id] = { price, unlocked: price !== null && have >= price };
+      out[slot][id] = { price: unlockPrice(slot, id, table), by: table[slot]?.[id]?.by ?? null, unlocked: isUnlocked(slot, id, stars, table, companions) };
     }
   }
   return out;
@@ -82,7 +79,9 @@ function starCount(stars) {
   return typeof stars === "number" && stars > 0 ? stars : 0;
 }
 
-export function isUnlocked(slot, id, stars, table = UNLOCKS) {
+export function isUnlocked(slot, id, stars, table = UNLOCKS, companions = null) {
+  const by = table[slot]?.[id]?.by;
+  if (by !== undefined) return companions === null || companions.includes(by) || companions.includes(id);
   const price = unlockPrice(slot, id, table);
   return price !== null && starCount(stars) >= price;
 }
@@ -92,7 +91,7 @@ export function normalizeLoadout(value, { stars = Infinity, table = UNLOCKS, com
   for (const slot of LOADOUT_SLOTS) {
     const id = value && typeof value === "object" ? value[slot] : undefined;
     const known = SLOT_IDS[slot].includes(id);
-    out[slot] = known && (stars === Infinity || isUnlocked(slot, id, stars, table)) ? id : LOADOUT.start[slot];
+    out[slot] = known && (stars === Infinity || isUnlocked(slot, id, stars, table, companions)) ? id : LOADOUT.start[slot];
   }
   const who = value && typeof value === "object" ? value.companion : undefined;
   if (typeof who === "string" && Object.hasOwn(COMPANIONS.crew, who) && (companions === null || companions.includes(who))) out.companion = who;

@@ -80,8 +80,8 @@ export const SALT_LAKE_MEDALS = Object.freeze([
   Object.freeze({
     id: "no-farewell",
     name: "留步",
-    desc: "不等敌方车长开溜就击毁他",
-    check: Object.freeze([Object.freeze({ state: Object.freeze({ outcome: "level-complete" }) }), Object.freeze({ absent: Object.freeze({ type: "target-escaping" }) })]),
+    desc: "不等敌方车长开溜就击毁他，自己也没被击毁",
+    check: Object.freeze([Object.freeze({ state: Object.freeze({ outcome: "level-complete" }) }), Object.freeze({ absent: Object.freeze({ type: "target-escaping" }) }), Object.freeze({ absent: Object.freeze({ type: "player-destroyed", phase: 1 }) })]),
   }),
   Object.freeze({ id: "roadside-crate", name: "路边货", desc: "用连锁爆炸炸毁一辆敌车", hint: "谁把弹药箱落在路边了？车队正好要从那儿过", secret: true, check: Object.freeze({ event: Object.freeze({ type: "style-kill", kind: "chain" }) }) }),
 ]);

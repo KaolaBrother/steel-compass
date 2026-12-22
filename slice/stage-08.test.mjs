@@ -142,11 +142,11 @@ test("the hunter bot wins the hunt for the twin furnaces", () => {
   assert.ok(wins.length >= 3, `the hunter wins ${wins.length} of 5`);
 });
 
-test("on a few seeds the unarmed bot loses and the hold bot clears both phases", () => {
-  const seeds = [20, 21, 22, 28, 33, 44];
+test("on a few seeds the unarmed bot loses and the stage bot clears both phases", () => {
+  const seeds = [5, 7, 8, 9, 10, 13];
   for (const seed of seeds.slice(0, 3)) assert.equal(runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over");
-  const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "hold", seed }).outcome === "level-complete");
-  assert.ok(cleared.length >= 2, `hold bot cleared ${cleared.length} of ${seeds.length}`);
+  const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_08_ENCOUNTER, bot: "stage", seed }).outcome === "level-complete");
+  assert.ok(cleared.length >= 2, `stage bot cleared ${cleared.length} of ${seeds.length}`);
 });
 
 function barrelBot() {

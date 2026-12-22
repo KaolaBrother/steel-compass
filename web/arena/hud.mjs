@@ -187,6 +187,8 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   }
 
   function pushCallout({ icon: iconName, tone, text: message }) {
+    const same = queue.findIndex((item) => item.text === message);
+    if (same >= 0) queue.splice(same, 1);
     if (queue.length >= ARENA_HUD_POOL.callouts) queue.shift();
     queue.push({ icon: iconName, tone, text: message, left: ARENA_HUD.calloutSeconds });
     drawCallouts();

@@ -6,7 +6,7 @@ import { arena, barrel, plateau, polygon, polyline, ramp, surface, wall } from "
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createTank, stepTanks } from "./kinematics.mjs";
 import { DRIVE, GUNS, HULLS, PROPS, SIM, UNITS, UPGRADES } from "./tuning.mjs";
-import { CARDS, applyBuild, cardLevel, cardMax, cardOf, createUpgradeState, createUpgrades, killSupply, landSupply, normalizeBuild, oweSupply, settleSupply, stepUpgrades } from "./upgrades.mjs";
+import { CARDS, applyBuild, cardLevel, cardMax, cardOf, createUpgradeState, createUpgrades, killSupply, landSupply, normalizeBuild, oweSupply, settleSupply, stepCards, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
 const DT = SIM.dt;
@@ -65,6 +65,7 @@ function step(w, actions = null, fire = null) {
     stepShells(w.ctx.ballistics, w.shells, w.tanks, events, { at, active: w.ctx.isActive });
     stepWorldProps(w.ctx, w.state, w.tanks, w.shells, events);
   }
+  if (!paused) stepCards(w.uctx, w.up, { tanks: w.tanks, pickups: [], player, owner: player?.id ?? null, at }, events);
   stepUpgrades(w.uctx, w.up, w.tanks, w.shells, events, { action: actions?.[0], player });
   w.log.push(...events);
   return events;

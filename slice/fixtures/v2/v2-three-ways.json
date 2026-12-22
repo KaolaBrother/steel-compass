@@ -508,6 +508,8 @@
             "special": null,
             "shots": 1,
             "spot": null,
+            "spotAt": null,
+            "roam": false,
             "yieldAt": [
               0.46296800696154183,
               -24.651480368452336
@@ -815,6 +817,7 @@
             "fy": -0.9997211161496979,
             "at": 39.96666666666667
           },
+          "hunting": false,
           "others": {
             "$r": 5
           }
@@ -822,7 +825,7 @@
         "shells": {
           "shells": [
             {
-              "id": 159,
+              "id": 160,
               "owner": 20,
               "faction": "player",
               "x": 33.17214223699719,
@@ -846,7 +849,7 @@
               "pierceFront": false
             }
           ],
-          "nextShellId": 160
+          "nextShellId": 161
         },
         "world": {
           "step": 2399,

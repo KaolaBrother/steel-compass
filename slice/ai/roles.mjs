@@ -57,6 +57,7 @@ export function createSquad(arena, planner, { level = 1, objective = null, intel
     flankers: new Set(),
     objective: objective ?? arena.markers.beacon ?? arena.markers.objectives[0]?.at ?? arena.markers.start,
     known: intel ? { x: intel.x, y: intel.y, fx: intel.fx, fy: intel.fy, at: 0 } : null,
+    hunting: false,
   };
   if (difficultyPace(difficulty)) {
     squad.difficulty = difficulty;
@@ -78,6 +79,8 @@ export function createBrain(tank, role, rng) {
     special: null,
     shots: 0,
     spot: null,
+    spotAt: null,
+    roam: false,
     yieldAt: null,
     yieldUntil: -Infinity,
     settleUntil: -Infinity,
@@ -179,9 +182,9 @@ function engage(squad, brain, tank, player, time) {
   const order = brain.order;
   order.point = null;
   order.face = null;
-  const decoy = squad.others ? decoyMark(squad, brain, tank, p.sees ? player : null) : null;
+  const near = p.sees && inReach(brain, dist(tank.x, tank.y, player.x, player.y));
+  const decoy = squad.others ? decoyMark(squad, brain, tank, p.sees ? player : null) ?? (p.sees && !near ? otherMark(squad, brain, tank, squad.others) : null) : null;
   if (p.sees && decoy === null) {
-    const near = inReach(brain, dist(tank.x, tank.y, player.x, player.y));
     if (!near) releaseToken(squad, brain.id, time);
     const token = near && requestToken(squad, brain.id, time);
     order.target = player;
@@ -266,7 +269,13 @@ function beaconAim(squad, brain, tank) {
   return chunk ? { target: null, point: chunk.point } : null;
 }
 
-function assault(squad, brain, tank, player, time) {
+function assault(squad, brain, tank, player, time, ctx) {
+  if (contactLost(squad, time)) brain.roam = squad.target === null;
+  else if (brain.perception.sees && inReach(brain, dist(tank.x, tank.y, player.x, player.y))) brain.roam = false;
+  if (squad.hunting || brain.roam) {
+    hunter(squad, brain, tank, player, time, ctx);
+    return;
+  }
   engage(squad, brain, tank, player, time);
   brain.goal = { at: squad.objective, key: "objective", radius: ROLES.assault.arrive, breach: true };
   const aim = brain.order.fire ? null : beaconAim(squad, brain, tank);
@@ -441,8 +450,12 @@ function vantage(squad, brain, tank, from, radius, minMove, wantSight, brains = 
 function sniper(squad, brain, tank, player, time, ctx) {
   engage(squad, brain, tank, player, time);
   const R = ROLES.sniper;
-  if (brain.shots >= R.shots) {
+  const waiting = brain.spot !== null && !brain.perception.known && dist(tank.x, tank.y, brain.spot[0], brain.spot[1]) <= 1;
+  if (!waiting) brain.spotAt = null;
+  else if (brain.spotAt === null) brain.spotAt = time;
+  if (brain.shots >= R.shots || (waiting && time - brain.spotAt >= R.wait - EPS)) {
     brain.spot = vantage(squad, brain, tank, knownPoint(squad), R.ring, R.minMove, true, ctx.brains) ?? brain.spot;
+    brain.spotAt = null;
     brain.shots = 0;
   }
   if (!brain.spot) {
@@ -485,10 +498,13 @@ function artillery(squad, brain, tank, player, time, ctx) {
   if (p.sees && !hides(squad, brain.spot, k)) {
     brain.spot = vantage(squad, brain, tank, [k.x, k.y], d < A.hide ? A.hide : Math.min(d, A.maxRange), 0, false, ctx.brains) ?? brain.spot;
   }
-  brain.goal = brain.spot && dist(tank.x, tank.y, brain.spot[0], brain.spot[1]) > 1 ? { at: brain.spot, radius: 1 } : null;
-  if (!brain.goal && !p.sees && d > A.maxRange && k) brain.goal = huntGoal(squad, A.maxRange - A.hide);
-  if (!brain.goal && k) brain.face = [k.x - tank.x, k.y - tank.y];
   const fresh = k && time - k.at <= PERCEPTION.memory + EPS;
+  brain.goal = brain.spot && dist(tank.x, tank.y, brain.spot[0], brain.spot[1]) > 1 ? { at: brain.spot, radius: 1 } : null;
+  if (!brain.goal && !p.sees && k && (!fresh || d > A.maxRange)) {
+    brain.spot = null;
+    brain.goal = huntGoal(squad, fresh ? A.maxRange - A.hide : A.minRange);
+  }
+  if (!brain.goal && k) brain.face = [k.x - tank.x, k.y - tank.y];
   if (fresh && d >= A.minRange && d <= A.maxRange && brain.fc.reload === 0) {
     const slot = requestSpecial(squad, brain.id, time);
     if (slot === "started") {

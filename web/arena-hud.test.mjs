@@ -214,6 +214,18 @@ test("style-kill, supply, phase and overdrive events raise Chinese callouts that
   assert.equal(find(shown()[0], "ahud-callout-text")[0].textContent, "阶段 2/3");
 });
 
+test("a callout that is still on the screen is refreshed instead of shown twice", () => {
+  const { hud, all } = mount();
+  hud.render(model());
+  const shown = () => all("ahud-callout").filter((c) => c.hidden === false).map((c) => find(c, "ahud-callout-text")[0].textContent);
+  hud.update(1 / 60, [{ type: "phase-changed", phase: 1, phases: 2 }]);
+  hud.update(1, []);
+  hud.update(0, [{ type: "phase-changed", phase: 1, phases: 2 }, { type: "overdrive-started" }]);
+  assert.deepEqual(shown(), ["阶段 1/2", "超载！"]);
+  hud.update(ARENA_HUD.calloutSeconds - 0.5, []);
+  assert.deepEqual(shown(), ["阶段 1/2", "超载！"], "the second notice starts its time again");
+});
+
 test("a chain increase raises a momentum callout once", () => {
   const { hud, all } = mount();
   hud.render(model({ chain: 1 }));

@@ -213,6 +213,102 @@ test("an ordinary enemy that sees the player at 25 m holds its fire until it is 
   assert.equal(watch("rail", "sniper", FIRE.range + 0.5).shots, 0, "a sniper holds beyond the fire range");
 });
 
+test("a mortar whose squad has lost the player drives on for a new fix and forgets its old firing spot", () => {
+  const a = yard({ solids: [wall({ material: "steel", height: "full", path: polyline([[-12, 0], [12, 0]]) })] });
+  const planner = createPlanner(a);
+  const player = tankIn(planner, 0, "player", "player", 0, 9);
+  const gunner = tankIn(planner, 1, "enemy", "mortar", 0, -9);
+  const tanks = [player, gunner];
+  const squad = createSquad(a, planner, { intel: { x: 0, y: 9, fx: 0, fy: 1 } });
+  const brain = createBrain(gunner, "artillery", createSeededRng(2));
+  brain.spot = [0, -9];
+  thinkSquad(squad, [brain], tanks, player, PERCEPTION.memory, 0, []);
+  assert.equal(brain.goal, null, "with a young fix it stays on its spot");
+  assert.deepEqual(brain.spot, [0, -9]);
+  thinkSquad(squad, [brain], tanks, player, PERCEPTION.memory + SIM.dt, 1, []);
+  assert.equal(brain.spot, null);
+  assert.equal(brain.goal.key, "player");
+  assert.equal(brain.goal.radius, ROLES.artillery.minRange);
+  gunner.y = -12;
+  thinkSquad(squad, [brain], tanks, player, PERCEPTION.memory + 2 * SIM.dt, 2, []);
+  assert.equal(brain.goal.key, "player", "away from the old spot it does not turn back to it");
+});
+
+test("a sniper that has seen nobody from its spot for the wait picks another one", () => {
+  const a = yard({ solids: [wall({ material: "steel", height: "full", path: polyline([[-8, 0], [8, 0]]) })] });
+  const planner = createPlanner(a);
+  const player = tankIn(planner, 0, "player", "player", 0, 9);
+  const rail = tankIn(planner, 1, "enemy", "rail", 0, -9);
+  const tanks = [player, rail];
+  const squad = createSquad(a, planner, { intel: { x: 0, y: 9, fx: 0, fy: 1 } });
+  const brain = createBrain(rail, "sniper", createSeededRng(2));
+  brain.spot = [0, -9];
+  thinkSquad(squad, [brain], tanks, player, 1, 0, []);
+  thinkSquad(squad, [brain], tanks, player, 1 + ROLES.sniper.wait - SIM.dt, 1, []);
+  assert.deepEqual(brain.spot, [0, -9], "it waits its time");
+  thinkSquad(squad, [brain], tanks, player, 1 + ROLES.sniper.wait, 2, []);
+  assert.notDeepEqual(brain.spot, [0, -9]);
+  assert.ok(Math.hypot(brain.spot[0], brain.spot[1] + 9) >= ROLES.sniper.minMove);
+});
+
+test("in a hunt an assault tank goes for the player instead of the last phase's ground", () => {
+  const a = yard();
+  const planner = createPlanner(a);
+  const player = tankIn(planner, 0, "player", "player", 20, 15);
+  const enemy = tankIn(planner, 1, "enemy", "basic", -20, -15);
+  const squad = createSquad(a, planner, { objective: [-20, 15], intel: { x: 20, y: 15, fx: 0, fy: 1 } });
+  const brain = createBrain(enemy, "assault", createSeededRng(2));
+  thinkSquad(squad, [brain], [player, enemy], player, 0, 0, []);
+  assert.equal(brain.goal.key, "objective");
+  squad.hunting = true;
+  thinkSquad(squad, [brain], [player, enemy], player, SIM.dt, 1, []);
+  assert.equal(brain.goal.key, "player");
+});
+
+test("an assault tank that guards ground goes looking for a lost player and returns once it has met them", () => {
+  const a = yard();
+  const planner = createPlanner(a);
+  const player = tankIn(planner, 0, "player", "player", 20, 15);
+  const enemy = tankIn(planner, 1, "enemy", "basic", -20, -15);
+  const squad = createSquad(a, planner, { objective: [-20, -10], intel: { x: 0, y: 0, fx: 0, fy: 1 } });
+  const brain = createBrain(enemy, "assault", createSeededRng(2));
+  const goalAt = (time, step) => {
+    thinkSquad(squad, [brain], [player, enemy], player, time, step, []);
+    return brain.goal?.key ?? null;
+  };
+  assert.equal(goalAt(PERCEPTION.search, 0), "objective");
+  assert.equal(goalAt(PERCEPTION.search + SIM.dt, 1), "player", "nobody has seen the player for the search time");
+  enemy.x = 20 - FIRE.engage - 4;
+  enemy.y = 15;
+  assert.equal(goalAt(PERCEPTION.search + 1, 2), "player", "a glimpse out of reach does not send it back");
+  enemy.x = 20 - FIRE.engage + 1;
+  assert.equal(goalAt(PERCEPTION.search + 2, 3), "objective");
+  const beacon = { x: -20, y: -10, sp: 5, tier: 0 };
+  squad.target = beacon;
+  enemy.x = -20;
+  enemy.y = -15;
+  assert.equal(goalAt(PERCEPTION.search * 3 + 3, 4), "objective", "with a beacon to take it does not leave");
+});
+
+test("an enemy that sees the player out of its reach fires on the friend in front of it", () => {
+  const a = yard();
+  const planner = createPlanner(a);
+  const enemy = tankIn(planner, 1, "enemy", "armor", 0, -12);
+  const player = tankIn(planner, 0, "player", "player", 0, -12 + FIRE.engage + 5);
+  const friend = tankIn(planner, 2, "player", "basic", 5, -12);
+  const squad = createSquad(a, planner, { level: 2, intel: player });
+  squad.others = [friend];
+  const brain = createBrain(enemy, "bulwark", createSeededRng(4));
+  thinkSquad(squad, [brain], [player, enemy, friend], player, 0, 0, []);
+  assert.equal(brain.perception.sees, true);
+  assert.equal(brain.order.target, friend);
+  assert.equal(brain.order.fire, true);
+  assert.equal(squad.tokens.size, 0, "it takes no attack token for a friend");
+  player.y = -12 + FIRE.engage - 5;
+  thinkSquad(squad, [brain], [player, enemy, friend], player, SIM.dt, 1, []);
+  assert.equal(brain.order.target, player, "inside its reach the player comes first");
+});
+
 test("attack tokens cap at two, three from stage 7, and rotate after their hold", () => {
   assert.equal(tokenCap(1), TOKENS.cap);
   assert.equal(tokenCap(6), 2);

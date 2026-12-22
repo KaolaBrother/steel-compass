@@ -48,6 +48,24 @@ function yard({ id = "card-yard", solids = [], phases = [{ objective: { kind: "d
 
 const OPEN = yard();
 
+test("a hunted tank that dies on the player's mine counts for the hunt", () => {
+  const hunt = yard({ id: "mine-hunt", phases: [{ objective: { kind: "hunt" }, cap: 1, beats: [{ id: "prey", gates: ["far"], trigger: { at: 0 }, units: [{ unit: "basic", mark: true }] }] }] });
+  const sim = createArenaSlice(hunt, { seed: 5, build: ["mines"] });
+  const { state } = sim;
+  for (const drone of state.drones) drone.reload = Infinity;
+  const log = [];
+  for (let k = 0; k < 20 / SIM.dt && state.outcome === null; k += 1) {
+    state.player.invincible = 9;
+    const prey = state.enemies[0];
+    if (prey && state.upgrades.mines.length === 0) log.push(...stepArenaSlice(sim, { ...IDLE, ability: true }));
+    if (state.upgrades.mines.length > 0 && prey) Object.assign(prey, { x: state.upgrades.mines[0].x, y: state.upgrades.mines[0].y, vx: 0, vy: 0, sp: 0.5 });
+    log.push(...stepArenaSlice(sim, IDLE));
+  }
+  assert.ok(log.some((e) => e.type === "tank-destroyed" && e.source === "mine"), "the mine kills it");
+  assert.equal(state.objective.status, "won");
+  assert.equal(state.outcome, "level-complete");
+});
+
 function full(id) {
   return Array.from({ length: cardMax(id) }, () => id);
 }

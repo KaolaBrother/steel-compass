@@ -135,7 +135,6 @@ export function createTrainView(scene, { arena, rail: spec, height = () => 0, po
     return entry;
   });
   const fill = make("fill", flatRingGeometry(1, 0.02, 40), flat(F.ring.ready, F.ring.fill));
-  const zone = make("zone", flatRingGeometry(1, 1 - 0.3 / 4, 48), rings.ready);
   const kit = new Group();
   kit.name = "arena:train:kit";
   const slope = new Group();
@@ -211,18 +210,6 @@ export function createTrainView(scene, { arena, rail: spec, height = () => 0, po
     const r = at.radius * Math.sqrt(at.fill);
     fill.position.set(at.x, height(at.x, at.y) + F.ring.lift - 0.02, at.y);
     fill.scale.set(r, 1, r);
-  }
-
-  function syncZone(objective, zones) {
-    const live = objective?.kind === "hold" ? zones?.findIndex((z) => z.state === "active" || z.state === "contested") ?? -1 : -1;
-    const spot = live < 0 ? null : objective.zones?.[live] ?? null;
-    show(zone, spot !== null);
-    if (spot === null) return null;
-    const [x, y] = spot.at;
-    zone.position.set(x, height(x, y) + F.ring.lift, y);
-    zone.scale.set(spot.radius, 1, spot.radius);
-    zone.material = zones[live].state === "contested" ? rings.busy : rings.ready;
-    return { x, y, radius: spot.radius - 0.3, fill: zones[live].fill };
   }
 
   function follow(group, inner, view) {
@@ -406,19 +393,18 @@ export function createTrainView(scene, { arena, rail: spec, height = () => 0, po
   return {
     rail,
     prepare() {
-      for (const mesh of [kit, coach, zone, fill, ...frames, ...levers.map((l) => l.ring)]) stow(scene, mesh);
+      for (const mesh of [kit, coach, fill, ...frames, ...levers.map((l) => l.ring)]) stow(scene, mesh);
     },
-    frame({ boss = null, poses = [], events = [], objective = null, zones = null, time = 0, alpha = 1, dt = 0, viewOf = () => null }) {
+    frame({ boss = null, poses = [], events = [], time = 0, alpha = 1, dt = 0, viewOf = () => null }) {
       const w = boss?.boss === "train" ? boss.train : null;
       state = trainViewState(w === null ? null : boss);
       note(events, time);
       last.clear();
       for (const p of poses) if (TRAIN_VIEW_KINDS.includes(p.kind)) last.set(p.id, p);
       const s = w === null ? 0 : w.s - w.speed * SIM.dt * (1 - alpha);
-      const hold = syncZone(objective, zones);
       levers.forEach((entry, k) => syncLever(entry, state?.levers?.[k] ?? null, dt));
       const busy = state?.levers?.findIndex((l) => l.ready && l.fill > 0) ?? -1;
-      syncFill(hold ?? (busy < 0 ? null : { x: levers[busy].x, y: levers[busy].y, radius: TRAIN.lever.radius - F.ring.band, fill: state.levers[busy].fill }));
+      syncFill(busy < 0 ? null : { x: levers[busy].x, y: levers[busy].y, radius: TRAIN.lever.radius - F.ring.band, fill: state.levers[busy].fill });
       if (w !== null || running) {
         const seat = w === null ? null : viewOf(boss.id);
         syncEngine(boss, seat && visible(seat.root) ? seat : null, s, time, dt);
@@ -444,7 +430,7 @@ export function createTrainView(scene, { arena, rail: spec, height = () => 0, po
     },
     clear() {
       for (const slot of wrecks) if (slot.view !== null) endWreck(slot);
-      for (const mesh of [kit, coach, zone, fill, ...frames, ...levers.map((l) => l.ring)]) leave(mesh);
+      for (const mesh of [kit, coach, fill, ...frames, ...levers.map((l) => l.ring)]) leave(mesh);
       marks.flush();
       tossed.clear();
       last.clear();
@@ -458,7 +444,7 @@ export function createTrainView(scene, { arena, rail: spec, height = () => 0, po
       for (const entry of levers) syncLever(entry, null, 10);
     },
     get meshes() {
-      return [...statics, zone, fill, ...levers.map((l) => l.ring), glow, ...flaps, rods, lights, beam, doors, ...frames, marks.mesh];
+      return [...statics, fill, ...levers.map((l) => l.ring), glow, ...flaps, rods, lights, beam, doors, ...frames, marks.mesh];
     },
     get kit() {
       return kit;

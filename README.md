@@ -155,7 +155,7 @@ gate and trigger the enemy waves. The bosses wait in stages 5, 10, 15, 20 and 25
   beside the base: Missile Strike opens its hatch and fires ten homing missiles in under
   three seconds, at the enemies nearest the base first. Air support bombs the thickest
   crowd in reach. Fortify raises and hardens the nearby brick walls and mends the tank.
-  The turret (6 stars) places a gun in front of the tank that aims and fires by itself;
+  The turret (扳手 brings it in chapter two) places a gun in front of the tank that aims and fires by itself;
   two stand at once. The other three are available from the start. Stars unlock more hulls
   and guns. The supply card 值守发射 makes the tower fire on its own from time to time, and
   炮台强化 makes the turrets faster and sturdier.
