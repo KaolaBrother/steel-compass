@@ -587,7 +587,7 @@ export const ARENA_VIEW = Object.freeze({
     spring: 6,
     dolly: Object.freeze({ near: 1, far: 1.15, time: 0.8 }),
     outlineMargin: 3,
-    near: 0.1,
+    near: 4,
     far: 400,
   }),
   loop: Object.freeze({ maxSteps: 3 }),

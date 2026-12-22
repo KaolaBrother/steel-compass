@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { compileArena } from "../slice/arena/compile.mjs";
 import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
+import { createWorld, heightAt } from "../slice/kinematics.mjs";
 import { ARENA_BUDGET, ARENA_VIEW, BIG_GUN } from "../slice/tuning.mjs";
 import { CHUNK_STATES, MASONRY_LOOK, chunkBoxes, chunkGeometry, chunkMatrix, chunkMetres, createInstancedMasonry, instanceShown, runMeshes } from "./arena/masonry.mjs";
+import { fitFollowView } from "./arena/camera.mjs";
 import { detailMean } from "./arena/detail-patterns.mjs";
 import { triangulate } from "./arena/mesh-builder.mjs";
 import { BUDGET_ARENA, buildScene } from "./arena/scenes.mjs";
@@ -12,6 +14,7 @@ import { shadowTexel, snapShadowTarget, sunBasis } from "./arena/shadow-follow.m
 import { createTankView } from "./arena/tank-view.mjs";
 import { createToyViews } from "./arena/toys.mjs";
 import { breakableSolids, buildWorldLayers, createBreakableMeshes, createWorldMeshes } from "./arena/world-mesh.mjs";
+import { BATTLE_SCARS, SCAR_LAYERS, scorchHeight } from "./battle-scars.mjs";
 
 const B = ARENA_VIEW.budget;
 
@@ -231,5 +234,40 @@ test("masonry chunks carry brick texture coordinates in metres and a shaded foot
   for (const mesh of masonry.meshes) {
     assert.equal(mesh.material.vertexColors, true);
     assert.ok(mesh.material.map, `${mesh.name} has the brick map`);
+  }
+});
+
+test("battle marks lie above every painted ground layer and below the effects that cover them", () => {
+  const at = Object.fromEntries(SCAR_LAYERS.map((layer) => [layer.name, layer.y]));
+  assert.ok(at.tracks + (BATTLE_SCARS.trackCap - 1) * BATTLE_SCARS.scorchStep < at.scorch);
+  assert.ok(scorchHeight(BATTLE_SCARS.scorchCap - 1) < at.wreckStain && at.wreckStain < at.telegraphs);
+  for (const { number, stage } of ARENA_REGISTRY) {
+    const arena = compileArena(stage.arena);
+    const world = createWorld(arena);
+    const { positions, normals } = buildWorldLayers(arena, { look: stage.arena.look ?? stage.arena.biome }).get("ground").arrays();
+    let highest = 0;
+    for (let i = 0; i < positions.length; i += 9) {
+      if (normals[i + 1] < 0.999) continue;
+      const x = (positions[i] + positions[i + 3] + positions[i + 6]) / 3;
+      const z = (positions[i + 2] + positions[i + 5] + positions[i + 8]) / 3;
+      const base = heightAt(world, x, z);
+      if ([0, 3, 6].some((k) => heightAt(world, positions[i + k], positions[i + k + 2]) !== base)) continue;
+      highest = Math.max(highest, positions[i + 1] - base);
+    }
+    assert.ok(highest > 0 && highest < at.tracks, `stage ${number} paints the ground at ${highest}`);
+  }
+});
+
+test("the depth range separates the battle marks from the ground on every screen", () => {
+  const C = ARENA_VIEW.camera;
+  const lowest = SCAR_LAYERS.find((layer) => layer.name === "tracks").y;
+  for (const [w, h] of [[440, 956], [956, 440], [744, 1133], [1133, 744], [1440, 900]]) {
+    const fit = fitFollowView({ aspect: w / h, shortSide: Math.min(w, h) });
+    const elevation = (C.elevation * Math.PI) / 180;
+    const half = Math.atan(fit.tanY);
+    const farthest = ((fit.eye.y * C.dolly.far) / Math.sin(elevation - half)) * Math.cos(half);
+    const step = (farthest * farthest * 2 ** -24) / C.near;
+    assert.ok(step * 5 < lowest - 0.026, `${w}x${h} resolves ${step} m`);
+    assert.ok(fit.eye.y * ARENA_VIEW.shots.kill.dolly - 12 > C.near, `${w}x${h} keeps the arena behind the near plane`);
   }
 });

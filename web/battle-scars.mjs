@@ -34,10 +34,10 @@ const SPAWN_PAD_TOP = SPAWN_MARKER.lift + SPAWN_MARKER.height / 2;
 
 export const SCAR_LAYERS = Object.freeze([
   Object.freeze({ name: "ground", y: 0 }),
-  Object.freeze({ name: "tracks", y: 0.003 }),
-  Object.freeze({ name: "scorch", y: 0.006 }),
-  Object.freeze({ name: "rubbleDust", y: 0.018 }),
-  Object.freeze({ name: "wreckStain", y: 0.022 }),
+  Object.freeze({ name: "tracks", y: 0.028 }),
+  Object.freeze({ name: "scorch", y: 0.034 }),
+  Object.freeze({ name: "rubbleDust", y: 0.044 }),
+  Object.freeze({ name: "wreckStain", y: 0.046 }),
   Object.freeze({ name: "spawnPads", y: SPAWN_PAD_TOP }),
   Object.freeze({ name: "telegraphs", y: 0.05 }),
   Object.freeze({ name: "pickupRings", y: 0.05 }),

@@ -233,7 +233,7 @@ function ramparts(arena, backdrop, L) {
 }
 
 function fortPaths(arena, world, ground, L) {
-  for (const g of arena.markers.gates) strip(ground, world, g.at, towardStart(arena, g.at, L.pathLength), L.pathWidth, L.path, L.lift);
+  for (const g of arena.markers.gates) strip(ground, world, g.at, towardStart(arena, g.at, L.pathLength), L.pathWidth, L.path, L.lift * 1.5);
 }
 
 export function dressFort(arena, world, layers, L = FORT_LOOK) {
