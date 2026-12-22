@@ -21,7 +21,7 @@ import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
 import { bindEventGuards } from "../event-guards.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, settleJoined, stow } from "../fx-park.mjs";
 import { uv2BoxGeometry } from "../fx-cards.mjs";
 import { createLightPool } from "../light-pool.mjs";
 import { applyStageTheme, requestDrawRoute, requestShadowMapSize } from "../lighting.mjs";
@@ -56,6 +56,7 @@ import { createArenaRecords } from "./records.mjs";
 import { createShadowFollow, shadowSpec } from "./shadow-follow.mjs";
 import { createShots, inputBusy } from "./shots.mjs";
 import { DAY_PARAM, RUN_PARAM, mapHref, routeStage, runHref, stageHref, stagePageTitle } from "./stage-route.mjs";
+import { stageRoster } from "./tank-roster.mjs";
 import { createTankPool, createTankView } from "./tank-view.mjs";
 import { loadUnitModels } from "./unit-models.mjs";
 import { anchorTank, createArenaTeaching, createHintLayer } from "./teaching.mjs";
@@ -193,6 +194,7 @@ function createSupplyCrate(scene) {
   mesh.name = "arena:supply";
   mesh.castShadow = false;
   mesh.receiveShadow = false;
+  stow(scene, mesh);
   let shown = false;
   return {
     sync(drop, height, time) {
@@ -377,16 +379,18 @@ async function main() {
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
   const lampLook = (RIVER_LOOKS[look] ?? CITADEL_LOOKS[look] ?? SIEGE_LOOKS[look])?.lamp ?? ARENA_GAME.lamp;
   const lampStyle = { ...lampLook, intensity: lampLook.intensity * theme.lampGain };
-  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look, playerPalette: () => paintPalette(paintById(records.paint())) });
+  const pool = createTankPool({ scene: app.scene, height, look });
+  const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look, tanks: pool, playerPalette: () => paintPalette(paintById(records.paint())) });
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const alarm = createAlarm(engine, { arena, base: theme.grade });
   const pickupFx = createPickupFx(app.scene, { groundTop: 0 });
   await unitModels;
-  const pool = createTankPool({ scene: app.scene, height, look });
+  const roster = stageRoster(stage, session.poses().map((p) => p.kind));
+  pool.prepare(roster);
   const playerViews = new Map();
   const playerViewFor = (kind) => {
     const paint = paintById(records.paint());
-    if (!playerViews.has(kind)) playerViews.set(kind, createTankView({ kind, id: 0, height, paint }));
+    if (!playerViews.has(kind)) playerViews.set(kind, createTankView({ kind, id: 0, label: `player-${kind}`, height, paint }));
     const view = playerViews.get(kind);
     view.repaint(paint);
     return view;
@@ -399,11 +403,23 @@ async function main() {
   const ordnance = createOrdnanceView(app.scene, { explosions: worldView.explosions, height });
   const droneView = createDroneView(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
-  const shelling = createShellingMark(app.scene, { height });
+  const shelling = createShellingMark(app.scene, { height, name: "gunboat" });
   const duelLines = createDuelLines(app.scene, { height });
   const marshalRacks = createMarshalRacks(app.scene);
   const crownView = createCrownView(app.scene, { height });
-  const crownShelling = createShellingMark(app.scene, { height, radius: CROWN.barrage.blast, warn: CROWN.barrage.warn });
+  const crownShelling = createShellingMark(app.scene, { height, name: "crown", radius: CROWN.barrage.blast, warn: CROWN.barrage.warn });
+  pickupFx.prepare();
+  loadoutFx.prepare();
+  specialistFx.prepare(Object.keys(roster));
+  fieldFx.prepare();
+  droneView.prepare(2);
+  shelling.prepare();
+  if (roster.warden || roster.marshal) duelLines.prepare();
+  if (roster.marshal) marshalRacks.prepare();
+  if (roster.crown) {
+    crownView.prepare();
+    crownShelling.prepare();
+  }
   const feedback = createCameraFeedback();
   const shots = createShots();
 
@@ -510,6 +526,7 @@ async function main() {
       playerView.park();
       playerKind = kind;
       playerView = playerViewFor(kind);
+      pool.prepare({ [kind]: 1 });
     }
     follow = createFollowCamera({ outline: arena.outline, fit, start: session.sim.state.player });
     pose = follow.snap(session.sim.state.player);
@@ -726,7 +743,9 @@ async function main() {
     }
     committing = true;
     commits += 1;
+    const settle = settleJoined();
     app.commit()
+      .then(settle)
       .catch((err) => note("commit-error", { error: String(err?.message ?? err) }))
       .finally(() => {
         committing = false;
@@ -740,7 +759,7 @@ async function main() {
   function applyViewport() {
     const cssWidth = Math.max(1, canvas.clientWidth);
     const cssHeight = Math.max(1, canvas.clientHeight);
-    const size = renderSize({ cssWidth, cssHeight, devicePixelRatio: window.devicePixelRatio || 1 }, quality.preset, quality.pixelScale);
+    const size = renderSize({ cssWidth, cssHeight, devicePixelRatio: window.devicePixelRatio || 1 }, quality.preset, quality.pixelScale, quality.handheld);
     renderer.setSize(size.width, size.height);
     viewport = { w: cssWidth, h: cssHeight };
     fit = fitFollowView({ aspect: cssWidth / cssHeight, shortSide: Math.min(cssWidth, cssHeight), play: playInsets(hud, stickEl, viewport) });
@@ -793,7 +812,9 @@ async function main() {
   window.addEventListener("orientationchange", scheduleViewport);
   refreshLamps(pose.focus.x, pose.focus.y);
 
+  const settle = settleJoined();
   await app.commit();
+  settle();
   const clearedAt = engine.get_frame_counter();
   await new Promise((resolve) => {
     const wait = () => (engine.get_frame_counter() > clearedAt ? resolve() : requestAnimationFrame(wait));
@@ -835,12 +856,17 @@ async function main() {
 
   function syncTanks(poses, events, seconds) {
     const live = new Set();
+    const gone = new Set();
     for (const e of events) {
       if (e.type !== "tank-destroyed") continue;
       const view = tankViewOf(e.target);
-      if (view) worldView.wreck(view.kind, view.lastPose);
+      if (!view) continue;
+      const { kind, lastPose } = view;
+      if (pool.release(e.target)) gone.add(e.target);
+      worldView.wreck(kind, lastPose);
     }
     for (const p of poses) {
+      if (gone.has(p.id)) continue;
       live.add(p.id);
       if (p.id === playerView.id) {
         if (!playerView.inScene) playerView.enterScene(app.scene);

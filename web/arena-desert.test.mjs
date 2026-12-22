@@ -110,7 +110,7 @@ test("a shot pipeline glows while it burns, chars when spent, keeps its geometry
     assert.equal(peak, pipe.sections.length, "every section burns at once at the peak");
     assert.equal(view.fires.snapshot().dropped, 0);
     assert.ok(pipe.sections.length <= ARENA_VIEW.world.fires);
-    assert.equal(root.children.filter((n) => n.name.startsWith("fx:arena:fire:")).length, 0, "fire cards leave the scene");
+    assert.equal(root.children.filter((n) => n.name.startsWith("fx:arena:fire:") && n.visible).length, 0, "fire cards are put away");
   } finally {
     restore();
   }

@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { turretInGap } from "../../slice/crown.mjs";
 import { CROWN } from "../../slice/tuning.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, shown as visible, stow } from "../fx-park.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
 import { crownCorners, facingYaw } from "./tank-view.mjs";
 
@@ -157,7 +157,7 @@ export function createCrownView(scene, { height = () => 0, L = CROWN_LOOK } = {}
       collar.rotation.y = facingYaw(state.heading[0], state.heading[1]) - yaw;
       return;
     }
-    if (!collar.parent) return;
+    if (!visible(collar)) return;
     if (drop === null) {
       drop = time;
       stats.drops += 1;
@@ -216,6 +216,10 @@ export function createCrownView(scene, { height = () => 0, L = CROWN_LOOK } = {}
   }
 
   return {
+    prepare() {
+      stow(scene, root);
+      stow(scene, beam);
+    },
     sync(boss, view, time) {
       const state = crownViewState(boss);
       if (!state || !view || !view.inScene) {
@@ -266,10 +270,10 @@ export function createCrownView(scene, { height = () => 0, L = CROWN_LOOK } = {}
     },
     get meshes() {
       const out = [];
-      if (collar.parent) out.push(collar);
-      for (const entry of turrets) if (entry.mesh.parent) out.push(entry.mesh);
+      if (visible(collar)) out.push(collar);
+      for (const entry of turrets) if (visible(entry.mesh)) out.push(entry.mesh);
       out.push(core);
-      if (beam.parent) out.push(beam);
+      if (visible(beam)) out.push(beam);
       return out;
     },
     get beam() {
@@ -284,9 +288,9 @@ export function createCrownView(scene, { height = () => 0, L = CROWN_LOOK } = {}
     snapshot() {
       return {
         shown,
-        collar: collar.parent !== null && collar.parent !== undefined,
-        turrets: turrets.map((e, index) => (e.mesh.parent ? index : null)).filter((x) => x !== null),
-        exposed: turrets.map((e, index) => (e.mesh.parent && e.tone === "exposed" ? index : null)).filter((x) => x !== null),
+        collar: visible(collar),
+        turrets: turrets.map((e, index) => (visible(e.mesh) ? index : null)).filter((x) => x !== null),
+        exposed: turrets.map((e, index) => (visible(e.mesh) && e.tone === "exposed" ? index : null)).filter((x) => x !== null),
         core: coreTone,
         beam: beamMode,
         beamAngle: last?.beam?.angle ?? null,

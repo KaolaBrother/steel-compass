@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { ARENA_VIEW, CROWN, FIRE } from "../../slice/tuning.mjs";
 import { uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, shown, stow } from "../fx-park.mjs";
 import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
 import { FORECOURT_LOOK } from "./citadel.mjs";
 import { COURTYARD_LOOK } from "./courtyard.mjs";
@@ -928,7 +928,7 @@ export function facingYaw(fx, fy) {
   return Math.atan2(-fx, -fy);
 }
 
-export function createTankView({ kind, id, height = () => 0, look = null, paint = null }) {
+export function createTankView({ kind, id, label = id, height = () => 0, look = null, paint = null }) {
   if (!KIND_INFO[kind]) throw new Error(`unknown tank view kind: ${kind}`);
   let parts = kindParts(kind, look, paint);
   const root = new Group();
@@ -944,37 +944,50 @@ export function createTankView({ kind, id, height = () => 0, look = null, paint 
   let lastV = null;
   let lastPose = null;
   let glintNode = null;
+  let glinting = false;
   let glintClock = 0;
   let glintTime = GLINT_TIME;
 
-  function ensureGlint() {
-    if (!glintNode) {
-      glintNode = new Mesh(GLINT_GEOMETRY, glintMaterial());
-      glintNode.name = `arena:tank:${id}:glint`;
+  function setGlint(on) {
+    glinting = on;
+    if (!on) {
+      glintClock = 0;
+      leave(glintNode);
+      return;
     }
     const m = parts.muzzle;
     glintNode.position.set(m.x, m.y, m.z);
     glintNode.scale.setScalar(GLINT_SCALE_MIN);
-    glintNode.visible = true;
-    turretMesh.add(glintNode);
+    enter(turretMesh, glintNode);
   }
 
   function name() {
-    root.name = `arena:tank:${id}`;
-    slope.name = `arena:tank:${id}:slope`;
-    meshes[0].name = `arena:tank:${id}:hull`;
-    meshes[1].name = `arena:tank:${id}:track-left`;
-    meshes[2].name = `arena:tank:${id}:track-right`;
-    meshes[3].name = `arena:tank:${id}:turret`;
+    root.name = `arena:tank:${label}`;
+    slope.name = `arena:tank:${label}:slope`;
+    meshes[0].name = `arena:tank:${label}:hull`;
+    meshes[1].name = `arena:tank:${label}:track-left`;
+    meshes[2].name = `arena:tank:${label}:track-right`;
+    meshes[3].name = `arena:tank:${label}:turret`;
+    glintNode.name = `arena:tank:${label}:glint`;
   }
 
   function layout() {
     meshes[1].position.set(-parts.trackX, parts.trackY, 0);
     meshes[2].position.set(parts.trackX, parts.trackY, 0);
     turretMesh.position.set(0, parts.turretY, parts.turretZ);
+    turretMesh.rotation.set(0, 0, 0);
+  }
+
+  function rest() {
+    recoilClock = 0;
+    kickClock = 0;
+    lastV = null;
+    lastPose = null;
+    setGlint(false);
   }
 
   function buildMeshes() {
+    if (turretMesh) turretMesh.remove(glintNode);
     for (const mesh of meshes) slope.remove(mesh);
     const hull = new Mesh(parts.hull, material);
     const trackLeft = new Mesh(parts.track, material);
@@ -986,7 +999,10 @@ export function createTankView({ kind, id, height = () => 0, look = null, paint 
       mesh.receiveShadow = true;
       slope.add(mesh);
     }
-    glintNode = null;
+    glintNode = new Mesh(GLINT_GEOMETRY, glintMaterial());
+    glintNode.castShadow = false;
+    glintNode.receiveShadow = false;
+    stow(turretMesh, glintNode);
     layout();
     name();
   }
@@ -1008,10 +1024,10 @@ export function createTankView({ kind, id, height = () => 0, look = null, paint 
       return turretMesh;
     },
     get glintMesh() {
-      return glintNode;
+      return glinting ? glintNode : null;
     },
     get inScene() {
-      return root.parent !== null && root.parent !== undefined;
+      return shown(root);
     },
     get lastPose() {
       return lastPose;
@@ -1055,7 +1071,7 @@ export function createTankView({ kind, id, height = () => 0, look = null, paint 
     glint(lead = GLINT_TIME) {
       glintTime = lead > 0 ? lead : GLINT_TIME;
       glintClock = glintTime;
-      ensureGlint();
+      setGlint(true);
     },
     kick(dx, dy) {
       const magnitude = Math.hypot(dx, dy);
@@ -1072,35 +1088,39 @@ export function createTankView({ kind, id, height = () => 0, look = null, paint 
       if (glintClock > 0) {
         glintClock = Math.max(0, glintClock - dt);
         const k = 1 - glintClock / glintTime;
-        glintNode?.scale.setScalar(GLINT_SCALE_MIN + (GLINT_SCALE_MAX - GLINT_SCALE_MIN) * k);
-        if (glintClock === 0 && glintNode) {
-          glintNode.parent?.remove(glintNode);
-          glintNode = null;
-        }
+        glintNode.scale.setScalar(GLINT_SCALE_MIN + (GLINT_SCALE_MAX - GLINT_SCALE_MIN) * k);
+        if (glintClock === 0) setGlint(false);
       }
     },
     reskin(nextKind, nextId) {
       if (!KIND_INFO[nextKind]) throw new Error(`unknown tank view kind: ${nextKind}`);
+      const same = nextKind === kind;
       kind = nextKind;
       id = nextId;
-      parts = kindParts(kind, look, paint);
       view.faction = KIND_INFO[kind].faction;
-      recoilClock = 0;
-      kickClock = 0;
-      glintClock = 0;
-      lastV = null;
-      lastPose = null;
+      rest();
+      if (same) {
+        layout();
+        return;
+      }
+      parts = kindParts(kind, look, paint);
       buildMeshes();
+    },
+    dress(next) {
+      for (const mesh of meshes) mesh.material = next ?? material;
     },
     repaint(next) {
       if (next === paint) return;
       paint = next;
       parts = kindParts(kind, look, paint);
-      glintClock = 0;
+      setGlint(false);
       buildMeshes();
     },
     enterScene(scene) {
       return enter(scene, root);
+    },
+    stow(scene) {
+      return stow(scene, root);
     },
     park() {
       return leave(root);
@@ -1110,10 +1130,32 @@ export function createTankView({ kind, id, height = () => 0, look = null, paint 
   return view;
 }
 
-export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height, look = null }) {
+export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, stock = ARENA_VIEW.budget.tankStock, height, look = null }) {
   const active = new Map();
   const idle = [];
   let created = 0;
+
+  function build(kind, id) {
+    created += 1;
+    return createTankView({ kind, id, label: `unit-${created}`, height, look });
+  }
+
+  function take(kind, id) {
+    let at = idle.findIndex((v) => v.kind === kind);
+    if (at < 0 && created < stock) return build(kind, id);
+    if (at < 0) at = 0;
+    if (idle.length === 0) return null;
+    const [view] = idle.splice(at, 1);
+    view.reskin(kind, id);
+    return view;
+  }
+
+  function put(view) {
+    view.dress(null);
+    view.park();
+    if (!idle.includes(view)) idle.push(view);
+  }
+
   return {
     get size() {
       return created;
@@ -1123,21 +1165,20 @@ export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height, 
     },
     active,
     idle,
-    acquire(spec) {
-      let view = null;
-      const same = idle.findIndex((v) => v.kind === spec.kind);
-      if (same >= 0) {
-        view = idle.splice(same, 1)[0];
-        view.reskin(spec.kind, spec.id);
-      } else if (idle.length > 0) {
-        view = idle.shift();
-        view.reskin(spec.kind, spec.id);
-      } else if (created < size) {
-        view = createTankView({ kind: spec.kind, id: spec.id, height, look });
-        created += 1;
-      } else {
-        return null;
+    prepare(roster) {
+      for (const [kind, count] of Object.entries(roster)) {
+        let have = views().filter((v) => v.kind === kind).length;
+        for (; have < count && created < stock; have += 1) {
+          const view = build(kind, `spare:${created}`);
+          view.stow(scene);
+          idle.push(view);
+        }
       }
+    },
+    acquire(spec) {
+      if (active.size >= size) return null;
+      const view = take(spec.kind, spec.id);
+      if (!view) return null;
       view.enterScene(scene);
       active.set(spec.id, view);
       return view;
@@ -1146,17 +1187,25 @@ export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, height, 
       const entry = typeof idOrView === "object" ? idOrView : active.get(idOrView);
       if (!entry) return false;
       active.delete(entry.id);
-      if (entry.park()) idle.push(entry);
+      put(entry);
       return true;
     },
+    borrow(kind, id) {
+      const view = take(kind, id);
+      view?.enterScene(scene);
+      return view;
+    },
+    giveBack: put,
     reinstate(view) {
       const index = idle.indexOf(view);
       if (index >= 0) idle.splice(index, 1);
       active.set(view.id, view);
       return true;
     },
-    views() {
-      return [...active.values(), ...idle];
-    },
+    views,
   };
+
+  function views() {
+    return [...active.values(), ...idle];
+  }
 }

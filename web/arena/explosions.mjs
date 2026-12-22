@@ -1,7 +1,8 @@
-import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D } from "@vrpai/sdk";
 import { blastChannels, debrisOffsets } from "../blast-fx.mjs";
+import { createFadeBatch, createFxBatch, linearRgb } from "../fx-batch.mjs";
 import { mergeUv2Geometries, uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, stow } from "../fx-park.mjs";
 
 export const EXPLOSIONS = Object.freeze({
   blast: Object.freeze({
@@ -23,6 +24,11 @@ export const EXPLOSIONS = Object.freeze({
     medium: Object.freeze({ puff: 32, flash: 8, fireball: 8, smoke: 8, dust: 8, debris: 36, flame: 14, fume: 18 }),
     low: Object.freeze({ puff: 22, flash: 6, fireball: 6, smoke: 6, dust: 6, debris: 18, flame: 6, fume: 7 }),
   }),
+  batch: Object.freeze({
+    fire: Object.freeze({ cap: 72, opacity: 0.92, body: 0.5, floor: 0.5, order: 1 }),
+    chips: Object.freeze({ cap: 80 }),
+    smoke: Object.freeze({ cap: 28, order: 2, shade: Object.freeze([0.74, 0.68, 0.62]), levels: Object.freeze([0.05, 0.11, 0.18, 0.26, 0.34, 0.42, 0.56, 0.72]) }),
+  }),
 });
 
 export const UNIT_BULK = Object.freeze({
@@ -35,7 +41,9 @@ export function unitBulk(kind) {
   return UNIT_BULK[kind] ?? 1;
 }
 
-const CLUSTERED = new Set(["fireball", "smoke", "flame", "fume"]);
+const CLUSTERED = new Set(["fireball", "smoke"]);
+const BATCHED = new Set(["puff", "debris", "flame", "fume"]);
+const SHRINKING = new Set(["debris", "flame"]);
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value));
@@ -85,20 +93,16 @@ export function clusterGeometries() {
   return clusterCache;
 }
 
-function emberGeometries() {
-  emberCache ??= [5, 17, 41].map((seed) => cluster(seed, 7, 5));
+function emberGeometry() {
+  emberCache ??= cluster(5, 7, 5);
   return emberCache;
 }
 
 const GEOMETRY = Object.freeze({
-  puff: () => uv2SphereGeometry(1, 10, 8),
   flash: () => uv2SphereGeometry(1, 14, 10),
   fireball: (variant) => clusterGeometries()[variant % 3],
   smoke: (variant) => clusterGeometries()[(variant + 1) % 3],
   dust: () => uv2SphereGeometry(1, 18, 6),
-  debris: () => uv2BoxGeometry(1, 1, 1),
-  flame: (variant) => emberGeometries()[variant % 3],
-  fume: (variant) => emberGeometries()[(variant + 1) % 3],
 });
 
 export function createExplosions(scene, { height = () => 0, quality = null, lightPool = null } = {}) {
@@ -106,6 +110,17 @@ export function createExplosions(scene, { height = () => 0, quality = null, ligh
   const tier = () => (level() === "low" ? "low" : "high");
   const pools = new Map();
   const stats = { blasts: 0, calm: 0, puffs: 0, flames: 0, fumes: 0, reclaimed: 0 };
+  const P = EXPLOSIONS.batch;
+  const fire = createFxBatch(scene, { name: "fx:blast:fire", geometry: emberGeometry(), material: new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: P.fire.opacity, depthWrite: false }), cap: P.fire.cap, renderOrder: P.fire.order });
+  const chips = createFxBatch(scene, { name: "fx:blast:chips", geometry: uv2BoxGeometry(1, 1, 1), material: new MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0 }), cap: P.chips.cap });
+  const smoke = createFadeBatch(scene, {
+    name: "fx:blast:haze",
+    geometry: emberGeometry(),
+    levels: P.smoke.levels,
+    material: (opacity) => new MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false, roughness: 1, metalness: 0 }),
+    cap: P.smoke.cap,
+    renderOrder: P.smoke.order,
+  });
   let seed = 0;
 
   function pool(kind) {
@@ -113,25 +128,59 @@ export function createExplosions(scene, { height = () => 0, quality = null, ligh
     return pools.get(kind);
   }
 
+  function grow(kind, variant) {
+    const list = pool(kind);
+    if (BATCHED.has(kind)) {
+      const leaf = { kind, variant: 0, mesh: new Object3D(), material: {}, active: false };
+      list.push(leaf);
+      return leaf;
+    }
+    const material = new MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, roughness: 1, metalness: 0 });
+    const mesh = new Mesh(GEOMETRY[kind](variant), material);
+    mesh.name = `fx:blast:${kind}:${list.length}`;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    stow(scene, mesh);
+    const leaf = { kind, variant: variant % 3, mesh, material, active: false };
+    list.push(leaf);
+    return leaf;
+  }
+
+  function drawChip(node, color, ember = 0, glow = 0) {
+    if (glow <= P.fire.floor) return chips.add(node, linearRgb(color));
+    return drawFire(node, color, ember, glow);
+  }
+
+  function drawFire(node, color, ember, glow) {
+    const body = linearRgb(color, P.fire.body);
+    const heat = linearRgb(ember, glow);
+    return fire.add(node, [body[0] + heat[0], body[1] + heat[1], body[2] + heat[2]]);
+  }
+
+  function drawSmoke(node, color, opacity) {
+    return smoke.add(node, opacity, linearRgb(color).map((v, i) => v * P.smoke.shade[i]));
+  }
+
+  function draw(leaf) {
+    const { color, emissive, emissiveIntensity, opacity } = leaf.material;
+    if (leaf.kind === "debris") {
+      drawChip(leaf.mesh, color, emissive, emissiveIntensity);
+      return;
+    }
+    if (leaf.kind === "flame" || emissiveIntensity > P.fire.floor) drawFire(leaf.mesh, color, emissive, emissiveIntensity);
+    else drawSmoke(leaf.mesh, color, opacity);
+  }
+
   function acquire(kind, variant = 0) {
     const list = pool(kind);
     let leaf = list.find((l) => !l.active && l.variant === variant % 3) ?? (CLUSTERED.has(kind) ? null : list.find((l) => !l.active));
-    const cap = EXPLOSIONS.caps[level()][kind];
-    if (!leaf && list.length < cap) {
-      const material = new MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: kind === "debris", roughness: kind === "debris" ? 0.85 : 1, metalness: 0 });
-      const mesh = new Mesh(GEOMETRY[kind](variant), material);
-      mesh.name = `fx:blast:${kind}:${list.length}`;
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
-      leaf = { kind, variant: variant % 3, mesh, material, active: false };
-      list.push(leaf);
-    }
+    if (!leaf && list.length < EXPLOSIONS.caps[level()][kind]) leaf = grow(kind, variant);
     leaf ??= list.find((l) => !l.active);
     if (!leaf) {
       let oldest = null;
       for (const l of list) if (l.active && (!oldest || l.age / l.life > oldest.age / oldest.life)) oldest = l;
       if (!oldest || oldest.age / oldest.life < 0.35) return null;
-      leave(oldest.mesh);
+      if (!BATCHED.has(kind)) leave(oldest.mesh);
       stats.reclaimed += 1;
       leaf = oldest;
     }
@@ -193,14 +242,14 @@ export function createExplosions(scene, { height = () => 0, quality = null, ligh
     }
     leaf.mesh.position.set(leaf.x, leaf.y, leaf.z);
     if (leaf.spin !== 0) leaf.mesh.rotation.set(leaf.spin * leaf.age, leaf.yaw + leaf.spin * 0.6 * leaf.age, 0);
-    const s = leaf.scaleOf ? leaf.scaleOf(leaf.age) : leaf.s0 + (leaf.s1 - leaf.s0) * easeOut(t);
+    const fade = t <= leaf.fadeAt ? 1 : 1 - (t - leaf.fadeAt) / Math.max(1e-6, 1 - leaf.fadeAt);
+    const s = (leaf.scaleOf ? leaf.scaleOf(leaf.age) : leaf.s0 + (leaf.s1 - leaf.s0) * easeOut(t)) * (SHRINKING.has(leaf.kind) ? Math.sqrt(Math.max(0, fade)) : 1);
     leaf.mesh.scale.set(Math.max(0.001, leaf.sx * s), Math.max(0.001, leaf.sy * s), Math.max(0.001, leaf.sz * s));
     const heat = clamp01(t / leaf.heat);
     leaf.material.color = mixColor(leaf.color0, leaf.color1, heat);
     leaf.material.emissiveIntensity = Math.max(0, leaf.e0 + (leaf.e1 - leaf.e0) * heat);
-    const fade = t <= leaf.fadeAt ? 1 : 1 - (t - leaf.fadeAt) / Math.max(1e-6, 1 - leaf.fadeAt);
     leaf.material.opacity = Math.max(0.02, leaf.opacity * fade);
-    enter(scene, leaf.mesh);
+    if (!BATCHED.has(leaf.kind)) enter(scene, leaf.mesh);
   }
 
   function blast(x, z, altitude, radius, { paint = null, debris = null, light = {}, hot = 1, glare = 1 } = {}) {
@@ -396,10 +445,20 @@ export function createExplosions(scene, { height = () => 0, quality = null, ligh
     if (leaf) stats.fumes += 1;
   }
 
+  function flush() {
+    fire.flush();
+    chips.flush();
+    smoke.flush();
+  }
+
+  for (const kind of Object.keys(GEOMETRY)) for (let i = 0; i < EXPLOSIONS.caps[level()][kind]; i += 1) grow(kind, i);
+
   return {
     level,
     tier,
     groundAt: height,
+    drawChip,
+    drawSmoke,
     spawn,
     blast,
     dust,
@@ -414,24 +473,29 @@ export function createExplosions(scene, { height = () => 0, quality = null, ligh
           leaf.age += dt;
           if (leaf.age >= leaf.life) {
             leaf.active = false;
-            leave(leaf.mesh);
-          } else if (leaf.age >= 0) place(leaf, dt);
+            if (!BATCHED.has(leaf.kind)) leave(leaf.mesh);
+          } else if (leaf.age >= 0) {
+            place(leaf, dt);
+            if (BATCHED.has(leaf.kind)) draw(leaf);
+          }
         }
       }
+      flush();
     },
     clear() {
       for (const list of pools.values()) {
         for (const leaf of list) {
           leaf.active = false;
-          leave(leaf.mesh);
+          if (!BATCHED.has(leaf.kind)) leave(leaf.mesh);
         }
       }
+      flush();
     },
     snapshot() {
       const active = {};
       const pooled = {};
       for (const [kind, list] of pools) {
-        active[kind] = list.filter((l) => l.active && l.mesh.parent).length;
+        active[kind] = list.filter((l) => l.active && l.age >= 0).length;
         pooled[kind] = list.length;
       }
       return { level: level(), active, pooled, started: { ...stats } };

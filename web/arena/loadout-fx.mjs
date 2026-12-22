@@ -1,5 +1,5 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, shown, stow } from "../fx-park.mjs";
 import { mergeUv2Geometries, uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
 import { facingYaw } from "./tank-view.mjs";
 
@@ -40,6 +40,24 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
     return m;
   }
 
+  function cloudSlot() {
+    const slot = { id: null, mesh: mesh(cloudGeometry(), smokeMaterial, `fx:arena:smoke:${clouds.length}`), born: 0 };
+    clouds.push(slot);
+    return slot;
+  }
+
+  function beamSlot() {
+    const slot = { mesh: mesh(uv2BoxGeometry(1, 1, 1), beamMaterial, `fx:arena:beam:${beams.length}`), until: 0 };
+    beams.push(slot);
+    return slot;
+  }
+
+  function laserSlot() {
+    const slot = { mesh: mesh(uv2BoxGeometry(1, 1, 1), laserMaterial, `fx:arena:laser:${lasers.length}`), until: 0 };
+    lasers.push(slot);
+    return slot;
+  }
+
   function syncSmoke(list, time) {
     const live = new Set(list.map((c) => c.id));
     for (const slot of clouds) {
@@ -52,10 +70,7 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
       let slot = clouds.find((s) => s.id === cloud.id);
       if (!slot) {
         slot = clouds.find((s) => s.id === null);
-        if (!slot && clouds.length < LOADOUT_FX.smoke.cap) {
-          slot = { id: null, mesh: mesh(cloudGeometry(), smokeMaterial, `fx:arena:smoke:${clouds.length}`), born: 0 };
-          clouds.push(slot);
-        }
+        if (!slot && clouds.length < LOADOUT_FX.smoke.cap) slot = cloudSlot();
         if (!slot) continue;
         slot.id = cloud.id;
         slot.born = time;
@@ -75,10 +90,7 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
   function startBeam(event, time) {
     if (!event.end) return;
     let slot = beams.find((b) => b.until <= time);
-    if (!slot && beams.length < LOADOUT_FX.beam.cap) {
-      slot = { mesh: mesh(uv2BoxGeometry(1, 1, 1), beamMaterial, `fx:arena:beam:${beams.length}`), until: 0 };
-      beams.push(slot);
-    }
+    if (!slot && beams.length < LOADOUT_FX.beam.cap) slot = beamSlot();
     if (!slot) return;
     const dx = event.end.x - event.x;
     const dy = event.end.y - event.y;
@@ -97,10 +109,7 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
     if (!event.end) return;
     const L = LOADOUT_FX.laser;
     let slot = lasers.find((b) => b.until <= time);
-    if (!slot && lasers.length < L.cap) {
-      slot = { mesh: mesh(uv2BoxGeometry(1, 1, 1), laserMaterial, `fx:arena:laser:${lasers.length}`), until: 0 };
-      lasers.push(slot);
-    }
+    if (!slot && lasers.length < L.cap) slot = laserSlot();
     if (!slot) return;
     const dx = event.end.x - event.x;
     const dy = event.end.y - event.y;
@@ -119,14 +128,17 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
 
   function syncBeams(time) {
     for (const slot of beams) {
-      if (slot.mesh.parent && slot.until <= time) leave(slot.mesh);
+      if (slot.until <= time) leave(slot.mesh);
     }
     for (const slot of lasers) {
-      if (slot.mesh.parent && slot.until <= time) leave(slot.mesh);
+      if (slot.until <= time) leave(slot.mesh);
     }
   }
 
   return {
+    prepare() {
+      for (const slot of [cloudSlot(), beamSlot(), laserSlot(), laserSlot()]) stow(scene, slot.mesh);
+    },
     frame({ time, world, events }) {
       for (const e of events) {
         if ((e.type !== "shot-fired" && e.type !== "enemy-shot-fired") || e.beam !== true) continue;
@@ -149,8 +161,8 @@ export function createLoadoutFx(scene, { height = () => 0 } = {}) {
     snapshot() {
       return {
         clouds: clouds.filter((s) => s.id !== null).length,
-        beams: beams.filter((s) => s.mesh.parent).length,
-        lasers: lasers.filter((s) => s.mesh.parent).length,
+        beams: beams.filter((s) => shown(s.mesh)).length,
+        lasers: lasers.filter((s) => shown(s.mesh)).length,
         pool: { clouds: clouds.length, beams: beams.length, lasers: lasers.length },
         started: { ...stats },
       };

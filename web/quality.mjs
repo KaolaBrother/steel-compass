@@ -1,7 +1,7 @@
 export const QUALITY_PRESETS = Object.freeze({
-  high: Object.freeze({ name: "high", bloom: true, pulses: true, look: true, dof: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 2, maxRenderPixels: 2073600, shadowMapSize: 2048 }),
-  medium: Object.freeze({ name: "medium", bloom: false, pulses: false, look: true, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 1.5, maxRenderPixels: 1000000, shadowMapSize: 1024 }),
-  low: Object.freeze({ name: "low", bloom: false, pulses: false, look: false, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "none", maxPixelRatio: 1.25, maxRenderPixels: 600000, shadowMapSize: 512 }),
+  high: Object.freeze({ name: "high", bloom: true, pulses: true, look: true, dof: true, maxLamps: 4, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 2, maxRenderPixels: 2073600, maxHandheldPixels: 1200000, shadowMapSize: 2048 }),
+  medium: Object.freeze({ name: "medium", bloom: false, pulses: false, look: true, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "fxaa", maxPixelRatio: 1.5, maxRenderPixels: 1000000, maxHandheldPixels: 850000, shadowMapSize: 1024 }),
+  low: Object.freeze({ name: "low", bloom: false, pulses: false, look: false, dof: false, maxLamps: 2, resolutionScale: 1, antialias: "none", maxPixelRatio: 1.25, maxRenderPixels: 600000, maxHandheldPixels: 600000, shadowMapSize: 512 }),
 });
 
 export const QUALITY_SETTINGS = Object.freeze(["auto", "high", "medium", "low"]);
@@ -30,6 +30,10 @@ export function deviceTier({ userAgent = "", touchPoints = 0, shortSide = 0, coa
   if (/Android|HarmonyOS|OpenHarmony/i.test(userAgent)) return "low";
   if (/iPad|Macintosh/.test(userAgent)) return shortSide <= QUALITY_DEVICE.smallPadShortSide ? "medium" : "high";
   return coarse === true ? "low" : "high";
+}
+
+export function handheldDevice({ touchPoints = 0, shortSide = 0, coarse = false } = {}) {
+  return coarse === true && touchPoints > 0 && shortSide > 0 && shortSide <= QUALITY_DEVICE.smallPadShortSide;
 }
 
 export const QUALITY_COARSE_QUERY = "(pointer: coarse) and (hover: none)";
@@ -65,11 +69,11 @@ export function rememberedQuality(value) {
   return { tier: value.tier, step: value.step, settled: value.settled === true, trail };
 }
 
-export function renderSize({ cssWidth, cssHeight, devicePixelRatio = 1 }, preset = QUALITY_PRESETS.high, pixelScale = 1) {
+export function renderSize({ cssWidth, cssHeight, devicePixelRatio = 1 }, preset = QUALITY_PRESETS.high, pixelScale = 1, handheld = false) {
   const width = Math.max(1, cssWidth);
   const height = Math.max(1, cssHeight);
   let ratio = Math.min(devicePixelRatio > 0 ? devicePixelRatio : 1, preset.maxPixelRatio);
-  const budget = preset.maxRenderPixels * pixelScale;
+  const budget = (handheld ? preset.maxHandheldPixels : preset.maxRenderPixels) * pixelScale;
   const area = width * height * ratio * ratio;
   if (area > budget) ratio *= Math.sqrt(budget / area);
   return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)), ratio };
@@ -78,6 +82,7 @@ export function renderSize({ cssWidth, cssHeight, devicePixelRatio = 1 }, preset
 export function createQuality({ search = "", setting = "auto", device = null, memory = null, window = QUALITY_MONITOR.window, slowMs = QUALITY_MONITOR.slowMs, slowShare = QUALITY_MONITOR.slowShare, gain = QUALITY_MONITOR.gain, trim = QUALITY_MONITOR.trim } = {}) {
   const forced = qualityFromSearch(search);
   const prior = deviceTier(device ?? {});
+  const handheld = handheldDevice(device ?? {});
   const last = QUALITY_PIXEL_STEPS.length - 1;
   let choice = qualitySetting(setting);
   let tier = "high";
@@ -133,6 +138,7 @@ export function createQuality({ search = "", setting = "auto", device = null, me
     get setting() {
       return choice;
     },
+    handheld,
     reset: clear,
     fallback() {
       const before = `${tier}:${step}`;
@@ -178,7 +184,7 @@ export function createQuality({ search = "", setting = "auto", device = null, me
       return before !== `${tier}:${step}`;
     },
     snapshot() {
-      return { preset: tier, step, pixelScale: QUALITY_PIXEL_STEPS[step], setting: choice, forced, prior, dropped: drops > 0, drops, settled, fallback: safe, samples: samples.length, slow, window, slowMs, slowShare };
+      return { preset: tier, step, pixelScale: QUALITY_PIXEL_STEPS[step], setting: choice, forced, prior, handheld, dropped: drops > 0, drops, settled, fallback: safe, samples: samples.length, slow, window, slowMs, slowShare };
     },
   };
 }

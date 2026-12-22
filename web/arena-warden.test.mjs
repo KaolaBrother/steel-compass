@@ -68,6 +68,7 @@ test("the aim line lies along the bow while a shot aims, brightens when locked a
   assert.equal(first.kind, "aim");
   assert.equal(scene.children.length, 1);
   const [mesh] = lines.meshes;
+  assert.equal(mesh.visible, true);
   const geometry = mesh.geometry;
   assert.equal(mesh.scale.z, WARDEN.range);
   assert.equal(mesh.scale.x, DUEL_LINE_LOOK.aim.width);
@@ -80,7 +81,7 @@ test("the aim line lies along the bow while a shot aims, brightens when locked a
     return boss.warden.attack?.stage !== "aim";
   });
   assert.ok(locked > early, `locked ${locked} > early ${early}`);
-  assert.equal(scene.children.length, 0);
+  assert.deepEqual([scene.children.length, mesh.visible], [1, false]);
   assert.equal(mesh.geometry, geometry, "the line moves by transform only");
   assert.ok(mesh.material.opacity > 0);
   assert.equal(mesh.material.alphaTest ?? 0, 0);
@@ -107,12 +108,12 @@ test("the charge line marks the run to its end and stays until the charge ends",
     lines.sync(boss, session.sim.state.time);
     if (boss.warden.attack?.stage === "run") {
       ran = true;
-      assert.equal(scene.children.length, 1);
+      assert.equal(mesh.visible, true);
     }
     return ran && boss.warden.attack?.stage !== "run";
   }, 8);
   assert.ok(ran);
-  assert.equal(scene.children.length, 0);
+  assert.deepEqual([scene.children.length, mesh.visible], [1, false]);
   assert.equal(lines.snapshot().charges, 1);
 });
 

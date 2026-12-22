@@ -9,7 +9,7 @@ export function percentile(samples, p) {
 export function countMeshes(root) {
   const out = { meshes: 0, instanced: 0, instances: 0, materials: new Set() };
   const walk = (node) => {
-    if (node._type === "Mesh" || node._type === "InstancedMesh") {
+    if (node.visible && (node._type === "Mesh" || node._type === "InstancedMesh")) {
       out.meshes += 1;
       if (node.material) out.materials.add(node.material);
       if (node._type === "InstancedMesh") {
@@ -28,7 +28,7 @@ const MESH_GROUPS = Object.freeze([["tanks", "arena:tank:"], ["world", "arena:"]
 export function meshGroups(root) {
   const out = { world: 0, tanks: 0, scars: 0, effects: 0, other: 0 };
   const walk = (node) => {
-    if (node._type === "Mesh" || node._type === "InstancedMesh") {
+    if (node.visible && (node._type === "Mesh" || node._type === "InstancedMesh")) {
       const group = MESH_GROUPS.find(([, prefix]) => node.name.startsWith(prefix));
       out[group ? group[0] : "other"] += 1;
     }

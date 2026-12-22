@@ -1,6 +1,7 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { ACE_TRAITS } from "../../slice/aces.mjs";
 import { ACES, FIELD } from "../../slice/tuning.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, stow } from "../fx-park.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
 import { SHELLING_LOOK, createShellingMark, shellingRingGeometry } from "./shelling.mjs";
 
@@ -121,33 +122,25 @@ function fxMesh(geometry, material, name) {
 export function createFieldFx(scene, { height = () => 0, F = FIELD_FX } = {}) {
   const geometries = new Map();
   const aces = [];
-  const shelling = createShellingMark(scene, { height, radius: FIELD.shelling.blast, warn: FIELD.shelling.warn });
+  const shelling = createShellingMark(scene, { height, name: "field", radius: FIELD.shelling.blast, warn: FIELD.shelling.warn });
   const stats = { aces: 0, airdrops: 0 };
   let drop = null;
 
   function aceSlot(trait) {
-    let slot = aces.find((a) => a.id === null);
-    if (!slot && aces.length < F.ace.cap) {
-      const material = new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: F.ace.glow, transparent: true, opacity: F.ace.opacity, depthWrite: false, roughness: 0.6, metalness: 0 });
-      slot = { id: null, trait: null, material, mesh: null };
-      aces.push(slot);
-      slot.index = aces.length - 1;
-    }
-    if (!slot) return null;
-    if (slot.trait !== trait) {
-      if (!geometries.has(trait)) geometries.set(trait, aceMarkGeometry(trait, F.ace));
-      if (slot.mesh) leave(slot.mesh);
-      slot.trait = trait;
-      slot.material.color = F.ace.colors[trait];
-      slot.material.emissive = F.ace.colors[trait];
-      slot.mesh = fxMesh(geometries.get(trait), slot.material, `fx:arena:ace:${slot.index}`);
-    }
+    if (aces.filter((a) => a.id !== null).length >= F.ace.cap) return null;
+    const idle = aces.find((a) => a.id === null && a.trait === trait);
+    if (idle) return idle;
+    if (!geometries.has(trait)) geometries.set(trait, aceMarkGeometry(trait, F.ace));
+    const color = F.ace.colors[trait];
+    const material = new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: F.ace.glow, transparent: true, opacity: F.ace.opacity, depthWrite: false, roughness: 0.6, metalness: 0 });
+    const slot = { id: null, trait, material, mesh: fxMesh(geometries.get(trait), material, `fx:arena:ace:${aces.length}`) };
+    aces.push(slot);
     return slot;
   }
 
   function dropAce(slot) {
     slot.id = null;
-    if (slot.mesh) leave(slot.mesh);
+    leave(slot.mesh);
   }
 
   function syncAces(enemies, at, time) {
@@ -207,6 +200,13 @@ export function createFieldFx(scene, { height = () => 0, F = FIELD_FX } = {}) {
   }
 
   return {
+    prepare() {
+      drop = buildDrop();
+      stow(scene, drop.crate);
+      stow(scene, drop.ring);
+      for (const trait of ACE_TRAITS) stow(scene, aceSlot(trait).mesh);
+      shelling.prepare();
+    },
     frame({ time, field = null, enemies = [], poses = [] }) {
       const live = field?.live ?? null;
       syncAces(enemies, new Map(poses.map((p) => [p.id, p])), time);

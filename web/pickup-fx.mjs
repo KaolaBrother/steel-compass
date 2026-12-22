@@ -2,7 +2,7 @@ import { CanvasTexture, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMa
 import { PICKUP_VISUALS } from "./pickup-symbols.mjs";
 import { PICKUP_ICONS, iconPath } from "./icons.mjs";
 import { flatCardGeometry, flatRingGeometry, uv2BoxGeometry, uv2PlaneGeometry } from "./fx-cards.mjs";
-import { enter, leave } from "./fx-park.mjs";
+import { enter, leave, stow } from "./fx-park.mjs";
 import { facingYaw } from "./tank-models.mjs";
 import { removeSubtree } from "./bomber-pass-view.mjs";
 
@@ -433,7 +433,7 @@ export function createPickupFx(scene, options = {}) {
     root.add(emblem);
     root.add(ring);
     root.add(spire);
-    scene.add(root);
+    enter(scene, root);
     slot.root = root;
     slot.emblem = emblem;
     slot.plate = plate;
@@ -469,7 +469,7 @@ export function createPickupFx(scene, options = {}) {
       roughness: 0.3,
     });
     const wave = fxMesh(`fx:pickup:burst:wave:${index}`, burstWaveGeometry, waveMat);
-    scene.add(wave);
+    enter(scene, wave);
     const sparks = [];
     for (let i = 0; i < SPARK_ANGLES.length; i += 1) {
       const sparkMat = new MeshStandardMaterial({
@@ -479,7 +479,7 @@ export function createPickupFx(scene, options = {}) {
         roughness: 0.25,
       });
       const mesh = fxMesh(`fx:pickup:burst:spark:${index}:${i}`, burstSparkGeometry, sparkMat);
-      scene.add(mesh);
+      enter(scene, mesh);
       sparks.push({
         mesh,
         angle: SPARK_ANGLES[i],
@@ -498,7 +498,7 @@ export function createPickupFx(scene, options = {}) {
       roughness: 0.3,
     });
     const icon = fxMesh(`fx:pickup:burst:icon:${index}`, burstIconGeometry, iconMat);
-    scene.add(icon);
+    enter(scene, icon);
     const slot = {
       index,
       active: false,
@@ -583,8 +583,8 @@ export function createPickupFx(scene, options = {}) {
     });
     const pad = fxMesh(`fx:pickup:frost:pad:${index}`, frostPadGeometry, padMat);
     const collar = fxMesh(`fx:pickup:frost:collar:${index}`, frostCollarGeometry, collarMat);
-    scene.add(pad);
-    scene.add(collar);
+    enter(scene, pad);
+    enter(scene, collar);
     const slot = {
       index,
       active: false,
@@ -607,7 +607,7 @@ export function createPickupFx(scene, options = {}) {
       roughness: 0.3,
     });
     const mesh = fxMesh(`fx:pickup:carrier:${index}`, carrierGeometry, mat);
-    scene.add(mesh);
+    enter(scene, mesh);
     const slot = {
       index,
       active: false,
@@ -767,10 +767,12 @@ export function createPickupFx(scene, options = {}) {
     for (const bonus of bonuses) {
       let slot = beacons.find((entry) => entry.active && entry.ownerId === bonus.id);
       if (!slot) {
-        slot = beacons.find((entry) => !entry.active);
+        const category = pickupCategory(bonus.type);
+        slot = beacons.find((entry) => !entry.active && entry.category === category);
         if (!slot && beacons.length < PICKUP_FX_CAPS.beacons) {
           slot = allocateBeacon(beacons.length);
         }
+        slot ??= beacons.find((entry) => !entry.active);
         if (!slot) continue;
         slot.active = true;
         slot.ownerId = bonus.id;
@@ -1015,33 +1017,25 @@ export function createPickupFx(scene, options = {}) {
   }
 
   function clear() {
-    for (const slot of beacons) {
-      if (slot.root) removeSubtree(scene, slot.root);
-    }
-    beacons.length = 0;
-    for (const slot of bursts) {
-      scene.remove(slot.wave);
-      for (const spark of slot.sparks) scene.remove(spark.mesh);
-      scene.remove(slot.icon);
-    }
-    bursts.length = 0;
-    for (const slot of carriers) {
-      scene.remove(slot.mesh);
-    }
-    carriers.length = 0;
-    if (protection) {
-      leave(protection.halo);
-      for (const arc of protection.arcs) leave(arc.mesh);
-      protection = null;
-    }
-    for (const slot of frosts) {
-      scene.remove(slot.pad);
-      scene.remove(slot.collar);
-    }
-    frosts.length = 0;
-    protectionMode = "none";
+    for (const slot of beacons) hideBeacon(slot);
+    for (const slot of bursts) hideBurst(slot);
+    for (const slot of carriers) hideCarrier(slot);
+    for (const slot of frosts) hideFrost(slot);
+    hideProtection();
     protectionPhase = 0;
     resetPeak();
+  }
+
+  function prepare() {
+    for (const type of ["shield", "rapid-fire", "support-charge", "shield", "rapid-fire"]) {
+      const slot = allocateBeacon(beacons.length);
+      ensureBeacon(slot, { type });
+      hideBeacon(slot);
+    }
+    hideBurst(allocateBurst(bursts.length));
+    for (let i = 0; i < 2; i += 1) hideCarrier(allocateCarrier(carriers.length));
+    const { halo, arcs } = ensureProtection();
+    for (const mesh of [halo, ...arcs.map((arc) => arc.mesh)]) stow(scene, mesh);
   }
 
   function resetPeak() {
@@ -1134,6 +1128,7 @@ export function createPickupFx(scene, options = {}) {
     triggerCollectBurst,
     sync,
     clear,
+    prepare,
     resetPeak,
     snapshot,
   };

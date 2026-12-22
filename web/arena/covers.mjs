@@ -1,7 +1,7 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { BURN } from "../../slice/tuning.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, shown } from "../fx-park.mjs";
 import { createBuilder, shapeCentre, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 export const COVER_LOOK = Object.freeze({
@@ -146,7 +146,7 @@ export function createCoverViews(scene, arena) {
     snapshot() {
       return {
         covers: entries.length,
-        shown: entries.filter((entry) => entry.mesh.parent).length,
+        shown: entries.filter((entry) => shown(entry.mesh)).length,
         writes,
         states: entries.map((entry) => ({ id: entry.cover.id, kind: entry.cover.kind, state: entry.state, material: entry.material })),
       };

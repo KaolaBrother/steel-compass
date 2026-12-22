@@ -1,7 +1,6 @@
 import { MeshStandardMaterial, Quaternion, Vector3 } from "@vrpai/sdk";
-import { enter, leave } from "../fx-park.mjs";
 import { hash, unitBulk } from "./explosions.mjs";
-import { createTankView, facingYaw } from "./tank-view.mjs";
+import { createTankPool, facingYaw } from "./tank-view.mjs";
 
 export const WRECKS = Object.freeze({
   cap: Object.freeze({ high: 6, medium: 4, low: 2 }),
@@ -44,16 +43,17 @@ function ballistic(h0, h1, lift, gravity) {
   return (lift + Math.sqrt(Math.max(0, lift * lift + 2 * gravity * (h0 - h1)))) / gravity;
 }
 
-export function createWrecks(scene, { explosions, height = () => 0, open = () => true, look = null } = {}) {
+export function createWrecks(scene, { explosions, height = () => 0, open = () => true, look = null, tanks = createTankPool({ scene, height, look }) } = {}) {
   const slots = [];
   const stats = { started: 0, landed: 0, sunk: 0, evicted: 0 };
   const axis = new Vector3();
   const spin = new Quaternion();
+  const tilt = new Quaternion();
+  const at = new Vector3();
   let serial = 0;
 
   function end(slot) {
-    leave(slot.view.root);
-    leave(slot.turret.mesh);
+    tanks.giveBack(slot.view);
     slot.view = null;
     slot.turret = null;
   }
@@ -96,14 +96,14 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
     const slot = claim();
     serial += 1;
     const bulk = unitBulk(kind);
-    const view = createTankView({ kind, id: `wreck:${slot.index}`, height, look });
+    const view = tanks.borrow(kind, `wreck:${slot.index}`);
+    if (!view) return false;
     view.pose({ ...pose, vx: 0, vy: 0 });
     const hull = view.meshes[0];
     const mesh = view.turret;
     const yaw = view.root.rotation.y;
     const ring = { x: view.root.position.x + Math.sin(yaw) * mesh.position.z, y: view.root.position.y + mesh.position.y, z: view.root.position.z + Math.cos(yaw) * mesh.position.z };
-    view.slope.remove(mesh);
-    for (const m of [...view.meshes.slice(0, 3), mesh]) m.material = slot.material;
+    view.dress(slot.material);
     const flight = aim(ring.x, ring.z, bulk);
     const foot = -span(mesh.geometry).low + 0.08;
     const to = flight
@@ -116,6 +116,7 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
       age: 0,
       view,
       base: view.root.position.y,
+      frame: new Quaternion().copy(view.root.quaternion).multiply(view.slope.quaternion).invert(),
       ring,
       depth: Math.max(span(hull.geometry).high, 0.6) + 0.4,
       burn: WRECKS.burn[explosions.level()],
@@ -132,17 +133,16 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
         yaw: new Quaternion().setFromAxisAngle(UP, facingYaw(pose.tx, pose.ty)),
         trailAt: 0,
         landed: false,
+        still: false,
       },
     });
     slot.material.emissiveIntensity = WRECKS.glow.intensity;
-    placeTurret(slot, 0);
-    enter(scene, view.root);
-    enter(scene, mesh);
+    placeTurret(slot);
     stats.started += 1;
     return true;
   }
 
-  function placeTurret(slot, sunk) {
+  function placeTurret(slot) {
     const T = WRECKS.turret;
     const t = slot.turret;
     const k = Math.min(1, slot.age / t.time);
@@ -151,10 +151,16 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
     const extra = hop * T.hop.drift * t.hop;
     let y = t.to.y + Math.sin(hop * Math.PI) * 0.12 * t.hop;
     if (k < 1) y = t.from.y + T.lift * slot.age - 0.5 * T.gravity * slot.age * slot.age;
-    t.mesh.position.set(t.from.x + (t.to.x - t.from.x) * k + t.ux * extra, y - sunk, t.from.z + (t.to.z - t.from.z) * k + t.uy * extra);
+    t.x = t.from.x + (t.to.x - t.from.x) * k + t.ux * extra;
+    t.y = y;
+    t.z = t.from.z + (t.to.z - t.from.z) * k + t.uy * extra;
+    const root = slot.view.root.position;
+    at.set(t.x - root.x, t.y - slot.base, t.z - root.z).applyQuaternion(slot.frame);
+    t.mesh.position.set(at.x, at.y, at.z);
     const angle = k * (Math.PI * 2 + T.tilt) + Math.sin(hop * Math.PI) * T.hop.tilt * t.hop;
     axis.set(t.uy, 0, -t.ux);
-    t.mesh.quaternion.copy(spin.setFromAxisAngle(axis, angle).multiply(t.yaw));
+    t.mesh.quaternion.copy(tilt.copy(slot.frame).multiply(spin.setFromAxisAngle(axis, angle)).multiply(t.yaw));
+    t.still = k >= 1 && hop >= 1;
     return k < 1;
   }
 
@@ -172,13 +178,13 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
       }
       const s = sinking > 0 ? (sinking / WRECKS.sink) ** 2 * slot.depth : 0;
       if (s > 0) slot.view.root.position.y = slot.base - s;
-      const flying = placeTurret(slot, s);
+      const flying = slot.turret.still ? false : placeTurret(slot);
       const heat = Math.max(0, 1 - slot.age / WRECKS.glow.seconds);
       slot.material.emissiveIntensity = WRECKS.glow.intensity * heat * heat;
       const t = slot.turret;
       if (flying && level !== "low" && slot.age >= t.trailAt) {
         t.trailAt = slot.age + WRECKS.turret.trail;
-        explosions.puff(t.mesh.position.x, t.mesh.position.y, t.mesh.position.z, 0.55);
+        explosions.puff(t.x, t.y, t.z, 0.55);
       }
       if (!flying && !t.landed) {
         t.landed = true;

@@ -3,6 +3,7 @@ import test from "node:test";
 import { Scene } from "@vrpai/sdk";
 import { COMBAT_FX_CAP, createCombatFx } from "./combat-fx.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
+import { shown } from "./fx-park.mjs";
 
 function makeFx() {
   const scene = new Scene();
@@ -11,7 +12,7 @@ function makeFx() {
 }
 
 function visibleFx(scene) {
-  return scene.children.filter((child) => child.name.startsWith("fx:combat:") && child.visible !== false);
+  return scene.children.filter((child) => child.name.startsWith("fx:combat:") && shown(child) && child.visible);
 }
 
 test("non-lethal shell events are owned by shell fx while blocked hits keep their shield cue", () => {
@@ -30,9 +31,10 @@ test("non-lethal shell events are owned by shell fx while blocked hits keep thei
   assert.equal(visibleFx(scene).length, 0);
   const blocked = fx.handleEvents([{ type: "tank-hit", x: 0.5, y: 0.5, target: "player", blocked: true, destroyed: false }]);
   assert.equal(blocked, true);
+  fx.update(0.01);
   assert.equal(visibleFx(scene).length, 2);
   const snap = fx.snapshot();
-  assert.equal(snap.live.total, visibleFx(scene).length);
+  assert.equal(snap.live.total, 2);
   assert.ok(snap.live.box > 0 && snap.live.card > 0);
   assert.ok(snap.pool.box <= COMBAT_FX_CAP.box);
   assert.ok(snap.pool.card <= COMBAT_FX_CAP.card);
@@ -43,6 +45,8 @@ test("leaves share the unit fx geometries and a fixed material set", () => {
   fx.handleEvents([
     { type: "tank-hit", x: 0.5, y: 0.5, target: "player", blocked: true, destroyed: false },
   ]);
+  fx.update(0.01);
+  assert.ok(visibleFx(scene).length > 0);
   const sharedBox = uv2BoxGeometry(1, 1, 1);
   const sharedCard = flatCardGeometry(1, 1);
   for (const mesh of visibleFx(scene)) {
@@ -51,13 +55,13 @@ test("leaves share the unit fx geometries and a fixed material set", () => {
   assert.ok(fx.snapshot().materials <= 16);
 });
 
-test("clear removes every pooled leaf from the scene", () => {
+test("clear hides every batch and empties the pools", () => {
   const { scene, fx } = makeFx();
   fx.handleEvents([{ type: "tank-hit", x: 0, y: 0, target: "player", blocked: true, destroyed: false }]);
   fx.update(0.01);
   assert.ok(visibleFx(scene).length > 0);
   fx.clear();
-  assert.equal(scene.children.filter((child) => child.name.startsWith("fx:combat:")).length, 0);
+  assert.equal(visibleFx(scene).length, 0);
   const snap = fx.snapshot();
   assert.equal(snap.live.total, 0);
   assert.equal(snap.pool.box, 0);

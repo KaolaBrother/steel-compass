@@ -83,8 +83,8 @@ test("the shelling ring sits on the marked ground for its salvo, quickens toward
   assert.ok(ring.mesh.material.opacity > early);
   ring.sync({ ...mark, x: 8, salvo: 2, until: 20 }, 18);
   assert.equal(ring.mesh.position.x, 8);
-  assert.equal(scene.children.length, 1);
+  assert.deepEqual([scene.children.length, ring.mesh.visible], [1, true]);
   ring.sync(null, 21);
-  assert.equal(scene.children.length, 0);
+  assert.deepEqual([scene.children.length, ring.mesh.visible], [1, false]);
   assert.equal(ring.snapshot().shown, 2);
 });

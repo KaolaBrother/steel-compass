@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { dronePose } from "../../slice/drone.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, stow } from "../fx-park.mjs";
 import { circleRing, createBuilder, toGeometry } from "./mesh-builder.mjs";
 
 export const DRONE_VIEW = Object.freeze({
@@ -50,6 +50,10 @@ export function createDroneView(scene, { height = () => 0 } = {}) {
     for (let k = from; k < meshes.length; k += 1) leave(meshes[k]);
   }
 
+  function prepare(count) {
+    for (let k = 0; k < count; k += 1) stow(scene, mesh(k));
+  }
+
   function frame({ drones, player, time, targets = [] }) {
     if (!player || !drones) return park();
     drones.forEach((drone, index) => {
@@ -73,5 +77,5 @@ export function createDroneView(scene, { height = () => 0 } = {}) {
     material.dispose?.();
   }
 
-  return { frame, park, dispose, meshes };
+  return { prepare, frame, park, dispose, meshes };
 }

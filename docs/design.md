@@ -318,6 +318,28 @@ To tune a stage, edit its one theme entry or its look constants and recapture; d
 hard-code a place colour in a mesh or effect. `node --test web/stage-themes.test.mjs`
 checks the table's completeness, the mid-value ground and the no-leak property.
 
+## The scene stands still during a fight
+
+In Safari, adding or removing one engine node costs the page 2 to 6 ms on a desktop chip and
+more on a phone, and the first draw of a new material can stop a frame while its pipeline is
+built. A fight therefore adds and removes nothing (#213). Three rules keep it so:
+
+- **Everything a stage can show is in the scene before it starts, hidden.**
+  [`web/fx-park.mjs`](../web/fx-park.mjs) owns that: `stow` adds a node hidden, `enter` shows it
+  and `leave` hides it in place. Every effect module has a `prepare` that stows its usual number.
+  The engine draws a node that was created hidden until it is told again, so the page calls
+  `settleJoined` around each commit to repeat the order.
+- **Small pieces are drawn in batches.** [`web/fx-batch.mjs`](../web/fx-batch.mjs) gives one
+  instanced mesh to all shells, sparks, chips, flames, smoke puffs, scorch marks or track marks
+  of one material; each frame draws what is live and shrinks the rest to specks. The engine
+  ignores a per-instance opacity, so pieces that fade are spread over a few opacity steps, and
+  hot chips and flames shrink out.
+- **Tanks and wrecks share one stock.** `createTankPool` in
+  [`web/arena/tank-view.mjs`](../web/arena/tank-view.mjs) builds the units that
+  [`web/arena/tank-roster.mjs`](../web/arena/tank-roster.mjs) reads from the stage's waves, at
+  most `ARENA_VIEW.budget.tankStock`. A spawn takes a spare of its kind, and a wreck borrows the
+  dead unit's own view in a charred material and gives it back when it has sunk.
+
 ## The light budget and the quality tiers
 
 There are eight dynamic lights, owned by one pool in
@@ -327,11 +349,16 @@ decays quadratically, frees its slot, and a higher-priority pulse replaces the w
 
 [`web/quality.mjs`](../web/quality.mjs) defines three tiers:
 
-| Tier | Lamps | Pulses | Bloom | Depth of field | Look pass | Antialias | Pixel ratio | Canvas pixels | Shadow map |
-|---|---|---|---|---|---|---|---|---|---|
-| `high` | 4 | yes | yes | yes | yes | FXAA | at most 2 | at most 2 073 600 | at most 2048 |
-| `medium` | 2 | no | no | no | yes | FXAA | at most 1.5 | at most 1 000 000 | at most 1024 |
-| `low` | 2 | no | no | no | no | none | at most 1.25 | at most 600 000 | at most 512 |
+| Tier | Lamps | Pulses | Bloom | Depth of field | Look pass | Antialias | Pixel ratio | Canvas pixels | On a handheld | Shadow map |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `high` | 4 | yes | yes | yes | yes | FXAA | at most 2 | at most 2 073 600 | at most 1 200 000 | at most 2048 |
+| `medium` | 2 | no | no | no | yes | FXAA | at most 1.5 | at most 1 000 000 | at most 850 000 | at most 1024 |
+| `low` | 2 | no | no | no | no | none | at most 1.25 | at most 600 000 | at most 600 000 | at most 512 |
+
+A handheld (`handheldDevice`) is a touch device with a coarse primary pointer whose screen's
+short side is at most 810 px: a phone or a small pad. It keeps its tier's effects and draws
+fewer pixels, because its glass is small and dense and its GPU also has to stay cool (#213).
+The HUD is page text and stays at the screen's full sharpness.
 
 `high` is the picture the game is authored for. `medium` is the tier #185 measured on the
 iPad mini (#200): it keeps the look pass and FXAA and gives up the glow, depth of field, two

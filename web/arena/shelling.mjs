@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { OBJECTIVES } from "../../slice/tuning.mjs";
-import { enter, leave } from "../fx-park.mjs";
+import { enter, leave, shown, stow } from "../fx-park.mjs";
 import { createBuilder, toGeometry } from "./mesh-builder.mjs";
 
 export const SHELLING_LOOK = Object.freeze({
@@ -30,7 +30,7 @@ export function shellingRingGeometry(L = SHELLING_LOOK) {
   return toGeometry(g);
 }
 
-export function createShellingMark(scene, { height = () => 0, radius = OBJECTIVES.gunboat.blast, warn = OBJECTIVES.gunboat.warn, L = SHELLING_LOOK } = {}) {
+export function createShellingMark(scene, { name = "mark", height = () => 0, radius = OBJECTIVES.gunboat.blast, warn = OBJECTIVES.gunboat.warn, L = SHELLING_LOOK } = {}) {
   let mesh = null;
   let material = null;
   let salvo = null;
@@ -39,7 +39,7 @@ export function createShellingMark(scene, { height = () => 0, radius = OBJECTIVE
   function build() {
     material = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0xff4a14, emissiveIntensity: L.glow[0], transparent: true, opacity: L.opacity[0], depthWrite: false, roughness: 0.9, metalness: 0 });
     mesh = new Mesh(shellingRingGeometry(L), material);
-    mesh.name = "fx:arena:shelling-mark";
+    mesh.name = `fx:arena:shelling:${name}`;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
   }
@@ -50,6 +50,11 @@ export function createShellingMark(scene, { height = () => 0, radius = OBJECTIVE
   }
 
   return {
+    prepare() {
+      if (mesh) return;
+      build();
+      stow(scene, mesh);
+    },
     sync(mark, time) {
       if (!mark) {
         hide();
@@ -75,7 +80,7 @@ export function createShellingMark(scene, { height = () => 0, radius = OBJECTIVE
       return mesh;
     },
     snapshot() {
-      return { shown: stats.shown, live: mesh !== null && mesh.parent !== null && mesh.parent !== undefined, salvo };
+      return { shown: stats.shown, live: shown(mesh), salvo };
     },
   };
 }
