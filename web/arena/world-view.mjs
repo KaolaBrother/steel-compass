@@ -3,9 +3,11 @@ import { createWorld, heightAt, staticPenetration, tierAt } from "../../slice/ki
 import { crucibleSegments } from "../../slice/arena/compile.mjs";
 import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
 import { sluiceDrained, sluiceWaters, tideWaters, waterLevels } from "../../slice/world-props.mjs";
+import { createAmbience } from "./ambience.mjs";
 import { createBattleScars } from "../battle-scars.mjs";
 import { createCombatFx } from "../combat-fx.mjs";
 import { createDestructionFx } from "../destruction-fx.mjs";
+import { prefersReducedMotion } from "../feel.mjs";
 import { enter } from "../fx-park.mjs";
 import { createShellFx } from "../shell-fx.mjs";
 import { createCoverViews } from "./covers.mjs";
@@ -88,7 +90,8 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const markers = createMarkerViews(arena);
   const covers = createCoverViews(scene, arena);
   const breakables = createBreakableMeshes(arena, { look });
-  const meshes = [...statics, ...masonry.meshes, ...breakables.map((b) => b.mesh), ...toys.meshes, ...covers.meshes, ...markers.meshes];
+  const ambience = createAmbience(arena, { look, quality, isReducedMotion: isReducedMotion ?? prefersReducedMotion });
+  const meshes = [...statics, ...masonry.meshes, ...breakables.map((b) => b.mesh), ...toys.meshes, ...covers.meshes, ...markers.meshes, ...ambience.meshes];
   for (const mesh of meshes) enter(scene, mesh);
   const fires = createFirePool(scene, { lightPool, height });
   const shellFx = createShellFx(scene, { groundTop: 0, lightPool, quality });
@@ -107,6 +110,8 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   }));
   let pours = 0;
   let waterLevel = 0;
+  let levels = [];
+  const levelOf = (id) => waterLevel + (levels[id] ?? 0);
 
   function glowPour(event) {
     const at = glows.get(event.prop);
@@ -135,7 +140,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   }
 
   function syncSluices(worldState) {
-    const levels = waterLevels(arena, worldState);
+    levels = waterLevels(arena, worldState);
     for (const sl of sluices) {
       for (const role of ["drain", "flood"]) {
         const mesh = sl[role];
@@ -172,6 +177,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     sluices,
     tides,
     explosions,
+    ambience,
     wreck(kind, pose) {
       return destructionFx.calm() ? false : wrecks.start(kind, pose);
     },
@@ -199,6 +205,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       wrecks.step(dt);
       explosions.step(dt);
       scars.update(dt, enriched, null);
+      ambience.step(dt, levelOf);
       frames += 1;
       return enriched;
     },
@@ -214,6 +221,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       return true;
     },
     reset() {
+      levels = [];
       for (let id = 0; id < masonry.count; id += 1) masonry.set(id, "whole");
       syncBroken([]);
       toys.reset();
@@ -256,6 +264,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         combatFx: combatFx.snapshot(),
         destructionFx: destructionFx.snapshot(),
         wrecks: wrecks.snapshot(),
+        ambience: ambience.snapshot(),
         scars: (({ scorch, chunkScars }) => ({ scorch, chunkScars: chunkScars.length }))(scars.snapshot()),
       };
     },

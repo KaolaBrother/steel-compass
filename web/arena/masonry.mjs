@@ -15,6 +15,7 @@ export const MASONRY_LOOK = Object.freeze({
   rubble: Object.freeze({ color: Object.freeze([0.42, 0.33, 0.27]), height: 0.25 }),
   overlap: 0.06,
   park: -60,
+  hidden: 0.001,
   detail: WORLD_DETAIL.layers.masonry,
   tile: BRICK.tile,
   length: 2,
@@ -63,11 +64,15 @@ export function chunkMatrix(box, state, out = new Array(16)) {
   return out;
 }
 
-export function parkedMatrix(out = new Array(16)) {
+export function hiddenMatrix(box, out = new Array(16)) {
   out.fill(0);
-  out[0] = 1; out[5] = 1; out[10] = 1; out[15] = 1;
-  out[13] = MASONRY_LOOK.park;
+  out[0] = MASONRY_LOOK.hidden; out[5] = MASONRY_LOOK.hidden; out[10] = MASONRY_LOOK.hidden; out[15] = 1;
+  out[12] = box.x; out[13] = box.base; out[14] = box.y;
   return out;
+}
+
+export function instanceShown(matrix) {
+  return Math.hypot(matrix[0], matrix[1], matrix[2]) > MASONRY_LOOK.hidden * 10;
 }
 
 const materials = new Map();
@@ -183,7 +188,7 @@ export function createInstancedMasonry(arena, states) {
   const current = boxes.map((box) => states[box.id] ?? "whole");
   for (const box of boxes) {
     CHUNK_STATES.forEach((state, k) => {
-      meshes[k].setMatrixAt(box.id, state === current[box.id] ? chunkMatrix(box, state, scratch) : parkedMatrix(scratch));
+      meshes[k].setMatrixAt(box.id, state === current[box.id] ? chunkMatrix(box, state, scratch) : hiddenMatrix(box, scratch));
     });
   }
   let moves = 0;
@@ -192,7 +197,7 @@ export function createInstancedMasonry(arena, states) {
     if (was === state || !boxes[id]) return false;
     const from = CHUNK_STATES.indexOf(was);
     const to = CHUNK_STATES.indexOf(state);
-    if (from >= 0) meshes[from].setMatrixAt(id, parkedMatrix(scratch));
+    if (from >= 0) meshes[from].setMatrixAt(id, hiddenMatrix(boxes[id], scratch));
     if (to >= 0) meshes[to].setMatrixAt(id, chunkMatrix(boxes[id], state, scratch));
     current[id] = state;
     moves += 1;

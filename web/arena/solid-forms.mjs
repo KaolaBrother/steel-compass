@@ -48,7 +48,7 @@ export function inward(input, depth) {
   });
 }
 
-function room(ring) {
+export function room(ring) {
   const [cx, cy] = shapeCentre({ polygon: ring });
   return Math.min(...edgesOf(ring).map((e) => (e.a[0] - cx) * e.nx + (e.a[1] - cy) * e.ny));
 }

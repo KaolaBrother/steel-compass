@@ -9,7 +9,7 @@ import { createShellFx } from "./shell-fx.mjs";
 import { createCoverViews } from "./arena/covers.mjs";
 import { createExplosions } from "./arena/explosions.mjs";
 import { createDemolition, demolitionTargets } from "./arena/demolition.mjs";
-import { CHUNK_STATES } from "./arena/masonry.mjs";
+import { CHUNK_STATES, instanceShown } from "./arena/masonry.mjs";
 import { createMarkerViews, markerGeometry } from "./arena/markers.mjs";
 import { buildScene } from "./arena/scenes.mjs";
 import { meshGroups } from "./arena/readout.mjs";
@@ -90,7 +90,7 @@ function breaches(demo) {
 function shownState(view, id) {
   const out = [];
   view.masonry.meshes.forEach((mesh, k) => {
-    if (mesh.getMatrixAt(id)[13] > -10) out.push(CHUNK_STATES[k]);
+    if (instanceShown(mesh.getMatrixAt(id))) out.push(CHUNK_STATES[k]);
   });
   return out;
 }
@@ -99,8 +99,9 @@ test("after N breaches the scene holds exactly the predicted mesh count and ever
   const restore = withCanvas();
   try {
     const w = setup({ only: "chunk", dummies: false, cycle: Infinity });
-    const statics = w.view.meshes.length - B.masonryMeshes - w.view.toys.meshes.length;
-    const predicted = statics + B.masonryMeshes + ARENA_BUDGET.props + (w.view.toys.fixtures ? 1 : 0);
+    const statics = w.view.meshes.length - B.masonryMeshes - w.view.toys.meshes.length - w.view.ambience.meshes.length;
+    assert.ok(w.view.ambience.meshes.length <= 4);
+    const predicted = statics + w.view.ambience.meshes.length + B.masonryMeshes + ARENA_BUDGET.props + (w.view.toys.fixtures ? 1 : 0);
     assert.ok(statics <= B.staticMeshes);
     assert.equal(w.view.toys.toys.length, ARENA_BUDGET.props);
     assert.ok(w.view.toys.meshes.length <= B.toyMeshes + B.fixtureMeshes);
