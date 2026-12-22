@@ -6,6 +6,7 @@ import { mutatorChoice } from "../../slice/mutators.mjs";
 import { LABELS, formatDuration } from "../../slice/screens.mjs";
 import { iconSvg, medalIcon } from "../icons.mjs";
 import { stageTheme } from "../stage-themes.mjs";
+import { STORY_LABELS } from "../story/layer.mjs";
 import { createQualityControl } from "./quality-control.mjs";
 
 export const MAP_LABELS = Object.freeze({
@@ -223,6 +224,7 @@ export function createCampaignMenu(host, options = {}) {
   const onStory = options.onStory ?? (() => {});
   const onStart = options.onStart ?? (() => {});
   const onGauntlet = options.onGauntlet ?? (() => {});
+  const tales = options.tales ?? null;
 
   host.textContent = "";
   host.classList.add("campaign-map");
@@ -279,7 +281,7 @@ export function createCampaignMenu(host, options = {}) {
   const story = element(document, "section", "amap-story");
   const storyButton = button("button button-primary amap-story-start", "story", undefined, () => {
     if (storyEntry === null) records.restartStory();
-    onStory();
+    onStory(shownEntry);
   });
   const where = element(document, "span", "amap-story-where");
   if (storyEntry === null) where.textContent = MAP_LABELS.againNote;
@@ -342,12 +344,14 @@ export function createCampaignMenu(host, options = {}) {
 
   const side = element(document, "div", "amap-side");
   side.append(difficultyRow, qualityControl.row, links);
+  if (tales !== null) qualityControl.row.after(tales.settings);
   home.append(wordmark, tagline, story, side);
 
   const review = element(document, "div", "amap-review");
   review.hidden = true;
   const reviewHead = element(document, "div", "amap-review-head");
   reviewHead.append(button("button", "review-close", LABELS.back, () => showReview(false)), element(document, "h2", "section-title", MAP_LABELS.review));
+  if (tales !== null) reviewHead.append(button("button amap-prologue", "prologue", STORY_LABELS.prologue, () => tales.replayPrologue()));
   const route = element(document, "div", "campaign-route");
   route.setAttribute("role", "list");
   review.append(reviewHead, route);
@@ -419,7 +423,9 @@ export function createCampaignMenu(host, options = {}) {
   const actions = element(document, "div", "campaign-card-actions");
   const startButton = button("button button-primary campaign-card-start", "campaign-start", undefined, () => start());
   actions.append(startButton, button("button campaign-card-close", "campaign-close", LABELS.back, () => close()));
-  body.append(eyebrow, heading, stars.row, medalList, stats, note, actions);
+  const taleButton = button("button amap-tale", "campaign-tale", STORY_LABELS.replay, () => tales.replay(registeredStage(shown, registry)));
+  taleButton.hidden = true;
+  body.append(eyebrow, heading, stars.row, medalList, stats, note, taleButton, actions);
 
   host.append(home, review, card);
 
@@ -446,6 +452,7 @@ export function createCampaignMenu(host, options = {}) {
 
   function showCard(next) {
     shown = next;
+    taleButton.hidden = tales === null || shown === null || shown === "gauntlet" || !tales.hasScenes(registeredStage(shown, registry));
     card.hidden = shown === null;
     for (const layer of [home, review]) {
       if (shown === null) layer.removeAttribute("inert");

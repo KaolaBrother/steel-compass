@@ -68,6 +68,25 @@ entry's `chapter`; a chapter opens with its first registry stage.
 - **Chapter review.** 「章节回顾」 lists the passed stages under their chapters with stars and medals,
   and replays one with `?stage=N`. A replay shows no chapter card and does not go on by itself.
 
+### Scenes and battle radio
+
+`web/story/` holds the dialogue (#217): the cast and the script in
+[`cast.mjs`](../web/story/cast.mjs) and [`lines.mjs`](../web/story/lines.mjs), and
+[`layer.mjs`](../web/story/layer.mjs), the one module the page and the menu talk to.
+
+- **Scenes.** A full-screen layer over a painted backdrop for each chapter and hour, one line at a
+  time: prologue, opening, closing and epilogue. A press finishes the line, the next goes on; 「跳过」
+  or Escape ends the scene. After a recording the scene goes on by itself, without one it waits. A
+  scene plays once for each time through the story; the review offers it again.
+- **Battle radio.** `RADIO_CUES` in [`radio.mjs`](../web/story/radio.mjs) maps every cue of the
+  script to the phase clock, an event or the state of the fight; a cue marked `later` has no source
+  yet. Each line comes once a run, two at most wait, and none starts under a hint or a danger call.
+- **Portraits and voices.** `web/story/portraits/manifest.json` and `web/story/voice/manifest.json`
+  list what ships. A face that is not listed is drawn as a silhouette in the character's colour, a
+  line that is not listed is text only.
+- **Switches.** 「剧情对白」 turns scenes and radio off, 「配音」 the recordings. The 远征 has neither
+  scenes nor radio.
+
 ## The day arc and the five looks
 
 The stages run in story order in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs);
@@ -88,8 +107,8 @@ citadel and siege — and the light from [`web/stage-themes.mjs`](../web/stage-t
 | 7 | 第七关 · 运河大桥 | desert | sunset | 桥头守卫 (warden) |
 | 8 | 第八关 · 河畔星堡 | river | sunset | — |
 | 9 | 第九关 · 暮色林地 | river | moon | — |
-| 10 | 第十关 · 钢铁城门 | citadel | cloud | 导弹元帅 (marshal) |
-| 11 | 第十一关 · 铸造厂 | citadel | moon | — |
+| 10 | 第十关 · 铸造厂 | citadel | moon | — |
+| 11 | 第十一关 · 钢铁城门 | citadel | cloud | 导弹元帅 (marshal) |
 | 12 | 第十二关 · 月下港湾 | siege | moon | — |
 | 13 | 第十三关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
 

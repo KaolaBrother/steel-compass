@@ -17,6 +17,7 @@ export const ARENA_RECORDS = Object.freeze({
 });
 
 export const CHAPTER_SEEN = "chapter:";
+export const SCENE_SEEN = "scene:";
 
 const HULLS = Object.freeze(LOADOUT_CHOICES.hull.map((choice) => choice.id));
 const SECRET_MEDALS = new Set(ARENA_REGISTRY.flatMap((entry) => (entry.stage.medals ?? []).filter((medal) => medal.secret === true).map((medal) => medal.id)));
@@ -50,7 +51,7 @@ function isAmount(value) {
 }
 
 function emptyRecords() {
-  return { v: ARENA_RECORDS.version, passed: [], story: null, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null };
+  return { v: ARENA_RECORDS.version, passed: [], story: null, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null, dialogue: true, voice: true };
 }
 
 function stageEntry(stars, bestScore = null, bestTime = null, medals = [], build = []) {
@@ -128,6 +129,8 @@ function cleanRecords(value, registry) {
     paint: paintById(value.paint).id,
     gauntlet: isGauntletRun(value.gauntlet, registry) ? gauntletEntry(value.gauntlet) : null,
     seeded: ["v1", "v2"].includes(value.seeded) ? value.seeded : null,
+    dialogue: value.dialogue !== false,
+    voice: value.voice !== false,
   };
 }
 
@@ -229,6 +232,12 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     return next;
   }
 
+  function setSwitch(key, on) {
+    data[key] = on === true;
+    write();
+    return data[key];
+  }
+
   const qualityMemory = {
     read() {
       try {
@@ -319,7 +328,7 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
 
   function restartStory() {
     data.story = registry[0].stage.id;
-    for (const key of Object.keys(data.seen)) if (key.startsWith(CHAPTER_SEEN)) delete data.seen[key];
+    for (const key of Object.keys(data.seen)) if (key.startsWith(CHAPTER_SEEN) || key.startsWith(SCENE_SEEN)) delete data.seen[key];
     write();
   }
 
@@ -412,6 +421,10 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     quality,
     setQuality,
     qualityMemory,
+    dialogue: () => data.dialogue,
+    setDialogue: (on) => setSwitch("dialogue", on),
+    voice: () => data.voice,
+    setVoice: (on) => setSwitch("voice", on),
     service,
     addService,
     paints,

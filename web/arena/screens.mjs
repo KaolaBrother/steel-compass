@@ -191,7 +191,7 @@ export function showStageRefusal(root, model) {
   return panel;
 }
 
-export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {}, onMenu = () => {}, quality = null }) {
+export function createArenaScreens(root, { onResume, onRestart, onPause, onNext = () => {}, onMenu = () => {}, quality = null, storyRow = null }) {
   const L = ARENA_SCREEN_LABELS;
   root.classList.add("screens");
 
@@ -204,6 +204,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   node(chapter, "arena-skip", "p", L.passChapter);
   chapter.addEventListener("click", () => passChapter());
   let chapterDone = null;
+  let nextText = null;
 
   const intro = node(root, "intro-card arena-intro", "section");
   intro.hidden = true;
@@ -229,6 +230,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   button(pauseCard, L.menu, "", onMenu);
   const qualityControl = quality ? createQualityControl(document, { value: quality.value, onChange: quality.onChange }) : null;
   if (qualityControl) pauseCard.append(qualityControl.row);
+  if (storyRow) pauseCard.append(storyRow);
 
   const over = node(root, "panel panel-game-over arena-over", "section");
   over.hidden = true;
@@ -275,7 +277,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   function stay() {
     if (nextLeft === null || tally.elapsed <= tallyDuration(tally.model)) return false;
     nextLeft = null;
-    nextButton.textContent = L.next;
+    nextButton.textContent = nextText ?? L.next;
     return true;
   }
 
@@ -355,9 +357,10 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
     intro.hidden = false;
   }
 
-  function showResults(model, { next = null, last = false, lastText = null, nextSeconds = null } = {}) {
+  function showResults(model, { next = null, last = false, lastText = null, nextSeconds = null, ending = null } = {}) {
+    nextText = ending;
     nextButton.hidden = next === null;
-    nextButton.textContent = L.next;
+    nextButton.textContent = nextText ?? L.next;
     nextLeft = next === null ? null : nextSeconds;
     replayButton.classList.toggle("button-primary", next === null);
     lastLine.textContent = lastText ?? L.lastStage;
@@ -422,7 +425,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
       if (nextLeft === null) return;
       nextLeft -= dt;
       if (nextLeft > 0) {
-        const label = L.nextIn(Math.ceil(nextLeft));
+        const label = nextText === null ? L.nextIn(Math.ceil(nextLeft)) : `${nextText}（${Math.ceil(nextLeft)}）`;
         if (nextButton.textContent !== label) nextButton.textContent = label;
         return;
       }

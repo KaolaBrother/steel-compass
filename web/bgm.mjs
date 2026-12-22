@@ -8,6 +8,7 @@ export const PAUSE_FILTER_HZ = 900;
 export const OPEN_FILTER_HZ = 18000;
 export const MENU_LEVEL = 0.5;
 export const DUCK_LEVEL = 0.5012;
+export const TALK_LEVEL = 0.4;
 export const DUCK_SECONDS = 0.4;
 export const CROSSFADE_SECONDS = 0.6;
 export const FILTER_TAU = 0.08;
@@ -142,6 +143,7 @@ export function createBgm(options = {}) {
   let paused = false;
   let muted = false;
   let hidden = false;
+  let talking = false;
   let unlocked = false;
   let gestureSeen = false;
   let owner = -1;
@@ -441,7 +443,7 @@ export function createBgm(options = {}) {
 
   function desiredLevel() {
     if (scene === "off") return 0;
-    return volume * (scene === "menu" ? MENU_LEVEL : 1);
+    return volume * (scene === "menu" ? MENU_LEVEL : 1) * (talking ? TALK_LEVEL : 1);
   }
 
   function shouldPlay() {
@@ -614,6 +616,7 @@ export function createBgm(options = {}) {
     if (!shouldPlay()) return 0;
     let level = volume * (scene === "menu" ? MENU_LEVEL : 1);
     if (plainDuck) level *= DUCK_LEVEL;
+    if (talking) level *= TALK_LEVEL;
     return level;
   }
 
@@ -703,6 +706,13 @@ export function createBgm(options = {}) {
     update();
   }
 
+  function setTalking(value) {
+    const next = Boolean(value);
+    if (next === talking) return;
+    talking = next;
+    update();
+  }
+
   function duck(seconds = DUCK_SECONDS) {
     const hold = Number.isFinite(seconds) ? Math.max(0.05, seconds) : DUCK_SECONDS;
     if ((routed || buffered) && ctx !== null && duckGain !== null) {
@@ -732,6 +742,7 @@ export function createBgm(options = {}) {
       stage,
       scene,
       paused,
+      talking,
       track,
       path: track === null ? null : bgmTrackPath(track),
       source: decks.find((deck) => deck.playing)?.path ?? null,
@@ -778,6 +789,7 @@ export function createBgm(options = {}) {
     setPaused,
     setMuted,
     setBackgrounded,
+    setTalking,
     duck,
     snapshot,
     context() {
