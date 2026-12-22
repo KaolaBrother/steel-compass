@@ -1,6 +1,6 @@
 import { navCellIndex } from "../arena/compile.mjs";
 import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
-import { SIM, TANK, TROOPS, difficultyPace } from "../tuning.mjs";
+import { COMPANIONS, SIM, TANK, TROOPS, difficultyPace } from "../tuning.mjs";
 import { canSee } from "./perception.mjs";
 import { createNavigator, faceMove, hazardEscape, navigate } from "./steering.mjs";
 
@@ -33,12 +33,28 @@ function hostile(tank, t) {
   return t.sp > 0 && t.faction !== tank.faction && t.hidden !== true && t.invincible !== Infinity;
 }
 
-function pickTarget(planner, tank, tanks, held) {
+export function menaceOf(tank) {
+  const { menace, ace, boss } = COMPANIONS.mark;
+  return (tank.boss ? boss : menace[tank.unit] ?? 0) + (tank.ace === undefined ? 0 : ace);
+}
+
+function sightOf(order) {
+  return order.sight ?? TROOPS.sight;
+}
+
+function pull(order, t, d, held) {
+  if (d > sightOf(order)) return 0;
+  const drawn = t.draw !== undefined && d <= t.draw ? d : 0;
+  return order.keen === true ? drawn + menaceOf(t) + (held ? COMPANIONS.mark.keep : 0) : drawn;
+}
+
+function pickTarget(planner, tank, tanks, { order, target: held }) {
   let best = null;
-  let bestD = TROOPS.sight + EPS;
+  let bestD = sightOf(order) + EPS;
   for (const t of tanks) {
     if (!hostile(tank, t)) continue;
-    const d = far(tank, t) - (t.id === held ? TROOPS.keep : 0);
+    const away = far(tank, t);
+    const d = away - (t.id === held ? TROOPS.keep : 0) - pull(order, t, away, t.id === held);
     if (d >= bestD || !canSee(planner, tank, t)) continue;
     best = t;
     bestD = d;
@@ -50,7 +66,7 @@ function watch(planner, troop, tank, tanks, time, step) {
   const held = troop.target === null ? null : tanks.find((t) => t.id === troop.target && hostile(tank, t)) ?? null;
   if (held !== null && (step + tank.id) % LOOK !== 0) return held;
   if (held === null && troop.target === null && (step + tank.id) % LOOK !== 0) return null;
-  const next = pickTarget(planner, tank, tanks, troop.target);
+  const next = pickTarget(planner, tank, tanks, troop);
   if (next === null) troop.target = null;
   else if (next.id !== troop.target) {
     troop.target = next.id;

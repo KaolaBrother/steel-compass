@@ -71,13 +71,16 @@ The arena page modules live in `arena/`:
   no charge a tap only calls `onEmpty`, which shakes the button. There is no aim
   line. Touch controls appear on a coarse pointer or after the first touch. On a
   gamepad the left stick drives, the right stick turns the turret and buttons
-  6/2 lay a mine and call support.
+  6/2 lay a mine and call support. E, button 3 or a tap on the companion's plate
+  tells it to follow or to hold.
 - `arena/drone-view.mjs` — the procedural drone that circles the player tank; the
   slice's `slice/drone.mjs` fires it.
 - `arena/minimap.mjs` — terrain, player heading, enemies, gates and objectives.
 - `arena/loadout-fx.mjs` — support effects, including missile strikes and bomber passes.
 - `arena/tower-view.mjs` — the launch tower beside the base, its hatch and the launch flash.
 - `arena/turret-view.mjs` — the placed turrets, their health bars and their unfolding.
+- `arena/companion-view.mjs` and `arena/companion-face.mjs` — the companion's mark, order
+  sign and repair ring, and its portrait or icon.
 - `arena/stage-route.mjs` — the `?stage`/`?run`/`?day` URL contract and page
   titles (`钢铁罗盘 · <title>`).
 - `arena/world-mesh.mjs` and the look modules `arena/courtyard.mjs`,

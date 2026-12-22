@@ -2,7 +2,8 @@ import { createWarden, interruptWarden, wardenAction, wardenAfterDrive, wardenBe
 import { createMarshal, interruptMarshal, marshalAction, marshalBroken, marshalCause, marshalDown, marshalFire, marshalHits, marshalPhase, marshalSummary } from "./marshal.mjs";
 import { createCrown, crownAction, crownBroken, crownCause, crownDown, crownFire, crownHits, crownImpact, crownPhase, crownSummary, interruptCrown } from "./crown.mjs";
 import { createTrain, interruptTrain, trainAction, trainAfterDrive, trainBeforeDrive, trainBroken, trainCause, trainDown, trainHits, trainImpact, trainLive, trainPhase, trainSummary } from "./train.mjs";
-import { CROWN, MARSHAL, TRAIN, WARDEN } from "./tuning.mjs";
+import { createHive, hiveAction, hiveAfterDrive, hiveBeforeDrive, hiveBroken, hiveCause, hiveDown, hiveFire, hiveHits, hiveImpact, hiveLive, hivePhase, hiveSummary, interruptHive } from "./hive.mjs";
+import { CROWN, HIVE, MARSHAL, TRAIN, WARDEN } from "./tuning.mjs";
 
 const none = () => {};
 
@@ -71,6 +72,23 @@ export const BOSS_KINDS = Object.freeze({
     down: trainDown,
     cause: trainCause,
     summary: trainSummary,
+  }),
+  hive: Object.freeze({
+    spec: HIVE,
+    create: createHive,
+    live: hiveLive,
+    action: hiveAction,
+    beforeDrive: hiveBeforeDrive,
+    afterDrive: hiveAfterDrive,
+    fire: hiveFire,
+    impact: hiveImpact,
+    hits: hiveHits,
+    interrupt: interruptHive,
+    phase: hivePhase,
+    broken: hiveBroken,
+    down: hiveDown,
+    cause: hiveCause,
+    summary: hiveSummary,
   }),
 });
 

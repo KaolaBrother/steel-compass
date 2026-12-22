@@ -418,7 +418,8 @@ export function applyDamage(tank, damage, events, info) {
     return false;
   }
   const floored = tank.spFloor !== undefined;
-  const worn = tank.tough ? damage / tank.tough : damage;
+  const met = tank.tough ? damage / tank.tough : damage;
+  const worn = tank.spotted ? met * tank.spotted : met;
   const dealt = floored && tank.sp - tank.spFloor < worn ? Math.max(0, tank.sp - tank.spFloor) : worn;
   const sp = tank.sp - dealt;
   tank.sp = sp > 0 ? sp : 0;

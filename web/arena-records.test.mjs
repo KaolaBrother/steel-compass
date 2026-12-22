@@ -254,10 +254,10 @@ test("the chosen loadout is kept, and a choice the stars do not buy falls back t
   const records = createArenaRecords({ storage });
   assert.ok(records.stars() >= UNLOCKS.gun.autocannon.stars && records.stars() < UNLOCKS.hull.bastion.stars);
   assert.deepEqual(records.setLoadout({ hull: "bastion", gun: "autocannon", drone: "laser", support: "smoke" }), { hull: "vanguard", gun: "autocannon", drone: "gun", support: "missiles" }, "smoke is gone: an old choice becomes missiles");
-  assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "autocannon", drone: "gun", support: "missiles" });
+  assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "autocannon", drone: "gun", support: "missiles", companion: "sparrow" }, "the first friend comes along once she is there");
   const all = createArenaRecords({ storage, search: "?stage=1&unlock=all" });
   assert.deepEqual(all.setLoadout({ hull: "bastion", gun: "railgun", drone: "micro", support: "air" }), { hull: "bastion", gun: "railgun", drone: "micro", support: "air" });
-  assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "cannon", drone: "gun", support: "air" }, "the unlock-all view does not buy what the stars do not");
+  assert.deepEqual(createArenaRecords({ storage }).loadout(), { hull: "vanguard", gun: "cannon", drone: "gun", support: "air", companion: "sparrow" }, "the unlock-all view does not buy what the stars do not");
 });
 
 test("records survive a storage that throws", () => {

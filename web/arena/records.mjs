@@ -1,4 +1,5 @@
 import { ARENA_REGISTRY, LEGACY_STAGE_IDS } from "../../slice/arenas/registry.mjs";
+import { COMPANION_IDS, companionGate, openCompanions } from "../../slice/companions.mjs";
 import { LOADOUT_CHOICES, normalizeLoadout } from "../../slice/loadout.mjs";
 import { parseGauntlet, serializeGauntlet } from "../../slice/gauntlet.mjs";
 import { serviceRank } from "../../slice/service.mjs";
@@ -101,6 +102,11 @@ function byStageId({ unlockedThrough, stages }) {
   };
 }
 
+function keptLoadout(value) {
+  const kit = normalizeLoadout(value);
+  return value?.companion === "none" ? { ...kit, companion: "none" } : kit;
+}
+
 function cleanRecords(value, registry) {
   const stages = {};
   for (const [id, entry] of Object.entries(value.stages)) {
@@ -122,7 +128,7 @@ function cleanRecords(value, registry) {
     story: isId(value.story) ? value.story : null,
     stages,
     seen,
-    loadout: normalizeLoadout(value.loadout),
+    loadout: keptLoadout(value.loadout),
     difficulty: difficultyKey(value.difficulty),
     quality: qualitySetting(value.quality),
     service,
@@ -198,13 +204,26 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     return unlockAll ? Infinity : medalTotal(data.stages);
   }
 
-  function loadout() {
-    return normalizeLoadout(data.loadout, { stars: stars() });
+  function companions() {
+    return {
+      open: unlockAll ? [...COMPANION_IDS] : openCompanions(passed(), registry),
+      gates: Object.fromEntries(COMPANION_IDS.map((who) => [who, companionGate(who, registry)?.number ?? null])),
+    };
   }
 
-  function setLoadout(next) {
-    const clean = normalizeLoadout(next, { stars: stars() });
-    data.loadout = clean;
+  function loadout() {
+    const { open } = companions();
+    const kit = normalizeLoadout(data.loadout, { stars: stars(), companions: open });
+    return data.loadout.companion === undefined && open.length > 0 ? { ...kit, companion: open[0] } : kit;
+  }
+
+  function setLoadout(next, { out = [] } = {}) {
+    const { open } = companions();
+    const clean = normalizeLoadout(next, { stars: stars(), companions: open });
+    const before = data.loadout.companion;
+    const asked = next?.companion === "none" && !out.includes(before) && open.some((who) => !out.includes(who)) ? "none" : before;
+    const companion = clean.companion ?? asked;
+    data.loadout = companion === undefined ? clean : { ...clean, companion };
     write();
     return clean;
   }
@@ -414,6 +433,7 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
   return {
     stars,
     medals,
+    companions,
     loadout,
     setLoadout,
     difficulty,

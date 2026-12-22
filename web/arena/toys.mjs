@@ -3,6 +3,7 @@ import { createWorld, heightAt } from "../../slice/kinematics.mjs";
 import { ARENA, ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
 import { collapseSlab, crucibleSegments, turntableParapets } from "../../slice/arena/compile.mjs";
 import { sluiceClosure, tideLevel, turntableAngle } from "../../slice/world-props.mjs";
+import { palm } from "./desert.mjs";
 import { createBuilder, shapeRing, toGeometry } from "./mesh-builder.mjs";
 
 const DEG = Math.PI / 180;
@@ -183,8 +184,16 @@ function sluiceBody(prop, world) {
   return { g, pivot: [ox, oy], base };
 }
 
-function toppleBody(prop) {
-  if (prop.form === "tree") return treeBody(prop);
+function palmBody(prop) {
+  const look = TOY_LOOK.tree;
+  const g = createBuilder();
+  palm(g, 0, 0, 0, PROPS.topple.length[prop.form] - 0.5, prop.id);
+  g.prism(ring(0, 0, look.trunk + 0.06, 8), look.markAt, look.markAt + look.markHeight, look.mark);
+  return { g };
+}
+
+function toppleBody(prop, dress) {
+  if (prop.form === "tree") return dress === "oasis" ? palmBody(prop) : treeBody(prop);
   const look = TOY_LOOK.topple;
   const length = PROPS.topple.length[prop.form];
   const half = look.width / 2;
@@ -374,7 +383,7 @@ function collapseBody(prop, world) {
   return { g, pivot: [ox, oy], base, slide: [sx - ox, sy - oy] };
 }
 
-function bodyOf(prop, world) {
+function bodyOf(prop, world, look) {
   if (prop.kind === "tide") return tideBody();
   if (prop.kind === "collapse") return collapseBody(prop, world);
   if (prop.kind === "turntable") return turntableBody(prop, world);
@@ -382,7 +391,7 @@ function bodyOf(prop, world) {
   if (prop.kind === "pipeline") return pipelineBody(prop, world);
   if (prop.kind === "barrel") return barrelBody();
   if (prop.kind === "ammo-dump") return dumpBody();
-  if (prop.kind === "topple") return toppleBody(prop);
+  if (prop.kind === "topple") return toppleBody(prop, look);
   if (prop.kind === "barrier") return barrierBody(prop, world);
   if (prop.kind === "bridge") return bridgeBody(prop, world);
   if (prop.kind === "emplacement") return emplacementBody();
@@ -471,8 +480,8 @@ export function fixtureBuilder(arena, world) {
   return g;
 }
 
-function createToy(prop, world) {
-  const body = bodyOf(prop, world);
+function createToy(prop, world, look) {
+  const body = bodyOf(prop, world, look);
   const mesh = new Mesh(toGeometry(body.g), toyMaterial("toy"));
   mesh.name = `arena:toy:${prop.id}:${prop.kind}`;
   mesh.castShadow = true;
@@ -689,9 +698,9 @@ const MOVING = Object.freeze({
 
 const INITIAL = Object.freeze({ tide: Object.freeze({ state: "high", t: 0 }), collapse: Object.freeze({ state: "standing", t: 0 }) });
 
-export function createToyViews(arena) {
+export function createToyViews(arena, { look = null } = {}) {
   const world = createWorld(arena);
-  const toys = arena.view.props.map((index) => createToy(arena.props[index], world));
+  const toys = arena.view.props.map((index) => createToy(arena.props[index], world, look));
   const fixtures = fixtureBuilder(arena, world);
   let fixtureMesh = null;
   if (fixtures.vertexCount > 0) {

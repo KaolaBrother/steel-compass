@@ -12,6 +12,7 @@ import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
 import { createPlanner, findPath, lineOfSight } from "./nav.mjs";
 import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, LANES, NAV_COST, OBJECTIVES, PICKUP, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { DUEL_SPECS } from "./duel.mjs";
+import { lakeOf } from "./hive.mjs";
 import { railOf, trackAt } from "./train.mjs";
 import { turretCap, turretsOf } from "./turrets.mjs";
 import { CARDS } from "./upgrades.mjs";
@@ -598,6 +599,7 @@ function crownOpen(p, boss) {
   return boss.weak.side === 0 ? zone === "rear" : zone !== "front";
 }
 
+const HIVE_SIM = Object.freeze({ sky: 13, crew: 12, behind: 4.6, weave: 1.1, duck: 8 });
 export const TRAIN_SIM = Object.freeze({ ahead: 11, clear: 3.6, stand: 8, near: 4, weave: 1.4 });
 
 function offRail(sim, train, x, y) {
@@ -648,10 +650,43 @@ function trainHunt(sim, navigator, train) {
   return { move, aim, assist: true, fire: aligned };
 }
 
+function hiveHunt(sim, navigator, hive) {
+  const { state, ctx } = sim;
+  const p = state.player;
+  const h = hive.hive;
+  const far = (t) => Math.hypot(t.x - p.x, t.y - p.y);
+  const seen = state.enemies.filter((t) => t.sp > 0 && ctx.visible(p, t)).sort((a, b) => far(a) - far(b));
+  const wasps = seen.filter((t) => t.swarm === true && far(t) <= HIVE_SIM.sky);
+  const bare = h.open || (h.ashore && armourZone(hive, p.x, p.y) !== "front");
+  const crew = seen.find((t) => t !== hive && t.swarm !== true && far(t) <= HIVE_SIM.crew) ?? null;
+  const target = (h.open ? null : wasps[0]) ?? (bare && seen.includes(hive) ? hive : null) ?? crew ?? wasps[0] ?? null;
+  const centres = lakeOf(ctx).landings.map(({ track }) => {
+    const ring = track.line.slice(1, -1);
+    return [ring.reduce((n, q) => n + q[0], 0) / ring.length, ring.reduce((n, q) => n + q[1], 0) / ring.length];
+  });
+  const loot = (state.pickups.pickups ?? []).filter((q) => q.kind === "repair" || q.kind === "shield").sort((a, b) => far(a) - far(b))[0] ?? null;
+  let goal = null;
+  if (loot !== null && p.sp <= p.spMax / 2) goal = { at: [loot.x, loot.y], radius: 0.5 };
+  else if (h.ashore) goal = { at: [hive.x - hive.fx * HIVE_SIM.behind, hive.y - hive.fy * HIVE_SIM.behind], radius: 1 };
+  else if (h.attack?.kind === "land") goal = { at: centres[h.attack.landing], radius: 1 };
+  else goal = { at: [...centres].sort((a, b) => Math.hypot(a[0] - hive.x, a[1] - hive.y) - Math.hypot(b[0] - hive.x, b[1] - hive.y))[0], radius: 1.5 };
+  const drive = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies.filter((t) => t.swarm !== true)], goal, state.time, state.step, null);
+  const turn = Math.floor(state.time / HIVE_SIM.weave) % 2 === 0 ? 1 : -1;
+  const l = far(hive) || 1;
+  const diver = h.swarm.find((w) => (w.stage === "dive" || w.stage === "mark") && Math.hypot(w.x - p.x, w.y - p.y) <= HIVE_SIM.duck);
+  const side = diver ? (p.vx * -diver.fy + p.vy * diver.fx >= 0 ? 1 : -1) : 0;
+  const move = diver ? toMove(-diver.fy * side, diver.fx * side) : drive ?? toMove((-(hive.y - p.y) * turn) / l, ((hive.x - p.x) * turn) / l);
+  const support = state.pickups.supportCharges > 0 && (h.open || state.enemies.length >= 3);
+  if (target === null) return { move, aim: null, assist: true, fire: false, support };
+  const { aim, aligned } = stageAim(p, target);
+  return { move, aim, assist: true, fire: aligned, support };
+}
+
 function huntAction(sim, navigator) {
   const { state, ctx } = sim;
   const engine = state.duel ? duelTarget(state) : null;
   if (engine?.train) return trainHunt(sim, navigator, engine);
+  if (engine?.hive) return hiveHunt(sim, navigator, engine);
   if (state.gunboat && state.gunboat.sp > 0) return gunboatAction(sim, navigator, state.gunboat);
   const p = state.player;
   const objective = state.objective;
@@ -1391,7 +1426,7 @@ export const CAMPAIGN_SIM = Object.freeze({
     Object.freeze({ from: 7, to: 9, clear: Object.freeze([0.56, 0.86]), lives: 2 }),
     Object.freeze({ from: 10, to: 10, clear: Object.freeze([0.46, 0.8]), lives: 2 }),
   ]),
-  duels: Object.freeze({ train: 0.9, warden: 0.9, marshal: 0.8, crown: 0.6 }),
+  duels: Object.freeze({ train: 0.9, hive: 0.7, warden: 0.9, marshal: 0.8, crown: 0.6 }),
   duelFront: 0.1,
 });
 

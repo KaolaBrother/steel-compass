@@ -1,7 +1,10 @@
 import { arenaMarkers, arenaView, createArenaSlice, stageRevision, stepArenaSlice } from "../../slice/game-slice.mjs";
 import { bigWeapon, levelsOf } from "../../slice/arsenal.mjs";
+import { companionTank } from "../../slice/companions.mjs";
+import { lakeOf } from "../../slice/hive.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
-import { LANES, LOADOUT, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
+import { along } from "../../slice/train.mjs";
+import { COMPANIONS, LANES, LOADOUT, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
 import { stormClock, stormCuts } from "../../slice/weather.mjs";
 import { collapseClock, crucibleClock, tideClock } from "../../slice/world-props.mjs";
@@ -12,11 +15,12 @@ export const ARENA_SESSION = Object.freeze({
   label: "信标",
   supplyLabel: "补给",
   targetLabel: "目标",
-  bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠", train: "装甲列车" }),
+  bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠", train: "装甲列车", hive: "蜂巢" }),
   convoyLabel: "车队",
   haulerLabel: "运输车",
   airdropLabel: "空投",
   gunboatLabel: "炮艇",
+  landingLabel: "登陆点",
   shellingLabel: "炮击",
   strongpointLabel: "据点",
   zoneLabel: "区域",
@@ -73,7 +77,7 @@ function worldClock(sim, band, state) {
 
 export function viewKindOf(tank) {
   if (tank.convoy === true) return "convoy";
-  if (isAlly(tank)) return allyKind(tank.unit);
+  if (isAlly(tank)) return allyKind(tank.companion ?? tank.unit);
   if (tank.strongpoint === true) return tank.form ?? tank.unit;
   return tank.faction === "player" ? tank.hull ?? ARENA_SESSION.playerKind : tank.unit;
 }
@@ -123,7 +127,7 @@ export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0,
 }
 
 function enemiesLeft(state) {
-  return state.enemies.filter((t) => t.unit !== "hauler" && t.unit !== "truck").length + state.director.queue.length;
+  return state.enemies.filter((t) => t.unit !== "hauler" && t.unit !== "truck" && t.swarm !== true).length + state.director.queue.length;
 }
 
 function shielded(base) {
@@ -239,10 +243,27 @@ function addInterceptCues(state, entities, markers) {
   return { note: ARENA_SESSION.roadNote(objective.down, objective.count, Math.max(0, objective.limit - objective.escaped)) };
 }
 
+function landingAhead(sim, boss) {
+  const a = boss.hive?.attack ?? null;
+  if (a?.kind !== "land" || a.stage === "ashore") return null;
+  const { name, track } = lakeOf(sim.ctx).landings[a.landing];
+  const [x, y] = along(track, track.length / 2);
+  return { x, y, name };
+}
+
 function waveClock(state) {
   const { lanes } = state;
   if (!lanes) return null;
   return { kind: "wave", seconds: Math.max(0, lanes.next - lanes.clock), total: Math.max(LANES.first, state.objective.interval) };
+}
+
+function companionChip(state) {
+  const { companion } = state;
+  if (!companion) return null;
+  const tank = companionTank(state);
+  const { name, icon } = COMPANIONS.crew[companion.who];
+  const share = tank === null ? 0 : Math.min(1, Math.max(0, tank.sp / tank.spMax));
+  return { who: companion.who, name, icon, order: companion.order, share, back: tank === null ? Math.max(1, Math.ceil(companion.backAt - state.time)) : null };
 }
 
 export function hudInput(sim, { stageLabel, level, glints = null }) {
@@ -254,7 +275,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   const field = laneField(sim);
   const push = state.objective.kind === "push";
   for (const t of state.enemies) {
-    if (t.hidden === true || (push && t.troop === true)) continue;
+    if (t.hidden === true || t.swarm === true || (push && t.troop === true)) continue;
     if (state.objective.trucks?.includes(t.id)) continue;
     if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
     const marked = state.objective.kind === "hunt" && (state.objective.targets?.includes(t.id) ?? state.objective.target === t.id);
@@ -302,6 +323,10 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   }
   if (live?.kind === "shelling" && live.mark !== null) markers.push({ x: live.mark.x, y: live.mark.y, kind: "threat", label: ARENA_SESSION.shellingLabel });
   for (const pickup of state.pickups.pickups) entities.push({ x: pickup.x, y: pickup.y, kind: "pickup" });
+  if (state.companion?.id === null && state.companion.warned && state.companion.backAt > state.time) {
+    const [x, y] = sim.ctx.compiled.markers.start;
+    markers.push({ x, y, kind: "own", label: COMPANIONS.crew[state.companion.who].name });
+  }
   const drop = state.upgrades.drop;
   if (drop && drop.phase === "ground") {
     entities.push({ x: drop.x, y: drop.y, kind: "pickup", priority: 25 });
@@ -339,6 +364,11 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     objective.sp = Math.max(0, boss.sp);
     objective.spMax = boss.spMax;
     objective.label = ARENA_SESSION.bossLabels[boss.boss] ?? ARENA_SESSION.targetLabel;
+    const beach = landingAhead(sim, boss);
+    if (beach) {
+      entities.push({ x: beach.x, y: beach.y, kind: "objective" });
+      markers.push({ x: beach.x, y: beach.y, kind: "threat", label: `${ARENA_SESSION.landingLabel} · ${beach.name}` });
+    }
   }
   const rail = railField(sim, boss);
   if (rail && rail.train.length > 0) {
@@ -371,6 +401,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     structure: { sp: Math.max(0, state.alive ? p.sp : 0), spMax: p.spMax },
     big: { charges: state.bigGun.charges, max: big.max, remaining: Math.max(0, big.recharge - state.bigGun.timer), total: big.recharge, icon: gun?.icon ?? "shell", name: gun?.name ?? null, level: lv.big },
     drone: { icon: drone?.icon ?? "drone", name: drone?.name ?? null, level: lv.drone, count: state.drones.length },
+    companion: companionChip(state),
     entities,
     markers,
     objective,

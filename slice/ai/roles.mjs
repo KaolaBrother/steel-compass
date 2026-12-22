@@ -179,7 +179,7 @@ function engage(squad, brain, tank, player, time) {
   const order = brain.order;
   order.point = null;
   order.face = null;
-  const decoy = p.sees && squad.others ? decoyMark(squad, brain, tank, player) : null;
+  const decoy = squad.others ? decoyMark(squad, brain, tank, p.sees ? player : null) : null;
   if (p.sees && decoy === null) {
     const near = inReach(brain, dist(tank.x, tank.y, player.x, player.y));
     if (!near) releaseToken(squad, brain.id, time);
@@ -198,8 +198,11 @@ function engage(squad, brain, tank, player, time) {
 }
 
 function decoyMark(squad, brain, tank, player) {
-  const reach = dist(tank.x, tank.y, player.x, player.y) * SUPPORT.turret.draw;
-  return otherMark(squad, brain, tank, squad.others.filter((t) => t.fixed === true && dist(tank.x, tank.y, t.x, t.y) < reach));
+  const reach = player === null ? 0 : dist(tank.x, tank.y, player.x, player.y) * SUPPORT.turret.draw;
+  return otherMark(squad, brain, tank, squad.others.filter((t) => {
+    const d = dist(tank.x, tank.y, t.x, t.y);
+    return (t.fixed === true && d < reach) || (t.draw !== undefined && d <= t.draw);
+  }));
 }
 
 function otherMark(squad, brain, tank, others) {

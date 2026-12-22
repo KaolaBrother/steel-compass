@@ -49,7 +49,7 @@ export const RADIO_CUES = Object.freeze({
   stunned: event((e) => e.type === "warden-charge-ended" && e.stunned === true),
   sluice: event((e) => e.type === "prop-triggered" && e.kind === "sluice" && e.state === "draining"),
   ghost: event((e) => e.type === "ghost-revealed"),
-  swarm: LATER,
+  swarm: event((e) => e.type === "duel-commitment-started" && e.kind === "swarm"),
   train: LATER,
   "ally-destroyed": event((e) => e.type === "ally-destroyed" && e.unit !== "turret"),
   "missile-wall": event((e) => e.type === "missile-wall-impact"),
@@ -58,12 +58,12 @@ export const RADIO_CUES = Object.freeze({
   "life-lost": event((e) => e.type === "player-destroyed" && e.lives > 1),
   "last-life": event((e) => e.type === "player-destroyed" && e.lives === 1),
   "beacon-low": status((state) => state.beacon != null && state.beacon.sp > 0 && state.beacon.sp <= state.beacon.spMax * RADIO.lowBeacon),
-  "man-down": LATER,
-  "man-back": LATER,
-  "wei-down": LATER,
-  "wei-back": LATER,
-  "batu-down": LATER,
-  "batu-back": LATER,
+  "man-down": event((e) => e.type === "companion-down" && e.who === "sparrow"),
+  "man-back": event((e) => e.type === "companion-joined" && e.at > 0 && e.who === "sparrow"),
+  "wei-down": event((e) => e.type === "companion-down" && e.who === "wrench"),
+  "wei-back": event((e) => e.type === "companion-joined" && e.at > 0 && e.who === "wrench"),
+  "batu-down": event((e) => e.type === "companion-down" && e.who === "anvil"),
+  "batu-back": event((e) => e.type === "companion-joined" && e.at > 0 && e.who === "anvil"),
 });
 
 export function readCue(cue) {

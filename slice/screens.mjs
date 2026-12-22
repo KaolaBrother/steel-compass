@@ -1,4 +1,5 @@
 import { STAKES } from "./stakes.mjs";
+import { COMPANIONS } from "./tuning.mjs";
 
 export const SCREENS = Object.freeze({
   menu: "menu",
@@ -69,6 +70,8 @@ export const ARENA_HUD_LABELS = Object.freeze({
   shielded: (name) => `${name}有护盾 · 先占据点`,
   cars: (left, count) => `车厢剩 ${left}/${count}`,
   captive: (name) => `${name}等你来救 · 开进光圈`,
+  companionOrder: Object.freeze({ follow: "跟我走", hold: "守住这里" }),
+  companionBack: (seconds) => `${seconds} 秒后回来`,
 });
 
 function normalizeArenaDrone(drone) {
@@ -77,6 +80,15 @@ function normalizeArenaDrone(drone) {
     throw new TypeError("invalid drone");
   }
   return { icon: drone.icon ?? "drone", name: drone.name ?? ARENA_HUD_LABELS.drone, level: drone.level, count: drone.count };
+}
+
+function normalizeArenaCompanion(companion) {
+  if (companion === undefined || companion === null) return null;
+  if (typeof companion !== "object" || typeof companion.who !== "string" || typeof companion.name !== "string" || ARENA_HUD_LABELS.companionOrder[companion.order] === undefined || (companion.back !== null && !Number.isInteger(companion.back))) {
+    throw new TypeError("invalid companion");
+  }
+  const { who, name, icon, order, back } = companion;
+  return { who, name, icon, order, back, share: clampUnitInterval(companion.share, "companion.share"), status: back === null ? ARENA_HUD_LABELS.companionOrder[order] : ARENA_HUD_LABELS.companionBack(back) };
 }
 
 export const ARENA_OBJECTIVE_LABELS = Object.freeze({
@@ -471,6 +483,7 @@ export function arenaHudModel(input, seams) {
       level: Number.isInteger(input.big.level) ? input.big.level : 1,
     },
     drone: normalizeArenaDrone(input.drone),
+    companion: normalizeArenaCompanion(input.companion),
     arrows: arrowLayout(entities, seams.project, rect, viewport),
     markers,
     objective: normalizeArenaObjective(input.objective),
@@ -478,9 +491,9 @@ export function arenaHudModel(input, seams) {
   };
 }
 
-export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠", train: "装甲列车" });
-export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头", racks: "弹架打开 · 打尾部", siding: "锅炉暴露 · 集中开火" });
-export const ARENA_DUEL_CALLS = Object.freeze({ volley: "导弹齐射", rackLost: "击落弹架", sweep: "光束横扫", turretLost: "击毁角炮", collar: "护盾落下", core: "核心开启 · 打尾部" });
+export const ARENA_BOSS_NAMES = Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠", train: "装甲列车", hive: "蜂巢" });
+export const ARENA_WEAK_WINDOWS = Object.freeze({ track: "履带瘫痪", pylon: "撞上钢柱", abutment: "撞上桥头", racks: "弹架打开 · 打尾部", siding: "锅炉暴露 · 集中开火", hatch: "舱口打开 · 打它！" });
+export const ARENA_DUEL_CALLS = Object.freeze({ volley: "导弹齐射", rackLost: "击落弹架", sweep: "光束横扫", turretLost: "击毁角炮", collar: "护盾落下", core: "核心开启 · 打尾部", swarm: "机群全灭 · 舱口开得更久", ashore: "蜂巢上岸 · 绕后打" });
 export const ARENA_TRAIN_CALLS = Object.freeze({
   siding: (name) => `${name}已接通`,
   main: (name) => `${name}已断开`,
@@ -536,10 +549,20 @@ function missionCallout(event) {
   return null;
 }
 
+function companionCallout(event) {
+  const { name, icon } = COMPANIONS.crew[event.who];
+  if (event.type === "companion-joined") return event.at > 0 ? { icon, tone: "support", text: `${name}归队了` } : null;
+  if (event.type === "companion-down") return { icon, tone: "info", text: `${name}的车坏了 · ${event.seconds} 秒后回来` };
+  if (event.type === "companion-returning") return { icon, tone: "support", text: `${name}修好了 · ${event.seconds} 秒后归队` };
+  if (event.type === "companion-order") return { icon, tone: "support", text: `${name} · ${ARENA_HUD_LABELS.companionOrder[event.order]}` };
+  return null;
+}
+
 export function arenaCalloutFor(event) {
   if (event === null || typeof event !== "object" || typeof event.type !== "string") return null;
   const train = trainCallout(event);
   if (train !== null) return train;
+  if (event.who !== undefined && event.type.startsWith("companion-")) return companionCallout(event);
   const lane = laneCallout(event);
   if (lane !== null) return lane;
   const mission = missionCallout(event);
@@ -590,6 +613,9 @@ export function arenaCalloutFor(event) {
   if (event.type === "crown-turret-lost") {
     return { icon: "star", tone: "player", text: ARENA_DUEL_CALLS.turretLost };
   }
+  if (event.type === "hive-landing") return { icon: "warning", tone: "info", text: `蜂巢冲向${event.name}` };
+  if (event.type === "hive-landed") return { icon: "star", tone: "player", text: ARENA_DUEL_CALLS.ashore };
+  if (event.type === "swarm-cleared") return { icon: "star", tone: "player", text: ARENA_DUEL_CALLS.swarm };
   if (event.type === "boss-phase-changed" && event.encounter === "crown") {
     const text = event.phase === 1 ? ARENA_DUEL_CALLS.collar : event.phase === 2 ? ARENA_DUEL_CALLS.core : undefined;
     return text === undefined ? null : { icon: "star", tone: "player", text };

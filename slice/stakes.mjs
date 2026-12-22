@@ -29,6 +29,8 @@ export const STAKES = Object.freeze({
     train: 4000,
     "gun-car": 500,
     "troop-car": 500,
+    hive: 3000,
+    wasp: 50,
   }),
   chainWindow: 4,
   chainMax: 5,

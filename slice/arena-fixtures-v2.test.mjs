@@ -21,6 +21,12 @@ const SPECS = new Map([
   ["south-gate", { hash: "33c43c8bae875ca5", bot: "stage", cut: 900 }],
   ["twin-towers", { hash: "1ee69ead2d9dc91b", bot: "stage", cut: 2400 }],
   ["ring-line", { hash: "9de197ade61b9468", bot: "stage", cut: 1200 }],
+  ["salt-lake", { hash: "4523b728ff9d46a6", bot: "stage", cut: 1500 }],
+  ["oasis", { hash: "30b14b19fb1549bf", bot: "stage", cut: 900 }],
+  ["twin-gorge", { hash: "ad16d58bd27cfbb2", bot: "stage", cut: 2400 }],
+  ["old-dam", { hash: "7abd2cf7068c659f", bot: "stage", cut: 900 }],
+  ["three-ways", { hash: "722fc4cfa10affcd", bot: "stage", cut: 2400 }],
+  ["mist-lake", { hash: "7ef949d117042a08", bot: "stage", cut: 900 }],
 ]);
 
 function fixture(name) {

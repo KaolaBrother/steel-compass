@@ -127,6 +127,26 @@ export const HULLS = Object.freeze({
     reverseShare: 0.5,
     mass: 40,
   }),
+  hovercraft: Object.freeze({
+    turnRate: 60,
+    turretRate: 100,
+    topSpeed: 5,
+    accel: 8,
+    brake: 20,
+    backStepGrace: 0.45,
+    reverseShare: 0.5,
+    mass: 30,
+  }),
+  wasp: Object.freeze({
+    turnRate: 360,
+    turretRate: 360,
+    topSpeed: 12,
+    accel: 40,
+    brake: 40,
+    backStepGrace: 0.45,
+    reverseShare: 1,
+    mass: 0.001,
+  }),
   medium: Object.freeze({
     turnRate: 110,
     turretRate: 120,
@@ -259,6 +279,8 @@ export const UNITS = Object.freeze({
   train: Object.freeze({ armor: "fortress", sp: 76, gun: "heavy", frontArc: 75, hull: "train", roles: Object.freeze([]) }),
   "gun-car": Object.freeze({ armor: "medium", sp: 16, gun: "light", hull: "train", roles: Object.freeze([]) }),
   "troop-car": Object.freeze({ armor: "medium", sp: 16, gun: "light", hull: "train", roles: Object.freeze([]) }),
+  hive: Object.freeze({ armor: "fortress", sp: 210, gun: "power", frontArc: 60, hull: "hovercraft", roles: Object.freeze([]) }),
+  wasp: Object.freeze({ armor: "structure", sp: 3, gun: "light", hull: "wasp", roles: Object.freeze([]) }),
   marshal: Object.freeze({ armor: "fortress", sp: 120, gun: "power", frontArc: 75, hull: "launcher", roles: Object.freeze([]) }),
   crown: Object.freeze({ armor: "fortress", sp: 84, gun: "power", frontArc: 75, hull: "crawler", roles: Object.freeze([]) }),
 });
@@ -637,7 +659,7 @@ export const ARENA_VIEW = Object.freeze({
   }),
   heights: Object.freeze({ full: 2, low: 0.9 }),
   weather: Object.freeze({
-    fog: Object.freeze({ haze: 0.55, margin: 5, rate: 1.5, color: Object.freeze([0.62, 0.66, 0.7]), mix: 0.6 }),
+    fog: Object.freeze({ haze: 0.32, margin: 5, rate: 1.5, color: Object.freeze([0.62, 0.66, 0.7]), mix: 0.6 }),
     alarm: Object.freeze({ tint: 0.3, temperature: 0.45, rate: 1.4, mix: 0.8, linger: 1.2 }),
   }),
   budget: Object.freeze({ staticMeshes: 16, sceneMeshes: 220, tankMeshes: 4, tanks: 7, tankStock: 32, firesReady: 3, runMeshes: 3, masonryMeshes: 3, toyMeshes: 24, fixtureMeshes: 1 }),
@@ -732,6 +754,32 @@ export const TROOPS = Object.freeze({
   follow: Object.freeze({ back: 3.5, side: 3, slack: 2, leash: 12 }),
 });
 
+export const COMPANIONS = Object.freeze({
+  crew: Object.freeze({
+    sparrow: Object.freeze({ name: "麻雀", icon: "aim", from: "south-gate", unit: "fast", sp: 8, speed: 1.3, reload: 1.15, angle: 120, sight: 23 }),
+    wrench: Object.freeze({ name: "扳手", icon: "wrench", from: "stage-03", unit: "power", sp: 8, speed: 1.55, reload: 3, angle: 145 }),
+    anvil: Object.freeze({ name: "铁砧", icon: "anvil", from: "oasis", unit: "armor", sp: 18, speed: 1.6, reload: 1.3, angle: 100, draw: 9 }),
+  }),
+  back: 25,
+  warn: 3,
+  rest: 15,
+  look: 0.2,
+  stand: 1,
+  gap: 0.35,
+  road: 2.6,
+  follow: Object.freeze({ near: 2.7, far: 7, rings: Object.freeze([3.8, 4.8, 6, 7.4]), turns: Object.freeze([0, 20, -20, 40, 60]), ahead: 0.2, cross: 0.55 }),
+  settle: Object.freeze({ step: 0.9, rings: 9 }),
+  mark: Object.freeze({
+    seconds: 5,
+    damage: 1.25,
+    keep: 3,
+    ace: 6,
+    boss: 9,
+    menace: Object.freeze({ command: 9, mender: 8, aegis: 8, transport: 7, mortar: 7, rail: 7, armor: 6, bulwark: 6, sapper: 4, ram: 4, power: 2, strongpoint: -8 }),
+  }),
+  mend: Object.freeze({ reach: 7, wait: 6, sp: 1, interval: Object.freeze({ player: 20, beacon: 9, ally: 4 }) }),
+});
+
 export const LANES = Object.freeze({
   first: 4,
   interval: 20,
@@ -797,6 +845,28 @@ export const TRAIN = Object.freeze({
   lever: Object.freeze({ radius: 2.4, seconds: 1.2, lock: 10 }),
   ram: Object.freeze({ damage: 3, foe: 8, again: 1.5, shove: 6, reach: 0.5, slow: 1 }),
   drop: Object.freeze({ first: 10, every: 15, units: Object.freeze(["basic"]), most: 2, sp: 2, side: 3.2 }),
+});
+
+export const HIVE = Object.freeze({
+  length: 5.4,
+  width: 3.6,
+  body: 2.1,
+  thresholds: Object.freeze([140, 70]),
+  phases: Object.freeze([Object.freeze(["shot", "swarm", "land"]), Object.freeze(["swarm", "land", "shot"]), Object.freeze(["swarm", "shot", "swarm", "land"])]),
+  escorts: Object.freeze([Object.freeze([]), Object.freeze([Object.freeze({ unit: "basic", role: "assault" })]), Object.freeze([Object.freeze({ unit: "fast" }), Object.freeze({ unit: "basic", role: "hunter" })])]),
+  afloat: Object.freeze({ front: 0, side: 0.25, rear: 0.25 }),
+  ashore: Object.freeze({ front: 0, side: 0.25, rear: 1.25 }),
+  open: Object.freeze({ front: 0.75, side: 1, rear: 1 }),
+  sight: 28,
+  swim: Object.freeze({ speed: 4.2, accel: 3, turn: 70, near: 3 }),
+  crawl: Object.freeze({ speed: 3.2, accel: 2.8, turn: 140, rush: 1.15 }),
+  pause: Object.freeze([0.4, 1.2]),
+  shell: Object.freeze({ damage: 3, speed: 17 }),
+  shot: Object.freeze({ aim: 1.2, gap: 0.45, count: Object.freeze([1, 2, 3]), recover: 1 }),
+  hatch: Object.freeze({ warn: 1.6, gap: 0.3, open: 4.5, gain: 0.7, bonus: 2.5, most: 9, count: Object.freeze([4, 5, 6]) }),
+  landing: Object.freeze({ warn: 1.4 }),
+  ram: Object.freeze({ damage: 4, foe: 8, again: 1.5, shove: 6, reach: 0.4, slow: 0.8 }),
+  wasp: Object.freeze({ size: 1.2, body: 0.6, rise: 0.7, lift: 5, speed: 7, orbit: 6.5, reach: 9.5, first: 1.8, every: 1, mark: 0.8, lead: 0.2, dive: 12, over: 1, strike: 0.45, damage: 1, foe: 6, life: 14 }),
 });
 
 export const WARDEN = Object.freeze({

@@ -34,6 +34,9 @@ export const MOTES = Object.freeze({
 export const STAGE_AIR = Object.freeze({
   courtyard: Object.freeze({ motes: Object.freeze(["dust"]) }),
   desert: Object.freeze({ motes: Object.freeze(["sand"]) }),
+  salt: Object.freeze({ motes: Object.freeze(["sand"]) }),
+  oasis: Object.freeze({ motes: Object.freeze(["sand"]) }),
+  gorge: Object.freeze({ motes: Object.freeze(["sand"]) }),
   river: Object.freeze({ motes: Object.freeze(["leaf"]) }),
   fort: Object.freeze({ motes: Object.freeze(["leaf"]) }),
   forest: Object.freeze({ motes: Object.freeze(["firefly", "pine"]) }),

@@ -16,6 +16,7 @@ import { createBeacon, createConvoy, createGunboat, createObjective, createStron
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { disbandLanes, dismissTroop, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
 import { pinTurrets, turretsOf } from "./turrets.mjs";
+import { companionStaysOut, dismissCompanion, startCompanion, stepCompanion } from "./companions.mjs";
 import { fireTroops, thinkTroops } from "./ai/troops.mjs";
 import { startIntercept, startRescue, stepIntercept, stepRescue } from "./missions.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
@@ -139,6 +140,7 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
   const [sx, sy] = compiled.markers.start;
   const heading = compiled.markers.beacon ? [compiled.markers.beacon[0] - sx, compiled.markers.beacon[1] - sy] : [0, 1];
   const kit = normalizeLoadout(loadout);
+  if (kit.companion !== undefined && companionStaysOut(stage, kit.companion)) delete kit.companion;
   const lv = normalizeLevels(levels);
   const { drone, ...plain } = kit;
   const player = equipLoadout(armTank(createTank(world, { id: 0, faction: "player", hull: kit.hull, x: sx, y: sy, fx: heading[0], fy: heading[1] }), "player"), kit);
@@ -207,6 +209,7 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
   const events = [];
   const start = Number.isInteger(phase) && phase > 0 && phase < stage.phases.length ? phase : 0;
   beginPhase({ stage, ctx, state }, start, events);
+  if (kit.companion !== undefined) startCompanion({ stage, ctx, state }, kit.companion, events);
   return { stage, ctx, state, events };
 }
 
@@ -586,6 +589,10 @@ function reap(sim, from, events) {
       continue;
     }
     const ally = state.allies?.find((t) => t.id === e.target);
+    if (ally?.companion !== undefined) {
+      dismissCompanion(sim, ally, events);
+      continue;
+    }
     if (ally) {
       dismissTroop(state, ally, state.allies);
       events.push({ type: "ally-destroyed", at, ally: ally.id, unit: ally.unit, x: ally.x, y: ally.y });
@@ -593,7 +600,7 @@ function reap(sim, from, events) {
     }
     const tank = state.enemies.find((t) => t.id === e.target);
     if (!tank) continue;
-    if (e.owner === state.player.id || e.by === state.player.id || turretsOf(state).some((t) => t.id === e.owner)) {
+    if (e.owner === state.player.id || e.by === state.player.id || turretsOf(state).some((t) => t.id === e.owner) || (state.companion && e.owner === state.companion.id)) {
       const value = enemyScore(tank.unit);
       const bonus = aceBonus(tank, value);
       const multiplier = state.upgrades.momentum.chain.multiplier;
@@ -778,6 +785,7 @@ export function normalizeAction(action) {
     ability: a.ability === true,
     support: a.support === true,
     pick: a.pick === 0 || a.pick === 1 || a.pick === 2 ? a.pick : null,
+    ...(a.command === true ? { command: true } : {}),
   };
 }
 
@@ -811,6 +819,7 @@ export function stepArenaSlice(sim, input = null) {
     if (state.duel) stepDuelArrival(sim, events);
     if (state.lanes) stepLanes(sim, events, liveTanks);
   }
+  stepCompanion(sim, playerAction, events, liveTanks);
   const all = liveTanks(state);
   const beacon = state.objective.kind === "defend" ? state.beacon : null;
   const allTargets = beacon ? [...all, beacon] : all;

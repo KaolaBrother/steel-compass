@@ -78,7 +78,7 @@ test("every compiled campaign solid has a render layer and each standalone break
         if (material === "masonry") assert.equal(mesh.material, walls.meshes[0].material, label);
       } else {
         const key = { boundary: "backdrop", cliff: "cliffs" }[material] ?? material;
-        assert.ok(layers.has(key), label);
+        assert.ok(layers.has(key) || (key === "water" && [...layers.keys()].some((name) => name.startsWith("water-"))), label);
       }
     }
   }

@@ -86,7 +86,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     level: 0,
   }));
   const masonry = createInstancedMasonry(arena, []);
-  const toys = createToyViews(arena);
+  const toys = createToyViews(arena, { look });
   const markers = createMarkerViews(arena, { outposts });
   const covers = createCoverViews(scene, arena);
   const breakables = createBreakableMeshes(arena, { look });

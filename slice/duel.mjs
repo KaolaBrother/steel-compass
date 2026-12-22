@@ -3,9 +3,9 @@ import { applyDamage, armTank, fireShell, rayShape } from "./ballistics.mjs";
 import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank } from "./kinematics.mjs";
 import { flattenChunks } from "./world-props.mjs";
-import { ARENA, CROWN, DUEL, FIRE, HULLS, MARSHAL, SIM, TANK, TRAIN, WARDEN, paceOf } from "./tuning.mjs";
+import { ARENA, CROWN, DUEL, FIRE, HIVE, HULLS, MARSHAL, SIM, TANK, TRAIN, WARDEN, paceOf } from "./tuning.mjs";
 
-export const DUEL_SPECS = Object.freeze({ warden: WARDEN, marshal: MARSHAL, crown: CROWN, train: TRAIN });
+export const DUEL_SPECS = Object.freeze({ warden: WARDEN, marshal: MARSHAL, crown: CROWN, train: TRAIN, hive: HIVE });
 export const DUEL_ENCOUNTERS = Object.freeze(Object.keys(DUEL_SPECS));
 
 const EPS = 1e-9;
@@ -32,7 +32,7 @@ export function createDuel(arenaSpec, compiled, encounter) {
     boss: null,
     phase: 0,
     phases: DUEL_SPECS[encounter].phases.length,
-    gate: [gate.at[0], gate.at[1]],
+    gate: [...(boss.lake?.entry ?? gate.at)],
     floor: [fx, fy, fr],
     escorts: [],
     navigator: createNavigator(),

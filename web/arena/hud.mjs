@@ -1,4 +1,5 @@
 import { iconSvg } from "../icons.mjs";
+import { createFace } from "./companion-face.mjs";
 import { ARENA_HUD, ARENA_HUD_LABELS, arenaCalloutFor } from "../../slice/screens.mjs";
 
 export const ARENA_HUD_POOL = Object.freeze({ arrows: ARENA_HUD.maxArrows, markers: 8, callouts: 3 });
@@ -150,6 +151,17 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   const droneLevel = node(drone, "ahud-level ui-num");
   const droneCount = node(drone, "ahud-drone-count ui-num");
   show(drone, false);
+  const companion = node(controls, "ahud-companion", "button");
+  companion.type = "button";
+  const companionFace = createFace(doc, "ahud-companion-face", { size: 26 });
+  companion.append(companionFace.element);
+  const companionText = node(companion, "ahud-companion-text");
+  const companionName = node(companionText, "ahud-companion-name");
+  const companionBar = node(companionText, "ahud-companion-bar");
+  const companionFill = node(companionBar, "ahud-companion-fill", "i");
+  const companionStatus = node(companionText, "ahud-companion-status ui-num");
+  node(companion, "ahud-companion-order").setAttribute("aria-hidden", "true");
+  show(companion, false);
   const buttonChips = new Map();
 
   const live = node(parent, "ahud-live", "div");
@@ -337,6 +349,20 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     attr(drone, "aria-label", `${ARENA_HUD_LABELS.drone} ${d.name} ${ARENA_HUD_LABELS.level(d.level)}${d.count > 1 ? ` ×${d.count}` : ""}`);
   }
 
+  function renderCompanion(model) {
+    const c = model.companion ?? null;
+    show(companion, c !== null);
+    if (c === null) return;
+    companionFace.show(c.who, c.icon);
+    text(companionName, c.name);
+    text(companionStatus, c.status);
+    css(companionFill, "width", `${Math.round(c.share * 100)}%`);
+    attr(companion, "data-order", c.order);
+    attr(companion, "data-away", c.back !== null);
+    attr(companion, "data-low", c.back === null && c.share <= 0.3);
+    attr(companion, "aria-label", `${c.name} ${c.status}`);
+  }
+
   function empty() {
     if (emptyLeft > 0) return;
     emptyLeft = EMPTY_SECONDS;
@@ -401,6 +427,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     text(score, shownScore);
     renderBig(model);
     renderDrone(model);
+    renderCompanion(model);
     renderArrows(model);
     renderMarkers(model);
     renderButtons(model);
@@ -454,5 +481,5 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   show(cars, false);
   show(clock, false);
 
-  return { band, fire, buttons: buttonChips, render, update, bind, empty, say: pushCallout, critical: () => queue.some((item) => item.tone === "danger") };
+  return { band, fire, companion, buttons: buttonChips, render, update, bind, empty, say: pushCallout, critical: () => queue.some((item) => item.tone === "danger") };
 }

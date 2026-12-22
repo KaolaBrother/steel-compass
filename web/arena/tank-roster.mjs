@@ -70,14 +70,14 @@ function missionCrowd(stage) {
   return own + Math.max(0, ...foe);
 }
 
-export function poolBudget(stage) {
+export function poolBudget(stage, companions = 0) {
   const allies = (stage.allies?.length ?? 0) + missionCrowd(stage);
-  const cars = trainCars(stage);
-  if (!isPush(stage) && allies === 0) return cars === 0 ? {} : { size: ARENA_VIEW.budget.tanks + cars };
+  const guests = trainCars(stage) + companions;
+  if (!isPush(stage) && allies === 0) return guests === 0 ? {} : { size: ARENA_VIEW.budget.tanks + guests, ...(companions === 0 ? {} : { stock: ARENA_VIEW.budget.tankStock + companions }) };
   const count = Object.values(stageRoster(stage)).reduce((sum, n) => sum + n, 0);
   return {
-    size: ARENA_VIEW.budget.tanks + allies + cars + (isPush(stage) ? 2 * LANES.cap : 0),
-    stock: Math.max(ARENA_VIEW.budget.tankStock, count + WRECK_ROOM),
+    size: ARENA_VIEW.budget.tanks + allies + guests + (isPush(stage) ? 2 * LANES.cap : 0),
+    stock: Math.max(ARENA_VIEW.budget.tankStock, count + WRECK_ROOM) + companions,
     slim: true,
   };
 }

@@ -4,17 +4,23 @@ import { Scene } from "@vrpai/sdk";
 
 import { compileArena } from "../slice/arena/compile.mjs";
 import { DESERT_PROVING, DESERT_PROVING_STAGE } from "../slice/arenas/desert-proving.mjs";
+import { OASIS } from "../slice/arenas/oasis.mjs";
+import { SALT_LAKE } from "../slice/arenas/salt-lake.mjs";
 import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
+import { ARCH_POST, TWIN_GORGE } from "../slice/arenas/twin-gorge.mjs";
 import { armTank, createShellState, fireShell, stepShells } from "../slice/ballistics.mjs";
+import { pointInShape } from "../slice/geom.mjs";
 import { createTank } from "../slice/kinematics.mjs";
 import { arenaHudModel } from "../slice/screens.mjs";
 import { ARENA_VIEW, PROPS, SIM, STORM, UNITS } from "../slice/tuning.mjs";
 import { stormBand } from "../slice/weather.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "../slice/world-props.mjs";
-import { DESERT_LOOK } from "./arena/desert.mjs";
+import { DESERT_LOOK, DESERT_LOOKS } from "./arena/desert.mjs";
 import { createArenaSession, hudInput } from "./arena/session.mjs";
+import { STAGE_AIR } from "./arena/ambience.mjs";
 import { createToyViews } from "./arena/toys.mjs";
 import { createStormView, stormDensity, stormFog } from "./arena/weather-view.mjs";
+import { groundDetail } from "./arena/world-detail.mjs";
 import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
 import { createWorldView } from "./arena/world-view.mjs";
 
@@ -58,6 +64,39 @@ test("the desert look dresses the proving yard inside the existing world layers"
   assert.ok(Math.abs(cliffs[0] - DESERT_LOOK.palette.cliff[0]) < 1e-6, "terrace faces are dune sand");
   const stage1 = compileArena(STAGE_01_ENCOUNTER.arena);
   assert.equal(createWorldMeshes(stage1, { look: "desert" }).length, createWorldMeshes(stage1).length, "the look adds vertices, never meshes");
+});
+
+test("the salt, oasis and gorge looks dress their stages without a mesh more than the desert look", () => {
+  for (const spec of [SALT_LAKE, OASIS, TWIN_GORGE]) {
+    const arena = compileArena(spec);
+    const look = DESERT_LOOKS[spec.look];
+    assert.ok(look, spec.look);
+    assert.equal(groundDetail(spec.look), "sand");
+    assert.ok(STAGE_AIR[spec.look]);
+    assert.equal(createWorldMeshes(arena, { look: spec.look }).length, createWorldMeshes(arena, { look: "desert" }).length);
+    const { colors } = buildWorldLayers(arena, { look: spec.look }).get("ground").arrays();
+    assert.ok(Math.abs(colors[0] - look.ground[0]) < 1e-6, `${spec.look} ground`);
+  }
+  const { salt, ...others } = DESERT_LOOKS;
+  const pale = Math.min(...salt.ground);
+  assert.ok(Math.max(...salt.ground) - pale < 0.08, "the lake has no hue of its own");
+  assert.ok(Object.values(others).every((look) => Math.min(...look.ground) < pale), "the lake is the palest ground of the desert");
+});
+
+test("both feet of the rock arch stand on rock, and its outpost lies between them", () => {
+  const arena = compileArena(TWIN_GORGE);
+  const { from, to, rise } = DESERT_LOOKS.gorge.arch;
+  const rocks = arena.view.solids.filter((s) => s.material === "rock").flatMap((s) => s.solids.map((id) => arena.solids[id].shape));
+  for (const [x, y] of [from, to]) assert.ok(rocks.some((shape) => pointInShape(shape, x, y)), `foot at ${x}, ${y}`);
+  assert.ok(ARCH_POST[0] > from[0] && ARCH_POST[0] < to[0]);
+  assert.ok(rise > 3, "a tank drives under it");
+});
+
+test("only the oasis grows palms where other stages keep their trees", () => {
+  const arena = compileArena(OASIS);
+  const tree = (look) => createToyViews(arena, { look }).toys.find((t) => t.prop.form === "tree").mesh.geometry.getAttribute("position").count;
+  assert.notEqual(tree("oasis"), tree("desert"));
+  assert.equal(tree("desert"), tree(null));
 });
 
 test("the dressed desert yard stays inside the static and toy mesh budgets", () => {

@@ -43,6 +43,10 @@ const PICTURES = Object.freeze({
     `<path d="M3 2.5 h3.4 v9.6 H3 Z M3 14.4 h3.4 v3.4 H3 Z"/>` +
     `<g transform="translate(9 5.6) scale(0.6)">${iconBody("shell")}</g>`,
   ),
+  companion: () => svg(
+    `<g transform="translate(-1.6 3) scale(0.72)">${iconBody("tank")}</g>` +
+    `<path d="M15.4 3 h1.8 v17 h-1.8 Z M17.2 3.6 L23 6.4 L17.2 9.4 Z"/>`,
+  ),
   "unit-basic": () => svg(iconBody("enemy-tank")),
   "unit-fast": () => svg(iconBody("enemy-fast")),
   "unit-power": () => svg(iconBody("enemy-power")),
@@ -70,6 +74,13 @@ const PICTURES = Object.freeze({
     `<path d="M8.6 18.6 L12 14.8 L15.4 18.6 M9.4 12.6 L12 9.6 L14.6 12.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
   ),
   ace: () => svg(iconBody("crown")),
+  "boss-hive": () => svg(iconBody("drone")),
+  "boss-hive-shore": () => svg(
+    `<path d="M2.5 19 q3 -2.4 6 0 t6 0" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
+    `<path d="M4 14.5 h11 l2.4 -4 h-15 Z"/>` +
+    `<path d="M15 20.5 L21.5 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<path d="M22 8.6 L17.6 9.6 L20.6 13 Z"/>`,
+  ),
   "lane-outpost": () => svg(
     `<ellipse cx="11" cy="18.6" rx="8.6" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
     `<path d="M10 18.6 V3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>` +
@@ -178,6 +189,7 @@ export const ARENA_HINT_TIMING = Object.freeze({
   seconds: 3.6,
   driveDelay: 0.6,
   driveMeters: 4,
+  companionDelay: 2,
   backstepNear: 9,
   backstepFallback: 25,
   armourFallback: 9,
@@ -190,6 +202,7 @@ export const ARENA_HINT_TIMING = Object.freeze({
 const CONTROL_HINTS = Object.freeze(["drive", "aim", "backstep", "armour"]);
 const LANE_HINTS = Object.freeze(["lane-outpost", "lane-shield", "mission-rescue", "mission-road"]);
 const TRAIN_HINTS = Object.freeze(["train-boiler", "train-lever"]);
+const BOSS_HINTS = Object.freeze(["boss-hive", "boss-hive-shore"]);
 
 export const ARENA_HINTS = Object.freeze({
   drive: Object.freeze({ art: "move", touch: "拖左摇杆移动", fine: "点击地面或 WASD 移动" }),
@@ -214,6 +227,8 @@ export const ARENA_HINTS = Object.freeze({
   "mission-rescue": Object.freeze({ art: "mission-rescue", touch: "被困队友 · 打掉守军，停在光圈里救他", fine: "被困队友 · 打掉守军，停在光圈里救他" }),
   "mission-road": Object.freeze({ art: "mission-road", touch: "公路 · 卡车顺着箭头开，守在路上打", fine: "公路 · 卡车顺着箭头开，守在路上打" }),
   ace: Object.freeze({ art: "ace", touch: "王牌 · 头顶发光，更难打，击毁必掉补给", fine: "王牌 · 头顶发光，更难打，击毁必掉补给" }),
+  "boss-hive": Object.freeze({ art: "boss-hive", touch: "蜂巢 · 打下攻击机，舱口开得更久；打舱口最疼", fine: "蜂巢 · 打下攻击机，舱口开得更久；打舱口最疼" }),
+  "boss-hive-shore": Object.freeze({ art: "boss-hive-shore", touch: "蜂巢上岸 · 正面打不穿，别挡路，绕到尾部打", fine: "蜂巢上岸 · 正面打不穿，别挡路，绕到尾部打" }),
   "lane-outpost": Object.freeze({ art: "lane-outpost", touch: "据点 · 停在圈里占领，破掉这路敌兵营的护盾", fine: "据点 · 停在圈里占领，破掉这路敌兵营的护盾" }),
   "lane-shield": Object.freeze({ art: "lane-shield", touch: "护盾 · 打不动，先占下同一路的据点", fine: "护盾 · 打不动，先占下同一路的据点" }),
   "train-lever": Object.freeze({ art: "train-lever", touch: "道岔 · 停在圈里扳过去，把列车引进岔线", fine: "道岔 · 停在圈里扳过去，把列车引进岔线" }),
@@ -226,6 +241,7 @@ export const ARENA_HINTS = Object.freeze({
   "toy-sluice": Object.freeze({ art: "toy-sluice", touch: "水闸轮 · 控制水位，改变渡口", fine: "水闸轮 · 控制水位，改变渡口" }),
   "toy-bridge": Object.freeze({ art: "toy-bridge", touch: "桥 · 大炮打断桥面，封死渡口", fine: "桥 · 大炮打断桥面，封死渡口" }),
   "toy-gun": Object.freeze({ art: "toy-gun", touch: "炮台 · 固定火力，正面免疫", fine: "炮台 · 固定火力，正面免疫" }),
+  companion: Object.freeze({ art: "companion", touch: "伙伴 · 点一下牌子：跟我走，或守住这里", fine: "伙伴 · 按 E：跟我走，或守住这里" }),
   "support-turret": Object.freeze({ art: "support-turret", touch: "自动炮台 · 自动开火，近处敌人先打它", fine: "自动炮台 · 自动开火，近处敌人先打它" }),
   "mech-awning": Object.freeze({ art: "mech-awning", touch: "遮阳棚 · 能藏人，但会被火烧掉", fine: "遮阳棚 · 能藏人，但会被火烧掉" }),
   "mech-sandstorm": Object.freeze({ art: "mech-sandstorm", touch: "沙尘暴 · 能见度骤降，双方都一样", fine: "沙尘暴 · 能见度骤降，双方都一样" }),
@@ -406,7 +422,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
   }
 
   function promote(state, out) {
-    const first = [...TRAIN_HINTS, ...CONTROL_HINTS, ...LANE_HINTS];
+    const first = [...TRAIN_HINTS, ...BOSS_HINTS, ...CONTROL_HINTS, ...LANE_HINTS];
     const waiting = [...first.filter((id) => queue.has(id)), ...[...queue.keys()].filter((id) => !first.includes(id))];
     for (const id of waiting) {
       const { anchor } = queue.get(id);
@@ -611,6 +627,8 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
           if (e.ace) open("ace", { kind: "tank", id: e.enemy }, timing.queueSeconds);
         }
       }
+      if (e.type === "duel-commitment-started" && e.kind === "swarm") open("boss-hive", { kind: "tank", id: e.enemy }, timing.queueSeconds);
+      if (e.type === "hive-landing") open("boss-hive-shore", { kind: "world", id: "landing", x: e.x, y: e.y }, timing.queueSeconds);
       if ((e.type === "prop-triggered" || e.type === "prop-settled") && PROP_HINTS[e.kind] !== undefined) {
         open(PROP_HINTS[e.kind], eventAnchor(e, arena, `prop:${e.prop}`), timing.queueSeconds);
       }
@@ -620,6 +638,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       if ((e.type === "chunk-cracked" || e.type === "chunk-collapsed" || e.type === "chunk-cleared") && e.state !== "whole") {
         open(MASONRY_HINT, eventAnchor(e, arena, `chunk:${e.chunk}`), timing.queueSeconds);
       }
+      if (e.type === "companion-order") close("companion", out);
       if (e.type === "turret-placed") open("support-turret", { kind: "tank", id: e.turret }, timing.queueSeconds);
       if (e.type === "ghost-hidden") {
         open(CONCEAL_HINT, { kind: "tank", id: e.enemy }, timing.queueSeconds);
@@ -649,6 +668,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     if (markedAt !== null && playTime - markedAt >= timing.armourFallback && state.enemies.some((t) => t.id === markedId)) {
       open("armour", { kind: "tank", id: markedId });
     }
+    if (state.companion && state.companion.id !== null && playTime >= timing.companionDelay) open("companion", { kind: "tank", id: state.companion.id });
     watchLanes(state, onScreen);
     watchTrain(state, levers, onScreen);
     watchMissions(state, onScreen);

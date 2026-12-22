@@ -80,6 +80,7 @@ A bare URL boots the main menu. Query parameters:
 | Turn the turret | — | — | right stick |
 | Lay a mine (after upgrade) | Shift or right mouse button | mine button | button 6 |
 | Support | Q | support button | button 2 |
+| Companion: follow or hold | E | the companion's plate | button 3 |
 | Pause | Escape or P | pause button | — |
 | Mute | M during play | — | — |
 | Continue a saved run | C on the saved stage's intro | Continue on that intro | — |
