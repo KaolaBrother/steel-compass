@@ -5,11 +5,28 @@ import { Scene, Vector3 } from "@vrpai/sdk";
 
 import { ORDNANCE_DIR, sourceDigest } from "./models/bake.mjs";
 import { ORDNANCE_KINDS, ORDNANCE_MODELS_URL, clearOrdnanceModels, installOrdnanceModels, loadOrdnanceModels, ordnanceDigest, ordnanceShape } from "./arena/ordnance-models.mjs";
-import { ORDNANCE_VIEW, clusterGeometries, createOrdnanceView } from "./arena/ordnance-view.mjs";
+import { EXPLOSIONS, clusterGeometries, createExplosions } from "./arena/explosions.mjs";
+import { ORDNANCE_VIEW, createOrdnanceView } from "./arena/ordnance-view.mjs";
 
 const SHIPPED = new URL("./models/ordnance.glb", import.meta.url);
 const HIGH = { preset: { name: "high", pulses: true } };
 const LOW = { preset: { name: "low", pulses: false } };
+
+function ordnanceOn(scene, options) {
+  const explosions = createExplosions(scene, options);
+  const view = createOrdnanceView(scene, { explosions, height: options.height });
+  return {
+    snapshot: view.snapshot,
+    frame(input) {
+      view.frame(input);
+      explosions.step(input.dt ?? 0);
+    },
+    clear() {
+      view.clear();
+      explosions.clear();
+    },
+  };
+}
 
 function meshesIn(scene) {
   const out = [];
@@ -57,7 +74,7 @@ test("without the file every kind draws a procedural build, and a failed fetch k
 test("a missile flies as a model nose-first along its velocity, with a flame and a smoke trail behind it", () => {
   install();
   const scene = new Scene();
-  const view = createOrdnanceView(scene, { quality: HIGH });
+  const view = ordnanceOn(scene, { quality: HIGH });
   const missile = { id: "missile-1", x: 0, y: 0, altitude: 1.5, dx: 0, dy: 0, dAltitude: 1 };
   view.frame({ dt: 1 / 60, missiles: [missile], events: [] });
   const [body] = named(scene, "fx:ordnance:missile:");
@@ -75,7 +92,7 @@ test("a missile flies as a model nose-first along its velocity, with a flame and
   assert.ok(Math.abs(n.x - 0.6 / l) < 1e-6 && Math.abs(n.z - 0.2 / l) < 1e-6 && Math.abs(n.y + 0.77 / l) < 1e-6, "it dives nose-first");
   const [flame] = named(scene, "fx:ordnance:flame:");
   assert.ok(flame.position.y > body.position.y, "the flame sits behind a diving missile");
-  const puffs = named(scene, "fx:ordnance:puff:");
+  const puffs = named(scene, "fx:blast:puff:");
   assert.ok(puffs.length >= 8, `${puffs.length} trail puffs`);
   assert.ok(puffs.every((p) => !p.castShadow && p.scale.y > 0.05), "the trail is round puffs, not cards");
   view.frame({ dt: 1 / 60, missiles: [], events: [] });
@@ -88,10 +105,10 @@ test("a missile flies as a model nose-first along its velocity, with a flame and
 test("an impact is a volumetric blast: flash, lumpy fireball, rising smoke, a dust dome and flying debris", () => {
   const scene = new Scene();
   const pulses = [];
-  const view = createOrdnanceView(scene, { quality: HIGH, height: () => 1, lightPool: { pulse: (p) => pulses.push(p) } });
+  const view = ordnanceOn(scene, { quality: HIGH, height: () => 1, lightPool: { pulse: (p) => pulses.push(p) } });
   view.frame({ dt: 0, events: [{ type: "missile-impact", x: 4, y: 2, altitude: 1.6 }] });
-  const at = (kind) => named(scene, `fx:ordnance:${kind}:`);
-  assert.deepEqual(["flash", "fireball", "dust", "debris"].map((k) => at(k).length), [1, 1, 1, ORDNANCE_VIEW.blast.debris.count.high]);
+  const at = (kind) => named(scene, `fx:blast:${kind}:`);
+  assert.deepEqual(["flash", "fireball", "dust", "debris"].map((k) => at(k).length), [1, 1, 1, EXPLOSIONS.blast.debris.count.high]);
   assert.equal(at("smoke").length, 0, "the smoke follows the fireball");
   assert.equal(pulses.length, 1);
   assert.ok(clusterGeometries().every((g) => g.getIndex().count > 6 * 3 * 100), "the fireball is a cluster of lobes");
@@ -114,7 +131,7 @@ test("an impact is a volumetric blast: flash, lumpy fireball, rising smoke, a du
 test("bombs fall nose-first, the bomber flies its heading, and a bomb blast is larger than a missile's", () => {
   install();
   const scene = new Scene();
-  const view = createOrdnanceView(scene, { quality: HIGH });
+  const view = ordnanceOn(scene, { quality: HIGH });
   const bomber = { active: true, position: { x: -10, y: 8, z: 0 }, direction: { x: 1, y: 0, z: 0 } };
   const bomb = { id: 4, position: { x: 0, y: 7, z: 0 } };
   view.frame({ dt: 1 / 60, air: { bomber, bombs: [bomb] }, events: [] });
@@ -126,29 +143,29 @@ test("bombs fall nose-first, the bomber flies its heading, and a bomb blast is l
   assert.ok(nose(falling, ordnanceShape("bomb").forward).y < -0.95);
   view.frame({ dt: 1 / 60, air: { bomber: { ...bomber, active: false }, bombs: [] }, events: [{ type: "bomb-exploded", position: { x: 0, y: 0, z: 0 }, radius: 3 }] });
   assert.equal(named(scene, "fx:ordnance:bomb:").length + named(scene, "fx:ordnance:bomber").length, 0);
-  const big = named(scene, "fx:ordnance:fireball:")[0].scale.x;
+  const big = named(scene, "fx:blast:fireball:")[0].scale.x;
   view.frame({ dt: 0, events: [{ type: "missile-ground-impact", x: 9, y: 9, altitude: 0 }] });
-  const small = named(scene, "fx:ordnance:fireball:").find((m) => m.position.x === 9).scale.x;
+  const small = named(scene, "fx:blast:fireball:").find((m) => m.position.x === 9).scale.x;
   assert.ok(big > small * 1.5);
   clearOrdnanceModels();
 });
 
 test("a launch kicks up backblast smoke at the launcher", () => {
   const scene = new Scene();
-  const view = createOrdnanceView(scene, { quality: HIGH });
+  const view = ordnanceOn(scene, { quality: HIGH });
   view.frame({ dt: 1 / 60, events: [{ type: "missile-launched", x: 3, y: 3, altitude: 1.5 }] });
-  assert.equal(named(scene, "fx:ordnance:puff:").length, ORDNANCE_VIEW.launch.puffs.high);
+  assert.equal(named(scene, "fx:blast:puff:").length, ORDNANCE_VIEW.launch.puffs.high);
 });
 
 test("the low tier keeps every layer but caps the pools and draws fewer debris", () => {
   const scene = new Scene();
-  const view = createOrdnanceView(scene, { quality: LOW });
+  const view = ordnanceOn(scene, { quality: LOW });
   const events = Array.from({ length: 12 }, (_, i) => ({ type: "bomb-exploded", position: { x: i * 2, y: 0, z: 0 }, radius: 3 }));
   view.frame({ dt: 0, events });
   for (let k = 0; k < 12; k += 1) view.frame({ dt: 1 / 60, events: [] });
   const shot = view.snapshot();
   assert.equal(shot.tier, "low");
-  for (const [kind, cap] of Object.entries(ORDNANCE_VIEW.caps.low)) assert.ok((shot.pooled[kind] ?? 0) <= cap, `${kind} ${shot.pooled[kind]} <= ${cap}`);
+  for (const [kind, cap] of Object.entries(EXPLOSIONS.caps.low)) assert.ok((shot.pooled[kind] ?? 0) <= cap, `${kind} ${shot.pooled[kind]} <= ${cap}`);
   for (const kind of ["flash", "fireball", "smoke", "dust", "debris"]) assert.ok(shot.active[kind] > 0, kind);
   view.clear();
   assert.equal(meshesIn(scene).length, 0);

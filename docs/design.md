@@ -168,10 +168,23 @@ The support ordnance — missile, bomb and bomber — is modelled the same way u
 [`web/models/ordnance.glb`](../web/models/ordnance.glb), one `body` mesh per model.
 [`web/arena/ordnance-view.mjs`](../web/arena/ordnance-view.mjs) draws every missile
 nose-first along its sim velocity with a nozzle flame and an exhaust plume, bombs nose-first
-along their fall and the bomber on its heading, and turns each missile or bomb impact into a
-flash, a lobed fireball, rising smoke, a low dust dome, thrown debris and a light pulse on the
-timing of [`web/blast-fx.mjs`](../web/blast-fx.mjs); the scorch stays with the battle scars.
-The Low tier keeps every layer with smaller pools. The player's strike missile carries
+along their fall and the bomber on its heading. Every explosion — missile, bomb, barrel,
+ammunition dump, tank and boss — comes from one kit,
+[`web/arena/explosions.mjs`](../web/arena/explosions.mjs): a flash, a lobed fireball, rising
+smoke, a low dust dome, thrown debris and a light pulse on the timing of
+[`web/blast-fx.mjs`](../web/blast-fx.mjs); the scorch stays with the battle scars. Each quality
+tier caps the kit's pools, and the Low tier keeps every layer. A barrel's dust dome reaches its
+damage radius.
+
+A destroyed unit bursts in its own paint at a size set by its bulk, and
+[`web/arena/wrecks.mjs`](../web/arena/wrecks.mjs) leaves its own model behind: the turret is
+thrown up, turns over and lands on open ground beside the charred hull — or back on the hull
+when nothing around it is open — while the hull burns for a few seconds and then sinks away.
+A wreck is a picture only; it never blocks a tank or a shell, and one under a respawning player
+goes down at once. A boss finale rolls smaller blasts over the standing hull before the large
+one. Reduced motion replaces all of it with a soft flash and a short smoke.
+
+The player's strike missile carries
 `SUPPORT.loft` in the sim: it climbs nose-up, cruises above walls, which it clears while above
 their top, and dives onto its target or, when the target dies, onto the last aim point.
 

@@ -1,5 +1,6 @@
-import { Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { flatRingGeometry, uv2BoxGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
+import { Mesh, MeshStandardMaterial } from "@vrpai/sdk";
+import { unitBulk } from "./arena/explosions.mjs";
+import { uv2BoxGeometry, uv2SphereGeometry } from "./fx-cards.mjs";
 import { tankKindPalette } from "./tank-models.mjs";
 import { prefersReducedMotion } from "./feel.mjs";
 import { enter, leave } from "./fx-park.mjs";
@@ -8,27 +9,36 @@ export const DESTRUCTION_FX_CAP = Object.freeze({
   sequences: 6,
   spheres: 14,
   debris: 32,
-  embers: 12,
-  rings: 6,
-  turrets: 4,
   beams: 2,
 });
 
-export const DESTRUCTION_TIMING = Object.freeze({
-  flashEnd: 0.08,
-  fireballEnd: 0.4,
-  tankEnd: 1.6,
-  bossSecondariesEnd: 1.2,
-  reducedEnd: 0.3,
+export const KILL = Object.freeze({
+  radius: 1.75,
+  lift: 0.75,
+  debris: Object.freeze({ high: 9, medium: 7, low: 4 }),
+  light: Object.freeze({ intensity: 17, range: 5.6, duration: 0.26, priority: 5, reach: 2.4 }),
+  hot: 1.7,
+  glare: 0.55,
+  dome: 1.5,
+  finale: Object.freeze({
+    radius: 0.62,
+    debris: Object.freeze({ high: 4, medium: 3, low: 2 }),
+    steps: Object.freeze([
+      Object.freeze([0.05, -0.72, 0.02]),
+      Object.freeze([0.3, 0.55, -0.35]),
+      Object.freeze([0.55, 0.02, 0.48]),
+      Object.freeze([0.8, -0.38, 0.58]),
+      Object.freeze([1.05, 0.72, 0.22]),
+      Object.freeze([1.28, -0.1, -0.5]),
+    ]),
+  }),
 });
 
 const GRAVITY = 9.8;
 const SPHERE_GEOMETRY = uv2SphereGeometry(1, 14, 10);
 const BOX_GEOMETRY = uv2BoxGeometry(1, 1, 1);
-const RING_GEOMETRY = flatRingGeometry(1, 0.76, 32);
 const WHITE = 0xffffff;
 const FIRE = 0xff7418;
-const FIRE_DARK = 0x2a1008;
 const SMOKE = 0x34393d;
 const GOLD = 0xffcf55;
 
@@ -70,10 +80,6 @@ function material(definition) {
 
 function setVisible(mesh, visible) {
   if (mesh.visible !== visible) mesh.visible = visible;
-}
-
-function hexRgb(color) {
-  return [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
 }
 
 const ARENA_PALETTE = Object.freeze({
@@ -128,7 +134,7 @@ export function lethalClusters(events) {
 
 function destructionKind(event) {
   if (event.type === "player-destroyed" || event.target === "player" || event.faction === "player") return "player";
-  if (event.type === "boss-destroyed") return event.encounter ?? "boss";
+  if (event.type === "boss-destroyed") return event.encounter ?? event.variant ?? "boss";
   return event.variant ?? "basic";
 }
 
@@ -140,36 +146,12 @@ function paletteFor(kind) {
   }
 }
 
-export function applyDestructionCamera(camera, baseView, cue, shake = { x: 0, y: 0, z: 0 }) {
-  if (!camera || !baseView || !cue || !(cue.amount > 0)) return false;
-  const amount = clamp01(cue.amount);
-  const positionMix = 0.17 * amount;
-  const targetMix = 0.46 * amount;
-  const sx = shake.x ?? 0;
-  const sy = shake.y ?? 0;
-  const sz = shake.z ?? 0;
-  camera.position.set(
-    baseView.position.x + sx + (cue.x - baseView.position.x) * positionMix,
-    baseView.position.y + sy - 1.15 * amount,
-    baseView.position.z + sz + (cue.z - baseView.position.z) * positionMix,
-  );
-  camera.lookAt(
-    baseView.target.x + sx + (cue.x - baseView.target.x) * targetMix,
-    baseView.target.y + sy + ((cue.y ?? baseView.target.y) - baseView.target.y) * 0.28 * amount,
-    baseView.target.z + sz + (cue.z - baseView.target.z) * targetMix,
-  );
-  return true;
-}
-
-export function createDestructionFx(scene, options = {}) {
+export function createDestructionFx(scene, options) {
+  const { explosions } = options;
   const groundTop = options.groundTop ?? 0;
-  const lightPool = options.lightPool ?? null;
-  const onWreck = typeof options.onWreck === "function" ? options.onWreck : () => {};
   const isReducedMotion = typeof options.isReducedMotion === "function" ? options.isReducedMotion : prefersReducedMotion;
-  const stats = { spawned: 0, dropped: 0, reclaimed: 0, started: 0, wrecks: 0, pulses: 0 };
+  const stats = { spawned: 0, dropped: 0, reclaimed: 0, started: 0 };
   const sequences = [];
-  let seed = 17;
-  let pendingFinaleBoss = false;
 
   function addMesh(name, geometry, definition) {
     const mesh = new Mesh(geometry, material(definition));
@@ -228,55 +210,12 @@ export function createDestructionFx(scene, options = {}) {
     opacity: 0.96,
     depthWrite: true,
   });
-  const embers = makePool("ember", DESTRUCTION_FX_CAP.embers, BOX_GEOMETRY, {
-    color: 0xffb13c,
-    emissive: 0xff5a00,
-    emissiveIntensity: 3.2,
-    opacity: 0.9,
-  });
-  const rings = makePool("ring", DESTRUCTION_FX_CAP.rings, RING_GEOMETRY, {
-    color: 0xffa03c,
-    emissive: 0xff5a00,
-    emissiveIntensity: 2.4,
-    opacity: 0.66,
-    side: "double",
-  });
   const beams = makePool("beam", DESTRUCTION_FX_CAP.beams, BOX_GEOMETRY, {
     color: GOLD,
     emissive: GOLD,
     emissiveIntensity: 3.4,
     opacity: 0.55,
   });
-
-  const turrets = [];
-  for (let index = 0; index < DESTRUCTION_FX_CAP.turrets; index += 1) {
-    const group = new Group();
-    group.name = `fx:destruction:turret:${index}`;
-    const base = new Mesh(BOX_GEOMETRY, material({ color: 0x777777, opacity: 0.98, depthWrite: true }));
-    const barrel = new Mesh(BOX_GEOMETRY, material({ color: 0x333333, opacity: 0.98, depthWrite: true }));
-    base.name = `fx:destruction:turret:${index}:base`;
-    barrel.name = `fx:destruction:turret:${index}:barrel`;
-    base.scale.set(0.72, 0.28, 0.72);
-    barrel.scale.set(0.16, 0.16, 0.96);
-    barrel.position.set(0, 0.05, -0.56);
-    group.add(base, barrel);
-    base.visible = false;
-    barrel.visible = false;
-    turrets.push({
-      group,
-      base,
-      barrel,
-      active: false,
-      age: 0,
-      life: 0.9,
-      priority: 5,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      spin: 0,
-      landed: false,
-    });
-  }
 
   function acquire(pool, priority) {
     let slot = pool.find((entry) => !entry.active);
@@ -346,88 +285,6 @@ export function createDestructionFx(scene, options = {}) {
     leave(slot.mesh);
   }
 
-  function releaseTurret(slot) {
-    slot.active = false;
-    slot.base.visible = false;
-    slot.barrel.visible = false;
-    leave(slot.group);
-  }
-
-  function pulse(x, z, color, intensity, range, duration, priority) {
-    if (!lightPool || typeof lightPool.pulse !== "function") return;
-    const id = lightPool.pulse({ x, y: groundTop + 1.1, z, color: hexRgb(color), intensity, range, duration, priority });
-    if (id !== null && id !== undefined) stats.pulses += 1;
-  }
-
-  function spawnFlash(x, z, scale = 1, priority = 6) {
-    spawn(spheres, {
-      kind: "flash",
-      priority,
-      x,
-      y: groundTop + 0.7 * scale,
-      z,
-      life: DESTRUCTION_TIMING.flashEnd,
-      sx: 0.5 * scale,
-      s0: 0.35,
-      s1: 2.1,
-      opacity: 0.92,
-      fadeAt: 0.2,
-      color0: WHITE,
-      color1: WHITE,
-      emissive: WHITE,
-      emissiveIntensity: 4.8,
-    });
-  }
-
-  function spawnFireball(x, z, scale = 1, priority = 5) {
-    for (const [index, part] of [
-      { dx: 0, dz: 0, y: 0.68, size: 0.78 },
-      { dx: -0.22, dz: 0.13, y: 0.52, size: 0.55 },
-    ].entries()) {
-      spawn(spheres, {
-        kind: "fireball",
-        priority,
-        x: x + part.dx * scale,
-        y: groundTop + part.y * scale,
-        z: z + part.dz * scale,
-        life: 0.32,
-        sx: part.size * scale,
-        s0: 0.2 + index * 0.06,
-        s1: 1.45,
-        opacity: 0.9,
-        fadeAt: 0.48,
-        color0: 0xffb13c,
-        color1: FIRE_DARK,
-        emissive: 0xff5a00,
-        emissive0: 4.2,
-        emissive1: 0.15,
-      });
-    }
-  }
-
-  function spawnRing(x, z, scale = 1, priority = 4) {
-    spawn(rings, {
-      kind: "shock-ring",
-      priority,
-      x,
-      y: groundTop + 0.045,
-      z,
-      life: 0.34,
-      sx: 2.35 * scale,
-      sy: 1,
-      sz: 2.35 * scale,
-      s0: 0.16,
-      s1: 1,
-      opacity: 0.68,
-      fadeAt: 0.28,
-      color0: 0xffc25c,
-      color1: 0xff4d12,
-      emissive: 0xff6a1a,
-      emissive0: 2.8,
-      emissive1: 0.2,
-    });
-  }
-
   function spawnDebris(x, z, palette, scale = 1, count = 8, priority = 4, seedBase = 1, heading = null) {
     const colors = [palette.hull, palette.turret, palette.track, palette.accent];
     for (let index = 0; index < count; index += 1) {
@@ -490,65 +347,6 @@ export function createDestructionFx(scene, options = {}) {
     }
   }
 
-  function spawnEmbers(x, z, scale = 1, seedBase = 1) {
-    for (let index = 0; index < 2; index += 1) {
-      const angle = randomUnit(seedBase, index + 240) * Math.PI * 2;
-      spawn(embers, {
-        kind: "ember",
-        priority: 2,
-        x,
-        y: groundTop + 0.7 * scale,
-        z,
-        vx: Math.cos(angle) * (0.5 + index * 0.3),
-        vy: 1.3 + randomUnit(seedBase, index + 260),
-        vz: Math.sin(angle) * (0.5 + index * 0.3),
-        gravity: -2.8,
-        life: 0.72,
-        sx: 0.055 * scale,
-        sy: 0.055 * scale,
-        sz: 0.16 * scale,
-        s0: 1,
-        s1: 0.45,
-        opacity: 0.92,
-        fadeAt: 0.45,
-        color0: 0xffc55a,
-        color1: 0xff3d00,
-        emissive: 0xff5a00,
-        emissive0: 3.4,
-        emissive1: 0.2,
-      });
-    }
-  }
-
-  function spawnTurret(x, z, palette, scale, seedBase) {
-    let slot = turrets.find((entry) => !entry.active);
-    if (!slot) {
-      stats.dropped += 1;
-      return;
-    }
-    const angle = randomUnit(seedBase, 300) * Math.PI * 2;
-    Object.assign(slot, {
-      active: true,
-      age: 0,
-      life: 0.92,
-      vx: Math.cos(angle) * 0.8 * scale,
-      vy: 4.2 * scale,
-      vz: Math.sin(angle) * 0.8 * scale,
-      spin: (randomUnit(seedBase, 301) > 0.5 ? 1 : -1) * (5 + randomUnit(seedBase, 302) * 4),
-      landed: false,
-    });
-    slot.group.position.set(x, groundTop + 0.84 * scale, z);
-    slot.group.rotation.set(0, angle, 0);
-    slot.group.scale.setScalar(scale);
-    slot.base.material.color = palette.turret;
-    slot.barrel.material.color = palette.track;
-    slot.base.material.opacity = 0.98;
-    slot.barrel.material.opacity = 0.98;
-    slot.base.visible = true;
-    slot.barrel.visible = true;
-    enter(scene, slot.group);
-  }
-
   function spawnBeam(x, z) {
     spawn(beams, {
       kind: "respawn-beam",
@@ -572,105 +370,46 @@ export function createDestructionFx(scene, options = {}) {
     });
   }
 
-  function smallBlast(x, z, palette, scale, seedBase) {
-    spawnFireball(x, z, scale, 6);
-    spawnRing(x, z, scale * 0.65, 5);
-    spawnDebris(x, z, palette, scale * 0.7, 2, 5, seedBase);
+  function paint(kind) {
+    const p = paletteFor(kind);
+    return [p.hull, 0x2f2a24, p.turret, p.track, p.accent];
   }
 
-  function largeBlast(x, z, palette, scale, seedBase) {
-    spawnFlash(x, z, scale * 1.2, 8);
-    spawnFireball(x, z, scale * 1.35, 8);
-    spawnRing(x, z, scale * 1.4, 8);
-    spawnDebris(x, z, palette, scale, 6, 7, seedBase);
-    pulse(x, z, 0xff6a1a, 38, 8, 0.32, 8);
+  function burst(x, z, bulk, kind, share = 1, debris = KILL.debris) {
+    const radius = KILL.radius * bulk * share;
+    const dim = Math.min(1, KILL.light.reach / radius);
+    const { intensity, range, duration, priority } = KILL.light;
+    explosions.blast(x, z, explosions.groundAt(x, z) + KILL.lift * bulk, radius, { paint: paint(kind), debris, light: { intensity: intensity * dim, range: range * dim, duration, priority }, hot: KILL.hot, glare: KILL.glare });
   }
 
-  function tankSteps(seq) {
-    if (seq.reduced) {
-      return [
-        { at: 0, run: () => {
-          spawnFlash(seq.x, seq.z, seq.scale, 6);
-          spawnSmoke(seq.x, seq.z, seq.scale * 0.85, 2, seq.seed, 0.3);
-        } },
-      ];
-    }
-    return [
-      { at: 0, run: () => {
-        spawnFlash(seq.x, seq.z, seq.scale, 6);
-        pulse(seq.x, seq.z, 0xff8a2a, 24, 6.5, 0.2, 5);
-      } },
-      { at: DESTRUCTION_TIMING.flashEnd, run: () => {
-        spawnFireball(seq.x, seq.z, seq.scale, 5);
-        spawnRing(seq.x, seq.z, seq.scale, 4);
-        spawnDebris(seq.x, seq.z, seq.palette, seq.scale, 8, 4, seq.seed);
-        spawnTurret(seq.x, seq.z, seq.palette, seq.scale, seq.seed);
-      } },
-      { at: DESTRUCTION_TIMING.fireballEnd, run: () => {
-        spawnSmoke(seq.x, seq.z, seq.scale, 2, seq.seed);
-        spawnEmbers(seq.x, seq.z, seq.scale, seq.seed);
-      } },
-    ];
-  }
-
-  function bossSteps(seq) {
-    if (seq.reduced) return tankSteps(seq);
-    const offsets = [
-      [-0.72, 0.02],
-      [0.55, -0.35],
-      [0.02, 0.48],
-      [-0.38, 0.58],
-      [0.72, 0.22],
-    ];
-    const steps = [
-      { at: 0, run: () => {
-        spawnFlash(seq.x, seq.z, seq.scale, 7);
-        pulse(seq.x, seq.z, 0xff6a1a, 28, 7, 0.24, 7);
-      } },
-    ];
-    offsets.forEach(([dx, dz], index) => {
-      steps.push({
-        at: 0.05 + index * 0.25,
-        run: () => smallBlast(seq.x + dx * seq.scale, seq.z + dz * seq.scale, seq.palette, seq.scale * 0.72, seq.seed + index * 31),
-      });
-    });
-    steps.push({ at: DESTRUCTION_TIMING.bossSecondariesEnd, run: () => {
-      largeBlast(seq.x, seq.z, seq.palette, seq.scale, seq.seed + 200);
-    } });
-    steps.push({ at: 1.34, run: () => {
-      spawnSmoke(seq.x, seq.z, seq.scale * 1.25, 3, seq.seed);
-      spawnEmbers(seq.x, seq.z, seq.scale, seq.seed);
-    } });
-    return steps;
-  }
-
-  function addSequence(type, x, z, kind) {
+  function begin(steps) {
     if (sequences.length >= DESTRUCTION_FX_CAP.sequences) {
       sequences.shift();
       stats.dropped += 1;
     }
-    seed += 1;
-    const scale = type === "boss" ? 1.35 : 1;
-    const seq = {
-      type,
-      x,
-      z,
-      kind,
-      scale,
-      seed,
-      age: 0,
-      reduced: isReducedMotion(),
-      palette: paletteFor(kind),
-      steps: [],
-      stepIndex: 0,
-      wrecked: false,
-    };
-    seq.duration = seq.reduced ? DESTRUCTION_TIMING.reducedEnd : type === "boss" ? 1.55 : DESTRUCTION_TIMING.tankEnd;
-    seq.steps = type === "boss" ? bossSteps(seq) : tankSteps(seq);
+    const seq = { age: 0, steps, stepIndex: 0 };
     sequences.push(seq);
     stats.started += 1;
     runSteps(seq);
-    return seq;
+  }
+
+  function kill(x, z, kind) {
+    const bulk = unitBulk(kind);
+    if (isReducedMotion()) {
+      explosions.calm(x, z, KILL.radius * bulk);
+      return;
+    }
+    burst(x, z, bulk, kind);
+    stats.started += 1;
+  }
+
+  function finale(x, z, kind) {
+    const bulk = unitBulk(kind);
+    if (isReducedMotion()) {
+      explosions.calm(x, z, KILL.radius * bulk * KILL.finale.radius);
+      return;
+    }
+    begin(KILL.finale.steps.map(([at, dx, dz]) => ({ at, run: () => burst(x + dx * bulk, z + dz * bulk, bulk, kind, KILL.finale.radius, KILL.finale.debris) })));
   }
 
   function runSteps(seq) {
@@ -687,15 +426,9 @@ export function createDestructionFx(scene, options = {}) {
     if (!event || !Number.isFinite(event.x) || !Number.isFinite(event.y)) return false;
     if (event.type === "prop-triggered" && Number.isFinite(event.blast)) {
       const palette = ARENA_PALETTE[event.kind] ?? ARENA_PALETTE.barrel;
-      const scale = event.blast / 3.5;
-      seed += 1;
-      if (event.kind === "ammo-dump") largeBlast(event.x, event.y, palette, scale, seed * 13 + event.prop);
-      else {
-        spawnFlash(event.x, event.y, scale, 6);
-        smallBlast(event.x, event.y, palette, scale, seed * 13 + event.prop);
-        spawnSmoke(event.x, event.y, scale, 2, seed);
-        pulse(event.x, event.y, 0xff8a2a, 26, 6, 0.24, 6);
-      }
+      const radius = event.blast / KILL.dome;
+      if (isReducedMotion()) explosions.calm(event.x, event.y, radius);
+      else explosions.blast(event.x, event.y, explosions.groundAt(event.x, event.y) + 0.5, radius, { paint: Object.values(palette), light: { intensity: KILL.light.intensity, range: KILL.light.range, duration: KILL.light.duration, priority: 6 } });
       return true;
     }
     if (event.type === "chunk-collapsed" || event.type === "chunk-cleared") {
@@ -729,21 +462,12 @@ export function createDestructionFx(scene, options = {}) {
   function handleEvents(events) {
     let dirty = false;
     for (const cluster of lethalClusters(events)) {
-      const type = cluster.event.type === "boss-destroyed" ? "boss" : "tank";
-      if (type === "boss" && pendingFinaleBoss) {
-        pendingFinaleBoss = false;
-        dirty = true;
-        continue;
-      }
-      addSequence(type, cluster.x, cluster.z, destructionKind(cluster.event));
+      kill(cluster.x, cluster.z, destructionKind(cluster.event));
       dirty = true;
     }
     for (const event of events ?? []) {
       if (event?.type === "duel-finale-started" && Number.isFinite(event.x) && Number.isFinite(event.y)) {
-        if (!sequences.some((seq) => seq.type === "boss")) {
-          addSequence("boss", event.x, event.y, event.encounter ?? "boss");
-        }
-        pendingFinaleBoss = true;
+        finale(event.x, event.y, event.encounter ?? "boss");
         dirty = true;
       }
       if (event?.type === "player-respawned") {
@@ -789,33 +513,6 @@ export function createDestructionFx(scene, options = {}) {
     return true;
   }
 
-  function updateTurret(slot, dt) {
-    slot.age += dt;
-    if (slot.age >= slot.life) {
-      releaseTurret(slot);
-      return true;
-    }
-    if (!slot.landed) {
-      slot.vy -= GRAVITY * dt;
-      slot.group.position.x += slot.vx * dt;
-      slot.group.position.y += slot.vy * dt;
-      slot.group.position.z += slot.vz * dt;
-      slot.group.rotation.y += slot.spin * dt;
-      slot.group.rotation.x += slot.spin * 0.35 * dt;
-      if (slot.group.position.y <= groundTop + 0.22 && slot.vy < 0) {
-        slot.group.position.y = groundTop + 0.22;
-        slot.landed = true;
-        slot.group.rotation.x = 0;
-      }
-    } else {
-      slot.group.rotation.y += slot.spin * 0.12 * dt;
-    }
-    const fade = clamp01((slot.life - slot.age) / 0.16);
-    slot.base.material.opacity = Math.max(0.02, 0.98 * fade);
-    slot.barrel.material.opacity = Math.max(0.02, 0.98 * fade);
-    return true;
-  }
-
   function update(dt) {
     if (!(dt > 0)) return false;
     let dirty = false;
@@ -823,30 +520,19 @@ export function createDestructionFx(scene, options = {}) {
       const seq = sequences[index];
       seq.age += dt;
       if (runSteps(seq)) dirty = true;
-      if (seq.age >= seq.duration) {
-        if (!seq.wrecked) {
-          seq.wrecked = true;
-          stats.wrecks += 1;
-          onWreck(seq.x, seq.z, seq.kind);
-        }
-        sequences.splice(index, 1);
-        dirty = true;
-      }
+      if (seq.stepIndex >= seq.steps.length) sequences.splice(index, 1);
     }
-    for (const pool of [spheres, debris, embers, rings, beams]) {
+    for (const pool of [spheres, debris, beams]) {
       for (const slot of pool) if (slot.active && updateLeaf(slot, dt)) dirty = true;
     }
-    for (const slot of turrets) if (slot.active && updateTurret(slot, dt)) dirty = true;
     return dirty;
   }
 
   function bind() {
     sequences.length = 0;
-    pendingFinaleBoss = false;
-    for (const pool of [spheres, debris, embers, rings, beams]) {
+    for (const pool of [spheres, debris, beams]) {
       for (const slot of pool) releaseLeaf(slot);
     }
-    for (const slot of turrets) releaseTurret(slot);
     return true;
   }
 
@@ -857,26 +543,20 @@ export function createDestructionFx(scene, options = {}) {
   function snapshot() {
     return {
       cap: { ...DESTRUCTION_FX_CAP },
-      sequences: sequences.map((seq) => ({ type: seq.type, kind: seq.kind, age: seq.age, duration: seq.duration, reduced: seq.reduced })),
+      sequences: sequences.length,
       active: {
         spheres: countActive(spheres),
         debris: countActive(debris),
-        embers: countActive(embers),
-        rings: countActive(rings),
         beams: countActive(beams),
-        turrets: turrets.filter((slot) => slot.active).length,
       },
       pool: {
         spheres: spheres.length,
         debris: debris.length,
-        embers: embers.length,
-        rings: rings.length,
         beams: beams.length,
-        turrets: turrets.length,
       },
       ...stats,
     };
   }
 
-  return { handleEvents, update, bind, snapshot, clear: bind };
+  return { handleEvents, update, bind, snapshot, clear: bind, calm: isReducedMotion };
 }

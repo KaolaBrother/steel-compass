@@ -1,148 +1,137 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Scene } from "@vrpai/sdk";
-import { DESTRUCTION_FX_CAP, createDestructionFx, lethalClusters } from "./destruction-fx.mjs";
+import { EXPLOSIONS, createExplosions, unitBulk } from "./arena/explosions.mjs";
+import { KILL, createDestructionFx, lethalClusters } from "./destruction-fx.mjs";
 import { tankKindPalette } from "./tank-models.mjs";
 
-function makeFx(options = {}) {
+function makeFx({ reduced = false, tier = "high", height = () => 0.4 } = {}) {
   const scene = new Scene();
-  const wrecks = [];
   const pulses = [];
-  const fx = createDestructionFx(scene, {
-    groundTop: 0.4,
-    lightPool: { pulse: (spec) => pulses.push(spec) ?? 4 },
-    onWreck: (x, z, kind) => wrecks.push({ x, z, kind }),
-    isReducedMotion: () => options.reduced === true,
-    ...options,
-  });
-  return { scene, fx, wrecks, pulses };
+  const quality = { preset: { name: tier, pulses: tier === "high" } };
+  const explosions = createExplosions(scene, { height, quality, lightPool: { pulse: (spec) => pulses.push(spec) ?? 4 } });
+  const fx = createDestructionFx(scene, { explosions, groundTop: 0.4, isReducedMotion: () => reduced });
+  return { scene, fx, explosions, pulses };
 }
 
-function step(fx, seconds, dt = 0.02) {
-  for (let t = 0; t < seconds; t += dt) fx.update(dt);
+function step({ fx, explosions }, seconds, dt = 0.02) {
+  for (let t = 0; t < seconds; t += dt) {
+    fx.update(dt);
+    explosions.step(dt);
+  }
 }
 
-function activeTotal(fx) {
-  const active = fx.snapshot().active;
-  return Object.values(active).reduce((sum, value) => sum + value, 0);
+function kill(index, variant = "basic", x = index * 3) {
+  return { type: "tank-destroyed", target: `e${index}`, faction: "enemy", x, y: 0, variant };
+}
+
+function named(scene, kind) {
+  return scene.children.filter((child) => child.name.startsWith(`fx:blast:${kind}:`));
 }
 
 test("lethal notifications deduplicate a tank, player and boss into one event each", () => {
   const clusters = lethalClusters([
-    { type: "tank-destroyed", x: 5, y: 5, target: "e7", faction: "enemy" },
-    { type: "enemy-destroyed", enemy: "e7", x: 5.2, y: 5.1, variant: "fast" },
-    { type: "tank-destroyed", x: 0, y: 0, target: "player" },
+    { type: "tank-destroyed", x: 5, y: 5, target: "e7", faction: "enemy", variant: "fast" },
+    { type: "tank-destroyed", x: 0, y: 0, target: 0, faction: "player" },
     { type: "player-destroyed", x: 0.1, y: 0 },
-    { type: "enemy-destroyed", enemy: "b", x: -5, y: -5, variant: "boss" },
-    { type: "boss-destroyed", enemy: "b", x: -5.1, y: -5, encounter: "guard" },
+    { type: "tank-destroyed", x: -5, y: -5, target: "b", faction: "enemy", variant: "crown" },
+    { type: "boss-destroyed", enemy: "b", x: -5.1, y: -5, encounter: "crown" },
   ]);
   assert.equal(clusters.length, 3);
-  assert.equal(clusters[0].event.type, "enemy-destroyed");
   assert.equal(clusters[0].event.variant, "fast");
   assert.equal(clusters[1].event.type, "player-destroyed");
   assert.equal(clusters[2].event.type, "boss-destroyed");
-  assert.equal(clusters[2].event.encounter, "guard");
+  assert.equal(clusters[2].event.encounter, "crown");
 });
 
-test("a tank kill runs flash, fireball, debris, turret, smoke and reports the wreck", () => {
-  const { scene, fx, wrecks, pulses } = makeFx();
-  assert.equal(scene.children.length, 0);
-  assert.equal(fx.handleEvents([{ type: "enemy-destroyed", enemy: "e1", x: 2, y: 3, variant: "power" }]), true);
-  assert.equal(scene.children.length, 1);
-  let snap = fx.snapshot();
-  assert.equal(snap.active.spheres, 1);
-  assert.equal(pulses.length, 1);
-  step(fx, 0.09);
-  snap = fx.snapshot();
-  assert.equal(snap.active.rings, 1);
-  assert.equal(snap.active.debris, 8);
-  assert.equal(snap.active.turrets, 1);
-  assert.ok(snap.active.spheres >= 2);
-  const colors = new Set(scene.children.filter((child) => child.name.includes(":debris:") && child.visible).map((child) => child.material.color));
-  const palette = tankKindPalette("power");
-  for (const color of colors) {
-    assert.ok([palette.hull, palette.turret, palette.track, palette.accent].includes(color));
+test("a tank kill is the shared volumetric blast in the unit's own paint", () => {
+  const w = makeFx();
+  assert.equal(w.scene.children.length, 0);
+  assert.equal(w.fx.handleEvents([kill(1, "power", 2)]), true);
+  assert.deepEqual(["flash", "fireball", "dust", "debris"].map((kind) => named(w.scene, kind).length), [1, 1, 1, KILL.debris.high]);
+  assert.equal(w.pulses.length, 1);
+  const first = named(w.scene, "fireball")[0];
+  assert.ok(first.position.y > 0.4 + KILL.lift, "the blast stands on the ground under the unit");
+  step(w, 0.5);
+  assert.equal(w.explosions.snapshot().started.blasts, 1);
+  assert.equal(named(w.scene, "smoke").length, 1);
+  const paint = tankKindPalette("power");
+  const settled = new Set(named(w.scene, "debris").map((mesh) => mesh.material.color));
+  assert.ok(settled.has(paint.hull) && settled.has(paint.turret), "cooled debris carries the unit's paint");
+  step(w, 3);
+  assert.equal(w.fx.snapshot().sequences, 0);
+  assert.equal(w.scene.children.length, 0);
+});
+
+test("the blast grows with the unit", () => {
+  const span = (variant) => {
+    const w = makeFx();
+    w.fx.handleEvents([kill(1, variant, 0)]);
+    return named(w.scene, "fireball")[0].scale.x;
+  };
+  assert.ok(span("fast") < span("basic") && span("basic") < span("armor") && span("armor") < span("crown"));
+  assert.equal(unitBulk("nobody"), 1);
+});
+
+test("ten kills in a row stay inside every tier's pools and all of them leave the scene", () => {
+  for (const tier of ["high", "medium", "low"]) {
+    const w = makeFx({ tier });
+    for (let index = 0; index < 10; index += 1) {
+      w.fx.handleEvents([kill(index)]);
+      step(w, 0.1);
+      const { pooled } = w.explosions.snapshot();
+      for (const [kind, size] of Object.entries(pooled)) assert.ok(size <= EXPLOSIONS.caps[tier][kind], `${tier} ${kind} ${size}`);
+    }
+    const pooled = w.explosions.snapshot().pooled;
+    step(w, 4);
+    assert.equal(w.scene.children.length, 0, `${tier} pools drained`);
+    w.fx.handleEvents([kill(11)]);
+    step(w, 0.1);
+    assert.deepEqual(w.explosions.snapshot().pooled, pooled, `${tier} reuses its meshes`);
+    w.fx.clear();
+    w.explosions.clear();
+    assert.equal(w.scene.children.length, 0);
   }
-  step(fx, 0.34);
-  snap = fx.snapshot();
-  assert.ok(snap.active.spheres >= 3);
-  assert.ok(snap.active.embers > 0);
-  step(fx, 1.25);
-  assert.deepEqual(wrecks, [{ x: 2, z: 3, kind: "power" }]);
-  step(fx, 1.5);
-  assert.equal(activeTotal(fx), 0);
-  assert.equal(scene.children.length, 0);
 });
 
-test("idle pool meshes stay out of the scene and the same meshes return for the next kill", () => {
-  const { scene, fx } = makeFx();
-  assert.equal(scene.children.length, 0);
-  fx.handleEvents([{ type: "enemy-destroyed", enemy: "e1", x: 2, y: 3, variant: "basic" }]);
-  step(fx, 0.2);
-  const first = new Set(scene.children);
-  const turret = scene.children.find((child) => child.name.startsWith("fx:destruction:turret:"));
-  assert.ok(turret);
-  assert.deepEqual(turret.children.map((child) => child.visible), [true, true]);
-  assert.equal(scene.children.length, Object.values(fx.snapshot().active).reduce((sum, value) => sum + value, 0));
-  step(fx, 3);
-  assert.equal(scene.children.length, 0);
-  assert.equal(turret.parent, null);
-  assert.equal(turret.children.length, 2);
-  fx.handleEvents([{ type: "enemy-destroyed", enemy: "e2", x: -2, y: 1, variant: "basic" }]);
-  step(fx, 0.2);
-  assert.ok(scene.children.length > 0);
-  for (const child of scene.children) assert.ok(first.has(child));
-  assert.ok(scene.children.includes(turret));
-  fx.clear();
-  assert.equal(scene.children.length, 0);
+test("reduced motion shortens a kill to a soft flash and smoke with no debris or light", () => {
+  const w = makeFx({ reduced: true });
+  w.fx.handleEvents([kill(1)]);
+  assert.equal(named(w.scene, "debris").length + named(w.scene, "fireball").length + named(w.scene, "dust").length, 0);
+  assert.equal(named(w.scene, "flash").length, 1);
+  assert.equal(named(w.scene, "smoke").length, 1);
+  assert.equal(w.pulses.length, 0);
+  step(w, 0.4);
+  assert.equal(w.scene.children.length, 0);
 });
 
-test("four kills inside one second stay inside every stated pool cap", () => {
-  const { fx } = makeFx();
-  for (let index = 0; index < 4; index += 1) {
-    fx.handleEvents([{ type: "enemy-destroyed", enemy: `e${index}`, x: index * 2, y: 0, variant: "basic" }]);
-    fx.update(0.05);
-  }
-  step(fx, 0.35);
-  const snap = fx.snapshot();
-  assert.ok(snap.pool.spheres <= DESTRUCTION_FX_CAP.spheres);
-  assert.ok(snap.pool.debris <= DESTRUCTION_FX_CAP.debris);
-  assert.ok(snap.active.debris <= DESTRUCTION_FX_CAP.debris);
-  assert.ok(snap.active.turrets <= DESTRUCTION_FX_CAP.turrets);
-  assert.ok(snap.active.rings <= DESTRUCTION_FX_CAP.rings);
-  assert.equal(snap.sequences.length, 4);
+test("a boss finale rolls secondaries over the standing hull and the death is the large blast", () => {
+  const w = makeFx();
+  w.fx.handleEvents([{ type: "duel-finale-started", enemy: "b", x: 0, y: 0, encounter: "crown", duration: 1.5 }]);
+  step(w, 1.5);
+  assert.equal(w.explosions.snapshot().started.blasts, KILL.finale.steps.length);
+  const small = Math.max(...named(w.scene, "fireball").map((mesh) => mesh.scale.x));
+  w.fx.handleEvents([{ ...kill(1, "crown", 0), target: "b" }, { type: "boss-destroyed", enemy: "b", x: 0, y: 0, encounter: "crown" }]);
+  assert.equal(w.explosions.snapshot().started.blasts, KILL.finale.steps.length + 1, "the two notifications are one blast");
+  step(w, 0.3);
+  assert.ok(Math.max(...named(w.scene, "fireball").map((mesh) => mesh.scale.x)) > small);
 });
 
-test("reduced motion shortens a kill to flash and smoke", () => {
-  const { fx } = makeFx({ reduced: true });
-  fx.handleEvents([{ type: "enemy-destroyed", enemy: "e1", x: 0, y: 0, variant: "basic" }]);
-  const snap = fx.snapshot();
-  assert.equal(snap.active.debris, 0);
-  assert.equal(snap.active.turrets, 0);
-  assert.equal(snap.active.rings, 0);
-  assert.ok(snap.active.spheres > 0);
-  step(fx, 0.4);
-  assert.equal(activeTotal(fx), 0);
-});
-
-test("boss death fires five secondaries followed by a local fireball and debris", () => {
-  const overlay = { style: { opacity: "0" } };
-  const { fx } = makeFx({ flashOverlay: overlay, shake: () => assert.fail("boss blast moved the camera") });
-  fx.handleEvents([{ type: "boss-destroyed", enemy: "b", x: 0, y: 0, encounter: "guard" }]);
-  step(fx, 1.1);
-  const before = fx.snapshot();
-  assert.ok(before.spawned >= 5 * 3);
-  step(fx, 0.12);
-  assert.ok(fx.snapshot().spawned > before.spawned);
-  assert.ok(fx.snapshot().active.debris >= 6);
-  assert.equal(overlay.style.opacity, "0");
+test("a barrel and an ammo dump use the shared blast with the dust dome on their damage radius", () => {
+  const w = makeFx();
+  w.fx.handleEvents([{ type: "prop-triggered", kind: "barrel", prop: 1, x: 0, y: 0, blast: 3.5 }]);
+  step(w, 0.3);
+  assert.ok(Math.abs(named(w.scene, "dust")[0].scale.x - 3.5) < 0.05);
+  const barrel = named(w.scene, "fireball")[0].scale.x;
+  w.fx.handleEvents([{ type: "prop-triggered", kind: "ammo-dump", prop: 2, x: 9, y: 0, blast: 5 }]);
+  step(w, 0.3);
+  assert.ok(named(w.scene, "fireball").find((mesh) => mesh.position.x === 9).scale.x > barrel);
 });
 
 test("player respawn creates a gold beam inside the beam pool", () => {
-  const { fx } = makeFx();
-  fx.handleEvents([{ type: "player-respawned", x: -4, y: 12 }]);
-  const snap = fx.snapshot();
-  assert.equal(snap.active.beams, 1);
-  step(fx, 0.8);
-  assert.equal(fx.snapshot().active.beams, 0);
+  const w = makeFx();
+  w.fx.handleEvents([{ type: "player-respawned", x: -4, y: 12 }]);
+  assert.equal(w.fx.snapshot().active.beams, 1);
+  step(w, 0.8);
+  assert.equal(w.fx.snapshot().active.beams, 0);
 });

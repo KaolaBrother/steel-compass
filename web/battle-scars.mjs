@@ -6,6 +6,7 @@ import {
   MeshStandardMaterial,
 } from "@vrpai/sdk";
 import { GHOST } from "../slice/tuning.mjs";
+import { unitBulk } from "./arena/explosions.mjs";
 import { flatCardGeometry, uv2BoxGeometry } from "./fx-cards.mjs";
 
 const SPAWN_MARKER = Object.freeze({ radius: 0.5, height: 0.02, lift: 0.02 });
@@ -53,8 +54,7 @@ export const BATTLE_SCARS = Object.freeze({
   fadeFloor: 0.02,
   rubbleMaxHeight: 0.25,
   wreckMaxHeight: 0.2,
-  bossWreckScale: 1.6,
-  size: Object.freeze({ tank: 2.2, blast: 3, boss: 4.5, chunk: 2.4, track: 1.9 }),
+  size: Object.freeze({ tank: 2.4, blast: 3, chunk: 2.4, track: 1.9 }),
   blastRadius: 3.5,
   trackCap: 24,
   trackOpacity: 0.85,
@@ -491,18 +491,14 @@ export function createBattleScars(scene, options = {}) {
     wreck.mesh.visible = true;
   }
 
-  function tankDeath(x, z, boss) {
-    placeScorch(x, z, boss ? BATTLE_SCARS.size.boss : BATTLE_SCARS.size.tank);
-    placeWreck(x, z, boss ? BATTLE_SCARS.bossWreckScale : 1);
+  function tankDeath(x, z, bulk) {
+    placeScorch(x, z, BATTLE_SCARS.size.tank * bulk);
+    placeWreck(x, z, bulk);
   }
 
   function handle(event) {
-    if (event.type === "enemy-destroyed") {
-      tankDeath(event.x, event.y, event.variant === "boss");
-      return true;
-    }
-    if (event.type === "player-destroyed") {
-      tankDeath(event.x, event.y, false);
+    if (event.type === "tank-destroyed") {
+      tankDeath(event.x, event.y, unitBulk(event.variant));
       return true;
     }
     if (BLAST_EVENTS.has(event.type)) {
