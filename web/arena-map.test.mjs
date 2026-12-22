@@ -3,7 +3,8 @@ import test from "node:test";
 
 import { arenaStageCard, chapterReview } from "../slice/arena-map.mjs";
 import { SECRET_NAME } from "../slice/medals.mjs";
-import { ARENA_REGISTRY, numberStages } from "../slice/arenas/registry.mjs";
+import { ARENA_REGISTRY, LEGACY_STAGE_IDS } from "../slice/arenas/registry.mjs";
+import { TEN_STAGES, withNewStages } from "../slice/fixtures/ten-stages.mjs";
 import { compileArena } from "../slice/arena/compile.mjs";
 import { gauntletDay } from "../slice/gauntlet.mjs";
 import { ARENA_RECORDS, createArenaRecords } from "./arena/records.mjs";
@@ -94,7 +95,7 @@ function fakeElement(tag = "div") {
 const doc = { createElement: (tag) => fakeElement(tag) };
 
 const PASS = { stars: 2, score: 5100, time: 71.4 };
-const id = (number) => ARENA_REGISTRY[number - 1].stage.id;
+const id = (number) => LEGACY_STAGE_IDS[number];
 
 function recordsThrough(count, { registry = ARENA_REGISTRY, medals = {} } = {}) {
   const store = new Map();
@@ -135,6 +136,7 @@ test("chapterReview lists only passed stages under their chapters, with stars an
   const review = chapterReview({
     passed: [id(1), id(2), id(5)],
     stage: (stage) => (stage === id(1) ? { stars: 3, medals: ["bell-toll", "banked-shell"] } : null),
+    registry: TEN_STAGES,
   });
   assert.deepEqual(review.map((chapter) => [chapter.title, chapter.stages.map((stage) => stage.number)]), [["第一章 · 老城", [1, 2]], ["第三章 · 雾河", [5]]]);
   const [first, second] = review[0].stages;
@@ -176,9 +178,32 @@ test("a new player sees one story button for the first stage, no review and a lo
 });
 
 test("a returning player continues at the first stage not passed", () => {
-  const { host } = menu(recordsThrough(6));
+  const { host } = menu(recordsThrough(6, { registry: TEN_STAGES }), { registry: TEN_STAGES });
   assert.match(control(host, "story").textContent, /^继续故事第四章 · 铁城第七关 · 钢铁城门$/);
   assert.equal(control(host, "review").hidden, false);
+  assert.equal(control(host, "story-other"), null, "with no gap behind, the story is the only way on");
+});
+
+test("new stages behind a returning player do not take the farthest stage away", () => {
+  const registry = withNewStages(TEN_STAGES, 2, TEN_STAGES[1], 3);
+  const records = recordsThrough(0, { registry });
+  for (const { stage } of TEN_STAGES.slice(0, 6)) records.recordClear(stage.id, PASS);
+  const { host, calls } = menu(records, { registry });
+  assert.match(control(host, "story").textContent, /第三关 · 新关0$/);
+  const other = control(host, "story-other");
+  assert.equal(other.textContent, `${MAP_LABELS.farthest}第十关 · 钢铁城门`);
+  control(host, "review").click();
+  assert.equal(byClass(host, "map-node").length, 6, "every passed stage can be played again");
+  other.click();
+  assert.deepEqual(calls, ["story"]);
+  assert.equal(records.story().entry.stage.id, "stage-07");
+  const again = menu(records, { registry });
+  assert.match(control(again.host, "story").textContent, /第十关 · 钢铁城门$/);
+  const back = control(again.host, "story-other");
+  assert.equal(back.textContent, `${MAP_LABELS.missed}第三关 · 新关0`);
+  back.click();
+  assert.deepEqual(again.calls, ["story"]);
+  assert.equal(records.story().entry.stage.id, "stage-new-0");
 });
 
 test("after the last stage the story button starts again and keeps every record", () => {
@@ -196,7 +221,7 @@ test("after the last stage the story button starts again and keeps every record"
 });
 
 test("the chapter review shows the passed stages and replays one from its card", () => {
-  const { host, m, calls } = menu(recordsThrough(3, { medals: { [id(1)]: ["bell-toll"] } }));
+  const { host, m, calls } = menu(recordsThrough(3, { registry: TEN_STAGES, medals: { [id(1)]: ["bell-toll"] } }), { registry: TEN_STAGES });
   assert.equal(m.state().view, "home");
   control(host, "review").click();
   assert.equal(m.state().view, "review");
@@ -229,9 +254,7 @@ test("the chapter review shows the passed stages and replays one from its card",
 });
 
 test("the menu follows a registry with more stages in the middle of a chapter", () => {
-  const stages = [...ARENA_REGISTRY];
-  for (let k = 0; k < 4; k += 1) stages.splice(1, 0, { ...ARENA_REGISTRY[0], stage: { ...ARENA_REGISTRY[0].stage, id: `stage-new-${k}` }, name: `新关${k}` });
-  const registry = numberStages(stages);
+  const registry = withNewStages(TEN_STAGES, 1, TEN_STAGES[0], 4);
   const { host, calls } = menu(recordsThrough(7, { registry }), { registry });
   assert.match(control(host, "story").textContent, /第二章 · 大漠第八关 · 运河大桥/);
   control(host, "review").click();

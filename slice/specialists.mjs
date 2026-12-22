@@ -1,4 +1,5 @@
 import { splash } from "./ballistics.mjs";
+import { freeSpot } from "./lanes.mjs";
 import { SIM, SPECIALISTS, difficultyPace } from "./tuning.mjs";
 
 const EPS = 1e-9;
@@ -79,15 +80,57 @@ function stepFuse(sim, tank, targets, pace, events, at) {
   events.push({ type: "tank-destroyed", at, x: tank.x, y: tank.y, target: tank.id, faction: tank.faction, source: tank.faction, owner: tank.id, by: null });
 }
 
-export function stepSpecialists(sim, targets, events, at) {
+function rally(state, events, at) {
+  const { reach } = SPECIALISTS.command;
+  const leaders = state.enemies.filter((t) => t.unit === "command" && t.sp > 0 && t.frozen !== true);
+  if (leaders.length === 0 && !state.enemies.some((t) => t.rallied !== undefined)) return;
+  for (const tank of state.enemies) {
+    if (tank.unit === "command" || tank.armor === "fortress") continue;
+    const leader = tank.sp > 0 ? leaders.find((l) => near(l, tank, reach)) : undefined;
+    if (leader === undefined) {
+      delete tank.rallied;
+      continue;
+    }
+    if (tank.rallied === undefined) events.push({ type: "unit-rallied", at, enemy: tank.id, by: leader.id, x: tank.x, y: tank.y });
+    tank.rallied = leader.id;
+  }
+}
+
+function stepUnload(sim, tank, targets, spawn, events, at) {
+  const spec = SPECIALISTS.transport;
+  if (tank.emptied === true) return;
+  if (tank.unloadAt === undefined) {
+    if (!targets.some((t) => t.faction !== tank.faction && t.sp > 0 && t.captive !== true && near(tank, t, spec.reach) && sim.ctx.visible(tank, t))) return;
+    tank.unloadAt = at + spec.open;
+    events.push({ type: "transport-opening", at, enemy: tank.id, x: tank.x, y: tank.y, duration: spec.open });
+    return;
+  }
+  if (at < tank.unloadAt - EPS) return;
+  tank.emptied = true;
+  let out = 0;
+  spec.squad.forEach((unit, k) => {
+    const side = k - (spec.squad.length - 1) / 2;
+    const spot = freeSpot(sim.ctx, [...targets], tank.x - tank.fx * 2.8 - tank.fy * side * 2.4, tank.y - tank.fy * 2.8 + tank.fx * side * 2.4);
+    if (spot === null) return;
+    targets.push(spawn({ unit, role: spec.role, sp: spec.sp }, spot));
+    out += 1;
+  });
+  events.push({ type: "transport-emptied", at, enemy: tank.id, x: tank.x, y: tank.y, units: out });
+  const brain = sim.state.brains.find((b) => b.id === tank.id);
+  if (brain) brain.role = "bulwark";
+}
+
+export function stepSpecialists(sim, targets, events, at, { spawn = null } = {}) {
   const { state } = sim;
   dropWards(state, events, at);
+  rally(state, events, at);
   const pace = difficultyPace(state.difficulty);
-  for (const tank of state.enemies) {
+  for (const tank of [...state.enemies]) {
     if (!(tank.sp > 0) || tank.frozen === true) continue;
     if (tank.unit === "aegis") stepWard(state, tank, pace, events, at);
     else if (tank.unit === "mender") stepMend(state, tank, pace, events, at);
     else if (tank.unit === "ram") stepFuse(sim, tank, targets, pace, events, at);
+    else if (tank.unit === "transport" && spawn !== null) stepUnload(sim, tank, targets, spawn, events, at);
   }
 }
 

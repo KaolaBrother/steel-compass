@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { arc, arena, gate, polygon, polyline, wall } from "./arena/spec.mjs";
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
-import { ARENA_REGISTRY } from "./arenas/registry.mjs";
+import { LEGACY_STAGE_IDS, registeredStage } from "./arenas/registry.mjs";
 import { gapHeading } from "./crown.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { armTank, fireShell } from "./ballistics.mjs";
@@ -240,7 +240,7 @@ test("a trigger while the Railgun charges does not restart the charge, so a relo
 });
 
 function bossFight(level, gun) {
-  const stage = ARENA_REGISTRY.find((e) => e.number === level).stage;
+  const stage = registeredStage(LEGACY_STAGE_IDS[level]).stage;
   const s = createArenaSlice(stage, { seed: 1, phase: stage.phases.length - 1, loadout: { ...LOADOUT.start, gun } });
   s.state.player.invincible = Infinity;
   s.state.player.invincibleSource = null;

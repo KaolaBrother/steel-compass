@@ -12,7 +12,7 @@ export const ARENA_SESSION = Object.freeze({
   label: "信标",
   supplyLabel: "补给",
   targetLabel: "目标",
-  bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠" }),
+  bossLabels: Object.freeze({ warden: "桥头守卫", marshal: "导弹元帅", crown: "城堡王冠", train: "装甲列车" }),
   convoyLabel: "车队",
   haulerLabel: "运输车",
   airdropLabel: "空投",
@@ -33,8 +33,21 @@ export const ARENA_SESSION = Object.freeze({
   collapseLabel: "城墙将塌",
   collapseComingLabel: "危墙",
   outpostLabel: (name) => `${name}据点`,
+  leverLabel: "扳道岔",
+  trainNotes: Object.freeze({ in: "进站", held: "锅炉暴露", out: "离站" }),
   raid: 17,
   baseLabel: Object.freeze({ own: 1.4, foe: 4.4 }),
+  nameLift: 2.6,
+  captiveLabel: "队友",
+  heldNote: "守军还在",
+  closerNote: "再靠近些",
+  weakNote: "快撑不住了",
+  freeingNote: (share) => `正在救 ${Math.floor(share * 10) * 10}%`,
+  weak: 0.3,
+  truckLabel: "卡车",
+  exitLabel: "出口",
+  truckNear: 12,
+  roadNote: (down, count, left) => `拦下 ${down}/${count} · ${left > 0 ? `还能放 ${left} 辆` : "不能再放"}`,
 });
 
 function worldClock(sim, band, state) {
@@ -110,7 +123,7 @@ export function createArenaSession(stage, { seed = 1, loadout = null, phase = 0,
 }
 
 function enemiesLeft(state) {
-  return state.enemies.filter((t) => t.unit !== "hauler").length + state.director.queue.length;
+  return state.enemies.filter((t) => t.unit !== "hauler" && t.unit !== "truck").length + state.director.queue.length;
 }
 
 function shielded(base) {
@@ -154,6 +167,78 @@ function addLaneCues(state, field, entities, markers) {
   }
 }
 
+export function railField(sim, boss) {
+  const rail = sim.stage.arena?.boss?.rail ?? null;
+  if (rail === null) return null;
+  const w = boss?.boss === "train" ? boss.train : null;
+  const cars = w === null ? [] : w.cars.map((car) => ({ ...car, tank: sim.state.enemies.find((t) => t.id === car.id) ?? null }));
+  return {
+    lines: [rail.entry, [...rail.loop, rail.loop[0]]],
+    spurs: rail.spurs.map((spur, k) => {
+      const lever = w?.levers?.[k] ?? null;
+      return { path: spur.path, x: spur.lever[0], y: spur.lever[1], thrown: lever?.thrown === true, ready: lever !== null && lever.lock <= 0 && w.route === null && boss.sp > 0 };
+    }),
+    train: w === null ? [] : [boss, ...cars.flatMap(({ tank }) => (tank ? [tank] : []))].map(({ x, y }) => ({ x, y })),
+    cars: cars.map(({ unit, id, lost, tank }) => ({ unit, fill: lost ? 0 : tank ? Math.max(0, tank.sp) / tank.spMax : id === null ? 1 : 0 })),
+    note: ARENA_SESSION.trainNotes[w?.route?.stage] ?? null,
+  };
+}
+
+function addRailCues(state, rail, entities, markers) {
+  const p = state.player;
+  const usable = rail.spurs.filter((spur) => spur.ready && !spur.thrown);
+  if (usable.length < rail.spurs.length) return;
+  const near = usable.reduce((a, b) => (Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? b : a));
+  entities.push({ x: near.x, y: near.y, kind: "neutral", priority: 15 });
+  for (const spur of usable) markers.push({ x: spur.x, y: spur.y, kind: "neutral", label: ARENA_SESSION.leverLabel });
+}
+
+export function captiveStates(state) {
+  if (state.objective.kind !== "rescue") return [];
+  const p = state.alive ? state.player : null;
+  return state.objective.captives.flatMap((c) => {
+    const tank = c.freed ? undefined : state.allies?.find((t) => t.id === c.id && t.sp > 0);
+    if (tank === undefined) return [];
+    const share = tank.sp / tank.spMax;
+    const inside = p !== null && Math.hypot(p.x - c.at[0], p.y - c.at[1]) <= c.radius;
+    return [{ id: c.id, name: c.name ?? ARENA_SESSION.captiveLabel, x: tank.x, y: tank.y, radius: c.radius, sp: tank.sp, spMax: tank.spMax, contested: c.contested, inside, fill: c.fill / c.seconds, weak: share < ARENA_SESSION.weak }];
+  });
+}
+
+function captiveNote(captive) {
+  if (captive.contested) return ARENA_SESSION.heldNote;
+  if (captive.inside) return ARENA_SESSION.freeingNote(captive.fill);
+  return captive.weak ? ARENA_SESSION.weakNote : ARENA_SESSION.closerNote;
+}
+
+function addRescueCues(state, entities, markers) {
+  const captives = captiveStates(state);
+  for (const c of captives) {
+    const y = c.y - ARENA_SESSION.nameLift;
+    entities.push({ x: c.x, y, kind: "objective", priority: 35, pulse: c.weak });
+    markers.push({ x: c.x, y, kind: c.contested || c.weak ? "captive-held" : "captive", label: `${c.name} · ${captiveNote(c)}` });
+  }
+  for (const t of state.allies ?? []) {
+    if (t.name && t.captive !== true && t.sp > 0) markers.push({ x: t.x, y: t.y - ARENA_SESSION.nameLift, kind: "ally", label: t.name });
+  }
+  const [first] = captives;
+  return first ? { sp: first.sp, spMax: first.spMax, note: captiveNote(first) } : {};
+}
+
+function addInterceptCues(state, entities, markers) {
+  const { objective } = state;
+  const exit = objective.path[objective.path.length - 1];
+  for (const id of objective.trucks) {
+    const t = state.enemies.find((e) => e.id === id && e.sp > 0);
+    if (!t) continue;
+    const near = Math.hypot(t.x - exit[0], t.y - exit[1]) < ARENA_SESSION.truckNear;
+    entities.push({ id, x: t.x, y: t.y, kind: "objective", priority: 35, pulse: near });
+    markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.truckLabel });
+  }
+  markers.push({ x: exit[0], y: exit[1], kind: "exit", label: ARENA_SESSION.exitLabel });
+  return { note: ARENA_SESSION.roadNote(objective.down, objective.count, Math.max(0, objective.limit - objective.escaped)) };
+}
+
 function waveClock(state) {
   const { lanes } = state;
   if (!lanes) return null;
@@ -170,6 +255,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   const push = state.objective.kind === "push";
   for (const t of state.enemies) {
     if (t.hidden === true || (push && t.troop === true)) continue;
+    if (state.objective.trucks?.includes(t.id)) continue;
     if (stormCuts(band, p.x, p.y, t.x, t.y)) continue;
     const marked = state.objective.kind === "hunt" && (state.objective.targets?.includes(t.id) ?? state.objective.target === t.id);
     const entity = { id: t.id, x: t.x, y: t.y, kind: marked ? "objective" : "threat" };
@@ -201,6 +287,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     markers.push({ x: s.x, y: s.y, kind: "objective", label: s.name ?? ARENA_SESSION.strongpointLabel });
   }
   if (field) addLaneCues(state, field, entities, markers);
+  const mission = { ...addRescueCues(state, entities, markers), ...(state.objective.kind === "intercept" ? addInterceptCues(state, entities, markers) : {}) };
   if (state.objective.kind === "hold") {
     const zone = state.objective.zones[state.objective.index];
     if (zone) {
@@ -224,6 +311,7 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     kind: state.objective.kind,
     phase: { index: state.phase + 1, count: sim.stage.phases.length },
     progress: Math.min(1, Math.max(0, state.objective.progress)),
+    ...mission,
   };
   if (state.objective.kind === "defend" && state.beacon) {
     objective.sp = Math.max(0, state.beacon.sp);
@@ -251,6 +339,12 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     objective.sp = Math.max(0, boss.sp);
     objective.spMax = boss.spMax;
     objective.label = ARENA_SESSION.bossLabels[boss.boss] ?? ARENA_SESSION.targetLabel;
+  }
+  const rail = railField(sim, boss);
+  if (rail && rail.train.length > 0) {
+    objective.cars = rail.cars;
+    if (rail.note !== null) objective.note = rail.note;
+    addRailCues(state, rail, entities, markers);
   }
   const charges = state.pickups.supportCharges;
   const support = choiceOf("support", state.loadout.support);
@@ -283,6 +377,8 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     buttons,
     clock: worldClock(sim, band, state) ?? waveClock(state),
     ...(field ? { field } : {}),
+    ...(rail ? { rail } : {}),
+    ...(state.objective.kind === "intercept" ? { road: state.objective.path } : {}),
   };
 }
 

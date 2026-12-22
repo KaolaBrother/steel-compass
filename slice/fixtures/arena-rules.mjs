@@ -156,7 +156,6 @@ export const STAGE_FIXTURES = Object.freeze([
 ]);
 
 export const BOSS_FIXTURES = Object.freeze([
-  arena({ ...P, name: "fixture · identity · no boss", level: 4 }),
   arena({ ...P, name: "fixture · identity · boss gate", level: 4, boss: { gate: "south", floor: circle(-6, -18, 5) } }),
   arena({ ...P, name: "fixture · identity · duel floor", level: 4, boss: { gate: "north", floor: circle(-2, -12, 6) } }),
 ]);

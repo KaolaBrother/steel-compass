@@ -16,6 +16,8 @@ export const MAP_LABELS = Object.freeze({
   resume: "继续故事",
   again: "重新开始故事",
   againNote: "选好难度再出发，成绩都会保留",
+  farthest: "从最远的一关继续",
+  missed: "回去补打新关",
   review: "章节回顾",
   replay: "重玩",
   difficulty: "难度",
@@ -270,7 +272,7 @@ export function createCampaignMenu(host, options = {}) {
   wordmark.append(emblem, element(document, "span", "amap-wordmark-text", LABELS.title));
   const tagline = element(document, "p", "amap-tagline", MAP_LABELS.tagline);
 
-  const { entry: storyEntry, started } = records.story();
+  const { entry: storyEntry, started, other } = records.story();
   const storyLabel = storyEntry === null ? MAP_LABELS.again : started ? MAP_LABELS.resume : MAP_LABELS.begin;
   const shownEntry = storyEntry ?? registry[0];
   const home = element(document, "div", "amap-home");
@@ -284,6 +286,15 @@ export function createCampaignMenu(host, options = {}) {
   else where.append(element(document, "span", "", chapterOf(storyEntry).title), element(document, "span", "", storyEntry.title));
   storyButton.append(element(document, "span", "amap-story-label", storyLabel), where);
   story.append(thumb("map-canvas amap-story-map", shownEntry), storyButton);
+  if (other !== null) {
+    const otherButton = button("button amap-story-other", "story-other", undefined, () => {
+      records.switchStory();
+      onStory();
+    });
+    otherButton.append(element(document, "span", "", other.ahead ? MAP_LABELS.farthest : MAP_LABELS.missed), element(document, "span", "amap-story-where", other.entry.title));
+    story.dataset.other = other.ahead ? "farthest" : "missed";
+    story.append(otherButton);
+  }
 
   const difficultyRow = element(document, "div", "amap-difficulty");
   difficultyRow.setAttribute("role", "radiogroup");

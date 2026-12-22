@@ -2,9 +2,9 @@ import { navCellIndex } from "./arena/compile.mjs";
 import { rayTankHitbox, splash, tankHullDistance } from "./ballistics.mjs";
 import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank, tierAt, updateTier } from "./kinematics.mjs";
-import { GUNS, LANES, NAV_COST, OBJECTIVES, PROPS, SPECIALS, TANK } from "./tuning.mjs";
+import { GUNS, INTERCEPT, LANES, NAV_COST, OBJECTIVES, PROPS, RESCUE, SPECIALS, TANK } from "./tuning.mjs";
 
-export const OBJECTIVE_KINDS = Object.freeze(["defend", "hunt", "escort", "breach", "hold", "push"]);
+export const OBJECTIVE_KINDS = Object.freeze(["defend", "hunt", "escort", "breach", "hold", "push", "rescue", "intercept"]);
 
 const EPS = 1e-9;
 const LETHAL = Math.min(NAV_COST.molten, NAV_COST.danger);
@@ -52,6 +52,8 @@ export function createObjective(arena, spec) {
   if (spec.kind === "breach") return breachObjective(arena, spec);
   if (spec.kind === "hold") return holdObjective(arena, spec);
   if (spec.kind === "push") return pushObjective(spec);
+  if (spec.kind === "rescue") return rescueObjective(arena, spec);
+  if (spec.kind === "intercept") return interceptObjective(spec);
   const escape = spec.escape ? { at: gateAt(arena, spec.escape.gate), after: spec.escape.after } : null;
   if (spec.gunboat && !(Array.isArray(spec.gunboat.stations) && spec.gunboat.stations.length >= 2)) throw new Error("a gunboat needs two stations or more");
   return { kind: "hunt", status: "active", progress: 0, markers: [], cause: null, target: null, targets: [], marks: spec.marks ?? 1, down: 0, escape, escapeAt: null, sp: 0, spMax: 0 };
@@ -164,6 +166,53 @@ function pushObjective(spec) {
     spMax: 0,
     home: 0,
     homeMax: 0,
+  };
+}
+
+function rescueObjective(arena, spec) {
+  if (!Array.isArray(spec.captives) || spec.captives.length === 0) throw new Error("a rescue objective needs captives");
+  const captives = spec.captives.map((c, k) => ({
+    name: c.name ?? null,
+    unit: c.unit ?? "basic",
+    at: [c.at[0], c.at[1]],
+    facing: unitFacing(arena, c.at, c.facing),
+    sp: c.sp ?? RESCUE.sp,
+    radius: c.radius ?? RESCUE.radius,
+    seconds: c.seconds ?? RESCUE.seconds,
+    lasts: c.lasts ?? RESCUE.lasts,
+    guards: (c.guards ?? []).map((g) => ({ unit: g.unit, role: g.role ?? null, sp: g.sp ?? null, at: [g.at[0], g.at[1]] })),
+    order: c.order ? { ...c.order } : { kind: "follow", side: k % 2 === 0 ? 1 : -1 },
+    id: null,
+    fill: 0,
+    brink: 0,
+    freed: false,
+    contested: false,
+  }));
+  return { kind: "rescue", status: "active", progress: 0, markers: captives.map((c) => c.at), cause: null, captives };
+}
+
+function interceptObjective(spec) {
+  if (!Array.isArray(spec.path) || spec.path.length < 2) throw new Error("an intercept objective needs a road");
+  if (!(spec.count > 0)) throw new Error("an intercept objective needs trucks");
+  const path = spec.path.map((p) => [p[0], p[1]]);
+  return {
+    kind: "intercept",
+    status: "active",
+    progress: 0,
+    markers: [path[path.length - 1]],
+    cause: null,
+    path,
+    count: spec.count,
+    limit: spec.limit ?? INTERCEPT.limit,
+    first: spec.first ?? INTERCEPT.first,
+    gap: spec.gap ?? INTERCEPT.gap,
+    speed: spec.speed ?? INTERCEPT.speed,
+    truckSp: spec.truckSp ?? INTERCEPT.sp,
+    trucks: [],
+    next: 0,
+    sent: 0,
+    down: 0,
+    escaped: 0,
   };
 }
 
@@ -281,7 +330,7 @@ export function markTarget(objective, tank, time) {
   return true;
 }
 
-function settle(objective, status, cause, events, at) {
+export function settle(objective, status, cause, events, at) {
   objective.status = status;
   objective.cause = cause;
   events.push({ type: "objective-progress", at, kind: objective.kind, status, progress: objective.progress, cause });
@@ -364,6 +413,7 @@ export function stepObjective(objective, view, events) {
   if (objective.kind === "breach") return stepBreach(objective, view, events, at);
   if (objective.kind === "hold") return stepHold(objective, view, events, at);
   if (objective.kind === "push") return stepPush(objective, view, events, at);
+  if (objective.kind === "rescue" || objective.kind === "intercept") return objective.status;
   if (objective.target === null) return objective.status;
   for (const e of view.events) {
     if (e.type === "tank-destroyed" && objective.targets.includes(e.target)) objective.down += 1;

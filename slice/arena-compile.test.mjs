@@ -233,6 +233,6 @@ test("the arena modules import nothing outside slice/", () => {
       assert.match(spec, /^\.\.?\//, `${file.pathname} imports ${spec}`);
       assert.doesNotMatch(spec, /web\//, `${file.pathname} imports ${spec}`);
     }
-    assert.doesNotMatch(source, /\b(document|window|navigator)\b/, file.pathname);
+    assert.doesNotMatch(source, /(?<![\w-])(document|window|navigator)(?![\w-])/, file.pathname);
   }
 });

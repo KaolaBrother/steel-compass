@@ -84,7 +84,7 @@ function marchGoal(planner, troop, tank, tanks, front) {
   const stop = front === null || troop.order.lane === null ? { leg: path.length - 1, radius: troop.order.reach ?? TROOPS.stand } : front(troop);
   if (troop.leg > stop.leg) troop.leg = stop.leg;
   while (troop.leg < stop.leg && Math.hypot(tank.x - path[troop.leg][0], tank.y - path[troop.leg][1]) <= TROOPS.waypoint) troop.leg += 1;
-  const at = abreast(planner, troop, troop.leg);
+  const at = troop.order.silent === true ? path[troop.leg] : abreast(planner, troop, troop.leg);
   if (troop.leg !== stop.leg) return { at, radius: TROOPS.waypoint * 0.5 };
   if (troop.order.silent === true) return { at, radius: stop.radius };
   const radius = stop.radius + crowd(tank, tanks, at, stop.radius + TANK.radius * 2);

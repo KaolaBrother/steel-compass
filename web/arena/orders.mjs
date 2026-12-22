@@ -25,6 +25,15 @@ function tappedEnemy(state, project, x, y) {
 
 const shielded = (t) => isBase(t) && t.invincible === Infinity;
 
+function tappedCaptive(state, project, x, y) {
+  return (state.allies ?? []).find((t) => {
+    if (t.captive !== true || !(t.sp > 0)) return false;
+    const centre = project(t.x, t.y, t.h + 0.65);
+    const edge = project(t.x + 1.25, t.y, t.h + 0.65);
+    return Math.hypot(x - centre.x, y - centre.y) <= Math.max(14, Math.abs(edge.x - centre.x));
+  }) ?? null;
+}
+
 const charged = (state) => state.bigGun.charges >= 1;
 
 function autoTarget(state) {
@@ -33,7 +42,7 @@ function autoTarget(state) {
   return [...state.enemies, ...state.strongpoints, state.gunboat].find((t) => t?.id === id) ?? null;
 }
 
-export function createOrders({ simulation, project, unproject, onEmpty = () => {}, onShielded = () => {} }) {
+export function createOrders({ simulation, project, unproject, onEmpty = () => {}, onShielded = () => {}, onCaptive = () => {} }) {
   let route = null;
   let target = null;
   const taps = [];
@@ -50,7 +59,10 @@ export function createOrders({ simulation, project, unproject, onEmpty = () => {
     const { state, ctx } = sim;
     const aimed = tappedEnemy(state, project, x, y);
     if (aimed && shielded(aimed)) return onShielded(aimed);
+    const captive = aimed ? null : tappedCaptive(state, project, x, y);
+    if (captive) onCaptive(captive);
     if (touch) {
+      if (captive) return;
       const point = unproject(x, y);
       if (!point) return;
       if (!charged(state)) return onEmpty();

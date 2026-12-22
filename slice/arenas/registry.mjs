@@ -1,4 +1,6 @@
 import { chineseNumber } from "../screens.mjs";
+import { RING_LINE_ENCOUNTER } from "./ring-line.mjs";
+import { SOUTH_GATE_ENCOUNTER } from "./south-gate.mjs";
 import { STAGE_01_ENCOUNTER } from "./stage-01.mjs";
 import { STAGE_02_ENCOUNTER } from "./stage-02.mjs";
 import { STAGE_03_ENCOUNTER } from "./stage-03.mjs";
@@ -9,6 +11,7 @@ import { STAGE_07_ENCOUNTER } from "./stage-07.mjs";
 import { STAGE_08_ENCOUNTER } from "./stage-08.mjs";
 import { STAGE_09_ENCOUNTER } from "./stage-09.mjs";
 import { STAGE_10_ENCOUNTER } from "./stage-10.mjs";
+import { TWIN_TOWERS_ENCOUNTER } from "./twin-towers.mjs";
 
 export function numberStages(entries) {
   return Object.freeze(entries.map((entry, index) => Object.freeze({ ...entry, number: index + 1, title: `第${chineseNumber(index + 1)}关 · ${entry.name}` })));
@@ -17,6 +20,9 @@ export function numberStages(entries) {
 export const ARENA_REGISTRY = numberStages([
   { stage: STAGE_01_ENCOUNTER, name: "集市广场", chapter: "old-town", hour: "sunrise", theme: 1, track: 1 },
   { stage: STAGE_02_ENCOUNTER, name: "老城弯街", chapter: "old-town", hour: "sunrise", theme: 2, track: 2 },
+  { stage: SOUTH_GATE_ENCOUNTER, name: "南门货场", chapter: "old-town", hour: "cloud", theme: 1, track: 2 },
+  { stage: TWIN_TOWERS_ENCOUNTER, name: "双塔大街", chapter: "old-town", hour: "sun", theme: 2, track: 1 },
+  { stage: RING_LINE_ENCOUNTER, name: "环城铁路", chapter: "old-town", hour: "sunset", theme: 1, track: 4 },
   { stage: STAGE_03_ENCOUNTER, name: "碉堡弧线", chapter: "desert", hour: "sun", theme: 3, track: 3 },
   { stage: STAGE_04_ENCOUNTER, name: "运河大桥", chapter: "desert", hour: "sunset", theme: 4, track: 4 },
   { stage: STAGE_05_ENCOUNTER, name: "河畔星堡", chapter: "river", hour: "sunset", theme: 5, track: 5 },

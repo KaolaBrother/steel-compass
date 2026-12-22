@@ -8,7 +8,7 @@ import { STAGE_01_ENCOUNTER } from "../slice/arenas/stage-01.mjs";
 import { STAGE_06_ENCOUNTER } from "../slice/arenas/stage-06.mjs";
 import { PROVING_GROUND } from "../slice/arenas/proving-ground.mjs";
 import { PROVING_STAGE } from "../slice/arenas/proving-stage.mjs";
-import { ARENA_REGISTRY } from "../slice/arenas/registry.mjs";
+import { ARENA_REGISTRY, registeredStage } from "../slice/arenas/registry.mjs";
 import { createStageBot } from "../slice/sim-harness.mjs";
 import { applyMutators } from "../slice/mutators.mjs";
 import { SIM } from "../slice/tuning.mjs";
@@ -269,7 +269,7 @@ test("the armour beat also opens for a Heavy that is never hit on its front", ()
 });
 
 test("a hint anchors to a strongpoint as well as to a tank, and the armour hint names no stage's prop", () => {
-  const sim = createArenaSlice(ARENA_REGISTRY.find((entry) => entry.number === 3).stage, { seed: 1 });
+  const sim = createArenaSlice(registeredStage("stage-03").stage, { seed: 1 });
   const { state } = sim;
   const bunker = state.strongpoints[0];
   assert.equal(anchorTank(state, bunker.id), bunker);

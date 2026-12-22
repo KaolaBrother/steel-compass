@@ -49,7 +49,6 @@ test("Canal Bridge passes every arena rule with an empty allow-list, its boss ga
   assert.equal(ARENA_ALLOW.length, 0);
   const result = evaluateArena(STAGE_04, { only: STAGE_RULE_NAMES });
   assert.deepEqual(result.failures, []);
-  assert.ok(ARENA_RULES.bossLevels.includes(STAGE_04.level));
   assert.ok(compiled.markers.gates.some((g) => g.name === STAGE_04.boss.gate), "the boss gate is a gate of the arena");
   assert.ok(2 * STAGE_04.boss.floor.circle[2] >= ARENA_RULES.duelFloor, "the duel floor is wide enough");
 });

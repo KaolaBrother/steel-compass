@@ -47,8 +47,10 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
     lives: "坦克全部被摧毁",
     escaped: "目标逃脱",
     headquarters: "指挥部被摧毁",
+    captive: "没能及时救出队友",
+    trucks: "放跑的卡车太多",
   }),
-  wins: Object.freeze({ headquarters: "敌方指挥部被摧毁" }),
+  wins: Object.freeze({ headquarters: "敌方指挥部被摧毁", freed: "队友救回来了", stopped: "卡车队拦下了" }),
 });
 
 export const OBJECTIVE_FACES = Object.freeze({
@@ -58,7 +60,11 @@ export const OBJECTIVE_FACES = Object.freeze({
   breach: Object.freeze({ icon: "shell", text: "破袭" }),
   hold: Object.freeze({ icon: "star", text: "坚守" }),
   push: Object.freeze({ icon: "tank", text: "推线 · 摧毁敌方指挥部" }),
+  rescue: Object.freeze({ icon: "heart", text: "救出队友" }),
+  intercept: Object.freeze({ icon: "enemy-truck", text: "拦住卡车队" }),
 });
+
+const BOSS_FACES = Object.freeze({ train: Object.freeze({ icon: "enemy-train", text: "拦下装甲列车" }) });
 
 const FALLBACK_LOOK = Object.freeze({ name: "敌军", icon: "tank", does: "shell" });
 
@@ -85,6 +91,15 @@ export function serviceModel(service, paints = []) {
   };
 }
 
+export function outcomeCause(state) {
+  return state.objective.kind === "intercept" && state.cause === "escaped" ? "trucks" : state.cause;
+}
+
+function missionUnits(objective) {
+  const guards = (objective.captives ?? []).flatMap((captive) => captive.guards ?? []).map((guard) => [guard.unit, 1]);
+  return objective.kind === "intercept" ? [["truck", objective.count]] : guards;
+}
+
 export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [], build = [] }) {
   const counts = new Map();
   for (const phase of stage.phases) {
@@ -92,6 +107,7 @@ export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [],
       for (const entry of beat.units) counts.set(entry.unit, (counts.get(entry.unit) ?? 0) + 1);
     }
     for (const unit of phase.objective.squads?.flat() ?? []) counts.set(unit, Infinity);
+    for (const [unit, count] of missionUnits(phase.objective)) counts.set(unit, (counts.get(unit) ?? 0) + count);
   }
   return {
     title,
@@ -102,7 +118,7 @@ export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [],
       const look = ENEMY_LOOKS[kind] ?? FALLBACK_LOOK;
       return { kind, count, name: look.name, icon: look.icon };
     }),
-    goals: stage.phases.map((phase, index) => ({ index: index + 1, kind: phase.objective.kind, ...(OBJECTIVE_FACES[phase.objective.kind] ?? OBJECTIVE_FACES.defend) })),
+    goals: stage.phases.map((phase, index) => ({ index: index + 1, kind: phase.objective.kind, ...(BOSS_FACES[phase.objective.boss] ?? OBJECTIVE_FACES[phase.objective.kind] ?? OBJECTIVE_FACES.defend) })),
   };
 }
 

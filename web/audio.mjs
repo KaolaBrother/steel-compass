@@ -9,6 +9,8 @@ export const ENGINE_IDLE_GAIN = 0.05;
 export const ENGINE_MOVE_GAIN = 0.16;
 export const ENGINE_TURN_GAIN = 0.27;
 export const PLACEMENT_ROLLOFF = 0.5;
+export const RUMBLE_GAIN = 0.34;
+export const RUMBLE_RATE = Object.freeze([0.42, 0.72]);
 export const BGM_DUCK_PRIORITY = 60;
 export const OUTPUT_CEILING = 0.885;
 export const REVERB_RETURN = 1;
@@ -177,6 +179,11 @@ export const CUE_LAYERS = Object.freeze({
   overdrive: { send: 0.24, tonal: true, layers: [{ synth: "overdrive", gain: 0.4 }] },
   "overdrive-end": { send: 0.2, tonal: true, layers: [{ synth: "overdrive-end", gain: 0.28 }] },
   "mine-drop": { send: 0.14, layers: [{ synth: "mine-drop", gain: 0.26 }] },
+  "train-whistle": { send: 0.4, tonal: true, layers: [{ synth: "steam-whistle", gain: 0.36 }] },
+  "train-brake": { send: 0.3, layers: [{ synth: "brake-squeal", gain: 0.26 }, { stem: "tank-clank", gain: 0.3, synthGain: 0.3, rate: 0.55 }] },
+  "switch-throw": { send: 0.24, layers: [{ stem: "tank-clank", gain: 0.42, synthGain: 0.42, rate: 0.7 }, { stem: "reload-click", gain: 0.26, synthGain: 0.26, offset: 0.195, at: 0.12 }] },
+  "train-ram": { send: 0.32, layers: [{ stem: "tank-clank", gain: 0.6, synthGain: 0.6, rate: 0.6 }, { stem: "weak-hit", gain: 1.1, synthGain: 0.45, rate: 0.7 }] },
+  rescue: { send: 0.3, tonal: true, layers: [{ synth: "pickup-life", gain: 0.42 }, { synth: "duel-open", gain: 0.3, at: 0.34 }] },
 });
 
 export function cueLayers(cue, event) {
@@ -252,6 +259,11 @@ const CUE_LIMITS = Object.freeze({
   overdrive: 1,
   "overdrive-end": 1,
   "mine-drop": 3,
+  "train-whistle": 1,
+  "train-brake": 1,
+  "switch-throw": 2,
+  "train-ram": 2,
+  rescue: 1,
 });
 
 const WALL_CUES = Object.freeze({
@@ -424,7 +436,7 @@ export const EVENT_CUES = Object.freeze({
   "turret-refused": "spawn-block",
   "air-support-called": "launch",
   "air-support-complete": "ability-complete",
-  "boss-incoming": "siren",
+  "boss-incoming": (event) => (event.encounter === "train" ? "train-whistle" : "siren"),
   "missile-impact": "destroy",
   "missile-wall-impact": "destroy",
   "missile-ground-impact": "destroy",
@@ -444,6 +456,12 @@ export const EVENT_CUES = Object.freeze({
   "hauler-escaped": "windup-cancel",
   "hauler-destroyed": "style-sting",
   "ace-destroyed": "style-sting",
+  "captive-freed": "rescue",
+  "command-destroyed": "style-sting",
+  "truck-escaped": "threat",
+  "transport-opening": "gate",
+  "transport-emptied": "tank-clank",
+  "unit-rallied": "target-lock",
   "supply-landed": "supply-drop",
   "upgrade-offered": "ui-confirm",
   "upgrade-picked": "upgrade-picked",
@@ -462,7 +480,12 @@ export const EVENT_CUES = Object.freeze({
   "overdrive-ended": "overdrive-end",
   "duel-commitment-started": (event) => (event.kind === "volley" || event.kind === "sweep" ? "warning" : "duel-commit"),
   "duel-weak-window-opened": "duel-open",
-  "duel-weak-window-closed": "duel-close",
+  "duel-weak-window-closed": (event) => (event.cause === "siding" ? "train-whistle" : "duel-close"),
+  "switch-thrown": "switch-throw",
+  "train-diverted": "train-brake",
+  "train-unloaded": "gate",
+  "train-rammed": "train-ram",
+  "car-destroyed": "steel-break",
   "duel-phase-broken": "duel-break",
   "duel-finale-started": "duel-finale",
   "duel-escort-removed": "tank-destroy",
@@ -517,6 +540,7 @@ export const CUE_PRIORITY = Object.freeze({
   "rail-crack": 75,
   destroy: 70,
   "stage-start": 68,
+  rescue: 67,
   "duel-open": 66,
   "heavy-shot": 65,
   "duel-land": 64,
@@ -577,6 +601,10 @@ export const CUE_PRIORITY = Object.freeze({
   sandstorm: 30,
   "mine-drop": 30,
   "reload-click": 14,
+  "train-whistle": 81,
+  "train-ram": 72,
+  "train-brake": 56,
+  "switch-throw": 53,
 });
 
 const PROCEDURAL_SYNTHS = [];
@@ -655,6 +683,7 @@ export function createAudio(options = {}) {
   let reverb = null;
   let ceiling = null;
   let engine = null;
+  let rumble = null;
   let engineLevel = 0;
   let muted = false;
   let gestureSeen = false;
@@ -998,6 +1027,40 @@ export function createAudio(options = {}) {
     applyEngine();
   }
 
+  function startRumble() {
+    const buffer = bufferOf("tread")?.buffer ?? null;
+    if (buffer === null) return;
+    const t = ctx.currentTime;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    pin(source.playbackRate, RUMBLE_RATE[0], t);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    pin(filter.frequency, 420, t);
+    const gain = ctx.createGain();
+    pin(gain.gain, 0.0001, t);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(bus);
+    source.start(t);
+    rumble = { source, gain, key: -1 };
+  }
+
+  function setRumble(level, pace = 0) {
+    const value = Number.isFinite(level) ? unit(level) : 0;
+    if (ctx === null || (rumble === null && (value === 0 || !running()))) return;
+    if (rumble === null) startRumble();
+    if (rumble === null) return;
+    const speed = Number.isFinite(pace) ? unit(pace) : 0;
+    const key = Math.round(value * 64) * 256 + Math.round(speed * 64);
+    if (key === rumble.key) return;
+    rumble.key = key;
+    const t = ctx.currentTime;
+    rumble.gain.gain.setTargetAtTime(RUMBLE_GAIN * value, t, 0.12);
+    rumble.source.playbackRate.setTargetAtTime(RUMBLE_RATE[0] + (RUMBLE_RATE[1] - RUMBLE_RATE[0]) * speed, t, 0.15);
+  }
+
   function decodeAudio(bytes) {
     return new Promise((resolve, reject) => {
       try {
@@ -1259,6 +1322,7 @@ export function createAudio(options = {}) {
     setMuted,
     setBackgrounded,
     setEngine,
+    setRumble,
     snapshot,
     ready() {
       return settled ?? Promise.resolve();

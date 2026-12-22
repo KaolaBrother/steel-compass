@@ -138,6 +138,14 @@ function mirrorMarkers(markers, mx, mv) {
   };
 }
 
+function mirrorRail(rail, mx) {
+  return {
+    entry: rail.entry.map(mx),
+    loop: rail.loop.map(mx),
+    spurs: rail.spurs.map((spur) => ({ ...spur, lever: mx(spur.lever), path: spur.path.map(mx) })),
+  };
+}
+
 export function mirrorArenaSpec(spec) {
   const c = mirrorX(spec);
   const mx = (p) => [c - p[0], p[1]];
@@ -158,7 +166,7 @@ export function mirrorArenaSpec(spec) {
     lamps: spec.lamps.map(mx),
     ...(spec.weather ? { weather: { ...spec.weather, heading: mv(spec.weather.heading) } } : {}),
     markers: mirrorMarkers(spec.markers, mx, mv),
-    boss: spec.boss ? { gate: spec.boss.gate, floor: mirrorShape(spec.boss.floor, mx) } : null,
+    boss: spec.boss ? { gate: spec.boss.gate, floor: mirrorShape(spec.boss.floor, mx), ...(spec.boss.rail ? { rail: mirrorRail(spec.boss.rail, mx) } : {}) } : null,
   };
 }
 
@@ -178,6 +186,7 @@ function mirrorObjective(objective, mx, mv) {
   if (Array.isArray(out.points)) out.points = out.points.map(turned);
   if (Array.isArray(out.lanes)) out.lanes = out.lanes.map((lane) => ({ ...lane, path: lane.path.map(mx), outpost: mx(lane.outpost) }));
   for (const side of ["own", "foe"]) if (out[side]?.hq) out[side] = { ...out[side], hq: turned(out[side].hq), barracks: out[side].barracks.map(turned) };
+  if (Array.isArray(out.captives)) out.captives = out.captives.map((c) => ({ ...turned(c), ...(c.guards ? { guards: c.guards.map(turned) } : {}) }));
   if (out.gunboat?.stations) out.gunboat = { ...out.gunboat, stations: out.gunboat.stations.map(mx) };
   return out;
 }

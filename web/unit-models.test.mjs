@@ -8,6 +8,7 @@ import { sourceDigest } from "./models/bake.mjs";
 
 const UNITS = new URL("./models/units.glb", import.meta.url);
 const SOURCES = new URL("./models/src/", import.meta.url);
+const BUILT_VIEW_KINDS = ["command", "transport", "truck"];
 const BUDGET = { default: 4200, warden: 9000, marshal: 9000, crown: 12000 };
 const ROLES = new Set(["hull", "turret", "accent", "blade", ...Object.keys(UNIT_ROLE_COLORS)]);
 
@@ -89,9 +90,11 @@ test("the shipped unit models are baked from the checked-in Forma sources", () =
   assert.ok(readFileSync(UNITS).byteLength <= 1600000, "units.glb stays under 1.6 MB");
 });
 
-test("every tank view kind has a model inside its triangle budget with a pivot, a muzzle and a track", () => {
+test("every baked tank view kind has a model inside its triangle budget with a pivot, a muzzle and a track", () => {
   shipped();
-  const wanted = [...new Set([...TANK_VIEW_KINDS, "convoy"].flatMap((kind) => [tankModelName(kind), tankModelName(kind, "courtyard")]))];
+  const baked = TANK_VIEW_KINDS.filter((kind) => !BUILT_VIEW_KINDS.includes(kind));
+  assert.equal(baked.length + BUILT_VIEW_KINDS.length, TANK_VIEW_KINDS.length);
+  const wanted = [...new Set([...baked, "convoy"].flatMap((kind) => [tankModelName(kind), tankModelName(kind, "courtyard")]))];
   for (const name of wanted) {
     const model = unitModel(name);
     assert.ok(model, `${name} has a model`);
@@ -114,6 +117,20 @@ test("every tank view kind has a model inside its triangle budget with a pivot, 
     }
     assert.equal(triangles, e.triangles);
     for (const p of model.slots.track) for (let i = 0; i < p.position.length; i += 3) assert.ok(Math.abs(p.position[i]) <= e.track.width / 2 + 1e-3 && e.track.width < e.track.x * 2, `${name} authors one track, centred on itself`);
+  }
+});
+
+test("a kind without a model is built in code inside the same budget and above the ground", () => {
+  shipped();
+  for (const kind of BUILT_VIEW_KINDS) {
+    assert.equal(unitModel(tankModelName(kind)), null, kind);
+    const view = createTankView({ kind, id: 1 });
+    const meshes = [...view.meshes, ...(view.ramp ? [view.ramp] : [])];
+    assert.ok(meshes.reduce((sum, mesh) => sum + mesh.geometry.getIndex().count / 3, 0) <= BUDGET.default, kind);
+    for (const mesh of view.meshes) {
+      const { array } = mesh.geometry.getAttribute("position");
+      for (let i = 1; i < array.length; i += 3) assert.ok(array[i] + mesh.position.y > -0.05, `${mesh.name} stays above the ground`);
+    }
   }
 });
 

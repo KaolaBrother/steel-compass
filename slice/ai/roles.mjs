@@ -3,11 +3,11 @@ import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
 import { pointInShape } from "../geom.mjs";
 import { tierAt } from "../kinematics.mjs";
 import { concealedAt, fieldNext, findPath, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
-import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, SUPPORT, TANK, TOKENS, UNITS, difficultyPace } from "../tuning.mjs";
+import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, SPECIALISTS, STALL, STEERING, SUPPORT, TANK, TOKENS, UNITS, difficultyPace } from "../tuning.mjs";
 import { createPerception, perceive, sightReady } from "./perception.mjs";
 import { createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
 
-export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin", "aegis", "ram", "mender", "hauler"]);
+export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin", "aegis", "ram", "mender", "hauler", "commander", "transport"]);
 
 const DEG = Math.PI / 180;
 const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
@@ -735,10 +735,15 @@ function twin(squad, brain, tank, player, time, ctx) {
   bulwark(squad, brain, tank, player, time);
   if (!mate) return;
   if (tank.id < mate.id) {
-    const [sx, sy] = twinStern(tank);
-    const off = dist(mate.x, mate.y, sx, sy);
-    if (off > T.together && off <= T.wait) brain.goal = null;
-    else if (brain.goal) brain.goal = { ...brain.goal, throttle: T.lead };
+    if (twinsTogether(tank, mate)) {
+      const [sx, sy] = twinStern(tank);
+      if (dist(mate.x, mate.y, sx, sy) > T.slack) brain.goal = null;
+      brain.face = null;
+    } else if (dist(mate.x, mate.y, tank.x, tank.y) <= T.meet) {
+      brain.goal = null;
+      brain.face = [tank.x - mate.x, tank.y - mate.y];
+    }
+    if (brain.goal) brain.goal = { ...brain.goal, throttle: T.lead };
     return;
   }
   const [sx, sy] = twinStern(mate);
@@ -746,7 +751,7 @@ function twin(squad, brain, tank, player, time, ctx) {
   const ex = spot[0] - tank.x;
   const ey = spot[1] - tank.y;
   const across = Math.abs(-ex * mate.fy + ey * mate.fx);
-  if (dist(tank.x, tank.y, spot[0], spot[1]) > T.rejoin || across > T.dock * 1.2) {
+  if (dist(tank.x, tank.y, spot[0], spot[1]) > T.rejoin || across > T.together * 0.75) {
     brain.goal = { at: spot, radius: T.dock };
     return;
   }
@@ -889,7 +894,7 @@ function ghost(squad, brain, tank, player, time) {
   order.ready = true;
 }
 
-const ATTENDANTS = Object.freeze(["aegis", "mender", "ram"]);
+const ATTENDANTS = Object.freeze(["aegis", "mender", "ram", "commander"]);
 
 function holdFire(squad, brain, time) {
   const order = brain.order;
@@ -940,7 +945,12 @@ function ram(squad, brain, tank, player, time) {
   brain.goal = huntGoal(squad, 0);
 }
 
-const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin, aegis: attend, ram, mender: attend, hauler });
+function transport(squad, brain, tank, player, time) {
+  holdFire(squad, brain, time);
+  brain.goal = tank.unloadAt !== undefined ? null : squad.target ? { at: squad.objective, key: "objective", radius: 0 } : huntGoal(squad, 0);
+}
+
+const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin, aegis: attend, ram, mender: attend, hauler, commander: attend, transport });
 
 export function thinkSquad(squad, brains, tanks, player, time, step, events) {
   const actions = new Map();
@@ -998,6 +1008,7 @@ export function fireSquad(squad, brains, tanks, player, time, events) {
     if (!tank || !(tank.sp > 0)) continue;
     if (stepEnemyGun(brain.fc, tank, brain.order, { events, at: time, pace })) {
       shooters.push(tank);
+      if (tank.rallied !== undefined) brain.fc.reload *= SPECIALISTS.command.reload;
       if (brain.order.target === player) brain.shots += 1;
     }
   }

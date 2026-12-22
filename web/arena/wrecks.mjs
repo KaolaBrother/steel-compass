@@ -99,6 +99,7 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
     const view = tanks.borrow(kind, `wreck:${slot.index}`);
     if (!view) return false;
     view.pose({ ...pose, vx: 0, vy: 0 });
+    view.lower(1);
     const hull = view.meshes[0];
     const mesh = view.turret;
     const yaw = view.root.rotation.y;

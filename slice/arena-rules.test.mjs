@@ -90,9 +90,8 @@ test("each of the three stage rules has a failing fixture that breaks only its r
 });
 
 test("a boss stage declares its boss gate and an open duel floor", () => {
-  const [missing, wrongGate, closedFloor] = BOSS_FIXTURES;
+  const [wrongGate, closedFloor] = BOSS_FIXTURES;
   for (const spec of BOSS_FIXTURES) assert.deepEqual(broken(evaluateArena(spec)), ["identity"], spec.name);
-  assert.match(assertNamed(evaluateArena(missing), missing, "identity")[0].detail, /declares no boss gate/);
   const details = assertNamed(evaluateArena(wrongGate), wrongGate, "identity").map((f) => f.detail).join("\n");
   assert.match(details, /boss gate south is not a gate/);
   assert.match(details, new RegExp(`narrower than ${ARENA_RULES.duelFloor} m`));

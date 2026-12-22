@@ -20,7 +20,7 @@ const GATE = compiled.markers.gates.find((g) => g.name === STAGE_07.boss.gate).a
 test("Citadel Gate passes every arena rule with an empty allow-list, its boss gate and duel floor included", () => {
   assert.equal(ARENA_ALLOW.length, 0);
   assert.deepEqual(evaluateArena(STAGE_07, { only: STAGE_RULE_NAMES }).failures, []);
-  assert.ok(ARENA_RULES.bossLevels.includes(STAGE_07.level));
+  assert.ok(compiled.markers.gates.some((g) => g.name === STAGE_07.boss.gate), "the boss gate is a gate of the arena");
   assert.ok(2 * STAGE_07.boss.floor.circle[2] >= ARENA_RULES.duelFloor, "the duel floor is wide enough");
   for (const [key, limit] of Object.entries(ARENA_BUDGET)) assert.ok(compiled.budget[key] <= limit, `${key} ${compiled.budget[key]} > ${limit}`);
 });

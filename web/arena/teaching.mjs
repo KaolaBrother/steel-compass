@@ -58,6 +58,17 @@ const PICTURES = Object.freeze({
   "unit-ram": () => svg(iconBody("enemy-ram")),
   "unit-mender": () => svg(iconBody("enemy-mender")),
   "unit-hauler": () => svg(iconBody("enemy-hauler")),
+  "unit-command": () => svg(iconBody("enemy-command")),
+  "unit-transport": () => svg(iconBody("enemy-transport")),
+  "unit-truck": () => svg(iconBody("enemy-truck")),
+  "mission-rescue": () => svg(
+    `<ellipse cx="12" cy="17.4" rx="10" ry="4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4.4 2.6"/>` +
+    `<g transform="translate(5.4 2.4) scale(0.55)">${iconBody("tank")}</g>`,
+  ),
+  "mission-road": () => svg(
+    `<path d="M2 20 L8 4 M22 20 L16 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<path d="M8.6 18.6 L12 14.8 L15.4 18.6 M9.4 12.6 L12 9.6 L14.6 12.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  ),
   ace: () => svg(iconBody("crown")),
   "lane-outpost": () => svg(
     `<ellipse cx="11" cy="18.6" rx="8.6" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
@@ -150,6 +161,12 @@ const PICTURES = Object.freeze({
     `<path d="M7 12.5 V6.5 l4.5 3 -2 3.4 4 2.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>` +
     `<path d="M14.5 9.5 l2 2.4 M16.5 9.5 l-2 2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
   ),
+  "train-lever": () => svg(
+    `<path d="M5 21 V14 L18.5 3.5 M5 14 V3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M13.4 2.4 L20.6 1.9 L18.4 8.6 Z"/>` +
+    `<circle cx="14.6" cy="17" r="4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2"/>`,
+  ),
+  "train-boiler": () => svg(iconBody("enemy-train")),
 });
 
 export function pictogram(id) {
@@ -171,7 +188,8 @@ export const ARENA_HINT_TIMING = Object.freeze({
 });
 
 const CONTROL_HINTS = Object.freeze(["drive", "aim", "backstep", "armour"]);
-const LANE_HINTS = Object.freeze(["lane-outpost", "lane-shield"]);
+const LANE_HINTS = Object.freeze(["lane-outpost", "lane-shield", "mission-rescue", "mission-road"]);
+const TRAIN_HINTS = Object.freeze(["train-boiler", "train-lever"]);
 
 export const ARENA_HINTS = Object.freeze({
   drive: Object.freeze({ art: "move", touch: "拖左摇杆移动", fine: "点击地面或 WASD 移动" }),
@@ -190,9 +208,16 @@ export const ARENA_HINTS = Object.freeze({
   "unit-ram": Object.freeze({ art: "unit-ram", touch: "自爆车 · 冲过来引爆，趁远打掉还能炸敌人", fine: "自爆车 · 冲过来引爆，趁远打掉还能炸敌人" }),
   "unit-mender": Object.freeze({ art: "unit-mender", touch: "维修车 · 不停修同伴，先打它", fine: "维修车 · 不停修同伴，先打它" }),
   "unit-hauler": Object.freeze({ art: "unit-hauler", touch: "运输车 · 不开炮只赶路，击毁掉两件补给", fine: "运输车 · 不开炮只赶路，击毁掉两件补给" }),
+  "unit-command": Object.freeze({ art: "unit-command", touch: "指挥车 · 圈里的敌人又快又猛，先打它", fine: "指挥车 · 圈里的敌人又快又猛，先打它" }),
+  "unit-transport": Object.freeze({ art: "unit-transport", touch: "运兵车 · 一靠近就放出三辆坦克，趁早打", fine: "运兵车 · 一靠近就放出三辆坦克，趁早打" }),
+  "unit-truck": Object.freeze({ art: "unit-truck", touch: "卡车 · 不开炮，别让它跑到出口", fine: "卡车 · 不开炮，别让它跑到出口" }),
+  "mission-rescue": Object.freeze({ art: "mission-rescue", touch: "被困队友 · 打掉守军，停在光圈里救他", fine: "被困队友 · 打掉守军，停在光圈里救他" }),
+  "mission-road": Object.freeze({ art: "mission-road", touch: "公路 · 卡车顺着箭头开，守在路上打", fine: "公路 · 卡车顺着箭头开，守在路上打" }),
   ace: Object.freeze({ art: "ace", touch: "王牌 · 头顶发光，更难打，击毁必掉补给", fine: "王牌 · 头顶发光，更难打，击毁必掉补给" }),
   "lane-outpost": Object.freeze({ art: "lane-outpost", touch: "据点 · 停在圈里占领，破掉这路敌兵营的护盾", fine: "据点 · 停在圈里占领，破掉这路敌兵营的护盾" }),
   "lane-shield": Object.freeze({ art: "lane-shield", touch: "护盾 · 打不动，先占下同一路的据点", fine: "护盾 · 打不动，先占下同一路的据点" }),
+  "train-lever": Object.freeze({ art: "train-lever", touch: "道岔 · 停在圈里扳过去，把列车引进岔线", fine: "道岔 · 停在圈里扳过去，把列车引进岔线" }),
+  "train-boiler": Object.freeze({ art: "train-boiler", touch: "锅炉露出来了 · 趁列车停着猛打车头", fine: "锅炉露出来了 · 趁列车停着猛打车头" }),
   "toy-masonry": Object.freeze({ art: "toy-masonry", touch: "砖墙 · 大炮打几下碎成瓦砾，能开路", fine: "砖墙 · 大炮打几下碎成瓦砾，能开路" }),
   "toy-barrel": Object.freeze({ art: "toy-barrel", touch: "油桶 · 大炮打中即爆，烈焰会蔓延", fine: "油桶 · 大炮打中即爆，烈焰会蔓延" }),
   "toy-ammo": Object.freeze({ art: "toy-ammo", touch: "弹药堆 · 大炮两发击毁，余弹四散", fine: "弹药堆 · 大炮两发击毁，余弹四散" }),
@@ -228,6 +253,9 @@ const UNIT_HINTS = Object.freeze({
   ram: "unit-ram",
   mender: "unit-mender",
   hauler: "unit-hauler",
+  command: "unit-command",
+  transport: "unit-transport",
+  truck: "unit-truck",
 });
 
 const PROP_HINTS = Object.freeze({
@@ -378,7 +406,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
   }
 
   function promote(state, out) {
-    const first = [...CONTROL_HINTS, ...LANE_HINTS];
+    const first = [...TRAIN_HINTS, ...CONTROL_HINTS, ...LANE_HINTS];
     const waiting = [...first.filter((id) => queue.has(id)), ...[...queue.keys()].filter((id) => !first.includes(id))];
     for (const id of waiting) {
       const { anchor } = queue.get(id);
@@ -482,6 +510,29 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     if (base) open("lane-shield", { kind: "tank", id: base.id });
   }
 
+  function watchTrain(state, spots, onScreen) {
+    const boss = state.duel?.boss != null ? state.enemies.find((t) => t.id === state.duel.boss) : null;
+    const levers = boss?.train?.levers ?? null;
+    if (levers === null || !onScreen) return;
+    if (boss.train.route?.stage === "held") open("train-boiler", { kind: "tank", id: boss.id });
+    const k = spots.findIndex(([x, y], i) => !levers[i].thrown && levers[i].lock <= 0 && onScreen(x, y));
+    if (k >= 0) open("train-lever", { kind: "world", id: `lever:${k}`, x: spots[k][0], y: spots[k][1] });
+  }
+
+  function watchMissions(state, onScreen) {
+    if (!onScreen) return;
+    const captive = state.objective?.captives?.find((c) => !c.freed && onScreen(c.at[0], c.at[1]));
+    if (captive) open("mission-rescue", { kind: "world", id: `captive:${captive.id}`, x: captive.at[0], y: captive.at[1] });
+    const road = state.objective?.kind === "intercept" ? state.objective.path : [];
+    for (let i = 1; i < road.length; i += 1) {
+      const x = (road[i - 1][0] + road[i][0]) / 2;
+      const y = (road[i - 1][1] + road[i][1]) / 2;
+      if (!onScreen(x, y)) continue;
+      open("mission-road", { kind: "world", id: `road:${i}`, x, y });
+      return;
+    }
+  }
+
   function watchRegions(state, world, arena) {
     if (!state.alive) return;
     const worldState = state.world;
@@ -520,7 +571,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     }
   }
 
-  function update(dt, { state, events = [], arena = null, world = null, onScreen = null }) {
+  function update(dt, { state, events = [], arena = null, world = null, onScreen = null, levers = [] }) {
     const out = { show: [], hide: [] };
     const step = dt > 0 ? dt : 0;
     playTime += step;
@@ -599,6 +650,8 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       open("armour", { kind: "tank", id: markedId });
     }
     watchLanes(state, onScreen);
+    watchTrain(state, levers, onScreen);
+    watchMissions(state, onScreen);
     if (arena !== null) {
       watchRegions(state, world, arena);
       if (typeof onScreen === "function") {

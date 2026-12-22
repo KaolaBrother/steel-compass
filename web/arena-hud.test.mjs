@@ -270,6 +270,21 @@ test("a push shows two base bars and the outposts between them, and no enemy cou
   assert.equal(one("ahud-tug").hidden, true);
 });
 
+test("a train shows one bar for each car beside the boss pips, and an empty one for a lost car", () => {
+  const { hud, one, all } = mount();
+  hud.render(model());
+  assert.equal(one("ahud-cars").hidden, true);
+  const cars = [{ unit: "gun-car", fill: 0 }, { unit: "troop-car", fill: 0.5 }, { unit: "gun-car", fill: 1 }];
+  hud.render(model({ objective: { kind: "hunt", phase: { index: 2, count: 2 }, progress: 0.2, sp: 60, spMax: 76, label: "装甲列车", note: "锅炉暴露", cars } }));
+  assert.equal(one("ahud-cars").hidden, false);
+  assert.equal(one("ahud-objective-phase").textContent, "阶段 2/2 锅炉暴露");
+  assert.deepEqual(all("ahud-car").map(({ attributes: a }) => [a.get("data-unit"), a.get("data-lost")]), [["gun-car", "true"], ["troop-car", "false"], ["gun-car", "false"]]);
+  assert.deepEqual(all("ahud-car-fill").map((fill) => fill.style.values.get("width")), ["0%", "50%", "100%"]);
+  assert.equal(one("ahud-cars").attributes.get("aria-label"), "车厢剩 2/3");
+  hud.render(model());
+  assert.equal(one("ahud-cars").hidden, true);
+});
+
 test("the page can raise its own callout", () => {
   const { hud, all } = mount();
   hud.render(model());

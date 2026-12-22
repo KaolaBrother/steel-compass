@@ -17,6 +17,7 @@ import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge
 import { disbandLanes, dismissTroop, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
 import { pinTurrets, turretsOf } from "./turrets.mjs";
 import { fireTroops, thinkTroops } from "./ai/troops.mjs";
+import { startIntercept, startRescue, stepIntercept, stepRescue } from "./missions.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { applyRank, normalizeRank } from "./service.mjs";
 import { burstRams, stepSpecialists } from "./specialists.mjs";
@@ -239,6 +240,10 @@ function beginPhase(sim, index, events) {
     state.squad.target = null;
   } else if (spec.objective.kind === "push") {
     startLanes(sim, (tank) => harden(state, tank));
+  } else if (spec.objective.kind === "rescue") {
+    startRescue(sim, events, (entry, at) => spawnUnit(sim, entry, at, events));
+  } else if (spec.objective.kind === "intercept") {
+    startIntercept(sim);
   } else if (spec.objective.kind === "hold") {
     const zone = state.objective.zones[0];
     state.squad.objective = [zone.at[0], zone.at[1]];
@@ -365,6 +370,10 @@ function spawnEnemy(sim, entry, [x, y], events) {
     phase: state.phase,
   });
   return tank;
+}
+
+function spawnUnit(sim, entry, place, events) {
+  return spawnEnemy(sim, { role: null, gates: [], mark: false, carrier: null, escort: false, ...entry }, place, events);
 }
 
 function duelBoss(state) {
@@ -591,6 +600,7 @@ function reap(sim, from, events) {
       state.score += (value + bonus) * multiplier;
       recordKill(state.tally, tank.unit, value, multiplier, bonus);
       if (tank.ace !== undefined) events.push({ type: "ace-destroyed", at, enemy: tank.id, unit: tank.unit, trait: tank.ace, x: tank.x, y: tank.y });
+      if (tank.unit === "command") events.push({ type: "command-destroyed", at, enemy: tank.id, x: tank.x, y: tank.y });
       if (tank.unit === "hauler") events.push({ type: "hauler-destroyed", at, enemy: tank.id, x: tank.x, y: tank.y });
       const count = Object.values(state.tally.kills).reduce((sum, n) => sum + n, 0);
       killSupply(sim.ctx.upgrades, state.upgrades, events, at, state.player.gun, count, supplySpot(sim, tank));
@@ -827,6 +837,7 @@ export function stepArenaSlice(sim, input = null) {
   const duelView = boss ? { at, step: state.step, player: state.alive ? p : null, tanks: all, visible: ctx.visible } : null;
   const bossHooks = boss ? bossKind(state.duel.encounter) : null;
   if (boss) {
+    bossHooks.live?.(sim, boss, events, { tanksOf: liveTanks, spawn: (entry, place) => spawnUnit(sim, entry, place, events) });
     enemyActions.set(boss.id, bossHooks.action(ctx, state.duel, boss, duelView, events));
     bossHooks.beforeDrive(ctx, state, state.duel, boss, events, at);
   }
@@ -835,7 +846,7 @@ export function stepArenaSlice(sim, input = null) {
   const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
   stepTanks(ctx.world, all, actions);
   pinTurrets(state);
-  if (boss) bossHooks.afterDrive(boss);
+  if (boss) bossHooks.afterDrive(boss, ctx, state);
   syncTwins(sim, events);
 
   syncGhosts(sim, events);
@@ -890,7 +901,7 @@ export function stepArenaSlice(sim, input = null) {
   stepMissileEffects(state.missiles, SIM.dt, events, { at });
   if (state.gunboat) stepGunboat(state.gunboat, { at, dt: SIM.dt, player: state.alive ? p : null, pads: ctx.pads, targets: allTargets, ballistics: ctx.ballistics, active: ctx.isActive }, events);
   const struck = beacon ? [...all, beacon] : all;
-  stepSpecialists(sim, struck, events, at);
+  stepSpecialists(sim, struck, events, at, { spawn: (entry, place) => spawnUnit(sim, entry, place, events) });
   burstRams(sim, struck, events, at, from);
   if (beacon && state.pickups.beaconWard === true && beacon.absorb !== true) {
     const hit = events.findLast((e) => e.type === "tank-hit" && e.target === beacon.id && e.absorbed === true);
@@ -906,6 +917,8 @@ export function stepArenaSlice(sim, input = null) {
     settleDuel(sim, events);
   }
 
+  if (state.objective.kind === "rescue") stepRescue(sim, events);
+  else if (state.objective.kind === "intercept") stepIntercept(sim, events, { tanksOf: liveTanks, withdraw: (tank) => withdraw(state, tank, at) });
   stepObjective(state.objective, {
     at,
     time: at,

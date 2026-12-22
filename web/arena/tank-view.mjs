@@ -9,6 +9,7 @@ import { DESERT_LOOK } from "./desert.mjs";
 import { PAINTS, turretOf } from "./paints.mjs";
 import { ALLY_PAINT, isAllyKind, unitOf } from "./sides.mjs";
 import { HARBOUR_LOOK, SIEGE_LOOK } from "./siege.mjs";
+import { TRAIN_VIEW_KINDS, trainBuilds } from "./train-models.mjs";
 import { UNIT_ROLE_COLORS, unitGeometry, unitModel } from "./unit-models.mjs";
 
 const { hull: GOLD, accent: TEAL } = PAINTS[0];
@@ -25,6 +26,8 @@ const GLINT_TIME = FIRE.glint;
 const GLINT_RADIUS = 0.22;
 const GLINT_SCALE_MIN = 0.55;
 const GLINT_SCALE_MAX = 1.2;
+const RAMP_SHUT = -Math.PI / 2;
+const RAMP_DOWN = 0.3;
 
 function hex(hex) {
   return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
@@ -777,13 +780,115 @@ const BUILDS = {
       turretY: HULL_TOP + 0.08,
     };
   },
+  ...trainBuilds({ box, drum, barrel, frustumGeometry }),
+  command(c) {
+    const wheel = (z) => [
+      drum(0.36, 0.36, 0.3, 14, { z, rz: Math.PI / 2, color: TRACK_RGB }),
+      drum(0.17, 0.17, 0.34, 8, { z, rz: Math.PI / 2, color: c.turret }),
+    ];
+    const lowB = [[-0.8, 1.2], [0.8, 1.2], [0.7, -1.24], [-0.7, -1.24]];
+    const lowT = [[-0.86, 1.14], [0.86, 1.14], [0.8, -0.74], [-0.8, -0.74]];
+    const cabB = [[-0.82, 1.12], [0.82, 1.12], [0.82, -0.36], [-0.82, -0.36]];
+    const cabT = [[-0.7, 1.04], [0.7, 1.04], [0.7, 0], [-0.7, 0]];
+    return {
+      hull: [
+        { geometry: frustumGeometry(0.4, 0.98, lowB, lowT), color: c.hull },
+        { geometry: frustumGeometry(0.96, 1.46, cabB, cabT), color: c.turret },
+        box(1.3, 0.2, 0.08, { y: 1.22, z: -0.24, rx: 0.6, color: DARK }),
+        box(1.72, 0.09, 0.26, { y: 0.98, z: -0.56, color: c.accent }),
+        box(0.26, 0.14, 0.08, { x: -0.46, y: 0.78, z: -1.06, color: hex(0xffe2a8) }),
+        box(0.26, 0.14, 0.08, { x: 0.46, y: 0.78, z: -1.06, color: hex(0xffe2a8) }),
+        drum(0.05, 0.08, 3.3, 8, { x: 0.62, y: 2.9, z: 0.94, color: DARK }),
+        box(0.95, 0.06, 0.06, { x: 0.62, y: 3.6, z: 0.94, color: DARK }),
+        box(0.06, 0.06, 0.95, { x: 0.62, y: 3.85, z: 0.94, color: DARK }),
+        drum(0.13, 0.13, 0.24, 8, { x: 0.62, y: 4.6, z: 0.94, color: c.accent }),
+        box(1.5, 0.07, 0.95, { x: -0.16, y: 2.75, z: 0.94, rx: 0.3, color: c.accent }),
+        box(1.5, 0.09, 0.24, { x: -0.16, y: 2.75, z: 0.94, rx: 0.3, color: [0.95, 0.93, 0.86] }),
+      ],
+      turret: [
+        drum(0.2, 0.26, 0.3, 10, { y: 0.15, color: DARK }),
+        drum(0.62, 0.2, 0.26, 16, { y: 0.52, z: -0.16, rx: -0.7, color: hex(0xffe2a8) }),
+        drum(0.5, 0.5, 0.04, 16, { y: 0.62, z: -0.25, rx: -0.7, color: c.turret }),
+        drum(0.05, 0.05, 0.5, 6, { y: 0.76, z: -0.36, rx: -0.7, color: c.accent }),
+        barrel(0.05, 0.6, 0.34, 0.14, -0.4, { color: DARK }),
+      ],
+      sides: [...wheel(-0.78), ...wheel(0.08), ...wheel(0.84)],
+      track: { x: 0.86, h: 0.72, len: 2.3 },
+      muzzle: { x: 0.34, y: 0.14, z: -0.75 },
+      turretY: 1.46,
+      turretZ: 0.42,
+    };
+  },
+  transport(c) {
+    const bodyB = [[-0.98, 1.5], [0.98, 1.5], [0.98, -1.1], [-0.98, -1.1]];
+    const bodyT = [[-0.84, 1.42], [0.84, 1.42], [0.84, -0.86], [-0.84, -0.86]];
+    const ribs = [-0.5, 0.2, 0.9].map((z) => box(1.96, 0.09, 0.14, { y: 1.62, z, color: c.accent }));
+    return {
+      hull: [
+        { geometry: frustumGeometry(0.3, 0.82, [[-0.96, 1.5], [0.96, 1.5], [0.8, -1.62], [-0.8, -1.62]], [[-0.98, 1.5], [0.98, 1.5], [0.98, -1.2], [-0.98, -1.2]]), color: c.hull },
+        { geometry: frustumGeometry(0.8, 1.6, bodyB, bodyT), color: c.hull },
+        ...ribs,
+        box(1.7, 0.16, 0.08, { y: 1.02, z: -1.14, rx: 0.3, color: DARK }),
+        box(1.34, 1, 0.06, { y: 0.98, z: 1.5, color: DARK }),
+        box(1.1, 0.12, 0.08, { y: 1.34, z: 1.51, color: hex(0xffc86a) }),
+      ],
+      turret: [
+        drum(0.38, 0.44, 0.28, 10, { y: 0.14, color: c.turret }),
+        barrel(0.06, 0.85, 0, 0.16, -0.62, { color: c.turret }),
+      ],
+      ramp: [
+        box(1.42, 0.1, 1.24, { z: 0.62, color: c.turret }),
+        box(1.2, 0.04, 0.16, { y: 0.07, z: 0.28, color: c.accent }),
+        box(1.2, 0.04, 0.16, { y: 0.07, z: 0.64, color: c.accent }),
+        box(1.2, 0.04, 0.16, { y: 0.07, z: 1, color: c.accent }),
+        box(0.1, 0.16, 1.24, { x: -0.7, z: 0.62, color: DARK }),
+        box(0.1, 0.16, 1.24, { x: 0.7, z: 0.62, color: DARK }),
+      ],
+      hinge: { y: 0.42, z: 1.52 },
+      track: { x: 1.08, w: 0.42, h: 0.66, len: 3 },
+      muzzle: { x: 0, y: 0.16, z: -1.1 },
+      turretY: 1.6,
+      turretZ: -0.42,
+    };
+  },
+  truck(c) {
+    const wheel = (z) => [
+      drum(0.36, 0.36, 0.26, 14, { z, rz: Math.PI / 2, color: TRACK_RGB }),
+      drum(0.15, 0.15, 0.3, 8, { z, rz: Math.PI / 2, color: c.accent }),
+    ];
+    const hoop = (z) => drum(0.93, 0.93, 0.09, 16, { y: 1.02, z, rx: -Math.PI / 2, sz: 0.86, color: darkened(c.turret, 0.45) });
+    const cabB = [[-0.78, -0.58], [0.78, -0.58], [0.78, -1.24], [-0.78, -1.24]];
+    const cabT = [[-0.7, -0.6], [0.7, -0.6], [0.7, -1.02], [-0.7, -1.02]];
+    return {
+      hull: [
+        box(1.5, 0.2, 2.9, { y: 0.5, color: DARK }),
+        box(1.84, 0.34, 1.9, { y: 0.78, z: 0.5, color: c.hull }),
+        drum(0.9, 0.9, 1.84, 16, { y: 1.02, z: 0.5, rx: -Math.PI / 2, sz: 0.84, color: c.turret }),
+        hoop(-0.3),
+        hoop(0.23),
+        hoop(0.77),
+        hoop(1.3),
+        { geometry: frustumGeometry(0.52, 1.44, cabB, cabT), color: c.accent },
+        box(1.3, 0.34, 0.06, { y: 1.16, z: -1.14, rx: 0.22, color: hex(0x3a5a6a) }),
+        box(1.5, 0.36, 0.34, { y: 0.66, z: -1.38, color: c.accent }),
+        box(0.24, 0.16, 0.06, { x: -0.52, y: 0.7, z: -1.57, color: hex(0xffe2a8) }),
+        box(0.24, 0.16, 0.06, { x: 0.52, y: 0.7, z: -1.57, color: hex(0xffe2a8) }),
+      ],
+      turret: [drum(0.2, 0.2, 0.1, 10, { y: 0.05, color: DARK }), drum(0.13, 0.13, 0.2, 10, { y: 0.12, color: hex(0xffa020) })],
+      sides: [...wheel(-1), ...wheel(0.36), ...wheel(1.1)],
+      track: { x: 0.86, h: 0.72, len: 2.7 },
+      muzzle: { x: 0, y: 0.1, z: -1.2 },
+      turretY: 1.44,
+      turretZ: -0.8,
+    };
+  },
 };
 
-export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender", "hauler"]);
+export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender", "hauler", "command", "transport", "truck"]);
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
 export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
-export const BOSS_VIEW_KINDS = Object.freeze(["warden", "marshal", "crown"]);
+export const BOSS_VIEW_KINDS = Object.freeze(["warden", "marshal", "crown", ...TRAIN_VIEW_KINDS]);
 
 const KIND_INFO = Object.freeze({
   basic: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x8f8a74), scale: 1 }),
@@ -798,6 +903,9 @@ const KIND_INFO = Object.freeze({
   ram: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0xe0a010), scale: 0.85 }),
   mender: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0x2f9a4a), scale: 0.95 }),
   hauler: Object.freeze({ faction: "enemy", hull: ENEMY_HULL, accent: hex(0xe08a1e), scale: 1 }),
+  command: Object.freeze({ faction: "enemy", hull: [0.8, 0.8, 0.72], turret: [0.62, 0.63, 0.57], accent: hex(0xe0301c), scale: 1 }),
+  transport: Object.freeze({ faction: "enemy", hull: [0.2, 0.26, 0.24], turret: [0.3, 0.37, 0.33], accent: hex(0xe8a41c), scale: 1 }),
+  truck: Object.freeze({ faction: "enemy", hull: [0.24, 0.2, 0.12], turret: [0.62, 0.52, 0.3], accent: [0.3, 0.36, 0.2], scale: 1 }),
   strongpoint: Object.freeze({ faction: "enemy", hull: DESERT_LOOK.clay, accent: hex(0x7a3b1c), scale: 1 }),
   winch: Object.freeze({ faction: "enemy", hull: FORECOURT_LOOK.gallery, accent: hex(0x3a3f4c), scale: 1 }),
   battery: Object.freeze({ faction: "enemy", hull: SIEGE_LOOK.ruin, accent: hex(0xa8321a), scale: 1 }),
@@ -809,6 +917,9 @@ const KIND_INFO = Object.freeze({
   vanguard: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1 }),
   scout: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 0.9 }),
   bastion: Object.freeze({ faction: "player", hull: GOLD, accent: TEAL, scale: 1.12 }),
+  train: Object.freeze({ faction: "enemy", hull: hex(0x363940), accent: hex(0xc23a1e), blade: hex(0x23252a), scale: 1 }),
+  "gun-car": Object.freeze({ faction: "enemy", hull: hex(0x3c4048), accent: hex(0xc23a1e), scale: 1 }),
+  "troop-car": Object.freeze({ faction: "enemy", hull: hex(0x40413c), accent: hex(0xc98a1c), scale: 1 }),
 });
 
 const allyInfo = new Map();
@@ -940,6 +1051,7 @@ function kindParts(kind, look = null, paint = null) {
     },
     wheelbase: ((track.len ?? 2.3) / 2 - 0.3) * scale,
     trackSpan: (track.x ?? 1.02) * scale,
+    ...(built.ramp ? { ramp: kindGeometry(cache, "ramp", () => mergeColored(scaleParts(built.ramp, scale))), hinge: { y: built.hinge.y * scale, z: built.hinge.z * scale } } : {}),
   };
 }
 
@@ -1009,6 +1121,22 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
   let glinting = false;
   let glintClock = 0;
   let glintTime = GLINT_TIME;
+  let rampMesh = null;
+
+  function setRamp(k) {
+    if (rampMesh) rampMesh.rotation.x = RAMP_SHUT + (RAMP_DOWN - RAMP_SHUT) * k;
+  }
+
+  function buildRamp() {
+    if (rampMesh) slope.remove(rampMesh);
+    rampMesh = parts.ramp ? new Mesh(parts.ramp, material) : null;
+    if (!rampMesh) return;
+    rampMesh.castShadow = true;
+    rampMesh.receiveShadow = true;
+    rampMesh.position.set(0, parts.hinge.y, parts.hinge.z);
+    setRamp(0);
+    slope.add(rampMesh);
+  }
 
   function setGlint(on) {
     glinting = on;
@@ -1031,6 +1159,7 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
       mesh.name = `arena:tank:${label}:${roles[i]}`;
     });
     glintNode.name = `arena:tank:${label}:glint`;
+    if (rampMesh) rampMesh.name = `arena:tank:${label}:ramp`;
   }
 
   function layout() {
@@ -1047,6 +1176,7 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     kickClock = 0;
     lastV = null;
     lastPose = null;
+    setRamp(0);
     setGlint(false);
   }
 
@@ -1066,6 +1196,7 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     glintNode.castShadow = false;
     glintNode.receiveShadow = false;
     stow(turretMesh, glintNode);
+    buildRamp();
     layout();
     name();
   }
@@ -1088,6 +1219,9 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     },
     get glintMesh() {
       return glinting ? glintNode : null;
+    },
+    get ramp() {
+      return rampMesh;
     },
     get inScene() {
       return shown(root);
@@ -1127,6 +1261,9 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
         parts.turretY,
         parts.turretZ + env * RECOIL_DEPTH * Math.cos(turretYaw),
       );
+    },
+    lower(k) {
+      setRamp(Math.min(1, Math.max(0, k)));
     },
     recoil() {
       recoilClock = RECOIL_TIME;
@@ -1172,6 +1309,7 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     },
     dress(next) {
       for (const mesh of meshes) mesh.material = next ?? material;
+      if (rampMesh) rampMesh.material = next ?? material;
     },
     repaint(next) {
       if (next === paint) return;
@@ -1201,7 +1339,7 @@ export function createTankPool({ scene, size = ARENA_VIEW.budget.tanks, stock = 
 
   function build(kind, id) {
     created += 1;
-    return createTankView({ kind, id, label: `unit-${created}`, height, look, slim });
+    return createTankView({ kind, id, label: `unit-${created}`, height, look, slim: slim || TRAIN_VIEW_KINDS.includes(kind) });
   }
 
   function take(kind, id) {

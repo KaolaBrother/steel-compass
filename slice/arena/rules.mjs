@@ -379,12 +379,12 @@ function identityRule(ctx) {
   for (const key of ["landmark", "tacticalIdea"]) {
     if (typeof spec[key] !== "string" || spec[key].trim() === "") failures.push(fail(ctx, "identity", middle(ctx), `no ${key} declared`));
   }
-  if (!ARENA_RULES.bossLevels.includes(spec.level)) return failures;
   const boss = spec.boss;
-  if (!boss) return [...failures, fail(ctx, "identity", middle(ctx), `boss stage ${spec.level} declares no boss gate and duel floor`)];
+  if (!boss) return failures;
   if (!ctx.compiled.markers.gates.some((g) => g.name === boss.gate)) {
     failures.push(fail(ctx, "identity", middle(ctx), `boss gate ${boss.gate} is not a gate of the arena`));
   }
+  if (boss.rail) return failures;
   const floor = boss.floor?.circle;
   if (!floor || 2 * floor[2] < ARENA_RULES.duelFloor) {
     failures.push(fail(ctx, "identity", floor ?? middle(ctx), `the duel floor is narrower than ${ARENA_RULES.duelFloor} m`));

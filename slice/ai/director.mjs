@@ -108,6 +108,14 @@ export function validateStage(stage, arena) {
     if (phase.objective.kind === "hunt" && phaseMarked !== wanted) problems.push(`hunt phase ${p} marks ${phaseMarked} units; it needs ${phase.objective.gunboat ? "none beside its gunboat" : phase.objective.boss ? "none beside its boss" : "one, or a pair of twins"}`);
     if (phase.objective.boss && (phase.objective.kind !== "hunt" || !stage.arena?.boss)) problems.push(`phase ${p} names boss ${phase.objective.boss} without a hunt and the arena's boss gate`);
     if (phase.objective.kind === "push") problems.push(...lanesProblems(phase.objective, arena).map((text) => `phase ${p} ${text}`));
+    if (phase.objective.kind === "rescue") for (const c of (phase.objective.captives ?? []).flatMap((x) => [x, ...(x.guards ?? [])])) if (!openAt(arena, c.at) || !UNITS[c.unit ?? "basic"]) problems.push(`phase ${p} puts captive or guard ${c.name ?? c.unit} on blocked ground or in an unknown unit`);
+    if (phase.objective.kind === "intercept") {
+      const { path = [], count, limit = 0 } = phase.objective;
+      path.forEach((at, i) => {
+        if (!openAt(arena, at)) problems.push(`phase ${p} puts road point ${i} on blocked ground`);
+      });
+      if (!(count > limit)) problems.push(`phase ${p} lets every truck escape`);
+    }
     if (phase.objective.kind !== "hunt" && phaseMarked > 0) problems.push(`phase ${p} marks a unit but is not a hunt`);
     marked += phaseMarked;
   });
