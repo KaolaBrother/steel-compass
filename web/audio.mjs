@@ -335,6 +335,7 @@ function shotCue(event) {
 }
 
 function tankHitCue(event) {
+  if (event.absorbed === true && event.faction === "enemy") return "ward-absorb";
   if (event.weak === true) return "weak-hit";
   if (event.blocked === true) return "tank-clank";
   if (event.cause === "shell" || event.cause === "laser") return null;
@@ -418,6 +419,11 @@ export const EVENT_CUES = Object.freeze({
   "upgrade-picked": "upgrade-picked",
   "mine-dropped": "mine-drop",
   "ghost-hidden": "windup-cancel",
+  "ward-raised": "fortify",
+  "ward-dropped": "fortify-off",
+  "unit-mended": "reload-click",
+  "ram-armed": "threat",
+  "ram-blast": "barrel-blast",
   "ghost-revealed": "target-lock",
   "ghost-track": "ricochet-ping",
   "mine-detonated": "destroy",

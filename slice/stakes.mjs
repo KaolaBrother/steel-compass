@@ -13,6 +13,10 @@ export const STAKES = Object.freeze({
     mortar: 300,
     rail: 300,
     bulwark: 400,
+    sapper: 100,
+    aegis: 300,
+    ram: 200,
+    mender: 300,
     boss: 400,
     guard: 2000,
     marshal: 3000,
@@ -63,7 +67,7 @@ export const STYLE_KINDS = Object.freeze(["rear", "ricochet", "chain", "high", "
 export function classifyKill(hit, targetTier = null) {
   if (!hit || hit.blocked) return null;
   if (hit.cause === "crush") return "crush";
-  if (hit.cause === "splash" && hit.source === "prop") return "chain";
+  if (hit.cause === "splash" && (hit.source === "prop" || hit.source === "ram")) return "chain";
   if (hit.cause !== "shell") return null;
   if (hit.zone === "rear") return "rear";
   if (hit.bounced === true) return "ricochet";

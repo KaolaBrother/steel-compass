@@ -14,6 +14,7 @@ import { bossKind } from "./bosses.mjs";
 import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
+import { burstRams, stepSpecialists } from "./specialists.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
 import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, difficultyKey, difficultyPace } from "./tuning.mjs";
@@ -793,6 +794,9 @@ export function stepArenaSlice(sim, input = null) {
   stepArenaMissiles(ctx.missiles, state.missiles, SIM.dt, events, { at, active: ctx.isActive });
   stepMissileEffects(state.missiles, SIM.dt, events, { at });
   if (state.gunboat) stepGunboat(state.gunboat, { at, dt: SIM.dt, player: state.alive ? p : null, pads: ctx.pads, targets: allTargets, ballistics: ctx.ballistics, active: ctx.isActive }, events);
+  const struck = beacon ? [...all, beacon] : all;
+  stepSpecialists(sim, struck, events, at);
+  burstRams(sim, struck, events, at, from);
   if (beacon && state.pickups.beaconWard === true && beacon.absorb !== true) {
     const hit = events.findLast((e) => e.type === "tank-hit" && e.target === beacon.id && e.absorbed === true);
     absorbBeaconHit(state.pickups, events, { at, x: beacon.x, y: beacon.y, source: hit?.source ?? null });
@@ -801,6 +805,7 @@ export function stepArenaSlice(sim, input = null) {
 
   const escort = state.objective.kind === "escort" && state.objective.status === "active" ? state.objective : null;
   stepWorldProps(ctx.props, state.world, all, state.shells, events, { from, road: escort });
+  burstRams(sim, struck, events, at, from);
   if (boss) {
     bossHooks.hits(ctx, state, state.duel, boss, events, from, at);
     settleDuel(sim, events);

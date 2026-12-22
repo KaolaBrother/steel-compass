@@ -7,7 +7,7 @@ import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, 
 import { createPerception, perceive, sightReady } from "./perception.mjs";
 import { createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
 
-export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin"]);
+export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin", "aegis", "ram", "mender"]);
 
 const DEG = Math.PI / 180;
 const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
@@ -857,7 +857,58 @@ function ghost(squad, brain, tank, player, time) {
   order.ready = true;
 }
 
-const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin });
+const ATTENDANTS = Object.freeze(["aegis", "mender", "ram"]);
+
+function holdFire(squad, brain, time) {
+  const order = brain.order;
+  order.target = null;
+  order.point = null;
+  order.face = null;
+  order.fire = false;
+  order.ready = false;
+  releaseToken(squad, brain.id, time);
+}
+
+function attended(brain, tank, ctx) {
+  let best = null;
+  let bestD = Infinity;
+  for (const b of ctx.brains) {
+    if (b === brain || ATTENDANTS.includes(b.role)) continue;
+    const t = ctx.tanks.find((x) => x.id === b.id);
+    if (!t || !(t.sp > 0) || t.hidden === true) continue;
+    const hurt = brain.role === "mender" && t.marked !== true && t.sp < t.spMax;
+    const d = dist(tank.x, tank.y, t.x, t.y) - (hurt ? 1000 : 0);
+    if (d < bestD) {
+      bestD = d;
+      best = t;
+    }
+  }
+  return best;
+}
+
+function attend(squad, brain, tank, player, time, ctx) {
+  const ally = attended(brain, tank, ctx);
+  if (ally === null) {
+    hunter(squad, brain, tank, player, time, ctx);
+    return;
+  }
+  holdFire(squad, brain, time);
+  const A = ROLES.attend;
+  const [kx, ky] = knownPoint(squad);
+  const d = dist(ally.x, ally.y, kx, ky);
+  const ux = d > EPS ? (ally.x - kx) / d : -ally.fx;
+  const uy = d > EPS ? (ally.y - ky) / d : -ally.fy;
+  const at = passableNear(squad.planner, ally.x + ux * A.gap, ally.y + uy * A.gap) ?? [ally.x, ally.y];
+  brain.goal = dist(tank.x, tank.y, at[0], at[1]) > A.arrive ? { at, radius: A.arrive } : null;
+  brain.face = [kx - tank.x, ky - tank.y];
+}
+
+function ram(squad, brain, tank, player, time) {
+  holdFire(squad, brain, time);
+  brain.goal = huntGoal(squad, 0);
+}
+
+const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin, aegis: attend, ram, mender: attend });
 
 export function thinkSquad(squad, brains, tanks, player, time, step, events) {
   const actions = new Map();

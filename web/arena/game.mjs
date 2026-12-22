@@ -40,6 +40,7 @@ import { createArenaInput } from "./input.mjs";
 import { MAP_LABELS, createArenaCampaignMap } from "./campaign-map.mjs";
 import { LOADOUT_LABELS, createLoadoutCard, loadoutCardModel } from "./loadout-card.mjs";
 import { createLoadoutFx } from "./loadout-fx.mjs";
+import { createSpecialistFx } from "./specialist-fx.mjs";
 import { loadOrdnanceModels } from "./ordnance-models.mjs";
 import { ORDNANCE_VIEW, createOrdnanceView } from "./ordnance-view.mjs";
 import { createDroneView } from "./drone-view.mjs";
@@ -383,6 +384,7 @@ async function main() {
   let playerKind = session.sim.state.loadout.hull;
   let playerView = playerViewFor(playerKind);
   const loadoutFx = createLoadoutFx(app.scene, { height });
+  const specialistFx = createSpecialistFx(app.scene, { height });
   const ordnance = createOrdnanceView(app.scene, { explosions: worldView.explosions, height });
   const droneView = createDroneView(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
@@ -549,6 +551,7 @@ async function main() {
       worldView.reset();
       pickupFx.clear();
       loadoutFx.clear();
+      specialistFx.clear();
       ordnance.clear();
       releaseAll();
       hints.clear();
@@ -953,6 +956,7 @@ async function main() {
       const flight = ordnanceInFlight(state);
       worldView.frame({ dt: seconds, time: state.time, world: state.world, shells: flight.shells, events, markers });
       loadoutFx.frame({ time: state.time, world: state.world, events });
+      specialistFx.frame({ time: state.time, enemies: state.enemies, poses, events });
       ordnance.frame({ dt: seconds, missiles: state.missiles.missiles, rockets: flight.rockets, grenades: flight.grenades, air: state.air, events });
       droneView.frame({ drones: state.alive ? state.drones : null, player, time: state.time - (1 - result.alpha) * SIM.dt, targets: state.enemies });
       if (state.world.storm !== undefined) {
@@ -1159,6 +1163,7 @@ async function main() {
       checkpoint: checkpoint.snapshot(),
       medals: { events: medalEvents.length },
       loadoutFx: loadoutFx.snapshot(),
+      specialistFx: specialistFx.snapshot(),
       ordnance: ordnance.snapshot(),
       shelling: shelling.snapshot(),
       duelLines: duelLines.snapshot(),
