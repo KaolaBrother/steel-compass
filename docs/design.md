@@ -99,18 +99,18 @@ the light from [`web/stage-themes.mjs`](../web/stage-themes.mjs).
 | Stage | Title | Look | Hour | Boss |
 |---|---|---|---|---|
 | 1 | 第一关 · 集市广场 | courtyard | sunrise | — |
-| 2 | 第二关 · 老城弯街 | courtyard | sunrise | — |
-| 3 | 第三关 · 南门货场 | courtyard | cloud | — |
+| 2 | 第二关 · 老城弯街 | courtyard | sun | — |
+| 3 | 第三关 · 南门货场 | courtyard | sunrise | — |
 | 4 | 第四关 · 双塔大街 | courtyard | sun | — |
 | 5 | 第五关 · 环城铁路 | courtyard | sunset | 装甲列车 (train) |
 | 6 | 第六关 · 碉堡弧线 | desert | sun | — |
 | 7 | 第七关 · 白盐湖 | salt | sun | — |
 | 8 | 第八关 · 绿洲营地 | oasis | sunset | — |
-| 9 | 第九关 · 双峡 | gorge | cloud | — |
+| 9 | 第九关 · 双峡 | gorge | sun | — |
 | 10 | 第十关 · 运河大桥 | desert | sunset | 桥头守卫 (warden) |
 | 11 | 第十一关 · 河畔星堡 | fort | sunset | — |
 | 12 | 第十二关 · 暮色林地 | forest | moon | — |
-| 13 | 第十三关 · 老水坝 | fort | cloud | — |
+| 13 | 第十三关 · 老水坝 | fort | sunset | — |
 | 14 | 第十四关 · 林中三路 | forest | moon | — |
 | 15 | 第十五关 · 雾湖 | forest | moon | 蜂巢 (hive) |
 | 16 | 第十六关 · 铸造厂 | foundry | moon | — |
@@ -119,7 +119,10 @@ the light from [`web/stage-themes.mjs`](../web/stage-themes.mjs).
 | 19 | 第十九关 · 兵工厂大道 | forecourt | cloud | — |
 | 20 | 第二十关 · 钢铁城门 | forecourt | cloud | 导弹元帅 (marshal) |
 | 21 | 第二十一关 · 月下港湾 | harbour | moon | — |
-| 22 | 第二十二关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
+| 22 | 第二十二关 · 滩头 | beach | moon | — |
+| 23 | 第二十三关 · 断后 | siege | flame | — |
+| 24 | 第二十四关 · 双烽火 | siege | flame | — |
+| 25 | 第二十五关 · 最后的围城 | siege | flame | 城堡王冠 (crown) |
 
 Elsewhere in this document "stage N" names the file `stage-0N.mjs`, not the place in the story.
 The duels are the five stages with a boss above, entered through the gate each stage declares in its
@@ -494,6 +497,18 @@ shot once more. All ten trucks of the second phase use the lower road.
   headquarters. Workshop gates send heavies on their own clock: `keepTime` keeps the beats of a phase
   from coming early. The gantry crane beside the middle outpost falls across the avenue and becomes a
   wall.
+
+## The siege's three nights
+
+- **滩头** (`beachhead`, #224). A lane battle from the water: the allied boats land their tanks below a
+  sea wall with three ways up. A gun on the wall can be taken and turned round.
+- **断后** (`rearguard`, #224). Three phases: bring the column over the bridge, hold the bridgehead
+  while four trucks cross on their own, then hold the plunger. The bridge is `mined`: nothing breaks
+  it before the end, and a hold zone with `blows` sets the charges off and takes what stands on it.
+- **双烽火** (`twin-beacons`, #224). A defence of two fires forty metres apart (`names` in the
+  objective, `beaconsOf` in [`slice/objectives.mjs`](../slice/objectives.mjs)). Either one going out
+  loses the stage. The HUD has a bar for each and an arrow names the one under fire. Then the siege
+  guns that shelled them are taken out.
 
 ## The scene stands still during a fight
 

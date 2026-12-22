@@ -272,7 +272,7 @@ export function sluiceDrained(p) {
 }
 
 function deckOpen(p) {
-  return p.state === "intact" || p.state === "lowered" || p.state === "raising";
+  return p.state === "intact" || p.state === "lit" || p.state === "lowered" || p.state === "raising";
 }
 
 function wanted(ctx, state, id) {
@@ -959,7 +959,7 @@ function hitProp(ctx, state, tanks, shells, e, events, at, road) {
         setState(s, "raising");
         triggered(events, at, s, propPos(q));
       }
-    } else if (s.state === "intact" && !onRoad(ctx, q, road)) {
+    } else if (s.state === "intact" && q.mined !== true && !onRoad(ctx, q, road)) {
       s.sp = Math.max(0, s.sp - (e.damage ?? 0));
       if (s.sp === 0) collapseBridge(ctx, state, tanks, q, s, events, at, "destroyed");
     }
@@ -1082,15 +1082,43 @@ function reachBank(world, q, tank) {
   placeClear(world, tank);
 }
 
-function collapseBridge(ctx, state, tanks, q, s, events, at, next) {
+function collapseBridge(ctx, state, tanks, q, s, events, at, next, credit = {}) {
   setState(s, next);
   if (next === "destroyed") triggered(events, at, s, propPos(q));
   for (const tank of tanks) {
-    if (live(tank) && onDeck(q.deck, tank)) kill(tank, "fall", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
+    if (live(tank) && onDeck(q.deck, tank)) kill(tank, "fall", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}`, ...credit });
   }
   const revision = commit(ctx, state, propSolids(ctx, q.id));
   for (const tank of tanks) if (live(tank) && tank.spFloor === undefined && onDeck(q.deck, tank)) reachBank(ctx.world, q, tank);
   settled(events, at, s, revision, propPos(q));
+}
+
+export function lightBridge(ctx, state, by, events, at) {
+  for (const q of ctx.arena.props) {
+    const s = state.props[q.id];
+    if (q.kind !== "bridge" || q.mined !== true || s.state !== "intact") continue;
+    setState(s, "lit");
+    s.by = by;
+    s.blown = 0;
+    triggered(events, at, s, propPos(q));
+  }
+}
+
+function stepMined(ctx, state, tanks, q, s, events, at) {
+  const { charges, fuse, gap, blast, finale } = PROPS.bridge;
+  while (s.blown < charges && s.t >= fuse + s.blown * gap - EPS) {
+    const k = (s.blown + 0.5) / charges;
+    const [a, b] = s.blown % 2 === 0 ? [q.deck[0], q.deck[3]] : [q.deck[1], q.deck[2]];
+    const along = (i) => q.from[i] + (q.to[i] - q.from[i]) * k;
+    const aside = (i) => along(i) * 0.5 + (a[i] + (b[i] - a[i]) * k) * 0.5;
+    s.blown += 1;
+    triggered(events, at, s, { x: aside(0), y: aside(1), blast });
+  }
+  if (s.blown < charges) return;
+  triggered(events, at, s, { ...propPos(q), blast: finale });
+  const fallen = tanks.filter((t) => live(t) && t.faction === "enemy" && onDeck(q.deck, t));
+  events.push({ type: "bridge-blown", at, prop: q.id, ...propPos(q), fallen: fallen.length, heavy: fallen.filter((t) => t.armor === "heavy").length });
+  collapseBridge(ctx, state, tanks, q, s, events, at, "destroyed", { by: s.by });
 }
 
 function overlaps(ctx, ids, tank) {
@@ -1450,6 +1478,7 @@ export function stepWorldProps(ctx, state, tanks, shells, events, { from = 0, ro
     if (q.kind === "topple" && s.state === "creaking" && s.t >= PROPS.topple.creak - EPS) fall(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "barrier") stepBarrier(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "bridge" && q.drawbridge) stepDrawbridge(ctx, state, tanks, q, s, events, at);
+    else if (q.kind === "bridge" && s.state === "lit") stepMined(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "emplacement") stepEmplacement(ctx, state, tanks, shells, q, s, events, at);
     else if (q.kind === "sluice") stepSluice(ctx, state, tanks, q, s, events, at);
     else if (q.kind === "turntable") stepTurntable(ctx, state, q, s, events, at);

@@ -120,3 +120,11 @@ test("every par is a whole 5 s step between one and four minutes: a rescue, a pu
     assert.ok(stage.par >= 60 && stage.par <= 240, `stage ${number} par ${stage.par}`);
   }
 });
+
+test("one light has one hour on the stage card", () => {
+  const hours = new Map();
+  for (const { theme, hour, name } of ARENA_REGISTRY) {
+    if (!hours.has(theme)) hours.set(theme, hour);
+    assert.equal(hour, hours.get(theme), name);
+  }
+});

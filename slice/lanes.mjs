@@ -30,7 +30,7 @@ function raiseBases(world, objective, take) {
     built.push(s);
     return s;
   };
-  const lanes = { hq: {}, barracks: {}, outposts: objective.lanes.map(() => ({ owner: null, fill: 0, contested: false })), wave: 0, next: LANES.first, clock: 0 };
+  const lanes = { hq: {}, barracks: {}, outposts: objective.lanes.map(({ held }) => ({ owner: held ?? null, fill: held ? (held === "own" ? 1 : -1) : 0, contested: false })), wave: 0, next: LANES.first, clock: 0 };
   for (const side of SIDES) {
     const plan = objective[side];
     const other = objective[OTHER[side]];
@@ -127,7 +127,7 @@ export function dismissTroop(state, tank, list) {
   if (k >= 0) state.troops.splice(k, 1);
 }
 
-export function musterTroop(sim, { unit, side, at, facing, order, sp = null, lane = null }, events) {
+export function musterTroop(sim, { unit, side, at, facing, order, sp = null, lane = null, speed = null }, events) {
   const { ctx, state } = sim;
   enlist(state);
   const id = state.nextId;
@@ -143,6 +143,7 @@ export function musterTroop(sim, { unit, side, at, facing, order, sp = null, lan
     const pace = difficultyPace(state.difficulty);
     if (pace) tank.pace = { speed: pace.speed, turret: pace.turret };
   }
+  if (speed !== null) tank.pace = { turret: 1, ...tank.pace, speed };
   (side === "foe" ? state.enemies : state.allies).push(tank);
   state.troops.push(createTroop(tank, order));
   events.push({ type: side === "foe" ? "enemy-spawned" : "ally-spawned", at: state.time, [side === "foe" ? "enemy" : "ally"]: id, unit, variant: unit, role: "troop", x: tank.x, y: tank.y, heading: { x: tank.fx, y: tank.fy }, carrier: null, ace: null, marked: false, escort: false, lane, phase: state.phase });

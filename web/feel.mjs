@@ -131,6 +131,8 @@ export const FEEL_EVENTS = Object.freeze({
   "cover-settled": null,
   "storm-front": null,
   "prop-settled": null,
+  "bridge-blown": "bomb-exploded",
+  "assault-shifted": null,
   "prop-triggered": null,
   "chunk-cracked": null,
   "chunk-collapsed": "missile-ground-impact",

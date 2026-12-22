@@ -45,6 +45,7 @@ export const STAGE_AIR = Object.freeze({
   foundry: Object.freeze({ motes: Object.freeze(["ember"]) }),
   harbour: Object.freeze({ motes: Object.freeze([]), mist: "water" }),
   siege: Object.freeze({ motes: Object.freeze(["ember"]) }),
+  beach: Object.freeze({ motes: Object.freeze(["sand"]) }),
 });
 
 const LEAVES = new Set(["leaf", "pine"]);

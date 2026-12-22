@@ -3,6 +3,7 @@ import { raisedArmour, splash } from "./ballistics.mjs";
 import { arenaBomberBounds, createArenaBomberPass, isBomberPassComplete, stepArenaBomberPass } from "./bomber-pass.mjs";
 import { heightAt } from "./kinematics.mjs";
 import { homeOf, towerOf } from "./launch-tower.mjs";
+import { beaconsOf } from "./objectives.mjs";
 import { launchHomingMissile } from "./missiles.mjs";
 import { drawHeavyShell } from "./pickups.mjs";
 import { fireRailBeam } from "./special-attacks.mjs";
@@ -492,7 +493,7 @@ export function fortifyTargets(sim) {
     const [x, y] = middle(c);
     return (x - at[0]) * (x - at[0]) + (y - at[1]) * (y - at[1]) <= r * r;
   }).map((c) => c.id);
-  const marks = state.objective.kind === "defend" && state.beacon ? [[state.beacon.x, state.beacon.y]] : (markers.objectives ?? []).map((o) => o.at);
+  const marks = state.objective.kind === "defend" && state.beacon ? beaconsOf(state).map((b) => [b.x, b.y]) : (markers.objectives ?? []).map((o) => o.at);
   const walled = marks.filter((at) => beside(at).length > 0);
   const anchor = nearestTo(state.player, walled.length > 0 ? walled : all.map(middle));
   return { anchor, chunks: anchor === null ? [] : beside(anchor) };

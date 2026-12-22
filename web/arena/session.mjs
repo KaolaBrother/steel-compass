@@ -5,6 +5,7 @@ import { lakeOf } from "../../slice/hive.mjs";
 import { choiceOf, supportBusy } from "../../slice/loadout.mjs";
 import { along } from "../../slice/train.mjs";
 import { COMPANIONS, LANES, LOADOUT, PICKUP, SIM, UPGRADES } from "../../slice/tuning.mjs";
+import { beaconsOf } from "../../slice/objectives.mjs";
 import { CARDS } from "../../slice/upgrades.mjs";
 import { stormClock, stormCuts } from "../../slice/weather.mjs";
 import { collapseClock, crucibleClock, tideClock } from "../../slice/world-props.mjs";
@@ -285,9 +286,11 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     if (marked) markers.push({ x: t.x, y: t.y, kind: "objective", label: ARENA_SESSION.bossLabels[t.boss] ?? ARENA_SESSION.targetLabel });
     if (t.unit === "hauler") markers.push({ x: t.x, y: t.y, kind: "pickup", label: ARENA_SESSION.haulerLabel });
   }
-  if (state.objective.kind === "defend" && state.beacon) {
-    entities.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective" });
-    markers.push({ x: state.beacon.x, y: state.beacon.y, kind: "objective", label: ARENA_SESSION.label });
+  if (state.objective.kind === "defend") {
+    beaconsOf(state).forEach((beacon, side) => {
+      entities.push({ x: beacon.x, y: beacon.y, kind: "objective" });
+      markers.push({ x: beacon.x, y: beacon.y, kind: "objective", label: state.objective.names?.[side] ?? ARENA_SESSION.label });
+    });
   }
   if (state.convoy) {
     entities.push({ x: state.convoy.x, y: state.convoy.y, kind: "objective" });
@@ -338,7 +341,9 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     progress: Math.min(1, Math.max(0, state.objective.progress)),
     ...mission,
   };
-  if (state.objective.kind === "defend" && state.beacon) {
+  if (state.objective.twin) {
+    objective.pair = beaconsOf(state).map((beacon, side) => ({ name: state.objective.names[side], ratio: Math.max(0, beacon.sp) / beacon.spMax, pressed: state.squad.target === beacon }));
+  } else if (state.objective.kind === "defend" && state.beacon) {
     objective.sp = Math.max(0, state.beacon.sp);
     objective.spMax = state.beacon.spMax;
   }

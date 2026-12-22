@@ -201,6 +201,7 @@ export function paintArenaThumb(context, compiled, palette, size = 96, pad = 2) 
   for (const gate of compiled.markers.gates) dot(gate.at, MARKER_COLORS.gate);
   for (const supply of compiled.markers.supply) dot(supply, MARKER_COLORS.supply, 1.3);
   if (compiled.markers.beacon) dot(compiled.markers.beacon, MARKER_COLORS.beacon, 2.2);
+  if (compiled.markers.secondBeacon) dot(compiled.markers.secondBeacon, MARKER_COLORS.beacon, 2.2);
   dot(compiled.markers.start, MARKER_COLORS.start, 2);
 }
 

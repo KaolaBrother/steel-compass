@@ -132,10 +132,13 @@ function separateRoutes(ctx, sources, targets, open, fixed) {
   return 1;
 }
 
+function beaconsOf({ beacon, secondBeacon }) {
+  return [{ name: "beacon", at: beacon }, { name: "second beacon", at: secondBeacon }].filter((b) => b.at);
+}
+
 function objectivesOf(ctx) {
   const m = ctx.compiled.markers;
-  const list = m.beacon ? [{ name: "beacon", at: m.beacon }] : [];
-  return [...list, ...m.objectives];
+  return [...beaconsOf(m), ...m.objectives];
 }
 
 function fail(ctx, rule, place, detail) {
@@ -193,8 +196,10 @@ export function breachBand(level) {
 }
 
 function breachRule(ctx, measures) {
-  const beacon = ctx.compiled.markers.beacon;
-  if (!beacon) return [];
+  return beaconsOf(ctx.compiled.markers).flatMap((b) => breachOn(ctx, measures, b.at));
+}
+
+function breachOn(ctx, measures, beacon) {
   const band = breachBand(ctx.spec.level);
   if (!band) return [fail(ctx, "breach-cost", beacon, `level ${ctx.spec.level} has no breach band`)];
   const nav = ctx.nav;
@@ -291,7 +296,7 @@ function frontRule(ctx, measures) {
   const m = ctx.compiled.markers;
   const held = [
     { name: "start", at: m.start },
-    ...(m.beacon ? [{ name: "beacon", at: m.beacon }] : []),
+    ...beaconsOf(m),
     ...ctx.spec.markers.objectives.filter((o) => !o.facing),
   ];
   measures.front = {};
@@ -300,7 +305,7 @@ function frontRule(ctx, measures) {
     measures.front[p.name] = arc;
     if (arc > ARENA_RULES.frontArc) failures.push(fail(ctx, "front", p.at, `the gates surround the ${p.name} over ${arc.toFixed(0)}°; the limit is ${ARENA_RULES.frontArc}°`));
   }
-  for (const p of [{ name: "start", at: m.start }, ...(m.beacon ? [{ name: "beacon", at: m.beacon }] : [])]) {
+  for (const p of [{ name: "start", at: m.start }, ...beaconsOf(m)]) {
     for (const g of m.gates) {
       const d = Math.hypot(g.at[0] - p.at[0], g.at[1] - p.at[1]);
       if (d < ARENA_RULES.gateDistance) failures.push(fail(ctx, "front", g.at, `gate ${g.name} is ${d.toFixed(1)} m from the ${p.name}; it needs ${ARENA_RULES.gateDistance} m`));

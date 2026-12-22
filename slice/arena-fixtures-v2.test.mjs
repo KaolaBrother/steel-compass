@@ -30,6 +30,9 @@ const SPECS = new Map([
   ["rail-yard", { hash: "71524ebb751a63d6", bot: "stage", cut: 1200 }],
   ["outer-wall", { hash: "dd32e8366f91bb85", bot: "stage", cut: 1200 }],
   ["arsenal-avenue", { hash: "f5c1de806a5da589", bot: "stage", cut: 2400 }],
+  ["beachhead", { hash: "9ef8ff41a2884390", bot: "stage", cut: 2400 }],
+  ["rearguard", { hash: "ab31de73ecd0d2cc", bot: "stage", cut: 1200 }],
+  ["twin-beacons", { hash: "939206bb4fcac3f8", bot: "stage", cut: 1200 }],
 ]);
 
 function fixture(name) {

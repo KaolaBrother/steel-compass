@@ -33,18 +33,20 @@ third for also beating par.
   props, markers, `objective`, beats) the stage files use; `arena/compile.mjs`
   compiles a spec into solids, chunks, tiers, ramps, water and the navigation
   mesh; `arena/rules.mjs` is the 11-rule stage checker (`ARENA_RULE_NAMES`).
-- `arenas/` — the ten authored stages `stage-01.mjs` … `stage-10.mjs`, the
-  proving grounds, `registry.mjs` (`ARENA_REGISTRY`: encounter, Chinese name,
+- `arenas/` — the authored stages (`stage-01.mjs` … `stage-10.mjs` from the first
+  release and the named ones, such as `south-gate.mjs`), the proving grounds, `registry.mjs` (`ARENA_REGISTRY`: encounter, Chinese name,
   chapter, hour, theme and track, numbered by place) and `chapters.mjs` (the five
   chapters over the registry).
-- `objectives.mjs` — the five objective kinds `defend`, `hunt`, `escort`,
-  `breach`, `hold`, their progress events and the beacon's threat warnings.
+- `objectives.mjs` — the objective kinds `defend`, `hunt`, `escort`, `breach` and
+  `hold`, their progress events and the beacon's threat warnings; `missions.mjs` adds
+  `rescue` and `intercept`, `lanes.mjs` adds `push`, and `waves.mjs` sends allied squads.
 - `ai/` — the enemy directors: `director.mjs` (phase rosters, wave dispatch),
   `roles.mjs` (the ten `ROLE_NAMES` — assault, hunter, flanker, sniper,
   artillery, bulwark, sapper, runner, ghost, twin), `perception.mjs` and
   `steering.mjs` (navigation over the compiled mesh).
-- `duel.mjs`, `marshal.mjs`, `crown.mjs`, `bosses.mjs` — the three stage bosses
-  (warden on 4, marshal on 7, crown on 10) and their phase choreography.
+- `duel.mjs`, `train.mjs`, `hive.mjs`, `marshal.mjs`, `crown.mjs`, `bosses.mjs` — the
+  five stage bosses (train, warden, hive, marshal, crown) and their phase choreography.
+- `companions.mjs`, `turrets.mjs`, `launch-tower.mjs` — the friends beside the player.
 - `ballistics.mjs`, `kinematics.mjs`, `geom.mjs`, `nav.mjs` — shell flight,
   ricochet and penetration, tank motion and facing, the geometry helpers and
   pathing.

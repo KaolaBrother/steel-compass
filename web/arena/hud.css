@@ -267,6 +267,52 @@ body[data-screen="intro"] .ahud-callouts {
   animation: ahud-flash 0.4s steps(2, start) infinite;
 }
 
+.ahud-pair {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ahud-pair-side {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ahud-own);
+}
+
+.ahud-pair-side[data-low="true"] {
+  color: var(--ahud-foe);
+}
+
+.ahud-pair-mark {
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: var(--ui-text-xs);
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.ahud-pair-side[data-pressed="true"] .ahud-pair-mark {
+  background: var(--ui-alert);
+  color: #fff;
+}
+
+.ahud-pair-bar {
+  display: flex;
+  width: 72px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ahud-pair-fill {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transition: width var(--ui-motion-med) ease;
+}
+
 .ahud-objective-pips .ahud-sp {
   width: 9px;
   height: 12px;
@@ -1083,6 +1129,10 @@ body[data-screen="intro"] .ahud-callouts {
 
   .ahud-objective-bar {
     width: 88px;
+  }
+
+  .ahud-pair-bar {
+    width: 56px;
   }
 
   .ahud-tug-bar {

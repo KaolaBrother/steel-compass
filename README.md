@@ -2,9 +2,9 @@
 
 **[English](README.md) | [简体中文](README.zh-CN.md)**
 
-A 3D tank game shipped as one browser build on the vrpai WebGPU/WASM engine. Ten
-hand-made arenas carry one day of battle from a sunlit market square to a siege at
-night; every stage is a polygon world of destructible masonry, steel, sandbag and rock
+A 3D tank game shipped as one browser build on the vrpai WebGPU/WASM engine. One
+story runs through 25 hand-made arenas in five chapters, with a boss at the end of each
+chapter; every stage is a polygon world of destructible masonry, steel, sandbag and rock
 with its own objective, roster and signature moment. The engine-independent simulation
 lives in `slice/`; the WebGPU renderer, input and screens live in `web/`. Walls, props
 and effects are procedural code; the tanks, bosses and objective units are authored as
@@ -13,8 +13,8 @@ the missile, bomb and bomber into `web/models/ordnance.glb`, with their procedur
 builds kept as the fallback.
 
 The [design record](docs/design.md) is the one-page reference for changing the game.
-The [capture book](docs/capture-book-v2/README.md) holds real-input frames of every
-stage, the three bosses and the screens; the earlier grid build's book stays under
+The [capture book](docs/capture-book-v2/README.md) holds real-input frames of the
+ten stages of the first release, three bosses and the screens; the earlier grid build's book stays under
 [docs/redesign-captures/](docs/redesign-captures/README.md) for reference.
 
 ## Release
@@ -110,24 +110,40 @@ has none. The mouse no longer aims. On touch, keep steering with the left stick 
 other thumb taps; the controls appear only when the pointer is coarse or the first touch has
 arrived. The minimap shows your heading, enemies, reinforcement gates and objectives.
 
-## Ten stages, five looks, one day
+## Twenty-five stages, five chapters
 
-| Stage | Title | Look | Hour | Boss |
-| --- | --- | --- | --- | --- |
-| 1 | 集市广场 | courtyard | sunrise | — |
-| 2 | 老城弯街 | courtyard | sunrise | — |
-| 3 | 碉堡弧线 | desert | sun | — |
-| 4 | 运河大桥 | desert | sunset | 桥头守卫 (warden) |
-| 5 | 河畔星堡 | river | sunset | — |
-| 6 | 暮色林地 | river | moon | — |
-| 7 | 钢铁城门 | citadel | cloud | 导弹元帅 (marshal) |
-| 8 | 铸造厂 | citadel | moon | — |
-| 9 | 月下港湾 | siege | moon | — |
-| 10 | 最后的围城 | siege | flame | 城堡王冠 (crown) |
+| Stage | Chapter | Title | Look | Hour | Boss |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Old town | 集市广场 | courtyard | sunrise | — |
+| 2 | Old town | 老城弯街 | courtyard | sun | — |
+| 3 | Old town | 南门货场 | courtyard | sunrise | — |
+| 4 | Old town | 双塔大街 | courtyard | sun | — |
+| 5 | Old town | 环城铁路 | courtyard | sunset | 装甲列车 (train) |
+| 6 | Desert | 碉堡弧线 | desert | sun | — |
+| 7 | Desert | 白盐湖 | salt | sun | — |
+| 8 | Desert | 绿洲营地 | oasis | sunset | — |
+| 9 | Desert | 双峡 | gorge | sun | — |
+| 10 | Desert | 运河大桥 | desert | sunset | 桥头守卫 (warden) |
+| 11 | Mist river | 河畔星堡 | fort | sunset | — |
+| 12 | Mist river | 暮色林地 | forest | moon | — |
+| 13 | Mist river | 老水坝 | fort | sunset | — |
+| 14 | Mist river | 林中三路 | forest | moon | — |
+| 15 | Mist river | 雾湖 | forest | moon | 蜂巢 (hive) |
+| 16 | Iron city | 铸造厂 | foundry | moon | — |
+| 17 | Iron city | 编组站 | foundry | moon | — |
+| 18 | Iron city | 外城墙 | forecourt | cloud | — |
+| 19 | Iron city | 兵工厂大道 | forecourt | cloud | — |
+| 20 | Iron city | 钢铁城门 | forecourt | cloud | 导弹元帅 (marshal) |
+| 21 | Siege | 月下港湾 | harbour | moon | — |
+| 22 | Siege | 滩头 | beach | moon | — |
+| 23 | Siege | 断后 | siege | flame | — |
+| 24 | Siege | 双烽火 | siege | flame | — |
+| 25 | Siege | 最后的围城 | siege | flame | 城堡王冠 (crown) |
 
 Every stage is a hand-authored polygon arena of one to three phases; each phase
-declares one objective — `defend`, `hunt`, `escort`, `breach` or `hold` — and beats
-that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
+declares one objective — `defend`, `hunt`, `escort`, `breach`, `hold`, `rescue`,
+`intercept` or `push`, the lane battle in which both sides send armies — and beats that
+gate and trigger the enemy waves. The bosses wait in stages 5, 10, 15, 20 and 25.
 
 ## What is in the build
 
@@ -157,11 +173,14 @@ that gate and trigger the enemy waves. The three duels are stages 4, 7 and 10.
   beating par each earn bonus points. Clear for one star, lose no lives for two,
   and also beat par for three. Best score, best time and stars are kept per stage.
 - One story in five chapters: the main menu starts or continues it, each win leads
-  to the next stage, and passed stages can be replayed from the chapter review.
+  to the next stage, and passed stages can be replayed from the chapter review. Scenes
+  open and close every stage and a battle radio speaks during the fight.
+- Companions: 麻雀 Sparrow marks targets, 扳手 Wrench repairs and 铁砧 Anvil draws
+  fire. One can come along, follows or holds a place and returns after a fall.
 - A main menu, chapter, stage and loadout cards, pause, results and game-over
   screens in one Chinese interface, with a HUD for lives, structure points, score,
   enemies and the objective's danger state.
-- Ten stage themes on one day arc, up to eight dynamic lights, and `high`/`medium`/`low`
+- Ten light themes from sunrise to a burning night, up to eight dynamic lights, and `high`/`medium`/`low`
   quality tiers: chosen per device, stepped down automatically when frames run slow,
   or set by the player (画质: 自动 / 高 / 中 / 低) in the main menu and in the pause
   card. All models, textures, effects and music cues are procedural or local; nothing
@@ -176,11 +195,11 @@ The exact rules, tables and code links are in the [design record](docs/design.md
 
 ## Verification
 
-The integrated ten-stage build was verified in
+The ten-stage build of the first release was verified in
 [#179](https://github.com/KaolaBrother/3dbattlecity/issues/179) before the cutover in
 [#180](https://github.com/KaolaBrother/3dbattlecity/issues/180): all ten stages were
 cleared by a real-input driver sending genuine key, mouse and touch events, including
-the duels on stages 4, 7 and 10, with zero WebGPU validation messages and zero
+its three duels, with zero WebGPU validation messages and zero
 uncaught errors; mid-stage saves resumed with no differences; and the two #126 proxy
 profiles held the frame budgets — p95 16.7 ms on the phone profile (440×956 at 3×,
 CPU throttled 4×) and 33.3 ms on the tablet profile (1280×800, CPU throttled 6×),
@@ -196,7 +215,7 @@ emulation profiles and the low-end tablet analysis are in
 ## Project structure
 
 - `slice/` — engine-independent simulation and tests: `slice/game-slice.mjs` (the
-  arena sim entry), `slice/arena/` (spec, compile, rules), `slice/arenas/` (the ten
+  arena sim entry), `slice/arena/` (spec, compile, rules), `slice/arenas/` (the
   authored stages and the registry), `slice/ai/` (enemy directors),
   `slice/objectives.mjs`, `slice/loadout.mjs`, `slice/pickups.mjs`,
   `slice/stakes.mjs`, `slice/duel.mjs`, `slice/marshal.mjs`, `slice/crown.mjs`,

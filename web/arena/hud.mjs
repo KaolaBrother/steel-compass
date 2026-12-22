@@ -82,6 +82,12 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   const tugPosts = node(tug, "ahud-tug-posts");
   const tugPostList = [];
   const tugFoe = tugSide("foe");
+  const pair = node(objective, "ahud-pair", "div");
+  pair.setAttribute("role", "img");
+  const pairSides = [0, 1].map(() => {
+    const element = node(pair, "ahud-pair-side");
+    return { element, mark: node(element, "ahud-pair-mark"), fill: node(node(element, "ahud-pair-bar"), "ahud-pair-fill", "i") };
+  });
   const objectivePips = node(objective, "ahud-objective-pips");
   const objectivePipList = [];
   const cars = node(objectivePips, "ahud-cars");
@@ -221,6 +227,20 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     attr(lives, "aria-label", `${ARENA_HUD_LABELS.lives} ${model.band.lives}`);
   }
 
+  function renderPair(entry) {
+    show(pair, entry !== null);
+    if (entry === null) return;
+    show(objectiveBar, false);
+    pairSides.forEach((slot, index) => {
+      const side = entry[index];
+      text(slot.mark, side.mark);
+      attr(slot.element, "data-pressed", side.pressed);
+      attr(slot.element, "data-low", side.ratio <= 0.4);
+      css(slot.fill, "width", `${Math.round(side.ratio * 1000) / 10}%`);
+    });
+    attr(pair, "aria-label", ARENA_HUD_LABELS.pair(entry));
+  }
+
   function renderTug(entry) {
     show(tug, entry !== null);
     show(objectiveBar, entry === null);
@@ -277,6 +297,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
       attr(pip, "data-fill", pipFillName(fill));
       show(pip, index < pips.length);
     });
+    renderPair(entry.pair ?? null);
   }
 
   function renderClock(model) {
@@ -477,6 +498,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   show(enemies, false);
   show(momentum, false);
   show(objective, false);
+  show(pair, false);
   show(tug, false);
   show(cars, false);
   show(clock, false);

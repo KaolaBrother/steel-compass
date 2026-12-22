@@ -28,7 +28,7 @@ function reachOf(tank) {
 
 function crowding(state) {
   const tanks = [state.player, ...state.enemies, ...state.strongpoints, ...(state.allies ?? [])];
-  for (const t of [state.convoy, state.gunboat, state.beacon]) if (t) tanks.push(t);
+  for (const t of [state.convoy, state.gunboat, state.beacon, state.secondBeacon]) if (t) tanks.push(t);
   return tanks.filter((t) => t.sp > 0);
 }
 

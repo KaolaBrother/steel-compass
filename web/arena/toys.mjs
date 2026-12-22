@@ -20,7 +20,7 @@ export const TOY_LOOK = Object.freeze({
   "ammo-dump": Object.freeze({ body: Object.freeze([0.36, 0.42, 0.26]), lid: Object.freeze([0.5, 0.52, 0.32]), mark: Object.freeze([0.86, 0.7, 0.2]) }),
   topple: Object.freeze({ body: Object.freeze([0.62, 0.56, 0.48]), band: Object.freeze([0.46, 0.4, 0.34]), roof: Object.freeze([0.5, 0.24, 0.18]), width: 1.4 }),
   barrier: Object.freeze({ body: Object.freeze([0.85, 0.7, 0.2]), band: Object.freeze([0.16, 0.16, 0.18]), height: 1.3 }),
-  bridge: Object.freeze({ deck: Object.freeze([0.46, 0.33, 0.21]), rail: Object.freeze([0.36, 0.26, 0.17]), thick: 0.25, railHeight: 0.6 }),
+  bridge: Object.freeze({ deck: Object.freeze([0.46, 0.33, 0.21]), rail: Object.freeze([0.36, 0.26, 0.17]), thick: 0.25, railHeight: 0.6, keg: Object.freeze([0.78, 0.16, 0.12]), wire: Object.freeze([0.95, 0.78, 0.22]), kegRadius: 0.3, kegHeight: 0.8 }),
   emplacement: Object.freeze({ base: Object.freeze([0.42, 0.44, 0.4]), gun: Object.freeze([0.3, 0.32, 0.3]), height: 0.7 }),
   tree: Object.freeze({
     bark: Object.freeze([0.34, 0.24, 0.16]),
@@ -270,6 +270,14 @@ function barrierBody(prop, world) {
   return { g, pivot: [ox, oy], base };
 }
 
+function mineBridge(g, look, span, half) {
+  const { charges } = PROPS.bridge;
+  for (const side of [-1, 1]) {
+    g.box(span / 2, look.railHeight, side * (half - 0.15), span, 0.07, 0.07, 0, look.wire);
+    for (let k = 0; k < charges; k += 1) g.prism(ring(((k + 0.5) / charges) * span, side * (half - 0.62), look.kegRadius, 8), 0, look.kegHeight, look.keg);
+  }
+}
+
 function bridgeBody(prop, world) {
   const look = TOY_LOOK.bridge;
   const [sx, sy] = unit(prop.to[0] - prop.from[0], prop.to[1] - prop.from[1]);
@@ -279,6 +287,7 @@ function bridgeBody(prop, world) {
   const g = createBuilder();
   g.box(span / 2, -look.thick, 0, span, look.thick, prop.width, 0, look.deck);
   for (const side of [-1, 1]) g.box(span / 2, 0, side * (half - 0.15), span, look.railHeight, 0.3, 0, look.rail);
+  if (prop.mined) mineBridge(g, look, span, half);
   return { g, pivot: [prop.from[0], prop.from[1]], base: deck, yaw: yawOf(sx, sy) };
 }
 
@@ -639,7 +648,7 @@ function poseBridge(toy, s) {
     pitch = -0.12 * ease(s.t / W.fall);
     drop = -W.bridgeSag * ease(s.t / W.fall);
   } else {
-    setMaterial(toy, "toy");
+    setMaterial(toy, s.state === "lit" ? "hot" : "toy");
     if (s.state === "raising") pitch = top * ease(s.t / travel);
     else if (s.state === "raised") pitch = top;
     else if (s.state === "lowering") pitch = top * (1 - ease(s.t / travel));

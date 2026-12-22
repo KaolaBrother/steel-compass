@@ -1111,6 +1111,7 @@ async function main() {
       telegraphs.note(events);
       for (const e of events) {
         if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);
+        if (flow.screen === "play" && e.type === "prop-triggered" && e.state === "lit" && e.blast === undefined) shots.start("boss", { x: e.x, y: e.y }, pose);
       }
       if (!outcomeShot && flow.screen === "play" && (state.outcome === "level-complete" || state.outcome === "game-over")) {
         const kill = events.findLast((e) => e.fort?.form === "hq") ?? events.findLast((e) => e.type === "tank-destroyed");
