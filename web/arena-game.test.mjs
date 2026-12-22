@@ -19,7 +19,7 @@ import { ARENA_FLOW, createArenaFlow } from "./arena/flow.mjs";
 import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
 import { arenaIntroModel, arenaResultsModel } from "./arena/screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./arena/session.mjs";
-import { ARENA_HINT_IDS, ARENA_HINTS, anchorTank, createArenaTeaching, createHintLayer, hintText } from "./arena/teaching.mjs";
+import { ARENA_HINT_IDS, ARENA_HINT_TIMING, ARENA_HINTS, anchorTank, createArenaTeaching, createHintLayer, hintText } from "./arena/teaching.mjs";
 import { createArenaRecords } from "./arena/records.mjs";
 
 const VIEWPORT = { w: 1280, h: 720 };
@@ -271,7 +271,7 @@ function teachingState(patch = {}) {
     alive: true,
     player: { id: 0, x: 0, y: 0, fx: 0, fy: -1, sp: 10 },
     playerFc: { target: null },
-    enemies: [],
+    enemies: [{ id: 7, x: 40, y: 40, hidden: true }, { id: 8, x: 40, y: 44, hidden: true }],
     world: { storm: undefined, props: [], cover: [], chunks: [] },
     ...patch,
   };
@@ -363,19 +363,53 @@ test("storm, current and cover callouts fire once while the thing is with the pl
   }
 });
 
-test("callouts fire once when the thing first shows on screen, and a spent prop stays quiet", () => {
+test("callouts on screen take turns, one world hint at a time, and a spent prop stays quiet", () => {
   const teaching = createArenaTeaching();
   const state = teachingState({
     world: { storm: undefined, props: [{ id: 0, kind: "barrel", state: "spent" }], cover: [], chunks: [] },
   });
-  const onScreen = () => true;
-  const first = shownIds(teaching, state, [], { world: null, onScreen });
-  assert.deepEqual([...first].sort(), [
+  const shown = [];
+  for (let k = 0; k < 160; k += 1) {
+    const out = teaching.update(0.5, { state, events: [], arena: TEACHING_ARENA, world: null, onScreen: () => true });
+    shown.push(...out.show.map((s) => s.id));
+    const live = teaching.active().map((entry) => entry.id);
+    assert.ok(live.length <= ARENA_HINT_TIMING.limit, live.join());
+    assert.ok(live.filter((id) => id.startsWith("toy-") || id.startsWith("mech-")).length <= ARENA_HINT_TIMING.fieldLimit, live.join());
+  }
+  assert.deepEqual(shown.filter((id) => id !== "drive" && id !== "backstep").sort(), [
     "mech-awning", "mech-collapse", "mech-conceal", "mech-crucible", "mech-pipeline",
     "mech-tide", "mech-turntable", "toy-ammo", "toy-bridge", "toy-gate", "toy-gun",
     "toy-masonry", "toy-sluice", "toy-topple",
   ]);
-  assert.deepEqual(shownIds(teaching, state, [], { world: null, onScreen }), []);
+});
+
+test("a queued unit hint waits for a free slot and lapses unseen when that tank dies first", () => {
+  const seen = new Set();
+  const records = { seen: (id) => seen.has(id), markSeen: (id) => seen.add(id) };
+  const spawn = (enemy, unit) => ({ type: "enemy-spawned", enemy, unit, variant: unit, marked: false });
+  const teaching = createArenaTeaching({ records });
+  const state = teachingState();
+  assert.deepEqual(shownIds(teaching, state, [spawn(7, "basic"), spawn(8, "power")]), ["unit-basic"]);
+  assert.deepEqual(teaching.waiting(), ["unit-power"]);
+  assert.equal(seen.has("unit-power"), false);
+  const later = [];
+  for (let k = 0; k < 10; k += 1) later.push(...teaching.update(0.5, { state, events: [] }).show.map((s) => s.id));
+  assert.ok(later.includes("unit-power"));
+
+  const fallen = createArenaTeaching();
+  shownIds(fallen, state, [spawn(7, "basic"), spawn(8, "power")]);
+  const gone = teachingState({ enemies: [state.enemies[0]] });
+  for (let k = 0; k < 20; k += 1) assert.ok(!fallen.update(0.5, { state: gone, events: [] }).show.some((s) => s.id === "unit-power"));
+  assert.ok(!fallen.seen().includes("unit-power"));
+});
+
+test("a control the player already used is not taught from the queue", () => {
+  const teaching = createArenaTeaching();
+  const state = teachingState({ enemies: [{ id: 7, x: 0, y: -12, sp: 2 }] });
+  const events = [{ type: "tank-hit", target: 0 }, { type: "armour-hit", target: 7, owner: 0, multiplier: 0, ricochet: true }];
+  const first = teaching.update(0.7, { state, events });
+  assert.deepEqual(first.show.map((s) => s.id), ["drive", "aim"]);
+  assert.deepEqual(teaching.waiting().sort(), ["armour", "backstep"]);
 });
 
 test("a callout marked in records v2 stays seen for the player", () => {
@@ -586,6 +620,18 @@ test("teaching chips on neighbouring anchors never cover each other or a protect
   layer.hide(ids[1]);
   layer.place((anchor) => points[anchor.x], { x: 0, y: 0, w: 1280, h: 720 }, [guard]);
   assert.equal(chipRects(doc).length, 2);
+});
+
+test("a chip with every near spot taken on a phone moves to free space instead of covering another", () => {
+  const doc = hintDocument();
+  const layer = createHintLayer(doc.root, { doc });
+  const ids = ARENA_HINT_IDS.slice(0, 2);
+  ids.forEach((id, k) => layer.show(id, { kind: "world", id: k, x: k, y: 0 }, "touch"));
+  const guards = [{ x: 0, y: 200, w: 390, h: 330 }];
+  layer.place(() => ({ x: 200, y: 360 }), { x: 24, y: 150, w: 342, h: 660 }, guards);
+  const rects = chipRects(doc);
+  assert.ok(!overlap(rects[0], rects[1]), "the two chips stay apart");
+  for (const rect of rects) assert.ok(!overlap(rect, guards[0]), "a chip clears the guard");
 });
 
 test("an arena session starts in the chosen difficulty and standard by default", () => {
