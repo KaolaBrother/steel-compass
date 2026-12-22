@@ -31,6 +31,7 @@ function isDown(base, side) {
 export const RADIO_CUES = Object.freeze({
   start: clock(0),
   "phase-2": clock(1),
+  "phase-3": clock(2),
   half: status((state) => state.phase === 0 && halfDone(state.objective)),
   "half-2": status((state) => state.phase === 1 && halfDone(state.objective)),
   boss: event((e) => e.type === "boss-incoming"),

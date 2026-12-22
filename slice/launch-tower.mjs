@@ -48,6 +48,7 @@ function roadsOf(stage, compiled, home) {
 function marksOf(stage, markers) {
   const marks = [markers.start, ...markers.supply, ...markers.perches, ...markers.gates.map((g) => g.at), ...markers.objectives.map((o) => o.at)];
   if (markers.beacon) marks.push(markers.beacon);
+  if (markers.secondBeacon) marks.push(markers.secondBeacon);
   for (const { objective } of stage.phases) {
     for (const zone of objective.zones ?? []) marks.push(zone.at);
     for (const side of [objective.own, objective.foe]) if (side) marks.push(side.hq.at, ...side.barracks.map((b) => b.at));

@@ -257,6 +257,16 @@ test("the band carries stage, lives, enemies, score, momentum and danger state",
   assert.equal(model({ overdrive: { seconds: 3 } }).band.momentum.overdrive, true);
 });
 
+test("a defence banner carries both beacons by name", () => {
+  const defend = (pair) => model({ objective: { kind: "defend", phase: { index: 1, count: 2 }, progress: 0.5, pair } }).objective;
+  assert.deepEqual(defend([{ name: "西烽火", ratio: 1.4, pressed: true }, { name: "东烽火", ratio: 0.5 }]).pair, [
+    { name: "西烽火", mark: "西", ratio: 1, pressed: true },
+    { name: "东烽火", mark: "东", ratio: 0.5, pressed: false },
+  ]);
+  assert.equal("pair" in defend(undefined), false);
+  assert.throws(() => defend([{ name: "西烽火", ratio: 1 }]), /objective\.pair/);
+});
+
 test("a push banner carries both base shares and every outpost", () => {
   const posts = [{ owner: "own", fill: 1, contested: false }, { owner: null, fill: -0.25, contested: true }];
   const { objective } = model({ objective: { kind: "push", phase: { index: 1, count: 1 }, progress: 0.5, tug: { own: 1.2, foe: 0.5, posts } } });

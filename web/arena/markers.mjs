@@ -115,6 +115,19 @@ function relayGeometry() {
   return g;
 }
 
+function plungerGeometry() {
+  const L = MARKER_LOOK;
+  const F = FOUNDRY_LOOK;
+  const g = createBuilder();
+  g.box(0, 0, 0, 1.3, 0.12, 1.3, 0, L.stoneDark);
+  g.box(0, 0.12, 0, 0.96, 0.72, 0.96, 0, F.hazard);
+  g.box(0, 0.3, 0, 1, 0.12, 1, 0, F.strut);
+  g.box(0, 0.6, 0, 1, 0.12, 1, 0, F.strut);
+  prismCircle(g, 0, 0, 0.12, 0.84, 1.62, F.post, 8);
+  g.box(0, 1.6, 0, 1.3, 0.2, 0.24, 0, L.gate);
+  return g;
+}
+
 function mastGeometry() {
   const L = MARKER_LOOK;
   const g = createBuilder();
@@ -144,6 +157,7 @@ function builderOf(kind) {
   if (kind === "mast") return mastGeometry();
   if (kind === "flag") return flagGeometry();
   if (kind === "relay") return relayGeometry();
+  if (kind === "plunger") return plungerGeometry();
   if (kind === "start") return startGeometry();
   if (kind === "beacon") return beaconGeometry();
   return gateGeometry();
@@ -279,17 +293,18 @@ export function createMarkerViews(arena, { outposts = [] } = {}) {
   const startLen = Math.hypot(...startDir) || 1;
   entries.push(makeMesh("start", "arena:marker:start", m.start[0], m.start[1], heightAt(world, m.start[0], m.start[1]) + 0.01, yawAlong(startDir[0] / startLen, startDir[1] / startLen), false));
   if (m.beacon) entries.push(makeMesh("beacon", "arena:marker:beacon", m.beacon[0], m.beacon[1], heightAt(world, m.beacon[0], m.beacon[1]), 0, true));
+  if (m.secondBeacon) entries.push(makeMesh("beacon", "arena:marker:second-beacon", m.secondBeacon[0], m.secondBeacon[1], heightAt(world, m.secondBeacon[0], m.secondBeacon[1]), 0, true));
   for (const gate of m.gates) {
     const [dx, dy] = inward(arena, gate.at);
     entries.push(makeMesh("gate", `arena:marker:gate:${gate.name}`, gate.at[0] + dx * 0.55, gate.at[1] + dy * 0.55, heightAt(world, gate.at[0], gate.at[1]) + 0.01, yawAlong(dx, dy), true));
   }
   for (const o of m.objectives ?? []) {
-    if (o.form !== "relay") continue;
-    entries.push(makeMesh("relay", `arena:marker:relay:${o.name}`, o.at[0], o.at[1], heightAt(world, o.at[0], o.at[1]), yawAlong(...inward(arena, o.at)), true));
+    if (o.form !== "relay" && o.form !== "plunger") continue;
+    entries.push(makeMesh(o.form, `arena:marker:relay:${o.name}`, o.at[0], o.at[1], heightAt(world, o.at[0], o.at[1]), yawAlong(...inward(arena, o.at)), true));
   }
   const gates = new Map(entries.filter((entry) => entry.kind === "gate").map((entry) => [entry.name.slice("arena:marker:gate:".length), entry]));
-  const relays = new Map(entries.filter((entry) => entry.kind === "relay").map((entry) => [entry.name.slice("arena:marker:relay:".length), entry]));
-  const beacon = entries.find((entry) => entry.kind === "beacon") ?? null;
+  const relays = new Map(entries.filter((entry) => entry.kind === "relay" || entry.kind === "plunger").map((entry) => [entry.name.slice("arena:marker:relay:".length), entry]));
+  const beacons = entries.filter((entry) => entry.kind === "beacon");
   const posts = outposts.map((post) => createOutpostView(world, post));
   let writes = 0;
   return {
@@ -301,11 +316,11 @@ export function createMarkerViews(arena, { outposts = [] } = {}) {
     },
     sync(cues = null, time = 0) {
       let changed = 0;
-      if (beacon) {
-        const material = beaconMaterial(cues?.beacon ?? null);
+      beacons.forEach((beacon, side) => {
+        const material = beaconMaterial((side === 0 ? cues?.beacon : cues?.secondBeacon) ?? null);
         changed += setMaterial(beacon, material) ? 1 : 0;
         beacon.state = material;
-      }
+      });
       for (const [name, entry] of gates) {
         const state = cues?.gates?.find((gate) => gate.name === name)?.state ?? "idle";
         const warning = state === "warning";

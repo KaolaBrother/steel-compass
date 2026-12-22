@@ -307,6 +307,7 @@ function propTriggerCue(event) {
     return event.kind === "ammo-dump" ? "dump-blast" : "barrel-blast";
   }
   if (event.kind === "topple" || event.kind === "collapse") return "topple-creak";
+  if (event.kind === "bridge" && event.blast !== undefined) return "dump-blast";
   if (event.kind === "tide") return "tide-bell";
   if (event.kind === "barrier" || event.kind === "bridge") return event.state === "destroyed" ? "bridge-break" : "gate";
   if (event.kind === "pipeline") return "pour-hiss";
@@ -408,6 +409,8 @@ export const EVENT_CUES = Object.freeze({
   "solid-broken": "masonry-collapse",
   "prop-triggered": propTriggerCue,
   "prop-settled": propSettleCue,
+  "bridge-blown": "big-destroy",
+  "assault-shifted": "warning",
   "cover-triggered": "fire-ignite",
   "cover-settled": "masonry-crack",
   "fire-started": fireCue,

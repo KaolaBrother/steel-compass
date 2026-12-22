@@ -863,6 +863,7 @@ export function compileArena(spec) {
   const markers = {
     start: [...m.start],
     beacon: m.beacon ? [...m.beacon] : null,
+    ...(m.secondBeacon ? { secondBeacon: [...m.secondBeacon] } : {}),
     gates: m.gates.map((g) => ({ name: g.name, at: [...g.at] })),
     perches: m.perches.map((p) => [...p]),
     supply: m.supply.map((p) => [...p]),

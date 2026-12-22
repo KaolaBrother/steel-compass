@@ -41,12 +41,17 @@ export function createBeacon(world, at, { id = -1, sp = OBJECTIVES.beacon.sp } =
   return beacon;
 }
 
+export function beaconsOf({ beacon, secondBeacon }) {
+  return [beacon, secondBeacon].filter(Boolean);
+}
+
 export function createObjective(arena, spec) {
   if (!OBJECTIVE_KINDS.includes(spec.kind)) throw new Error(`unknown objective ${spec.kind}`);
   if (spec.kind === "defend") {
     const at = spec.at ?? arena.markers.beacon;
     if (!at) throw new Error("a defend objective needs a beacon marker");
-    return { kind: "defend", status: "active", progress: 0, markers: [at], cause: null, warned: [] };
+    const twin = spec.at ? null : arena.markers.secondBeacon ?? null;
+    return { kind: "defend", status: "active", progress: 0, markers: twin ? [at, twin] : [at], cause: null, warned: [], ...(twin ? { twin: { warned: [] } } : {}), ...(spec.names ? { names: [...spec.names] } : {}) };
   }
   if (spec.kind === "escort") return escortObjective(arena, spec);
   if (spec.kind === "breach") return breachObjective(arena, spec);
@@ -133,6 +138,7 @@ function holdObjective(arena, spec) {
     seconds: z.seconds ?? OBJECTIVES.hold.seconds,
     form: z.form ?? null,
     fill: 0,
+    ...(z.blows ? { blows: true } : {}),
   }));
   return { kind: "hold", status: "active", progress: 0, markers: [zones[0].at], cause: null, zones, index: 0, contested: false };
 }
@@ -149,7 +155,7 @@ function pushObjective(spec) {
   if (!Array.isArray(spec.squads) || spec.squads.length === 0) throw new Error("a push objective needs squads");
   const lanes = spec.lanes.map((lane) => {
     if (!Array.isArray(lane.path) || lane.path.length < 2) throw new Error(`lane ${lane.name} needs a path`);
-    return { name: lane.name, path: lane.path.map((p) => [p[0], p[1]]), outpost: [lane.outpost[0], lane.outpost[1]] };
+    return { name: lane.name, path: lane.path.map((p) => [p[0], p[1]]), outpost: [lane.outpost[0], lane.outpost[1]], ...(lane.held ? { held: lane.held } : {}) };
   });
   return {
     kind: "push",
@@ -393,13 +399,15 @@ export function stepObjective(objective, view, events) {
   const at = view.at;
   if (objective.status !== "active") return objective.status;
   if (objective.kind === "defend") {
-    const beacon = view.beacon;
+    const beacons = beaconsOf(view);
     for (const e of view.events) {
-      if (e.type !== "tank-hit" || e.target !== beacon.id || !(e.damage > 0)) continue;
-      objective.progress = 1 - beacon.sp / beacon.spMax;
-      events.push({ type: "objective-progress", at, kind: "defend", status: "active", progress: objective.progress, cause: e.cause, sp: beacon.sp, spMax: beacon.spMax });
+      if (e.type !== "tank-hit" || !(e.damage > 0)) continue;
+      const beacon = beacons.find((b) => b.id === e.target);
+      if (!beacon) continue;
+      objective.progress = Math.max(...beacons.map((b) => 1 - b.sp / b.spMax));
+      events.push({ type: "objective-progress", at, kind: "defend", status: "active", progress: objective.progress, cause: e.cause, sp: beacon.sp, spMax: beacon.spMax, ...(objective.twin ? { beacon: beacon.id } : {}) });
     }
-    if (!(beacon.sp > 0)) {
+    if (beacons.some((b) => !(b.sp > 0))) {
       settle(objective, "lost", "beacon", events, at);
       return objective.status;
     }
@@ -407,7 +415,8 @@ export function stepObjective(objective, view, events) {
       settle(objective, "won", "spent", events, at);
       return objective.status;
     }
-    warnBeacon(objective, beacon, view.shells, view.tanks, events, at);
+    warnBeacon(objective, beacons[0], view.shells, view.tanks, events, at);
+    if (objective.twin) warnBeacon(objective.twin, beacons[1], view.shells, view.tanks, events, at);
     return objective.status;
   }
   if (objective.kind === "escort") return stepEscort(objective, view, events, at);
@@ -606,6 +615,12 @@ function stepPush(objective, view, events, at) {
 function stepHold(objective, view, events, at) {
   const zones = objective.zones;
   const zone = zones[objective.index];
+  if (objective.charge) {
+    if (at < objective.charge.ends - EPS) return objective.status;
+    objective.index += 1;
+    settle(objective, "won", "captured", events, at);
+    return objective.status;
+  }
   const p = view.player;
   const playerIn = p !== null && p !== undefined && p.sp > 0 && within(p.x, p.y, zone);
   let enemyIn = false;
@@ -620,6 +635,11 @@ function stepHold(objective, view, events, at) {
   if (playerIn && !enemyIn) zone.fill = Math.min(zone.seconds, zone.fill + view.dt);
   if (zone.fill >= zone.seconds - EPS) {
     zone.fill = zone.seconds;
+    if (zone.blows) {
+      objective.charge = { at, ends: at + PROPS.bridge.aftermath };
+      objective.progress = 1;
+      return objective.status;
+    }
     objective.index += 1;
     objective.progress = objective.index / zones.length;
     if (objective.index >= zones.length) {

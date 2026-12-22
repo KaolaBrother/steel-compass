@@ -416,8 +416,8 @@ export const STAGE_LINES = Object.freeze({
     ],
     [
       line("rearguard-radio-1", "man", "worried", "车上都是老人和孩子。慢点，稳一点。", "start"),
-      line("rearguard-radio-2", "wei", "worried", "人都过去了！给我点时间，我把炸药装上！", "phase-2"),
-      line("rearguard-radio-3", "wei", "easy", "快了快了！这线是谁接的，红的绿的都不分！", "phase-2+20"),
+      line("rearguard-radio-2", "wei", "worried", "人都过去了！给我点时间，我把炸药装上！", "phase-3"),
+      line("rearguard-radio-3", "wei", "easy", "快了快了！这线是谁接的，红的绿的都不分！", "phase-3+7"),
     ],
     [
       line("rearguard-close-1", "batu", "smile", "桥没了。人都过来了，一个不少。"),

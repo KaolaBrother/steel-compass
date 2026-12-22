@@ -99,7 +99,41 @@ export const SIEGE_LOOK = Object.freeze({
   gateClear: 4,
 });
 
-export const SIEGE_LOOKS = Object.freeze({ harbour: HARBOUR_LOOK, siege: SIEGE_LOOK });
+export const BEACH_LOOK = Object.freeze({
+  ...HARBOUR_LOOK,
+  name: "beach",
+  ground: Object.freeze([0.7, 0.6, 0.45]),
+  seam: Object.freeze([0.76, 0.66, 0.5]),
+  path: Object.freeze([0.56, 0.48, 0.37]),
+  palette: Object.freeze({
+    ...HARBOUR_LOOK.palette,
+    apron: Object.freeze([0.3, 0.28, 0.24]),
+    kerb: Object.freeze([0.5, 0.45, 0.37]),
+    tier: Object.freeze([0.5, 0.48, 0.38]),
+    ramp: Object.freeze([0.62, 0.54, 0.41]),
+    cliff: Object.freeze([0.56, 0.55, 0.53]),
+    cliffDark: Object.freeze([0.36, 0.36, 0.36]),
+  }),
+  seamStep: 3.4,
+  seamWidth: 0.22,
+  seamAngle: -5,
+  breakwater: Object.freeze([0.5, 0.44, 0.35]),
+  breakwaterTop: Object.freeze([0.66, 0.57, 0.43]),
+  craft: Object.freeze({
+    step: 13,
+    length: 6,
+    width: 3.2,
+    floor: 0.76,
+    side: 1.4,
+    rail: 0.24,
+    ramp: 2.4,
+    hull: Object.freeze([0.3, 0.35, 0.36]),
+    deck: Object.freeze([0.2, 0.23, 0.24]),
+    stripe: Object.freeze([0.16, 0.52, 0.34]),
+  }),
+});
+
+export const SIEGE_LOOKS = Object.freeze({ harbour: HARBOUR_LOOK, siege: SIEGE_LOOK, beach: BEACH_LOOK });
 
 function insideOutline(outline, x, y) {
   let inside = false;
@@ -287,6 +321,27 @@ function piers(arena, world, decor, L) {
   }
 }
 
+function landingCraft(arena, world, decor, { craft: C }) {
+  for (const e of shoreEdges(arena)) {
+    const count = Math.floor(e.len / C.step);
+    for (let k = 0; k < count; k += 1) {
+      const s = ((k + 0.5) / count) * e.len;
+      const at = (along, out) => [e.a[0] + e.ux * (s + along) + e.nx * out, e.a[1] + e.uy * (s + along) + e.ny * out];
+      const slab = (a0, a1, o0, o1, from, to, color, top) => decor.prism([at(a0, o0), at(a1, o0), at(a1, o1), at(a0, o1)], from, to, color, top);
+      const w = C.width / 2;
+      const [bow, stern] = [0.4, 0.4 + C.length];
+      slab(-w, w, bow, stern, -0.3, C.floor, C.hull, C.deck);
+      for (const side of [-1, 1]) slab(side * w - C.rail / 2, side * w + C.rail / 2, bow, stern, C.floor, C.side, C.hull, C.stripe);
+      slab(-w, w, stern - 1.5, stern, C.floor, C.side + 0.7, C.hull, C.stripe);
+      const lip = (along, out, h) => { const [x, y] = at(along, out); return [x, h, y]; };
+      const toe = bow - C.ramp;
+      const [sx, sy] = at(0, toe);
+      const sand = heightAt(world, sx, sy) + 0.05;
+      decor.quad(lip(-w, bow, C.floor), lip(w, bow, C.floor), lip(w, toe, sand), lip(-w, toe, sand), C.deck, [0, 1, 0]);
+    }
+  }
+}
+
 function lighthouses(arena, world, decor, L) {
   for (const s of arena.solids) {
     if (s.material !== "rock") continue;
@@ -343,7 +398,8 @@ export function dressHarbour(arena, world, layers, L = HARBOUR_LOOK) {
   paving(arena, world, ground, L);
   paths(arena, world, ground, L);
   const decor = layers.get("decor");
-  piers(arena, world, decor, L);
+  if (L.craft) landingCraft(arena, world, decor, L);
+  else piers(arena, world, decor, L);
   lighthouses(arena, world, decor, L);
   lampPosts(arena, world, decor, L);
   breakwater(arena, layers.get("backdrop"), L);
@@ -411,9 +467,7 @@ function ruins(arena, backdrop, L) {
   }
 }
 
-function keep(arena, world, decor, L) {
-  const at = arena.markers.beacon;
-  if (!at) return;
+function keep(at, world, decor, L) {
   const [x, y] = at;
   const base = heightAt(world, x, y);
   decor.prism(shapeRing({ circle: [x, y, L.keepRadius] }, 12), base, base + L.keepHeight, L.keep, L.keepTop);
@@ -432,13 +486,14 @@ export function dressSiege(arena, world, layers, L = SIEGE_LOOK) {
   paths(arena, world, ground, L);
   const decor = layers.get("decor");
   rubbleAlongWalls(arena, world, decor, L);
-  keep(arena, world, decor, L);
+  for (const at of [arena.markers.beacon, arena.markers.secondBeacon]) if (at) keep(at, world, decor, L);
   lampPosts(arena, world, decor, L);
   ruins(arena, layers.get("backdrop"), L);
 }
 
 export function dressSiegeKit(arena, world, layers, look) {
   if (look === HARBOUR_LOOK || look === "harbour") dressHarbour(arena, world, layers);
+  else if (look === BEACH_LOOK) dressHarbour(arena, world, layers, BEACH_LOOK);
   else dressSiege(arena, world, layers);
 }
 

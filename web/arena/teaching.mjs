@@ -483,7 +483,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     for (const [id, kinds] of Object.entries(PROP_WATCH)) {
       if (hasSeen(id) || !onScreen) continue;
       for (const q of arena?.props ?? []) {
-        if (!kinds.includes(q.kind)) continue;
+        if (!kinds.includes(q.kind) || q.mined === true) continue;
         const s = propState(worldState, q.id);
         if (s !== null && GONE_PROP_STATES[q.kind] !== undefined && s.state === GONE_PROP_STATES[q.kind]) continue;
         for (const [x, y] of propPoints(q)) {
@@ -640,7 +640,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       }
       if (e.type === "duel-commitment-started" && e.kind === "swarm") open("boss-hive", { kind: "tank", id: e.enemy }, timing.queueSeconds);
       if (e.type === "hive-landing") open("boss-hive-shore", { kind: "world", id: "landing", x: e.x, y: e.y }, timing.queueSeconds);
-      if ((e.type === "prop-triggered" || e.type === "prop-settled") && PROP_HINTS[e.kind] !== undefined) {
+      if ((e.type === "prop-triggered" || e.type === "prop-settled") && PROP_HINTS[e.kind] !== undefined && arena?.props?.[e.prop]?.mined !== true) {
         open(PROP_HINTS[e.kind], eventAnchor(e, arena, `prop:${e.prop}`), timing.queueSeconds);
       }
       if ((e.type === "cover-triggered" || e.type === "cover-settled") && e.kind === "awning") {

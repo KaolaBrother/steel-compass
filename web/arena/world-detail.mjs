@@ -3,7 +3,7 @@ import { heightAt } from "../../slice/kinematics.mjs";
 export const BRICK = Object.freeze({ color: Object.freeze([0.72, 0.34, 0.22]), tile: 2, cap: 1.16 });
 
 export const WORLD_DETAIL = Object.freeze({
-  ground: Object.freeze({ courtyard: "paving", desert: "sand", salt: "sand", oasis: "sand", gorge: "sand", river: "turf", fort: "earth", forest: "turf", citadel: "slab", forecourt: "slab", foundry: "slab", harbour: "cobble", siege: "earth" }),
+  ground: Object.freeze({ courtyard: "paving", desert: "sand", salt: "sand", oasis: "sand", gorge: "sand", river: "turf", fort: "earth", forest: "turf", citadel: "slab", forecourt: "slab", foundry: "slab", harbour: "cobble", siege: "earth", beach: "sand" }),
   layers: Object.freeze({ backdrop: "masonry", cliffs: "crag", steel: "plate", rock: "crag", masonry: "masonry", timber: "plank", sandbag: "sack", decor: "crag" }),
   metres: Object.freeze({ paving: 4, cobble: 3.2, sand: 6, turf: 6, earth: 5, slab: 4, plate: 2, crag: 3, plank: 2, sack: 1.8, masonry: 3.2 }),
   fine: 0.5,

@@ -145,9 +145,9 @@ export function barrier({ path, trigger, at = null, period = null, open = false 
   };
 }
 
-export function bridge({ from, to, width, drawbridge = false }) {
+export function bridge({ from, to, width, drawbridge = false, mined = false }) {
   if (!(width > 0)) throw new Error("bridge needs a positive width");
-  return { prop: "bridge", from: point(from, "bridge"), to: point(to, "bridge"), width, drawbridge: Boolean(drawbridge) };
+  return { prop: "bridge", from: point(from, "bridge"), to: point(to, "bridge"), width, drawbridge: Boolean(drawbridge), ...(mined ? { mined: true } : {}) };
 }
 
 function names(list, what) {
@@ -282,6 +282,7 @@ export function arena(spec) {
     markers: {
       start: point(markers.start, "start"),
       beacon: markers.beacon ? point(markers.beacon, "beacon") : null,
+      ...(markers.secondBeacon ? { secondBeacon: point(markers.secondBeacon, "second beacon") } : {}),
       gates: [...(markers.gates ?? [])],
       perches: (markers.perches ?? []).map((p) => point(p, "perch")),
       supply: (markers.supply ?? []).map((p) => point(p, "supply")),

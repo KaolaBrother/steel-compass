@@ -66,6 +66,7 @@ export const ARENA_HUD_LABELS = Object.freeze({
   empty: "大炮充能中",
   drone: "无人机",
   level: (n) => `${n}级`,
+  pair: (sides) => sides.map((side) => `${side.name} ${Math.ceil(side.ratio * 100)}%`).join(" · "),
   tug: (own, foe, held, posts) => `我方基地 ${own}% · 敌方基地 ${foe}% · 据点 ${held}/${posts}`,
   shielded: (name) => `${name}有护盾 · 先占据点`,
   cars: (left, count) => `车厢剩 ${left}/${count}`,
@@ -163,6 +164,13 @@ function structurePips(sp, spMax) {
   return pips;
 }
 
+function normalizePair(pair) {
+  if (!Array.isArray(pair) || pair.length !== 2 || pair.some((side) => typeof side?.name !== "string" || side.name.length === 0)) {
+    throw new TypeError("invalid objective.pair");
+  }
+  return pair.map((side) => ({ name: side.name, mark: side.name[0], ratio: clampUnitInterval(side.ratio, "objective.pair.ratio"), pressed: side.pressed === true }));
+}
+
 function normalizeTug(tug) {
   if (typeof tug !== "object" || !Array.isArray(tug.posts) || tug.posts.some((post) => !LANE_SIDES.has(post.owner))) {
     throw new TypeError("invalid objective.tug");
@@ -219,6 +227,7 @@ function normalizeArenaObjective(input) {
     note: input.note ?? "",
     progress,
     pips,
+    ...(input.pair ? { pair: normalizePair(input.pair) } : {}),
     ...(input.tug ? { tug: normalizeTug(input.tug) } : {}),
     ...(input.cars ? { cars: normalizeCars(input.cars) } : {}),
   };
@@ -587,6 +596,9 @@ export function arenaCalloutFor(event) {
   if (event.type === "turret-placed") return { icon: "turret", tone: "support", text: `炮台就位 · ${event.standing}/${event.cap} 座` };
   if (event.type === "turret-refused") return { icon: "turret", tone: "info", text: "这里放不下炮台" };
   if (event.type === "ally-destroyed" && event.unit === "turret") return { icon: "turret", tone: "info", text: "炮台被摧毁" };
+  if (event.type === "ally-destroyed" && event.unit === "truck") return { icon: "warning", tone: "danger", text: "丢了一辆卡车" };
+  if (event.type === "assault-shifted" && event.name) return { icon: "warning", tone: "danger", text: `敌军转攻${event.name}` };
+  if (event.type === "bridge-blown") return { icon: "star", tone: "player", text: event.fallen > 0 ? `大桥炸断 · 带走 ${event.fallen} 辆` : "大桥炸断" };
   if (event.type === "supply-landed") {
     return { icon: "heart", tone: "support", text: "补给已着陆" };
   }

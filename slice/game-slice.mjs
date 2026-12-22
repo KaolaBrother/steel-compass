@@ -12,7 +12,7 @@ import { bigWeapon, droneWeapon, levelsOf, normalizeLevels, upgraded } from "./a
 import { createDrones, stepDrones, strikeLasers } from "./drone.mjs";
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
-import { createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
+import { beaconsOf, createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { disbandLanes, dismissTroop, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
 import { pinTurrets, turretsOf } from "./turrets.mjs";
@@ -29,9 +29,10 @@ import { createFireControl, stepFireControl, threatAhead } from "./fire-control.
 import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { applyBuild, createUpgradeState, createUpgrades, killSupply, normalizeBuild, oweSupply, settleSupply, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
-import { createWorldProps, createWorldPropsState, onActiveDeck, stepWorldProps } from "./world-props.mjs";
+import { createWorldProps, createWorldPropsState, lightBridge, onActiveDeck, stepWorldProps } from "./world-props.mjs";
 
 const EPS = 1e-9;
+const SECOND_BEACON = -3;
 const compiledArenas = new WeakMap();
 
 export function compiledArena(spec) {
@@ -176,6 +177,7 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
     brains: [],
     nextId: 1,
     beacon,
+    ...(beacon && compiled.markers.secondBeacon ? { secondBeacon: createBeacon(world, compiled.markers.secondBeacon, { id: SECOND_BEACON }) } : {}),
     convoy: null,
     strongpoints: [],
     gunboat: null,
@@ -264,7 +266,7 @@ function beginPhase(sim, index, events) {
   }
   startWaves(sim);
   events.push({ type: "phase-changed", at: state.time, phase: index, phases: stage.phases.length, objective: spec.objective.kind });
-  for (const ally of stage.allies ?? []) if ((ally.phase ?? 0) === index) musterTroop(sim, { side: "own", unit: ally.unit, at: ally.at, facing: ally.facing ?? state.spawnHeading, sp: ally.sp ?? null, order: ally.order }, events);
+  for (const ally of stage.allies ?? []) if ((ally.phase ?? 0) === index) musterTroop(sim, { side: "own", unit: ally.unit, at: ally.at, facing: ally.facing ?? state.spawnHeading, sp: ally.sp ?? null, order: ally.order, speed: ally.speed ?? null }, events);
 }
 
 function stepIronRain(sim, events) {
@@ -333,7 +335,7 @@ function harden(state, tank) {
 
 function spawnEnemy(sim, entry, [x, y], events) {
   const { stage, ctx, state } = sim;
-  const goal = state.beacon && state.objective.kind === "defend" ? state.beacon : state.player;
+  const goal = state.beacon && state.objective.kind === "defend" ? state.squad.target : state.player;
   const id = state.nextId;
   state.nextId += 1;
   const tank = armTank(createTank(ctx.world, { id, faction: "enemy", hull: UNITS[entry.unit].hull, x, y, fx: goal.x - x, fy: goal.y - y }), entry.unit);
@@ -818,15 +820,17 @@ export function stepArenaSlice(sim, input = null) {
       random: ctx.random,
       place: (entry) => placeEnemy(sim, entry),
     };
-    for (const { entry, tank } of stepDirector(state.director, stage, view, events)) spawnEnemy(sim, entry, tank, events);
+    const arrivals = stepDirector(state.director, stage, view, events);
+    if (state.objective.twin) turnAssault(sim, events, at);
+    for (const { entry, tank } of arrivals) spawnEnemy(sim, entry, tank, events);
     if (state.duel) stepDuelArrival(sim, events);
     if (state.lanes) stepLanes(sim, events, liveTanks);
     if (state.waves) stepWaves(sim, events, liveTanks);
   }
   stepCompanion(sim, playerAction, events, liveTanks);
   const all = liveTanks(state);
-  const beacon = state.objective.kind === "defend" ? state.beacon : null;
-  const allTargets = beacon ? [...all, beacon] : all;
+  const beacons = state.objective.kind === "defend" ? beaconsOf(state) : [];
+  const allTargets = beacons.length > 0 ? [...all, ...beacons] : all;
   if (state.objective.kind === "escort" && state.convoy) {
     state.squad.objective = [state.convoy.x, state.convoy.y];
   }
@@ -904,7 +908,7 @@ export function stepArenaSlice(sim, input = null) {
   stepField(sim, events, at, { haul: (gate, exit) => haul(sim, gate, exit, events), withdraw: (tank) => withdraw(state, tank, at) });
   stepAces(state, at);
   if (boss) bossHooks.impact(ctx, state, state.duel, boss, duelView, events);
-  if (beacon) beacon.absorb = state.pickups.beaconWard === true;
+  for (const beacon of beacons) beacon.absorb = state.pickups.beaconWard === true;
   strikeLasers(lasers, events);
   stepShells(ctx.ballistics, state.shells, allTargets, events, { at, active: ctx.isActive });
   stepSpecialAttacks(ctx.ballistics, allTargets, events, { at, active: ctx.isActive });
@@ -913,14 +917,16 @@ export function stepArenaSlice(sim, input = null) {
   stepArenaMissiles(ctx.missiles, state.missiles, SIM.dt, events, { at, active: ctx.isActive });
   stepMissileEffects(state.missiles, SIM.dt, events, { at });
   if (state.gunboat) stepGunboat(state.gunboat, { at, dt: SIM.dt, player: state.alive ? p : null, pads: ctx.pads, targets: allTargets, ballistics: ctx.ballistics, active: ctx.isActive }, events);
-  const struck = beacon ? [...all, beacon] : all;
+  const struck = beacons.length > 0 ? [...all, ...beacons] : all;
   stepSpecialists(sim, struck, events, at, { spawn: (entry, place) => spawnUnit(sim, entry, place, events) });
   burstRams(sim, struck, events, at, from);
-  if (beacon && state.pickups.beaconWard === true && beacon.absorb !== true) {
-    const hit = events.findLast((e) => e.type === "tank-hit" && e.target === beacon.id && e.absorbed === true);
-    absorbBeaconHit(state.pickups, events, { at, x: beacon.x, y: beacon.y, source: hit?.source ?? null });
+  for (const beacon of beacons) {
+    if (state.pickups.beaconWard === true && beacon.absorb !== true) {
+      const hit = events.findLast((e) => e.type === "tank-hit" && e.target === beacon.id && e.absorbed === true);
+      absorbBeaconHit(state.pickups, events, { at, x: beacon.x, y: beacon.y, source: hit?.source ?? null });
+    }
+    beacon.absorb = false;
   }
-  if (beacon) beacon.absorb = false;
 
   const escort = state.objective.kind === "escort" && state.objective.status === "active" ? state.objective : null;
   stepWorldProps(ctx.props, state.world, all, state.shells, events, { from, road: escort });
@@ -938,6 +944,7 @@ export function stepArenaSlice(sim, input = null) {
     dt: SIM.dt,
     events: events.slice(from),
     beacon: state.beacon,
+    secondBeacon: state.secondBeacon,
     shells: state.shells.shells,
     tanks: all,
     player: state.alive ? p : null,
@@ -948,6 +955,8 @@ export function stepArenaSlice(sim, input = null) {
     active: ctx.isActive,
     spent: state.intermission === null && phaseSpent(state.director) && state.enemies.every((t) => t.unit === "hauler"),
   }, events);
+
+  if (state.objective.charge?.at === at) lightBridge(ctx.props, state.world, p.id, events, at);
 
   if (state.alive) {
     stepPickups(state.pickups, p, state.enemies, events, { at });
@@ -963,6 +972,18 @@ export function stepArenaSlice(sim, input = null) {
   state.time = state.step * SIM.dt;
   if (state.outcome === null) advancePhase(sim, events);
   return events;
+}
+
+function turnAssault({ stage, state }, events, at) {
+  const { squad, objective } = state;
+  for (const { beat } of events.filter((e) => e.type === "beat-started")) {
+    const side = stage.phases[state.phase].beats.find((b) => b.id === beat).focus;
+    const target = beaconsOf(state)[side];
+    if (!target || target === squad.target) continue;
+    squad.target = target;
+    squad.objective = [target.x, target.y];
+    events.push({ type: "assault-shifted", at, beacon: target.id, side, name: objective.names?.[side] ?? null, x: target.x, y: target.y });
+  }
 }
 
 function gateMarkers(sim) {
@@ -1008,7 +1029,7 @@ function outpostMarkers(sim) {
 }
 
 export function arenaMarkers(sim) {
-  return { beacon: sim.state.beacon, gates: gateMarkers(sim), zones: zoneMarkers(sim), outposts: outpostMarkers(sim) };
+  return { beacon: sim.state.beacon, ...(sim.state.secondBeacon ? { secondBeacon: sim.state.secondBeacon } : {}), gates: gateMarkers(sim), zones: zoneMarkers(sim), outposts: outpostMarkers(sim) };
 }
 
 export function arenaView(sim) {

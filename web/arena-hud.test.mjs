@@ -239,6 +239,23 @@ test("the band names the momentum multiplier once", () => {
   assert.equal(one("ahud-momentum-label").textContent, "势能 ×3");
 });
 
+test("a defence of two beacons shows one short bar for each and marks the one under attack", () => {
+  const { hud, one, all } = mount();
+  hud.render(model());
+  assert.equal(one("ahud-pair").hidden, true);
+  const pair = [{ name: "西烽火", ratio: 0.3, pressed: true }, { name: "东烽火", ratio: 1, pressed: false }];
+  hud.render(model({ objective: { kind: "defend", phase: { index: 1, count: 2 }, progress: 0.7, pair } }));
+  assert.equal(one("ahud-pair").hidden, false);
+  assert.equal(one("ahud-objective-bar").hidden, true);
+  assert.deepEqual(all("ahud-pair-mark").map((mark) => mark.textContent), ["西", "东"]);
+  assert.deepEqual(all("ahud-pair-fill").map((fill) => fill.style.values.get("width")), ["30%", "100%"]);
+  assert.deepEqual(all("ahud-pair-side").map(({ attributes: a }) => [a.get("data-pressed"), a.get("data-low")]), [["true", "true"], ["false", "false"]]);
+  assert.equal(one("ahud-pair").attributes.get("aria-label"), "西烽火 30% · 东烽火 100%");
+  hud.render(model());
+  assert.equal(one("ahud-pair").hidden, true);
+  assert.equal(one("ahud-objective-bar").hidden, false);
+});
+
 test("markers render at projected positions with their label", () => {
   const { hud, all } = mount();
   hud.render(model());

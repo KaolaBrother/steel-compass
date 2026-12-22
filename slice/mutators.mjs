@@ -129,6 +129,7 @@ function mirrorMarkers(markers, mx, mv) {
   return {
     start: mxm(markers.start),
     beacon: markers.beacon ? mxm(markers.beacon) : null,
+    ...(markers.secondBeacon ? { secondBeacon: mxm(markers.secondBeacon) } : {}),
     gates: markers.gates.map((g) => ({ ...g, at: mxm(g.at) })),
     perches: markers.perches.map(mxm),
     supply: markers.supply.map(mxm),
