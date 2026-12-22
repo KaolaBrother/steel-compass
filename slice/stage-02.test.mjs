@@ -13,7 +13,7 @@ import { circleContact, queryCircle } from "./geom.mjs";
 import { createTank, createWorld, tierAt } from "./kinematics.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { ARENA_SIM, createStageBot, runArenaStage } from "./sim-harness.mjs";
-import { ARENA_BUDGET, DIRECTOR, OBJECTIVES, PROPS, SIM, TANK } from "./tuning.mjs";
+import { ARENA_BUDGET, DIRECTOR, OBJECTIVES, PROPS, SIM, TANK, UPGRADES } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_02);
 const DEG = Math.PI / 180;
@@ -161,7 +161,7 @@ test("the encounter escorts the convoy, then holds the terrace, with alley press
   assert.ok(STAGE_02_ENCOUNTER.par > STAGE_01_ENCOUNTER.par);
   assert.ok(STAGE_02_ENCOUNTER.par < STAGE_03_ENCOUNTER.par);
   const sim = createArenaSlice(STAGE_02_ENCOUNTER, { seed: 1 });
-  assert.equal(sim.state.upgrades.dropsLeft, STAGE_02_ENCOUNTER.phases.length - 1);
+  assert.equal(sim.state.upgrades.dropsLeft, UPGRADES.supplies);
   assert.equal(sim.state.convoy.unit, "convoy");
   assert.equal(sim.state.convoy.faction, "player");
 });

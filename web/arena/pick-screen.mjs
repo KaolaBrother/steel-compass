@@ -1,4 +1,4 @@
-import { cardOf } from "../../slice/upgrades.mjs";
+import { cardLevel, cardMax, cardOf } from "../../slice/upgrades.mjs";
 
 export const PICK_LABELS = Object.freeze({
   title: "战地改装",
@@ -8,7 +8,12 @@ export const PICK_LABELS = Object.freeze({
     protection: "防护",
     battlefield: "战场",
   }),
+  fresh: "新强化",
+  level: (from, to) => `${from}级 → ${to}级`,
+  top: "满级",
 });
+
+export const PICK_GUARD_MS = 350;
 
 const PAD_DEADZONE = 0.5;
 const PAD_CONFIRM = 0;
@@ -36,7 +41,7 @@ function firstPad() {
   return null;
 }
 
-export function createPickScreen(parent, { doc = globalThis.document, target = null, onPick = () => {} } = {}) {
+export function createPickScreen(parent, { doc = globalThis.document, target = null, now = () => performance.now(), onPick = () => {} } = {}) {
   const el = (tag, className, text) => {
     const node = doc.createElement(tag);
     if (className) node.className = className;
@@ -60,7 +65,12 @@ export function createPickScreen(parent, { doc = globalThis.document, target = n
   let open = false;
   let focus = 0;
   let options = [];
+  let openedAt = 0;
   const held = { up: false, down: false, left: false, right: false, confirm: false };
+
+  function settled() {
+    return now() - openedAt >= PICK_GUARD_MS;
+  }
 
   function show(node, visible) {
     if (node.hidden !== !visible) node.hidden = !visible;
@@ -73,7 +83,7 @@ export function createPickScreen(parent, { doc = globalThis.document, target = n
     if (open) options[focus]?.focus?.({ preventScroll: true });
   }
 
-  function offer(cardIds) {
+  function offer(cardIds, picked = []) {
     list.textContent = "";
     options = cardIds.slice(0, 3).map((id, index) => {
       const card = cardOf(id) ?? { id, name: id, en: "", text: "", family: "" };
@@ -87,13 +97,22 @@ export function createPickScreen(parent, { doc = globalThis.document, target = n
       button.append(label);
       const family = PICK_LABELS.families[card.family];
       if (family) button.append(el("span", "apick-option-family", family));
-      const desc = card.desc ?? card.text;
+      const level = cardLevel(picked, id);
+      const grade = level === 0 ? PICK_LABELS.fresh : PICK_LABELS.level(level, level + 1);
+      const rank = el("span", "apick-option-rank", level > 0 && level + 1 >= cardMax(id) ? `${grade} · ${PICK_LABELS.top}` : grade);
+      rank.dataset.repeat = String(level > 0);
+      button.append(rank);
+      const desc = level > 0 ? card.moreDesc : card.desc ?? card.text;
       if (desc) button.append(el("span", "apick-option-text", desc));
-      button.addEventListener("click", () => pick(index));
+      button.addEventListener("click", () => {
+        if (settled()) pick(index);
+      });
       list.append(button);
       return button;
     });
     open = options.length > 0;
+    openedAt = now();
+    held.confirm = true;
     focus = 0;
     show(root, open);
     drawFocus();
@@ -126,7 +145,7 @@ export function createPickScreen(parent, { doc = globalThis.document, target = n
   }
 
   function confirm() {
-    return open ? pick(focus) : false;
+    return open && settled() ? pick(focus) : false;
   }
 
   function key(event) {
@@ -138,7 +157,10 @@ export function createPickScreen(parent, { doc = globalThis.document, target = n
     }
     const direction = { ArrowUp: "up", ArrowLeft: "left", ArrowDown: "down", ArrowRight: "right", Home: "home", End: "end" }[event.key ?? code];
     if (direction) return navigate(direction) !== null;
-    if (event.key === "Enter" || event.key === " " || code === "Enter" || code === "Space") return confirm();
+    if (event.key === "Enter" || event.key === " " || code === "Enter" || code === "Space") {
+      if (event.repeat !== true) confirm();
+      return true;
+    }
     return false;
   }
 

@@ -2,7 +2,7 @@ import { createArenaSlice } from "./game-slice.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { MUTATOR_ORDER, applyMutators } from "./mutators.mjs";
 import { STAKES } from "./stakes.mjs";
-import { CARDS, applyUpgradeCarry, upgradeCarry } from "./upgrades.mjs";
+import { CARDS, normalizeBuild } from "./upgrades.mjs";
 
 export const GAUNTLET = Object.freeze({ version: 1, mutators: 2 });
 
@@ -63,27 +63,10 @@ function cleanDay(value) {
   return { key: value.key, seed: value.seed >>> 0 || 1, mutators };
 }
 
-function cleanMods(value) {
-  if (!isPlainObject(value)) return null;
-  if (!Object.values(value).every((v) => v === null || typeof v === "number" || typeof v === "boolean")) return null;
-  return { ...value };
-}
-
 function cleanCarry(value) {
   if (!isPlainObject(value)) return null;
-  if (!Array.isArray(value.deck) || !value.deck.every((i) => Number.isInteger(i) && i >= 0 && i < CARDS.length)) return null;
   if (!Array.isArray(value.picked) || !value.picked.every((id) => CARD_IDS.has(id))) return null;
-  if (!Number.isInteger(value.mineCharges) || value.mineCharges < 0) return null;
-  const mods = value.mods === null || value.mods === undefined ? null : cleanMods(value.mods);
-  if (mods === null && value.mods !== null && value.mods !== undefined) return null;
-  return {
-    deck: [...value.deck],
-    picked: [...value.picked],
-    mineCharges: value.mineCharges,
-    drone: value.drone === true,
-    plate: value.plate === true,
-    mods,
-  };
+  return { picked: normalizeBuild(value.picked) };
 }
 
 export function parseGauntlet(value) {
@@ -148,8 +131,8 @@ export function createGauntlet({ day = gauntletDay(), registry = ARENA_REGISTRY,
       lives: run.lives,
       loadout,
       levels,
+      build: run.carry?.picked ?? null,
     });
-    if (run.carry !== null) applyUpgradeCarry(sim.state.upgrades, sim.state.player, run.carry);
     run.entryScore = run.score;
     return sim;
   }
@@ -160,7 +143,7 @@ export function createGauntlet({ day = gauntletDay(), registry = ARENA_REGISTRY,
     run.time += s.time;
     run.score = s.score;
     run.lives = s.pickups.lives;
-    run.carry = upgradeCarry(s.upgrades, s.player);
+    run.carry = { picked: [...s.upgrades.picked] };
     if (s.outcome === "level-complete") {
       run.cleared = Math.max(run.cleared, run.index + 1);
       if (run.index + 1 >= registry.length) run.outcome = "cleared";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createArenaInput } from "./arena/input.mjs";
-import { createPickScreen, PICK_LABELS } from "./arena/pick-screen.mjs";
+import { createPickScreen, PICK_GUARD_MS, PICK_LABELS } from "./arena/pick-screen.mjs";
 import { CARDS } from "../slice/upgrades.mjs";
 
 function fakeElement(tag = "div") {
@@ -72,8 +72,9 @@ function installDom() {
 function makeScreen() {
   const dom = installDom();
   const picks = [];
-  const screen = createPickScreen(dom.parent, { onPick: (i) => picks.push(i) });
-  return { ...dom, screen, picks };
+  const clock = { t: 0, tick: PICK_GUARD_MS };
+  const screen = createPickScreen(dom.parent, { now: () => (clock.t += clock.tick), onPick: (i) => picks.push(i) });
+  return { ...dom, screen, picks, clock };
 }
 
 function optionsOf(screen) {
@@ -205,4 +206,45 @@ test("the pick index feeds the arena action through input.setPick", () => {
 
 test("labels cover the four families", () => {
   assert.deepEqual(Object.keys(PICK_LABELS.families), ["firepower", "mobility", "protection", "battlefield"]);
+});
+
+test("an offer that opens mid-fight ignores held fire: clicks, confirm keys and button A wait, digits do not", () => {
+  const { screen, picks, clock, restore } = makeScreen();
+  const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, (_, i) => ({ pressed: i === 0, value: 0 })) };
+  try {
+    clock.tick = 0;
+    screen.offer(OFFER);
+    optionsOf(screen)[1].click();
+    assert.equal(screen.key({ code: "Space", key: " " }), true, "Space is swallowed, so the focused button never sees it");
+    screen.poll(pad);
+    clock.t += PICK_GUARD_MS;
+    assert.equal(screen.key({ code: "Space", key: " ", repeat: true }), true);
+    screen.poll(pad);
+    assert.deepEqual(picks, [], "a trigger held since before the offer never picks");
+    pad.buttons[0].pressed = false;
+    screen.poll(pad);
+    pad.buttons[0].pressed = true;
+    screen.poll(pad);
+    assert.deepEqual(picks, [0], "a fresh press does");
+    picks.length = 0;
+    screen.offer(OFFER);
+    screen.key({ code: "Digit2", key: "2" });
+    assert.deepEqual(picks, [1]);
+  } finally {
+    restore();
+  }
+});
+
+test("a repeated card shows its next level and what that level adds", () => {
+  const { screen, restore } = makeScreen();
+  try {
+    screen.offer(OFFER, ["ap-core", "mines"]);
+    const [core, he, mines] = optionsOf(screen).map((node) => JSON.stringify(node));
+    const card = (id) => CARDS.find((c) => c.id === id);
+    assert.ok(core.includes(PICK_LABELS.level(1, 2)) && core.includes(PICK_LABELS.top) && core.includes(card("ap-core").moreDesc));
+    assert.ok(he.includes(PICK_LABELS.fresh) && he.includes(card("he-shells").desc));
+    assert.ok(mines.includes(PICK_LABELS.level(1, 2)) && !mines.includes(PICK_LABELS.top) && mines.includes(card("mines").moreDesc));
+  } finally {
+    restore();
+  }
 });

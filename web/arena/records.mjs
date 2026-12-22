@@ -1,6 +1,7 @@
 import { normalizeLoadout } from "../../slice/loadout.mjs";
 import { parseGauntlet, serializeGauntlet } from "../../slice/gauntlet.mjs";
 import { DIFFICULTY, LOADOUT, difficultyKey } from "../../slice/tuning.mjs";
+import { normalizeBuild } from "../../slice/upgrades.mjs";
 import { QUALITY_SETTINGS, qualitySetting, rememberedQuality } from "../quality.mjs";
 
 export const ARENA_RECORDS = Object.freeze({
@@ -44,8 +45,8 @@ function emptyRecords() {
   return { v: ARENA_RECORDS.version, unlockedThrough: 1, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], gauntlet: null, seeded: null };
 }
 
-function stageEntry(stars, bestScore = null, bestTime = null, medals = []) {
-  return { stars, bestScore, bestTime, medals };
+function stageEntry(stars, bestScore = null, bestTime = null, medals = [], build = []) {
+  return { stars, bestScore, bestTime, medals, build };
 }
 
 function gauntletEntry({ day, cleared, score, time, mutators }) {
@@ -107,7 +108,7 @@ export function parseArenaRecords(raw) {
     const bestScore = isAmount(entry.bestScore) ? entry.bestScore : null;
     const bestTime = isAmount(entry.bestTime) ? entry.bestTime : null;
     const medals = Array.isArray(entry.medals) ? entry.medals.filter((m) => typeof m === "string" && m.length > 0 && m.length <= 64) : [];
-    stages[key] = stageEntry(entry.stars, bestScore, bestTime, medals);
+    stages[key] = stageEntry(entry.stars, bestScore, bestTime, medals, normalizeBuild(entry.build));
   }
   const seen = {};
   if (isPlainObject(value.seen)) {
@@ -226,7 +227,15 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
 
   function stage(level) {
     const entry = data.stages[level];
-    return entry ? { ...entry, medals: [...entry.medals] } : null;
+    return entry ? { ...entry, medals: [...entry.medals], build: [...entry.build] } : null;
+  }
+
+  function build(level) {
+    for (let k = level - 1; k >= 1; k -= 1) {
+      const kept = data.stages[k]?.build ?? [];
+      if (kept.length > 0) return [...kept];
+    }
+    return [];
   }
 
   function seen(id) {
@@ -241,7 +250,7 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     return true;
   }
 
-  function recordClear(level, { stars: earned, score, time, medals: earnedMedals = [] }) {
+  function recordClear(level, { stars: earned, score, time, medals: earnedMedals = [], build: picked = [] }) {
     if (!isStage(level) || ![1, 2, 3].includes(earned)) return null;
     const previous = data.stages[level] ?? null;
     const best = {
@@ -252,11 +261,14 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     for (const id of earnedMedals) {
       if (typeof id === "string" && id.length > 0 && id.length <= 64 && !merged.includes(id)) merged.push(id);
     }
+    const carried = normalizeBuild(picked);
+    const kept = previous?.build ?? [];
     data.stages[level] = stageEntry(
       Math.max(earned, previous?.stars ?? 0),
       Math.max(score, previous?.bestScore ?? 0),
       Math.min(time, previous?.bestTime ?? time),
       merged,
+      carried.length >= kept.length ? carried : kept,
     );
     data.unlockedThrough = Math.max(data.unlockedThrough, Math.min(ARENA_RECORDS.stages, level + 1));
     write();
@@ -317,6 +329,7 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     setQuality,
     qualityMemory,
     stage,
+    build,
     seen,
     markSeen,
     recordClear,

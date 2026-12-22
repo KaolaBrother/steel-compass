@@ -1311,6 +1311,68 @@
   font-weight: 700;
 }
 
+.arena-build {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px var(--ui-space-2);
+}
+
+.arena-build[hidden] {
+  display: none;
+}
+
+.arena-build-title {
+  color: var(--ui-steel);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+}
+
+.arena-build-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arena-build-card {
+  --family: var(--ui-steel);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px var(--ui-space-2);
+  border-left: 3px solid var(--family);
+  border-radius: var(--ui-radius-sm);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ui-paper);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+}
+
+.arena-build-card[data-family="firepower"] {
+  --family: #ff8a4c;
+}
+
+.arena-build-card[data-family="mobility"] {
+  --family: #5cc8ff;
+}
+
+.arena-build-card[data-family="protection"] {
+  --family: #7ddc7a;
+}
+
+.arena-build-card[data-family="battlefield"] {
+  --family: #d9a0ff;
+}
+
+.arena-build-level {
+  color: var(--ui-player);
+}
+
 .complete-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1728,6 +1790,22 @@ body[data-screen]:not([data-screen="playing"]) #special {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--ui-space-3);
+  }
+
+  .arena-medal-list {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+
+  .arena-medal-text {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .complete-actions {
+    position: sticky;
+    bottom: 0;
+    padding: var(--ui-space-1) 0;
+    background: #171730;
   }
 
   #screens .modal {

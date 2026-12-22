@@ -9,7 +9,7 @@ import { evaluateMedals } from "./medals.mjs";
 import { STAGE_05, STAGE_05_ENCOUNTER, STAGE_05_MEDALS } from "./arenas/stage-05.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
 import { staticPenetration } from "./kinematics.mjs";
-import { ARENA_BUDGET, COLLISION, DIRECTOR, PROPS, SIM } from "./tuning.mjs";
+import { ARENA_BUDGET, COLLISION, DIRECTOR, PROPS, SIM, UPGRADES } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_05);
 
@@ -44,7 +44,7 @@ test("Star Fort stays inside the arena budget", () => {
   assert.ok(compiled.budget.lamps > 0);
 });
 
-test("the encounter breaches two batteries, then holds the keep, with two supply drops between", () => {
+test("the encounter breaches two batteries, then holds the keep, with three supplies on the way", () => {
   const { roster, problems } = validateStage(STAGE_05_ENCOUNTER, compiled);
   assert.deepEqual(problems, []);
   assert.ok(roster >= DIRECTOR.roster[0] && roster <= DIRECTOR.roster[1]);
@@ -53,7 +53,7 @@ test("the encounter breaches two batteries, then holds the keep, with two supply
   assert.equal(STAGE_05_MEDALS.length, 3);
   assert.deepEqual(STAGE_05_ENCOUNTER.phases.map((p) => p.objective.kind), ["breach", "hold"]);
   const sim = createArenaSlice(STAGE_05_ENCOUNTER, { seed: 1 });
-  assert.equal(sim.state.upgrades.dropsLeft, STAGE_05_ENCOUNTER.phases.length - 1);
+  assert.equal(sim.state.upgrades.dropsLeft, UPGRADES.supplies);
   assert.equal(sim.state.strongpoints.length, 2);
 });
 
@@ -74,7 +74,7 @@ test("the sluice wheel drains both moat bodies and the ward breach runs its stro
   assert.ok(seen.some((e) => e.type === "objective-progress" && e.kind === "hold"));
 });
 
-test("a defender run lands one supply drop, picks a card and reaches the hold", () => {
+test("a hold run lands a supply, picks a card and reaches the hold", () => {
   const sim = createArenaSlice(STAGE_05_ENCOUNTER, { seed: 3 });
   const bot = createStageBot("hold");
   const seen = [];
@@ -83,8 +83,8 @@ test("a defender run lands one supply drop, picks a card and reaches the hold", 
     if (sim.state.phase === 1) break;
   }
   const count = (type) => seen.filter((t) => t === type).length;
-  assert.equal(count("supply-landed"), 1);
-  assert.equal(count("upgrade-offered"), 1);
+  assert.ok(count("supply-landed") >= 1);
+  assert.ok(count("upgrade-offered") >= 1);
   assert.ok(seen.includes("phase-changed"));
   assert.equal(sim.state.phase, 1);
 });

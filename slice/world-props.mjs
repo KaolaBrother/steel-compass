@@ -853,8 +853,8 @@ function blastProps(ctx, state, tanks, shells, from, x, y, blast, when, events, 
 
 function explode(ctx, state, tanks, shells, q, s, events, at, when, by = null) {
   const table = q.kind === "barrel" ? PROPS.barrel : PROPS.ammoDump;
-  const demo = by?.mods?.demolition > 0;
-  const blast = table.blast * (demo ? 1 + UPGRADES.demolition.reach : 1);
+  const demo = by?.mods?.demolition ?? 0;
+  const blast = table.blast * (1 + UPGRADES.demolition.reach * demo);
   const [x, y] = q.at;
   setState(s, "spent");
   s.fuse = null;

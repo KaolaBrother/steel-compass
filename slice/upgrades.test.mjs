@@ -6,7 +6,7 @@ import { arena, barrel, plateau, polygon, polyline, ramp, surface, wall } from "
 import { armTank, createShellState, fireShell, stepShells } from "./ballistics.mjs";
 import { createTank, stepTanks } from "./kinematics.mjs";
 import { DRIVE, GUNS, HULLS, PROPS, SIM, UNITS, UPGRADES } from "./tuning.mjs";
-import { CARDS, cardOf, createUpgradeState, createUpgrades, landSupply, stepUpgrades } from "./upgrades.mjs";
+import { CARDS, applyBuild, cardLevel, cardMax, cardOf, createUpgradeState, createUpgrades, killSupply, landSupply, normalizeBuild, oweSupply, settleSupply, stepUpgrades } from "./upgrades.mjs";
 import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
 
 const DT = SIM.dt;
@@ -88,13 +88,15 @@ function until(w, predicate, seconds = 5, actions = null, fire = null) {
 
 function give(w, cardIds, { index = 0, at = null } = {}) {
   const idx = cardIds.map((id) => CARDS.findIndex((c) => c.id === id));
-  w.up.deck = [...idx, ...w.up.deck.filter((i) => !idx.includes(i))];
+  const rest = w.up.deck.filter((i) => !idx.includes(i));
+  w.up.deck = [...idx];
   landSupply(w.uctx, w.up, w.log);
   const player = w.tanks.find((t) => t.faction === "player");
   player.x = w.up.drop.x;
   player.y = w.up.drop.y;
   until(w, (events) => events.some((e) => e.type === "upgrade-offered"), 2);
-  step(w, [{ pick: index }]);
+  step(w, [{ pick: w.up.drop.cards.indexOf(idx[index]) }]);
+  w.up.deck.push(...rest);
   const picked = w.log.at(-1);
   assert.equal(picked.type, "upgrade-picked");
   assert.equal(picked.card, cardIds[index]);
@@ -173,11 +175,16 @@ test("an offer holds only cards the equipped gun can use: a gun that fires no sh
     return { w, player, cards: w.up.drop.cards.map((i) => CARDS[i].id) };
   };
   const deck = ["double-tap", "tuned-engine", "ap-core", "bank-shot", "mines", "he-shells", "side-skirts", "wide-tracks"];
-  for (const gun of ["cannon", "autocannon"]) assert.deepEqual(offer(gun, deck).cards, ["double-tap", "tuned-engine", "ap-core"], `${gun} takes the deck as it lies`);
+  for (const gun of ["cannon", "autocannon"]) {
+    const { cards } = offer(gun, deck);
+    assert.equal(new Set(cards).size, 3, `${gun} is offered three different cards`);
+    assert.ok(cards.every((id) => deck.includes(id)));
+  }
   for (const gun of ["howitzer", "railgun"]) {
     const o = offer(gun, deck);
-    assert.deepEqual(o.cards, ["tuned-engine", "mines", "side-skirts"], `${gun} skips the shell cards`);
-    assert.deepEqual(o.w.up.deck.map((i) => CARDS[i].id), ["double-tap", "ap-core", "bank-shot", "he-shells", "wide-tracks"], "the skipped cards stay in the deck in order");
+    assert.equal(o.cards.length, 3);
+    assert.ok(o.cards.every((id) => !shellCards.includes(id)), `${gun} skips the shell cards`);
+    assert.deepEqual(o.w.up.deck.map((i) => CARDS[i].id), deck.filter((id) => !o.cards.includes(id)), "the skipped cards stay in the deck in order");
     step(o.w, [{ pick: 0 }]);
     assert.equal(o.player.mods.reloadCard, 1, "no reload penalty reaches a gun that cannot fire the burst");
     assert.equal(offer(gun, shellCards).cards, null, `no supply lands for a ${gun} when only shell cards are left`);
@@ -188,19 +195,21 @@ test("an offer holds only cards the equipped gun can use: a gun that fires no sh
 test("a pick applies the card, closes the offer and resumes the sim", () => {
   const w = setup(yard());
   const player = addTank(w, { id: 0, faction: "player", unit: "player", x: -20, y: -10 });
-  w.up.deck = [0, 1, 2, ...w.up.deck.slice(3)];
+  w.up.deck = [0, 1, 2];
   landSupply(w.uctx, w.up, w.log);
   player.x = w.up.drop.x;
   player.y = w.up.drop.y;
   until(w, (events) => events.some((e) => e.type === "upgrade-offered"), 2);
-  step(w, [{ pick: 1 }]);
+  const pick = w.up.drop.cards.indexOf(1);
+  step(w, [{ pick }]);
   const picked = w.log.at(-1);
   assert.equal(picked.type, "upgrade-picked");
-  assert.equal(picked.pick, 1);
+  assert.equal(picked.pick, pick);
   assert.equal(picked.card, CARDS[1].id);
+  assert.equal(picked.level, 1);
   assert.equal(w.up.drop, null, "the offer closes");
   assert.deepEqual(w.up.picked, [CARDS[1].id]);
-  assert.ok(w.up.deck.includes(0) && w.up.deck.includes(2), "unchosen cards return to the deck");
+  assert.deepEqual([...w.up.deck].sort(), [0, 1, 2], "unchosen cards return to the deck, and so does a card that can still grow");
   step(w);
   assert.equal(w.up.step, 2, "the sim resumes after the pick");
 });
@@ -280,7 +289,7 @@ test("an HE shell that bursts beside its own side hurts neither the player nor t
     if (w.shells.shells.length === 0) fireShell(w.shells, player, evs, { dx: 1, dy: 0 });
   });
   const burst = events.find((e) => e.type === "wall-hit");
-  assert.ok(Math.hypot(burst.x - player.x, burst.y - player.y) < UPGRADES.heShells.splash, "the shell bursts within its own blast of the player");
+  assert.ok(Math.hypot(burst.x - player.x, burst.y - player.y) < UPGRADES.heShells.splash[0], "the shell bursts within its own blast of the player");
   assert.equal(player.sp, sp[0], "the owner is spared");
   assert.equal(convoy.sp, sp[1], "the convoy is spared");
   assert.ok(enemy.sp < sp[2], "an enemy in the same blast is hit");
@@ -327,8 +336,8 @@ test("bank shot adds a bounce and pays 1.5 on a bounced shell", () => {
   assert.equal(results[1].bounced, true);
   assert.ok(results[0].multiplier > 0, "the banked shell lands");
   assert.ok(
-    Math.abs(results[1].damage - results[0].damage * UPGRADES.bankShot.damage) < 1e-9,
-    `bounced pay ${results[1].damage} vs ${results[0].damage}×${UPGRADES.bankShot.damage}`,
+    Math.abs(results[1].damage - results[0].damage * UPGRADES.bankShot.damage[0]) < 1e-9,
+    `bounced pay ${results[1].damage} vs ${results[0].damage}×${UPGRADES.bankShot.damage[0]}`,
   );
 });
 
@@ -340,11 +349,11 @@ test("tuned engine adds fifteen percent speed and a full-speed back-step", () =>
   run(w, 2, w.tanks.map(() => stick(1, 0)));
   const top = HULLS.vanguard.topSpeed;
   assert.ok(Math.abs(plain.drive - top) < 0.05, `stock drive ${plain.drive}`);
-  assert.ok(Math.abs(modded.drive - top * UPGRADES.tunedEngine.speed) < 0.05, `modded drive ${modded.drive}`);
+  assert.ok(Math.abs(modded.drive - top * UPGRADES.tunedEngine.speed[0]) < 0.05, `modded drive ${modded.drive}`);
   modded.drive = plain.drive = 0;
   run(w, HULLS.vanguard.backStepGrace - 0.02, w.tanks.map(() => stick(-1, 0)));
   assert.ok(Math.abs(plain.drive - -top * HULLS.vanguard.reverseShare) < 0.05, `stock back-step ${plain.drive}`);
-  assert.ok(Math.abs(modded.drive - -top * UPGRADES.tunedEngine.speed * UPGRADES.tunedEngine.reverse) < 0.05, `modded back-step ${modded.drive}`);
+  assert.ok(Math.abs(modded.drive - -top * UPGRADES.tunedEngine.speed[0] * UPGRADES.tunedEngine.reverse) < 0.05, `modded back-step ${modded.drive}`);
 });
 
 test("wide tracks ignore grip and slope penalties", () => {
@@ -396,10 +405,10 @@ test("fast traverse slews the turret half again faster and cuts reload", () => {
     return n;
   });
   assert.ok(
-    Math.abs(steps[0] / steps[1] - 1 / UPGRADES.fastTraverse.turret) < 0.2,
+    Math.abs(steps[0] / steps[1] - 1 / UPGRADES.fastTraverse.turret[0]) < 0.2,
     `slew ${steps[0]} vs ${steps[1]} steps`,
   );
-  assert.equal(modded.mods.reload, UPGRADES.fastTraverse.reload);
+  assert.equal(modded.mods.reload, UPGRADES.fastTraverse.reload[0]);
 });
 
 test("side skirts rate a side hit as frontal", () => {
@@ -428,9 +437,9 @@ test("repair drone restores one SP every six seconds after four without a hit", 
   player.sp = 3;
   run(w, UPGRADES.repairDrone.wait - 0.1);
   assert.equal(player.sp, 3, "no tick inside the quiet window");
-  run(w, UPGRADES.repairDrone.rate + 0.2);
+  run(w, UPGRADES.repairDrone.rate[0] + 0.2);
   assert.equal(player.sp, 4, "one SP after the wait plus the rate");
-  run(w, UPGRADES.repairDrone.rate);
+  run(w, UPGRADES.repairDrone.rate[0]);
   assert.equal(player.sp, 5, "one more SP a rate later");
 });
 
@@ -439,7 +448,7 @@ test("reactive plate absorbs the first hit after ten unhit seconds", () => {
   const player = addTank(w, { id: 0, faction: "player", unit: "player", x: 0, y: 0 });
   const enemy = addTank(w, { id: 1, faction: "enemy", unit: "basic", x: 0, y: 6, fx: 0, fy: -1, tx: 0, ty: -1 });
   give(w, ["reactive-plate"], { at: [0, 0, 0, 1] });
-  run(w, UPGRADES.reactivePlate.charge - 0.2);
+  run(w, UPGRADES.reactivePlate.charge[0] - 0.2);
   assert.notEqual(player.absorb, true, "the plate is still charging");
   run(w, 0.4);
   assert.equal(player.absorb, true, "charged after ten unhit seconds");
@@ -529,4 +538,67 @@ test("a pick inside an action stream replays to the same state hash", () => {
     );
   }
   assert.equal(runs[0], runs[1], "same actions and pick, same state");
+});
+
+test("a card grows by level up to its limit and then leaves the deck", () => {
+  const all = CARDS.flatMap((card) => Array(cardMax(card.id) + 2).fill(card.id));
+  const build = normalizeBuild([...all, "no-such-card", 7]);
+  for (const card of CARDS) assert.equal(cardLevel(build, card.id), cardMax(card.id), card.id);
+  assert.deepEqual(normalizeBuild(null), []);
+  const at = (count, id) => {
+    const w = setup(yard());
+    const player = addTank(w, { id: 0, faction: "player", unit: "player", x: 0, y: 0 });
+    applyBuild(w.up, player, Array(count).fill(id));
+    return { m: player.mods, up: w.up };
+  };
+  const rises = [["ap-core", "frontShift"], ["he-shells", "splash"], ["double-tap", "burst"], ["bank-shot", "bounceDamage"], ["tuned-engine", "speed"], ["fast-traverse", "turret"], ["demolition", "demolition"]];
+  for (const [id, key] of rises) for (let n = 2; n <= cardMax(id); n += 1) assert.ok(at(n, id).m[key] > at(n - 1, id).m[key], `${id} level ${n}`);
+  assert.ok(at(3, "fast-traverse").m.reloadCard < at(1, "fast-traverse").m.reloadCard);
+  assert.equal(at(2, "double-tap").m.reloadCard, UPGRADES.doubleTap.reload, "a third round costs no more reload");
+  assert.equal(at(3, "mines").up.mineCharges, 3 * UPGRADES.mines.charges);
+  const full = at(cardMax("ap-core"), "ap-core").up;
+  assert.ok(!full.deck.some((i) => CARDS[i].id === "ap-core"), "a full card is offered no more");
+  assert.ok(at(1, "ap-core").up.deck.some((i) => CARDS[i].id === "ap-core"));
+  for (const card of CARDS) assert.equal(Boolean(card.moreDesc), cardMax(card.id) > 1, `${card.id} names its next level`);
+});
+
+test("a family the player leans on comes up more often", () => {
+  const share = (build) => {
+    let family = 0;
+    let total = 0;
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const w = setup(yard(), { seed });
+      const player = addTank(w, { id: 0, faction: "player", unit: "player", x: 10, y: 10 });
+      applyBuild(w.up, player, build);
+      landSupply(w.uctx, w.up, w.log);
+      until(w, (events) => events.some((e) => e.type === "upgrade-offered"), 2);
+      for (const i of w.up.drop.cards) {
+        total += 1;
+        if (CARDS[i].family === "protection") family += 1;
+      }
+    }
+    return family / total;
+  };
+  assert.ok(share(["repair-drone", "reactive-plate", "repair-drone"]) > share([]) * 1.3);
+});
+
+test("a supply owed while another lies on the field lands when that one is taken", () => {
+  const w = setup(yard(), { drops: 3 });
+  w.up.kills = [2];
+  const player = addTank(w, { id: 0, faction: "player", unit: "player", x: -20, y: -10 });
+  killSupply(w.uctx, w.up, w.log, 0, player.gun, 1, [3, 4]);
+  assert.equal(w.up.drop, null);
+  killSupply(w.uctx, w.up, w.log, 0, player.gun, 2, [3, 4]);
+  assert.deepEqual([w.up.drop.x, w.up.drop.y], [3, 4], "the wreck drops it where it stood");
+  killSupply(w.uctx, w.up, w.log, 0, player.gun, 3, [8, 8]);
+  assert.equal(w.up.due, 0, "one supply for one mark");
+  oweSupply(w.uctx, w.up, w.log, 0, player.gun);
+  settleSupply(w.uctx, w.up, w.log, 0, player.gun);
+  assert.equal(w.up.due, 1);
+  player.x = 3;
+  player.y = 4;
+  until(w, (events) => events.some((e) => e.type === "upgrade-offered"), 2);
+  step(w, [{ pick: 0 }]);
+  settleSupply(w.uctx, w.up, w.log, 0, player.gun);
+  assert.deepEqual([w.up.due, w.up.drop.x, w.up.drop.y, w.up.dropsLeft], [0, 10, 10, 1]);
 });

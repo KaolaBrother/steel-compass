@@ -1033,7 +1033,11 @@
             9,
             3
           ],
-          "dropsLeft": 2,
+          "dropsLeft": 3,
+          "due": 0,
+          "kills": [
+            7
+          ],
           "nextDrop": 1,
           "nextMine": 1,
           "drop": null,

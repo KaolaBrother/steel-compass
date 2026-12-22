@@ -360,11 +360,12 @@ async function main() {
   const stormView = createStormView(engine, theme.fog);
 
   const weaponLevels = () => arsenalLevels(records.stars());
+  const carriedBuild = () => (chosen.number === null ? [] : records.build(chosen.number));
   const mutators = gauntlet ? [] : normalizeMutators(params.get("mut") ?? "", { medals: records.medals() });
   const stage = mutators.length === 0 ? chosen.stage : applyMutators(chosen.stage, mutators);
   let session = gauntlet
     ? sessionFromSim(gauntlet.begin({ loadout: records.loadout(), levels: weaponLevels() }))
-    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels() });
+    : createArenaSession(stage, { seed: seedFromParams(), loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels(), build: carriedBuild() });
   const arena = session.sim.ctx.compiled;
   const height = (x, y) => heightAt(session.sim.ctx.world, x, y);
   const look = chosen.look ?? stage.arena.look ?? stage.arena.biome;
@@ -538,7 +539,7 @@ async function main() {
           return { id, icon: choice.icon, name: choice.name, multiplier: choice.multiplier };
         })
       : [];
-    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour, mutators: fixed }), { card: content, hint });
+    screens.showIntro(arenaIntroModel(stage, { title: chosen.title, hour: chosen.hour, mutators: fixed, build: session.sim.state.upgrades.picked }), { card: content, hint });
   }
 
   function start(seed, { restore = null, fresh = false } = {}) {
@@ -546,7 +547,7 @@ async function main() {
       session = restore === null
         ? gauntlet
           ? sessionFromSim(gauntlet.begin({ loadout: records.loadout(), levels: weaponLevels() }))
-          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels() })
+          : createArenaSession(stage, { seed, loadout: records.loadout(), phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels(), build: carriedBuild() })
         : createArenaSession(stage, { sim: restore.arena });
       worldView.reset();
       pickupFx.clear();
@@ -602,7 +603,7 @@ async function main() {
     if (kit.hull !== current.hull || kit.gun !== current.gun || kit.support !== current.support || kit.drone !== (current.drone ?? LOADOUT.start.drone)) {
       session = gauntlet
         ? sessionFromSim(gauntlet.begin({ loadout: kit, levels: weaponLevels() }))
-        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels() });
+        : createArenaSession(stage, { seed: session.seed, loadout: kit, phase: phaseFromParams(stage), difficulty: difficultyFromParams(records), levels: weaponLevels(), build: carriedBuild() });
       settleSession();
     }
     checkpoint.clear();
@@ -892,7 +893,7 @@ async function main() {
       } else {
         const medalResults = evaluateMedals(medalEvents, state, stage.medals ?? []);
         const earned = medalResults.filter((m) => m.earned).map((m) => m.id);
-        const best = chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned });
+        const best = chosen.number === null ? null : records.recordClear(chosen.number, { stars: state.result.stars, score: state.score, time: state.result.timeSeconds, medals: earned, build: state.upgrades.picked });
         note("records", { stage: chosen.number, best, medals: earned });
         const active = mutators.map((id) => {
           const choice = mutatorChoice(id);
@@ -1049,7 +1050,7 @@ async function main() {
         return tank ? worldToScreen(basis, tank.x, tank.y, tank.h, viewport) : null;
       }, protectedRect(hud, viewport), hintObstacles);
 
-      if (screen === "pick" && !pick.state().open && state.upgrades.drop?.phase === "offer") pick.offer(offeredCards(state.upgrades.drop));
+      if (screen === "pick" && !pick.state().open && state.upgrades.drop?.phase === "offer") pick.offer(offeredCards(state.upgrades.drop), state.upgrades.picked);
       if (screen !== "pick" && pick.state().open) pick.hide();
       pick.poll();
       if (screen === "intro") card.poll();

@@ -10,7 +10,7 @@ import { STAGE_06, STAGE_06_ENCOUNTER, STAGE_06_MEDALS } from "./arenas/stage-06
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
 import { currentAt } from "./kinematics.mjs";
 import { fireShell } from "./ballistics.mjs";
-import { ARENA_BUDGET, DIRECTOR, OBJECTIVES, SIM } from "./tuning.mjs";
+import { ARENA_BUDGET, DIRECTOR, OBJECTIVES, SIM, UPGRADES } from "./tuning.mjs";
 
 const compiled = compileArena(STAGE_06);
 
@@ -55,7 +55,7 @@ test("the encounter escorts the convoy over the gully, then hunts a marked rail 
   assert.equal(ghostBeat.units[0].unit, "rail");
   assert.equal(ghostBeat.units[0].mark, true);
   const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 1 });
-  assert.equal(sim.state.upgrades.dropsLeft, STAGE_06_ENCOUNTER.phases.length - 1);
+  assert.equal(sim.state.upgrades.dropsLeft, UPGRADES.supplies);
   assert.ok(sim.state.convoy);
 });
 
@@ -156,7 +156,7 @@ test("the ghost conceals, leaves tracks while shifting nests and fires its rail"
   assert.ok(types.has("enemy-shot-fired"));
 });
 
-test("a run lands its one supply drop when the convoy arrives", () => {
+test("a run lands a supply by the time the convoy arrives", () => {
   const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 2 });
   const bot = createStageBot("escort");
   const seen = [];
@@ -165,7 +165,7 @@ test("a run lands its one supply drop when the convoy arrives", () => {
     if (sim.state.phase === 1) break;
   }
   const count = (type) => seen.filter((t) => t === type).length;
-  assert.equal(count("supply-landed"), 1);
+  assert.ok(count("supply-landed") >= 1);
   assert.ok(seen.includes("phase-changed"));
   assert.equal(sim.state.phase, 1);
 });
