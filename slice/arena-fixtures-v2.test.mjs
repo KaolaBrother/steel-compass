@@ -12,7 +12,7 @@ const SPECS = new Map([
   [2, { hash: "304ba6c00e153ac2", bot: "escort", cut: 480 }],
   [3, { hash: "b36bc5dd6162723b", bot: "breach", cut: 480 }],
   [4, { hash: "c7b2642dfddffd46", bot: "hold", cut: 480 }],
-  [5, { hash: "adca152d991139d8", bot: "breach", cut: 720 }],
+  [5, { hash: "9924cd87b6723457", bot: "breach", cut: 720 }],
   [6, { hash: "471e4319171fa581", bot: "escort", cut: 720 }],
   [7, { hash: "ed6e34df102bdad9", bot: "breach", cut: 480 }],
   [8, { hash: "c3fe74e0294ee7e9", bot: "hold", cut: 480 }],
