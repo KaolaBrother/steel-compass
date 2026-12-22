@@ -30,7 +30,7 @@
     "stage-02-radio-2": {"who": "lan", "generationId": "WXpZk5Q9KAp2LYKGctYI", "sent": "镜片到了。上天台，别让他们站上来。", "sha256": "6ee53ea720c59452279115df1a1c7d12f46986b5ab29187eee99e3dc104455ff"},
     "stage-02-radio-3": {"who": "lan", "generationId": "LuemMQIRiwuhhhbLl54N", "sent": "[warmly] 再坚持一会儿。他们开始怕这条街了。", "sha256": "d9d40d84db1ee167ed0406d00ed1bedc0be2baedab81f9d08d1df760425919ae"},
     "stage-02-close-1": {"who": "wei", "generationId": "v00Y4E4B1pzR9Qzw6NE8", "sent": "[proudly] 这些镜片，够修好一座灯塔了。", "sha256": "42745db8c109049018595022aff1160a7efac863c97b76fbc32d7668f3a5e0c9"},
-    "stage-02-close-2": {"who": "lan", "generationId": "EIivcSL58Dgme8kIpKVu", "sent": "[serious] 罗盘，我收到一个很弱的呼叫，从南门货场来的。呼号「麻雀」。", "sha256": "4bf2d003ae3ec49d029ebe503e0b33ecd101cb2e57172566f0ea1872f282cda3"},
+    "stage-02-close-2": {"who": "lan", "generationId": "4CMbvV6ylfpYXfrHKBES", "sent": "[serious] 罗盘，我收到一个很弱的呼叫，从南门货场来的。呼号，麻雀。", "sha256": "8a9f92d654e6855d826b5ccc20fe35c00ce5b17dd1ea2e54bd55e82b3f9d3ec4"},
     "south-gate-open-1": {"who": "man", "generationId": "4pRgeSK7vPuQvdpBxcF5", "sent": "[nervous] [urgent] 有人吗？我是麻雀！我的车卡在货场里了，外面全是铁冠的人！", "sha256": "28790d7b10fc21c7b21fd706b964014558f4eeab9d6b6d27fc36a8cfdf059ced"},
     "south-gate-open-2": {"who": "lan", "generationId": "KmQEKUfAJFIpT3YSx0Qm", "sent": "麻雀，省着点电。罗盘马上到。", "sha256": "41d5efc2561d6f74eb77f60944d620e2a90334a052ee6bb2dc95947542adaab9"},
     "south-gate-open-3": {"who": "man", "generationId": "mXiHGK5tgqkRCnSFGZN9", "sent": "[excited] 罗盘？就是一辆车守住集市的那个？快来，我请你吃饭！", "sha256": "b8cd2ed2038a8621a6ad97d3215e65164fd281d42a49d98dd0d6174802d94d17"},
