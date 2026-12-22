@@ -624,12 +624,12 @@ export const UPGRADES = Object.freeze({
   levels: Object.freeze({ "ap-core": 2, "he-shells": 3, "double-tap": 2, "bank-shot": 3, "tuned-engine": 3, "fast-traverse": 3, "repair-drone": 3, "reactive-plate": 3, mines: 3, demolition: 2 }),
   apCore: Object.freeze({ frontShift: 1 }),
   heShells: Object.freeze({ splash: Object.freeze([2, 2.6, 3.2]) }),
-  doubleTap: Object.freeze({ burst: Object.freeze([2, 3]), reload: 1.25, gap: 0.12 }),
+  doubleTap: Object.freeze({ burst: Object.freeze([2, 3]), reload: Object.freeze([1.25, 1.75]), gap: 0.12 }),
   bankShot: Object.freeze({ bounces: 1, damage: Object.freeze([1.5, 1.75, 2]) }),
   tunedEngine: Object.freeze({ speed: Object.freeze([1.15, 1.23, 1.31]), reverse: 1 }),
-  fastTraverse: Object.freeze({ turret: Object.freeze([1.5, 1.75, 2]), reload: Object.freeze([0.85, 0.77, 0.7]) }),
-  repairDrone: Object.freeze({ wait: 4, rate: Object.freeze([6, 4.5, 3]), sp: 1 }),
-  reactivePlate: Object.freeze({ charge: Object.freeze([10, 7.5, 5]) }),
+  fastTraverse: Object.freeze({ turret: Object.freeze([1.5, 1.75, 2]), reload: Object.freeze([0.85, 0.81, 0.77]) }),
+  repairDrone: Object.freeze({ wait: 4, rate: Object.freeze([6, 5, 4]), sp: 1 }),
+  reactivePlate: Object.freeze({ charge: Object.freeze([10, 8.5, 7]) }),
   mines: Object.freeze({ charges: 3, arm: 0.5, trigger: 1.3, blast: 2.5, damage: 5 }),
   demolition: Object.freeze({ reach: 0.4 }),
 });
@@ -742,17 +742,21 @@ export const CROWN = Object.freeze({
 });
 
 export const DIRECTOR = Object.freeze({
-  roster: Object.freeze([15, 44]),
+  roster: Object.freeze([15, 60]),
   caps: Object.freeze([3, 5, 6]),
   firstDelay: 1,
-  interval: 3,
+  interval: 2,
+  squad: Object.freeze({ size: 3, room: 2, gap: 0.6 }),
+  field: 6,
   intermission: 15,
   spawnSpread: 3,
   spawnGap: 2.4,
   spawnTries: 24,
   gateWarning: 0.8,
-  paced: Object.freeze({ end: 0.85, slack: 1.6, ahead: 1 }),
+  paced: Object.freeze({ end: 0.85, slack: 1.6, ahead: 3 }),
 });
+
+export const VETERANS = Object.freeze({ cards: Object.freeze([6, 20]), tough: 0.17 });
 
 export const STAGE = Object.freeze({
   respawnDelay: 2,

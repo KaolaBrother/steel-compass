@@ -413,6 +413,26 @@ test("a destroyed bridge takes the tank standing on it and removes the route; a 
   assert.equal(nav.blocked[navCellIndex(nav, 10, 0)], 0);
 });
 
+test("a falling bridge takes a hardened tank, and a rider that cannot be hurt ends on the bank and drives on", () => {
+  const w = setup(yard({ terrain: [CANAL], props: [bridge({ from: [0, -5], to: [0, 5], width: 4.4 })] }));
+  const tough = addTank(w, { id: 2, faction: "enemy", unit: "armor", x: 0, y: 1.6 });
+  tough.tough = 3;
+  const rider = addTank(w, { id: 0, faction: "player", unit: "player", x: 0, y: -1.2, fx: 0, fy: -1 });
+  rider.invincible = 9;
+  const gun = shooter(w, 1, -8, -4);
+  for (let k = 0; k < PROPS.bridge.sp / GUNS.cannon.damage; k += 1) {
+    shoot(w, gun, -2.2, -4);
+    until(w, (ev) => ev.some((e) => e.type === "wall-hit"));
+  }
+  assert.equal(propState(w, 0), "destroyed");
+  assert.equal(tough.sp, 0);
+  assert.ok(rider.sp > 0);
+  assert.ok(rider.y < -5, `the rider stands on the near bank (y = ${rider.y})`);
+  const y = rider.y;
+  run(w, 1, w.tanks.map((t) => (t === rider ? { move: { x: 0, y: -127 }, aim: null } : null)));
+  assert.ok(rider.y < y - 1, "and drives on");
+});
+
 test("a bridge on the escort's remaining road takes no damage; once the road has passed it, it can fall", () => {
   const w = setup(yard({ terrain: [CANAL], props: [bridge({ from: [0, -5], to: [0, 5], width: 4.4 })] }));
   w.road = { path: [[0, -12], [0, 8], [12, 8]], leg: 0 };

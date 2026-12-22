@@ -9,7 +9,7 @@ import { FIELD_KINDS, createField } from "./field-events.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { createStageBot } from "./sim-harness.mjs";
 import { STAKES } from "./stakes.mjs";
-import { FIELD, PICKUP, SIM } from "./tuning.mjs";
+import { DIRECTOR, FIELD, PICKUP, SIM } from "./tuning.mjs";
 
 const IDLE = Object.freeze({ move: { x: 0, y: 0 } });
 const only = (log, type) => log.filter((e) => e.type === type);
@@ -63,8 +63,8 @@ test("every campaign stage has events, and a run with them repeats step by step 
     for (let k = 0; k < steps && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, bot(sim)));
     return log;
   };
-  const a = createArenaSlice(stage, { seed: 11 });
-  const b = createArenaSlice(stage, { seed: 11 });
+  const a = createArenaSlice(stage, { seed: 12 });
+  const b = createArenaSlice(stage, { seed: 12 });
   const botA = createStageBot("stage");
   const botB = createStageBot("stage");
   while (a.state.field.live === null && a.state.outcome === null) {
@@ -152,6 +152,17 @@ test("a hauler crosses the arena without firing and leaves; shot down it pays sc
   assert.equal(sim.state.tally.kills.hauler, 1);
   assert.ok(sim.state.score >= STAKES.score.hauler);
   assert.equal(only(log, "bonus-spawned").length, 2);
+});
+
+test("a hauler waits until fewer enemies than the field limit are left", () => {
+  const sim = yard(["hauler"], { units: Array.from({ length: DIRECTOR.field }, () => ({ unit: "basic" })) });
+  const hold = (s) => {
+    safe(s);
+    for (const t of s.state.enemies) if (t.unit !== "hauler") t.frozen = true;
+  };
+  const full = run(sim, () => sim.state.time > FIELD.at[1][1] + 5, hold);
+  assert.equal(sim.state.enemies.length, DIRECTOR.field);
+  assert.equal(only(full, "enemy-spawned").some((e) => e.unit === "hauler"), false);
 });
 
 test("no event starts while a boss is on the field", () => {

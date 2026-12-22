@@ -28,7 +28,7 @@ function drive(st, { seconds, kill = () => false, progress = () => 0, blocked = 
   for (let k = 0; k < Math.round(seconds / DT); k += 1) {
     const time = k * DT;
     const events = [];
-    const view = { time, dt: DT, active: alive.length, progress: progress(time), span, place: (entry) => (blocked(time, entry) ? null : [0, 0]) };
+    const view = { time, dt: DT, active: alive.length, progress: progress(time), span, random: () => 0, place: (entry) => (blocked(time, entry) ? null : [0, 0]) };
     for (const { entry } of stepDirector(d, st, view, events)) {
       id += 1;
       alive.push({ id, entry, at: time });
@@ -50,12 +50,39 @@ test("the proving stage is a valid two-phase stage with its training roster", ()
   assert.deepEqual(PROVING_STAGE.phases.map((p) => p.objective.kind), ["defend", "hunt"]);
 });
 
-test("campaign reinforcements double the rosters within the original phase caps", () => {
+test("the campaign fields four to six enemies at once and fewer than half of them are basic tanks", () => {
   const campaign = ARENA_REGISTRY.map(({ stage }) => stage);
-  assert.deepEqual(campaign.map(stageRoster), [32, 40, 42, 30, 40, 30, 32, 38, 36, 40]);
+  assert.deepEqual(campaign.map(stageRoster), [36, 42, 42, 33, 45, 37, 33, 56, 42, 42]);
   assert.deepEqual(campaign.map((stage) => stage.phases.map(phaseCap)), [
-    [3, 3], [3, 2], [3, 4], [3, 5], [3, 2], [3, 2], [3, 5], [3, 3], [3, 3], [3, 3, 6],
+    [4, 4], [5, 5], [5, 5], [5, 5], [5, 5], [5, 5], [6, 5], [6, 6], [6, 6], [6, 6, 6],
   ]);
+  const units = campaign.flatMap((stage) => stage.phases.flatMap((phase) => phase.beats.flatMap((beat) => beat.units.map((u) => u.unit))));
+  assert.ok(units.filter((unit) => unit === "basic").length < units.length / 2);
+  for (const unit of ["mortar", "rail", "sapper", "aegis", "ram", "mender"]) assert.ok(units.filter((u) => u === unit).length >= 8, unit);
+});
+
+test("a beat arrives in squads of three through one gate, and a squad waits until two of it fit", () => {
+  const st = stage([{ objective: { kind: "defend" }, cap: 5, beats: [{ id: "all", gates: ["north", "west"], trigger: { at: 0 }, units: unitList(8) }] }]);
+  const d = createDirector();
+  startPhase(d, st, 0, 0);
+  const draws = [0, 0.6, 0];
+  const arrived = [];
+  let active = 0;
+  for (let k = 0; k < Math.round(20 / DT); k += 1) {
+    const time = k * DT;
+    if (Math.abs(time - 10) < DT / 2) active = 3;
+    for (const { entry } of stepDirector(d, st, { time, dt: DT, active, progress: 0, span: 1, random: () => draws.shift(), place: () => [0, 0] }, [])) {
+      active += 1;
+      arrived.push({ time, gate: entry.gate, mates: entry.mates });
+    }
+  }
+  assert.deepEqual(arrived.map((a) => a.mates), [3, 0, 0, 3, 0, 0, 2, 0].slice(0, arrived.length));
+  assert.deepEqual(arrived.slice(0, 6).map((a) => a.gate), ["north", "north", "north", "west", "west", "west"]);
+  const gap = (k) => arrived[k].time - arrived[k - 1].time;
+  for (const k of [1, 2, 4]) assert.ok(Math.abs(gap(k) - DIRECTOR.squad.gap) <= DT + 1e-9, `mate ${k} follows after ${gap(k)} s`);
+  assert.ok(gap(3) >= DIRECTOR.interval - DT, "the next squad keeps its distance");
+  assert.ok(arrived[5].time >= 10, "the third of the squad waits outside a full field");
+  assert.equal(arrived.length, 6, "with four and five on the field no new squad starts");
 });
 
 test("stage validation names a bad roster, gate, role, mark and trigger", () => {
@@ -102,7 +129,7 @@ test("the active count never exceeds the cap, and an empty field brings a reinfo
   for (let k = 1; k < samples.length; k += 1) if (samples[k].queue < samples[k - 1].queue) spawnsAt.push(samples[k].time);
   for (let k = 1; k < spawnsAt.length; k += 1) {
     const prev = samples.find((s) => s.time === spawnsAt[k] - DT);
-    if (prev && prev.active > 0) assert.ok(spawnsAt[k] - spawnsAt[k - 1] >= DIRECTOR.interval - 1e-6, "a field with units on it keeps the interval");
+    if (prev && prev.active > 0) assert.ok(spawnsAt[k] - spawnsAt[k - 1] >= DIRECTOR.squad.gap - 1e-6, "a field with units on it keeps the squad gap");
   }
   assert.equal(log.filter((e) => e.type === "beat-started").length, 1);
 });
@@ -150,11 +177,11 @@ function pacedStage(kind) {
   return stage([
     {
       objective: kind === "hold" ? { kind, zones: [{ name: "z", at: [0, 0], radius: 3, seconds: 24 }] } : { kind },
-      cap: 2,
+      cap: 5,
       beats: [
-        { id: "open", gates: ["north"], trigger: { at: 0 }, units: unitList(3) },
-        { id: "mid", gates: ["north"], trigger: { progress: 0.35 }, units: unitList(4) },
-        { id: "late", gates: ["north"], trigger: { progress: 0.7 }, units: unitList(4) },
+        { id: "open", gates: ["north"], trigger: { at: 0 }, units: unitList(6) },
+        { id: "mid", gates: ["north"], trigger: { progress: 0.35 }, units: unitList(6) },
+        { id: "late", gates: ["north"], trigger: { progress: 0.7 }, units: unitList(6) },
       ],
     },
   ]);
@@ -172,23 +199,24 @@ test("a hold or escort phase releases its roster along the progress bar, so inst
   for (const kind of ["hold", "escort"]) {
     const { d, samples } = drive(pacedStage(kind), { seconds: span, span, kill: (u, time) => time - u.at >= 0.2, progress });
     const at = arrivals(samples);
-    assert.equal(d.spawned, 11, `${kind}: the whole roster arrives before the bar fills`);
+    assert.equal(d.spawned, 18, `${kind}: the whole roster arrives before the bar fills`);
     const byHalf = at.filter((t) => progress(t) < 0.5).length;
-    assert.ok(byHalf <= 7, `${kind}: ${byHalf} of 11 spawned before half the bar`);
-    assert.ok(progress(at.at(-1)) >= 0.8, `${kind}: the last unit arrives at progress ${progress(at.at(-1))}`);
+    assert.ok(byHalf <= 12, `${kind}: ${byHalf} of 18 spawned before half the bar`);
+    assert.ok(progress(at.at(-1)) >= 0.75, `${kind}: the last unit arrives at progress ${progress(at.at(-1))}`);
     const gaps = at.slice(1).map((t, k) => t - at[k]);
-    assert.ok(Math.max(...gaps) <= (span * DIRECTOR.paced.end) / 9 + DT, `${kind}: the longest wait between arrivals is ${Math.max(...gaps)} s`);
+    assert.ok(Math.max(...gaps) <= (span * DIRECTOR.paced.end * DIRECTOR.squad.size) / 13 + DT, `${kind}: the longest wait between arrivals is ${Math.max(...gaps)} s`);
   }
 });
 
-test("a stalled progress bar lets time release one unit ahead of it, and defend, breach and hunt phases are not paced", () => {
+test("a stalled progress bar lets time release one squad ahead of it, and defend, breach and hunt phases are not paced", () => {
   const span = 24;
   const kill = (u, time) => time - u.at >= 0.2;
-  const ahead = DIRECTOR.paced.ahead;
-  assert.equal(drive(pacedStage("hold"), { seconds: 2, span, kill }).d.spawned, 2, "the cap's worth arrives at once");
-  assert.equal(drive(pacedStage("hold"), { seconds: span * DIRECTOR.paced.slack, span, kill }).d.spawned, 2 + ahead, "a bar stuck at zero holds the rest back");
-  assert.equal(drive(pacedStage("escort"), { seconds: span * DIRECTOR.paced.slack, span, kill, progress: () => 0.5 }).d.spawned, 2 + Math.floor((9 * 0.5) / DIRECTOR.paced.end) + ahead);
-  for (const kind of ["defend", "breach", "hunt"]) assert.equal(drive(pacedStage(kind), { seconds: 10, span, kill }).d.spawned, 11, `${kind} is not paced`);
+  const { size } = DIRECTOR.squad;
+  assert.equal(DIRECTOR.paced.ahead, size);
+  assert.equal(drive(pacedStage("hold"), { seconds: 2, span, kill }).d.spawned, 2 * size, "two squads arrive at once");
+  assert.equal(drive(pacedStage("hold"), { seconds: span * DIRECTOR.paced.slack, span, kill }).d.spawned, 3 * size, "a bar stuck at zero holds the rest back");
+  assert.equal(drive(pacedStage("escort"), { seconds: span * DIRECTOR.paced.slack, span, kill, progress: () => 0.5 }).d.spawned, 5 * size);
+  for (const kind of ["defend", "breach", "hunt"]) assert.equal(drive(pacedStage(kind), { seconds: 10, span, kill }).d.spawned, 18, `${kind} is not paced`);
 });
 
 function fastRun(st, phase) {

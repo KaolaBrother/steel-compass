@@ -3,7 +3,7 @@ import { splash } from "./ballistics.mjs";
 import { callAir } from "./loadout.mjs";
 import { findPath } from "./nav.mjs";
 import { spawnPickup } from "./pickups.mjs";
-import { FIELD } from "./tuning.mjs";
+import { DIRECTOR, FIELD } from "./tuning.mjs";
 
 const EPS = 1e-9;
 
@@ -85,6 +85,7 @@ const START = Object.freeze({
   },
   hauler(sim, at, events, hooks) {
     const { ctx, state } = sim;
+    if (state.enemies.length >= DIRECTOR.field) return null;
     const gates = [...ctx.compiled.markers.gates];
     const entry = take(state.field, gates);
     let exit = null;

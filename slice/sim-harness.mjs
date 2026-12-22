@@ -404,6 +404,7 @@ function createSupplyDetour() {
     const drop = sim.state.upgrades.drop;
     if (drop === null || drop.phase !== "ground") return false;
     if (sim.state.intermission !== null) return true;
+    if (sim.state.objective.waiting === true) return false;
     if (asked !== drop.id) {
       asked = drop.id;
       const { x, y } = sim.state.player;
@@ -676,21 +677,26 @@ function escortAction(sim, navigator) {
   const bSafe = bi >= 0 && nav.blocked[bi] === 0 && nav.cost[bi] < Math.min(NAV_COST.molten, NAV_COST.danger);
   const nearB = b !== null && Math.hypot(p.x - b[0], p.y - b[1]) < ARENA_STAGE_SIM.clearProbe;
   const enemyB = b !== null && state.enemies.some((t) => t.sp > 0 && Math.hypot(t.x - b[0], t.y - b[1]) < 2 * TANK.radius + TANK.radius);
-  const engaged = state.objective.waiting && b !== null && bSafe && (nearB || enemyB || navigator.escortSide !== 0 || navigator.escortAhead === true);
+  const hidden = enemyB && !nearB && threat !== null && !ctx.visible(p, threat);
+  const engaged = state.objective.waiting && b !== null && bSafe && !hidden && (nearB || enemyB || navigator.escortSide !== 0 || navigator.escortAhead === true);
   if (engaged) {
-    const px = -convoy.fy;
-    const py = convoy.fx;
+    const next = pathPoint(state.objective, state.objective.distance + ARENA_STAGE_SIM.clearProbe);
+    const step = Math.hypot(next[0] - convoy.x, next[1] - convoy.y) || 1;
+    const fx = (next[0] - convoy.x) / step;
+    const fy = (next[1] - convoy.y) / step;
+    const px = -fy;
+    const py = fx;
     const s = ARENA_STAGE_SIM.convoyGuard;
-    const ahead = (p.x - convoy.x) * convoy.fx + (p.y - convoy.y) * convoy.fy > 0 && Math.hypot(p.x - b[0], p.y - b[1]) >= 2 * TANK.radius;
+    const ahead = (p.x - convoy.x) * fx + (p.y - convoy.y) * fy > 0 && (state.enemies.length === 0 || Math.hypot(p.x - b[0], p.y - b[1]) >= 2 * TANK.radius);
     const clearAt = pathPoint(state.objective, state.objective.distance + ARENA_STAGE_SIM.clearAhead);
     const ci = navCellIndex(ctx.planner.nav, clearAt[0], clearAt[1]);
-    const clearSafe = ci >= 0 && ctx.planner.nav.blocked[ci] === 0 && ctx.planner.nav.cost[ci] < Math.min(NAV_COST.molten, NAV_COST.danger);
+    const clearSafe = Math.hypot(clearAt[0] - b[0], clearAt[1] - b[1]) >= 2 * ARENA_STAGE_SIM.clearProbe && ci >= 0 && ctx.planner.nav.blocked[ci] === 0 && ctx.planner.nav.cost[ci] < Math.min(NAV_COST.molten, NAV_COST.danger);
     if (ahead && clearSafe) {
       goal = { at: clearAt, radius: ARENA_SIM.guardRadius };
       navigator.escortAhead = true;
       navigator.escortSide = 0;
     } else {
-      const spot = (side) => [convoy.x + px * side * s - convoy.fx * 1, convoy.y + py * side * s - convoy.fy * 1];
+      const spot = (side) => [convoy.x + px * side * s - fx, convoy.y + py * side * s - fy];
       const open = (at) => {
         const i = navCellIndex(ctx.planner.nav, at[0], at[1]);
         return i >= 0 && ctx.planner.nav.blocked[i] === 0;
@@ -708,7 +714,11 @@ function escortAction(sim, navigator) {
     navigator.escortSide = 0;
     navigator.escortAhead = false;
   }
-  const move = navigate(ctx.planner, ctx.world, navigator, p, [p, convoy, ...state.enemies], goal, state.time, state.step, null);
+  let move = navigate(ctx.planner, ctx.world, navigator, p, [p, convoy, ...state.enemies], goal, state.time, state.step, null);
+  if (!move && engaged && nearB) {
+    const d = Math.hypot(p.x - b[0], p.y - b[1]) || 1;
+    move = { x: Math.round(((p.x - b[0]) / d) * DRIVE.axisMax), y: Math.round(((p.y - b[1]) / d) * DRIVE.axisMax) };
+  }
   return { move: move ?? { x: 0, y: 0 }, aim: null, assist: false, fire: state.playerFc.target !== null, support };
 }
 
@@ -848,26 +858,26 @@ function stageMode(state) {
   return OBJECTIVE_BOTS.includes(kind) ? kind : "hunter";
 }
 
-function mortarMark(state) {
+function shellMark(state) {
   const p = state.player;
-  const reach = SPECIALS.mortar.blast + TANK.radius + ARENA_STAGE_SIM.dodge;
-  for (const t of state.enemies) {
-    const a = t.attack;
-    if (a?.kind !== "mortar" || a.stage !== "aim") continue;
-    const dx = p.x - a.aim.x;
-    const dy = p.y - a.aim.y;
+  const marks = state.enemies.filter((t) => t.attack?.kind === "mortar" && t.attack.stage === "aim").map((t) => ({ at: t.attack.aim, blast: SPECIALS.mortar.blast }));
+  const field = state.field?.live?.mark;
+  if (field) marks.push({ at: field, blast: field.radius });
+  for (const { at, blast } of marks) {
+    const dx = p.x - at.x;
+    const dy = p.y - at.y;
     const d = Math.hypot(dx, dy);
-    if (d < reach) return d > 1e-6 ? { at: a.aim, ux: dx / d, uy: dy / d } : { at: a.aim, ux: p.fx, uy: p.fy };
+    if (d < blast + TANK.radius + ARENA_STAGE_SIM.dodge) return d > 1e-6 ? { at, blast, ux: dx / d, uy: dy / d } : { at, blast, ux: p.fx, uy: p.fy };
   }
   return null;
 }
 
-function dodgeMortar(sim, navigator, action) {
+function dodgeShells(sim, navigator, action) {
   const { state, ctx } = sim;
-  const mark = state.alive ? mortarMark(state) : null;
+  const mark = state.alive ? shellMark(state) : null;
   if (!mark) return action;
   const p = state.player;
-  const out = SPECIALS.mortar.blast + TANK.radius + 2 * ARENA_STAGE_SIM.dodge;
+  const out = mark.blast + TANK.radius + 2 * ARENA_STAGE_SIM.dodge;
   const goal = { at: [mark.at.x + mark.ux * out, mark.at.y + mark.uy * out], radius: ARENA_STAGE_SIM.padSlack };
   const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], goal, state.time, state.step, null) ?? { x: Math.round(mark.ux * DRIVE.axisMax), y: Math.round(mark.uy * DRIVE.axisMax) };
   return { ...action, move };
@@ -878,7 +888,7 @@ export function createStageBot(bot) {
   const navigator = createNavigator();
   const detour = createSupplyDetour();
   return (sim) => {
-    if (bot === STAGE_BOT) return dodgeMortar(sim, navigator, act(sim, stageMode(sim.state)));
+    if (bot === STAGE_BOT) return dodgeShells(sim, navigator, act(sim, stageMode(sim.state)));
     return act(sim, bot);
   };
   function act(sim, mode) {

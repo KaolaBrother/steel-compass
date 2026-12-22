@@ -13,58 +13,17 @@ import { CARDS } from "./upgrades.mjs";
 const DAY = "2026-01-05";
 const NEXT_DAY = "2026-01-06";
 
-const PHASE_BOTS = Object.freeze({ defend: "defender", escort: "escort", breach: "breach", hold: "hold", hunt: "hunter" });
-
-function stageBot() {
-  const cache = new Map();
-  let lastX = null;
-  let lastY = null;
-  let still = 0;
-  return (sim) => {
-    const mode = PHASE_BOTS[sim.state.objective?.kind] ?? "defender";
-    if (!cache.has(mode)) cache.set(mode, createStageBot(mode));
-    const action = cache.get(mode)(sim);
-    const p = sim.state.player;
-    if (sim.state.upgrades.drop?.phase === "offer") {
-      lastX = null;
-      still = 0;
-      return action;
-    }
-    if (lastX === null || Math.hypot(p.x - lastX, p.y - lastY) > 0.5) {
-      lastX = p.x;
-      lastY = p.y;
-      still = sim.state.time;
-    }
-    if (sim.state.time - still < 6) return action;
-    let goal = null;
-    let best = Infinity;
-    for (const e of sim.state.enemies) {
-      if (!(e.sp > 0)) continue;
-      const d = Math.hypot(e.x - p.x, e.y - p.y);
-      if (d < best) {
-        best = d;
-        goal = e;
-      }
-    }
-    const at = goal ?? sim.state.objective?.markers?.[0] ?? null;
-    if (at === null) return action;
-    const dx = (goal ? at.x : at[0]) - p.x;
-    const dy = (goal ? at.y : at[1]) - p.y;
-    const d = Math.hypot(dx, dy) || 1;
-    return { move: { x: Math.round((dx / d) * 127), y: Math.round((dy / d) * 127) }, aim: { x: Math.round((dx / d) * 127), y: Math.round((dy / d) * 127) }, assist: true, fire: true };
-  };
-}
-
 function play(run, { seconds = 420 } = {}) {
   const sim = run.begin();
   assert.ok(sim !== null, `stage ${run.index + 1} begins`);
   sim.state.player.invincible = Infinity;
   sim.state.player.invincibleSource = null;
   if (sim.state.beacon) sim.state.beacon.invincible = Infinity;
-  const bot = stageBot();
+  const bot = createStageBot("stage");
   const picks = [];
   const limit = Math.round(seconds / SIM.dt);
   for (let k = 0; k < limit && sim.state.outcome === null; k += 1) {
+    sim.state.player.invincible = Infinity;
     if (sim.state.convoy) sim.state.convoy.invincible = Infinity;
     for (const e of stepArenaSlice(sim, bot(sim))) if (e.type === "upgrade-picked") picks.push(e.card);
   }

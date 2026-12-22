@@ -136,6 +136,26 @@ test("a hunter out of contact a few metres from the player behind a wall drives 
   assert.equal(saw, true, "it comes round the wall into sight");
 });
 
+test("a tank that stopped on a lane leaves it only when it has nowhere else to go", () => {
+  const a = yard();
+  const planner = createPlanner(a);
+  planner.nav.lane.fill(1);
+  const { nav } = planner;
+  nav.lane[Math.floor((0 - nav.origin[1]) / nav.cell) * nav.columns + Math.floor((3 - nav.origin[0]) / nav.cell)] = 0;
+  const player = tankIn(planner, 0, "player", "player", -14, 0);
+  const hunter = tankIn(planner, 1, "enemy", "basic", 0, 0);
+  const tanks = [player, hunter];
+  const think = (exit) => {
+    const squad = createSquad(a, planner, { intel: { x: -14, y: 0, fx: 0, fy: 1 } });
+    const brains = [createBrain(hunter, "hauler", createSeededRng(1))];
+    brains[0].exit = exit;
+    thinkSquad(squad, brains, tanks, player, 0, 0, []);
+    return brains[0].goal.at;
+  };
+  assert.deepEqual(think([-14, 0]), [-14, 0], "a live goal is not dropped for the lane");
+  assert.ok(think([0, 0])[0] > 2, "a tank that has arrived clears the lane");
+});
+
 test("no enemy fires before its sight delay and its 0.3 s glint have run", () => {
   for (const seed of [1, 2, 3, 4, 5]) {
     const a = yard();

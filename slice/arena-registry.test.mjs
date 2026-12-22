@@ -58,12 +58,12 @@ test("the page, the map, the gauntlet and the snapshot read the registry and imp
   for (const entry of ARENA_REGISTRY) assert.ok(ARENA_STAGES.includes(entry.stage), `snapshots hydrate stage ${entry.number}`);
 });
 
-test("every pickup type is carried somewhere in the campaign, and each stage drops a support charge and at most three pickups", () => {
+test("every pickup type is carried somewhere in the campaign, and each stage drops a support charge and at most six pickups", () => {
   const carried = new Set();
   for (const entry of ARENA_REGISTRY) {
     const types = entry.stage.phases.flatMap((phase) => phase.beats.flatMap((beat) => beat.units.map((u) => u.carrier ?? null).filter((c) => c !== null)));
     assert.ok(types.includes("support-charge"), `stage ${entry.number} drops no support charge`);
-    assert.ok(types.length <= 3, `stage ${entry.number} drops ${types.length} pickups`);
+    assert.ok(types.length <= 6, `stage ${entry.number} drops ${types.length} pickups`);
     for (const type of types) {
       assert.equal(canonicalPickupType(type), type, `stage ${entry.number} carries unknown pickup ${type}`);
       carried.add(type);

@@ -674,7 +674,7 @@ function live(tank) {
 
 function kill(tank, cause, events, info) {
   if (!live(tank)) return false;
-  return applyDamage(tank, tank.sp, events, { zone: null, shell: null, ...info, cause });
+  return applyDamage(tank, tank.sp * (tank.tough ?? 1), events, { zone: null, shell: null, ...info, cause });
 }
 
 function settled(events, at, p, revision, extra = {}) {
@@ -1066,13 +1066,25 @@ function onDeck(deck, tank) {
   return pointInPolygon(deck, tank.x, tank.y);
 }
 
+function reachBank(world, q, tank) {
+  const [near, far] = dist2(tank, q.from[0], q.from[1]) <= dist2(tank, q.to[0], q.to[1]) ? [q.from, q.to] : [q.to, q.from];
+  const length = Math.hypot(near[0] - far[0], near[1] - far[1]);
+  tank.x = near[0] + ((near[0] - far[0]) / length) * TANK.radius * 1.5;
+  tank.y = near[1] + ((near[1] - far[1]) / length) * TANK.radius * 1.5;
+  tank.vx = 0;
+  tank.vy = 0;
+  placeClear(world, tank);
+}
+
 function collapseBridge(ctx, state, tanks, q, s, events, at, next) {
   setState(s, next);
   if (next === "destroyed") triggered(events, at, s, propPos(q));
   for (const tank of tanks) {
     if (live(tank) && onDeck(q.deck, tank)) kill(tank, "fall", events, { at, x: tank.x, y: tank.y, source: "prop", owner: `prop:${q.id}` });
   }
-  settled(events, at, s, commit(ctx, state, propSolids(ctx, q.id)), propPos(q));
+  const revision = commit(ctx, state, propSolids(ctx, q.id));
+  for (const tank of tanks) if (live(tank) && tank.spFloor === undefined && onDeck(q.deck, tank)) reachBank(ctx.world, q, tank);
+  settled(events, at, s, revision, propPos(q));
 }
 
 function overlaps(ctx, ids, tank) {
@@ -1206,7 +1218,7 @@ function stepCover(ctx, state, events, at) {
   }
 }
 
-function onActiveDeck(ctx, x, y) {
+export function onActiveDeck(ctx, x, y) {
   for (const p of ctx.arena.props) {
     if (!p.deck) continue;
     if (!ctx.isActive(p.deckSolid ?? p.solids[0])) continue;

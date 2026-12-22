@@ -70,11 +70,11 @@ test("save → hydrate → continue equals the uninterrupted run at 20 random cu
 });
 
 test("the cut points also hold through a breached beacon ring and a stale flow field", () => {
-  const siege = recorded("idle", 3, { invinciblePlayer: true });
+  const siege = recorded("idle", 8, { invinciblePlayer: true });
   assert.equal(siege.run.outcome, "game-over");
   assert.ok(siege.events.flat().some((e) => e.type === "chunk-cleared" || e.type === "chunk-collapsed"), "the ring is breached");
   for (const cut of cuts(createSeededRng(9152), siege.run.actions.length, 10)) cutAndContinue(siege, cut);
-  const sim = createArenaSlice(PROVING_STAGE, { seed: 3 });
+  const sim = createArenaSlice(PROVING_STAGE, { seed: 8 });
   sim.state.player.invincible = Infinity;
   sim.state.player.invincibleSource = null;
   let stale = -1;

@@ -62,7 +62,7 @@ function onRing(r, degrees) {
 
 export const COLONNADE = Object.freeze([10, 26.7, 43.3, 60, 76.7, 93.3, 110].map((a) => Object.freeze(onRing(16, a))));
 export const PILLAR_RADIUS = 0.55;
-export const WINCH_SP = 240;
+export const WINCH_SP = 170;
 
 export const WINCH_HOUSES = Object.freeze([
   Object.freeze({ name: "西绞盘房", at: Object.freeze([-17.5, -9.5]), facing: Object.freeze([1, 0.55]) }),
@@ -126,26 +126,26 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
   name: "钢铁城门 · 破绞盘 · 导弹元帅",
   arena: STAGE_07,
   level: 7,
-  par: 160,
+  par: 175,
   medals: STAGE_07_MEDALS,
   aces: 0.12,
   events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
   phases: [
     {
       objective: { kind: "breach", points: WINCH_HOUSES.map((w) => ({ name: w.name, at: [...w.at], facing: [...w.facing], sp: WINCH_SP, form: "winch", armor: "heavy" })) },
-      cap: 3,
+      cap: 6,
       beats: [
-        { id: "gate-guard", gates: ["north", "east-postern"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "fast" }] },
-        { id: "gallery-guns", gates: ["west-postern", "sally"], trigger: { at: 20 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "assault", carrier: "support-charge" }] },
-        { id: "sortie", gates: ["north"], trigger: { at: 35 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "assault" }, { unit: "fast" }] },
-        { id: "mortar-line", gates: ["east-postern"], trigger: { at: 50 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "basic", role: "assault", carrier: "repair" }] },
-        { id: "relief", gates: ["north", "west-postern"], trigger: { at: 65 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
-        { id: "last-stand", gates: ["north", "sally", "east-postern"], trigger: { at: 80 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }, { unit: "basic", role: "hunter", carrier: "shield" }] },
-        { id: "postern", gates: ["west-postern", "east-postern"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "arcade", gates: ["north", "sally"], trigger: { at: 65 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "crossing", gates: ["sally", "west-postern"], trigger: { at: 75 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
-        { id: "gate-rush", gates: ["east-postern", "north"], trigger: { at: 85 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "reserve", gates: ["sally", "east-postern"], trigger: { at: 95 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "gate-guard", gates: ["north", "east-postern"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "gallery-guns", gates: ["west-postern", "sally"], trigger: { at: 12 }, units: [{ unit: "rail", sp: 4 }, { unit: "aegis", sp: 6 }, { unit: "basic", role: "assault", sp: 2, carrier: "support-charge" }] },
+        { id: "sortie", gates: ["north"], trigger: { at: 24 }, units: [{ unit: "mender", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }, { unit: "fast", sp: 2 }] },
+        { id: "mortar-line", gates: ["east-postern"], trigger: { at: 36 }, units: [{ unit: "mortar", sp: 4 }, { unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }] },
+        { id: "relief", gates: ["north", "west-postern"], trigger: { at: 48 }, units: [{ unit: "ram", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
+        { id: "last-stand", gates: ["north", "sally", "east-postern"], trigger: { at: 60 }, units: [{ unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "shield" }] },
+        { id: "postern", gates: ["west-postern", "east-postern"], trigger: { progress: 0.5 }, units: [{ unit: "aegis", sp: 6 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
+        { id: "arcade", gates: ["north", "sally"], trigger: { at: 72 }, units: [{ unit: "mortar", sp: 4 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "crossing", gates: ["sally", "west-postern"], trigger: { at: 84 }, units: [{ unit: "rail", sp: 4 }, { unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "gate-rush", gates: ["east-postern", "north"], trigger: { at: 96 }, units: [{ unit: "ram", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "reserve", gates: ["sally", "east-postern"], trigger: { at: 108 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }] },
       ],
     },
     {

@@ -8,14 +8,14 @@ const EPS = 1e-9;
 export const CARDS = Object.freeze([
   Object.freeze({ id: "ap-core", family: "firepower", shells: true, name: "穿甲弹芯", en: "AP core", text: "every front multiplier improves one class: a Heavy's front takes ×0.5 instead of bouncing", desc: "正面伤害各提升一级：重坦正面受 ×0.5，不再跳弹", more: "every front multiplier improves one more class", moreDesc: "正面伤害再提升一级" }),
   Object.freeze({ id: "he-shells", family: "firepower", shells: true, name: "高爆弹", en: "HE shells", text: "2 m splash; a masonry chunk breaks in one hit", desc: "2 米溅射；一发击碎一块砖石", more: "the splash grows by 0.6 m", moreDesc: "溅射范围再大 0.6 米" }),
-  Object.freeze({ id: "double-tap", family: "firepower", shells: true, name: "双发装填", en: "Double tap", text: "two-round burst; reload +25 %", desc: "两发连射；装填 +25%", more: "three rounds a burst", moreDesc: "改为三发连射" }),
+  Object.freeze({ id: "double-tap", family: "firepower", shells: true, name: "双发装填", en: "Double tap", text: "two-round burst; reload +25 %", desc: "两发连射；装填 +25%", more: "three rounds a burst; reload +75 % in all", moreDesc: "改为三发连射；装填共 +75%" }),
   Object.freeze({ id: "bank-shot", family: "firepower", shells: true, name: "跳弹大师", en: "Bank shot", text: "one more bounce; a bounced shell deals ×1.5", desc: "多弹跳一次；跳弹伤害 ×1.5", more: "one more bounce; the bounce pays another ×0.25", moreDesc: "再多弹一次；跳弹伤害再 +25%" }),
   Object.freeze({ id: "tuned-engine", family: "mobility", name: "强化引擎", en: "Tuned engine", text: "+15 % speed; the back-step runs at full speed", desc: "速度 +15%；倒车也全速", more: "another 8 % speed", moreDesc: "速度再 +8%" }),
   Object.freeze({ id: "wide-tracks", family: "mobility", name: "稳定履带", en: "Wide tracks", text: "ignores grip and slope penalties", desc: "无视抓地与坡度减速" }),
   Object.freeze({ id: "fast-traverse", family: "mobility", name: "快速炮塔", en: "Fast traverse", text: "+50 % turret speed; reload −15 %", desc: "炮塔转速 +50%；装填 −15%", more: "another 25 % turret speed; reload shorter again", moreDesc: "炮塔转速再 +25%；装填再缩短" }),
   Object.freeze({ id: "side-skirts", family: "protection", name: "侧裙装甲", en: "Side skirts", text: "side hits count as frontal", desc: "侧面受击按正面计算" }),
-  Object.freeze({ id: "repair-drone", family: "protection", name: "维修无人机", en: "Repair drone", text: "1 SP back every 6 s after 4 s without a hit", desc: "4 秒未受击后，每 6 秒回复 1 点耐久", more: "repairs come 1.5 s sooner", moreDesc: "回复间隔再缩短 1.5 秒" }),
-  Object.freeze({ id: "reactive-plate", family: "protection", name: "应急护盾", en: "Reactive plate", text: "absorbs the first hit after 10 s unhit", desc: "10 秒未受击后，挡下下一次命中", more: "recharges 2.5 s sooner", moreDesc: "充能再缩短 2.5 秒" }),
+  Object.freeze({ id: "repair-drone", family: "protection", name: "维修无人机", en: "Repair drone", text: "1 SP back every 6 s after 4 s without a hit", desc: "4 秒未受击后，每 6 秒回复 1 点耐久", more: "repairs come 1 s sooner", moreDesc: "回复间隔再缩短 1 秒" }),
+  Object.freeze({ id: "reactive-plate", family: "protection", name: "应急护盾", en: "Reactive plate", text: "absorbs the first hit after 10 s unhit", desc: "10 秒未受击后，挡下下一次命中", more: "recharges 1.5 s sooner", moreDesc: "充能再缩短 1.5 秒" }),
   Object.freeze({ id: "mines", family: "battlefield", name: "地雷", en: "Mines", text: "the ability button also drops a mine; three charges", desc: "技能键同时布雷；共三枚", more: "three more mines a stage", moreDesc: "每关再多三枚" }),
   Object.freeze({ id: "demolition", family: "battlefield", name: "爆破专家", en: "Demolition", text: "barrels and dumps the player sets off reach 40 % further and do not hurt the player", desc: "自己引爆的油桶与弹药堆范围 +40%，且不伤自己", more: "another 40 % reach", moreDesc: "引爆范围再 +40%" }),
 ]);
@@ -158,7 +158,7 @@ function deriveMods(player, picked) {
   m.slope = m.grip;
   const traverse = level("fast-traverse");
   m.turret = traverse > 0 ? atLevel(U.fastTraverse.turret, traverse) : 1;
-  m.reloadCard = (traverse > 0 ? atLevel(U.fastTraverse.reload, traverse) : 1) * (tap > 0 ? U.doubleTap.reload : 1);
+  m.reloadCard = (traverse > 0 ? atLevel(U.fastTraverse.reload, traverse) : 1) * (tap > 0 ? atLevel(U.doubleTap.reload, tap) : 1);
   m.sideAsFront = level("side-skirts") > 0;
   m.demolition = level("demolition");
 }

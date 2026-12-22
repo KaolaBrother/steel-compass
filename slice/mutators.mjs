@@ -109,7 +109,7 @@ function mirrorProp(p, mx, mv) {
   const out = { ...p };
   for (const key of ["at", "post", "from", "to"]) if (Array.isArray(out[key])) out[key] = mx(out[key]);
   if (out.prop === "ammo-dump") out.angle = -out.angle;
-  if (out.prop === "topple") out.falls = out.falls.map(mx);
+  if (out.prop === "topple") out.falls = out.falls.map(mv);
   if (out.prop === "emplacement") out.facing = mv(out.facing);
   if (out.prop === "turntable") {
     out.axis = mv(out.axis);

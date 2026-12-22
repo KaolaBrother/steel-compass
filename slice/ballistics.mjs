@@ -418,7 +418,8 @@ export function applyDamage(tank, damage, events, info) {
     return false;
   }
   const floored = tank.spFloor !== undefined;
-  const dealt = floored && tank.sp - tank.spFloor < damage ? Math.max(0, tank.sp - tank.spFloor) : damage;
+  const worn = tank.tough ? damage / tank.tough : damage;
+  const dealt = floored && tank.sp - tank.spFloor < worn ? Math.max(0, tank.sp - tank.spFloor) : worn;
   const sp = tank.sp - dealt;
   tank.sp = sp > 0 ? sp : 0;
   events.push({ type: "tank-hit", ...info, target: tank.id, faction: tank.faction, damage: dealt, sp: tank.sp, blocked: false });

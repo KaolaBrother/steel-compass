@@ -1,6 +1,6 @@
 import { arenaRevision, compileArena, navCellCentre, navCellIndex } from "./arena/compile.mjs";
 import { canSee } from "./ai/perception.mjs";
-import { createDirector, phaseMarks, phaseSpent, progressPaced, startPhase, stepDirector } from "./ai/director.mjs";
+import { createDirector, phaseMarks, phaseSpent, progressPaced, squadRoom, startPhase, stepDirector } from "./ai/director.mjs";
 import { createBrain, createSquad, fireSquad, releaseToken, roleOf, rolesOf, thinkSquad, twinsApart, twinsTogether } from "./ai/roles.mjs";
 import { aceBonus, aceTrait, crownAce, stepAces } from "./aces.mjs";
 import { armTank, createShellState, fireShell, splash, stepShells } from "./ballistics.mjs";
@@ -19,10 +19,10 @@ import { burstRams, stepSpecialists } from "./specialists.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createField, spillGifts, stepField } from "./field-events.mjs";
 import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, UPGRADES, difficultyKey, difficultyPace } from "./tuning.mjs";
+import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { applyBuild, createUpgradeState, createUpgrades, killSupply, normalizeBuild, oweSupply, settleSupply, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
-import { createWorldProps, createWorldPropsState, stepWorldProps } from "./world-props.mjs";
+import { createWorldProps, createWorldPropsState, onActiveDeck, stepWorldProps } from "./world-props.mjs";
 
 const EPS = 1e-9;
 const compiledArenas = new WeakMap();
@@ -225,7 +225,7 @@ function beginPhase(sim, index, events) {
     state.strongpoints = state.objective.points.map((pt) => {
       const s = createStrongpoint(ctx.world, pt, { id: state.nextId });
       state.nextId += 1;
-      return s;
+      return harden(state, s);
     });
     state.squad.objective = state.strongpoints.length > 0 ? [state.strongpoints[0].x, state.strongpoints[0].y] : null;
     state.squad.target = null;
@@ -283,9 +283,10 @@ function placeEnemy(sim, entry) {
   const nav = ctx.planner.nav;
   const gates = entry.gates.map((name) => ctx.compiled.markers.gates.find((g) => g.name === name).at);
   const tanks = liveTanks(state);
-  const start = Math.floor(ctx.random() * gates.length);
+  const start = entry.gate ? entry.gates.indexOf(entry.gate) : Math.floor(ctx.random() * gates.length);
+  const each = Math.ceil(DIRECTOR.spawnTries / gates.length);
   for (let tries = 0; tries < DIRECTOR.spawnTries; tries += 1) {
-    const [gx, gy] = gates[(start + tries) % gates.length];
+    const [gx, gy] = gates[(start + Math.floor(tries / each)) % gates.length];
     const x = gx + (ctx.random() * 2 - 1) * DIRECTOR.spawnSpread;
     const y = gy + (ctx.random() * 2 - 1) * DIRECTOR.spawnSpread;
     const i = navCellIndex(nav, x, y);
@@ -294,6 +295,13 @@ function placeEnemy(sim, entry) {
     return [x, y];
   }
   return null;
+}
+
+function harden(state, tank) {
+  const [free, most] = VETERANS.cards;
+  const extra = Math.min(state.build?.length ?? 0, most) - free;
+  if (extra > 0) tank.tough = 1 + VETERANS.tough * extra;
+  return tank;
 }
 
 function spawnEnemy(sim, entry, [x, y], events) {
@@ -307,6 +315,7 @@ function spawnEnemy(sim, entry, [x, y], events) {
     tank.sp = entry.sp;
     tank.spMax = entry.sp;
   }
+  harden(state, tank);
   if (entry.carrier) tank.carrier = entry.carrier;
   const pace = difficultyPace(state.difficulty);
   if (pace) tank.pace = { speed: pace.speed, turret: pace.turret };
@@ -348,6 +357,20 @@ function duelBoss(state) {
   return state.enemies.find((t) => t.id === duel.boss) ?? null;
 }
 
+function bossSpot(state, duel) {
+  const [gx, gy] = duel.gate;
+  const dx = duel.floor[0] - gx;
+  const dy = duel.floor[1] - gy;
+  const length = Math.sqrt(dx * dx + dy * dy);
+  const tanks = liveTanks(state);
+  for (let along = 0; along <= length; along += TANK.radius) {
+    const x = gx + (dx / length) * along;
+    const y = gy + (dy / length) * along;
+    if (!tanks.some((t) => (t.x - x) * (t.x - x) + (t.y - y) * (t.y - y) < DIRECTOR.spawnGap * DIRECTOR.spawnGap)) return [x, y];
+  }
+  return null;
+}
+
 function stepDuelArrival(sim, events) {
   const { ctx, state } = sim;
   const duel = state.duel;
@@ -364,14 +387,14 @@ function stepDuelArrival(sim, events) {
   if (duel.stage !== "incoming") return;
   duel.t += SIM.dt;
   if (duel.t < DUEL.incoming - EPS) return;
-  const [gx, gy] = duel.gate;
-  if (liveTanks(state).some((t) => (t.x - gx) * (t.x - gx) + (t.y - gy) * (t.y - gy) < DIRECTOR.spawnGap * DIRECTOR.spawnGap)) return;
+  const spot = bossSpot(state, duel);
+  if (spot === null) return;
   const id = state.nextId;
   state.nextId += 1;
-  const boss = bossKind(duel.encounter).create(ctx.world, duel.gate, { id, heading: [duel.floor[0] - gx, duel.floor[1] - gy] });
+  const boss = bossKind(duel.encounter).create(ctx.world, spot, { id, heading: [duel.floor[0] - spot[0], duel.floor[1] - spot[1]] });
   const pace = difficultyPace(state.difficulty);
   if (pace) boss.pace = { speed: pace.speed, turret: pace.turret, glint: pace.glint, reload: pace.reload };
-  state.enemies.push(boss);
+  state.enemies.push(harden(state, boss));
   duel.boss = id;
   duel.stage = "entrance";
   duel.t = 0;
@@ -509,10 +532,10 @@ function playerReload(state) {
 }
 
 function supplySpot(sim, tank) {
-  const { planner } = sim.ctx;
+  const { planner, props } = sim.ctx;
   const { player } = sim.state;
   const i = navCellIndex(planner.nav, tank.x, tank.y);
-  if (i < 0 || planner.nav.blocked[i] !== 0) return null;
+  if (i < 0 || planner.nav.blocked[i] !== 0 || onActiveDeck(props, tank.x, tank.y)) return null;
   return findPath(planner, [player.x, player.y], [tank.x, tank.y]) === null ? null : [tank.x, tank.y];
 }
 
@@ -746,6 +769,7 @@ export function stepArenaSlice(sim, input = null) {
       active: state.enemies.length,
       progress: state.objective.progress,
       span: objectiveSpan(state.objective),
+      random: ctx.random,
       place: (entry) => placeEnemy(sim, entry),
     };
     for (const { entry, tank } of stepDirector(state.director, stage, view, events)) spawnEnemy(sim, entry, tank, events);
@@ -753,8 +777,7 @@ export function stepArenaSlice(sim, input = null) {
   }
   const all = liveTanks(state);
   const beacon = state.objective.kind === "defend" ? state.beacon : null;
-  const extraTargets = [beacon, state.convoy, ...state.strongpoints].filter(Boolean);
-  const allTargets = extraTargets.length > 0 ? [...all, ...extraTargets] : all;
+  const allTargets = beacon ? [...all, beacon] : all;
   if (state.objective.kind === "escort" && state.convoy) {
     state.squad.objective = [state.convoy.x, state.convoy.y];
   }
@@ -893,10 +916,9 @@ function gateMarkers(sim) {
   const opening = front !== null
     && state.intermission === null
     && !progressPaced(state.director, sim.stage, { progress: state.objective.progress, time: state.time, span: objectiveSpan(state.objective) })
-    && active < state.director.cap
+    && squadRoom(state.director, active)
     && (active === 0 || state.director.timer <= DIRECTOR.gateWarning + EPS);
-  const soon = new Set(opening ? front.gates : []);
-  return ctx.compiled.markers.gates.map((gate) => ({ name: gate.name, state: soon.has(gate.name) ? "warning" : "idle" }));
+  return ctx.compiled.markers.gates.map((gate) => ({ name: gate.name, state: opening && gate.name === front.gate ? "warning" : "idle" }));
 }
 
 function zoneMarkers(sim) {
