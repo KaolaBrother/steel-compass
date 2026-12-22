@@ -5,7 +5,26 @@
   "level": 2,
   "score": 800,
   "lives": 3,
-  "medalEvents": [],
+  "medalEvents": [
+    {
+      "type": "tank-hit",
+      "at": 6.133333333333333,
+      "x": 2.6653486974882794,
+      "y": -16.955708195160696,
+      "cause": "shell",
+      "zone": "front",
+      "shell": 1,
+      "bounced": false,
+      "originTier": 0,
+      "source": "enemy",
+      "owner": 2,
+      "target": 1,
+      "faction": "player",
+      "damage": 1,
+      "sp": 9,
+      "blocked": false
+    }
+  ],
   "arena": {
     "version": 2,
     "kind": "arena",
@@ -654,7 +673,12 @@
             11,
             2
           ],
-          "dropsLeft": 1,
+          "dropsLeft": 3,
+          "due": 0,
+          "kills": [
+            7,
+            18
+          ],
           "nextDrop": 1,
           "nextMine": 1,
           "drop": null,

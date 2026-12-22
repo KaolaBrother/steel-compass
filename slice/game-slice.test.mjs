@@ -11,7 +11,7 @@ import { ARENA_BOTS, ARENA_SIM, CAMPAIGN_SIM, STAGE_BOT, createStageBot, formatA
 import { STAKES } from "./stakes.mjs";
 import { hitWarned } from "./objectives.mjs";
 import { threatAhead } from "./fire-control.mjs";
-import { DIRECTOR, DRIVE, HULLS, SIM, SPECIALS, STAGE, SUPPORT, TANK } from "./tuning.mjs";
+import { DIRECTOR, DRIVE, HULLS, SIM, SPECIALS, STAGE, SUPPORT, TANK, UPGRADES } from "./tuning.mjs";
 
 const DT = SIM.dt;
 const LIMIT = Math.round(300 / DT);
@@ -46,6 +46,9 @@ test("the scripted two-phase stage clears headless: defend, supply pick, hunt, r
     "supply-landed",
     "upgrade-offered",
     "upgrade-picked",
+    "supply-landed",
+    "upgrade-offered",
+    "upgrade-picked",
     "phase-changed",
     "level-complete",
   ]);
@@ -55,7 +58,7 @@ test("the scripted two-phase stage clears headless: defend, supply pick, hunt, r
   assert.ok(done.stars >= 1);
   assert.equal(done.score, sim.state.score);
   assert.ok(sim.state.score > 0);
-  assert.equal(sim.state.upgrades.picked.length, 1);
+  assert.equal(sim.state.upgrades.picked.length, 2, "one for the seventh kill, one between the phases");
   assert.equal(sim.state.phase, 1);
   const spawned = log.filter((e) => e.type === "enemy-spawned");
   assert.ok(spawned.some((e) => e.marked), "the hunt target is spawned and marked");
@@ -188,7 +191,7 @@ test("an open supply offer pauses the world until the pick", () => {
   let offered = null;
   for (let k = 0; k < LIMIT && fresh.state.outcome === null && !offered; k += 1) {
     const events = stepArenaSlice(fresh, hunter(fresh));
-    if (events.some((e) => e.type === "upgrade-offered")) offered = fresh;
+    if (fresh.state.intermission !== null && events.some((e) => e.type === "upgrade-offered")) offered = fresh;
   }
   assert.ok(offered, "the bot reaches the supply drop");
   const step = offered.state.step;
@@ -362,4 +365,20 @@ test("the enemy jams the campaign sweep found stay under the stall limit: a brea
     const r = runArenaStage({ stage: ARENA_REGISTRY[number - 1].stage, bot, seed, seconds: ARENA_SIM.seconds, sweep: true, invinciblePlayer: true });
     assert.ok(r.sweep.maxStall <= ARENA_SIM.stallLimit, `stage ${number} ${bot} seed ${seed}: ${r.sweep.maxStall.toFixed(2)} s`);
   }
+});
+
+test("a stage hands out three supplies, starts from the carried build and remembers it", () => {
+  for (const { number, stage } of ARENA_REGISTRY) {
+    const { upgrades } = createArenaSlice(stage, { seed: number }).state;
+    assert.equal(upgrades.dropsLeft, UPGRADES.supplies, `stage ${number}`);
+    assert.equal(upgrades.kills.length, UPGRADES.supplies - (stage.phases.length - 1));
+  }
+  const plain = createArenaSlice(PROVING_STAGE, { seed: 4 });
+  assert.equal("build" in plain.state, false, "a stage without a build keeps its state as it was");
+  const build = ["tuned-engine", "mines", "tuned-engine"];
+  const sim = createArenaSlice(PROVING_STAGE, { seed: 4, build: [...build, "gone"] });
+  assert.deepEqual(sim.state.build, build);
+  assert.deepEqual(sim.state.upgrades.picked, build);
+  assert.equal(sim.state.player.mods.speed, UPGRADES.tunedEngine.speed[1]);
+  assert.equal(sim.state.upgrades.mineCharges, UPGRADES.mines.charges);
 });

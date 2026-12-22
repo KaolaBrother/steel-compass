@@ -8,7 +8,7 @@ import { createSeededRng } from "./bomber-pass.mjs";
 import { createFireControl, stepFireControl } from "./fire-control.mjs";
 import { pointInPolygon } from "./geom.mjs";
 import { createTank, stepTanks, tierAt } from "./kinematics.mjs";
-import { createPlanner, lineOfSight } from "./nav.mjs";
+import { createPlanner, findPath, lineOfSight } from "./nav.mjs";
 import { ARMOUR, CROWN, DRIVE, DUEL, FIRE, NAV_COST, OBJECTIVES, SIM as STEP, SPECIALS, STALL, TANK, TOKENS, UNITS } from "./tuning.mjs";
 import { DUEL_SPECS } from "./duel.mjs";
 import { CARDS } from "./upgrades.mjs";
@@ -358,6 +358,7 @@ export const ARENA_STAGE_SIM = Object.freeze({
   seedBase: 1,
   guardShare: 0.5,
   supplyReach: 0.5,
+  supplyDetour: 30,
   huntPicks: Object.freeze(["ap-core", "bank-shot", "fast-traverse"]),
   escortReach: 12,
   circleCos: -0.5,
@@ -394,6 +395,23 @@ function frontAction(sim, navigator) {
   const move = navigate(ctx.planner, ctx.world, navigator, p, [p, ...state.enemies], goal, state.time, state.step, null) ?? faceMove(p, boss.x - p.x, boss.y - p.y) ?? { x: 0, y: 0 };
   const { aim, aligned } = stageAim(p, boss);
   return { move, aim, assist: true, fire: aligned };
+}
+
+function createSupplyDetour() {
+  let asked = null;
+  let worth = false;
+  return (sim) => {
+    const drop = sim.state.upgrades.drop;
+    if (drop === null || drop.phase !== "ground") return false;
+    if (sim.state.intermission !== null) return true;
+    if (asked !== drop.id) {
+      asked = drop.id;
+      const { x, y } = sim.state.player;
+      const path = findPath(sim.ctx.planner, [x, y], [drop.x, drop.y]);
+      worth = path !== null && path.points.slice(1).reduce((sum, p, k) => sum + Math.hypot(p[0] - path.points[k][0], p[1] - path.points[k][1]), 0) <= ARENA_STAGE_SIM.supplyDetour;
+    }
+    return worth;
+  };
 }
 
 function stageGoal(mode, sim) {
@@ -858,6 +876,7 @@ function dodgeMortar(sim, navigator, action) {
 export function createStageBot(bot) {
   if (bot !== STAGE_BOT && bot !== "unarmed" && !ARENA_BOTS.includes(bot) && !OBJECTIVE_BOTS.includes(bot) && !DUEL_BOTS.includes(bot)) throw new Error(`unknown arena bot ${bot}`);
   const navigator = createNavigator();
+  const detour = createSupplyDetour();
   return (sim) => {
     if (bot === STAGE_BOT) return dodgeMortar(sim, navigator, act(sim, stageMode(sim.state)));
     return act(sim, bot);
@@ -872,7 +891,7 @@ export function createStageBot(bot) {
     if (mode === "idle" || mode === "unarmed" || !state.alive) return { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
     if (mode === "front") return frontAction(sim, navigator);
     if ((mode === "defender" || mode === "hunter" || OBJECTIVE_BOTS.includes(mode)) && state.objective.kind === "hunt" && state.intermission === null && (state.upgrades.drop?.phase ?? "none") !== "ground") return huntAction(sim, navigator);
-    if (OBJECTIVE_BOTS.includes(mode) && state.objective.kind === mode) {
+    if (OBJECTIVE_BOTS.includes(mode) && state.objective.kind === mode && !detour(sim)) {
       if (mode === "escort") return escortAction(sim, navigator);
       if (mode === "breach") return breachAction(sim, navigator);
       return holdAction(sim, navigator);

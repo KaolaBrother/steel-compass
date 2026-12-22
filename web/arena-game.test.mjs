@@ -17,7 +17,7 @@ import { compileArena } from "../slice/arena/compile.mjs";
 import { COURTYARD_LOOK } from "./arena/courtyard.mjs";
 import { ARENA_FLOW, createArenaFlow } from "./arena/flow.mjs";
 import { buildWorldLayers, createWorldMeshes } from "./arena/world-mesh.mjs";
-import { arenaIntroModel, arenaResultsModel } from "./arena/screens.mjs";
+import { arenaIntroModel, arenaResultsModel, buildModel } from "./arena/screens.mjs";
 import { cameraBasis, createArenaSession, hudInput, offeredCards, screenToGround, worldToScreen } from "./arena/session.mjs";
 import { ARENA_HINT_IDS, ARENA_HINT_TIMING, ARENA_HINTS, anchorTank, createArenaTeaching, createHintLayer, hintText } from "./arena/teaching.mjs";
 import { createArenaRecords } from "./arena/records.mjs";
@@ -179,6 +179,18 @@ test("a cleared stage 1 gives a results model with stars and the tally", () => {
   assert.ok(model.stars >= 1);
   assert.equal(model.total, state.score);
   assert.ok(model.rows.length >= 1);
+});
+
+test("the intro and the results list the build one chip a card, with its level", () => {
+  const build = ["mines", "ap-core", "mines", "wide-tracks"];
+  assert.deepEqual(buildModel(build).map((c) => [c.id, c.family, c.level, c.max]), [
+    ["ap-core", "firepower", 1, 2],
+    ["wide-tracks", "mobility", 1, 1],
+    ["mines", "battlefield", 2, 3],
+  ]);
+  const session = createArenaSession(STAGE_01_ENCOUNTER, { seed: 2, build });
+  assert.deepEqual(arenaIntroModel(STAGE_01_ENCOUNTER, { title: "", build: session.sim.state.upgrades.picked }).build, buildModel(build));
+  assert.deepEqual(arenaIntroModel(STAGE_01_ENCOUNTER, { title: "" }).build, []);
 });
 
 test("each teaching beat shows once: driving, aiming, the back-step and armour facing", () => {

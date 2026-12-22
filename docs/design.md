@@ -109,6 +109,21 @@ shooter stands on, so it is turned by the front and counts on a track, a rack or
 like any other hit. Other blasts (barrels, mines, bombs) still do nothing to fortress plate. A
 heavy-shell pickup also lets the next three Railgun beams read side armour on a front hit.
 
+A stage pays three supplies (`UPGRADES.supplies` and `UPGRADES.kills` in
+[`slice/tuning.mjs`](../slice/tuning.mjs)): one in every intermission between
+objectives, and the rest at kill counts. A kill supply lands on the wreck when that spot
+can be driven to and at a supply point otherwise, and a supply that comes due while another is out
+waits its turn, so two never lie on the field together. A picked card goes back into the deck until
+it reaches its top level in `UPGRADES.levels`; each level is a row of that card's table, and every
+modifier is recomputed from the list of picks. An offer leans towards the families already picked
+(`familyPull`, counted up to `familyCap`), so a build gathers a style without closing the others.
+
+The picks stay for the campaign. A cleared stage records them, the next stage starts with them, and
+a lost or restarted stage starts again from the build it was entered with. The mission card and the
+results list the build with its levels. The Gauntlet carries its own build from stage to stage.
+Because a supply can open an offer in the middle of a fight, the offer ignores clicks, confirm keys
+and button A for its first 350 ms and never takes a held one; the number keys answer at once.
+
 A supply offer holds only cards the equipped gun can use: the four firepower cards act on direct
 shells, so they are never offered to the Howitzer or the Railgun (`cardFits` in
 [`slice/upgrades.mjs`](../slice/upgrades.mjs)). An HE shell's blast spares the player's own side,

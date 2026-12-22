@@ -107,7 +107,7 @@ export const STAGE_05 = arena({
     beacon: null,
     gates: [gate("west", [-24, 0]), gate("east", [24, 3]), gate("south", [2, 19])],
     perches: [[-14, -16]],
-    supply: [[-4, -16], [5, -2]],
+    supply: [[-6, -17], [5, -2]],
     objectives: [BATTERY_W, BATTERY_E, KEEP],
     convoy: [],
   },

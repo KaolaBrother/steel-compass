@@ -1,4 +1,5 @@
 import { iconSvg } from "../icons.mjs";
+import { CARDS, cardLevel, cardMax } from "../../slice/upgrades.mjs";
 import { ENEMY_LOOKS, resultsModel, tallyDuration, tallyFrame } from "../stage-flow.mjs";
 import { createTallyView } from "../stage-panels.mjs";
 import { createQualityControl } from "./quality-control.mjs";
@@ -10,6 +11,8 @@ export const ARENA_SCREEN_LABELS = Object.freeze({
   stars: "星级",
   medals: "勋章",
   mutatorActive: "生效中",
+  build: "当前强化",
+  buildLevel: (n) => `${n}级`,
   newType: "新",
   complete: "关卡完成！",
   over: "游戏结束",
@@ -47,7 +50,16 @@ export const OBJECTIVE_FACES = Object.freeze({
 
 const FALLBACK_LOOK = Object.freeze({ name: "敌军", icon: "tank", does: "shell" });
 
-export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [] }) {
+export function buildModel(picked) {
+  const out = [];
+  for (const card of CARDS) {
+    const level = cardLevel(picked, card.id);
+    if (level > 0) out.push({ id: card.id, name: card.name, family: card.family, level, max: cardMax(card.id) });
+  }
+  return out;
+}
+
+export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [], build = [] }) {
   const counts = new Map();
   for (const phase of stage.phases) {
     for (const beat of phase.beats) {
@@ -58,6 +70,7 @@ export function arenaIntroModel(stage, { title, hour = "sunrise", mutators = [] 
     title,
     hour,
     mutators,
+    build: buildModel(build),
     roster: [...counts].map(([kind, count]) => {
       const look = ENEMY_LOOKS[kind] ?? FALLBACK_LOOK;
       return { kind, count, name: look.name, icon: look.icon };
@@ -78,6 +91,7 @@ export function arenaResultsModel(state, { medals = [], mutators = [], newBestSc
     }),
     medals,
     mutators,
+    build: buildModel(state.upgrades.picked),
   };
 }
 
@@ -178,6 +192,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   const timeRow = node(card, "tally-time", "p");
   const medalHost = node(card, "arena-medals");
   const mutatorHost = node(card, "arena-mutators");
+  const buildHost = node(card, "arena-build");
   const lastLine = node(card, "modal-message arena-last", "p", L.lastStage);
   lastLine.hidden = true;
   const actions = node(card, "complete-actions");
@@ -187,6 +202,18 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
   button(actions, L.map, "", onMap);
 
   let tally = null;
+
+  function drawBuild(host, build) {
+    node(host, "arena-build-title", "span", L.build);
+    const list = node(host, "arena-build-list", "ul");
+    list.setAttribute("aria-label", L.build);
+    for (const card of build) {
+      const chip = node(list, "arena-build-card", "li");
+      chip.dataset.family = card.family;
+      node(chip, "arena-build-name", "span", card.name);
+      if (card.max > 1) node(chip, "arena-build-level", "span", L.buildLevel(card.level));
+    }
+  }
 
   function showIntro(model, { card = null, hint = L.skip } = {}) {
     band.textContent = "";
@@ -215,6 +242,7 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
         node(badge, "arena-mutator-name", "span", `${mutator.name} ×${mutator.multiplier}`);
       }
     }
+    if (model.build?.length > 0) drawBuild(node(band, "arena-build intro-build"), model.build);
     if (card) band.append(card);
     node(band, "arena-skip", "p", hint);
     intro.hidden = false;
@@ -249,6 +277,9 @@ export function createArenaScreens(root, { onResume, onRestart, onPause, onNext 
       icon(badge, mutator.icon ?? "warning", 16, "stage-icon arena-mutator-icon");
       node(badge, "arena-mutator-name", "span", `${mutator.name} ×${mutator.multiplier}`);
     }
+    buildHost.textContent = "";
+    buildHost.hidden = model.build.length === 0;
+    if (model.build.length > 0) drawBuild(buildHost, model.build);
     tallyView.paint(tallyFrame(model, 0));
     complete.hidden = false;
   }

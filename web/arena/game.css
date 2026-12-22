@@ -142,6 +142,20 @@ body {
   opacity: 0.75;
 }
 
+.apick-option-rank {
+  padding: 1px var(--ui-space-2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ui-paper);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+}
+
+.apick-option-rank[data-repeat="true"] {
+  background: rgba(255, 200, 61, 0.2);
+  color: var(--ui-player);
+}
+
 .apick-option-text {
   font-size: var(--ui-text-sm);
   font-weight: 500;

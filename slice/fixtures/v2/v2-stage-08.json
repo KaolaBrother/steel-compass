@@ -429,7 +429,12 @@
             8,
             7
           ],
-          "dropsLeft": 1,
+          "dropsLeft": 3,
+          "due": 0,
+          "kills": [
+            7,
+            18
+          ],
           "nextDrop": 1,
           "nextMine": 1,
           "drop": null,

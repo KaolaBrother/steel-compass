@@ -218,6 +218,7 @@ export function captureArenaSnapshot(sim) {
     loadout: { ...state.loadout },
     ...(state.difficulty ? { difficulty: state.difficulty } : {}),
     ...(state.levels ? { levels: { ...state.levels } } : {}),
+    ...(state.build ? { build: [...state.build] } : {}),
     ...encodeArenaState(sim),
   };
 }
@@ -226,7 +227,7 @@ function stageStart(stage, snapshot) {
   const score = Number.isInteger(snapshot.score) && snapshot.score >= 0 ? snapshot.score : 0;
   const lives = Number.isInteger(snapshot.lives) && snapshot.lives > 0 ? Math.min(snapshot.lives, STAKES.maxLives) : STAKES.startLives;
   const seed = Number.isInteger(snapshot.seed) && snapshot.seed >= 0 ? snapshot.seed : 1;
-  const sim = createArenaSlice(stage, { seed, score, lives, loadout: snapshot.loadout ?? null, difficulty: snapshot.difficulty ?? null, levels: snapshot.levels ?? null });
+  const sim = createArenaSlice(stage, { seed, score, lives, loadout: snapshot.loadout ?? null, difficulty: snapshot.difficulty ?? null, levels: snapshot.levels ?? null, build: snapshot.build ?? null });
   sim.stageStart = true;
   return sim;
 }
@@ -308,6 +309,8 @@ export function hydrateArenaSnapshot(snapshot, options = {}) {
   state.bigGun ??= createBigGun();
   state.drones ??= createDrones();
   state.world.broken ??= [];
+  state.upgrades.due ??= 0;
+  state.upgrades.kills ??= [];
   ctx.bind(state);
   syncWorldProps(ctx.props, state.world);
   restoreNav(ctx.planner, snapshot.nav);

@@ -161,6 +161,32 @@ test("a version-2 save of a stage whose content changed restarts that stage with
   assert.equal(back.state.enemies.length, 0);
 });
 
+test("the carried build survives a resume and a stage restart, and a save from before it existed still resumes", () => {
+  const build = ["ap-core", "mines", "mines"];
+  const sim = createArenaSlice(PROVING_STAGE, { seed: 5, build });
+  for (let k = 0; k < 300; k += 1) stepArenaSlice(sim, { fire: true });
+  const snap = wire(captureArenaSnapshot(sim));
+  assert.deepEqual(snap.build, build);
+  const resumed = hydrateArenaSnapshot(snap, { stages: [PROVING_STAGE] });
+  assert.equal(arenaHash(resumed), arenaHash(sim));
+  assert.deepEqual(resumed.state.upgrades.picked, build);
+  const restarted = hydrateArenaSnapshot(snap, { stages: [{ ...PROVING_STAGE, par: 99 }] });
+  assert.equal(restarted.stageStart, true);
+  assert.deepEqual(restarted.state.upgrades.picked, build);
+  assert.deepEqual(restarted.state.player.mods, sim.state.player.mods);
+
+  const bare = createArenaSlice(PROVING_STAGE, { seed: 5 });
+  for (let k = 0; k < 300; k += 1) stepArenaSlice(bare, { fire: true });
+  delete bare.state.upgrades.due;
+  delete bare.state.upgrades.kills;
+  const old = wire(captureArenaSnapshot(bare));
+  assert.equal("build" in old, false);
+  const back = hydrateArenaSnapshot(old, { stages: [PROVING_STAGE] });
+  assert.equal(back.stageStart, false);
+  for (let k = 0; k < 600; k += 1) stepArenaSlice(back, { fire: true });
+  assert.deepEqual([back.state.upgrades.due, back.state.upgrades.kills], [0, []]);
+});
+
 test("malformed version-2 envelopes are rejected with a code", () => {
   const sim = createArenaSlice(PROVING_STAGE, { seed: 6 });
   stepArenaSlice(sim, null);
