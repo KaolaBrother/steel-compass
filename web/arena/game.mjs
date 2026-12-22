@@ -383,7 +383,7 @@ async function main() {
   let playerKind = session.sim.state.loadout.hull;
   let playerView = playerViewFor(playerKind);
   const loadoutFx = createLoadoutFx(app.scene, { height });
-  const ordnance = createOrdnanceView(app.scene, { height, quality, lightPool });
+  const ordnance = createOrdnanceView(app.scene, { explosions: worldView.explosions, height });
   const droneView = createDroneView(app.scene, { height });
   const crate = createSupplyCrate(app.scene);
   const shelling = createShellingMark(app.scene, { height });
@@ -812,8 +812,21 @@ async function main() {
     });
   }
 
+  function tankViewOf(id) {
+    return id === playerView.id ? playerView : pool.active.get(id);
+  }
+
+  function withUnits(events) {
+    return events.map((e) => (e.type === "tank-destroyed" ? { ...e, variant: tankViewOf(e.target)?.kind } : e));
+  }
+
   function syncTanks(poses, events, seconds) {
     const live = new Set();
+    for (const e of events) {
+      if (e.type !== "tank-destroyed") continue;
+      const view = tankViewOf(e.target);
+      if (view) worldView.wreck(view.kind, view.lastPose);
+    }
     for (const p of poses) {
       live.add(p.id);
       if (p.id === playerView.id) {
@@ -829,11 +842,9 @@ async function main() {
     for (const [id, view] of [...pool.active]) if (!live.has(id)) pool.release(view);
     for (const e of events) {
       if (e.type === "shot-fired" && e.kind !== "drone") {
-        const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
-        view?.recoil();
+        tankViewOf(e.owner)?.recoil();
       } else if (e.type === "barrel-glint") {
-        const view = e.owner === playerView.id ? playerView : pool.active.get(e.owner);
-        view?.glint(e.lead);
+        tankViewOf(e.owner)?.glint(e.lead);
       }
     }
     playerView.update(seconds);
@@ -920,7 +931,7 @@ async function main() {
         previousScreen = screen;
         onScreenChange(screen);
       }
-      const events = pending.splice(0, pending.length);
+      const events = withUnits(pending.splice(0, pending.length));
       telegraphs.note(events);
       for (const e of events) {
         if (flow.screen === "play" && (e.type === "boss-incoming" || (e.type === "enemy-spawned" && e.variant === "boss"))) shots.bossEntrance({ x: e.x, y: e.y }, pose);

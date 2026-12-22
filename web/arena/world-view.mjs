@@ -1,4 +1,5 @@
-import { createWorld, heightAt } from "../../slice/kinematics.mjs";
+import { pointInPolygon } from "../../slice/geom.mjs";
+import { createWorld, heightAt, staticPenetration, tierAt } from "../../slice/kinematics.mjs";
 import { crucibleSegments } from "../../slice/arena/compile.mjs";
 import { ARENA_VIEW, PROPS } from "../../slice/tuning.mjs";
 import { sluiceDrained, sluiceWaters, tideWaters, waterLevels } from "../../slice/world-props.mjs";
@@ -8,11 +9,13 @@ import { createDestructionFx } from "../destruction-fx.mjs";
 import { enter } from "../fx-park.mjs";
 import { createShellFx } from "../shell-fx.mjs";
 import { createCoverViews } from "./covers.mjs";
+import { createExplosions } from "./explosions.mjs";
 import { createFirePool } from "./fires.mjs";
 import { MASONRY_LOOK, createInstancedMasonry } from "./masonry.mjs";
 import { createMarkerViews } from "./markers.mjs";
 import { createToyViews } from "./toys.mjs";
 import { createBreakableMeshes, createWorldMeshes, sluiceLayerKey, tideLayerKey, worldMaterial } from "./world-mesh.mjs";
+import { createWrecks } from "./wrecks.mjs";
 
 export const WORLD_EVENTS = Object.freeze([
   "chunk-cracked",
@@ -27,6 +30,8 @@ export const WORLD_EVENTS = Object.freeze([
   "shell-ricochet",
   "armour-hit",
 ]);
+
+const WRECK_ROOM = 0.6;
 
 function unit(x, y) {
   const l = Math.sqrt(x * x + y * y) || 1;
@@ -88,7 +93,9 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   const fires = createFirePool(scene, { lightPool, height });
   const shellFx = createShellFx(scene, { groundTop: 0, lightPool, quality });
   const combatFx = createCombatFx(scene, { groundTop: 0 });
-  const destructionFx = createDestructionFx(scene, { groundTop: 0, lightPool, ...(isReducedMotion ? { isReducedMotion } : {}) });
+  const explosions = createExplosions(scene, { height, quality, lightPool });
+  const destructionFx = createDestructionFx(scene, { explosions, groundTop: 0, ...(isReducedMotion ? { isReducedMotion } : {}) });
+  const wrecks = createWrecks(scene, { explosions, height, open: clearAt, look });
   const scars = createBattleScars(scene, { groundTop: 0 });
   const drawn = Object.fromEntries(WORLD_EVENTS.map((type) => [type, 0]));
   const glows = new Map(arena.props.filter((p) => p.kind === "crucible").map((p) => {
@@ -110,6 +117,11 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   }
   let frames = 0;
   const parked = new Set();
+
+  function clearAt(x, y) {
+    if (arena.outline && !pointInPolygon(arena.outline, x, y)) return false;
+    return staticPenetration(world, { x, y, body: WRECK_ROOM, tier: tierAt(world, x, y) }) === 0;
+  }
 
   function syncBroken(broken) {
     if (broken.length === parked.size) return;
@@ -159,11 +171,16 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
     water,
     sluices,
     tides,
+    explosions,
+    wreck(kind, pose) {
+      return destructionFx.calm() ? false : wrecks.start(kind, pose);
+    },
     frame({ dt = 0, time = 0, world: worldState = null, shells = [], events = [], markers: markerCues = null }) {
       const enriched = enrichWorldEvents(arena, events);
       for (const event of enriched) {
         if (event.type in drawn) drawn[event.type] += 1;
         if (event.type === "prop-triggered" && event.kind === "crucible" && event.state === "pouring") glowPour(event);
+        if (event.type === "player-respawned") wrecks.yieldTo(event.x, event.y);
       }
       if (worldState) {
         masonry.sync(worldState.chunks);
@@ -179,6 +196,8 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       combatFx.update(dt);
       destructionFx.handleEvents(enriched);
       destructionFx.update(dt);
+      wrecks.step(dt);
+      explosions.step(dt);
       scars.update(dt, enriched, null);
       frames += 1;
       return enriched;
@@ -214,6 +233,9 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         if (td.mesh) td.mesh.position.y = waterLevel;
       }
       fires.clear();
+      destructionFx.clear();
+      wrecks.clear();
+      explosions.clear();
       scars.clear();
     },
     snapshot() {
@@ -233,6 +255,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
         shellFx: shellFx.snapshot(),
         combatFx: combatFx.snapshot(),
         destructionFx: destructionFx.snapshot(),
+        wrecks: wrecks.snapshot(),
         scars: (({ scorch, chunkScars }) => ({ scorch, chunkScars: chunkScars.length }))(scars.snapshot()),
       };
     },

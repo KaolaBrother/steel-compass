@@ -7,6 +7,7 @@ import { createCombatFx } from "./combat-fx.mjs";
 import { createDestructionFx } from "./destruction-fx.mjs";
 import { createShellFx } from "./shell-fx.mjs";
 import { createCoverViews } from "./arena/covers.mjs";
+import { createExplosions } from "./arena/explosions.mjs";
 import { createDemolition, demolitionTargets } from "./arena/demolition.mjs";
 import { CHUNK_STATES } from "./arena/masonry.mjs";
 import { createMarkerViews, markerGeometry } from "./arena/markers.mjs";
@@ -425,7 +426,7 @@ test("the v9 effect modules take arena heading vectors, materials, zones and chu
     assert.equal(combat.handleEvents([{ type: "armour-hit", x: 1, y: 1, multiplier: 0 }]), true);
     assert.equal(combat.handleEvents([{ type: "armour-hit", x: 1, y: 1, multiplier: 1 }]), false);
 
-    const destruction = createDestructionFx(root, { groundTop: 0, isReducedMotion: () => false });
+    const destruction = createDestructionFx(root, { explosions: createExplosions(root), groundTop: 0, isReducedMotion: () => false });
     assert.equal(destruction.handleEvents([{ type: "chunk-collapsed", chunk: 3, x: 0, y: 0, heading: { x: 1, y: 0 } }]), true);
     destruction.update(0.05);
     const debris = root.children.filter((node) => node.name.startsWith("fx:destruction:debris:") && node.parent);

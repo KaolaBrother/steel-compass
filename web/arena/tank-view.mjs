@@ -858,6 +858,7 @@ export function createTankView({ kind, id, height = () => 0, look = null }) {
   let kickPitch = 0;
   let kickRoll = 0;
   let lastV = null;
+  let lastPose = null;
   let glintNode = null;
   let glintClock = 0;
   let glintTime = GLINT_TIME;
@@ -928,7 +929,11 @@ export function createTankView({ kind, id, height = () => 0, look = null }) {
     get inScene() {
       return root.parent !== null && root.parent !== undefined;
     },
+    get lastPose() {
+      return lastPose;
+    },
     pose(p) {
+      lastPose = p;
       const yaw = facingYaw(p.fx, p.fy);
       root.position.set(p.x, p.h, p.y);
       root.rotation.y = yaw;
@@ -1000,6 +1005,7 @@ export function createTankView({ kind, id, height = () => 0, look = null }) {
       kickClock = 0;
       glintClock = 0;
       lastV = null;
+      lastPose = null;
       buildMeshes();
     },
     enterScene(scene) {
