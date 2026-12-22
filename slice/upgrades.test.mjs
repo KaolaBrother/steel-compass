@@ -300,7 +300,7 @@ test("double tap pairs every shot with a second round after the burst gap", () =
   const w = setup(yard());
   const player = addTank(w, { id: 0, faction: "player", unit: "player", x: 0, y: 0, fx: 1, fy: 0, tx: 1, ty: 0 });
   give(w, ["double-tap"]);
-  assert.equal(player.mods.reload, UPGRADES.doubleTap.reload, "reload costs +25 %");
+  assert.equal(player.mods.reload, UPGRADES.doubleTap.reload[0], "reload costs +25 %");
   const first = w.up.step;
   const events = run(w, UPGRADES.doubleTap.gap + 3 * DT, null, (evs) => {
     if (w.up.step === first) fireShell(w.shells, player, evs, { at: w.up.step * DT });
@@ -554,7 +554,7 @@ test("a card grows by level up to its limit and then leaves the deck", () => {
   const rises = [["ap-core", "frontShift"], ["he-shells", "splash"], ["double-tap", "burst"], ["bank-shot", "bounceDamage"], ["tuned-engine", "speed"], ["fast-traverse", "turret"], ["demolition", "demolition"]];
   for (const [id, key] of rises) for (let n = 2; n <= cardMax(id); n += 1) assert.ok(at(n, id).m[key] > at(n - 1, id).m[key], `${id} level ${n}`);
   assert.ok(at(3, "fast-traverse").m.reloadCard < at(1, "fast-traverse").m.reloadCard);
-  assert.equal(at(2, "double-tap").m.reloadCard, UPGRADES.doubleTap.reload, "a third round costs no more reload");
+  assert.equal(at(2, "double-tap").m.reloadCard, UPGRADES.doubleTap.reload[1], "a third round costs more reload");
   assert.equal(at(3, "mines").up.mineCharges, 3 * UPGRADES.mines.charges);
   const full = at(cardMax("ap-core"), "ap-core").up;
   assert.ok(!full.deck.some((i) => CARDS[i].id === "ap-core"), "a full card is offered no more");

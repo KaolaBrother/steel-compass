@@ -136,17 +136,22 @@ export function createShellFx(scene, options = {}) {
     return materials.get(key);
   }
 
-  function addMesh(mesh) {
+  function idle(mesh) {
     mesh.visible = false;
-    scene.add(mesh);
     return mesh;
+  }
+
+  function show(mesh, shown) {
+    mesh.visible = shown;
+    if (shown) enter(scene, mesh);
+    else leave(mesh);
   }
 
   function createShellSlot() {
     const index = shellSlots.length;
-    const playerBody = addMesh(new Mesh(PLAYER_GEOMETRY, material("shellPlayer")));
-    const enemyBody = addMesh(new Mesh(ENEMY_GEOMETRY, material("shellEnemy")));
-    const ring = addMesh(new Mesh(RING_GEOMETRY, material("heavyRing")));
+    const playerBody = idle(new Mesh(PLAYER_GEOMETRY, material("shellPlayer")));
+    const enemyBody = idle(new Mesh(ENEMY_GEOMETRY, material("shellEnemy")));
+    const ring = idle(new Mesh(RING_GEOMETRY, material("heavyRing")));
     playerBody.name = `fx:shell:body:${index}:player`;
     enemyBody.name = `fx:shell:body:${index}:enemy`;
     ring.name = `fx:shell:ring:${index}`;
@@ -178,7 +183,7 @@ export function createShellFx(scene, options = {}) {
 
   function createParticle() {
     const index = particlePool.length;
-    const mesh = addMesh(new Mesh(PARTICLE_GEOMETRY, material("spark")));
+    const mesh = idle(new Mesh(PARTICLE_GEOMETRY, material("spark")));
     mesh.name = `fx:shell:part:${index}`;
     const leaf = { mesh, active: false, age: 0, life: 1, priority: 0 };
     particlePool.push(leaf);
@@ -187,7 +192,7 @@ export function createShellFx(scene, options = {}) {
 
   function createCard() {
     const index = cardPool.length;
-    const mesh = addMesh(new Mesh(CARD_GEOMETRY, material("smoke")));
+    const mesh = idle(new Mesh(CARD_GEOMETRY, material("smoke")));
     mesh.name = `fx:shell:card:${index}`;
     const leaf = { mesh, active: false, age: 0, life: 1, priority: 0 };
     cardPool.push(leaf);
@@ -205,7 +210,7 @@ export function createShellFx(scene, options = {}) {
     leaf.active = true;
     leaf.age = 0;
     leaf.priority = priority;
-    leaf.mesh.visible = true;
+    show(leaf.mesh, true);
     leaf.mesh.rotation.set(0, 0, 0);
     return leaf;
   }
@@ -291,9 +296,9 @@ export function createShellFx(scene, options = {}) {
   function hideShell(slot) {
     slot.active = false;
     slot.shotId = null;
-    slot.playerBody.visible = false;
-    slot.enemyBody.visible = false;
-    slot.ring.visible = false;
+    show(slot.playerBody, false);
+    show(slot.enemyBody, false);
+    show(slot.ring, false);
   }
 
   function syncShots(shots) {
@@ -315,8 +320,8 @@ export function createShellFx(scene, options = {}) {
       slot.dz = direction.y;
       const body = faction === "player" ? slot.playerBody : slot.enemyBody;
       const other = faction === "player" ? slot.enemyBody : slot.playerBody;
-      body.visible = true;
-      other.visible = false;
+      show(body, true);
+      show(other, false);
       body.position.set(shot.x, shotAltitude + slot.lift, shot.y);
       scratchDirection.set(direction.x, 0, direction.y).normalize();
       body.quaternion.setFromUnitVectors(SHELL_AXIS, scratchDirection);
@@ -324,7 +329,7 @@ export function createShellFx(scene, options = {}) {
       if (faction === "player") setScale(body, heavyScale, heavyScale, heavyScale);
       else setScale(body, 0.82 * heavyScale, 1.7 * heavyScale, 0.82 * heavyScale);
       body.userData = { ...body.userData, faction, heavy, shotId: shot.id };
-      slot.ring.visible = heavy;
+      show(slot.ring, heavy);
       if (heavy) {
         slot.ring.position.copy(body.position);
         slot.ring.quaternion.setFromUnitVectors(RING_AXIS, scratchDirection);
@@ -355,8 +360,7 @@ export function createShellFx(scene, options = {}) {
         const distance = 0.26 + (rank + 1) * spacing;
         const length = (enemy ? 0.48 : 0.34) + rank * 0.1;
         const width = Math.max(0.055, (enemy ? 0.12 : 0.105) - rank * 0.018);
-        mesh.visible = true;
-        enter(scene, mesh);
+        show(mesh, true);
         mesh.material = material(`tracer${enemy ? "Enemy" : "Player"}${rank}`);
         mesh.position.set(slot.x - slot.dx * distance, shotAltitude + (slot.lift ?? 0), slot.z - slot.dz * distance);
         mesh.rotation.set(0, Math.atan2(slot.dx, slot.dz), 0);
@@ -368,8 +372,7 @@ export function createShellFx(scene, options = {}) {
     for (; cursor < tracerPool.length; cursor += 1) {
       const mesh = tracerPool[cursor];
       if (!mesh.parent) continue;
-      mesh.visible = false;
-      leave(mesh);
+      show(mesh, false);
     }
   }
 
@@ -662,7 +665,7 @@ export function createShellFx(scene, options = {}) {
     leaf.age += dt;
     if (leaf.age >= leaf.life) {
       leaf.active = false;
-      mesh.visible = false;
+      show(mesh, false);
       return;
     }
     mesh.position.x += (data.vx ?? 0) * dt;

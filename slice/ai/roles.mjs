@@ -2,7 +2,7 @@ import { navCellCentre, navCellIndex } from "../arena/compile.mjs";
 import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
 import { pointInShape } from "../geom.mjs";
 import { tierAt } from "../kinematics.mjs";
-import { concealedAt, fieldNext, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
+import { concealedAt, fieldNext, findPath, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
 import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, STALL, STEERING, TANK, TOKENS, UNITS, difficultyPace } from "../tuning.mjs";
 import { createPerception, perceive, sightReady } from "./perception.mjs";
 import { createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
@@ -657,6 +657,8 @@ function offLanePoint(planner, x, y) {
 function clearLane(squad, brain, tank, time) {
   if (time < brain.settleUntil - EPS || time < brain.yieldUntil - EPS) return;
   if (brain.navigator.wants || !onLane(squad.planner, tank)) return;
+  const goal = brain.goal;
+  if (goal !== null && dist(tank.x, tank.y, goal.at[0], goal.at[1]) > goal.radius + EPS) return;
   const spot = offLanePoint(squad.planner, tank.x, tank.y);
   if (spot) brain.goal = { at: spot, radius: STEERING.waypointReach / 2 };
 }
@@ -753,17 +755,17 @@ function coverCentre(cover) {
   return [cx / n, cy / n];
 }
 
-function coverNest(squad, cover, rng, avoid, minDist) {
+function coverNest(squad, cover, rng, tank, minDist) {
   const shape = cover.shape;
   const [cx, cy] = coverCentre(cover);
   const r = shape.circle ? shape.circle[2] : 2.5;
   for (let k = 0; k < 12; k += 1) {
     const x = cx + (rng() * 2 - 1) * r * 0.6;
     const y = cy + (rng() * 2 - 1) * r * 0.6;
-    if (avoid && dist(x, y, avoid[0], avoid[1]) < minDist) continue;
+    if (dist(x, y, tank.x, tank.y) < minDist) continue;
     if (!pointInShape(shape, x, y)) continue;
     if (!standable(squad.planner, x, y)) continue;
-    return [x, y];
+    return findPath(squad.planner, [tank.x, tank.y], [x, y]) === null ? null : [x, y];
   }
   return null;
 }
@@ -777,7 +779,7 @@ function ghostNest(squad, brain, tank, player, fleeing) {
     let bestD = -Infinity;
     for (const c of covers) {
       if (c === current) continue;
-      const p = coverNest(squad, c, brain.rng, null, 0);
+      const p = coverNest(squad, c, brain.rng, tank, 0);
       if (!p) continue;
       const d = dist(p[0], p[1], player.x, player.y);
       if (d > bestD) {
@@ -788,14 +790,14 @@ function ghostNest(squad, brain, tank, player, fleeing) {
     if (best) return best;
   }
   if (current) {
-    const p = coverNest(squad, current, brain.rng, [tank.x, tank.y], ROLES.ghost.shift);
+    const p = coverNest(squad, current, brain.rng, tank, ROLES.ghost.shift);
     if (p) return p;
   }
   let best = null;
   let bestD = Infinity;
   for (const c of covers) {
     if (c === current && covers.length > 1) continue;
-    const p = coverNest(squad, c, brain.rng, null, 0);
+    const p = coverNest(squad, c, brain.rng, tank, 0);
     if (!p) continue;
     const d = dist(p[0], p[1], tank.x, tank.y);
     if (d < bestD) {
@@ -843,7 +845,7 @@ function ghost(squad, brain, tank, player, time) {
   if (exposed || tooClose || wantsShift) {
     brain.goal = null;
     let nest = null;
-    if (concealed && !tooClose) nest = coverNest(squad, concealedAt(squad.arena, tank.x, tank.y), brain.rng, [tank.x, tank.y], ROLES.ghost.shift);
+    if (concealed && !tooClose) nest = coverNest(squad, concealedAt(squad.arena, tank.x, tank.y), brain.rng, tank, ROLES.ghost.shift);
     if (!nest) nest = ghostNest(squad, brain, tank, p, tooClose);
     if (nest) {
       brain.goal = { at: nest, key: "nest", radius: ROLES.ghost.arrive };

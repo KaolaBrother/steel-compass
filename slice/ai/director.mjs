@@ -21,9 +21,14 @@ function phaseRoster(phase) {
   return n;
 }
 
+export function squadRoom(director, active) {
+  const front = director.queue[0];
+  return active === 0 || active + Math.max(1, Math.min(front.mates, DIRECTOR.squad.room)) <= director.cap;
+}
+
 export function progressPaced(director, stage, view) {
   const phase = stage.phases[director.phase];
-  if (!phase || !PACED.includes(phase.objective.kind) || director.queue.length === 0) return false;
+  if (!phase || !PACED.includes(phase.objective.kind) || director.queue.length === 0 || director.queue[0].mates === 0) return false;
   const roster = phaseRoster(phase);
   let released = roster - director.queue.length;
   phase.beats.forEach((beat, b) => {
@@ -34,7 +39,7 @@ export function progressPaced(director, stage, view) {
   const byBar = share(view.progress);
   const byTime = share((view.time - director.phaseAt) / (view.span * DIRECTOR.paced.slack));
   const allowed = Math.max(byBar, Math.min(byBar + DIRECTOR.paced.ahead, byTime));
-  return released >= allowed;
+  return released + Math.floor(director.queue[0].mates / 2) >= allowed;
 }
 
 export function stageRoster(stage) {
@@ -99,11 +104,16 @@ export function startPhase(director, stage, index, time) {
   return director;
 }
 
-function fire(director, phase, b, events, at) {
+function fire(director, phase, b, events, view) {
+  const at = view.time;
   const beat = phase.beats[b];
+  const { size } = DIRECTOR.squad;
+  let gate = null;
   director.fired[b] = true;
   beat.units.forEach((u, k) => {
-    director.queue.push({ beat: b, slot: k, unit: u.unit, role: u.role ?? null, gates: beat.gates, mark: u.mark === true, carrier: u.carrier ?? null, sp: u.sp ?? null });
+    const lead = k % size === 0;
+    if (lead) gate = beat.gates[Math.floor(view.random() * beat.gates.length)];
+    director.queue.push({ beat: b, slot: k, mates: lead ? Math.min(size, beat.units.length - k) : 0, unit: u.unit, role: u.role ?? null, gate, gates: beat.gates, mark: u.mark === true, carrier: u.carrier ?? null, sp: u.sp ?? null });
   });
   events.push({ type: "beat-started", at, phase: director.phase, beat: beat.id, units: beat.units.length });
 }
@@ -124,18 +134,18 @@ export function stepDirector(director, stage, view, events) {
   const phase = stage.phases[director.phase];
   if (!phase) return [];
   for (let b = 0; b < phase.beats.length; b += 1) {
-    if (!director.fired[b] && due(director, phase, b, view)) fire(director, phase, b, events, at);
+    if (!director.fired[b] && due(director, phase, b, view)) fire(director, phase, b, events, view);
   }
   if (view.active === 0 && director.queue.length === 0) {
     const next = director.fired.indexOf(false);
-    if (next >= 0) fire(director, phase, next, events, at);
+    if (next >= 0) fire(director, phase, next, events, view);
   }
   director.timer -= view.dt;
   const empty = view.active === 0 && director.queue.length > 0;
   if (empty && director.emptySince === null) director.emptySince = at;
   const spawned = [];
   let active = view.active;
-  while (director.queue.length > 0 && active < director.cap && (director.timer <= EPS || active === 0) && !progressPaced(director, stage, view)) {
+  while (director.queue.length > 0 && squadRoom(director, active) && (director.timer <= EPS || active === 0) && !progressPaced(director, stage, view)) {
     const entry = director.queue[0];
     const placed = view.place(entry);
     if (!placed) {
@@ -145,7 +155,7 @@ export function stepDirector(director, stage, view, events) {
     }
     director.queue.shift();
     director.spawned += 1;
-    director.timer = DIRECTOR.interval;
+    director.timer = director.queue[0]?.mates === 0 ? DIRECTOR.squad.gap : DIRECTOR.interval;
     director.emptySince = null;
     active += 1;
     spawned.push({ entry, tank: placed });

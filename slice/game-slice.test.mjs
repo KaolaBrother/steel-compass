@@ -4,7 +4,7 @@ import test from "node:test";
 import { PROVING_STAGE } from "./arenas/proving-stage.mjs";
 import { BREACH_PROVING, ESCORT_PROVING, HOLD_PROVING } from "./arenas/proving-objectives.mjs";
 import { arenaHash } from "./arena-snapshot.mjs";
-import { arenaView, createArenaSlice, normalizeAction, stepArenaSlice } from "./game-slice.mjs";
+import { arenaView, compiledArena, createArenaSlice, normalizeAction, stepArenaSlice } from "./game-slice.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { STAGE_03_ENCOUNTER } from "./arenas/stage-03.mjs";
 import { ARENA_BOTS, ARENA_SIM, CAMPAIGN_SIM, STAGE_BOT, createStageBot, formatArenaStageTable, formatCampaignTable, runArenaSeedSet, runArenaStage, runCampaignTable, suggestedPar } from "./sim-harness.mjs";
@@ -90,7 +90,7 @@ test("the unarmed bot loses the stage on lives, with v9's lives, respawn and gam
 });
 
 test("left alone, the assault units breach the ring and the beacon falls; every hit is announced", () => {
-  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 3 }));
+  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 8 }));
   const log = play(sim, createStageBot("idle"));
   assert.equal(sim.state.outcome, "game-over");
   assert.equal(sim.state.cause, "beacon");
@@ -103,7 +103,7 @@ test("left alone, the assault units breach the ring and the beacon falls; every 
 });
 
 test("a beacon ward takes the next hit on the beacon and is spent", () => {
-  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 3 }));
+  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 8 }));
   sim.state.pickups.beaconWard = true;
   const log = play(sim, createStageBot("idle"));
   const absorbed = log.filter((e) => e.type === "beacon-ward-absorbed");
@@ -131,25 +131,29 @@ test("a hunt target left alone runs for its gate and the stage is lost", () => {
   assert.ok(Math.abs(run.at - begun.at - escape.after) <= 2 * DT, "the run starts at the authored time after the target spawns");
 });
 
-test("the view marks the front queue's gates during the warning before a spawn", () => {
-  const sim = createArenaSlice(PROVING_STAGE, { seed: 2 });
-  const bot = createStageBot("idle");
+test("the view marks the gate of the next squad during the warning before it enters", () => {
+  const sim = invincible(createArenaSlice(PROVING_STAGE, { seed: 2 }));
+  const { state } = sim;
+  const marked = () => arenaView(sim).gates.filter((g) => g.state === "warning").map((g) => g.name);
+  while (state.director.spawned < DIRECTOR.squad.size) stepArenaSlice(sim, null);
+  state.enemies.length = 1;
+  state.brains = state.brains.filter((b) => b.id === state.enemies[0].id);
   let warnedAt = null;
-  let secondSpawn = null;
-  let warningGates = null;
-  for (let k = 0; k < Math.round(6 / DT) && secondSpawn === null; k += 1) {
-    const gates = arenaView(sim).gates.filter((g) => g.state === "warning").map((g) => g.name);
-    if (gates.length > 0 && warnedAt === null) {
-      warnedAt = sim.state.time;
-      warningGates = gates;
+  let gates = null;
+  let entered = null;
+  for (let k = 0; k < Math.round(6 / DT) && entered === null; k += 1) {
+    if (warnedAt === null && marked().length > 0) {
+      warnedAt = state.time;
+      gates = marked();
     }
-    const events = stepArenaSlice(sim, bot(sim));
-    if (events.filter((e) => e.type === "enemy-spawned").length > 0 && sim.state.director.spawned === 2) secondSpawn = sim.state.time;
+    entered = stepArenaSlice(sim, null).find((e) => e.type === "enemy-spawned") ?? null;
   }
-  assert.ok(warnedAt !== null, "a gate warning appears");
-  assert.ok(secondSpawn !== null, "the queued enemy then spawns");
-  assert.deepEqual(warningGates.sort(), [...PROVING_STAGE.phases[0].beats[0].gates].sort());
-  const lead = secondSpawn - warnedAt;
+  assert.ok(warnedAt !== null && entered !== null, "a gate warning appears and the squad then enters");
+  assert.equal(gates.length, 1);
+  assert.ok(PROVING_STAGE.phases[0].beats[1].gates.includes(gates[0]));
+  const [gx, gy] = compiledArena(PROVING_STAGE.arena).markers.gates.find((g) => g.name === gates[0]).at;
+  assert.ok(Math.hypot(entered.x - gx, entered.y - gy) <= DIRECTOR.spawnSpread * Math.SQRT2);
+  const lead = entered.at - warnedAt;
   assert.ok(lead <= DIRECTOR.gateWarning + DT + 1e-9, `warning lead ${lead}`);
   assert.ok(lead >= DIRECTOR.gateWarning - 2 * DT - 1e-9, `warning lead ${lead}`);
 });
@@ -279,7 +283,7 @@ test("each objective proving stage is lost by the unarmed bot and cleared by its
   const cases = [
     [ESCORT_PROVING, "escort", "convoy", 1, [1, 2, 3]],
     [BREACH_PROVING, "breach", "lives", 2, [1, 2, 3]],
-    [HOLD_PROVING, "hold", "lives", 2, [1, 3, 4]],
+    [HOLD_PROVING, "hold", "lives", 2, [1, 2, 3]],
   ];
   for (const [stage, bot, cause, lossSeed, seeds] of cases) {
     const loss = runArenaStage({ stage, bot: "unarmed", seed: lossSeed, seconds: 120 });

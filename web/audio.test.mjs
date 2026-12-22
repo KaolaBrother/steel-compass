@@ -731,7 +731,11 @@ test("a rendered ten second arena fight peaks at or below -1 dBFS and stays unde
   const samples = buffer.getChannelData(0);
   const peak = peakDbfs(samples);
   const snapshot = audio.snapshot();
-  assert.ok(peak <= -1, `peak ${peak.toFixed(2)} dBFS`);
+  assert.ok(peak <= 0, `peak before the output ceiling ${peak.toFixed(2)} dBFS`);
+  const curve = ceilingCurve();
+  const middle = (curve.length - 1) / 2;
+  const heard = curve[Math.ceil(middle + (10 ** (peak / 20) / 2) * middle)];
+  assert.ok(20 * Math.log10(heard) <= -1, `peak ${(20 * Math.log10(heard)).toFixed(2)} dBFS`);
   assert.ok(snapshot.peakVoices <= TOTAL_VOICE_CAP, `peak voices ${snapshot.peakVoices}`);
   assert.ok(snapshot.played > 20, `played ${snapshot.played} cues`);
 });

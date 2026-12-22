@@ -70,18 +70,31 @@ The three duels are stages 4, 7 and 10, entered through the gate each stage decl
 `slice/arenas/stage-*.mjs` file as one to three phases; every phase names an objective kind
 and a list of beats — `{ id, gates, trigger, units }` — whose units carry role, carrier,
 mark and structure points. [`slice/ai/director.mjs`](../slice/ai/director.mjs) validates
-each roster and phase shape. Campaign rosters range from 30 to 42 enemies. Reinforcements
-use the existing phase caps and spawn interval. Most reinforcements have two structure
-points, so one drone hit can destroy them. Defenders must clear every wave. Completing
+each roster and phase shape. Campaign rosters range from 33 to 56 enemies, and fewer than half
+of them are ordinary tanks. A phase holds four enemies at once on stage 1, five up to stage 6
+and six from stage 7. Most of them have two structure points, so one drone hit can destroy
+them; heavier units keep more. Defenders must clear every wave. Completing
 an escort, capture, breach or hunt can end that phase before the last reserves arrive.
 Longer holds on stages 2, 4, 5 and 8 and slower convoys on stages 6 and 9 give those
 waves time to arrive. Each stage adds three to five full-height timber or masonry blocks.
 They break sight lines until a big-cannon shot opens the lane. The drone leaves them intact.
 
+Enemies come in squads (`DIRECTOR.squad`). The director splits a beat into groups of three; a group
+picks one gate and its tanks follow each other 0.6 s apart, and the next group waits for the spawn
+interval. A squad leader enters only when the cap has room for two, so the field fills with a group
+and not with a trickle, and the gate marker shows only the gate that group will use. A pair that
+must arrive together, like the stage 8 twins, is written as two beats.
+
+A build carried through the campaign grows the player's gun, so the enemies answer it at the point
+where damage lands: past six carried cards every enemy, strongpoint and boss divides the damage it
+takes by a toughness that grows with each card up to the twentieth (`VETERANS`). SP numbers, bars
+and medals stay as authored, and a fall or a crush still kills outright. The first stages and the
+Gauntlet's early stages are untouched.
+
 In a `hold` or `escort` phase the director releases the phase roster along the progress bar.
 The first group fills the cap and the rest arrive evenly until 85 % of the bar. When the
 bar stalls (the player leaves the zone, the convoy waits for the tide), a time schedule stretched
-to 1.6 × the bar's nominal length may run at most one unit ahead of it (`DIRECTOR.paced`), so fast
+to 1.6 × the bar's nominal length may run at most one squad ahead of it (`DIRECTOR.paced`), so fast
 kills never empty the field halfway through the bar (#183). Defend, breach and hunt
 phases are not paced.
 
@@ -89,7 +102,9 @@ Three rules keep a phase from waiting on nothing (#184). The escort objective ke
 its road: a ford current or a push from another tank no longer moves it, so a convoy held up in
 Stage 6's east ford resumes when the way clears. A bridge on the convoy's remaining road takes
 no damage while the escort runs, so no shell can cut the only crossing and strand the convoy
-(#196); once the convoy has crossed, or in any other phase, the bridge can fall as before. A squad that has not seen the player for
+(#196); once the convoy has crossed, or in any other phase, the bridge can fall as before. A tank
+that a falling bridge cannot kill — shielded or just respawned — is set down on the nearer bank. A
+boss whose gate is occupied drives in at the first free spot on the way to its floor. A squad that has not seen the player for
 `PERCEPTION.search` seconds closes on where the player is — hunters drive on until they see the
 player, so a wall between them is driven round — instead of waiting at its last known point; the
 fix stays old, so no artillery fires on it. Stage
@@ -97,7 +112,7 @@ fix stays old, so no artillery fires on it. Stage
 first waves are still on the field.
 
 Every pickup type has a carrier in the campaign: each stage drops one support charge and at most
-three pickups, and stages 3, 5 and 6 carry the beacon ward, heavy shell, freeze, rapid fire and
+six pickups, and stages 3, 5 and 6 carry the beacon ward, heavy shell, freeze, rapid fire and
 extra life. The momentum meter also pays the support ability: every `MOMENTUM.supportCost` chain
 steps grant one support charge, up to `PICKUP.supportChargeMax`.
 
@@ -112,7 +127,7 @@ heavy-shell pickup also lets the next three Railgun beams read side armour on a 
 A stage pays three supplies (`UPGRADES.supplies` and `UPGRADES.kills` in
 [`slice/tuning.mjs`](../slice/tuning.mjs)): one in every intermission between
 objectives, and the rest at kill counts. A kill supply lands on the wreck when that spot
-can be driven to and at a supply point otherwise, and a supply that comes due while another is out
+can be driven to and is not a bridge deck, and at a supply point otherwise, and a supply that comes due while another is out
 waits its turn, so two never lie on the field together. A picked card goes back into the deck until
 it reaches its top level in `UPGRADES.levels`; each level is a row of that card's table, and every
 modifier is recomputed from the list of picks. An offer leans towards the families already picked
@@ -235,7 +250,7 @@ A stage's `events` list feeds two **field events** a run
 seeded times: an airdrop near the player, an enemy shelling that follows the player and hurts both
 sides, a friendly bomber pass over a crowd, and a **hauler**, a truck that crosses the arena
 without firing and spills two pickups when it is shot down. No event starts during a boss fight or
-an intermission, a hauler leaves by itself, and a phase can end while one is still on the road.
+an intermission, a hauler waits while six enemies are on the field, a hauler leaves by itself, and a phase can end while one is still on the road.
 [`web/arena/field-fx.mjs`](../web/arena/field-fx.mjs) draws one mark per ace — a dashed ring with
 stacked plates, spikes or a cross above it, so the trait reads without its colour — the falling
 crate with its green landing ring, and the red ring of the next shell.

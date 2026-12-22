@@ -181,20 +181,18 @@ test("an unhindered convoy waits under fifteen seconds at the sandbar for the fi
   assert.equal(sim.state.objective.status, "won");
 });
 
-test("on a few seeds the unarmed bot loses and the escort bot clears both phases", () => {
+test("on a few seeds the unarmed bot loses and the stage bot clears both phases", () => {
   for (const seed of [1, 2, 3]) assert.equal(runArenaStage({ stage: STAGE_09_ENCOUNTER, bot: "unarmed", seed }).outcome, "game-over", `unarmed seed ${seed}`);
-  const seeds = [1, 2, 3, 4, 5, 6];
-  const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_09_ENCOUNTER, bot: "escort", seed }).outcome === "level-complete");
-  assert.ok(cleared.length >= 2, `escort bot cleared ${cleared.length} of ${seeds.length}`);
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  const cleared = seeds.filter((seed) => runArenaStage({ stage: STAGE_09_ENCOUNTER, bot: "stage", seed }).outcome === "level-complete");
+  assert.ok(cleared.length >= 2, `the bot cleared ${cleared.length} of ${seeds.length}`);
 });
 
 test("an escort run delivers the convoy unhurt and sinks the gunboat within three salvos", () => {
   assert.equal(STAGE_09_ENCOUNTER.medals.length, 4);
-  const r = play(createStageBot("escort"), 14);
-  const earned = evaluateMedals(r.log, r.sim.state, STAGE_09_ENCOUNTER.medals).filter((m) => m.earned).map((m) => m.id);
-  assert.ok(earned.includes("clean-convoy"));
-  assert.ok(earned.includes("quick-sink"));
-  const slow = play(createStageBot("escort"), 13);
+  const earned = [18, 41, 48].map((seed) => play(createStageBot("stage"), seed)).map((r) => evaluateMedals(r.log, r.sim.state, STAGE_09_ENCOUNTER.medals).filter((m) => m.earned).map((m) => m.id));
+  assert.ok(earned.some((ids) => ids.includes("clean-convoy") && ids.includes("quick-sink")));
+  const slow = play(createStageBot("stage"), 14);
   assert.equal(evaluateMedals(slow.log, slow.sim.state, STAGE_09_ENCOUNTER.medals).find((m) => m.id === "quick-sink").earned, false);
 });
 

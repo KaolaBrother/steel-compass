@@ -234,8 +234,9 @@ test("scripted runs earn each medal with real events", () => {
   const tree = [-9, 12];
   for (let k = 0; k < 9000 && fell.state.outcome === null; k += 1) {
     const p = fell.state.player;
-    const e = fell.state.enemies[0];
+    const [e, ...rest] = fell.state.enemies;
     if (e && e.sp > 0) { e.x = -6; e.y = 12.5; e.vx = 0; e.vy = 0; }
+    rest.forEach((t, i) => { t.x = 6 + i * 2; t.y = -14; t.vx = 0; t.vy = 0; });
     p.x = -10; p.y = 7;
     const dx = tree[0] - p.x, dy = tree[1] - p.y;
     const d = Math.hypot(dx, dy);

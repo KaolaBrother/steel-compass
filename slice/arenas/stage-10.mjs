@@ -17,7 +17,7 @@ import {
 export const HUB = Object.freeze([-8, 2]);
 export const INNER = 7.5;
 export const OUTER = 14.5;
-export const BATTERY_SP = 200;
+export const BATTERY_SP = 170;
 
 function ring(r, from, to) {
   return wall({ material: "masonry", height: "full", path: arc(HUB[0], HUB[1], r, from, to) });
@@ -110,36 +110,35 @@ export const STAGE_10_ENCOUNTER = Object.freeze({
   name: "最后的围城 · 守烽火，破攻城炮，战城堡王冠",
   arena: STAGE_10,
   level: 10,
-  par: 195,
+  par: 200,
   medals: STAGE_10_MEDALS,
   aces: 0.14,
   events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
   phases: [
     {
       objective: { kind: "defend" },
-      cap: 3,
+      cap: 6,
       beats: [
-        { id: "first-assault", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault" }, { unit: "basic", role: "hunter" }, { unit: "fast" }] },
-        { id: "sappers", gates: ["south", "east"], trigger: { at: 18 }, units: [{ unit: "sapper" }, { unit: "basic", role: "hunter", carrier: "support-charge" }] },
-        { id: "mortar-line", gates: ["west"], trigger: { at: 40 }, units: [{ unit: "mortar", role: "artillery" }, { unit: "fast" }] },
-        { id: "heavy-push", gates: ["east", "north"], trigger: { left: 1 }, units: [{ unit: "power", role: "assault" }, { unit: "basic", role: "hunter", carrier: "repair" }] },
-        { id: "last-wave", gates: ["south", "west"], trigger: { at: 70 }, units: [{ unit: "basic", role: "assault" }, { unit: "fast" }] },
-        { id: "outer-scouts", gates: ["west", "north"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "east-column", gates: ["south", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "inner-guard", gates: ["north", "south"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
-        { id: "breach-rush", gates: ["west", "east"], trigger: { left: 1 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "tower-watch", gates: ["north", "east"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "siege-line", gates: ["west", "south"], trigger: { left: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "first-assault", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },
+        { id: "sappers", gates: ["south", "east"], trigger: { at: 15 }, units: [{ unit: "sapper", sp: 4 }, { unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "support-charge" }] },
+        { id: "mortar-line", gates: ["west"], trigger: { at: 32 }, units: [{ unit: "mortar", sp: 4 }, { unit: "aegis", sp: 6 }, { unit: "fast", sp: 2 }] },
+        { id: "heavy-push", gates: ["east", "north"], trigger: { left: 3 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "mortar", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
+        { id: "last-wave", gates: ["south", "west"], trigger: { at: 60 }, units: [{ unit: "fast", sp: 2 }, { unit: "ram", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "outer-scouts", gates: ["west", "north"], trigger: { left: 3 }, units: [{ unit: "rail", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "east-column", gates: ["south", "east"], trigger: { left: 3 }, units: [{ unit: "aegis", sp: 6 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }] },
+        { id: "inner-guard", gates: ["north", "south"], trigger: { left: 3 }, units: [{ unit: "mender", sp: 4 }, { unit: "aegis", sp: 6 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "breach-rush", gates: ["west", "east"], trigger: { left: 3 }, units: [{ unit: "ram", sp: 2 }, { unit: "ram", sp: 2 }, { unit: "fast", sp: 2 }] },
+        { id: "tower-watch", gates: ["north", "east"], trigger: { left: 3 }, units: [{ unit: "mortar", sp: 4 }, { unit: "rail", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
       ],
     },
     {
       objective: { kind: "breach", points: BATTERIES.map((b) => ({ name: b.name, at: [...b.at], facing: [...b.facing], sp: BATTERY_SP, form: "battery", armor: "heavy" })) },
-      cap: 3,
+      cap: 6,
       beats: [
-        { id: "battery-guard", gates: ["west", "south"], trigger: { at: 0 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
-        { id: "rail-tower", gates: ["north"], trigger: { at: 15 }, units: [{ unit: "rail", role: "sniper" }, { unit: "basic", role: "assault" }] },
-        { id: "relief", gates: ["east", "south"], trigger: { at: 35 }, units: [{ unit: "fast" }, { unit: "basic", role: "assault", carrier: "shield" }, { unit: "sapper" }] },
-        { id: "last-stand", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "basic", role: "hunter" }, { unit: "basic", role: "assault" }] },
+        { id: "battery-guard", gates: ["west", "south"], trigger: { at: 0 }, units: [{ unit: "power", role: "hunter", sp: 6 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "rail-tower", gates: ["north"], trigger: { at: 15 }, units: [{ unit: "rail", sp: 4 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }] },
+        { id: "relief", gates: ["east", "south"], trigger: { at: 35 }, units: [{ unit: "fast", sp: 2 }, { unit: "sapper", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }] },
+        { id: "last-stand", gates: ["north", "west", "east"], trigger: { progress: 0.5 }, units: [{ unit: "aegis", sp: 6 }, { unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
       ],
     },
     {

@@ -195,15 +195,33 @@ test("sustained fire keeps every pool bounded and the scene mesh count steady", 
     ], 0.016);
   }
   const first = fx.snapshot();
-  const meshCount = scene.children.length;
+  const drawn = () => {
+    const { live } = fx.snapshot();
+    return live.shells + live.tracerCards + live.particles + live.cards;
+  };
+  assert.equal(scene.children.length, drawn(), "only live effects are in the scene");
   fx.update({ shots }, [], 0.016);
   const second = fx.snapshot();
-  assert.equal(scene.children.length, meshCount);
+  assert.equal(scene.children.length, drawn());
   assert.equal(first.pools.shells, SHELL_FX_CAP.shells);
   assert.ok(first.pools.tracerCards <= SHELL_FX_CAP.tracerCards);
   assert.ok(first.pools.particles <= SHELL_FX_CAP.particles);
   assert.ok(first.pools.cards <= SHELL_FX_CAP.cards);
   assert.ok(second.live.shells <= SHELL_FX_CAP.shells);
+});
+
+test("spent shells, sparks and smoke leave the scene and come back from the pool", () => {
+  const { scene, fx } = makeFx();
+  const hit = [{ type: "brick-hit", x: 0, y: 0, direction: { x: 1, y: 0 } }];
+  fx.update({ shots: [shot("p1", "player")] }, hit, 0.016);
+  const first = new Set(scene.children);
+  assert.ok(first.size > 5);
+  for (let k = 0; k < 200; k += 1) fx.update({ shots: [] }, [], 0.016);
+  assert.equal(scene.children.length, 0);
+  const { pools } = fx.snapshot();
+  fx.update({ shots: [shot("p2", "player")] }, hit, 0.016);
+  assert.ok(scene.children.every((mesh) => first.has(mesh) && mesh.visible));
+  assert.deepEqual(fx.snapshot().pools, pools);
 });
 
 test("tracer cards are in the scene only while a shell trails them", () => {
