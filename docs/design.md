@@ -82,7 +82,7 @@ entry's `chapter`; a chapter opens with its first registry stage.
   script to the phase clock, an event or the state of the fight; a cue marked `later` has no source
   yet. Each line comes once a run, two at most wait, and none starts under a hint or a danger call.
 - **Portraits and voices.** `web/story/portraits/manifest.json` and `web/story/voice/manifest.json`
-  list what ships: 18 faces and one recording for each line, with its length and a `gain` that
+  list what ships: 20 faces and one recording for each line but the eight of the Swift, with its length and a `gain` that
   brings all speakers to about the same loudness. `provenance.json` beside each names the
   generator, the words that were sent and a hash of every file. A file loads only for the scene or
   the call that needs it. A face that is not listed is drawn as a silhouette in the character's
@@ -298,7 +298,8 @@ The rules of the second set are in [`slice/upgrades.mjs`](../slice/upgrades.mjs)
 - 震荡信号 (`shockCall`): calling any support stuns the enemies close to the player as the freeze
   pickup does, a boss for half the time.
 - 并肩作战 (`sideBySide`): the companion is back sooner and does the own special better: the Sparrow's
-  marks count for more, the Wrench repairs faster and the Anvil draws fire from further away.
+  marks count for more, the Wrench repairs faster, the Anvil draws fire from further away and the
+  Swift loads faster.
 - 士气 (`morale`): allies, the companion and turrets within `reach` of the player load faster.
 - 备用弹舱 (`spareRack`): one more shot in the magazine of the big gun, for every gun.
 
@@ -764,15 +765,15 @@ menu; it needs `slice/fixtures/lane-stage.mjs` in the published files.
 
 ## Companions
 
-One friend may join the player on a stage (#220). `slice/companions.mjs` runs all three on top of the
+One friend may join the player on a stage (#220). `slice/companions.mjs` runs all four on top of the
 friends of the lane battles: a companion is a tank in `state.allies` with a `guard` order whose place
 moves. The numbers live in `COMPANIONS`, the choice is `companion` in the loadout.
 
-| | 麻雀 Sparrow | 扳手 Wrench | 铁砧 Anvil |
-| --- | --- | --- | --- |
-| Tank, health points | light, 16 | medium, 16 | heavy, 32 |
-| Joins after the stage before | `south-gate` | `stage-03` | `oasis` |
-| Skill | marks the enemy it aims at | repairs | draws fire |
+| | 麻雀 Sparrow | 扳手 Wrench | 铁砧 Anvil | 雨燕 Swift |
+| --- | --- | --- | --- | --- |
+| Vehicle, health points | light, 16 | medium, 16 | heavy, 32 | helicopter, 14 |
+| Joins after the stage before | `south-gate` | `stage-03` | `oasis` | `old-dam` |
+| Skill | marks the enemy it aims at | repairs | draws fire | shoots down what flies |
 
 - **Orders.** One command switches between 跟我走 and 守住这里 (E, the pad's top button, or a tap on
   the companion's plate). Following, it stands 3 to 7 m beside or behind the player, never in the
@@ -784,6 +785,13 @@ moves. The numbers live in `COMPANIONS`, the choice is `companion` in the loadou
   the beacon every 9 s, else the most damaged turret, friend or own base every 4 s. The launch tower
   has no health, so there is nothing to repair on it.
 - **Draw.** An enemy within 9 m that sees the Anvil aims at it instead of the player.
+- **Sky (#237).** The Swift is a helicopter with the flight of [`slice/copters.mjs`](../slice/copters.mjs):
+  2 m high over open ground, 3.4 m when a wall lies on her way. She stands lower than 2.4 m most of the
+  time, so a tank shell reaches her; while she crosses a wall it does not. She keeps 4 to 7 m from the
+  player so that her rotor does not cover the tank, pushes nobody and takes no outpost. A drone or a
+  helicopter in sight comes before every tank: she fires at once, without the glint, over walls as well,
+  and her light shell does 7.5 times its damage to it. That is one shell for a drone and four to six
+  for a helicopter. Against tanks her gun is as weak as the others', and she needs a free line of fire.
 - **Fire.** A companion's shell does 0.7 of its gun's damage (`COMPANIONS.damage`).
 - **Fall and return.** A destroyed companion drives in again from the base after 10 s, with a warning
   3 s before. The base is the own headquarters in a lane battle, the beacon where one is defended and

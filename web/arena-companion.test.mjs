@@ -72,7 +72,7 @@ function storage(initial = {}) {
 }
 
 const line = (...ids) => ids.map((id, k) => ({ number: k + 1, name: id, stage: { id, medals: [] } }));
-const FULL = line("a", "b", "south-gate", "c", "d", "stage-03", "e", "oasis", "f");
+const FULL = line("a", "b", "south-gate", "c", "d", "stage-03", "e", "oasis", "f", "old-dam");
 
 function cleared(store, registry, ...ids) {
   const records = createArenaRecords({ storage: store, registry });
@@ -80,7 +80,7 @@ function cleared(store, registry, ...ids) {
   return records;
 }
 
-test("the card offers the three after support, and a locked one says when it joins", () => {
+test("the card offers all four after support, and a locked one says when it joins", () => {
   const records = createArenaRecords({ storage: storage(), registry: FULL });
   const model = loadoutCardModel({ loadout: records.loadout(), stars: 0, companions: records.companions() });
   assert.deepEqual(model.rows.map((r) => r.slot), ["hull", "gun", "drone", "support", "companion"]);
@@ -91,6 +91,7 @@ test("the card offers the three after support, and a locked one says when it joi
     ["麻雀", true, "第 2 关后加入", false],
     ["扳手", true, "第 5 关后加入", false],
     ["铁砧", true, "第 7 关后加入", false],
+    ["雨燕", true, "第 9 关后加入", false],
   ]);
   for (const choice of row.choices.slice(1)) assert.ok(choice.vehicle.length > 0 && choice.desc.length > 0 && iconPath(choice.icon), choice.id);
   const doc = page();
@@ -104,7 +105,7 @@ test("the card offers the three after support, and a locked one says when it joi
   assert.deepEqual(changes, []);
   const short = createArenaRecords({ storage: storage(), registry: line("a", "south-gate") });
   const late = loadoutCardModel({ loadout: LOADOUT.start, stars: 0, companions: short.companions() }).rows.at(-1).choices;
-  assert.deepEqual(late.map((c) => c.need), [null, "第 1 关后加入", LOADOUT_LABELS.joins(null), LOADOUT_LABELS.joins(null)]);
+  assert.deepEqual(late.map((c) => c.need), [null, "第 1 关后加入", ...Array(3).fill(LOADOUT_LABELS.joins(null))]);
   assert.equal(loadoutCardModel({ loadout: LOADOUT.start, stars: 0 }).rows.some((r) => r.slot === "companion"), false);
 });
 
@@ -130,7 +131,7 @@ test("an open companion can be picked, dropped and started with, and shows vehic
 test("a stage that frees a character leaves the name off its card", () => {
   const { rows } = loadoutCardModel({ loadout: { ...LOADOUT.start, companion: "sparrow" }, stars: 0, companions: { open: ["sparrow", "wrench"], gates: {}, out: ["sparrow"] } });
   const row = rows.find((r) => r.slot === "companion");
-  assert.deepEqual(row.choices.map((c) => c.id), ["none", "wrench", "anvil"]);
+  assert.deepEqual(row.choices.map((c) => c.id), ["none", "wrench", "anvil", "swift"]);
   assert.equal(row.choices.find((c) => c.selected).id, "none");
 });
 
@@ -221,6 +222,7 @@ test("a fall, the warning and the return each speak once in plain words, the sta
   assert.equal(arenaCalloutFor({ type: "companion-joined", at: 0, ...at }), null);
   assert.equal(arenaCalloutFor({ type: "companion-joined", at: 40, ...at }).text, "铁砧归队了");
   assert.equal(arenaCalloutFor({ type: "companion-down", at: 9, seconds: 25, ...at }).text, "铁砧的车坏了 · 25 秒后回来");
+  assert.equal(arenaCalloutFor({ type: "companion-down", at: 9, seconds: 10, ...at, who: "swift" }).text, "雨燕的飞机坏了 · 10 秒后回来");
   assert.equal(arenaCalloutFor({ type: "companion-returning", at: 31, seconds: 3, ...at }).text, "铁砧修好了 · 3 秒后归队");
   assert.equal(arenaCalloutFor({ type: "companion-order", at: 5, order: "hold", ...at }).text, "铁砧 · 守住这里");
   for (const type of ["companion-joined", "companion-down", "companion-returning", "companion-order", "companion-mended", "target-marked"]) assert.ok(cueForEvent({ type, at: 3, ...at }), type);
@@ -255,7 +257,7 @@ test("E, the pad's top button and a touch on the chip all give the command, and 
   }
 });
 
-test("the three tanks are told apart at a glance and keep the base unit's body", () => {
+test("the companions are told apart at a glance and keep the base unit's body", () => {
   const seen = new Set();
   for (const who of COMPANION_IDS) {
     const kind = allyKind(who);
@@ -270,7 +272,7 @@ test("the three tanks are told apart at a glance and keep the base unit's body",
     seen.add(Array.from(view.meshes[0].geometry.getAttribute("color").array.slice(0, 3)).map((c) => c.toFixed(3)).join());
     assert.ok(COMPANION_KITS[who].turret().length > 0);
   }
-  assert.equal(seen.size, 3);
+  assert.equal(seen.size, COMPANION_IDS.length);
   assert.equal(isCompanionKind(allyKind("basic")), false);
   assert.equal(isCompanionKind("sparrow"), false);
 });

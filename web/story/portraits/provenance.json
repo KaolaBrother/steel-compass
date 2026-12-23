@@ -93,6 +93,16 @@
       "source": "44c656fbcd8cca3752a330b6ff1e6725df4ac6c0be72020df54d1b4aaddef467",
       "sha256": "4374f379333ae6d7e64024d65009c19ba3b2ac9ffa414585cc938f844c341c5b",
       "prompt": "Edit this exact portrait: change only facial expression to grave, no smile, brows lowered with sorrow, a heavy steady look. Make the expression clearly readable when the whole image is displayed at 200 pixels high. Preserve exact identity, facial structure, hair, clothes, pose, head position, size, framing, lighting, brushwork, all accessories and genuinely transparent alpha background. Do not add text or objects."
+    },
+    "yan-calm": {
+      "source": "fa505e2869725534ffc8ced359fcef2c18c996873df3cc1ce18d12598c8f7845",
+      "sha256": "b9a8017a9a3d7e330855bf91f579d542fc1b8c92d346602c13698066b549cb54",
+      "prompt": "Create yan-calm, an illustration-story bust portrait for a game dialogue box. Use the provided image ONLY as reference for painting style, brushwork, lighting, framing, head size and transparency; do not copy the person, face or clothing. A fictional 33-year-old East Asian woman rescue helicopter pilot: oval face, firm chin, warm tan skin, small old scar through outer end of her left eyebrow, clear amber-brown eyes, very short cropped black hair with swept fringe, no makeup. Slim aviation headset with small microphone boom at cheek; no helmet on her head. Muted orange flight suit with stand collar, half-open zip over dark grey shirt, dark shoulder webbing straps, no badges. Calm assured expression, hint of closed-mouth smile. Painted graphic novel, clean silhouette, soft visible brush shading and firm ink accents, muted restrained colours; warm upper-left key light, faint cool turquoise rim on right shoulder. Bust from mid-chest, body slightly turned viewer's left, face toward viewer, head centered in upper half with small gap above hair, head about two fifths of image height, shoulders cut by lower edge. Portrait 3:4, genuinely transparent alpha background, crisp edges, no glow or shadow behind figure. No text, letters, flags, real insignia, watermark, or real-person likeness."
+    },
+    "yan-bright": {
+      "source": "bd1dccdf078571dc4f2c9330f790c4213da4f3ddd45568b2b4777269a2f71606",
+      "sha256": "d1fc46ba67bb1e1fabb83cd0b7069b603fd366e4f75b25f5e6e1e16664600a6a",
+      "prompt": "Edit this exact portrait to create yan-bright. Change only the expression to a quick confident smile showing a little teeth, with lively eyes; make the expression readable at 200 pixels high. Keep the same person, facial identity and scar, hair, headset, clothes, pose, framing, scale, lighting, brushwork and line work unchanged. Preserve the genuinely transparent alpha background. No text, letters, insignia or watermark."
     }
   }
 }

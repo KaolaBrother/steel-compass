@@ -1,5 +1,5 @@
 import { STAKES } from "./stakes.mjs";
-import { COMPANIONS } from "./tuning.mjs";
+import { COMPANIONS, UNITS } from "./tuning.mjs";
 
 export const SCREENS = Object.freeze({
   menu: "menu",
@@ -564,7 +564,7 @@ function missionCallout(event) {
 function companionCallout(event) {
   const { name, icon } = COMPANIONS.crew[event.who];
   if (event.type === "companion-joined") return event.at > 0 ? { icon, tone: "support", text: `${name}归队了` } : null;
-  if (event.type === "companion-down") return { icon, tone: "info", text: `${name}的车坏了 · ${event.seconds} 秒后回来` };
+  if (event.type === "companion-down") return { icon, tone: "info", text: `${name}的${UNITS[COMPANIONS.crew[event.who].unit].flies ? "飞机" : "车"}坏了 · ${event.seconds} 秒后回来` };
   if (event.type === "companion-returning") return { icon, tone: "support", text: `${name}修好了 · ${event.seconds} 秒后归队` };
   if (event.type === "companion-order") return { icon, tone: "support", text: `${name} · ${ARENA_HUD_LABELS.companionOrder[event.order]}` };
   return null;

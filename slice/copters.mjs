@@ -36,12 +36,13 @@ function drift(ctx, tank, air) {
   tank.air = approach(tank.air, air, COPTER.climb * SIM.dt);
 }
 
-function brake(ctx, tank) {
+export function hover(ctx, tank, face = null) {
   const v = Math.hypot(tank.vx, tank.vy);
   const k = v < EPS ? 0 : Math.max(0, v - BRAKE * SIM.dt) / v;
   tank.vx *= k;
   tank.vy *= k;
   drift(ctx, tank, COPTER.air.low);
+  if (face) turnNose(tank, face.x - tank.x, face.y - tank.y, TURN);
 }
 
 export function takeOff(tank) {
@@ -49,7 +50,7 @@ export function takeOff(tank) {
   return tank;
 }
 
-export function flyTo(ctx, tank, goal, { speed = topSpeed, face = null, others = [] } = {}) {
+export function flyTo(ctx, tank, goal, { speed = topSpeed, air = COPTER.air.cruise, face = null, others = [] } = {}) {
   const dx = goal.x - tank.x;
   const dy = goal.y - tank.y;
   const d = Math.hypot(dx, dy);
@@ -66,7 +67,7 @@ export function flyTo(ctx, tank, goal, { speed = topSpeed, face = null, others =
   const step = ACCEL * SIM.dt;
   tank.vx = approach(tank.vx, vx, step);
   tank.vy = approach(tank.vy, vy, step);
-  drift(ctx, tank, COPTER.air.cruise);
+  drift(ctx, tank, air);
   if (face) turnNose(tank, face.x - tank.x, face.y - tank.y, TURN);
   else if (Math.hypot(tank.vx, tank.vy) > 1) turnNose(tank, tank.vx, tank.vy, TURN);
 }
@@ -137,7 +138,7 @@ export function flyCopters(sim, events, at) {
       Object.assign(c, { stage: "halt", t: 0, warned: false });
       continue;
     }
-    brake(ctx, tank);
+    hover(ctx, tank);
     if (c.stage === "halt") {
       const faced = turnNose(tank, p.x - tank.x, p.y - tank.y, TURN);
       if (!c.warned) {

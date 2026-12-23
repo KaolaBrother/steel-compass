@@ -175,8 +175,8 @@ gate and trigger the enemy waves. The bosses wait in stages 5, 10, 15, 20 and 25
 - One story in five chapters: the main menu starts or continues it, each win leads
   to the next stage, and passed stages can be replayed from the chapter review. Scenes
   open and close every stage and a battle radio speaks during the fight.
-- Companions: 麻雀 Sparrow marks targets, 扳手 Wrench repairs and 铁砧 Anvil draws
-  fire. One can come along, follows or holds a place and returns after a fall.
+- Companions: 麻雀 Sparrow marks targets, 扳手 Wrench repairs, 铁砧 Anvil draws
+  fire and 雨燕 Swift flies a helicopter that shoots down drones and helicopters. One can come along, follows or holds a place and returns after a fall.
 - A main menu, chapter, stage and loadout cards, pause, results and game-over
   screens in one Chinese interface, with a HUD for lives, structure points, score,
   enemies and the objective's danger state.

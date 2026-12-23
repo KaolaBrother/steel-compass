@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { menaceOf } from "./ai/troops.mjs";
-import { arena, gate, polygon } from "./arena/spec.mjs";
+import { arena, gate, polygon, polyline, wall } from "./arena/spec.mjs";
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { armTank, armourClassOf, fireShell, zoneMultiplier } from "./ballistics.mjs";
 import { COMPANION_IDS, companionGate, companionStaysOut, companionTank, openCompanions } from "./companions.mjs";
+import { takeOff } from "./copters.mjs";
 import { LANE_STAGE } from "./fixtures/lane-stage.mjs";
 import { INTERCEPT_STAGE, RESCUE_STAGE } from "./fixtures/mission-stages.mjs";
 import { createArenaSlice, normalizeAction, stepArenaSlice } from "./game-slice.mjs";
@@ -16,7 +17,7 @@ import { lineDistance } from "./launch-tower.mjs";
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, normalizeLoadout } from "./loadout.mjs";
 import { packActions, recordArenaRun, replayArena } from "./replay.mjs";
 import { createStageBot } from "./sim-harness.mjs";
-import { COMPANIONS, GUNS, LOADOUT, SIM, TANK, UNITS } from "./tuning.mjs";
+import { COMPANIONS, COPTER, GUNS, LOADOUT, SIM, TANK, UNITS } from "./tuning.mjs";
 import { placeTurret, turretsOf } from "./turrets.mjs";
 
 const IDLE = Object.freeze({ move: { x: 0, y: 0 }, aim: null, assist: false, fire: false });
@@ -350,14 +351,71 @@ test("enemies near the anvil aim at him, and those farther off keep to the playe
   assert.equal(aims("anvil", draw + 3), 0);
 });
 
-test("the anvil has the strongest front and the most armour of the three", () => {
-  const { sparrow, wrench, anvil } = COMPANIONS.crew;
-  assert.ok(anvil.sp > sparrow.sp && anvil.sp > wrench.sp);
+test("the anvil has the strongest front and the most armour of them all", () => {
+  const { anvil, ...others } = COMPANIONS.crew;
+  assert.ok(Object.values(others).every(({ sp }) => anvil.sp > sp));
   const front = (who) => {
     const tank = companionTank(start(who).state);
     return zoneMultiplier(tank, armourClassOf(tank, "front"), "front");
   };
-  assert.ok(front("anvil") < front("wrench") && front("anvil") < front("sparrow"), COMPANION_IDS.map(front).join());
+  assert.ok(["sparrow", "wrench", "swift"].every((who) => front("anvil") < front(who)), COMPANION_IDS.map(front).join());
+});
+
+const WALLED = Object.freeze({
+  ...OPEN,
+  arena: arena({ ...OPEN.arena, solids: [wall({ material: "steel", height: "full", path: polyline([[-12, 0], [12, 0]]) })] }),
+});
+
+test("the swift flies low over open ground, rises over a wall and pushes nobody", () => {
+  const sim = start("swift", WALLED);
+  const { player } = sim.state;
+  run(sim, 3);
+  const tank = companionTank(sim.state);
+  assert.ok(Math.abs(tank.air - COPTER.air.low) < 0.05, `${tank.air} m over the ground beside the player`);
+  Object.assign(player, { x: 0, y: -14 });
+  let over = 0;
+  run(sim, 6, () => {
+    if (Math.abs(tank.y) < 0.4) over = tank.air;
+    return AWAKE;
+  });
+  assert.ok(over > COPTER.air.over, `${over} m over the wall`);
+  assert.ok(gap(tank, player) < COMPANIONS.follow.far + COMPANIONS.stand);
+  const from = { x: player.x, y: player.y };
+  Object.assign(tank, { x: player.x, y: player.y });
+  run(sim, 0.2);
+  assert.ok(gap(player, from) < 1e-9);
+});
+
+test("the swift shoots what flies before anything else, over a wall as well, and nothing on the ground behind one", () => {
+  const sim = start("swift", WALLED);
+  foe(sim, "basic", 4, -4, { sp: 99, spMax: 99 });
+  const tank = companionTank(sim.state);
+  const troop = sim.state.troops.find((t) => t.id === tank.id);
+  const quiet = run(sim, 4, AWAKE);
+  assert.equal(troop.target, null, "the wall hides the tank");
+  assert.equal(of(quiet, "shot-fired").filter((e) => e.owner === tank.id).length, 0);
+  foe(sim, "basic", 5, 10, { sp: 99, spMax: 99 });
+  run(sim, 1, AWAKE);
+  assert.notEqual(troop.target, null);
+  const copter = takeOff(foe(sim, "copter", 6, -4));
+  const log = run(sim, 14, AWAKE);
+  assert.ok(of(log, "tank-destroyed").some((e) => e.target === copter.id && e.owner === tank.id), "she brings the helicopter down");
+});
+
+test("a shell hits the swift while she stands low and passes below her while she is high", () => {
+  for (const [air, hits] of [[COPTER.air.low, 1], [COPTER.air.cruise, 0]]) {
+    const sim = start("swift");
+    run(sim, 3);
+    const tank = companionTank(sim.state);
+    tank.air = air;
+    const shooter = foe(sim, "basic", tank.x + 4, tank.y);
+    fireShell(sim.state.shells, shooter, [], { dx: -1, dy: 0 });
+    const log = run(sim, 0.45, () => {
+      tank.air = air;
+      return IDLE;
+    });
+    assert.equal(of(log, "tank-hit").filter((e) => e.target === tank.id).length, hits, `${air} m`);
+  }
 });
 
 test("a fallen companion warns, comes back after its time from the base, and is never an ally lost", () => {
@@ -483,13 +541,14 @@ test("a stage that frees a character offers no companion of that name", () => {
 
 test("a companion opens once the stage before its own is cleared, and never while that stage is missing", () => {
   const line = (...ids) => ids.map((id, k) => ({ number: k + 1, stage: { id } }));
-  const full = line("a", "b", "south-gate", "c", "d", "stage-03", "e", "oasis", "f");
+  const full = line("a", "b", "south-gate", "c", "d", "stage-03", "e", "oasis", "f", "old-dam");
   assert.deepEqual(openCompanions([], full), []);
   assert.deepEqual(openCompanions(["a"], full), []);
   assert.deepEqual(openCompanions(["a", "b"], full), ["sparrow"]);
   assert.deepEqual(openCompanions(["b", "d"], full), ["sparrow", "wrench"]);
   assert.deepEqual(openCompanions(["b", "d", "e"], full), ["sparrow", "wrench", "anvil"]);
-  assert.deepEqual(COMPANION_IDS.map((who) => companionGate(who, full).number), [2, 5, 7]);
+  assert.deepEqual(COMPANION_IDS.map((who) => companionGate(who, full).number), [2, 5, 7, 9]);
+  assert.deepEqual(openCompanions(["f"], full), ["swift"]);
   const short = line("a", "south-gate", "stage-03");
   assert.equal(companionGate("anvil", short), null);
   assert.deepEqual(openCompanions(["a", "south-gate", "stage-03"], short), ["sparrow", "wrench"]);
