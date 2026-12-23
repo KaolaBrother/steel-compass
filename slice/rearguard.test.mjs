@@ -59,7 +59,7 @@ test("Rearguard is a level 9 siege with one mined bridge over a deep river and a
   assert.deepEqual(bridges.map((p) => p.mined), [true]);
   assert.equal(compiled.water.filter((w) => w.depth === "ford").length, 1);
   const entry = ARENA_REGISTRY.find((e) => e.stage === REARGUARD_ENCOUNTER);
-  assert.deepEqual([entry.name, entry.hour, entry.theme, entry.track], ["断后", "flame", 10, 6]);
+  assert.deepEqual([entry.name, entry.hour, entry.theme, entry.track], ["断后", "flame", 10, 10]);
 });
 
 test("the encounter escorts the car, holds the bridgehead for the trucks and ends at the plunger", () => {

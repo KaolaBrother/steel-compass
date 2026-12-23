@@ -1,0 +1,27 @@
+{
+  "generator": "ElevenLabs",
+  "model": "music_v2_5",
+  "date": "2026-12-23",
+  "output": "mp3_48000_320, levelled and encoded again at 160 kbit/s",
+  "files": {
+    "title.mp3": {"songId": "6FXiryoHpCqQeO8jbpb1", "seed": 21, "sha256": "a0fac517d3dc0ee8ba59649f37b8e4ec91e38f01ef6f06c21142dfbd5449b489"},
+    "talk.mp3": {"songId": "DPn8qgWHnVNoby3RSX0W", "seed": 21, "sha256": "ea8bb2c91a08634721c0dbf2abb2ece47ec955c9fc35b9a1c38b0d6202687203"},
+    "battle-1.mp3": {"songId": "XmBKXMDUGhnQzugcDAc5", "seed": 21, "sha256": "b547a6b465f142f419c94088020d74e4783ddfa2630ab6ce28a7c3eecbf67682"},
+    "battle-2.mp3": {"songId": "cQAaRNY68sCfXGmHC6M1", "seed": 21, "sha256": "64c6b5584af80038f47d4a6b2049c1a152f114dd8e33fc2450221f2d86ed5786"},
+    "battle-3.mp3": {"songId": "6Fo8q5SCyODXevBoa3Z0", "seed": 21, "sha256": "cad9bcea513a436ff451bf63c6c35bb65b7bcbf064f96b4e7adce601e5b2dbbc"},
+    "battle-4.mp3": {"songId": "Dhv0y8b2SNqZxWY4el92", "seed": 21, "sha256": "dff1812ba6e900f77754e872eeea1710b5bc3ee5b6f2363aae9043298d00a401"},
+    "battle-5.mp3": {"songId": "0NJkj2jA3e6GybZgL60l", "seed": 21, "sha256": "7891c07d35ecd5e132df8f1151b6a3b772cb78147a01216e16b6eb0acd12916f"},
+    "battle-6.mp3": {"songId": "Mm0oa9Ru2HwLSNYfnejp", "seed": 21, "sha256": "0c6033468df3ea7e3f0d336aed7f215b1a5ee518eeb96ed85bc5e20d7e04b622"},
+    "battle-7.mp3": {"songId": "dV7zLcF9lghFzdar4kDj", "seed": 21, "sha256": "70a24462c3f4b3baef4cefd3f60a075c979113e5447b653f89b869eaa70499f6"},
+    "battle-8.mp3": {"songId": "qV5g98TwHM9UXotrfRc1", "seed": 21, "sha256": "f060cc14d8c50d7448ddfd5ff70b5fdfda555a31431dd7cf9fd1422f905c2459"},
+    "battle-9.mp3": {"songId": "WQ752osifhPmB0VDe0mG", "seed": 21, "sha256": "10b34850a1ce686734fd8d26f1a7e105d4bf552106515274567a9efb3a7cfb8c"},
+    "battle-10.mp3": {"songId": "2Jre5cypw73MgdFZN69K", "seed": 21, "sha256": "4673caf7d01aaf038d33b4c6d4959b36833a969974d29a0cc95c18b493491cc7"},
+    "boss-train.mp3": {"songId": "gOMef950ELIcflids4yH", "seed": 21, "sha256": "e5b1cf2a95e5e22d4e49c0d482398718ba42b6890127c4bd5a1083351244cb26"},
+    "boss-warden.mp3": {"songId": "RpXSqFAWqOxl753Cdi9k", "seed": 21, "sha256": "85f03c2821f524a1d4620030896b82551ddf2f662418227077f2a68dcf1ef76f"},
+    "boss-hive.mp3": {"songId": "2rkrbTE8lB1PBcoZTmrW", "seed": 22, "sha256": "870b8bd0271bd2bc0a7a3684cf939b8e3cde92585ff77be0d1a000e3ed5a1a0f"},
+    "boss-marshal.mp3": {"songId": "wPUluVpAuAjJ02mcwdNp", "seed": 21, "sha256": "ce5aa9287702d9c3547cee91762a72d965693afed9f1ba5b96168e396fe45fe7"},
+    "boss-crown.mp3": {"songId": "klaPSu7ChLMxu2YIwkxJ", "seed": 22, "sha256": "0d57e572a3dfd831d96bafeb6102e0261bf8aed9f04ad771b91e36474b1dcbe1"},
+    "victory.mp3": {"songId": "9SOUwVnt3h2DjFt7YZZe", "seed": 21, "sha256": "bc13dc56cf20dd160ea1adbc0395ed80ef63732a7a370e3081ed3d13f77dc09a"},
+    "defeat.mp3": {"songId": "WysvSfYXM3GgjQcc6E1E", "seed": 21, "sha256": "2c03d56b1eb896429da724b9d2e061408c54afdcc4c24aa47a6f3a773b2d4904"}
+  }
+}

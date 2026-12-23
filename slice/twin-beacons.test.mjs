@@ -46,7 +46,7 @@ test("Twin Beacons is a level 10 siege with two fires forty meters apart and a r
   assert.equal(compiled.tiers.length, 1);
   assert.equal(compiled.markers.objectives.length, SIEGE_GUNS.length);
   const entry = ARENA_REGISTRY.find((e) => e.stage === TWIN_BEACONS_ENCOUNTER);
-  assert.deepEqual([entry.name, entry.hour, entry.theme, entry.track], ["双烽火", "flame", 10, 10]);
+  assert.deepEqual([entry.name, entry.hour, entry.theme, entry.track], ["双烽火", "flame", 10, 9]);
 });
 
 test("the encounter defends both fires against a weight that turns three times, then breaks the guns", () => {

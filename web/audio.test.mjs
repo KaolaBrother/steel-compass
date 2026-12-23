@@ -1214,7 +1214,7 @@ test("the music joins the cue bus on one context through the shared mix input", 
   const mix = audio.mixBus();
   assert.equal(mix.context, context);
   const before = mix.input.inputs.length;
-  const bgm = createBgm({ createElement: () => ({ play: () => Promise.resolve(), pause() {} }), context, mix: () => audio.mixBus() });
+  const bgm = createBgm({ fetch: async () => ({ ok: false }), context, mix: () => audio.mixBus() });
   bgm.unlock();
   assert.equal(bgm.context(), context);
   assert.equal(bgm.snapshot().mixed, true);

@@ -476,7 +476,7 @@ export const COMMON_LINES = Object.freeze({
   "life-lost": line("common-life-lost", "wei", "worried", "人没事就行！换辆车，接着来！"),
   "last-life": line("common-last-life", "lan", "grave", "罗盘，这是最后一辆车了。小心。"),
   "beacon-low": line("common-beacon-low", "lan", "grave", "信标快撑不住了，快回来！"),
-  "man-down": line("common-man-down", "man", "worried", "我没事！车趴了，给我一分钟！"),
+  "man-down": line("common-man-down", "man", "worried", "我没事！车趴了，马上就回来！"),
   "man-back": line("common-man-back", "man", "grin", "我回来啦！想我没？"),
   "wei-down": line("common-wei-down", "wei", "worried", "哎哟！等我把自己修好先！"),
   "wei-back": line("common-wei-back", "wei", "proud", "修好了！还是我的手艺！"),

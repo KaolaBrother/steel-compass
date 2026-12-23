@@ -82,7 +82,7 @@ entry's `chapter`; a chapter opens with its first registry stage.
   script to the phase clock, an event or the state of the fight; a cue marked `later` has no source
   yet. Each line comes once a run, two at most wait, and none starts under a hint or a danger call.
 - **Portraits and voices.** `web/story/portraits/manifest.json` and `web/story/voice/manifest.json`
-  list what ships: 20 faces and one recording for each line but the eight of the Swift, with its length and a `gain` that
+  list what ships: 20 faces and one recording for each line, with its length and a `gain` that
   brings all speakers to about the same loudness. `provenance.json` beside each names the
   generator, the words that were sent and a hash of every file. A file loads only for the scene or
   the call that needs it. A face that is not listed is drawn as a silhouette in the character's
@@ -94,7 +94,7 @@ entry's `chapter`; a chapter opens with its first registry stage.
 
 The stages run in story order in [`slice/arenas/registry.mjs`](../slice/arenas/registry.mjs);
 each entry carries its `STAGE_*_ENCOUNTER` from `slice/arenas/stage-*.mjs`, the Chinese name,
-the chapter, the hour, the light (`theme`) and the music (`track`). The stage number and the title
+the chapter, the hour, the light (`theme`) and the battle piece (`track`, two per chapter). The stage number and the title
 come from the place in the list. The `level` in a stage file is its strength, not its number. The world dressing comes from the `LOOKS` table in
 [`web/arena/world-mesh.mjs`](../web/arena/world-mesh.mjs) — the look named in the table below — and
 the light from [`web/stage-themes.mjs`](../web/stage-themes.mjs).
@@ -491,10 +491,25 @@ from [`web/audio/sfx/`](../web/audio/sfx/) when it has decoded, the seeded recip
 [`web/audio/sfx-synth.mjs`](../web/audio/sfx-synth.mjs) otherwise. Effects and the music of
 [`web/bgm.mjs`](../web/bgm.mjs) meet on one bus with a shared reverb, a compressor and a
 ceiling below full scale, and a heavy cue ducks the music for a moment. While a character
-speaks, the music and the effects step back and the voice stays above the battle. The recipes
-render in short slices from page load, before the first gesture creates the audio context, and
-[`web/quality.mjs`](../web/quality.mjs) is not fed the frames those slices stretch, so the
-warm-up cannot cost a phone its `high` tier.
+speaks, the music and the effects step back and the voice stays above the battle.
+
+[`web/score.mjs`](../web/score.mjs) names the pieces and says which one a moment gets: the title
+on the map, the chapter card and the loadout card, one under the scenes, the stage's battle
+piece in the fight, the boss's own piece from its announcement until it falls, and one each for
+victory and defeat. A row gives the file, the loop points (`from`, `to`), the cross-fade at the
+loop (`join`), the level and the fade-in. The player never decodes a whole piece. It cuts the
+file at its MP3 frames, decodes about six seconds ahead and lays the chunks end to end on the
+audio clock. For this the files are 48 kHz MP3 without a bit reservoir and without a header
+frame (`-reservoir 0 -write_xing 0 -id3v2_version 0`). A new piece takes over when its first
+chunk is ready; a piece that does not load leaves the one before it playing.
+The nineteen pieces share one theme: the title states it, and the others were composed with
+passages of the title as their reference. They are generated with ElevenLabs; the song ids, the
+seeds and a hash of every file are in
+[`web/audio/bgm/provenance.json`](../web/audio/bgm/provenance.json).
+
+The effect recipes render in short slices from page load, before the first gesture creates the
+audio context, and [`web/quality.mjs`](../web/quality.mjs) is not fed the frames those slices
+stretch, so the warm-up cannot cost a phone its `high` tier.
 
 ## The theme table and how to add or tune a stage
 
