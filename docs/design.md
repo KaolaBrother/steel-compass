@@ -82,7 +82,7 @@ entry's `chapter`; a chapter opens with its first registry stage.
   script to the phase clock, an event or the state of the fight; a cue marked `later` has no source
   yet. Each line comes once a run, two at most wait, and none starts under a hint or a danger call.
 - **Portraits and voices.** `web/story/portraits/manifest.json` and `web/story/voice/manifest.json`
-  list what ships: 20 faces and one recording for each line but the eight of the Swift, with its length and a `gain` that
+  list what ships: 20 faces and one recording for each line, with its length and a `gain` that
   brings all speakers to about the same loudness. `provenance.json` beside each names the
   generator, the words that were sent and a hash of every file. A file loads only for the scene or
   the call that needs it. A face that is not listed is drawn as a silhouette in the character's

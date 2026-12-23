@@ -3,7 +3,7 @@
   "model": "eleven_v4",
   "date": "2026-12-23",
   "output": "mp3_44100_128, stored as delivered",
-  "voices": {"lan": "ggacvEjbmpoSuEinfFWs", "wei": "13OtjrtmzP2kZldDpqju", "man": "ByhETIclHirOlWnWKhHc", "batu": "lcRaSg5QsH61bfHjo8qM", "xu": "XAV9ErNepIMDFPmlJ3pQ", "ye": "rJHzgsuoNk88I7S069lq", "gu": "wRGvBzuCaQQE2Z3xUMlm"},
+  "voices": {"lan": "ggacvEjbmpoSuEinfFWs", "wei": "13OtjrtmzP2kZldDpqju", "man": "ByhETIclHirOlWnWKhHc", "batu": "lcRaSg5QsH61bfHjo8qM", "xu": "XAV9ErNepIMDFPmlJ3pQ", "ye": "rJHzgsuoNk88I7S069lq", "gu": "wRGvBzuCaQQE2Z3xUMlm", "yan": "cAPGttfVlSdlJRmbkm76"},
   "files": {
     "prologue-1": {"who": "lan", "generationId": "wyiH1u8pIv2Zf0AkXUrU", "sent": "大陆上有五座灯塔。夜里只要看得见光，就知道家在哪边。", "sha256": "59ad5d779007d821ceab15cea7fea1821e0bb644bc19af78556b3b3bb7853b2a"},
     "prologue-2": {"who": "lan", "generationId": "KGfm4hS8Wew3dZoVZ0jK", "sent": "[quietly] 昨天夜里，五座灯塔一座接一座地灭了。", "sha256": "771f40e0b05331ab4d606a8a7c94c73f77d2f6eb32d6af39ed67ea53ed597a38"},
@@ -256,11 +256,19 @@
     "common-life-lost": {"who": "wei", "generationId": "2OYr1iJ21Pmi8jFJcOpx", "sent": "[worried] 人没事就行！换辆车，接着来！", "sha256": "b36b786ed07ce9a6e2cf68eaca56d006564ac89bb323d2aa94e1057d6fbf5ad4"},
     "common-last-life": {"who": "lan", "generationId": "Nc0RcBoR36Som4PNs6a7", "sent": "[serious] 罗盘，这是最后一辆车了。小心。", "sha256": "d9bb459a19df0c858ce38d97497ac46f2ced3273124095936c791085705f613e"},
     "common-beacon-low": {"who": "lan", "generationId": "FfSvRByMf7KNZn7ZStVd", "sent": "[urgent] 信标快撑不住了，快回来！", "sha256": "3c04782a7c142da14448d6a20c0d8ff60e047886b4e0ecbb5a55b1601888be7b"},
-    "common-man-down": {"who": "man", "generationId": "WOI4pj0Ocz7wj81TEfha", "sent": "[breathless] 我没事！车趴了，给我一分钟！", "sha256": "c677dca099d397f947241f66f58419185aeafcb019f8b9271ccf160b823455af"},
+    "common-man-down": {"who": "man", "generationId": "zFItp5ux8MNyIe0kGTMz", "sent": "[urgently] 我没事！车趴了，马上就回来！", "sha256": "239661ade3b13cbe8f0231de4774fe0f7ea9c6ea77d20da055088d4824ab0b7f"},
     "common-man-back": {"who": "man", "generationId": "DhN5RIHf2ZHkGyMdB34Q", "sent": "[excited] 我回来啦！想我没？", "sha256": "1284865ad6d1942828def64285b8f9855eea0a3369c43c906c8efd643afb006a"},
     "common-wei-down": {"who": "wei", "generationId": "5Qc6RioiAUpitttXPqBh", "sent": "[flustered] 哎哟！等我把自己修好先！", "sha256": "9a3d51d830ab15d119fb2a791c277cf5c732f6d3fbd9ec337835d70b3f7c4b96"},
     "common-wei-back": {"who": "wei", "generationId": "LmNE9mz9B7mIk3rvn4KF", "sent": "[proudly] 修好了！还是我的手艺！", "sha256": "6ee4cf3a8fc98a29d7d7521ca360749b9975eedb85560d61b4ea951446da107d"},
     "common-batu-down": {"who": "batu", "generationId": "5xx9dFTZ2ndh6i5Af3OM", "sent": "车不行了。人还行。等我。", "sha256": "22ec0ab5a3c411fbb7c4d40ab98917dfe6c771ed78e9ac2ec6192667c3065053"},
-    "common-batu-back": {"who": "batu", "generationId": "Aj6N1OcF2r0IgXH917Lz", "sent": "[determined] 我回来了。", "sha256": "85c5668c6a2b02b3344217d32cc6297dada82ae475537892cae8aa6e467c06e8"}
+    "common-batu-back": {"who": "batu", "generationId": "Aj6N1OcF2r0IgXH917Lz", "sent": "[determined] 我回来了。", "sha256": "85c5668c6a2b02b3344217d32cc6297dada82ae475537892cae8aa6e467c06e8"},
+    "old-dam-open-4": {"who": "yan", "generationId": "EidVe7TIumvixhG8oTvC", "sent": "[calm] 雨燕呼叫罗盘。我开救援直升机，看见你们点的灯，就跟来了。", "sha256": "55c54025e5bf58c2e8d65922f8bade422cc570d7e7a5749d638bb907878b580a"},
+    "old-dam-radio-5": {"who": "yan", "generationId": "qILinGlLQv7p9DmmmkZx", "sent": "[confident] 天上那架归我。你们只管看路！", "sha256": "26ef80d1a5eea92754f560cfa90f63424336e8349607ea960921925ea4f8627d"},
+    "mist-lake-close-4": {"who": "yan", "generationId": "PYQm9TEGialoAZGCnHvU", "sent": "[relieved] 天上也干净了。", "sha256": "36606faa380a71ae08a78c71cdfdde641bee9c2ad0e8c0c8b17f098ad8402a00"},
+    "rearguard-radio-4": {"who": "yan", "generationId": "F3VpoS51kA6MvnzLffly", "sent": "[determined] 走不动的人，我一趟一趟接。你守好桥头。", "sha256": "b8651f3e5381b93e3a71a10c9af52d7db78d157973d468284720f401e86637ac"},
+    "twin-beacons-open-4": {"who": "yan", "generationId": "KH3bpo4nS3duK8neaBG2", "sent": "[playfully] 还有一架飞机。", "sha256": "8f57657aa320d284c6af4f305f7c950ec7451eab79f62b0c01caa9bd4309df95"},
+    "stage-10-open-7": {"who": "yan", "generationId": "LIsLNEtrZcknjdCkpJsL", "sent": "[confident] 雨燕，在你头顶。", "sha256": "f5f6ef29b4633e54e314c21169687ccfe7eca2198d49b6ce0a455cdad0896ded"},
+    "common-yan-down": {"who": "yan", "generationId": "ziGGUC92Ucm76B6QqHIc", "sent": "[calm] 迫降了，人没事。换一架就来。", "sha256": "15de6d2a0f2d2d44d089e866764a5f2a9363b54abdf11a716c2723c277876f0d"},
+    "common-yan-back": {"who": "yan", "generationId": "KwrepZaFQhg9vDHKJ2Wf", "sent": "[cheerfully] 雨燕回来了。天上归我。", "sha256": "fb0c1df15828f248425b1f44b4af2972b7046434d9cec7b59f52ea05e33d8cab"}
   }
 }

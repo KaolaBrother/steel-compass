@@ -252,11 +252,19 @@
     "common-life-lost": {"duration": 2.88, "gain": 1.41},
     "common-last-life": {"duration": 3.36, "gain": 1.1},
     "common-beacon-low": {"duration": 2.48, "gain": 0.83},
-    "common-man-down": {"duration": 3.2, "gain": 2.63},
+    "common-man-down": {"duration": 2.88, "gain": 1.95},
     "common-man-back": {"duration": 2.0, "gain": 1.9},
     "common-wei-down": {"duration": 2.48, "gain": 1.28},
     "common-wei-back": {"duration": 2.32, "gain": 1.3},
     "common-batu-down": {"duration": 2.96, "gain": 0.9},
-    "common-batu-back": {"duration": 1.2, "gain": 0.82}
+    "common-batu-back": {"duration": 1.2, "gain": 0.82},
+    "old-dam-open-4": {"duration": 5.76, "gain": 1.68},
+    "old-dam-radio-5": {"duration": 2.96, "gain": 1.57},
+    "mist-lake-close-4": {"duration": 2.24, "gain": 1.95},
+    "rearguard-radio-4": {"duration": 3.92, "gain": 1.24},
+    "twin-beacons-open-4": {"duration": 1.84, "gain": 1.26},
+    "stage-10-open-7": {"duration": 1.76, "gain": 1.3},
+    "common-yan-down": {"duration": 3.04, "gain": 1.97},
+    "common-yan-back": {"duration": 2.56, "gain": 1.15}
   }
 }
