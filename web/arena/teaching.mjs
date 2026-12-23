@@ -66,6 +66,7 @@ const PICTURES = Object.freeze({
   "unit-transport": () => svg(iconBody("enemy-transport")),
   "unit-truck": () => svg(iconBody("enemy-truck")),
   "unit-drone-truck": () => svg(iconBody("enemy-drone-truck")),
+  "unit-copter": () => svg(iconBody("enemy-copter")),
   "mission-rescue": () => svg(
     `<ellipse cx="12" cy="17.4" rx="10" ry="4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4.4 2.6"/>` +
     `<g transform="translate(5.4 2.4) scale(0.55)">${iconBody("tank")}</g>`,
@@ -233,6 +234,7 @@ export const ARENA_HINTS = Object.freeze({
   "unit-transport": Object.freeze({ art: "unit-transport", touch: "运兵车 · 一靠近就放出三辆坦克，趁早打", fine: "运兵车 · 一靠近就放出三辆坦克，趁早打" }),
   "unit-truck": Object.freeze({ art: "unit-truck", touch: "卡车 · 不开炮，别让它跑到出口", fine: "卡车 · 不开炮，别让它跑到出口" }),
   "unit-drone-truck": Object.freeze({ art: "unit-drone-truck", touch: "无人机车 · 隔一阵放一批自爆无人机，先找到它打掉", fine: "无人机车 · 隔一阵放一批自爆无人机，先找到它打掉" }),
+  "unit-copter": Object.freeze({ art: "unit-copter", touch: "直升机 · 飞高了靠无人机打，停下来开火时主炮打得到", fine: "直升机 · 飞高了靠无人机打，停下来开火时主炮打得到" }),
   wasp: Object.freeze({ art: "wasp", touch: "自爆无人机 · 变红就要冲下来，横着开躲过去", fine: "自爆无人机 · 变红就要冲下来，横着开躲过去" }),
   "mission-rescue": Object.freeze({ art: "mission-rescue", touch: "被困队友 · 打掉守军，停在光圈里救他", fine: "被困队友 · 打掉守军，停在光圈里救他" }),
   "mission-road": Object.freeze({ art: "mission-road", touch: "公路 · 卡车顺着箭头开，守在路上打", fine: "公路 · 卡车顺着箭头开，守在路上打" }),
@@ -284,6 +286,7 @@ const UNIT_HINTS = Object.freeze({
   transport: "unit-transport",
   truck: "unit-truck",
   "drone-truck": "unit-drone-truck",
+  copter: "unit-copter",
 });
 
 const PROP_HINTS = Object.freeze({

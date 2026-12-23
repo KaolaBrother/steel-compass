@@ -110,7 +110,7 @@ export function createCompanionView(scene, { height = () => 0 } = {}) {
     const M = V.mark;
     const landing = Math.min(1, markAge / M.land);
     const size = M.from + (1 - M.from) * landing;
-    node.position.set(p.x, height(p.x, p.y) + M.lift, p.y);
+    node.position.set(p.x, (p.air > 0 ? p.h : height(p.x, p.y)) + M.lift, p.y);
     node.scale.set(size, 1, size);
     mark.add(node);
     const { lift, back } = BARS.units;

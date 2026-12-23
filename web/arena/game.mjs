@@ -24,7 +24,7 @@ import { lobPose } from "../../slice/loadout.mjs";
 import { COMPANION_IDS, companionStaysOut } from "../../slice/companions.mjs";
 import { hydrateArenaCampaignSnapshot } from "../../slice/arena-snapshot.mjs";
 import { chapterOf, opensChapter } from "../../slice/arenas/chapters.mjs";
-import { ARENA_VIEW, CROWN, HULLS, LOADOUT, SIM, difficultyKey } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, COPTER, CROWN, HULLS, LOADOUT, SHELL, SIM, difficultyKey } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
@@ -178,13 +178,18 @@ function dayFromParams() {
   return typeof raw === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(raw.trim()) ? gauntletDay(raw.trim()) : null;
 }
 
+function slopeOf(shell) {
+  const flown = Math.min(1, (SHELL.range - shell.range) / ORDNANCE_VIEW.slope);
+  return shell.high ? COPTER.air.cruise * flown : shell.from * (1 - flown);
+}
+
 function ordnanceInFlight(state) {
   const shells = [];
   const rockets = [];
   const grenades = [];
   for (const shell of state.shells.shells) {
     if (shell.kind === "rocket") rockets.push({ id: `rocket:${shell.id}`, x: shell.x, y: shell.y, altitude: shell.h + ORDNANCE_VIEW.rocket.lift, dx: shell.dx, dy: shell.dy, dAltitude: 0, scale: ORDNANCE_VIEW.scale.rocket, burst: shell.splash });
-    else shells.push(shell);
+    else shells.push(shell.from > 0 || shell.high ? { ...shell, h: shell.h + slopeOf(shell) } : shell);
   }
   for (const lob of state.lobs) {
     const pose = lobPose(lob);
@@ -981,7 +986,7 @@ async function main() {
     const before = new Map(result.previous.map((p) => [p.id, p]));
     return result.current.map((p) => {
       const a = before.get(p.id);
-      return a ? { ...blendPose(a, p, result.alpha), kind: p.kind, faction: p.faction } : p;
+      return a ? { ...blendPose(a, p, result.alpha), kind: p.kind, faction: p.faction, ...(p.air > 0 ? { air: p.air } : {}) } : p;
     });
   }
 
@@ -990,7 +995,12 @@ async function main() {
   }
 
   function withUnits(events) {
-    return events.map((e) => (e.type === "tank-destroyed" ? { ...e, variant: tankViewOf(e.target)?.kind ?? (waspView.has(e.target) ? SWARM_KIND : undefined) } : e));
+    return events.map((e) => {
+      if (e.type !== "tank-destroyed") return e;
+      const view = tankViewOf(e.target);
+      const pose = view?.lastPose;
+      return { ...e, variant: view?.kind ?? (waspView.has(e.target) ? SWARM_KIND : undefined), ...(pose?.air > 0 ? { altitude: pose.h } : {}) };
+    });
   }
 
   function syncTanks(poses, events, seconds) {
@@ -1288,6 +1298,7 @@ async function main() {
       audio.setEngine(state.alive && flow.running() ? Math.min(1, Math.hypot(p.vx, p.vy) / 6.5) : 0, state.alive && flow.running() ? turn : 0);
 
       if (trainView) audio.setRumble(passing === null ? 0 : hear(passing.x, passing.y).level, Math.abs(duelBoss?.train?.speed ?? 0) / TRAIN_TOP);
+      if (roster.copter) audio.setRotor(flow.running() ? Math.max(0, ...poses.filter((q) => q.air > 0).map((q) => hear(q.x, q.y).level)) : 0);
 
       screens.update(seconds);
       syncInputVisuals();

@@ -151,7 +151,7 @@ export const OLD_DAM_ENCOUNTER = Object.freeze({
       cap: 4,
       beats: [
         { id: "vanguard", gates: ["west", "northwest"], trigger: { at: 2 }, units: [{ unit: "fast", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
-        { id: "road-guard", gates: ["northeast", "east"], trigger: { at: 14 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "road-guard", gates: ["northeast", "east"], trigger: { at: 14 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }, { unit: "copter", sp: 8 }] },
         { id: "outriders", gates: ["northwest", "west"], trigger: { left: 3 }, units: [{ unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "drone-truck", sp: 6 }] },
         { id: "wheel-guard", gates: ["east", "northeast"], trigger: { left: 3 }, units: [{ unit: "sapper", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "heavy-shell" }, { unit: "fast", sp: 2 }] },
         { id: "rear-guard", gates: ["northwest", "northeast"], trigger: { left: 3 }, units: [{ unit: "power", role: "hunter", sp: 6 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },

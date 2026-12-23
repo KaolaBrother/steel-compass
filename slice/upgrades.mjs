@@ -242,7 +242,7 @@ function stepMines(ctx, state, tanks, owner, events, at) {
     }
     let hot = null;
     for (const tank of tanks) {
-      if (!(tank.sp > 0) || tank.faction === "player") continue;
+      if (!(tank.sp > 0) || tank.faction === "player" || tank.flies === true) continue;
       const d2 = (tank.x - mine.x) * (tank.x - mine.x) + (tank.y - mine.y) * (tank.y - mine.y);
       if (d2 <= table.trigger * table.trigger) {
         hot = tank;

@@ -593,6 +593,7 @@ export function arenaCalloutFor(event) {
   if (event.type === "enemy-spawned" && ACE_NAMES[event.ace] !== undefined) {
     return { icon: "crown", tone: "info", text: `王牌来袭 · ${ACE_NAMES[event.ace]}` };
   }
+  if (event.type === "enemy-spawned" && event.unit === "copter") return { icon: "enemy-copter", tone: "danger", text: "敌方直升机来了" };
   if (event.type === "breach-opened") return { icon: "star", tone: "support", text: `${event.name}打开了 · 友军冲锋` };
   if (event.type === "ace-destroyed") return { icon: "star", tone: "player", text: "击毁王牌！" };
   if (event.type === "missile-strike-started") return { icon: "missile", tone: "support", text: `基地发射塔开火 · ${event.max} 枚导弹` };

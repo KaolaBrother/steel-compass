@@ -12,6 +12,7 @@ import { droneWeapon, levelsOf, normalizeLevels, upgraded } from "./arsenal.mjs"
 import { createDrones, stepDrones, strikeLasers } from "./drone.mjs";
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
+import { enterCopter, flyCopters } from "./copters.mjs";
 import { flyFlights, strikeFlights } from "./wasps.mjs";
 import { beaconsOf, createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
@@ -374,14 +375,15 @@ function spawnEnemy(sim, entry, [x, y], events) {
   if (ace !== null) crownAce(tank, ace, state.seed);
   if (entry.mark) tank.marked = true;
   if (entry.escort) tank.escort = true;
-  const role = entry.role ?? roleOf(entry.unit, Math.floor(ctx.random() * rolesOf(entry.unit).length));
-  const brain = createBrain(tank, role, ctx.random);
+  const flier = UNITS[entry.unit].flies === true;
+  const role = flier ? null : entry.role ?? roleOf(entry.unit, Math.floor(ctx.random() * rolesOf(entry.unit).length));
   if (role === "ghost") {
     tank.ghost = true;
     tank.hidden = concealedAt(ctx.arena, tank.x, tank.y) !== null;
   }
   state.enemies.push(tank);
-  state.brains.push(brain);
+  if (flier) enterCopter(tank, ctx.random);
+  else state.brains.push(createBrain(tank, role, ctx.random));
   if (entry.mark) markTarget(state.objective, tank, state.time);
   events.push({
     type: "enemy-spawned",
@@ -870,7 +872,7 @@ export function stepArenaSlice(sim, input = null) {
     const t = state.enemies.find((e) => e.id === b.id);
     return t && t.frozen !== true;
   });
-  const ground = state.flights ? all.filter((t) => t.flies !== true) : all;
+  const ground = all.some((t) => t.flies === true) ? all.filter((t) => t.flies !== true) : all;
   const enemyActions = thinkSquad(state.squad, awake, ground, p, at, state.step, events);
   const troopers = state.troops ? [...state.enemies, ...state.allies, ...state.strongpoints] : null;
   if (troopers) for (const [id, order] of thinkTroops(ctx, state.troops, troopers, all, { time: at, step: state.step, leader: state.alive ? p : null, front: laneFront(state), events })) enemyActions.set(id, order);
@@ -883,6 +885,7 @@ export function stepArenaSlice(sim, input = null) {
     bossHooks.beforeDrive(ctx, state, state.duel, boss, events, at);
   }
   flyFlights(state, events, at);
+  flyCopters(sim, events, at);
   const steering = playerAction !== null && (playerAction.move.x !== 0 || playerAction.move.y !== 0);
   const driveAction = steering && threatAhead(p, all, ctx.visible) ? { ...playerAction, hold: true } : playerAction;
   const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
@@ -925,7 +928,7 @@ export function stepArenaSlice(sim, input = null) {
     }
     fireShell(state.shells, shooter, events, { at });
   }
-  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty, morale: moraleOf(state) })) fireShell(state.shells, shooter, events, { at, damage: troopDamage(shooter) });
+  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty, morale: moraleOf(state) })) fireShell(state.shells, shooter, events, { at, damage: troopDamage(shooter), high: state.troops.find((troop) => troop.id === shooter.id)?.aim.target?.air > 0 });
   if (boss && state.duel.stage === "fight") bossHooks.fire(ctx, state, state.duel, boss, duelView, events);
 
   const from = events.length;

@@ -354,11 +354,11 @@ export function createDestructionFx(scene, options) {
     return [p.hull, 0x2f2a24, p.turret, p.track, p.accent];
   }
 
-  function burst(x, z, bulk, kind, share = 1, debris = KILL.debris, fort = null) {
+  function burst(x, z, bulk, kind, share = 1, debris = KILL.debris, fort = null, altitude = explosions.groundAt(x, z)) {
     const radius = KILL.radius * bulk * share;
     const dim = Math.min(1, KILL.light.reach / radius);
     const { intensity, range, duration, priority } = KILL.light;
-    explosions.blast(x, z, explosions.groundAt(x, z) + KILL.lift * bulk, radius, { paint: paint(kind, fort), debris, light: { intensity: intensity * dim, range: range * dim, duration, priority }, hot: KILL.hot, glare: KILL.glare });
+    explosions.blast(x, z, altitude + KILL.lift * bulk, radius, { paint: paint(kind, fort), debris, light: { intensity: intensity * dim, range: range * dim, duration, priority }, hot: KILL.hot, glare: KILL.glare });
   }
 
   function begin(steps) {
@@ -372,13 +372,13 @@ export function createDestructionFx(scene, options) {
     runSteps(seq);
   }
 
-  function kill(x, z, kind, fort = null) {
+  function kill(x, z, kind, fort = null, altitude = undefined) {
     const bulk = unitBulk(kind);
     if (isReducedMotion()) {
       explosions.calm(x, z, KILL.radius * bulk);
       return;
     }
-    burst(x, z, bulk, kind, 1, KILL.debris, fort);
+    burst(x, z, bulk, kind, 1, KILL.debris, fort, altitude);
     stats.started += 1;
     if (fort) finale(x, z, kind, fort);
   }
@@ -442,7 +442,7 @@ export function createDestructionFx(scene, options) {
   function handleEvents(events) {
     let dirty = false;
     for (const cluster of lethalClusters(events)) {
-      kill(cluster.x, cluster.z, destructionKind(cluster.event), cluster.event.fort);
+      kill(cluster.x, cluster.z, destructionKind(cluster.event), cluster.event.fort, cluster.event.altitude);
       dirty = true;
     }
     for (const event of events ?? []) {

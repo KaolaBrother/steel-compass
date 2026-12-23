@@ -119,7 +119,7 @@ export const STAGE_07_ENCOUNTER = Object.freeze({
         { id: "mortar-line", gates: ["east-postern"], trigger: { at: 36 }, units: [{ unit: "mortar", sp: 4 }, { unit: "drone-truck", sp: 6 }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }] },
         { id: "relief", gates: ["north", "west-postern"], trigger: { at: 48 }, units: [{ unit: "ram", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
         { id: "last-stand", gates: ["north", "sally", "east-postern"], trigger: { at: 60 }, units: [{ unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "shield" }] },
-        { id: "postern", gates: ["west-postern", "east-postern"], trigger: { progress: 0.5 }, units: [{ unit: "aegis", sp: 6 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
+        { id: "postern", gates: ["west-postern", "east-postern"], trigger: { progress: 0.5 }, units: [{ unit: "copter", sp: 7 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
         { id: "arcade", gates: ["north", "sally"], trigger: { at: 72 }, units: [{ unit: "drone-truck", sp: 6 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "crossing", gates: ["sally", "west-postern"], trigger: { at: 84 }, units: [{ unit: "rail", sp: 4 }, { unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "gate-rush", gates: ["east-postern", "north"], trigger: { at: 96 }, units: [{ unit: "ram", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },

@@ -152,7 +152,7 @@ export const THREE_WAYS_ENCOUNTER = Object.freeze({
         { id: "last-guard", gates: ["northeast", "northwest"], trigger: { at: 180 }, units: [{ unit: "power", role: "assault", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
         { id: "search", gates: ["northwest", "north"], trigger: { at: 225 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
         { id: "late-search", gates: ["north", "northeast"], trigger: { at: 270 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
-        { id: "dawn", gates: ["northwest", "northeast"], trigger: { at: 315 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "dawn", gates: ["northwest", "northeast"], trigger: { at: 315 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "copter", sp: 8 }] },
       ],
     },
   ],

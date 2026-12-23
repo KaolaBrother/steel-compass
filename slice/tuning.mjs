@@ -147,6 +147,16 @@ export const HULLS = Object.freeze({
     reverseShare: 1,
     mass: 0.001,
   }),
+  copter: Object.freeze({
+    turnRate: 150,
+    turretRate: 150,
+    topSpeed: 7,
+    accel: 9,
+    brake: 14,
+    backStepGrace: 0.45,
+    reverseShare: 1,
+    mass: 0.001,
+  }),
   medium: Object.freeze({
     turnRate: 110,
     turretRate: 120,
@@ -187,6 +197,7 @@ export const GUNS = Object.freeze({
   power: Object.freeze({ damage: 4, speed: 12, reload: 1.5 }),
   heavy: Object.freeze({ damage: 2, speed: 10, reload: 2 }),
   sentry: Object.freeze({ damage: 2, speed: 22, reload: 0.8 }),
+  chin: Object.freeze({ damage: 1.5, speed: 11, reload: 0.22 }),
   autocannon: Object.freeze({ damage: 1.5, speed: 24, reload: 0.25 }),
   howitzer: Object.freeze({ damage: 5, speed: 16, reload: 2.2, arc: true, blast: 2.5, apex: 4, minRange: 4, reach: 14 }),
   railgun: Object.freeze({ damage: 6, speed: 400, reload: 1.6, charge: 0.8, pierce: 1 }),
@@ -273,6 +284,7 @@ export const UNITS = Object.freeze({
   command: Object.freeze({ armor: "medium", sp: 10, gun: "light", hull: "medium", roles: Object.freeze(["commander"]) }),
   transport: Object.freeze({ armor: "heavy", sp: 16, gun: "light", hull: "heavy", roles: Object.freeze(["transport"]) }),
   "drone-truck": Object.freeze({ armor: "medium", sp: 10, gun: "light", hull: "medium", roles: Object.freeze(["launcher"]) }),
+  copter: Object.freeze({ armor: "structure", sp: 14, gun: "chin", hull: "copter", flies: true, roles: Object.freeze([]) }),
   truck: Object.freeze({ armor: "medium", sp: 10, gun: "light", hull: "medium", roles: Object.freeze([]) }),
   turret: Object.freeze({ armor: "medium", sp: 12, gun: "sentry", hull: "mount", roles: Object.freeze([]) }),
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
@@ -810,7 +822,7 @@ export const COMPANIONS = Object.freeze({
     keep: 3,
     ace: 6,
     boss: 9,
-    menace: Object.freeze({ command: 9, mender: 8, aegis: 8, transport: 7, "drone-truck": 8, mortar: 7, rail: 7, armor: 6, bulwark: 6, sapper: 4, ram: 4, power: 2, strongpoint: -8 }),
+    menace: Object.freeze({ command: 9, mender: 8, aegis: 8, transport: 7, "drone-truck": 8, copter: 7, mortar: 7, rail: 7, armor: 6, bulwark: 6, sapper: 4, ram: 4, power: 2, strongpoint: -8 }),
   }),
   mend: Object.freeze({ reach: 7, wait: 6, sp: 1, interval: Object.freeze({ player: 20, beacon: 9, ally: 4 }) }),
 });
@@ -916,6 +928,29 @@ export const HIVE = Object.freeze({
 export const FLIGHT = Object.freeze({
   gap: 1.8,
   wasp: Object.freeze({ ...HIVE.wasp, inbound: 9.5, first: 1.1, lead: 0, low: 3, damage: 2 }),
+});
+
+export const COPTER = Object.freeze({
+  length: 3.4,
+  width: 1.8,
+  body: 1.3,
+  climb: 4,
+  air: Object.freeze({ cruise: 3.4, low: 2, over: 2.4 }),
+  room: 5,
+  orbit: 9,
+  sweep: 0.7,
+  flip: 2,
+  first: Object.freeze([2.4, 3.4]),
+  roam: Object.freeze([2.6, 4]),
+  swap: 0.4,
+  near: 4.5,
+  far: 13,
+  patience: 1.2,
+  warn: 0.6,
+  lead: Object.freeze([0.2, 1]),
+  spread: 0.09,
+  fan: Object.freeze([-0.13, 0.13, 0]),
+  rest: 1.2,
 });
 
 export const WARDEN = Object.freeze({

@@ -40,7 +40,7 @@ function assertLayout(geometry, name) {
 
 test("every roster unit and player hull is a kind of exactly four meshes", () => {
   assert.equal(TANK_VIEW_KINDS.length, ENEMY_VIEW_KINDS.length + PLAYER_VIEW_KINDS.length);
-  assert.equal(ENEMY_VIEW_KINDS.length, 16);
+  assert.equal(ENEMY_VIEW_KINDS.length, 17);
   assert.deepEqual([...PLAYER_VIEW_KINDS].sort(), ["bastion", "scout", "vanguard"]);
   for (const kind of TANK_VIEW_KINDS) {
     const view = createTankView({ kind, id: 1 });

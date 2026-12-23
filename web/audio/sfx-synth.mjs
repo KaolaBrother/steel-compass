@@ -238,6 +238,15 @@ const RECIPES = Object.freeze({
       noise({ type: "lp", f: 240, dur: 1.3, a: 0.001, r: 0.001, am: [11.667, 0.4], gain: 0.5 }),
     ],
   },
+  rotor: {
+    dur: 1.2,
+    loop: 0.1,
+    parts: [
+      noise({ type: "lp", f: 190, dur: 1.3, a: 0.001, r: 0.001, am: [10.833, 0.95], gain: 1 }),
+      noise({ type: "bp", f: 620, q: 0.8, dur: 1.3, a: 0.001, r: 0.001, am: [10.833, 0.9], gain: 0.55 }),
+      noise({ type: "hp", f: 2600, dur: 1.3, a: 0.001, r: 0.001, am: [21.667, 0.5], gain: 0.06 }),
+    ],
+  },
   "mortar-thump": {
     dur: 0.32,
     drive: 1.8,

@@ -98,7 +98,8 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
     const bulk = unitBulk(kind);
     const view = tanks.borrow(kind, `wreck:${slot.index}`);
     if (!view) return false;
-    view.pose({ ...pose, vx: 0, vy: 0 });
+    const air = pose.air ?? 0;
+    view.pose({ ...pose, h: pose.h - air, air: 0, vx: 0, vy: 0 });
     view.lower(1);
     const hull = view.meshes[0];
     const mesh = view.turret;
@@ -117,6 +118,7 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
       age: 0,
       view,
       base: view.root.position.y,
+      air,
       frame: new Quaternion().copy(view.root.quaternion).multiply(view.slope.quaternion).invert(),
       ring,
       depth: Math.max(span(hull.geometry).high, 0.6) + 0.4,
@@ -177,6 +179,14 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
         stats.sunk += 1;
         continue;
       }
+      const fall = Math.max(0, slot.air - 0.5 * WRECKS.turret.gravity * slot.age * slot.age);
+      if (slot.air > 0) {
+        slot.view.root.position.y = slot.base + fall;
+        if (fall === 0) {
+          slot.air = 0;
+          explosions.dust(slot.ring.x, slot.ring.z, 1.5 * Math.sqrt(slot.bulk));
+        }
+      }
       const s = sinking > 0 ? (sinking / WRECKS.sink) ** 2 * slot.depth : 0;
       if (s > 0) slot.view.root.position.y = slot.base - s;
       const flying = slot.turret.still ? false : placeTurret(slot);
@@ -197,11 +207,11 @@ export function createWrecks(scene, { explosions, height = () => 0, open = () =>
       const scale = Math.sqrt(slot.bulk) * (0.45 + 0.55 * left);
       if (slot.age >= slot.flameAt) {
         slot.flameAt = slot.age + WRECKS.flame[level];
-        explosions.flame(slot.ring.x, slot.ring.y + 0.05, slot.ring.z, WRECKS.flame.scale * scale);
+        explosions.flame(slot.ring.x, slot.ring.y + fall + 0.05, slot.ring.z, WRECKS.flame.scale * scale);
       }
       if (slot.age >= slot.fumeAt) {
         slot.fumeAt = slot.age + WRECKS.fume[level];
-        explosions.fume(slot.ring.x, slot.ring.y + 0.55 * scale, slot.ring.z, WRECKS.fume.scale * scale);
+        explosions.fume(slot.ring.x, slot.ring.y + fall + 0.55 * scale, slot.ring.z, WRECKS.fume.scale * scale);
       }
     }
   }

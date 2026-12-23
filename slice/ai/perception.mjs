@@ -14,6 +14,7 @@ export function canSee(planner, self, target) {
   const dy = target.y - self.y;
   if (dx * dx + dy * dy > FIRE.range * FIRE.range) return false;
   if (stormCuts(planner.storm, self.x, self.y, target.x, target.y)) return false;
+  if (self.air > 0 || target.air > 0) return true;
   return lineOfSight(planner, self.x, self.y, self.tier, target.x, target.y, target.tier);
 }
 

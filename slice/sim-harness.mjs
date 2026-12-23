@@ -448,8 +448,9 @@ function stageGoal(mode, sim) {
   let near = marked ?? null;
   if (!near) {
     let best = Infinity;
+    const grounded = state.enemies.some((t) => t.flies !== true);
     for (const t of state.enemies) {
-      if (t.swarm === true) continue;
+      if (t.swarm === true || (grounded && t.flies === true)) continue;
       const d = Math.hypot(t.x - p.x, t.y - p.y);
       if (d < best) {
         best = d;

@@ -98,7 +98,7 @@ export function validateStage(stage, arena) {
       if (!Array.isArray(beat.gates) || beat.gates.length === 0) problems.push(`beat ${beat.id} names no gate`);
       for (const g of beat.gates ?? []) if (!gates.has(g)) problems.push(`beat ${beat.id} names unknown gate ${g}`);
       for (const u of beat.units) {
-        if (!UNITS[u.unit] || UNITS[u.unit].roles.length === 0) problems.push(`beat ${beat.id} names unit ${u.unit} without a role`);
+        if (!UNITS[u.unit] || (UNITS[u.unit].roles.length === 0 && UNITS[u.unit].flies !== true)) problems.push(`beat ${beat.id} names unit ${u.unit} without a role`);
         if (u.role !== undefined && !ROLE_NAMES.includes(u.role)) problems.push(`beat ${beat.id} names unknown role ${u.role}`);
         if (u.mark) phaseMarked += 1;
       }

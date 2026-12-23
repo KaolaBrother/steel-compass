@@ -124,7 +124,7 @@ export const TWIN_BEACONS_ENCOUNTER = Object.freeze({
         { id: "gun-crews", gates: ["west", "northeast"], trigger: { at: 0 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "crossing", gates: ["east", "northwest"], trigger: { at: 16 }, units: [{ unit: "rail", sp: 4 }, { unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
         { id: "gun-relief", gates: ["northwest", "northeast"], trigger: { progress: 0.34 }, units: [{ unit: "aegis", sp: 4 }, { unit: "drone-truck", sp: 6 }, { unit: "fast", sp: 2 }] },
-        { id: "last-crew", gates: ["west", "east"], trigger: { progress: 0.67 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "last-crew", gates: ["west", "east"], trigger: { progress: 0.67 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "copter", sp: 7 }, { unit: "basic", role: "hunter", sp: 2 }] },
       ],
     },
   ],

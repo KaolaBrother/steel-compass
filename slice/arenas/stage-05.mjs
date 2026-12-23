@@ -137,7 +137,7 @@ export const STAGE_05_ENCOUNTER = Object.freeze({
         { id: "keep-guard", gates: ["west", "north"], trigger: { left: 3 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }] },
         { id: "outer-guard", gates: ["east", "west"], trigger: { left: 3 }, units: [{ unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "parapet", gates: ["north", "west"], trigger: { left: 3 }, units: [{ unit: "ram", sp: 2 }, { unit: "ram", sp: 2 }, { unit: "fast", sp: 2 }] },
-        { id: "flank", gates: ["east", "north"], trigger: { left: 3 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "flank", gates: ["east", "north"], trigger: { left: 3 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "fast", sp: 2 }, { unit: "copter", sp: 8 }] },
         { id: "wall-rush", gates: ["west", "east"], trigger: { left: 3 }, units: [{ unit: "aegis", sp: 6 }, { unit: "sapper", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "gate-rush", gates: ["north", "east"], trigger: { left: 3 }, units: [{ unit: "fast", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
       ],

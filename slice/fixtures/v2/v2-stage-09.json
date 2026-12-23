@@ -16,7 +16,7 @@
       "name": "月下港湾 · Moonlit Harbour",
       "revision": "c14a6cc2d7dd8ad6"
     },
-    "revision": "90fbe7652cbbfeed",
+    "revision": "1274628205b7f75a",
     "score": 2000,
     "lives": 3,
     "seed": 109,
@@ -1071,7 +1071,7 @@
               "beat": 8,
               "slot": 1,
               "mates": 0,
-              "unit": "mortar",
+              "unit": "copter",
               "role": null,
               "gate": "west",
               "gates": {
@@ -1079,7 +1079,7 @@
               },
               "mark": false,
               "carrier": null,
-              "sp": 4
+              "sp": 7
             },
             {
               "beat": 8,

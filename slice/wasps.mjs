@@ -86,7 +86,7 @@ export function strikeWasps(list, W, { at, tanks }, events, { scatter = false, o
       continue;
     }
     if (w.stage !== "dive" || w.left > (W.low ?? Infinity) + W.over) continue;
-    const hit = tanks.find((o) => o.sp > 0 && o.swarm !== true && Math.hypot(o.x - w.x, o.y - w.y) <= (o.body ?? TANK.radius) + W.strike);
+    const hit = tanks.find((o) => o.sp > 0 && o.flies !== true && Math.hypot(o.x - w.x, o.y - w.y) <= (o.body ?? TANK.radius) + W.strike);
     if (hit) {
       events.push({ type: "wasp-struck", at, enemy: w.id, target: hit.id, faction: hit.faction, x: w.x, y: w.y });
       applyDamage(hit, hit.faction === "enemy" ? W.foe : W.damage, events, { at, x: w.x, y: w.y, cause: "ram", zone: null, shell: null, source: "enemy", owner: owner ?? w.id });

@@ -39,6 +39,7 @@ const REQUIRED = [
   "enemy-ram",
   "enemy-mender",
   "enemy-drone-truck",
+  "enemy-copter",
   "enemy-hauler",
   "enemy-train",
   "enemy-command",
