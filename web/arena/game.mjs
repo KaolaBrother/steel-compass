@@ -27,6 +27,7 @@ import { chapterOf, opensChapter } from "../../slice/arenas/chapters.mjs";
 import { ARENA_VIEW, COPTER, CROWN, HULLS, LOADOUT, SHELL, SIM, difficultyKey } from "../../slice/tuning.mjs";
 import { createAudio, ducksBgm, PLACEMENT_ROLLOFF } from "../audio.mjs";
 import { createBgm } from "../bgm.mjs";
+import { cueOf, stageCues } from "../score.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
 import { bindEventGuards } from "../event-guards.mjs";
 import { enter, leave, settleJoined, stow } from "../fx-park.mjs";
@@ -271,7 +272,11 @@ async function main() {
   }
   if (chosen.map) {
     document.title = stagePageTitle(MAP_LABELS.title);
-    const tales = createStoryLayer({ document, records });
+    const bgm = createBgm();
+    bgm.play("title");
+    const tales = createStoryLayer({ document, records, onTalk: bgm.setTalking });
+    for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => bgm.unlock(), true);
+    document.addEventListener("visibilitychange", () => bgm.setBackgrounded(document.visibilityState === "hidden"));
     const map = createCampaignMenu(document.getElementById("screens"), {
       records,
       tales,
@@ -478,8 +483,7 @@ async function main() {
   const teaching = createArenaTeaching({ records });
   const hints = createHintLayer(teachingRoot);
   const bgm = createBgm({ mix: () => audio.mixBus() });
-  bgm.setStage(chosen.track);
-  bgm.setScene("stage");
+  bgm.play("title");
   const tales = createStoryLayer({
     document,
     records,
@@ -979,6 +983,7 @@ async function main() {
   note("composer-ready", { ready });
   if (ready?.ok === false) dropLook(`composer: ${JSON.stringify(ready.unready ?? ready.error ?? null).slice(0, 300)}`);
 
+  bgm.prepare(stageCues(chosen));
   const frames = createFrameStats();
   let lastTick = performance.now();
   let previousScreen = flow.screen;
@@ -1113,7 +1118,7 @@ async function main() {
       }
       screens.showOver({ cause: outcomeCause(state), score: state.score, service });
     }
-    bgm.setPaused(screen === "paused" || screen === "scene");
+    bgm.setPaused(screen === "paused");
     if (screen === "paused") checkpoint.writeCheckpoint();
     document.body.dataset.screen = screen;
     if (screen !== "play") shots.skip();
@@ -1137,6 +1142,7 @@ async function main() {
         previousScreen = screen;
         onScreenChange(screen);
       }
+      bgm.play(cueOf({ screen, track: chosen.track, duel: state.duel }));
       const events = turretView.tag(sideTags.tag(state, withUnits(pending.splice(0, pending.length))));
       telegraphs.note(events);
       for (const e of events) {
@@ -1412,7 +1418,7 @@ async function main() {
       tales: tales.snapshot(),
       screens: screens.snapshot(),
       audio: audio.snapshot(),
-      bgm: (({ track, path, scene, paused, playing, unlocked, muted }) => ({ track, path, scene, paused, playing, unlocked, muted }))(bgm.snapshot()),
+      bgm: (({ cue, heard, path, seconds, paused, playing, unlocked, muted }) => ({ cue, heard, path, seconds, paused, playing, unlocked, muted }))(bgm.snapshot()),
       frameCounter: engine.get_frame_counter(),
     };
   }

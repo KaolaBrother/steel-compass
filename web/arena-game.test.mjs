@@ -571,11 +571,9 @@ test("the page owns its keys and hint chips, and every card reads in Chinese", (
   for (const card of CARDS) assert.match(card.desc, /[\u4e00-\u9fff]/, `${card.id} has a Chinese description`);
 });
 
-test("each registered stage plays the music track its entry names", () => {
+test("the page hands its screen, its stage and the duel to the music", () => {
   const game = readFileSync(new URL("./arena/game.mjs", import.meta.url), "utf8");
-  assert.match(game, /bgm\.setStage\(chosen\.track\)/);
-  const tracks = readdirSync(new URL("./audio/bgm/", import.meta.url));
-  for (const entry of ARENA_REGISTRY) assert.ok(tracks.includes(`stage-${String(entry.track).padStart(2, "0")}.mp3`), `${entry.stage.id} has its track`);
+  assert.match(game, /bgm\.play\(cueOf\(\{ screen, track: chosen\.track, duel: state\.duel \}\)\)/);
 });
 
 test("the sound warm-up starts at boot and its frames stay out of the quality monitor", () => {

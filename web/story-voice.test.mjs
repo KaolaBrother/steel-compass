@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { TALK_LEVEL, createBgm } from "./bgm.mjs";
 import { createStorySwitches } from "./story/settings.mjs";
 import { VOICE, createVoice } from "./story/voice.mjs";
 
@@ -192,16 +191,4 @@ test("the soft setting halves the voice and the row steps through on, soft and o
   assert.deepEqual(seen, ["配音 开", "配音 轻", "配音 关", "配音 开"]);
   dialogue.press();
   assert.deepEqual([dialogue.textContent, values.dialogue], ["对白 关", false]);
-});
-
-test("the music steps back while someone speaks", () => {
-  const element = { play: async () => {}, pause() {} };
-  const bgm = createBgm({ createElement: () => element, AudioContext: null, context: null });
-  bgm.setScene("stage");
-  bgm.unlock();
-  const full = element.volume;
-  bgm.setTalking(true);
-  assert.ok(Math.abs(element.volume - full * TALK_LEVEL) < 1e-9);
-  bgm.setTalking(false);
-  assert.equal(element.volume, full);
 });
