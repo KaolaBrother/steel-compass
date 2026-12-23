@@ -5,7 +5,7 @@ import { tierAt } from "../kinematics.mjs";
 import { concealedAt, fieldNext, findPath, lineCost, lineOfFire, lineOfSight } from "../nav.mjs";
 import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, SPECIALISTS, STALL, STEERING, SUPPORT, TANK, TOKENS, UNITS, difficultyPace } from "../tuning.mjs";
 import { createPerception, perceive, sightReady } from "./perception.mjs";
-import { createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
+import { braceTurn, createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
 
 export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin", "aegis", "ram", "mender", "hauler", "commander", "transport"]);
 
@@ -1008,13 +1008,15 @@ export function thinkSquad(squad, brains, tanks, player, time, step, events) {
       brain.dock = null;
     }
     let move = navigate(squad.planner, squad.world, brain.navigator, tank, tanks, brain.goal, time, step, events);
-    if (!move && brain.face) move = faceMove(tank, brain.face[0], brain.face[1]);
+    const facing = !move && brain.face !== null;
+    if (facing) move = faceMove(tank, brain.face[0], brain.face[1]);
     if (brain.dock && !move) {
       const docked = dockMove(tank, brain.dock);
       actions.set(brain.id, { move: docked.move, hold: docked.hold, aim: null, fire: brain.order.fire, special: brain.special });
       continue;
     }
-    actions.set(brain.id, { move: move ?? { x: 0, y: 0 }, aim: null, fire: brain.order.fire, special: brain.special });
+    const brace = facing && (brain.role !== "twin" || twinMate(brains, tanks, brain) === null) ? braceTurn(tank) : null;
+    actions.set(brain.id, { move: move ?? { x: 0, y: 0 }, aim: null, fire: brain.order.fire, special: brain.special, ...brace });
   }
   return actions;
 }

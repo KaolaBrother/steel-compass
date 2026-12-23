@@ -2,7 +2,6 @@ import {
   LatheGeometry,
   Mesh,
   MeshStandardMaterial,
-  OctahedronGeometry,
   TorusGeometry,
   Vector3,
 } from "@vrpai/sdk";
@@ -12,7 +11,7 @@ import { createFxBatch } from "./fx-batch.mjs";
 
 export const SHELL_FX_CAP = Object.freeze({
   shells: 16,
-  tracerCards: 24,
+  tracerCards: 36,
   particles: 36,
   cards: 16,
 });
@@ -40,7 +39,16 @@ const PLAYER_GEOMETRY = new LatheGeometry([
   [0.07, 0.32],
   [0, 0.36],
 ], 12);
-const ENEMY_GEOMETRY = new OctahedronGeometry(0.24);
+const ENEMY_GEOMETRY = new LatheGeometry([
+  [0, -1],
+  [0.09, -0.72],
+  [0.2, -0.36],
+  [0.3, -0.02],
+  [0.32, 0.16],
+  [0.27, 0.32],
+  [0.15, 0.44],
+  [0, 0.48],
+], 16);
 const RING_GEOMETRY = new TorusGeometry(0.27, 0.045, 6, 16);
 const PARTICLE_GEOMETRY = uv2BoxGeometry(1, 1, 1);
 const CARD_GEOMETRY = flatCardGeometry(1, 1);
@@ -87,14 +95,14 @@ function makeMaterial(definition) {
 function materialDefinitions(brickHex) {
   return {
     shellPlayer: { color: 0xfff7d6, emissive: 0xffe58a, emissiveIntensity: 3.8, roughness: 0.28 },
-    shellEnemy: { color: 0xff6a24, emissive: 0xff2d08, emissiveIntensity: 3.4, roughness: 0.32 },
+    shellEnemy: { color: 0xff2010, emissive: 0xff1406, emissiveIntensity: 2.5, roughness: 0.4 },
     heavyRing: { color: 0xfff2a8, emissive: 0xffc94d, emissiveIntensity: 2.8, metalness: 0.25, roughness: 0.32 },
     tracerPlayer0: { color: 0xfff7c6, emissive: 0xffe89a, emissiveIntensity: 2.7, transparent: true, opacity: 0.78, depthWrite: false, side: "double" },
     tracerPlayer1: { color: 0xffe7a0, emissive: 0xffcf68, emissiveIntensity: 2.2, transparent: true, opacity: 0.43, depthWrite: false, side: "double" },
     tracerPlayer2: { color: 0xffd987, emissive: 0xffb54e, emissiveIntensity: 1.7, transparent: true, opacity: 0.19, depthWrite: false, side: "double" },
-    tracerEnemy0: { color: 0xff9a58, emissive: 0xff3d12, emissiveIntensity: 2.7, transparent: true, opacity: 0.78, depthWrite: false, side: "double" },
-    tracerEnemy1: { color: 0xff7040, emissive: 0xff2608, emissiveIntensity: 2.1, transparent: true, opacity: 0.5, depthWrite: false, side: "double" },
-    tracerEnemy2: { color: 0xff512d, emissive: 0xd81805, emissiveIntensity: 1.6, transparent: true, opacity: 0.18, depthWrite: false, side: "double" },
+    tracerEnemy0: { color: 0xff3a24, emissive: 0xff2410, emissiveIntensity: 2.2, transparent: true, opacity: 0.88, depthWrite: false, side: "double" },
+    tracerEnemy1: { color: 0xff2e20, emissive: 0xff1c0c, emissiveIntensity: 1.9, transparent: true, opacity: 0.6, depthWrite: false, side: "double" },
+    tracerEnemy2: { color: 0xf0261c, emissive: 0xe0140a, emissiveIntensity: 1.6, transparent: true, opacity: 0.32, depthWrite: false, side: "double" },
     flashPlayer: { color: 0xfff8dd, emissive: 0xffe58a, emissiveIntensity: 4.2, transparent: true, opacity: 0.92, depthWrite: false, side: "double" },
     flashEnemy: { color: 0xff8e4a, emissive: 0xff2d08, emissiveIntensity: 4, transparent: true, opacity: 0.9, depthWrite: false, side: "double" },
     smoke: { color: 0x8c8275, emissive: 0x161310, emissiveIntensity: 0.2, transparent: true, opacity: 0.34, depthWrite: false, side: "double" },
@@ -363,8 +371,7 @@ export function createShellFx(scene, options = {}) {
       scratchDirection.set(direction.x, 0, direction.y).normalize();
       body.quaternion.setFromUnitVectors(SHELL_AXIS, scratchDirection);
       const heavyScale = heavy ? 1.34 : 1;
-      if (faction === "player") setScale(body, heavyScale, heavyScale, heavyScale);
-      else setScale(body, 0.82 * heavyScale, 1.7 * heavyScale, 0.82 * heavyScale);
+      setScale(body, heavyScale, heavyScale, heavyScale);
       body.userData = { ...body.userData, faction, heavy, shotId: shot.id };
       show(slot.ring, heavy);
       if (heavy) {
@@ -393,10 +400,10 @@ export function createShellFx(scene, options = {}) {
       for (let rank = 0; rank < perShell && cursor < tracerPool.length; rank += 1) {
         const mesh = tracerPool[cursor];
         const enemy = slot.faction === "enemy";
-        const spacing = enemy ? 0.42 : 0.3;
-        const distance = 0.26 + (rank + 1) * spacing;
-        const length = (enemy ? 0.48 : 0.34) + rank * 0.1;
-        const width = Math.max(0.055, (enemy ? 0.12 : 0.105) - rank * 0.018);
+        const spacing = enemy ? 0.62 : 0.3;
+        const distance = (enemy ? 0.5 : 0.26) + (rank + 1) * spacing;
+        const length = (enemy ? 0.7 : 0.34) + rank * 0.1;
+        const width = Math.max(0.055, enemy ? 0.26 - rank * 0.07 : 0.105 - rank * 0.018);
         show(mesh, true);
         mesh.material = material(`tracer${enemy ? "Enemy" : "Player"}${rank}`);
         mesh.position.set(slot.x - slot.dx * distance, shotAltitude + (slot.lift ?? 0), slot.z - slot.dz * distance);

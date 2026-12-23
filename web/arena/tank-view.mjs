@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
-import { ARENA_VIEW, COMPANIONS, CROWN, FIRE } from "../../slice/tuning.mjs";
-import { uv2BoxGeometry, uv2SphereGeometry } from "../fx-cards.mjs";
+import { ARENA_VIEW, COMPANIONS, CROWN } from "../../slice/tuning.mjs";
+import { uv2BoxGeometry } from "../fx-cards.mjs";
 import { enter, leave, shown, stow } from "../fx-park.mjs";
 import { cappedCylinderGeometry, tubeGeometry } from "../tank-geometry.mjs";
 import { FORECOURT_LOOK } from "./citadel.mjs";
@@ -22,10 +22,6 @@ const RECOIL_DEPTH = 0.26;
 const KICK_TIME = 0.22;
 const KICK_STRENGTH = 0.09;
 const KICK_DV = 1.6;
-const GLINT_TIME = FIRE.glint;
-const GLINT_RADIUS = 0.22;
-const GLINT_SCALE_MIN = 0.55;
-const GLINT_SCALE_MAX = 1.2;
 const RAMP_SHUT = -Math.PI / 2;
 const RAMP_DOWN = 0.3;
 
@@ -1065,24 +1061,6 @@ function tankMaterial(kind) {
   return sharedMaterial;
 }
 
-const GLINT_GEOMETRY = uv2SphereGeometry(GLINT_RADIUS, 12, 8);
-let sharedGlintMaterial = null;
-function glintMaterial() {
-  if (!sharedGlintMaterial) {
-    sharedGlintMaterial = new MeshStandardMaterial({
-      color: 0x2a0d04,
-      emissive: 0xff5a1f,
-      emissiveIntensity: 3.4,
-      roughness: 0.6,
-      metalness: 0,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-    });
-  }
-  return sharedGlintMaterial;
-}
-
 const geometryCache = new Map();
 
 function kindGeometry(kind, slot, build) {
@@ -1237,10 +1215,6 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
   let kickRoll = 0;
   let lastV = null;
   let lastPose = null;
-  let glintNode = null;
-  let glinting = false;
-  let glintClock = 0;
-  let glintTime = GLINT_TIME;
   let rampMesh = null;
 
   function setRamp(k) {
@@ -1258,19 +1232,6 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     slope.add(rampMesh);
   }
 
-  function setGlint(on) {
-    glinting = on;
-    if (!on) {
-      glintClock = 0;
-      leave(glintNode);
-      return;
-    }
-    const m = parts.muzzle;
-    glintNode.position.set(m.x, m.y, m.z);
-    glintNode.scale.setScalar(GLINT_SCALE_MIN);
-    enter(turretMesh, glintNode);
-  }
-
   function name() {
     root.name = `arena:tank:${label}`;
     slope.name = `arena:tank:${label}:slope`;
@@ -1278,7 +1239,6 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     meshes.forEach((mesh, i) => {
       mesh.name = `arena:tank:${label}:${roles[i]}`;
     });
-    glintNode.name = `arena:tank:${label}:glint`;
     if (rampMesh) rampMesh.name = `arena:tank:${label}:ramp`;
   }
 
@@ -1297,11 +1257,9 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     lastV = null;
     lastPose = null;
     setRamp(0);
-    setGlint(false);
   }
 
   function buildMeshes() {
-    if (turretMesh) turretMesh.remove(glintNode);
     for (const mesh of meshes) slope.remove(mesh);
     turretMesh = new Mesh(parts.turret, material);
     meshes = slim
@@ -1312,10 +1270,6 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
       mesh.receiveShadow = true;
       slope.add(mesh);
     }
-    glintNode = new Mesh(GLINT_GEOMETRY, glintMaterial());
-    glintNode.castShadow = false;
-    glintNode.receiveShadow = false;
-    stow(turretMesh, glintNode);
     buildRamp();
     layout();
     name();
@@ -1336,9 +1290,6 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     },
     get turret() {
       return turretMesh;
-    },
-    get glintMesh() {
-      return glinting ? glintNode : null;
     },
     get ramp() {
       return rampMesh;
@@ -1388,11 +1339,6 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     recoil() {
       recoilClock = RECOIL_TIME;
     },
-    glint(lead = GLINT_TIME) {
-      glintTime = lead > 0 ? lead : GLINT_TIME;
-      glintClock = glintTime;
-      setGlint(true);
-    },
     kick(dx, dy) {
       const magnitude = Math.hypot(dx, dy);
       if (!(magnitude > 0)) return;
@@ -1405,12 +1351,6 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
       if (!(dt > 0)) return;
       if (recoilClock > 0) recoilClock = Math.max(0, recoilClock - dt);
       if (kickClock > 0) kickClock = Math.max(0, kickClock - dt);
-      if (glintClock > 0) {
-        glintClock = Math.max(0, glintClock - dt);
-        const k = 1 - glintClock / glintTime;
-        glintNode.scale.setScalar(GLINT_SCALE_MIN + (GLINT_SCALE_MAX - GLINT_SCALE_MIN) * k);
-        if (glintClock === 0) setGlint(false);
-      }
     },
     reskin(nextKind, nextId) {
       if (!infoOf(nextKind)) throw new Error(`unknown tank view kind: ${nextKind}`);
@@ -1435,7 +1375,6 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
       if (next === paint) return;
       paint = next;
       parts = kindParts(kind, look, paint);
-      setGlint(false);
       buildMeshes();
     },
     enterScene(scene) {

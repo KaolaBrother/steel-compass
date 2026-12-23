@@ -68,9 +68,11 @@ test("a player who takes a post and helps one lane wins inside five minutes, an 
   const won = runs.filter((r) => r.outcome === "level-complete");
   assert.ok(won.length >= 3, `stage bot cleared ${won.length} of ${runs.length}`);
   assert.ok(won.every((r) => r.time < 300));
-  const idle = createArenaSlice(THREE_WAYS_ENCOUNTER, { seed: 1, lives: 3 });
-  while (idle.state.outcome === null && idle.state.time < 900) stepArenaSlice(idle, IDLE);
-  assert.equal(idle.state.outcome, "game-over");
+  for (const seed of [2, 4, 6]) {
+    const idle = createArenaSlice(THREE_WAYS_ENCOUNTER, { seed, lives: 3 });
+    while (idle.state.outcome === null && idle.state.time < 300) stepArenaSlice(idle, IDLE);
+    assert.equal(idle.state.outcome, "game-over", `seed ${seed}`);
+  }
 });
 
 test("the old tree falls over the gully and makes a crossing", () => {

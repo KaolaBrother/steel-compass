@@ -5,12 +5,12 @@ import { compileArena } from "./arena/compile.mjs";
 import { STAGE_RULE_NAMES, evaluateArena } from "./arena/rules.mjs";
 import { arenaHash, captureArenaSnapshot, hydrateArenaSnapshot } from "./arena-snapshot.mjs";
 import { validateStage } from "./ai/director.mjs";
-import { BEACHHEAD, BEACHHEAD_ENCOUNTER, BEACHHEAD_MEDALS, EAST_POST, WEST_POST } from "./arenas/beachhead.mjs";
+import { BEACHHEAD, BEACHHEAD_ENCOUNTER, BEACHHEAD_MEDALS, EAST_POST, STORM_GATE, WEST_POST } from "./arenas/beachhead.mjs";
 import { ARENA_REGISTRY } from "./arenas/registry.mjs";
 import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { evaluateMedals } from "./medals.mjs";
 import { createStageBot, runArenaStage } from "./sim-harness.mjs";
-import { ARENA_BUDGET, DIRECTOR, LANES, SIM } from "./tuning.mjs";
+import { ARENA_BUDGET, DIRECTOR, DRIVE, LANES, SIM } from "./tuning.mjs";
 
 const compiled = compileArena(BEACHHEAD);
 const PARKED = { move: { x: 0, y: 0 }, aim: null, fire: false, assist: false };
@@ -99,12 +99,24 @@ test("an idle player loses and earns nothing", () => {
   }
 });
 
-test("the push bot storms the wall inside five minutes and its runs earn three of the medals", () => {
+test("the push bot storms the wall inside five minutes and its runs earn two of the medals", () => {
   const runs = [3, 5, 17].map((seed) => play("push", seed, 300));
   assert.deepEqual(runs.map((r) => r.state.outcome), ["level-complete", "level-complete", "level-complete"]);
   const all = new Set(runs.flatMap((r) => r.earned));
-  assert.deepEqual(["first-ashore", "boats-afloat", "storm-gate"].filter((id) => !all.has(id)), []);
+  assert.deepEqual(["first-ashore", "boats-afloat"].filter((id) => !all.has(id)), []);
   assert.ok(runs.some((r) => !r.earned.includes("storm-gate")));
+});
+
+test("shooting the bricked-up gate in the middle of the wall earns the secret medal", () => {
+  const sim = safe();
+  const { player } = sim.state;
+  const [x, y] = STORM_GATE[2];
+  const log = [];
+  while (!log.some((e) => e.type === "chunk-cleared" && e.run === 0) && sim.state.time < 30) {
+    Object.assign(player, { x, y: y + 5, vx: 0, vy: 0 });
+    log.push(...stepArenaSlice(sim, { move: { x: 0, y: 0 }, aim: { x: 0, y: -DRIVE.axisMax }, fire: true, assist: false }));
+  }
+  assert.ok(evaluateMedals(log, sim.state, BEACHHEAD_MEDALS).find((m) => m.id === "storm-gate").earned);
 });
 
 test("waiting on the pad of the gun on the wall turns it round and earns its medal", () => {

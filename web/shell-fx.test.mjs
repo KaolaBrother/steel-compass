@@ -58,9 +58,10 @@ test("player and enemy shells read as different shapes in grayscale", () => {
   assert.ok(playerBody);
   assert.ok(enemyBody);
   assert.equal(playerBody.geometry._toJSON().shape, "lathe");
-  assert.equal(enemyBody.geometry._toJSON().shape, "custom_mesh");
-  assert.equal(enemyBody.geometry.getAttribute("position").count, 6);
+  assert.notEqual(playerBody.geometry, enemyBody.geometry);
   assert.notEqual(playerBody.material, enemyBody.material);
+  const width = (mesh) => Math.max(...mesh.geometry.points.map((point) => point.x ?? point[0])) * mesh.scale.x;
+  assert.ok(width(enemyBody) >= 2 * width(playerBody), "the shell to dodge is the bigger one");
 });
 
 test("a heavy shell is larger and carries a ring", () => {
@@ -90,7 +91,7 @@ test("tracer tails use the shared uv2 card layout with three fading segments", (
   const playerRear = tracers.filter((mesh) => mesh.userData.faction === "player").map((mesh) => mesh.position.x);
   const enemyRear = tracers.filter((mesh) => mesh.userData.faction === "enemy").map((mesh) => mesh.position.x);
   assert.ok(Math.max(...playerRear.map((x) => Math.abs(x - 0))) < Math.max(...enemyRear.map((x) => Math.abs(x - 3))));
-  assert.equal(SHELL_FX_CAP.tracerCards, 24);
+  assert.equal(SHELL_FX_CAP.tracerCards, 36);
 });
 
 test("muzzle fire draws crossed flash cards, smoke and a low priority light pulse", () => {

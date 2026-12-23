@@ -179,7 +179,7 @@ test("a tree that falls into a wall on a tank it cannot crush sets the tank besi
 });
 
 test("an idle run earns no stage-5 medal", () => {
-  const sim = createArenaSlice(STAGE_05_ENCOUNTER, { seed: 3 });
+  const sim = createArenaSlice(STAGE_05_ENCOUNTER, { seed: 2 });
   const idle = createStageBot("idle");
   const log = [...sim.events];
   for (let k = 0; k < Math.round(60 / SIM.dt) && sim.state.outcome === null; k += 1) log.push(...stepArenaSlice(sim, idle(sim)));

@@ -3,7 +3,7 @@ import { circleContact, queryCircle } from "../geom.mjs";
 import { spinAt } from "../kinematics.mjs";
 import { fieldDirection, fieldFor, findPath } from "../nav.mjs";
 import { railEscape, railHold } from "../rails.mjs";
-import { DRIVE, HULLS, NAV_COST, STALL, STEERING, TANK } from "../tuning.mjs";
+import { DRIVE, HULLS, NAV_COST, ROLES, STALL, STEERING, TANK } from "../tuning.mjs";
 
 const DEG = Math.PI / 180;
 const FEELER_COS = Math.cos(STEERING.feelerAngle * DEG);
@@ -11,6 +11,7 @@ const FEELER_SIN = Math.sin(STEERING.feelerAngle * DEG);
 const TURN_COS = Math.cos(STALL.reverseTurn * DEG);
 const TURN_SIN = Math.sin(STALL.reverseTurn * DEG);
 const BRAKE_COS = Math.cos(STEERING.brakeCone * DEG);
+const BRACE = Object.freeze({ turn: ROLES.bulwark.turn });
 const FACE_COS = Math.cos(STEERING.faceCone * DEG);
 const EPS = 1e-9;
 const LETHAL = Math.min(NAV_COST.molten, NAV_COST.danger);
@@ -372,4 +373,8 @@ export function faceMove(tank, dx, dy) {
   const y = dy / l;
   if (tank.fx * x + tank.fy * y >= FACE_COS) return null;
   return toMove(x, y, STEERING.faceThrottle);
+}
+
+export function braceTurn(tank) {
+  return tank.armor === "heavy" ? BRACE : null;
 }

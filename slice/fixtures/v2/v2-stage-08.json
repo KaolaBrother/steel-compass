@@ -3,7 +3,7 @@
   "kind": "campaign",
   "screen": "play",
   "level": 8,
-  "score": 4400,
+  "score": 4800,
   "lives": 3,
   "medalEvents": [],
   "arena": {
@@ -17,7 +17,7 @@
       "revision": "d0021c7c7276c87e"
     },
     "revision": "007848eb665419f5",
-    "score": 4400,
+    "score": 4800,
     "lives": 3,
     "seed": 108,
     "loadout": {
@@ -50,7 +50,7 @@
         "time": 15.983333333333333,
         "outcome": null,
         "cause": null,
-        "score": 4400,
+        "score": 4800,
         "livesLost": 0,
         "tally": {
           "kills": {
@@ -58,7 +58,7 @@
             "fast": 2,
             "aegis": 1
           },
-          "chainBonus": 3000,
+          "chainBonus": 3400,
           "bestChain": 5,
           "aces": 1,
           "aceBonus": 100
@@ -82,7 +82,7 @@
           "unit": "player",
           "armor": "medium",
           "gun": "cannon",
-          "sp": 6,
+          "sp": 5,
           "spMax": 8,
           "invincible": 0,
           "invincibleSource": null,
@@ -504,7 +504,7 @@
               ],
               [
                 8,
-                13.083333333333334
+                12.733333333333333
               ],
               [
                 9,
@@ -538,32 +538,31 @@
         "shells": {
           "shells": [
             {
-              "id": 24,
-              "owner": 0,
-              "faction": "player",
-              "x": -6.530955183827002,
-              "y": -3.191620074078479,
+              "id": 21,
+              "owner": 2,
+              "faction": "enemy",
+              "x": -21.818077074388956,
+              "y": -15.306507654583788,
               "h": 0,
-              "dx": 0.9060878250517984,
-              "dy": 0.42308965160223605,
-              "speed": 22,
+              "dx": -0.6886970401037825,
+              "dy": -0.7250492307093974,
+              "speed": 10,
               "damage": 2,
               "radius": 0.12,
               "originTier": 0,
               "tier": 0,
               "bounces": 1,
               "pierced": -1,
-              "range": 40.56666666666664,
+              "range": 47.66666666666684,
               "bounced": false,
               "bounceDamage": 1,
               "frontShift": 0,
               "splash": 0,
               "he": false,
-              "pierceFront": false,
-              "kind": "drone"
+              "pierceFront": false
             }
           ],
-          "nextShellId": 25
+          "nextShellId": 23
         },
         "world": {
           "step": 959,
@@ -690,10 +689,10 @@
             {
               "id": "pickup-1",
               "type": "rapid-fire",
-              "x": -28.959904850552697,
-              "y": -3.342573668735001,
-              "lifetime": 10.616666666666449,
-              "age": 4.383333333333323,
+              "x": -30.048849293579988,
+              "y": -4.431518111762286,
+              "lifetime": 10.266666666666431,
+              "age": 4.733333333333322,
               "collected": false
             }
           ],
@@ -742,12 +741,12 @@
           "mineCharges": 0,
           "drone": {
             "on": false,
-            "lastHit": 15.35,
-            "next": 25.35
+            "lastHit": 11.883333333333333,
+            "next": 21.883333333333333
           },
           "plate": {
             "on": false,
-            "lastHit": 15.35
+            "lastHit": 11.883333333333333
           },
           "burstLeft": 0,
           "burstPending": 0,
@@ -755,8 +754,8 @@
           "abilityWas": false,
           "momentum": {
             "chain": {
-              "multiplier": 1,
-              "lastKillAt": null
+              "multiplier": 4,
+              "lastKillAt": 15.166666666666666
             },
             "overdrive": {
               "active": false,

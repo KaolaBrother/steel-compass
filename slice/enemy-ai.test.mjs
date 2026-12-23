@@ -25,7 +25,7 @@ import { createSeededRng } from "./bomber-pass.mjs";
 import { createTank, stepTanks } from "./kinematics.mjs";
 import { createPlanner } from "./nav.mjs";
 import { ARENA_SIM, formatArenaSweep, runArenaRound, runArenaSweep } from "./sim-harness.mjs";
-import { FIRE, HULLS, PERCEPTION, PROPS, ROLES, SIM, STALL, TOKENS, UNITS } from "./tuning.mjs";
+import { ARMOUR, FIRE, HULLS, PERCEPTION, PROPS, ROLES, SIM, STALL, TOKENS, UNITS } from "./tuning.mjs";
 
 function yard(extra = {}) {
   return compileArena(
@@ -307,6 +307,38 @@ test("an enemy that sees the player out of its reach fires on the friend in fron
   player.y = -12 + FIRE.engage - 5;
   thinkSquad(squad, [brain], [player, enemy, friend], player, SIM.dt, 1, []);
   assert.equal(brain.order.target, player, "inside its reach the player comes first");
+});
+
+function circled(unit, reach, seconds = 8) {
+  const a = yard();
+  const planner = createPlanner(a);
+  const enemy = tankIn(planner, 1, "enemy", unit, 0, 0);
+  const player = tankIn(planner, 0, "player", "player", 0, reach, 1, 0);
+  enemy.invincible = Infinity;
+  player.invincible = Infinity;
+  const squad = createSquad(a, planner, { level: 5, intel: player });
+  const brain = createBrain(enemy, roleOf(unit), createSeededRng(4));
+  const cos = Math.cos(((UNITS[unit].frontArc ?? ARMOUR.frontArc) * Math.PI) / 180);
+  for (let step = 0; step < seconds / SIM.dt; step += 1) {
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
+    const d = Math.hypot(dx, dy);
+    if ((dx * enemy.fx + dy * enemy.fy) / d < cos) return step * SIM.dt;
+    const pull = (reach - d) * 0.6;
+    const move = { x: 127 * (dy / d + (dx / d) * pull), y: 127 * (-dx / d + (dy / d) * pull) };
+    const actions = thinkSquad(squad, [brain], [player, enemy], player, step * SIM.dt, step, []);
+    stepTanks(planner.world, [player, enemy], [{ move }, actions.get(1)]);
+  }
+  return Infinity;
+}
+
+test("a player who circles a heavy inside its hold range reaches its side", () => {
+  for (const unit of ["armor", "bulwark"]) {
+    const near = circled(unit, 6);
+    assert.ok(near >= 1 && near <= 3, `${unit} opens its side after ${near} s at 6 m`);
+    assert.ok(circled(unit, 9) > near, `${unit} turns with a player who keeps away`);
+  }
+  assert.equal(circled("power", 9), Infinity, "a medium tank still turns with the player");
 });
 
 test("attack tokens cap at two, three from stage 7, and rotate after their hold", () => {
