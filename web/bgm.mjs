@@ -19,28 +19,29 @@ const LOG_LIMIT = 60;
 
 export function chunkPlan(index, piece) {
   const { count, frameSeconds } = index;
-  const join = piece.once ? 0 : Math.max(1, Math.round(piece.join / frameSeconds));
-  const last = count - EDGE_FRAMES - join;
-  const end = Math.max(1, Math.min(last, piece.to === null ? last : Math.round(piece.to / frameSeconds)));
-  const home = Math.min(end - 1, Math.max(0, Math.round(piece.from / frameSeconds)));
+  const join = piece.once ? 0 : piece.join;
+  const last = (count - EDGE_FRAMES) * frameSeconds - join;
+  const end = Math.min(last, piece.to ?? last);
+  const home = Math.floor(piece.from / frameSeconds);
   return {
     end,
     home,
     join,
-    chunk(from) {
-      const closes = end - from < CHUNK_FRAMES * 1.5;
-      const to = closes ? end : from + CHUNK_FRAMES;
-      const tail = closes && join > 0 ? join * frameSeconds : SEAM_SECONDS;
+    chunk(from, skip = 0) {
+      const closes = end - from * frameSeconds < CHUNK_FRAMES * 1.5 * frameSeconds;
+      const to = closes ? end : (from + CHUNK_FRAMES) * frameSeconds;
+      const tail = closes && join > 0 ? join : SEAM_SECONDS;
       const first = Math.max(0, from - EDGE_FRAMES);
       return {
         from,
         closes,
         first,
-        last: Math.min(count, to + (closes ? join : 0) + EDGE_FRAMES),
-        lead: (from - first) * frameSeconds,
-        seconds: (to - from) * frameSeconds,
+        last: Math.min(count, Math.ceil((to + tail) / frameSeconds) + EDGE_FRAMES),
+        lead: (from - first) * frameSeconds + skip,
+        seconds: to - from * frameSeconds - skip,
         tail,
-        next: closes ? home : to,
+        next: closes ? home : from + CHUNK_FRAMES,
+        skip: closes ? piece.from - home * frameSeconds : 0,
       };
     },
   };
@@ -178,6 +179,7 @@ export function createBgm(options = {}) {
     d.laid.add(laid);
     d.next = at + chunk.seconds;
     d.frame = chunk.next;
+    d.skip = chunk.skip;
     d.joined = chunk.closes;
     d.fadeIn = chunk.closes ? chunk.tail : SEAM_SECONDS;
     if (chunk.closes) note(d.piece.once ? "last" : "loop", { cue: d.cue, at: d.next });
@@ -192,7 +194,7 @@ export function createBgm(options = {}) {
   }
 
   function pump(d) {
-    const chunk = d.plan.chunk(d.frame);
+    const chunk = d.plan.chunk(d.frame, d.skip);
     return decode(cutFrames(d.tape.bytes, d.tape.index, chunk.first, chunk.last)).then(
       (buffer) => {
         if (d.live) lay(d, chunk, buffer);
@@ -242,8 +244,8 @@ export function createBgm(options = {}) {
     entry.ready.then(() => {
       if (coming !== wait || entry.status !== "ready") return null;
       const plan = chunkPlan(entry.index, piece);
-      const start = Math.min(from, plan.end - 1);
-      const d = { cue: next, piece, tape: entry, plan, start, frame: start, next: null, fadeIn: SEAM_SECONDS, joined: false, gain: ctx.createGain(), laid: new Set(), timer: null, live: true, done: false };
+      const start = Math.min(from, Math.floor(plan.end / entry.index.frameSeconds) - 1);
+      const d = { cue: next, piece, tape: entry, plan, start, frame: start, skip: 0, next: null, fadeIn: SEAM_SECONDS, joined: false, gain: ctx.createGain(), laid: new Set(), timer: null, live: true, done: false };
       d.gain.gain.value = 0;
       d.gain.connect(filter);
       return pump(d).then(() => {

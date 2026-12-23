@@ -273,6 +273,7 @@ async function main() {
   if (chosen.map) {
     document.title = stagePageTitle(MAP_LABELS.title);
     const bgm = createBgm();
+    bgm.prepare(["title"]);
     bgm.play("title");
     const tales = createStoryLayer({ document, records, onTalk: bgm.setTalking });
     for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => bgm.unlock(), true);

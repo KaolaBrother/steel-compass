@@ -502,6 +502,10 @@ file at its MP3 frames, decodes about six seconds ahead and lays the chunks end 
 audio clock. For this the files are 48 kHz MP3 without a bit reservoir and without a header
 frame (`-reservoir 0 -write_xing 0 -id3v2_version 0`). A new piece takes over when its first
 chunk is ready; a piece that does not load leaves the one before it playing.
+The nineteen pieces share one theme: the title states it, and the others were composed with
+passages of the title as their reference. They are generated with ElevenLabs; the song ids, the
+seeds and a hash of every file are in
+[`web/audio/bgm/provenance.json`](../web/audio/bgm/provenance.json).
 
 The effect recipes render in short slices from page load, before the first gesture creates the
 audio context, and [`web/quality.mjs`](../web/quality.mjs) is not fed the frames those slices

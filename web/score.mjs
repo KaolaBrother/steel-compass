@@ -2,27 +2,30 @@ import { CHAPTERS } from "../slice/arenas/chapters.mjs";
 
 export const BATTLE_PIECES = 10;
 
-function piece(file, detail = {}) {
-  return Object.freeze({ file, from: 0, to: null, join: 0.5, level: 1, enter: 1.2, once: false, ...detail });
+function piece(name, detail) {
+  return Object.freeze({ file: `${name}.mp3`, from: 0, to: null, join: 1, level: 1, enter: 1.2, once: false, ...detail });
 }
 
-const LOOPS = Object.freeze([[0.03, 18.4], [0.03, 18.1], [0.03, 19.4], [0.03, 18.9], [0.03, null], [0.04, null], [0.03, null], [0.03, null], [0.86, null], [0.03, 19.2]]);
-
-const loop = (number, detail = {}) => piece(`battle-${String(number).padStart(2, "0")}.mp3`, { from: LOOPS[number - 1][0], to: LOOPS[number - 1][1], ...detail });
-
-const battle = Object.fromEntries(LOOPS.map((_, k) => [`battle-${k + 1}`, loop(k + 1)]));
-
 export const SCORE = Object.freeze({
-  title: loop(1, { level: 0.6 }),
-  talk: loop(6, { level: 0.5, enter: 2 }),
-  ...battle,
-  "boss-train": loop(8, { enter: 0.8 }),
-  "boss-warden": loop(7, { enter: 0.8 }),
-  "boss-hive": loop(9, { enter: 0.8 }),
-  "boss-marshal": loop(3, { enter: 0.8 }),
-  "boss-crown": loop(2, { enter: 0.8 }),
-  victory: loop(1, { level: 0.6 }),
-  defeat: loop(6, { level: 0.5 }),
+  title: piece("title", { from: 29.93, to: 97.59, join: 2 }),
+  talk: piece("talk", { from: 14.412, to: 78.05, join: 2, enter: 2 }),
+  "battle-1": piece("battle-1", { from: 12.685, to: 112.31 }),
+  "battle-2": piece("battle-2", { from: 19.883, to: 114.3 }),
+  "battle-3": piece("battle-3", { from: 23.517, to: 112.41 }),
+  "battle-4": piece("battle-4", { from: 18.771, to: 98.77 }),
+  "battle-5": piece("battle-5", { from: 21.485, to: 104.37 }),
+  "battle-6": piece("battle-6", { from: 11.891, to: 111.9 }),
+  "battle-7": piece("battle-7", { from: 29.575, to: 108.64 }),
+  "battle-8": piece("battle-8", { from: 13.88, to: 113.19 }),
+  "battle-9": piece("battle-9", { from: 8.9, to: 109.68 }),
+  "battle-10": piece("battle-10", { from: 29.916, to: 112.56 }),
+  "boss-train": piece("boss-train", { from: 27.215, to: 112.2, enter: 0.8 }),
+  "boss-warden": piece("boss-warden", { from: 19.628, to: 104.56, enter: 0.8 }),
+  "boss-hive": piece("boss-hive", { from: 13.216, to: 96.66, enter: 0.8 }),
+  "boss-marshal": piece("boss-marshal", { from: 15.072, to: 104.63, enter: 0.8 }),
+  "boss-crown": piece("boss-crown", { from: 21.669, to: 109.87, enter: 0.8 }),
+  victory: piece("victory", { once: true, enter: 0.3 }),
+  defeat: piece("defeat", { once: true, enter: 0.3 }),
 });
 
 export function scorePath(file) {
@@ -50,5 +53,5 @@ export function cueOf({ screen, track, duel = null }) {
 
 export function stageCues({ track, stage }) {
   const bosses = stage.phases.flatMap((phase) => (phase.objective?.boss ? [`boss-${phase.objective.boss}`] : []));
-  return [battleCue(track), ...bosses, "victory", "defeat"];
+  return ["title", battleCue(track), ...bosses, "victory", "defeat"];
 }

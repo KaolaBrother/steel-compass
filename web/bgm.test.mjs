@@ -112,7 +112,12 @@ test("a piece is planned as chunks that meet, and no chunk is too short to prepa
     from = chunk.next;
   }
   assert.equal(plan.home, 100);
-  assert.equal(plan.end + plan.join + EDGE_FRAMES, index.count);
+  assert.ok(Math.abs(plan.end + plan.join + EDGE_FRAMES * FRAME_SECONDS - index.count * FRAME_SECONDS) < 1e-9);
+  const exact = chunkPlan(index, { ...PIECES.long, from: 2.41, to: 20.005 });
+  const close = exact.chunk(700);
+  assert.ok(Math.abs(700 * FRAME_SECONDS + close.seconds - 20.005) < 1e-9);
+  const head = exact.chunk(close.next, close.skip);
+  assert.ok(Math.abs(head.first * FRAME_SECONDS + head.lead - 2.41) < 1e-9, "the loop meets its points to the sample, not to the frame");
 });
 
 test("a long piece plays chunk after chunk without a hole and returns to its loop point under a cross-fade", async () => {
@@ -130,8 +135,8 @@ test("a long piece plays chunk after chunk without a hole and returns to its loo
       assert.ok(Math.abs(a.until - b.at - SEAM_SECONDS) < 1e-6);
     } else {
       loops += 1;
-      assert.ok(Math.abs(b.from - PIECES.long.from) < FRAME_SECONDS);
-      assert.ok(Math.abs(a.until - b.at - PIECES.long.join) < FRAME_SECONDS);
+      assert.ok(Math.abs(b.from - PIECES.long.from) < 1e-6);
+      assert.ok(Math.abs(a.until - b.at - PIECES.long.join) < 1e-6);
     }
   }
   assert.equal(loops, 3);
@@ -291,5 +296,5 @@ test("the screen, the stage and the duel choose the piece", () => {
   assert.equal(cueOf({ screen: "complete", track: 3, duel }), "victory");
   assert.equal(cueOf({ screen: "over", track: 3, duel }), "defeat");
   assert.equal(battleCue(Number.NaN), "battle-1");
-  assert.deepEqual(ARENA_REGISTRY.filter((entry) => stageCues(entry).length > 3).map((entry) => [entry.number, stageCues(entry)[1]]), [[5, "boss-train"], [10, "boss-warden"], [15, "boss-hive"], [20, "boss-marshal"], [25, "boss-crown"]]);
+  assert.deepEqual(ARENA_REGISTRY.filter((entry) => stageCues(entry).length > 4).map((entry) => [entry.number, stageCues(entry)[2]]), [[5, "boss-train"], [10, "boss-warden"], [15, "boss-hive"], [20, "boss-marshal"], [25, "boss-crown"]]);
 });
