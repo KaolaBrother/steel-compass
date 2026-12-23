@@ -1,6 +1,7 @@
 import { navCellIndex } from "../arena/compile.mjs";
 import { aloft, createFireControl, shootsUp, stepEnemyGun } from "../fire-control.mjs";
 import { COMPANIONS, GUNS, SIM, TANK, TROOPS, difficultyPace } from "../tuning.mjs";
+import { lineOfFire } from "../nav.mjs";
 import { canSee } from "./perception.mjs";
 import { braceTurn, createNavigator, faceMove, hazardEscape, navigate } from "./steering.mjs";
 
@@ -42,8 +43,14 @@ function sightOf(order) {
   return order.sight ?? TROOPS.sight;
 }
 
+function shotAt(planner, tank, t) {
+  if (!(tank.air > 0 || t.air > 0) || (t.air > 0 && shootsUp(tank))) return true;
+  return lineOfFire(planner, tank.x, tank.y, tank.tier, t.x, t.y, t.tier);
+}
+
 function pull(order, t, d, held) {
   if (d > sightOf(order)) return 0;
+  if (order.sky !== undefined && t.flies === true) return order.sky;
   const drawn = t.draw !== undefined && d <= t.draw ? d : 0;
   return order.keen === true ? drawn + menaceOf(t) + (held ? COMPANIONS.mark.keep : 0) : drawn;
 }
@@ -55,7 +62,7 @@ function pickTarget(planner, tank, tanks, { order, target: held }) {
     if (!hostile(tank, t)) continue;
     const away = far(tank, t);
     const d = away - (t.id === held ? TROOPS.keep : 0) - pull(order, t, away, t.id === held);
-    if (d >= bestD || !canSee(planner, tank, t)) continue;
+    if (d >= bestD || !canSee(planner, tank, t) || !shotAt(planner, tank, t)) continue;
     best = t;
     bestD = d;
   }
@@ -149,6 +156,7 @@ function goalOf(planner, troop, tank, tanks, target, leader, front) {
 
 export function thinkTroops(ctx, troops, own, tanks, { time, step, leader = null, front = null, events }) {
   const actions = new Map();
+  const ground = tanks.some((t) => t.flies === true) ? tanks.filter((t) => t.flies !== true) : tanks;
   for (const troop of troops) {
     const tank = own.find((t) => t.id === troop.id);
     if (!tank || !(tank.sp > 0) || tank.frozen === true) continue;
@@ -156,15 +164,19 @@ export function thinkTroops(ctx, troops, own, tanks, { time, step, leader = null
     const { aim } = troop;
     aim.target = target;
     aim.fire = target !== null && troop.order.silent !== true;
-    aim.ready = target !== null && time - troop.seenAt >= TROOPS.notice - EPS;
-    if (troop.order.kind === "post") continue;
-    const goal = hazardEscape(ctx.planner, tank) ?? goalOf(ctx.planner, troop, tank, tanks, target, leader, front);
-    let move = navigate(ctx.planner, ctx.world, troop.navigator, tank, tanks, goal, time, step, events);
+    aim.ready = target !== null && (snaps(troop) || time - troop.seenAt >= TROOPS.notice - EPS);
+    if (troop.order.kind === "post" || tank.flies === true) continue;
+    const goal = hazardEscape(ctx.planner, tank) ?? goalOf(ctx.planner, troop, tank, ground, target, leader, front);
+    let move = navigate(ctx.planner, ctx.world, troop.navigator, tank, ground, goal, time, step, events);
     const facing = !move && target !== null;
     if (facing) move = faceMove(tank, target.x - tank.x, target.y - tank.y);
     actions.set(tank.id, { move: move ?? { x: 0, y: 0 }, aim: null, fire: aim.fire, special: null, ...(facing ? braceTurn(tank) : null) });
   }
   return actions;
+}
+
+function snaps({ order, aim }) {
+  return order.sky !== undefined && aim.target?.flies === true;
 }
 
 function cheer(tank, morale) {
@@ -178,7 +190,7 @@ export function fireTroops(troops, own, { time, events, difficulty = null, moral
     const tank = own.find((t) => t.id === troop.id);
     if (!tank || !(tank.sp > 0) || tank.frozen === true) continue;
     const drag = (tank.faction === "enemy" && pace ? pace.reload * TROOPS.reload : TROOPS.reload) * cheer(tank, morale);
-    if (stepEnemyGun(troop.fc, tank, troop.aim, { events, at: time, pace: { reload: drag, glint: tank.faction === "enemy" && pace ? pace.glint : 1 } })) shooters.push(tank);
+    if (stepEnemyGun(troop.fc, tank, troop.aim, { events, at: time, pace: { reload: drag, glint: snaps(troop) ? TROOPS.snap : tank.faction === "enemy" && pace ? pace.glint : 1 } })) shooters.push(tank);
   }
   return shooters;
 }

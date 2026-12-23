@@ -240,12 +240,14 @@ export const STAGE_LINES = Object.freeze({
       line("old-dam-open-1", "man", "fierce", "他给铁冠画图纸的！凭什么救他？"),
       line("old-dam-open-2", "lan", "calm", "他喊了救命。先点灯，再问来的是谁。"),
       line("old-dam-open-3", "wei", "easy", "人先带走，账回头再算。"),
+      line("old-dam-open-4", "yan", "calm", "雨燕呼叫罗盘。我开救援直升机，看见你们点的灯，就跟来了。"),
     ],
     [
       line("old-dam-radio-1", "xu", "tense", "他们在砸我的舱门……快一点！", "start"),
       line("old-dam-radio-2", "xu", "resolve", "谢谢。下面那条路，马上有车队经过。我知道怎么拦。", "captive-freed"),
       line("old-dam-radio-3", "xu", "resolve", "水闸是我修的。你开闸，路就没了。", "phase-2"),
       line("old-dam-radio-4", "wei", "proud", "好家伙，整条路都淹了！", "sluice"),
+      line("old-dam-radio-5", "yan", "bright", "天上那架归我。你们只管看路！", "copter"),
     ],
     [
       line("old-dam-close-1", "xu", "tense", "雾湖里那台机器叫「蜂巢」。是我设计的。"),
@@ -284,6 +286,7 @@ export const STAGE_LINES = Object.freeze({
     ],
     [
       line("mist-lake-close-1", "xu", "resolve", "沉下去了。我好像……能睡着觉了。"),
+      line("mist-lake-close-4", "yan", "bright", "天上也干净了。"),
       line("mist-lake-close-2", "lan", "warm", "第三座灯塔，点亮了。"),
       line("mist-lake-close-3", "lan", "grave", "罗盘，还有件事，我早该告诉你们。"),
     ],
@@ -416,6 +419,7 @@ export const STAGE_LINES = Object.freeze({
     ],
     [
       line("rearguard-radio-1", "man", "worried", "车上都是老人和孩子。慢点，稳一点。", "start"),
+      line("rearguard-radio-4", "yan", "calm", "走不动的人，我一趟一趟接。你守好桥头。", "half"),
       line("rearguard-radio-2", "wei", "worried", "人都过去了！给我点时间，我把炸药装上！", "phase-3"),
       line("rearguard-radio-3", "wei", "easy", "快了快了！这线是谁接的，红的绿的都不分！", "phase-3+7"),
     ],
@@ -428,6 +432,7 @@ export const STAGE_LINES = Object.freeze({
     [
       line("twin-beacons-open-1", "lan", "calm", "灯塔前面有两座烽火台。两座都亮着，灯塔才守得住。"),
       line("twin-beacons-open-2", "man", "worried", "两头跑？咱们就这么几辆车！"),
+      line("twin-beacons-open-4", "yan", "bright", "还有一架飞机。"),
       line("twin-beacons-open-3", "wei", "proud", "炮台放一头，你守另一头。这招我教过你的。"),
     ],
     [
@@ -445,6 +450,7 @@ export const STAGE_LINES = Object.freeze({
       line("stage-10-open-1", "lan", "calm", "这是最后一座了。塔后面，是撤出来的所有人。"),
       line("stage-10-open-2", "man", "fierce", "麻雀，就位！"),
       line("stage-10-open-3", "batu", "calm", "铁砧，就位。"),
+      line("stage-10-open-7", "yan", "bright", "雨燕，在你头顶。"),
       line("stage-10-open-4", "wei", "proud", "扳手在。我哪次不在？"),
       line("stage-10-open-5", "xu", "resolve", "摆渡人……也在。"),
       line("stage-10-open-6", "lan", "warm", "罗盘，带路。"),
@@ -476,6 +482,8 @@ export const COMMON_LINES = Object.freeze({
   "wei-back": line("common-wei-back", "wei", "proud", "修好了！还是我的手艺！"),
   "batu-down": line("common-batu-down", "batu", "calm", "车不行了。人还行。等我。"),
   "batu-back": line("common-batu-back", "batu", "fierce", "我回来了。"),
+  "yan-down": line("common-yan-down", "yan", "calm", "迫降了，人没事。换一架就来。"),
+  "yan-back": line("common-yan-back", "yan", "bright", "雨燕回来了。天上归我。"),
 });
 
 export function storyLines() {

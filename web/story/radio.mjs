@@ -47,6 +47,7 @@ export const RADIO_CUES = Object.freeze({
   transport: event((e) => e.type === "transport-opening"),
   storm: event((e) => e.type === "storm-front"),
   stunned: event((e) => e.type === "warden-charge-ended" && e.stunned === true),
+  copter: event((e) => e.type === "enemy-spawned" && e.unit === "copter"),
   sluice: event((e) => e.type === "prop-triggered" && e.kind === "sluice" && e.state === "draining"),
   ghost: event((e) => e.type === "ghost-revealed"),
   swarm: event((e) => e.type === "duel-commitment-started" && e.kind === "swarm"),
@@ -64,6 +65,8 @@ export const RADIO_CUES = Object.freeze({
   "wei-back": event((e) => e.type === "companion-joined" && e.at > 0 && e.who === "wrench"),
   "batu-down": event((e) => e.type === "companion-down" && e.who === "anvil"),
   "batu-back": event((e) => e.type === "companion-joined" && e.at > 0 && e.who === "anvil"),
+  "yan-down": event((e) => e.type === "companion-down" && e.who === "swift"),
+  "yan-back": event((e) => e.type === "companion-joined" && e.at > 0 && e.who === "swift"),
 });
 
 export function readCue(cue) {

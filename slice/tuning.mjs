@@ -198,6 +198,7 @@ export const GUNS = Object.freeze({
   heavy: Object.freeze({ damage: 2, speed: 10, reload: 2 }),
   sentry: Object.freeze({ damage: 2, speed: 22, reload: 0.8 }),
   chin: Object.freeze({ damage: 1.5, speed: 11, reload: 0.22 }),
+  rotary: Object.freeze({ damage: 0.6, speed: 32, reload: 0.3 }),
   autocannon: Object.freeze({ damage: 1.5, speed: 24, reload: 0.25 }),
   howitzer: Object.freeze({ damage: 5, speed: 16, reload: 2.2, arc: true, blast: 2.5, apex: 4, minRange: 4, reach: 14 }),
   railgun: Object.freeze({ damage: 6, speed: 400, reload: 1.6, charge: 0.8, pierce: 1 }),
@@ -740,7 +741,7 @@ export const UPGRADES = Object.freeze({
   salvage: Object.freeze({ every: Object.freeze([5, 4]), reach: 8, sp: 1 }),
   magnet: Object.freeze({ reach: 4, speed: 8 }),
   shockCall: Object.freeze({ reach: Object.freeze([8, 11]), seconds: Object.freeze([2, 3]), boss: 0.5 }),
-  sideBySide: Object.freeze({ back: Object.freeze([8, 6, 4]), mark: Object.freeze([1.35, 1.45, 1.55]), mend: Object.freeze([0.8, 0.65, 0.5]), draw: Object.freeze([2, 4, 6]) }),
+  sideBySide: Object.freeze({ back: Object.freeze([8, 6, 4]), mark: Object.freeze([1.35, 1.45, 1.55]), mend: Object.freeze([0.8, 0.65, 0.5]), draw: Object.freeze([2, 4, 6]), guns: Object.freeze([0.85, 0.72, 0.6]) }),
   morale: Object.freeze({ reach: 10, reload: Object.freeze([0.85, 0.72, 0.6]) }),
   spareRack: Object.freeze({ shots: 1 }),
 });
@@ -795,6 +796,7 @@ export const TROOPS = Object.freeze({
   stand: 9,
   guard: 5,
   notice: 0.5,
+  snap: 0.1,
   reload: 1.5,
   friend: 0.5,
   follow: Object.freeze({ back: 3.5, side: 3, slack: 2, leash: 12 }),
@@ -802,9 +804,10 @@ export const TROOPS = Object.freeze({
 
 export const COMPANIONS = Object.freeze({
   crew: Object.freeze({
-    sparrow: Object.freeze({ name: "麻雀", icon: "aim", from: "south-gate", unit: "fast", sp: 16, speed: 1.3, reload: 1.15, angle: 120, sight: 23 }),
+    sparrow: Object.freeze({ name: "麻雀", icon: "aim", from: "south-gate", unit: "fast", sp: 16, speed: 1.3, reload: 1.15, angle: 120, keen: true, sight: 23 }),
     wrench: Object.freeze({ name: "扳手", icon: "wrench", from: "stage-03", unit: "power", sp: 16, speed: 1.55, reload: 3, angle: 145 }),
     anvil: Object.freeze({ name: "铁砧", icon: "anvil", from: "oasis", unit: "armor", sp: 32, speed: 1.6, reload: 1.3, angle: 100, draw: 9 }),
+    swift: Object.freeze({ name: "雨燕", icon: "swift", from: "old-dam", unit: "copter", gun: "rotary", sp: 14, speed: 1.5, reload: 1, angle: 130, sight: 20, sky: 30, flak: 7.5, rings: Object.freeze([5.2, 6.2]), near: 4.2 }),
   }),
   damage: 0.7,
   back: 10,

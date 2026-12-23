@@ -180,7 +180,8 @@ function dayFromParams() {
 
 function slopeOf(shell) {
   const flown = Math.min(1, (SHELL.range - shell.range) / ORDNANCE_VIEW.slope);
-  return shell.high ? COPTER.air.cruise * flown : shell.from * (1 - flown);
+  const from = shell.from ?? 0;
+  return from + ((shell.high ? COPTER.air.cruise : 0) - from) * flown;
 }
 
 function ordnanceInFlight(state) {
@@ -1298,7 +1299,7 @@ async function main() {
       audio.setEngine(state.alive && flow.running() ? Math.min(1, Math.hypot(p.vx, p.vy) / 6.5) : 0, state.alive && flow.running() ? turn : 0);
 
       if (trainView) audio.setRumble(passing === null ? 0 : hear(passing.x, passing.y).level, Math.abs(duelBoss?.train?.speed ?? 0) / TRAIN_TOP);
-      if (roster.copter) audio.setRotor(flow.running() ? Math.max(0, ...poses.filter((q) => q.air > 0).map((q) => hear(q.x, q.y).level)) : 0);
+      if (roster.copter) audio.setRotor(flow.running() ? Math.max(0, ...poses.filter((q) => q.air > 0 && q.faction === "enemy").map((q) => hear(q.x, q.y).level)) : 0);
 
       screens.update(seconds);
       syncInputVisuals();

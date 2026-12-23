@@ -46,6 +46,7 @@ export const LOADOUT_CHOICES = Object.freeze({
     Object.freeze({ id: "sparrow", icon: COMPANIONS.crew.sparrow.icon, name: COMPANIONS.crew.sparrow.name, en: "Sparrow", vehicle: "轻型快车", desc: "盯住危险的敌人 · 被标记的多受四分之一伤害" }),
     Object.freeze({ id: "wrench", icon: COMPANIONS.crew.wrench.icon, name: COMPANIONS.crew.wrench.name, en: "Wrench", vehicle: "中型工程车", desc: "停火一会儿就来修你 · 也修信标、炮台和友军" }),
     Object.freeze({ id: "anvil", icon: COMPANIONS.crew.anvil.icon, name: COMPANIONS.crew.anvil.name, en: "Anvil", vehicle: "重型坦克", desc: "正面很硬 · 附近的敌人先打他" }),
+    Object.freeze({ id: "swift", icon: COMPANIONS.crew.swift.icon, name: COMPANIONS.crew.swift.name, en: "Swift", vehicle: "救援直升机", desc: "先打无人机和直升机 · 飞过墙和水" }),
   ]),
 });
 

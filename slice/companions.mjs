@@ -1,9 +1,10 @@
 import { navCellIndex } from "./arena/compile.mjs";
+import { flyTo, hover, takeOff } from "./copters.mjs";
 import { rampAt, spinAt, tierAt } from "./kinematics.mjs";
 import { dismissTroop, enlist, freeSpot, musterTroop } from "./lanes.mjs";
 import { homeOf, lineDistance } from "./launch-tower.mjs";
 import { lineOfFire } from "./nav.mjs";
-import { COMPANIONS, NAV_COST, SIM, TANK, UPGRADES } from "./tuning.mjs";
+import { COMPANIONS, COPTER, HULLS, NAV_COST, SIM, TANK, UNITS, UPGRADES } from "./tuning.mjs";
 import { cardLevel } from "./upgrades.mjs";
 import { onActiveDeck } from "./world-props.mjs";
 
@@ -81,8 +82,8 @@ function settleSpot(sim, tanks, x, y) {
 
 function sideSpot(sim, tank, tanks) {
   const { ctx: { planner, world }, state } = sim;
-  const { rings, turns, ahead } = COMPANIONS.follow;
-  const { angle } = COMPANIONS.crew[state.companion.who];
+  const { turns, ahead } = COMPANIONS.follow;
+  const { angle, rings = COMPANIONS.follow.rings } = COMPANIONS.crew[state.companion.who];
   const p = state.player;
   const near = (tank.x - p.x) * -p.ty + (tank.y - p.y) * p.tx >= 0 ? 1 : -1;
   for (const reach of rings) {
@@ -103,7 +104,8 @@ function sideSpot(sim, tank, tanks) {
 
 function holdsBeside(sim, tanks, [x, y]) {
   const p = sim.state.player;
-  const { near, far, cross } = COMPANIONS.follow;
+  const { far, cross } = COMPANIONS.follow;
+  const { near = COMPANIONS.follow.near } = COMPANIONS.crew[sim.state.companion.who];
   const dx = x - p.x;
   const dy = y - p.y;
   const d = Math.hypot(dx, dy);
@@ -132,9 +134,11 @@ function enter(sim, events, at) {
   const crew = COMPANIONS.crew[companion.who];
   const spot = freeSpot(ctx, crowding(state, null), at[0], at[1]);
   if (spot === null) return false;
-  const tank = musterTroop(sim, { unit: crew.unit, side: "own", at: spot, facing: state.spawnHeading, sp: crew.sp, order: { kind: "guard", at: [...spot], radius: COMPANIONS.stand, ...(crew.sight ? { keen: true, sight: crew.sight } : {}) } }, events);
+  const tank = musterTroop(sim, { unit: crew.unit, side: "own", at: spot, facing: state.spawnHeading, sp: crew.sp, order: { kind: "guard", at: [...spot], radius: COMPANIONS.stand, ...(crew.keen ? { keen: true } : {}), ...(crew.sight ? { sight: crew.sight } : {}), ...(crew.sky ? { sky: crew.sky } : {}) } }, events);
   Object.assign(tank, { companion: companion.who, yields: true, mods: { speed: crew.speed, reload: crew.reload } });
   if (crew.draw) tank.draw = crew.draw;
+  if (crew.gun) tank.gun = crew.gun;
+  if (UNITS[crew.unit].flies === true) takeOff(tank);
   Object.assign(companion, { id: tank.id, spot: null, backAt: null, warned: false });
   placeCompanion(sim, tank);
   events.push({ type: "companion-joined", at: state.time, who: companion.who, ally: tank.id, x: tank.x, y: tank.y });
@@ -260,10 +264,30 @@ export function stepCompanion(sim, action, events, tanksOf) {
   if (companion.id === null) comeBack(sim, events);
   const tank = companionTank(state);
   if (tank?.draw !== undefined) tank.draw = COMPANIONS.crew[companion.who].draw + better(state, "draw", 0);
+  if (tank?.flies === true) tank.mods.reload = COMPANIONS.crew[companion.who].reload * better(state, "guns", 1);
   if (tank !== null && (ordered || (state.step + tank.id) % LOOK === 0)) placeCompanion(sim, tank);
   const resting = rests(state, tank);
   if (companion.mark !== undefined) stepMark(sim, tank, tanksOf(state), events);
   if (companion.mendAt !== undefined && !resting) stepMend(sim, tank, events);
+}
+
+export function flyCompanion(sim) {
+  const { ctx, state } = sim;
+  const tank = state.companion ? companionTank(state) : null;
+  if (tank?.flies !== true) return;
+  if (tank.frozen === true) {
+    tank.vx = 0;
+    tank.vy = 0;
+    return;
+  }
+  const { order: { at: [x, y] }, aim } = state.troops.find((t) => t.id === tank.id);
+  const { tx, ty } = tank;
+  if (Math.hypot(x - tank.x, y - tank.y) < COMPANIONS.stand) hover(ctx, tank, aim.target);
+  else {
+    const open = lineOfFire(ctx.planner, tank.x, tank.y, tank.tier, x, y, tierAt(ctx.world, x, y));
+    flyTo(ctx, tank, { x, y }, { speed: HULLS.copter.topSpeed * tank.mods.speed, air: open ? COPTER.air.low : COPTER.air.cruise, face: aim.target, others: [state.player] });
+  }
+  Object.assign(tank, { tx, ty });
 }
 
 export function dismissCompanion(sim, tank, events) {

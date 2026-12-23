@@ -90,7 +90,7 @@ export function aloft(t) {
 }
 
 export function shootsUp(tank) {
-  return tank.unit === "turret";
+  return tank.unit === "turret" || tank.flies === true;
 }
 
 export function threatAhead(tank, tanks, visible) {

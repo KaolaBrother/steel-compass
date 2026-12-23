@@ -1102,6 +1102,16 @@ export const COMPANION_KITS = Object.freeze({
       box(0.4, 0.2, 0.3, { y: 1.26, z: 0.22, color: STEEL }),
     ],
   }),
+  swift: Object.freeze({
+    paint: Object.freeze({ hull: Object.freeze([0.06, 0.42, 0.9]), turret: Object.freeze([0.86, 0.97, 1]), accent: Object.freeze([0.62, 0.95, 1]) }),
+    hull: () => [
+      ...[-1, 1].map((s) => box(0.05, 0.3, 1.1, { x: s * 0.45, y: 0.72, z: 0.1, color: Object.freeze([0.95, 0.98, 1]) })),
+      box(0.5, 0.1, 0.12, { x: 0.52, y: 1.16, z: -0.2, color: STEEL }),
+      drum(0.09, 0.09, 0.24, 8, { x: 0.74, y: 1.08, z: -0.2, color: YELLOW }),
+      drum(0.15, 0.12, 0.12, 10, { y: 0.2, z: -0.66, color: YELLOW }),
+    ],
+    turret: () => [drum(0.12, 0.16, 0.14, 10, { y: 0.2, color: YELLOW })],
+  }),
 });
 
 export function isCompanionKind(kind) {

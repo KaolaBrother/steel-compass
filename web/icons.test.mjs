@@ -72,6 +72,7 @@ const REQUIRED = [
   "aim",
   "wrench",
   "anvil",
+  "swift",
   "chain-blast",
   "magnet",
   "cracked-shield",

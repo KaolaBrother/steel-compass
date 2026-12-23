@@ -4,6 +4,7 @@ export const COMPANION_PORTRAITS = Object.freeze({
   sparrow: "./story/portraits/man-grin.webp",
   wrench: "./story/portraits/wei-easy.webp",
   anvil: "./story/portraits/batu-calm.webp",
+  swift: "./story/portraits/yan-calm.webp",
 });
 
 export function createFace(doc, className, { size = 22 } = {}) {

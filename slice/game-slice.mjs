@@ -18,7 +18,7 @@ import { beaconsOf, createBeacon, createConvoy, createGunboat, createObjective, 
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { disbandLanes, dismissTroop, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
 import { pinTurrets, turretsOf } from "./turrets.mjs";
-import { companionStaysOut, dismissCompanion, startCompanion, stepCompanion } from "./companions.mjs";
+import { companionStaysOut, dismissCompanion, flyCompanion, startCompanion, stepCompanion } from "./companions.mjs";
 import { manStrongpoint, startWaves, stepWaves } from "./waves.mjs";
 import { fireTroops, thinkTroops, troopDamage } from "./ai/troops.mjs";
 import { startIntercept, startRescue, stepIntercept, stepRescue } from "./missions.mjs";
@@ -27,8 +27,8 @@ import { applyRank, normalizeRank } from "./service.mjs";
 import { burstRams, stepSpecialists } from "./specialists.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createField, spillGifts, stepField } from "./field-events.mjs";
-import { createFireControl, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { BIG_GUN, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
+import { createFireControl, shootsUp, stepFireControl, threatAhead } from "./fire-control.mjs";
+import { BIG_GUN, COMPANIONS, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { applyBuild, cardLevel, countCards, createUpgradeState, createUpgrades, killSupply, normalizeBuild, oweSupply, settleSupply, stepCards, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
 import { createWorldProps, createWorldPropsState, lightBridge, onActiveDeck, stepWorldProps } from "./world-props.mjs";
@@ -495,6 +495,12 @@ function stepEscorts(sim, events) {
   state.duel.escorts = left;
 }
 
+function troopShell(state, shooter) {
+  const target = state.troops.find((troop) => troop.id === shooter.id)?.aim.target;
+  const flak = target?.flies === true ? COMPANIONS.crew[shooter.companion]?.flak ?? 1 : 1;
+  return { damage: troopDamage(shooter) * flak, from: shooter.air, high: shootsUp(shooter) && target?.air > 0 };
+}
+
 function withdraw(state, tank, at) {
   if (tank.troop === true) {
     dismissTroop(state, tank, state.enemies);
@@ -886,6 +892,7 @@ export function stepArenaSlice(sim, input = null) {
   }
   flyFlights(state, events, at);
   flyCopters(sim, events, at);
+  flyCompanion(sim);
   const steering = playerAction !== null && (playerAction.move.x !== 0 || playerAction.move.y !== 0);
   const driveAction = steering && threatAhead(p, all, ctx.visible) ? { ...playerAction, hold: true } : playerAction;
   const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
@@ -928,7 +935,7 @@ export function stepArenaSlice(sim, input = null) {
     }
     fireShell(state.shells, shooter, events, { at });
   }
-  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty, morale: moraleOf(state) })) fireShell(state.shells, shooter, events, { at, damage: troopDamage(shooter), high: state.troops.find((troop) => troop.id === shooter.id)?.aim.target?.air > 0 });
+  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty, morale: moraleOf(state) })) fireShell(state.shells, shooter, events, { at, ...troopShell(state, shooter) });
   if (boss && state.duel.stage === "fight") bossHooks.fire(ctx, state, state.duel, boss, duelView, events);
 
   const from = events.length;

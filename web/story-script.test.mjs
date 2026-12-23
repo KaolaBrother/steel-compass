@@ -90,11 +90,13 @@ test("the portrait and voice manifests list only files that ship and names the s
   const ids = new Set(storyLines().map((line) => line.id));
   const recorded = read("./story/voice/provenance.json").files;
   const words = (value) => value.replace(/[^\p{L}\p{N}]/gu, "");
-  for (const { id, who, text } of storyLines()) {
+  const unspoken = storyLines().filter(({ id }) => recorded[id] === undefined);
+  assert.ok(unspoken.every(({ who }) => who === "yan"), "only the pilot still waits for her voice");
+  for (const { id, who, text } of storyLines().filter((line) => !unspoken.includes(line))) {
     assert.equal(words(recorded[id].sent.replace(/\[[^\]]*\]/g, "")), words(text), id);
     assert.equal(recorded[id].who, who, id);
   }
-  assert.deepEqual(Object.keys(voice.lines).sort(), [...ids].sort());
+  assert.deepEqual(Object.keys(voice.lines).sort(), [...ids].filter((id) => recorded[id] !== undefined).sort());
   for (const [id, { duration, gain }] of Object.entries(voice.lines)) {
     assert.ok(existsSync(new URL(`./story/voice/${id}.${voice.format}`, import.meta.url)), id);
     assert.ok(duration > 0.5 && duration < 15, id);
