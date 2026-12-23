@@ -2,7 +2,7 @@
 
 Browser build of Steel Compass 《钢铁罗盘》 on the vrpai WebGPU/WASM engine. The
 engine and SDK are vendored, pinned to
-`KaolaBrother/vrpai-cli@799453c8cac9e071df7bece65dd0808c561bdd57` (see
+`KaolaBrother/vrpai-cli@e63d4a90475681bde8db024ac8cc2429093922dd` (see
 `vendor/vrpai-pin.json` for package versions, tarball digests and the wasm SHA-256 —
 the engine binary itself is never rebuilt here).
 
@@ -122,6 +122,8 @@ The shared modules in `web/` serve that page:
   `fog`, `bloom`, `grade`, `vignette`, up to four `lamps`, `palette`).
   `lighting.mjs` `applyStageTheme(engine, theme, quality)` applies the whole
   entry on every stage bind so no stage inherits the one before it.
+- `output-dither.mjs` — switches off the engine's costly output dither when its
+  pipeline is created.
 - `light-pool.mjs` — all eight dynamic lights: stage lamps, effect pulses and a
   reserve; `quality.mjs` holds the `high`/`low` tiers, the device prior, the
   canvas pixel budget and the one-way automatic step-down.
