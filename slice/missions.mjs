@@ -55,7 +55,7 @@ export function stepRescue(sim, events) {
         return;
       }
     } else captive.brink = 0;
-    captive.contested = state.enemies.some((t) => t.sp > 0 && near(t, captive.at, RESCUE.clear));
+    captive.contested = state.enemies.some((t) => t.sp > 0 && t.flies !== true && near(t, captive.at, RESCUE.clear));
     if (p !== null && near(p, captive.at, captive.radius) && !captive.contested) captive.fill = Math.min(captive.seconds, captive.fill + SIM.dt);
     if (captive.fill < captive.seconds - EPS) {
       filled += captive.fill / captive.seconds;

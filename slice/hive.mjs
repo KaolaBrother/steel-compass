@@ -1,9 +1,10 @@
 import { applyDamage, armTank, fireShell } from "./ballistics.mjs";
 import { pointInShape } from "./geom.mjs";
 import { createTank } from "./kinematics.mjs";
-import { enlist, musterTroop } from "./lanes.mjs";
+import { enlist } from "./lanes.mjs";
 import { along, measure } from "./train.mjs";
 import { FIRE, HIVE, SIM, TANK, paceOf } from "./tuning.mjs";
+import { flyWasp, launchWasp, strikeWasps } from "./wasps.mjs";
 
 const EPS = 1e-9;
 const DEG = Math.PI / 180;
@@ -217,9 +218,7 @@ export function hiveLive(sim, t, events) {
   const n = a.launched;
   const angle = Math.atan2(h.fy, h.fx) + Math.PI / 2 + (n * 2 * Math.PI) / a.count;
   const facing = [Math.cos(angle), Math.sin(angle)];
-  const tank = musterTroop(sim, { unit: "wasp", side: "foe", at: [h.x, h.y], facing, order: { kind: "post", silent: true } }, events);
-  Object.assign(tank, { escort: true, swarm: true, length: HIVE.wasp.size, width: HIVE.wasp.size, body: HIVE.wasp.body });
-  h.swarm.push({ id: tank.id, n, stage: "rise", age: 0, t: 0, x: h.x, y: h.y, fx: facing[0], fy: facing[1], vx: 0, vy: 0, aim: null, left: 0 });
+  h.swarm.push(launchWasp(sim, HIVE.wasp, { n, at: [h.x, h.y], facing, escort: true }, events));
   a.launched += 1;
   if (a.launched < a.count) return;
   a.stage = "open";
@@ -234,63 +233,6 @@ export function hiveAction(ctx, duel, t, view) {
   if (duel.stage !== "fight" || t.frozen === true) return null;
   if (lock) return { move: STILL, aim: { x: lock[0], y: lock[1] } };
   return { move: STILL, aim: p ? { x: p.x - t.x, y: p.y - t.y } : { x: t.hive.fx, y: t.hive.fy } };
-}
-
-function flyWasp(w, state, h, count) {
-  const W = HIVE.wasp;
-  const p = state.alive ? state.player : null;
-  const tank = state.enemies.find((e) => e.id === w.id);
-  if (!tank || tank.frozen === true) {
-    w.vx = 0;
-    w.vy = 0;
-    return;
-  }
-  w.age += SIM.dt;
-  w.t += SIM.dt;
-  let vx = 0;
-  let vy = 0;
-  if (w.stage === "rise") {
-    const k = W.lift * Math.max(0.2, 1 - w.t / W.rise);
-    vx = w.fx * k;
-    vy = w.fy * k;
-    if (w.t >= W.rise - EPS) Object.assign(w, { stage: "seek", t: 0 });
-  } else if (w.stage === "seek") {
-    const goal = p ?? h;
-    const base = Math.atan2(h.y - goal.y, h.x - goal.x);
-    const spread = (w.n - (count - 1) / 2) * 0.62;
-    const dx = goal.x + Math.cos(base + spread) * W.orbit - w.x;
-    const dy = goal.y + Math.sin(base + spread) * W.orbit - w.y;
-    const d = Math.hypot(dx, dy);
-    const v = Math.min(W.speed * paceOf(tank, "speed"), d / SIM.dt);
-    if (d > EPS) {
-      vx = (dx / d) * v;
-      vy = (dy / d) * v;
-    }
-    if (p && w.age >= W.first + w.n * W.every && Math.hypot(p.x - w.x, p.y - w.y) <= W.reach) Object.assign(w, { stage: "mark", t: 0 });
-  } else if (w.stage === "mark") {
-    if (p === null) Object.assign(w, { stage: "seek", t: 0 });
-    else {
-      const ax = p.x + p.vx * W.lead - w.x;
-      const ay = p.y + p.vy * W.lead - w.y;
-      const l = Math.hypot(ax, ay) || 1;
-      w.fx = ax / l;
-      w.fy = ay / l;
-      if (w.t >= W.mark * paceOf(tank, "glint") - EPS) Object.assign(w, { stage: "dive", t: 0, aim: [w.x + ax, w.y + ay], left: l + W.over });
-    }
-  } else {
-    vx = w.fx * W.dive;
-    vy = w.fy * W.dive;
-    w.left -= W.dive * SIM.dt;
-  }
-  if (w.stage === "seek" && p) {
-    const l = Math.hypot(p.x - w.x, p.y - w.y) || 1;
-    w.fx = (p.x - w.x) / l;
-    w.fy = (p.y - w.y) / l;
-  }
-  w.vx = vx;
-  w.vy = vy;
-  w.x += vx * SIM.dt;
-  w.y += vy * SIM.dt;
 }
 
 function sail(ctx, state, duel, t, events, at) {
@@ -326,7 +268,8 @@ export function hiveBeforeDrive(ctx, state, duel, t, events, at) {
   const h = t.hive;
   if (rolling(duel) && t.frozen !== true) sail(ctx, state, duel, t, events, at);
   else h.speed = 0;
-  for (const w of h.swarm) flyWasp(w, state, h, h.wave.count);
+  const p = state.alive ? state.player : null;
+  for (const w of h.swarm) flyWasp(w, state.enemies.find((e) => e.id === w.id), HIVE.wasp, { player: p, home: h, count: h.wave.count });
   place(t, state);
 }
 
@@ -383,31 +326,6 @@ export function hiveFire(ctx, state, duel, t, view, events) {
   if (a.kind === "shot" ? stepShot(state, t, events, at) : a.kind === "swarm" ? stepHatch(t, events, at) : false) endAttack(ctx, t, p);
 }
 
-function crash(w, events, at) {
-  events.push({ type: "tank-destroyed", at, x: w.x, y: w.y, target: w.id, faction: "enemy", source: "crash", owner: null, by: null });
-}
-
-function strikeWasps(t, view, events) {
-  const W = HIVE.wasp;
-  const h = t.hive;
-  const { at } = view;
-  for (const w of h.swarm) {
-    if (!view.tanks.some((o) => o.id === w.id && o.sp > 0)) continue;
-    if (h.scatter || w.age >= W.life) {
-      crash(w, events, at);
-      continue;
-    }
-    if (w.stage !== "dive") continue;
-    const hit = view.tanks.find((o) => o.sp > 0 && o.swarm !== true && Math.hypot(o.x - w.x, o.y - w.y) <= (o.body ?? TANK.radius) + W.strike);
-    if (hit) {
-      events.push({ type: "wasp-struck", at, enemy: w.id, target: hit.id, faction: hit.faction, x: w.x, y: w.y });
-      applyDamage(hit, hit.faction === "enemy" ? W.foe : W.damage, events, { at, x: w.x, y: w.y, cause: "ram", zone: null, shell: null, source: "enemy", owner: t.id });
-    }
-    if (hit || w.left <= EPS) crash(w, events, at);
-  }
-  h.scatter = false;
-}
-
 function crush(t, view, events) {
   const h = t.hive;
   const { at } = view;
@@ -430,7 +348,8 @@ function crush(t, view, events) {
 }
 
 export function hiveImpact(ctx, state, duel, t, view, events) {
-  strikeWasps(t, view, events);
+  strikeWasps(t.hive.swarm, HIVE.wasp, view, events, { scatter: t.hive.scatter, owner: t.id });
+  t.hive.scatter = false;
   if (duel.stage === "fight") crush(t, view, events);
 }
 

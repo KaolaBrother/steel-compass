@@ -102,7 +102,7 @@ export const REARGUARD_ENCOUNTER = Object.freeze({
   par: 120,
   medals: REARGUARD_MEDALS,
   aces: 0.12,
-  events: Object.freeze(["airdrop", "shelling", "hauler"]),
+  events: Object.freeze(["airdrop", "hauler", "raid"]),
   allies: Object.freeze([truck([-35, -15.4], 0.8, [-13, 30.6]), truck([-37.6, -18.6], 0.6, [-8.8, 30.8]), truck([-38, -13], 0.5, [-4.4, 31.2]), truck([-35, -20.8], 0.43, [0.2, 31.6])]),
   phases: [
     {
@@ -121,7 +121,7 @@ export const REARGUARD_ENCOUNTER = Object.freeze({
       beats: [
         { id: "first-wave", gates: ["north", "northeast"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "power", role: "assault", sp: 6 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "flank", gates: ["northwest", "north"], trigger: { at: 6 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "ram", sp: 2 }] },
-        { id: "guns", gates: ["northeast", "east"], trigger: { at: 16 }, units: [{ unit: "mortar", sp: 4 }, { unit: "aegis", sp: 6 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
+        { id: "guns", gates: ["northeast", "east"], trigger: { at: 16 }, units: [{ unit: "drone-truck", sp: 6 }, { unit: "aegis", sp: 6 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
         { id: "second-line", gates: ["north", "northwest"], trigger: { progress: 0.45 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "sapper", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "third-line", gates: ["northeast", "north"], trigger: { progress: 0.7 }, units: [{ unit: "power", role: "hunter", sp: 6 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],

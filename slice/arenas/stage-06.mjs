@@ -106,7 +106,7 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
   par: 170,
   medals: STAGE_06_MEDALS,
   aces: 0.11,
-  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler", "raid"]),
   phases: [
     {
       objective: {
@@ -124,7 +124,7 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
         { id: "last-mile", gates: ["north", "northeast"], trigger: { left: 3 }, units: [{ unit: "power", role: "hunter", sp: 6 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "ravine", gates: ["north", "east"], trigger: { left: 3 }, units: [{ unit: "aegis", sp: 6 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
         { id: "switchback", gates: ["north", "northwest"], trigger: { left: 3 }, units: [{ unit: "ram", sp: 2 }, { unit: "ram", sp: 2 }, { unit: "fast", sp: 2 }] },
-        { id: "ridge-raid", gates: ["northwest", "northeast"], trigger: { left: 3 }, units: [{ unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "ridge-raid", gates: ["northwest", "northeast"], trigger: { left: 3 }, units: [{ unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "drone-truck", sp: 6 }] },
         { id: "outriders", gates: ["north", "northwest"], trigger: { left: 3 }, units: [{ unit: "fast", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
         { id: "tree-line", gates: ["northeast", "north"], trigger: { left: 3 }, units: [{ unit: "sapper", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },
       ],

@@ -94,7 +94,7 @@ export const SALT_LAKE_ENCOUNTER = Object.freeze({
   par: 130,
   medals: SALT_LAKE_MEDALS,
   aces: 0.09,
-  events: Object.freeze(["airdrop", "shelling", "bombers"]),
+  events: Object.freeze(["airdrop", "raid"]),
   phases: [
     {
       objective: { kind: "intercept", path: SALT_ROAD.map((p) => [...p]), count: 11, limit: 2, first: 9, gap: 8.5, speed: 0.62, truckSp: 14 },

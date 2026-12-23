@@ -16,7 +16,7 @@
       "name": "绿洲营地 · Oasis Camp",
       "revision": "34505493906ae729"
     },
-    "revision": "e4ca0b9ce1a62c38",
+    "revision": "704752e39182a287",
     "score": 3500,
     "lives": 3,
     "seed": 104,
@@ -1269,7 +1269,7 @@
           "rng": 1652297523,
           "plan": [
             {
-              "kind": "bombers",
+              "kind": "hauler",
               "at": 16.123340549878776
             },
             {

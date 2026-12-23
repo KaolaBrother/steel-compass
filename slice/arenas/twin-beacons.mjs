@@ -101,7 +101,7 @@ export const TWIN_BEACONS_ENCOUNTER = Object.freeze({
   par: 130,
   medals: TWIN_BEACONS_MEDALS,
   aces: 0.13,
-  events: Object.freeze(["airdrop", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "hauler", "raid"]),
   phases: [
     {
       objective: { kind: "defend", names: ["西烽火", "东烽火"] },
@@ -123,7 +123,7 @@ export const TWIN_BEACONS_ENCOUNTER = Object.freeze({
       beats: [
         { id: "gun-crews", gates: ["west", "northeast"], trigger: { at: 0 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "crossing", gates: ["east", "northwest"], trigger: { at: 16 }, units: [{ unit: "rail", sp: 4 }, { unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
-        { id: "gun-relief", gates: ["northwest", "northeast"], trigger: { progress: 0.34 }, units: [{ unit: "aegis", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },
+        { id: "gun-relief", gates: ["northwest", "northeast"], trigger: { progress: 0.34 }, units: [{ unit: "aegis", sp: 4 }, { unit: "drone-truck", sp: 6 }, { unit: "fast", sp: 2 }] },
         { id: "last-crew", gates: ["west", "east"], trigger: { progress: 0.67 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }] },
       ],
     },

@@ -52,7 +52,7 @@ function roadsOf(state) {
 function crowding(state, self) {
   const tanks = [state.player, ...state.enemies, ...state.strongpoints, ...state.allies];
   for (const t of [state.convoy, state.gunboat, state.beacon]) if (t) tanks.push(t);
-  return tanks.filter((t) => t !== self && t.sp > 0);
+  return tanks.filter((t) => t !== self && t.sp > 0 && t.flies !== true);
 }
 
 export function offRoad(sim, x, y) {
@@ -203,7 +203,7 @@ function stepMark(sim, tank, tanks, events) {
   const troop = tank === null ? null : state.troops.find((t) => t.id === tank.id);
   if (!troop?.aim.ready || troop.order.silent || troop.aim.target?.id !== troop.target) return;
   const target = tanks.find((t) => t.id === troop.target && t.sp > 0);
-  if (!target || target.strongpoint === true) return;
+  if (!target || target.strongpoint === true || target.swarm === true) return;
   if (companion.mark?.id === target.id) {
     companion.mark.until = at + COMPANIONS.mark.seconds;
     return;

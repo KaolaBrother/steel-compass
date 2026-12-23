@@ -117,7 +117,7 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
   par: 160,
   medals: STAGE_04_MEDALS,
   aces: 0.1,
-  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler", "raid"]),
   phases: [
     {
       objective: { kind: "hold", zones: HOLD_ZONES.map((z) => ({ name: z.name, at: [...z.at], radius: z.radius, seconds: z.seconds })) },
@@ -126,7 +126,7 @@ export const STAGE_04_ENCOUNTER = Object.freeze({
         { id: "pickets", gates: ["north", "east"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "ford-raid", gates: ["west"], trigger: { at: 10 }, units: [{ unit: "fast", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2, carrier: "support-charge" }] },
         { id: "column", gates: ["north", "east"], trigger: { left: 3 }, units: [{ unit: "aegis", sp: 6 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "dock-guns", gates: ["dock"], trigger: { at: 32 }, units: [{ unit: "mortar", sp: 4 }, { unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }] },
+        { id: "dock-guns", gates: ["dock"], trigger: { at: 32 }, units: [{ unit: "mortar", sp: 4 }, { unit: "drone-truck", sp: 6 }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }] },
         { id: "counter", gates: ["north", "west", "east"], trigger: { progress: 0.4 }, units: [{ unit: "aegis", sp: 6 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "last", gates: ["dock", "east"], trigger: { progress: 0.7 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "sapper", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "shield" }] },
         { id: "lock-guard", gates: ["north", "west"], trigger: { left: 3 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }] },

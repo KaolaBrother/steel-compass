@@ -1,13 +1,8 @@
-import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D } from "@vrpai/sdk";
+import { Group, Mesh, MeshStandardMaterial } from "@vrpai/sdk";
 import { along, measure } from "../../slice/train.mjs";
 import { HIVE } from "../../slice/tuning.mjs";
-import { flatCardGeometry } from "../fx-cards.mjs";
-import { createFxBatch } from "../fx-batch.mjs";
 import { enter, leave, shown as visible, stow } from "../fx-park.mjs";
 import { circleRing, createBuilder, toGeometry } from "./mesh-builder.mjs";
-import { facingYaw } from "./tank-view.mjs";
-
-export const SWARM_KIND = "wasp";
 
 export const HIVE_LOOK = Object.freeze({
   hatch: Object.freeze({ z: 0.35, half: 0.86, pit: 0.94, door: 1.06, slide: 0.8, seconds: 0.35, dark: Object.freeze([0.05, 0.04, 0.05]), leaf: Object.freeze([0.66, 0.24, 0.24]), stripe: Object.freeze([0.94, 0.66, 0.11]) }),
@@ -20,12 +15,9 @@ export const HIVE_LOOK = Object.freeze({
   idle: Object.freeze({ emissive: 0x401a08, glow: 0.5 }),
   wake: Object.freeze({ lift: 0.075, stern: 2.3, length: 7.4, rows: 5, half: 1.3, spread: 3.1, bow: 1.1, thick: 0.62, color: Object.freeze([0.86, 0.95, 1]), opacity: 0.5, full: HIVE.swim.speed, least: 0.12, order: 1 }),
   landing: Object.freeze({ lift: 0.07, rail: 0.16, step: 2.6, chevron: 0.55, width: HIVE.width, color: Object.freeze([1, 0.5, 0.14]), emissive: 0xff7a1a, glow: Object.freeze([0.9, 3]), opacity: Object.freeze([0.35, 0.8]), quiet: 0.22 }),
-  wasp: Object.freeze({ hover: 1.9, rise: 1.1, lift: 2.4, low: 0.55, bob: 0.09, rate: 5, tilt: 0.16, nose: 0.55, body: Object.freeze([0.93, 0.6, 0.1]), band: Object.freeze([0.09, 0.07, 0.08]), sting: Object.freeze([1, 0.22, 0.1]), rotor: Object.freeze([0.62, 0.68, 0.74]), emissive: 0xff5a10, glow: 0.35 }),
-  line: Object.freeze({ width: 0.2, lift: 0.1, mark: Object.freeze([1, 0.55, 0.12]), dive: Object.freeze([1, 0.12, 0.05]), opacity: 0.85 }),
   pulse: 12,
 });
 
-const CAP = Math.max(...HIVE.hatch.count);
 const UP = [0, 1, 0];
 
 export function pitGeometry(L = HIVE_LOOK.hatch) {
@@ -135,20 +127,6 @@ export function landingGeometry(path, dry, height = () => 0, L = HIVE_LOOK.landi
   return toGeometry(g);
 }
 
-export function waspGeometry(L = HIVE_LOOK.wasp) {
-  const g = createBuilder();
-  g.box(0, -0.14, -0.3, 0.3, 0.26, 0.3, 0, L.band);
-  g.box(0, -0.17, 0, 0.4, 0.34, 0.24, 0, L.body);
-  g.box(0, -0.16, 0.2, 0.36, 0.3, 0.16, 0, L.band);
-  g.box(0, -0.14, 0.38, 0.28, 0.24, 0.2, 0, L.body);
-  g.box(0, -0.06, -0.62, 0.09, 0.09, 0.36, 0, L.sting);
-  for (const [x, z] of [[-0.52, -0.2], [0.52, -0.2], [-0.46, 0.3], [0.46, 0.3]]) {
-    g.box(x / 2, 0.02, z * 0.8, Math.abs(x), 0.06, 0.07, 0, L.band);
-    g.prism(circleRing(x, z, 0.27, 10), 0.09, 0.115, L.rotor);
-  }
-  return toGeometry(g);
-}
-
 export function hiveViewState(boss) {
   const h = boss?.hive ?? null;
   if (!h) return null;
@@ -161,14 +139,6 @@ export function hiveViewState(boss) {
     wake: h.ashore ? 0 : Math.min(1, h.speed / HIVE_LOOK.wake.full),
     landing: a?.kind === "land" ? { index: a.landing, live: a.stage !== "ashore" } : null,
   };
-}
-
-export function waspLift(w, L = HIVE_LOOK.wasp) {
-  if (w.stage === "rise") return L.rise + (L.hover - L.rise) * Math.min(1, w.t / HIVE.wasp.rise);
-  if (w.stage === "mark") return L.hover + (L.lift - L.hover) * Math.min(1, w.t / HIVE.wasp.mark);
-  if (w.stage !== "dive") return L.hover;
-  const flown = HIVE.wasp.dive * w.t;
-  return L.lift + (L.low - L.lift) * Math.min(1, flown / Math.max(0.01, flown + w.left - HIVE.wasp.over));
 }
 
 export function createHiveView(scene, { height = () => 0, lake = null, dry = () => true, L = HIVE_LOOK } = {}) {
@@ -210,18 +180,13 @@ export function createHiveView(scene, { height = () => 0, lake = null, dry = () 
   part(slope, sternGeometry(L.stern), fanMaterial, "stern");
   const wake = part(null, wakeGeometry(L.wake), wakeMaterial, "wake", L.wake.order);
   const strips = (lake?.landings ?? []).map(({ path }, k) => part(null, landingGeometry(path, dry, height, L.landing), landingMaterial, `landing:${k}`));
-  const node = new Object3D();
-  const stats = { signals: 0, opens: 0, landings: 0, dives: 0 };
-  let batch = null;
-  let lines = null;
+  const stats = { signals: 0, opens: 0, landings: 0 };
   let slid = 0;
   let clock = null;
   let hatch = "shut";
   let rear = false;
   let strip = null;
   let shown = false;
-  let wasps = new Set();
-  let diving = new Set();
 
   function setHatch(next, urgency, time) {
     if (next !== hatch) {
@@ -289,42 +254,6 @@ export function createHiveView(scene, { height = () => 0, lake = null, dry = () 
     strip = null;
   }
 
-  function line(x, y, tx, ty, tint) {
-    const dx = tx - x;
-    const dy = ty - y;
-    const l = Math.hypot(dx, dy);
-    if (l < 0.05) return;
-    node.position.set(x + dx / 2, height(x + dx / 2, y + dy / 2) + L.line.lift, y + dy / 2);
-    node.rotation.set(0, Math.atan2(dx, dy), 0);
-    node.scale.set(L.line.width, 1, l);
-    lines.add(node, tint);
-  }
-
-  function syncSwarm(boss, poses, player, time) {
-    const live = new Set();
-    const down = new Set();
-    for (const w of boss?.hive?.swarm ?? []) {
-      const p = poses.get(w.id);
-      if (!p) continue;
-      live.add(w.id);
-      const y = height(p.x, p.y) + waspLift(w, L.wasp) + (w.stage === "dive" ? 0 : Math.sin(time * L.wasp.rate + w.n * 1.7) * L.wasp.bob);
-      node.position.set(p.x, y, p.y);
-      node.rotation.set(w.stage === "dive" ? -L.wasp.nose : w.stage === "mark" ? L.wasp.tilt : -L.wasp.tilt, facingYaw(p.fx, p.fy), 0, "YXZ");
-      node.scale.set(1, 1, 1);
-      batch.add(node);
-      if (w.stage === "mark" && player) line(p.x, p.y, player.x, player.y, L.line.mark);
-      if (w.stage === "dive") {
-        down.add(w.id);
-        if (!diving.has(w.id)) stats.dives += 1;
-        line(p.x, p.y, w.aim[0], w.aim[1], L.line.dive);
-      }
-    }
-    if (live.size > 0 || batch.live > 0) batch.flush();
-    lines.flush();
-    wasps = live;
-    diving = down;
-  }
-
   function hide() {
     leave(root);
     leave(wake);
@@ -336,16 +265,12 @@ export function createHiveView(scene, { height = () => 0, lake = null, dry = () 
     stow(scene, root);
     stow(scene, wake);
     for (const mesh of strips) stow(scene, mesh);
-    const waspMaterial = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: L.wasp.emissive, emissiveIntensity: L.wasp.glow, roughness: 0.5, metalness: 0.2 });
-    batch ??= createFxBatch(scene, { name: "fx:arena:hive:swarm", geometry: waspGeometry(L.wasp), material: waspMaterial, cap: CAP });
-    lines ??= createFxBatch(scene, { name: "fx:arena:hive:dives", geometry: flatCardGeometry(1, 1), material: new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: L.line.opacity, depthWrite: false }), cap: CAP, renderOrder: 2 });
   }
 
   return {
     prepare,
-    sync(boss, view, { time, poses = [], player = null }) {
+    sync(boss, view, { time }) {
       const state = hiveViewState(boss);
-      if (batch !== null) syncSwarm(state ? boss : null, new Map(poses.map((p) => [p.id, p])), player, time);
       if (!state || !view || !view.inScene) {
         if (shown) hide();
         clock = null;
@@ -371,28 +296,20 @@ export function createHiveView(scene, { height = () => 0, lake = null, dry = () 
       syncLanding(state, time);
       return state;
     },
-    has: (id) => wasps.has(id),
     clear() {
       hide();
       clock = null;
       slid = 1;
       slide(0, L.hatch.seconds);
-      wasps = new Set();
-      diving = new Set();
-      batch?.flush();
-      lines?.flush();
     },
     get root() {
       return root;
-    },
-    get swarm() {
-      return batch?.mesh ?? null;
     },
     get strips() {
       return strips;
     },
     snapshot() {
-      return { shown, hatch, slid, rear, wake: visible(wake), landing: strip === null ? null : strips.indexOf(strip), wasps: wasps.size, lines: lines?.live ?? 0, ...stats };
+      return { shown, hatch, slid, rear, wake: visible(wake), landing: strip === null ? null : strips.indexOf(strip), ...stats };
     },
   };
 }

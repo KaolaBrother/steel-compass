@@ -434,9 +434,22 @@ and the trucks never turn. An ace pays double and always drops a pickup.
 A stage's `events` list feeds two **field events** a run
 ([`slice/field-events.mjs`](../slice/field-events.mjs), numbers in `FIELD`), different kinds at
 seeded times: an airdrop near the player, an enemy shelling that follows the player and hurts both
-sides, a friendly bomber pass over a crowd, and a **hauler**, a truck that crosses the arena
-without firing and spills two pickups when it is shot down. No event starts during a boss fight or
+sides, a friendly bomber pass over a crowd, a **raid** of three or four drones from the edge, and a
+**hauler**, a truck that crosses the arena without firing and spills two pickups when it is shot
+down. No event starts during a boss fight or
 an intermission, a hauler waits while six enemies are on the field, a hauler leaves by itself, and a phase can end while one is still on the road.
+
+Enemy **drones** are there to be dodged (#235, [`slice/wasps.mjs`](../slice/wasps.mjs), numbers in
+`FLIGHT`). They circle the player, turn red one after the other, dive at the spot where the player
+stood at that moment and burst. A player who stands still is always hit; one who turns aside when a
+drone goes red is not. They fly over walls and water, do not push tanks, do not count for a zone, an
+outpost or the end of a stage, and the automatic lock of the big gun leaves them alone. The escort
+drones shoot them first. They come in a raid or from the **drone truck**, which stays far off like a
+mortar, stops, opens for 1.2 seconds and lets three or four go. It loads again six seconds after its
+last drone is gone, and its drones fall when it is destroyed. The hive's swarm flies with the same
+module. [`web/arena/wasp-view.mjs`](../web/arena/wasp-view.mjs) draws all of them in two batches, calm
+and red, with no line or mark on the ground.
+
 [`web/arena/field-fx.mjs`](../web/arena/field-fx.mjs) draws one mark per ace — a dashed ring with
 stacked plates, spikes or a cross above it, so the trait reads without its colour — the falling
 crate with its green landing ring, and the red ring of the next shell.
@@ -547,8 +560,8 @@ in [`slice/arenas/mist-lake.mjs`](../slice/arenas/mist-lake.mjs).
   nine seconds. A drone dies when it dives, when it hits something or after fourteen seconds.
 - **Ashore.** It crosses the shore on one of the landings, rams what stands in the way, friend or
   foe, and has a bare engine at the rear until it is back on the water.
-- **The page.** [`web/arena/hive-view.mjs`](../web/arena/hive-view.mjs) draws the carrier, the hatch,
-  the wake and the drones from meshes that are in the scene before the stage starts.
+- **The page.** [`web/arena/hive-view.mjs`](../web/arena/hive-view.mjs) draws the carrier, the hatch
+  and the wake from meshes that are in the scene before the stage starts.
 
 ## The open dam
 

@@ -272,6 +272,7 @@ export const UNITS = Object.freeze({
   hauler: Object.freeze({ armor: "medium", sp: 12, gun: "light", hull: "medium", roles: Object.freeze(["hauler"]) }),
   command: Object.freeze({ armor: "medium", sp: 10, gun: "light", hull: "medium", roles: Object.freeze(["commander"]) }),
   transport: Object.freeze({ armor: "heavy", sp: 16, gun: "light", hull: "heavy", roles: Object.freeze(["transport"]) }),
+  "drone-truck": Object.freeze({ armor: "medium", sp: 10, gun: "light", hull: "medium", roles: Object.freeze(["launcher"]) }),
   truck: Object.freeze({ armor: "medium", sp: 10, gun: "light", hull: "medium", roles: Object.freeze([]) }),
   turret: Object.freeze({ armor: "medium", sp: 12, gun: "sentry", hull: "mount", roles: Object.freeze([]) }),
   boss: Object.freeze({ armor: "fortress", sp: 16, gun: "power", hull: "heavy", roles: Object.freeze([]) }),
@@ -390,6 +391,7 @@ export const FIELD = Object.freeze({
   airdrop: Object.freeze({ reach: Object.freeze([5, 11]), fall: 3, drops: Object.freeze(["repair", "shield", "rapid-fire", "heavy-shell", "support-charge", "freeze"]) }),
   shelling: Object.freeze({ shells: 5, lead: 1.6, gap: 0.9, warn: 1.6, track: 0.6, reach: 3.5, blast: 2.6, damage: 2 }),
   bombers: Object.freeze({ foes: 2, crowd: 6 }),
+  raid: Object.freeze({ count: Object.freeze([3, 4]), full: 11, start: Object.freeze([18, 32]), inside: 1 }),
   hauler: Object.freeze({ stay: 45, reach: 2.5, drops: Object.freeze(["repair", "shield", "rapid-fire", "heavy-shell", "support-charge", "extra-life"]) }),
 });
 export const SPECIALISTS = Object.freeze({
@@ -397,6 +399,7 @@ export const SPECIALISTS = Object.freeze({
   mender: Object.freeze({ reach: 5.5, interval: 1, sp: 1 }),
   ram: Object.freeze({ arm: 3.2, fuse: 0.8, blast: 3, damage: 4 }),
   command: Object.freeze({ reach: 9, speed: 1.2, reload: 0.8 }),
+  "drone-truck": Object.freeze({ first: 2.5, reach: 26, warn: 1.2, gap: 0.3, every: 6, count: Object.freeze([3, 4]), full: 16 }),
   transport: Object.freeze({ reach: 13, open: 1.6, squad: Object.freeze(["basic", "basic", "basic"]), sp: 2, role: "hunter" }),
 });
 
@@ -807,7 +810,7 @@ export const COMPANIONS = Object.freeze({
     keep: 3,
     ace: 6,
     boss: 9,
-    menace: Object.freeze({ command: 9, mender: 8, aegis: 8, transport: 7, mortar: 7, rail: 7, armor: 6, bulwark: 6, sapper: 4, ram: 4, power: 2, strongpoint: -8 }),
+    menace: Object.freeze({ command: 9, mender: 8, aegis: 8, transport: 7, "drone-truck": 8, mortar: 7, rail: 7, armor: 6, bulwark: 6, sapper: 4, ram: 4, power: 2, strongpoint: -8 }),
   }),
   mend: Object.freeze({ reach: 7, wait: 6, sp: 1, interval: Object.freeze({ player: 20, beacon: 9, ally: 4 }) }),
 });
@@ -908,6 +911,11 @@ export const HIVE = Object.freeze({
   landing: Object.freeze({ warn: 1.4 }),
   ram: Object.freeze({ damage: 4, foe: 8, again: 1.5, shove: 6, reach: 0.4, slow: 0.8 }),
   wasp: Object.freeze({ size: 1.2, body: 0.6, rise: 0.7, lift: 5, speed: 7, orbit: 6.5, reach: 9.5, first: 1.8, every: 1, mark: 0.8, lead: 0.2, dive: 12, over: 1, strike: 0.45, damage: 1, foe: 6, life: 14 }),
+});
+
+export const FLIGHT = Object.freeze({
+  gap: 1.8,
+  wasp: Object.freeze({ ...HIVE.wasp, inbound: 9.5, first: 1.1, lead: 0, low: 3, damage: 2 }),
 });
 
 export const WARDEN = Object.freeze({

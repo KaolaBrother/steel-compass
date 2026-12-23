@@ -10,11 +10,12 @@ import { pointInShape } from "../slice/geom.mjs";
 import { cueForEvent } from "./audio.mjs";
 import { unitBulk } from "./arena/explosions.mjs";
 import { duelLineState } from "./arena/duel-lines.mjs";
-import { HIVE_LOOK, SWARM_KIND, createHiveView, hiveViewState, waspLift } from "./arena/hive-view.mjs";
+import { createHiveView, hiveViewState } from "./arena/hive-view.mjs";
 import { capturePoses, createArenaSession, hudInput, viewKindOf } from "./arena/session.mjs";
 import { stageRoster } from "./arena/tank-roster.mjs";
 import { BOSS_VIEW_KINDS, createTankView, tankKindFaction } from "./arena/tank-view.mjs";
 import { ARENA_HINTS, createArenaTeaching } from "./arena/teaching.mjs";
+import { SWARM_KIND } from "./arena/wasp-view.mjs";
 import { shown } from "./fx-park.mjs";
 
 const PHASE = bossPhaseOf(MIST_LAKE_ENCOUNTER);
@@ -55,7 +56,7 @@ function stage(session) {
   const sync = () => {
     const poses = capturePoses(session.sim);
     view.pose(poses.find((p) => p.id === boss.id));
-    return hive.sync(boss, view, { time: session.sim.state.time, poses, player: poses.find((p) => p.faction === "player") });
+    return hive.sync(boss, view, { time: session.sim.state.time });
   };
   return { scene, hive, view, sync, boss };
 }
@@ -111,17 +112,10 @@ test("the hatch glows red before it opens, slides open to amber and shuts, and n
   assert.equal(hive.snapshot().hatch, "warn");
   assert.ok(hive.snapshot().slid < 0.3);
   assert.ok(stepUntil(session, () => sync().hatch === "open" && hive.snapshot().slid === 1));
-  assert.ok(stepUntil(session, () => {
-    sync();
-    return hive.snapshot().dives > 0;
-  }));
-  assert.equal(hive.snapshot().wasps > 0 && hive.snapshot().lines > 0, true);
-  assert.ok([...bossOf(session).hive.swarm].every((w) => hive.has(w.id)));
   assert.ok(stepUntil(session, () => sync().hatch === "shut" && hive.snapshot().slid === 0));
   assert.equal(nodes(scene), before);
   hive.clear();
   assert.equal(hive.snapshot().shown, false);
-  assert.equal(hive.has(bossOf(session).id), false);
 });
 
 test("a wake follows the hive on the water, its landing path is shown before it comes and its stern glows ashore", () => {
@@ -150,15 +144,6 @@ test("a wake follows the hive on the water, its landing path is shown before it 
   assert.equal(nodes(scene), before);
   assert.equal(arenaCalloutFor(log.find((e) => e.type === "hive-landing")).text, "蜂巢冲向中滩");
   assert.ok(arenaCalloutFor(log.find((e) => e.type === "hive-landed")));
-});
-
-test("the drones rise from the deck, climb to mark and come down on the point they mark", () => {
-  const at = (stageName, t, left = 0) => waspLift({ stage: stageName, t, left });
-  assert.equal(at("rise", 0), HIVE_LOOK.wasp.rise);
-  assert.equal(at("rise", HIVE.wasp.rise), HIVE_LOOK.wasp.hover);
-  assert.equal(at("mark", HIVE.wasp.mark), HIVE_LOOK.wasp.lift);
-  assert.equal(at("dive", 0, 6), HIVE_LOOK.wasp.lift);
-  assert.ok(at("dive", 5 / HIVE.wasp.dive, 1) <= HIVE_LOOK.wasp.low + 1e-9);
 });
 
 test("its shells draw the aim line of the other bosses", () => {

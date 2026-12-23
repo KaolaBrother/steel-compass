@@ -114,7 +114,7 @@ export const OLD_DAM_ENCOUNTER = Object.freeze({
   par: 175,
   medals: OLD_DAM_MEDALS,
   aces: 0.1,
-  events: Object.freeze(["airdrop", "shelling", "bombers"]),
+  events: Object.freeze(["airdrop", "shelling", "raid"]),
   phases: [
     {
       objective: {
@@ -152,7 +152,7 @@ export const OLD_DAM_ENCOUNTER = Object.freeze({
       beats: [
         { id: "vanguard", gates: ["west", "northwest"], trigger: { at: 2 }, units: [{ unit: "fast", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
         { id: "road-guard", gates: ["northeast", "east"], trigger: { at: 14 }, units: [{ unit: "power", role: "hunter", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "outriders", gates: ["northwest", "west"], trigger: { left: 3 }, units: [{ unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "mortar", sp: 4 }] },
+        { id: "outriders", gates: ["northwest", "west"], trigger: { left: 3 }, units: [{ unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "drone-truck", sp: 6 }] },
         { id: "wheel-guard", gates: ["east", "northeast"], trigger: { left: 3 }, units: [{ unit: "sapper", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "heavy-shell" }, { unit: "fast", sp: 2 }] },
         { id: "rear-guard", gates: ["northwest", "northeast"], trigger: { left: 3 }, units: [{ unit: "power", role: "hunter", sp: 6 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "last-carts", gates: ["west", "east"], trigger: { left: 3 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }, { unit: "ram", sp: 2 }] },

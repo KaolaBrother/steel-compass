@@ -146,7 +146,7 @@ export const OUTER_WALL_ENCOUNTER = Object.freeze({
   par: 190,
   medals: OUTER_WALL_MEDALS,
   aces: 0.12,
-  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler", "raid"]),
   phases: [
     {
       objective: { kind: "breach", points: WALL_GUNS.map((w) => ({ name: w.name, at: [...w.at], facing: [...w.facing], sp: WALL_GUN_SP, form: "battery", armor: "heavy", gun: "heavy" })) },
@@ -193,7 +193,7 @@ export const OUTER_WALL_ENCOUNTER = Object.freeze({
       beats: [
         { id: "yard-guard", gates: ["north", "northeast"], trigger: { at: 0 }, units: [basic(), aegis, basic()] },
         { id: "yard-flank", gates: ["northeast"], trigger: { at: 18 }, units: [ram, hunter({ carrier: "repair" }), basic()] },
-        { id: "yard-mortars", gates: ["north", "northeast"], trigger: { at: 36 }, units: [mortar, mortar, hunter()] },
+        { id: "yard-mortars", gates: ["north", "northeast"], trigger: { at: 36 }, units: [mortar, { unit: "drone-truck", sp: 6 }, hunter()] },
         { id: "relief", gates: ["northwest", "north"], trigger: { progress: 0.5 }, units: [mender, basic({ carrier: "heavy-shell" }), hunter()] },
         { id: "camp-guns", gates: ["northeast", "north"], trigger: { at: 56 }, units: [rails, basic(), fast] },
         { id: "last-watch", gates: ["northwest", "north"], trigger: { at: 75 }, units: [ram, hunter(), basic()] },

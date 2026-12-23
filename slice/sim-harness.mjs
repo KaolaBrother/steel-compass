@@ -376,6 +376,7 @@ export const ARENA_STAGE_SIM = Object.freeze({
   padSlack: 0.5,
   markClear: 1,
   dodge: 1,
+  duck: 10,
 });
 
 export const OBJECTIVE_BOTS = Object.freeze(["escort", "breach", "hold", "push", "rescue", "intercept"]);
@@ -448,6 +449,7 @@ function stageGoal(mode, sim) {
   if (!near) {
     let best = Infinity;
     for (const t of state.enemies) {
+      if (t.swarm === true) continue;
       const d = Math.hypot(t.x - p.x, t.y - p.y);
       if (d < best) {
         best = d;
@@ -698,7 +700,7 @@ function huntAction(sim, navigator) {
   let escort = null;
   let best = ARENA_STAGE_SIM.escortReach;
   for (const t of state.enemies) {
-    if (t === marked || !ctx.visible(p, t)) continue;
+    if (t === marked || t.swarm === true || !ctx.visible(p, t)) continue;
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     if (d < best) {
       best = d;
@@ -1012,12 +1014,21 @@ function dodgeTrains(sim, navigator, action) {
   return move ? { ...action, move } : action;
 }
 
+function dodgeWasps(sim, action) {
+  const { flights, player: p, alive } = sim.state;
+  if (!flights || !alive) return action;
+  const diver = flights.flatMap((f) => f.wasps).find((w) => (w.stage === "dive" || w.stage === "mark") && Math.hypot(w.x - p.x, w.y - p.y) <= ARENA_STAGE_SIM.duck);
+  if (!diver) return action;
+  const side = p.vx * -diver.fy + p.vy * diver.fx >= 0 ? 1 : -1;
+  return { ...action, move: toMove(-diver.fy * side, diver.fx * side) };
+}
+
 export function createStageBot(bot) {
   if (bot !== STAGE_BOT && bot !== "unarmed" && !ARENA_BOTS.includes(bot) && !OBJECTIVE_BOTS.includes(bot) && !DUEL_BOTS.includes(bot)) throw new Error(`unknown arena bot ${bot}`);
   const navigator = createNavigator();
   const detour = createSupplyDetour();
   return (sim) => {
-    if (bot === STAGE_BOT) return dodgeTrains(sim, navigator, dodgeShells(sim, navigator, act(sim, stageMode(sim.state))));
+    if (bot === STAGE_BOT) return dodgeTrains(sim, navigator, dodgeShells(sim, navigator, dodgeWasps(sim, act(sim, stageMode(sim.state)))));
     return act(sim, bot);
   };
   function act(sim, mode) {

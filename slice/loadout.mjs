@@ -303,7 +303,7 @@ export function stepPlayerGun(sim, targets, events, at) {
 }
 
 function liveTargets(state) {
-  return state.enemies.filter((t) => t.sp > 0);
+  return state.enemies.filter((t) => t.sp > 0 && t.swarm !== true);
 }
 
 function salvoPoints(sim) {

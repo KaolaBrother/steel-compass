@@ -7,7 +7,7 @@ import { ARMOUR, FIRE, PERCEPTION, PROPS, ROLES, SPECIALISTS, STALL, STEERING, S
 import { createPerception, perceive, sightReady } from "./perception.mjs";
 import { braceTurn, createNavigator, faceMove, hazardEscape, navigate, toMove } from "./steering.mjs";
 
-export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin", "aegis", "ram", "mender", "hauler", "commander", "transport"]);
+export const ROLE_NAMES = Object.freeze(["assault", "hunter", "flanker", "sniper", "artillery", "bulwark", "sapper", "runner", "ghost", "twin", "aegis", "ram", "mender", "hauler", "commander", "transport", "launcher"]);
 
 const DEG = Math.PI / 180;
 const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
@@ -477,7 +477,7 @@ function hides(squad, spot, k) {
   return !lineOfSight(squad.planner, spot[0], spot[1], tierAt(world, spot[0], spot[1]), k.x, k.y, tierAt(world, k.x, k.y));
 }
 
-function artillery(squad, brain, tank, player, time, ctx) {
+function lurk(squad, brain, tank, player, time, ctx) {
   const A = ROLES.artillery;
   const p = brain.perception;
   const order = brain.order;
@@ -493,7 +493,7 @@ function artillery(squad, brain, tank, player, time, ctx) {
   if (p.sees && d < A.flee) {
     const away = A.fleeTo / Math.max(d, EPS);
     brain.goal = { at: passableNear(squad.planner, tank.x + (tank.x - k.x) * away, tank.y + (tank.y - k.y) * away, A.fleeTo) ?? squad.objective, radius: 1 };
-    return;
+    return false;
   }
   if (p.sees && !hides(squad, brain.spot, k)) {
     brain.spot = vantage(squad, brain, tank, [k.x, k.y], d < A.hide ? A.hide : Math.min(d, A.maxRange), 0, false, ctx.brains) ?? brain.spot;
@@ -505,14 +505,20 @@ function artillery(squad, brain, tank, player, time, ctx) {
     brain.goal = huntGoal(squad, fresh ? A.maxRange - A.hide : A.minRange);
   }
   if (!brain.goal && k) brain.face = [k.x - tank.x, k.y - tank.y];
-  if (fresh && d >= A.minRange && d <= A.maxRange && brain.fc.reload === 0) {
-    const slot = requestSpecial(squad, brain.id, time);
-    if (slot === "started") {
-      brain.special = { kind: "barrage", at: [k.x, k.y] };
-      brain.fc.reload = A.interval * (difficultyPace(squad.difficulty)?.reload ?? 1);
-    }
-  }
   if (!k) brain.goal = { at: squad.objective, key: "objective", radius: ROLES.assault.arrive };
+  return fresh && d >= A.minRange && d <= A.maxRange;
+}
+
+function artillery(squad, brain, tank, player, time, ctx) {
+  if (!lurk(squad, brain, tank, player, time, ctx) || brain.fc.reload !== 0) return;
+  if (requestSpecial(squad, brain.id, time) !== "started") return;
+  brain.special = { kind: "barrage", at: [squad.known.x, squad.known.y] };
+  brain.fc.reload = ROLES.artillery.interval * (difficultyPace(squad.difficulty)?.reload ?? 1);
+}
+
+function launcher(squad, brain, tank, player, time, ctx) {
+  lurk(squad, brain, tank, player, time, ctx);
+  if (tank.readyAt !== undefined) brain.goal = null;
 }
 
 function segmentNearCapsule(ax, ay, bx, by, cap) {
@@ -969,7 +975,7 @@ function transport(squad, brain, tank, player, time) {
   brain.goal = tank.unloadAt !== undefined ? null : squad.target ? { at: squad.objective, key: "objective", radius: 0 } : huntGoal(squad, 0);
 }
 
-const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin, aegis: attend, ram, mender: attend, hauler, commander: attend, transport });
+const ROLE_STEPS = Object.freeze({ assault, hunter, flanker, sniper, artillery, bulwark, sapper, runner, ghost, twin, aegis: attend, ram, mender: attend, hauler, commander: attend, transport, launcher });
 
 export function thinkSquad(squad, brains, tanks, player, time, step, events) {
   const actions = new Map();

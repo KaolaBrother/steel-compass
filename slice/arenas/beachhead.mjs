@@ -104,7 +104,7 @@ export const BEACHHEAD_ENCOUNTER = Object.freeze({
   par: 140,
   medals: BEACHHEAD_MEDALS,
   aces: 0.12,
-  events: Object.freeze(["airdrop", "shelling", "bombers"]),
+  events: Object.freeze(["airdrop", "bombers", "raid"]),
   allies: Object.freeze([firstBoat(WEST_ROAD, [-15, 22]), firstBoat(WEST_ROAD, [-19, 22]), firstBoat(EAST_ROAD, [17, 23])]),
   phases: [
     {

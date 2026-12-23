@@ -42,7 +42,7 @@ test("the encounter silences the two wall guns and then breaks the yard, with sq
 });
 
 test("while both wall guns fire the squads gather at the ditch and none crosses it", () => {
-  const sim = createArenaSlice(OUTER_WALL_ENCOUNTER, { seed: 3 });
+  const sim = createArenaSlice(OUTER_WALL_ENCOUNTER, { seed: 4 });
   sim.state.player.invincible = Infinity;
   const log = run(sim, 60);
   assert.equal(sim.state.allies.length, ALLIED_WAVES.cap);

@@ -129,7 +129,7 @@ export const THREE_WAYS_ENCOUNTER = Object.freeze({
   par: 200,
   medals: THREE_WAYS_MEDALS,
   aces: 0.08,
-  events: Object.freeze(["airdrop", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "bombers", "raid"]),
   phases: [
     {
       objective: {

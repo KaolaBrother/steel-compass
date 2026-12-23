@@ -12,6 +12,7 @@ import { droneWeapon, levelsOf, normalizeLevels, upgraded } from "./arsenal.mjs"
 import { createDrones, stepDrones, strikeLasers } from "./drone.mjs";
 import { createDuel } from "./duel.mjs";
 import { bossKind } from "./bosses.mjs";
+import { flyFlights, strikeFlights } from "./wasps.mjs";
 import { beaconsOf, createBeacon, createConvoy, createGunboat, createObjective, createStrongpoint, huntEscaping, markTarget, objectiveSpan, stepGunboat, stepObjective } from "./objectives.mjs";
 import { absorbBeaconHit, createPickupState, firePickupShell, grantSupportCharge, spawnPickup, stepPickupEffects, stepPickups } from "./pickups.mjs";
 import { disbandLanes, dismissTroop, laneFront, musterTroop, startLanes, stepLanes } from "./lanes.mjs";
@@ -432,7 +433,7 @@ function stepDuelArrival(sim, events) {
   if (duel.stage === "waiting") {
     if (state.intermission !== null) return;
     duel.t += SIM.dt;
-    if (state.enemies.length > 0 && duel.t < DUEL.wait - EPS) return;
+    if (state.enemies.some((t) => t.swarm !== true) && duel.t < DUEL.wait - EPS) return;
     duel.stage = "incoming";
     duel.t = 0;
     events.push({ type: "boss-incoming", at, encounter: duel.encounter, x: duel.gate[0], y: duel.gate[1], duration: DUEL.incoming });
@@ -634,6 +635,7 @@ function reap(sim, from, events) {
       recordKill(state.tally, tank.unit, value, multiplier, bonus);
       if (tank.ace !== undefined) events.push({ type: "ace-destroyed", at, enemy: tank.id, unit: tank.unit, trait: tank.ace, x: tank.x, y: tank.y });
       if (tank.unit === "command") events.push({ type: "command-destroyed", at, enemy: tank.id, x: tank.x, y: tank.y });
+      if (tank.unit === "drone-truck") events.push({ type: "drone-truck-destroyed", at, enemy: tank.id, x: tank.x, y: tank.y });
       if (tank.unit === "hauler") events.push({ type: "hauler-destroyed", at, enemy: tank.id, x: tank.x, y: tank.y });
       const count = Object.values(state.tally.kills).reduce((sum, n) => sum + n, 0);
       killSupply(sim.ctx.upgrades, state.upgrades, events, at, state.player.gun, count, supplySpot(sim, tank));
@@ -868,7 +870,8 @@ export function stepArenaSlice(sim, input = null) {
     const t = state.enemies.find((e) => e.id === b.id);
     return t && t.frozen !== true;
   });
-  const enemyActions = thinkSquad(state.squad, awake, all, p, at, state.step, events);
+  const ground = state.flights ? all.filter((t) => t.flies !== true) : all;
+  const enemyActions = thinkSquad(state.squad, awake, ground, p, at, state.step, events);
   const troopers = state.troops ? [...state.enemies, ...state.allies, ...state.strongpoints] : null;
   if (troopers) for (const [id, order] of thinkTroops(ctx, state.troops, troopers, all, { time: at, step: state.step, leader: state.alive ? p : null, front: laneFront(state), events })) enemyActions.set(id, order);
   const boss = duelBoss(state);
@@ -879,6 +882,7 @@ export function stepArenaSlice(sim, input = null) {
     enemyActions.set(boss.id, bossHooks.action(ctx, state.duel, boss, duelView, events));
     bossHooks.beforeDrive(ctx, state, state.duel, boss, events, at);
   }
+  flyFlights(state, events, at);
   const steering = playerAction !== null && (playerAction.move.x !== 0 || playerAction.move.y !== 0);
   const driveAction = steering && threatAhead(p, all, ctx.visible) ? { ...playerAction, hold: true } : playerAction;
   const actions = all.map((t) => (t === p ? driveAction : enemyActions.get(t.id) ?? null));
@@ -928,6 +932,7 @@ export function stepArenaSlice(sim, input = null) {
   if (state.intermission === null) stepIronRain(sim, events);
   stepField(sim, events, at, { haul: (gate, exit) => haul(sim, gate, exit, events), withdraw: (tank) => withdraw(state, tank, at) });
   stepAces(state, at);
+  strikeFlights(state, { at, tanks: all }, events);
   if (boss) bossHooks.impact(ctx, state, state.duel, boss, duelView, events);
   for (const beacon of beacons) beacon.absorb = state.pickups.beaconWard === true;
   strikeLasers(lasers, events);
@@ -950,7 +955,7 @@ export function stepArenaSlice(sim, input = null) {
   }
 
   const escort = state.objective.kind === "escort" && state.objective.status === "active" ? state.objective : null;
-  stepWorldProps(ctx.props, state.world, all, state.shells, events, { from, road: escort });
+  stepWorldProps(ctx.props, state.world, ground, state.shells, events, { from, road: escort });
   stepCards(ctx.upgrades, state.upgrades, { tanks: all, pickups: state.pickups.pickups, player: state.alive ? p : null, owner: p.id, at }, events);
   burstRams(sim, struck, events, at, from);
   if (boss) {
@@ -968,14 +973,14 @@ export function stepArenaSlice(sim, input = null) {
     beacon: state.beacon,
     secondBeacon: state.secondBeacon,
     shells: state.shells.shells,
-    tanks: all,
+    tanks: ground,
     player: state.alive ? p : null,
     convoy: state.convoy,
     strongpoints: state.strongpoints,
     world: ctx.world,
     nav: ctx.planner.nav,
     active: ctx.isActive,
-    spent: state.intermission === null && phaseSpent(state.director) && state.enemies.every((t) => t.unit === "hauler"),
+    spent: state.intermission === null && phaseSpent(state.director) && state.enemies.every((t) => t.unit === "hauler" || t.swarm === true),
   }, events);
 
   if (state.objective.charge?.at === at) lightBridge(ctx.props, state.world, p.id, events, at);

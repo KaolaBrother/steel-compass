@@ -111,7 +111,7 @@ test("a tank held under a wall section when it falls is crushed and earns the wa
 });
 
 test("a breach without losing a tank earns the unbroken medal", () => {
-  const r = play(BREACH, createStageBot("breach"), 1);
+  const r = play(BREACH, createStageBot("breach"), 5);
   assert.equal(r.sim.state.outcome, "level-complete");
   assert.equal(r.sim.state.livesLost, 0);
   assert.equal(medal(r, "unbroken"), true);

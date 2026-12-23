@@ -16,7 +16,7 @@
       "name": "暮色林地 · Twilight Forest",
       "revision": "9167581cb7f53778"
     },
-    "revision": "9e193dedf2771eef",
+    "revision": "e7724537fe645b89",
     "score": 500,
     "lives": 3,
     "seed": 106,
@@ -1114,7 +1114,7 @@
               "at": 25.71458212658763
             },
             {
-              "kind": "hauler",
+              "kind": "raid",
               "at": 52.73769767768681
             }
           ],

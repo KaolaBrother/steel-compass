@@ -456,9 +456,9 @@ export function tankOrder(tanks) {
 }
 
 export function stepTanks(world, tanks, actions) {
-  const order = tankOrder(tanks);
-  const n = tanks.length;
-  const safe = new Float64Array(2 * n);
+  const order = tankOrder(tanks).filter((i) => tanks[i].flies !== true);
+  const n = order.length;
+  const safe = new Float64Array(2 * tanks.length);
   for (let k = 0; k < n; k += 1) {
     const i = order[k];
     safe[2 * i] = tanks[i].x;
@@ -473,6 +473,6 @@ export function stepTanks(world, tanks, actions) {
       if (!resolveStatic(world, tanks[i], safe[2 * i], safe[2 * i + 1])) wedged += 1;
     }
   }
-  for (let k = 0; k < n; k += 1) updateTier(world, tanks[order[k]]);
+  for (const tank of tanks) updateTier(world, tank);
   return wedged;
 }

@@ -82,7 +82,8 @@ import { createDuelLines } from "./duel-lines.mjs";
 import { createMarshalRacks } from "./marshal-racks.mjs";
 import { createShellingMark } from "./shelling.mjs";
 import { createCrownView } from "./crown-view.mjs";
-import { SWARM_KIND, createHiveView } from "./hive-view.mjs";
+import { createHiveView } from "./hive-view.mjs";
+import { SWARM_KIND, createWaspView } from "./wasp-view.mjs";
 import { createTelegraphs } from "./telegraph.mjs";
 import { createTowerView } from "./tower-view.mjs";
 import { createTurretView } from "./turret-view.mjs";
@@ -444,6 +445,7 @@ async function main() {
   const trainView = roster.train ? createTrainView(app.scene, { arena, rail: stage.arena.boss.rail, height, pool, explosions: worldView.explosions }) : null;
   const holdRing = hasHoldRing(stage) ? createHoldRing(app.scene, { height }) : null;
   const hiveView = createHiveView(app.scene, { height, lake: roster.hive ? stage.arena.boss.lake : null, dry: (x, y) => !arena.water.some((w) => w.depth === "deep" && pointInShape(w.shape, x, y)) });
+  const waspView = createWaspView(app.scene, { height });
   pickupFx.prepare();
   loadoutFx.prepare();
   specialistFx.prepare(Object.keys(roster));
@@ -453,6 +455,7 @@ async function main() {
   shelling.prepare();
   if (roster.warden || roster.marshal || roster.hive) duelLines.prepare();
   if (roster.hive) hiveView.prepare();
+  if (roster.hive || roster["drone-truck"] || stage.events?.includes("raid")) waspView.prepare();
   if (roster.marshal) marshalRacks.prepare();
   if (roster.crown) {
     crownView.prepare();
@@ -593,6 +596,7 @@ async function main() {
     trainView?.clear();
     holdRing?.clear();
     hiveView.clear();
+    waspView.clear();
     baseViews.clear();
     sideTags.clear();
     for (const event of session.opening) {
@@ -986,7 +990,7 @@ async function main() {
   }
 
   function withUnits(events) {
-    return events.map((e) => (e.type === "tank-destroyed" ? { ...e, variant: tankViewOf(e.target)?.kind ?? (hiveView.has(e.target) ? SWARM_KIND : undefined) } : e));
+    return events.map((e) => (e.type === "tank-destroyed" ? { ...e, variant: tankViewOf(e.target)?.kind ?? (waspView.has(e.target) ? SWARM_KIND : undefined) } : e));
   }
 
   function syncTanks(poses, events, seconds) {
@@ -1180,7 +1184,8 @@ async function main() {
         feedback.trigger(ARENA_GAME.tremor.strength * passing.level);
       }
       if (events.some((e) => e.type === "train-rammed" && e.faction === "player")) navigator.vibrate?.(ARENA_GAME.tremor.buzz);
-      hiveView.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, { time: state.time, poses, player: player ?? null });
+      hiveView.sync(duelBoss, duelBoss ? pool.active.get(duelBoss.id) ?? null : null, { time: state.time });
+      waspView.sync([...(duelBoss?.hive?.swarm ?? []), ...(state.flights ?? []).flatMap((f) => f.wasps)], { time: state.time, poses });
 
       let threats = 0;
       for (const t of state.enemies) if (Math.hypot(t.x - subject.x, t.y - subject.y) < ARENA_GAME.threatRadius) threats += 1;
@@ -1387,6 +1392,7 @@ async function main() {
       crownShelling: crownShelling.snapshot(),
       train: trainView?.snapshot() ?? null,
       hiveView: hiveView.snapshot(),
+      waspView: waspView.snapshot(),
       bases: baseViews.snapshot(),
       bars: bars?.snapshot() ?? null,
       duel: state.duel ? { stage: state.duel.stage, phase: state.duel.phase, boss: state.duel.boss } : null,

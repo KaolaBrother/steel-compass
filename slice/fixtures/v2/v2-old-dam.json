@@ -16,7 +16,7 @@
       "name": "老水坝 · The Old Dam",
       "revision": "1be7d4b1e9fa1087"
     },
-    "revision": "2dea1fbee4b538b8",
+    "revision": "88107c3948e098d3",
     "score": 3400,
     "lives": 3,
     "seed": 106,
@@ -964,7 +964,7 @@
               "at": 25.71458212658763
             },
             {
-              "kind": "bombers",
+              "kind": "raid",
               "at": 52.73769767768681
             }
           ],

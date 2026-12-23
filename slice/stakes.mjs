@@ -20,6 +20,7 @@ export const STAKES = Object.freeze({
     hauler: 500,
     command: 400,
     transport: 400,
+    "drone-truck": 400,
     truck: 300,
     boss: 400,
     guard: 2000,

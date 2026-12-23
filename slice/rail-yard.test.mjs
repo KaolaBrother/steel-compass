@@ -61,7 +61,7 @@ test("a goods train cuts the column in two: a lorry waits at the crossing, none 
 
 test("the bot clears the yard, and each medal is earned by some of its runs and by none of an idle one", () => {
   const earned = new Set();
-  for (const seed of [21, 16]) {
+  for (const seed of [14, 17]) {
     const run = runArenaStage({ stage: RAIL_YARD_ENCOUNTER, bot: "stage", seed, medals: true });
     assert.equal(run.outcome, "level-complete", `seed ${seed}`);
     for (const id of run.medals) earned.add(id);

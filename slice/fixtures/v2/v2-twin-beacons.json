@@ -16,7 +16,7 @@
       "name": "双烽火 · Twin Beacons",
       "revision": "70ce66569db00c4a"
     },
-    "revision": "0ca00dce09046574",
+    "revision": "ac32854402487e4e",
     "score": 1500,
     "lives": 3,
     "seed": 110,
@@ -855,7 +855,7 @@
           "rng": 2905552141,
           "plan": [
             {
-              "kind": "hauler",
+              "kind": "raid",
               "at": 22.742572324350476
             },
             {

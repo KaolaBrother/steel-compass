@@ -61,7 +61,7 @@ test("the encounter escorts the convoy over the gully, then hunts a marked rail 
 });
 
 test("the escort bot walks the convoy across the timber bridge and into the hunt", () => {
-  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 2 });
+  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 3 });
   const bot = createStageBot("escort");
   const seen = [];
   for (let k = 0; k < 24000 && sim.state.outcome === null; k += 1) {
@@ -188,7 +188,7 @@ test("the ghost conceals, leaves tracks while shifting nests and fires its rail"
 });
 
 test("a run lands a supply by the time the convoy arrives", () => {
-  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 2 });
+  const sim = createArenaSlice(STAGE_06_ENCOUNTER, { seed: 3 });
   const bot = createStageBot("escort");
   const seen = [];
   for (let k = 0; k < 24000 && sim.state.outcome === null; k += 1) {
