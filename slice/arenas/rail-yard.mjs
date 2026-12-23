@@ -146,7 +146,7 @@ export const RAIL_YARD_ENCOUNTER = Object.freeze({
         { id: "yard-guns", gates: ["west", "east"], trigger: { at: 10 }, units: [rails, basic({ carrier: "repair" }), aegis] },
         { id: "shunters", gates: ["east", "north"], trigger: { at: 24 }, units: [ram, fast, basic()] },
         { id: "west-works", gates: ["west"], trigger: { at: 38 }, units: [mortar, basic({ carrier: "shield" }), hunter()] },
-        { id: "second-shift", gates: ["north", "west"], trigger: { progress: 0.5 }, units: [mender, basic(), basic({ carrier: "heavy-shell" })] },
+        { id: "second-shift", gates: ["north", "west"], trigger: { progress: 0.5 }, units: [mender, { unit: "copter", sp: 8 }, basic({ carrier: "heavy-shell" })] },
         { id: "late-train", gates: ["east"], trigger: { at: 54 }, units: [fast, fast, hunter({ carrier: "repair" })] },
         { id: "night-crew", gates: ["north", "east"], trigger: { at: 70 }, units: [mortar, basic(), hunter()] },
         { id: "reserve", gates: ["west", "north"], trigger: { at: 86 }, units: [ram, basic(), fast] },

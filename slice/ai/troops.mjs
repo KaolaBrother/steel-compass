@@ -1,5 +1,5 @@
 import { navCellIndex } from "../arena/compile.mjs";
-import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
+import { aloft, createFireControl, shootsUp, stepEnemyGun } from "../fire-control.mjs";
 import { COMPANIONS, GUNS, SIM, TANK, TROOPS, difficultyPace } from "../tuning.mjs";
 import { canSee } from "./perception.mjs";
 import { braceTurn, createNavigator, faceMove, hazardEscape, navigate } from "./steering.mjs";
@@ -30,7 +30,7 @@ function far(a, b) {
 }
 
 function hostile(tank, t) {
-  return t.sp > 0 && t.faction !== tank.faction && t.hidden !== true && t.invincible !== Infinity;
+  return t.sp > 0 && t.faction !== tank.faction && t.hidden !== true && t.invincible !== Infinity && (shootsUp(tank) || !aloft(t));
 }
 
 export function menaceOf(tank) {

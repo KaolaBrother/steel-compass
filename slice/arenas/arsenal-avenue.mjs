@@ -121,7 +121,7 @@ export const ARSENAL_AVENUE_ENCOUNTER = Object.freeze({
         { id: "first-heavy", gates: ["hall-west"], trigger: { at: 58 }, units: [heavy(), basic({ carrier: "support-charge" })] },
         { id: "side-street", gates: ["yard-west", "yard-east"], trigger: { at: 92 }, units: [fast, basic(), hunter({ carrier: "repair" })] },
         { id: "second-heavy", gates: ["hall-east"], trigger: { at: 126 }, units: [heavy(), basic({ carrier: "shield" })] },
-        { id: "back-yard", gates: ["yard-east", "yard-west"], trigger: { at: 160 }, units: [{ unit: "mender", sp: 4 }, basic({ carrier: "repair" }), fast] },
+        { id: "back-yard", gates: ["yard-east", "yard-west"], trigger: { at: 160 }, units: [{ unit: "mender", sp: 4 }, basic({ carrier: "repair" }), { unit: "copter", sp: 8 }] },
         { id: "third-heavy", gates: ["hall-west", "hall-east"], trigger: { at: 194 }, units: [heavy(), hunter()] },
         { id: "last-shift", gates: ["yard-west", "yard-east"], trigger: { at: 228 }, units: [basic(), fast, hunter({ carrier: "repair" })] },
         { id: "last-heavy", gates: ["hall-east", "hall-west"], trigger: { at: 262 }, units: [heavy(), heavy()] },

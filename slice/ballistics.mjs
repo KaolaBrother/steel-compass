@@ -1,6 +1,6 @@
 import { SHAPE_CAPSULE, SHAPE_CIRCLE, queryCircle } from "./geom.mjs";
 import { createWorld, heightAt } from "./kinematics.mjs";
-import { ARENA, ARMOUR, BIG_GUN, GUNS, SHELL, SIM, SPLASH, TANK, TERRAIN, UNITS } from "./tuning.mjs";
+import { ARENA, ARMOUR, BIG_GUN, COPTER, GUNS, SHELL, SIM, SPLASH, TANK, TERRAIN, UNITS } from "./tuning.mjs";
 
 const DEG = Math.PI / 180;
 const REAR_COS = Math.cos(ARMOUR.rearArc * DEG);
@@ -117,6 +117,8 @@ export function fireShell(state, tank, events, opts = {}) {
     pierceFront: opts.pierceFront === true,
     ...(opts.kind ? { kind: opts.kind } : {}),
     ...(opts.breach ? { breach: true } : {}),
+    ...(opts.high ? { high: true } : {}),
+    ...(opts.from ? { from: opts.from } : {}),
     ...(tank.mods?.ignite && opts.kind === "drone" ? { ignite: true } : {}),
     ...(tank.mods?.flank && opts.kind !== "drone" ? { flank: tank.mods.flank } : {}),
   };
@@ -356,7 +358,9 @@ export function armourZone(tank, ux, uy) {
 
 function tankTargetable(shell, tank) {
   if (!(tank.sp > 0) || tank.id === shell.owner || tank.faction === shell.faction) return false;
-  return shell.h + STEP_UP > tank.h;
+  if (shell.high === true) return tank.flies === true;
+  if (tank.air > COPTER.air.over) return false;
+  return tank.flies === true || shell.h + STEP_UP > tank.h;
 }
 
 function trace(ctx, shell, px, py, ux, uy, len, tanks, active) {
@@ -374,6 +378,7 @@ function trace(ctx, shell, px, py, ux, uy, len, tanks, active) {
       best.tank = tank;
     }
   }
+  if (shell.high === true) return best.kind;
   const world = ctx.world;
   const list = ctx.list;
   queryCircle(world.hash, px + ux * (len / 2), py + uy * (len / 2), len / 2 + r, list);

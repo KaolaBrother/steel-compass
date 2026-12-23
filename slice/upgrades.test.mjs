@@ -483,6 +483,10 @@ test("mines drop on the ability button and detonate under an enemy", () => {
   assert.equal(w.up.mines.length, UPGRADES.mines.charges, "no fourth mine");
   enemy.x = 0;
   enemy.y = -1.1;
+  enemy.flies = true;
+  for (let k = 0; k < (UPGRADES.mines.arm + 1) / DT; k += 1) step(w);
+  assert.equal(w.up.mines.length, UPGRADES.mines.charges, "nothing in the air sets one off");
+  enemy.flies = false;
   const events = until(w, (e) => e.some((ev) => ev.type === "mine-detonated"), UPGRADES.mines.arm + 1);
   assert.ok(events.some((e) => e.type === "mine-detonated"));
   assert.ok(enemy.sp < UNITS.basic.sp, "the enemy takes the blast");

@@ -11,6 +11,7 @@ export const ORDNANCE_VIEW = Object.freeze({
   ready: Object.freeze({ bomb: 2 }),
   micro: Object.freeze({ blast: 0.7 }),
   rocket: Object.freeze({ lift: 0.9 }),
+  slope: 5,
   flame: Object.freeze({ length: 0.55, width: 0.13, color: 0xffd27a, emissive: 0xff7a18, intensity: 4.2 }),
   spacing: Object.freeze({ high: 0.5, low: 0.7, crowd: 0.35 }),
   launch: Object.freeze({ puffs: Object.freeze({ high: 6, low: 3 }), life: 1.3, size: Object.freeze([0.35, 1.25]), speed: 1.6, color: 0xb9b2a4 }),

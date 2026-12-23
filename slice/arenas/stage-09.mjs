@@ -107,7 +107,7 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
         { id: "last-leg", gates: ["mole", "north"], trigger: { progress: 0.7 }, units: [{ unit: "mortar", sp: 4 }, { unit: "sapper", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }] },
         { id: "jetty", gates: ["north", "west"], trigger: { left: 4 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
         { id: "quay-line", gates: ["northwest", "north"], trigger: { left: 4 }, units: [{ unit: "ram", sp: 2 }, { unit: "drone-truck", sp: 6 }, { unit: "fast", sp: 2 }] },
-        { id: "channel", gates: ["mole", "west"], trigger: { left: 4 }, units: [{ unit: "aegis", sp: 6 }, { unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "channel", gates: ["mole", "west"], trigger: { left: 4 }, units: [{ unit: "aegis", sp: 6 }, { unit: "copter", sp: 7 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
     {
@@ -118,7 +118,7 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
         { id: "gun-raid", gates: ["north", "mole"], trigger: { at: 14 }, units: [{ unit: "rail", sp: 4 }, { unit: "mortar", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
         { id: "late-shore", gates: ["west", "northwest"], trigger: { at: 28 }, units: [{ unit: "mortar", sp: 4 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }] },
         { id: "shore-guard", gates: ["west", "northwest"], trigger: { left: 4 }, units: [{ unit: "mortar", sp: 4 }, { unit: "aegis", sp: 6 }, { unit: "basic", role: "hunter", sp: 2 }] },
-        { id: "marines", gates: ["north", "mole"], trigger: { left: 4 }, units: [{ unit: "ram", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "marines", gates: ["north", "mole"], trigger: { left: 4 }, units: [{ unit: "copter", sp: 7 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
   ],

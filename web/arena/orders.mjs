@@ -1,3 +1,4 @@
+import { aloft } from "../../slice/fire-control.mjs";
 import { findPath } from "../../slice/nav.mjs";
 import { stormCuts } from "../../slice/weather.mjs";
 import { isBase } from "./sides.mjs";
@@ -12,8 +13,9 @@ function tappedEnemy(state, project, x, y) {
   let best = Infinity;
   for (const t of [...state.enemies, ...state.strongpoints, state.gunboat]) {
     if (!selectable(state, t)) continue;
-    const centre = project(t.x, t.y, t.h + 0.65);
-    const edge = project(t.x + 1.25, t.y, t.h + 0.65);
+    const up = t.h + (t.air ?? 0) + 0.65;
+    const centre = project(t.x, t.y, up);
+    const edge = project(t.x + 1.25, t.y, up);
     const d = Math.hypot(x - centre.x, y - centre.y);
     if (d < best && d <= Math.max(14, Math.abs(edge.x - centre.x))) {
       nearest = t;
@@ -61,7 +63,7 @@ export function createOrders({ simulation, project, unproject, onEmpty = () => {
     if (aimed && shielded(aimed)) return onShielded(aimed);
     const captive = aimed ? null : tappedCaptive(state, project, x, y);
     if (captive) onCaptive(captive);
-    if (touch) {
+    if (touch && !(aimed?.air > 0)) {
       if (captive) return;
       const point = unproject(x, y);
       if (!point) return;
@@ -135,7 +137,7 @@ export function createOrders({ simulation, project, unproject, onEmpty = () => {
     const d = Math.hypot(dx, dy);
     action.aimPoint = { x: point.x, y: point.y };
     if (d > 0) action.aim = { x: Math.round(127 * dx / d), y: Math.round(127 * dy / d) };
-    if (state.playerFc.reload === 0 && p.tx * dx + p.ty * dy >= 0.9998 * d) {
+    if (state.playerFc.reload === 0 && !aloft(point) && p.tx * dx + p.ty * dy >= 0.9998 * d) {
       action.fire = true;
       taps.shift();
       target = null;

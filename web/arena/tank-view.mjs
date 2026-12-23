@@ -22,6 +22,7 @@ const RECOIL_DEPTH = 0.26;
 const KICK_TIME = 0.22;
 const KICK_STRENGTH = 0.09;
 const KICK_DV = 1.6;
+const FLIGHT_LOOK = Object.freeze({ spin: 15, pitch: 0.045, roll: 0.05, bob: 0.07, rate: 2.6 });
 const RAMP_SHUT = -Math.PI / 2;
 const RAMP_DOWN = 0.3;
 
@@ -938,6 +939,48 @@ const BUILDS = {
       turretZ: -0.86,
     };
   },
+  copter(c) {
+    const glass = hex(0x2c5a70);
+    const noseB = [[-0.36, -0.7], [0.36, -0.7], [0.26, -1.62], [-0.26, -1.62]];
+    const noseT = [[-0.38, -0.7], [0.38, -0.7], [0.2, -1.12], [-0.2, -1.12]];
+    const bodyB = [[-0.44, 0.86], [0.44, 0.86], [0.44, -0.72], [-0.44, -0.72]];
+    const bodyT = [[-0.34, 0.92], [0.34, 0.92], [0.38, -0.72], [-0.38, -0.72]];
+    return {
+      hull: [
+        { geometry: frustumGeometry(0.22, 1.12, bodyB, bodyT), color: c.hull },
+        { geometry: frustumGeometry(0.26, 0.62, noseB, noseB), color: c.hull },
+        { geometry: frustumGeometry(0.62, 1.08, [[-0.36, -0.7], [0.36, -0.7], [0.26, -1.5], [-0.26, -1.5]], noseT), color: glass },
+        box(0.5, 0.34, 1.05, { y: 1.22, z: 0.16, color: darkened(c.hull, 0.3) }),
+        ...[-1, 1].map((s) => box(0.16, 0.24, 0.5, { x: s * 0.33, y: 1.2, z: 0.34, color: DARK })),
+        box(0.24, 0.28, 1.7, { y: 0.92, z: 1.62, color: c.hull }),
+        box(0.27, 0.31, 0.3, { y: 0.92, z: 1.84, color: c.accent }),
+        box(0.09, 0.78, 0.44, { y: 1.28, z: 2.36, rx: -0.3, color: c.accent }),
+        box(1.04, 0.07, 0.32, { y: 0.98, z: 2.06, color: c.accent }),
+        drum(0.4, 0.4, 0.05, 14, { x: 0.12, y: 1.42, z: 2.42, rz: Math.PI / 2, color: DARK }),
+        box(2.3, 0.1, 0.52, { y: 0.62, z: 0.1, color: c.accent }),
+        ...[-1, 1].flatMap((s) => [
+          drum(0.19, 0.19, 0.84, 10, { x: s * 1.02, y: 0.44, z: 0.06, rx: -Math.PI / 2, color: c.turret }),
+          drum(0.13, 0.13, 0.06, 10, { x: s * 1.02, y: 0.44, z: -0.38, rx: -Math.PI / 2, color: DARK }),
+        ]),
+        box(0.3, 0.2, 0.34, { y: 0.16, z: -1.12, color: DARK }),
+        barrel(0.07, 0.72, 0, 0.12, -1.5, { color: DARK }),
+      ],
+      turret: [
+        drum(0.1, 0.12, 0.34, 8, { y: -0.12, color: DARK }),
+        drum(0.2, 0.2, 0.12, 12, { y: 0.08, color: c.accent }),
+        ...[0, 1].flatMap((k) => [
+          box(0.26, 0.045, 3.5, { y: 0.1, ry: (k * Math.PI) / 2, color: c.turret }),
+          ...[-1, 1].map((s) => box(0.27, 0.05, 0.3, { x: k * s * 1.6, y: 0.1, z: (1 - k) * s * 1.6, ry: (k * Math.PI) / 2, color: c.hull })),
+        ]),
+      ],
+      sides: [box(0.09, 0.09, 1.9, { y: 0, z: -0.1, color: DARK }), ...[-0.5, 0.4].map((z) => box(0.07, 0.3, 0.07, { y: 0.14, z, color: DARK }))],
+      track: { x: 0.52, h: 0.1, len: 1.9 },
+      muzzle: { x: 0, y: 0.1, z: -1.8 },
+      turretY: 1.56,
+      turretZ: 0.1,
+      rotor: true,
+    };
+  },
   truck(c) {
     const wheel = (z) => [
       drum(0.36, 0.36, 0.26, 14, { z, rz: Math.PI / 2, color: TRACK_RGB }),
@@ -971,7 +1014,7 @@ const BUILDS = {
   },
 };
 
-export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender", "hauler", "command", "transport", "truck", "drone-truck"]);
+export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender", "hauler", "command", "transport", "truck", "drone-truck", "copter"]);
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
 export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
@@ -994,6 +1037,7 @@ const KIND_INFO = Object.freeze({
   transport: Object.freeze({ faction: "enemy", hull: [0.2, 0.26, 0.24], turret: [0.3, 0.37, 0.33], accent: hex(0xe8a41c), scale: 1 }),
   truck: Object.freeze({ faction: "enemy", hull: [0.24, 0.2, 0.12], turret: [0.62, 0.52, 0.3], accent: [0.3, 0.36, 0.2], scale: 1 }),
   "drone-truck": Object.freeze({ faction: "enemy", hull: [0.36, 0.38, 0.4], turret: [0.74, 0.74, 0.7], accent: hex(0xf08a14), scale: 1 }),
+  copter: Object.freeze({ faction: "enemy", hull: hex(0xd8452a), turret: hex(0xe9dcc0), accent: hex(0xffb42c), scale: 1.42 }),
   strongpoint: Object.freeze({ faction: "enemy", hull: DESERT_LOOK.clay, accent: hex(0x7a3b1c), scale: 1 }),
   winch: Object.freeze({ faction: "enemy", hull: FORECOURT_LOOK.gallery, accent: hex(0x3a3f4c), scale: 1 }),
   battery: Object.freeze({ faction: "enemy", hull: SIEGE_LOOK.ruin, accent: hex(0xa8321a), scale: 1 }),
@@ -1190,6 +1234,7 @@ function kindParts(kind, look = null, paint = null) {
     },
     wheelbase: ((track.len ?? 2.3) / 2 - 0.3) * scale,
     trackSpan: (track.x ?? 1.02) * scale,
+    ...(built.rotor ? { rotor: true } : {}),
     ...(built.ramp ? { ramp: kindGeometry(cache, "ramp", () => mergeColored(scaleParts(built.ramp, scale))), hinge: { y: built.hinge.y * scale, z: built.hinge.z * scale } } : {}),
   };
 }
@@ -1257,6 +1302,7 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
   let lastV = null;
   let lastPose = null;
   let rampMesh = null;
+  let airClock = 0;
 
   function setRamp(k) {
     if (rampMesh) rampMesh.rotation.x = RAMP_SHUT + (RAMP_DOWN - RAMP_SHUT) * k;
@@ -1358,6 +1404,17 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
         if (Math.hypot(dvx, dvy) > KICK_DV && kickClock < KICK_TIME * 0.4) view.kick(localLateral, localForward);
       }
       lastV = [p.vx, p.vy];
+      if (parts.rotor) {
+        const F = FLIGHT_LOOK;
+        const up = p.air > 0 ? 1 : 0;
+        slope.position.y = up * F.bob * Math.sin(airClock * F.rate);
+        slope.rotation.x = -up * F.pitch * (p.vx * fx + p.vy * fy);
+        slope.rotation.z = up * F.roll * (p.vx * fy - p.vy * fx);
+        turretMesh.rotation.y = airClock * F.spin;
+        turretMesh.position.set(0, parts.turretY, parts.turretZ);
+        return;
+      }
+      slope.position.y = 0;
       const hFront = height(p.x + fx * wb, p.y + fy * wb);
       const hBack = height(p.x - fx * wb, p.y - fy * wb);
       const hRight = height(p.x - fy * ts, p.y + fx * ts);
@@ -1390,6 +1447,7 @@ export function createTankView({ kind, id, label = id, height = () => 0, look = 
     },
     update(dt) {
       if (!(dt > 0)) return;
+      airClock += dt;
       if (recoilClock > 0) recoilClock = Math.max(0, recoilClock - dt);
       if (kickClock > 0) kickClock = Math.max(0, kickClock - dt);
     },

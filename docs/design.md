@@ -450,6 +450,18 @@ last drone is gone, and its drones fall when it is destroyed. The hive's swarm f
 module. [`web/arena/wasp-view.mjs`](../web/arena/wasp-view.mjs) draws all of them in two batches, calm
 and red, with no line or mark on the ground.
 
+The **helicopter** (#236, [`slice/copters.mjs`](../slice/copters.mjs), numbers in `COPTER`) comes from
+stage 11 on, one or two a stage, as an ordinary spawn of a wave. It circles the player over walls and
+water, stops, shows its glint for 0.6 seconds, fires three shells and rests before it circles again.
+`tank.air` is its height above the ground: 3.4 on the move and 2 while it stands. Above 2.4 it is
+`aloft`: a tank shell passes below it and the big gun's lock leaves it alone. The escort drones and
+the sentry guns aim at it at any height, and their shells are `high`: they rise to it, pass over
+walls and hit nothing on the ground. So the drones bring it down alone in five to eight seconds, and
+a shot fired while it stands makes that shorter. It blocks no tank, sets off no mine and does not
+count for a zone or an outpost. The page draws it, its marks and its tap target at its height, spins
+the rotor, plays the `rotor` loop by distance, and drops the wreck from where it was hit. Its
+structure is small on paper, 7 or 8, because `VETERANS.tough` multiplies it late in a campaign.
+
 [`web/arena/field-fx.mjs`](../web/arena/field-fx.mjs) draws one mark per ace — a dashed ring with
 stacked plates, spikes or a cross above it, so the trait reads without its colour — the falling
 crate with its green landing ring, and the red ring of the next shell.

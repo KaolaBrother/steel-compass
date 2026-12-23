@@ -141,7 +141,7 @@ export const STAGE_08_ENCOUNTER = Object.freeze({
         { id: "furnace-line", gates: ["east", "north"], trigger: { left: 4 }, units: [{ unit: "rail", sp: 4 }, { unit: "power", role: "assault", sp: 6 }, { unit: "drone-truck", sp: 6 }] },
         { id: "east-watch", gates: ["north", "west"], trigger: { left: 4 }, units: [{ unit: "fast", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "mender", sp: 4 }] },
         { id: "slag-road", gates: ["west", "east"], trigger: { left: 4 }, units: [{ unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
-        { id: "crane-row", gates: ["north", "east"], trigger: { left: 4 }, units: [{ unit: "aegis", sp: 6 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
+        { id: "crane-row", gates: ["north", "east"], trigger: { left: 4 }, units: [{ unit: "copter", sp: 8 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "ash-gang", gates: ["east", "west"], trigger: { left: 4 }, units: [{ unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "ladle-crew", gates: ["north", "west"], trigger: { left: 4 }, units: [{ unit: "fast", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }] },
       ],

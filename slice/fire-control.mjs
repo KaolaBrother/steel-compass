@@ -1,5 +1,5 @@
 import { slewTurret } from "./kinematics.mjs";
-import { ARMOUR, FIRE, GUNS, SIM } from "./tuning.mjs";
+import { ARMOUR, COPTER, FIRE, GUNS, SIM } from "./tuning.mjs";
 
 const DEG = Math.PI / 180;
 const FRONT_COS = Math.cos(ARMOUR.frontArc * DEG);
@@ -85,6 +85,14 @@ export function candidatesFor(tank, tanks, visible, range = FIRE.range) {
   return out;
 }
 
+export function aloft(t) {
+  return t.air > COPTER.air.over;
+}
+
+export function shootsUp(tank) {
+  return tank.unit === "turret";
+}
+
 export function threatAhead(tank, tanks, visible) {
   let best = Infinity;
   let ahead = false;
@@ -166,7 +174,7 @@ export function stepFireControl(fc, tank, action, view = {}) {
       slewTurret(tank, solution.x, solution.y);
     } else slewTurret(tank, ax, ay);
   } else {
-    const target = selectTarget(fc, tank, candidates.filter((t) => t.swarm !== true));
+    const target = selectTarget(fc, tank, candidates.filter((t) => t.swarm !== true && !aloft(t)));
     fc.solved = target !== null && solve(solution, tank, target);
     if (fc.solved) {
       fc.sx = solution.x;

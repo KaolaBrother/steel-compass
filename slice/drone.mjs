@@ -74,7 +74,7 @@ export function stepDrones(drones, tank, shells, view, events) {
   const lofted = weapon.variant === "micro";
   const overLow = (a, b) => view.visible(a, b) || (view.planner && lineOfSight(view.planner, a.x, a.y, a.tier + 1, b.x, b.y, b.tier + 1));
   const candidates = candidatesFor(tank, view.tanks ?? [], lofted && view.visible ? overLow : view.visible, weapon.range);
-  const open = (x, y, t) => !view.planner || clearShot(view.planner, x, y, tank.tier, t.x, t.y, t.tier);
+  const open = (x, y, t) => t.air > 0 || !view.planner || clearShot(view.planner, x, y, tank.tier, t.x, t.y, t.tier);
   const lasers = [];
   for (const drone of drones) {
     drone.reload = drone.reload > SIM.dt ? drone.reload - SIM.dt : 0;
@@ -96,7 +96,7 @@ export function stepDrones(drones, tank, shells, view, events) {
     }
     if (!intercept(aim, from.x, from.y, target.x, target.y, target.vx ?? 0, target.vy ?? 0, weapon.speed)) continue;
     drone.reload = weapon.reload * (tank.mods?.reload ?? 1);
-    fireShell(shells, tank, events, { at: view.at, x: from.x, y: from.y, dx: aim.x, dy: aim.y, speed: weapon.speed, damage: weapon.damage, kind: "drone" });
+    fireShell(shells, tank, events, { at: view.at, x: from.x, y: from.y, dx: aim.x, dy: aim.y, speed: weapon.speed, damage: weapon.damage, kind: "drone", high: target.air > 0 });
   }
   return lasers;
 }

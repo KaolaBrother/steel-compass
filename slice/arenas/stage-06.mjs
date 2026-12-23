@@ -118,7 +118,7 @@ export const STAGE_06_ENCOUNTER = Object.freeze({
       cap: 5,
       beats: [
         { id: "pursuit", gates: ["northwest"], trigger: { at: 5 }, units: [{ unit: "fast", sp: 2 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "roadblock", gates: ["north", "east"], trigger: { at: 12 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "support-charge" }] },
+        { id: "roadblock", gates: ["north", "east"], trigger: { at: 12 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "copter", sp: 8 }, { unit: "basic", role: "hunter", sp: 2, carrier: "support-charge" }] },
         { id: "ambush", gates: ["northeast", "northwest"], trigger: { left: 3 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
         { id: "gully-watch", gates: ["east"], trigger: { progress: 0.4 }, units: [{ unit: "mortar", sp: 4 }, { unit: "rail", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "rapid-fire" }] },
         { id: "last-mile", gates: ["north", "northeast"], trigger: { left: 3 }, units: [{ unit: "power", role: "hunter", sp: 6 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },

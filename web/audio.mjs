@@ -12,6 +12,11 @@ export const ENGINE_TURN_GAIN = 0.27;
 export const PLACEMENT_ROLLOFF = 0.5;
 export const RUMBLE_GAIN = 0.34;
 export const RUMBLE_RATE = Object.freeze([0.42, 0.72]);
+export const ROTOR_GAIN = 0.3;
+const HUMS = Object.freeze({
+  rumble: Object.freeze({ synth: "tread", gain: RUMBLE_GAIN, rate: RUMBLE_RATE, cutoff: 420 }),
+  rotor: Object.freeze({ synth: "rotor", gain: ROTOR_GAIN, rate: Object.freeze([0.94, 1.06]), cutoff: 1500 }),
+});
 export const BGM_DUCK_PRIORITY = 60;
 export const OUTPUT_CEILING = 0.885;
 export const REVERB_RETURN = 1;
@@ -641,7 +646,7 @@ export const CUE_PRIORITY = Object.freeze({
   "switch-throw": 53,
 });
 
-const PROCEDURAL_SYNTHS = [];
+const PROCEDURAL_SYNTHS = [HUMS.rotor.synth];
 const STEM_FALLBACKS = new Map();
 for (const definition of Object.values(CUE_LAYERS)) {
   const groups = typeof definition.layers === "function" ? Object.values(STYLE_LAYERS) : [definition.layers];
@@ -718,7 +723,7 @@ export function createAudio(options = {}) {
   let reverb = null;
   let ceiling = null;
   let engine = null;
-  let rumble = null;
+  const hums = {};
   let engineLevel = 0;
   let muted = false;
   let gestureSeen = false;
@@ -1062,38 +1067,40 @@ export function createAudio(options = {}) {
     applyEngine();
   }
 
-  function startRumble() {
-    const buffer = bufferOf("tread")?.buffer ?? null;
-    if (buffer === null) return;
+  function startHum({ synth, rate, cutoff }) {
+    const buffer = bufferOf(synth)?.buffer ?? null;
+    if (buffer === null) return null;
     const t = ctx.currentTime;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
-    pin(source.playbackRate, RUMBLE_RATE[0], t);
+    pin(source.playbackRate, rate[0], t);
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    pin(filter.frequency, 420, t);
+    pin(filter.frequency, cutoff, t);
     const gain = ctx.createGain();
     pin(gain.gain, 0.0001, t);
     source.connect(filter);
     filter.connect(gain);
     gain.connect(bus);
     source.start(t);
-    rumble = { source, gain, key: -1 };
+    return { source, gain, key: -1 };
   }
 
-  function setRumble(level, pace = 0) {
+  function setHum(name, level, pace = 0) {
     const value = Number.isFinite(level) ? unit(level) : 0;
-    if (ctx === null || (rumble === null && (value === 0 || !running()))) return;
-    if (rumble === null) startRumble();
-    if (rumble === null) return;
+    if (ctx === null || (!hums[name] && (value === 0 || !running()))) return;
+    const spec = HUMS[name];
+    hums[name] ??= startHum(spec);
+    const hum = hums[name];
+    if (hum === null) return;
     const speed = Number.isFinite(pace) ? unit(pace) : 0;
     const key = Math.round(value * 64) * 256 + Math.round(speed * 64);
-    if (key === rumble.key) return;
-    rumble.key = key;
+    if (key === hum.key) return;
+    hum.key = key;
     const t = ctx.currentTime;
-    rumble.gain.gain.setTargetAtTime(RUMBLE_GAIN * value, t, 0.12);
-    rumble.source.playbackRate.setTargetAtTime(RUMBLE_RATE[0] + (RUMBLE_RATE[1] - RUMBLE_RATE[0]) * speed, t, 0.15);
+    hum.gain.gain.setTargetAtTime(spec.gain * value, t, 0.12);
+    hum.source.playbackRate.setTargetAtTime(spec.rate[0] + (spec.rate[1] - spec.rate[0]) * speed, t, 0.15);
   }
 
   function decodeAudio(bytes) {
@@ -1371,7 +1378,8 @@ export function createAudio(options = {}) {
     setTalking,
     setBackgrounded,
     setEngine,
-    setRumble,
+    setRumble: (level, pace) => setHum("rumble", level, pace),
+    setRotor: (level, pace) => setHum("rotor", level, pace),
     snapshot,
     ready() {
       return settled ?? Promise.resolve();

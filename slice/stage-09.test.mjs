@@ -194,7 +194,7 @@ test("one run delivers the convoy unhurt, and another sinks the gunboat within t
   const earned = [11, 7].map((seed) => play(createStageBot("stage"), seed)).map((r) => evaluateMedals(r.log, r.sim.state, STAGE_09_ENCOUNTER.medals).filter((m) => m.earned).map((m) => m.id));
   assert.ok(earned[0].includes("clean-convoy"));
   assert.ok(earned[1].includes("quick-sink"));
-  const slow = play(createStageBot("stage"), 4);
+  const slow = play(createStageBot("stage"), 6);
   assert.equal(evaluateMedals(slow.log, slow.sim.state, STAGE_09_ENCOUNTER.medals).find((m) => m.id === "quick-sink").earned, false);
 });
 

@@ -93,7 +93,7 @@ export function capturePoses(sim) {
   tanks.push(...state.strongpoints.filter((s) => s.sp > 0 && !isBase(s)));
   for (const t of tanks) {
     if (t.hidden === true) continue;
-    out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h, fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy });
+    out.push({ id: t.id, kind: viewKindOf(t), faction: t.faction, x: t.x, y: t.y, h: t.h + (t.air ?? 0), fx: t.fx, fy: t.fy, tx: t.tx, ty: t.ty, vx: t.vx, vy: t.vy, ...(t.air > 0 ? { air: t.air } : {}) });
   }
   return out;
 }

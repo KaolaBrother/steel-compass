@@ -122,7 +122,7 @@ export const REARGUARD_ENCOUNTER = Object.freeze({
         { id: "first-wave", gates: ["north", "northeast"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "power", role: "assault", sp: 6 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "flank", gates: ["northwest", "north"], trigger: { at: 6 }, units: [{ unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "ram", sp: 2 }] },
         { id: "guns", gates: ["northeast", "east"], trigger: { at: 16 }, units: [{ unit: "drone-truck", sp: 6 }, { unit: "aegis", sp: 6 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
-        { id: "second-line", gates: ["north", "northwest"], trigger: { progress: 0.45 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "sapper", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
+        { id: "second-line", gates: ["north", "northwest"], trigger: { progress: 0.45 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "copter", sp: 7 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "third-line", gates: ["northeast", "north"], trigger: { progress: 0.7 }, units: [{ unit: "power", role: "hunter", sp: 6 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },
@@ -132,7 +132,7 @@ export const REARGUARD_ENCOUNTER = Object.freeze({
       beats: [
         { id: "pursuit", gates: ["north"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "power", role: "assault", sp: 6 }, { unit: "basic", role: "assault", sp: 2 }] },
         { id: "spearhead", gates: ["north"], trigger: { at: 1 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "armor", role: "assault", sp: 8 }, { unit: "power", role: "assault", sp: 6 }] },
-        { id: "tail", gates: ["north", "northeast"], trigger: { at: 14 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "power", role: "assault", sp: 6 }, { unit: "basic", role: "hunter", sp: 2, carrier: "shield" }] },
+        { id: "tail", gates: ["north", "northeast"], trigger: { at: 14 }, units: [{ unit: "copter", sp: 7 }, { unit: "power", role: "assault", sp: 6 }, { unit: "basic", role: "hunter", sp: 2, carrier: "shield" }] },
       ],
     },
   ],

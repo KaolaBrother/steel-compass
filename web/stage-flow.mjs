@@ -20,6 +20,7 @@ export const ENEMY_LOOKS = Object.freeze({
   command: Object.freeze({ name: "指挥车", icon: "enemy-command", does: "rapid-fire" }),
   transport: Object.freeze({ name: "运兵车", icon: "enemy-transport", does: "tank" }),
   "drone-truck": Object.freeze({ name: "无人机车", icon: "enemy-drone-truck", does: "drone" }),
+  copter: Object.freeze({ name: "武装直升机", icon: "enemy-copter", does: "rapid-fire" }),
   truck: Object.freeze({ name: "卡车", icon: "enemy-truck", does: "speed" }),
   boss: Object.freeze({ name: "首领", icon: "enemy-boss", does: "crown" }),
   guard: Object.freeze({ name: "桥头守卫", icon: "enemy-boss", does: "rapid-fire" }),
