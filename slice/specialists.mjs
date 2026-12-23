@@ -1,11 +1,12 @@
 import { splash } from "./ballistics.mjs";
 import { freeSpot } from "./lanes.mjs";
 import { SIM, SPECIALISTS, difficultyPace } from "./tuning.mjs";
+import { flightOf, releaseWasp, truckFlight } from "./wasps.mjs";
 
 const EPS = 1e-9;
 
 function wardable(tank) {
-  return tank.sp > 0 && tank.absorb !== true && tank.armor !== "fortress" && tank.hidden !== true;
+  return tank.sp > 0 && tank.absorb !== true && tank.armor !== "fortress" && tank.hidden !== true && tank.flies !== true;
 }
 
 function near(a, b, reach) {
@@ -57,7 +58,7 @@ function stepMend(state, tank, pace, events, at) {
   const spec = SPECIALISTS.mender;
   tank.mendAt ??= at + spec.interval;
   if (at < tank.mendAt - EPS) return;
-  const ally = nearestAlly(state, tank, spec.reach, (t) => t.sp > 0 && t.sp < t.spMax && t.marked !== true && t.armor !== "fortress");
+  const ally = nearestAlly(state, tank, spec.reach, (t) => t.sp > 0 && t.sp < t.spMax && t.marked !== true && t.armor !== "fortress" && t.flies !== true);
   if (ally === null) return;
   const before = ally.sp;
   ally.sp = Math.min(ally.spMax, ally.sp + spec.sp);
@@ -85,7 +86,7 @@ function rally(state, events, at) {
   const leaders = state.enemies.filter((t) => t.unit === "command" && t.sp > 0 && t.frozen !== true);
   if (leaders.length === 0 && !state.enemies.some((t) => t.rallied !== undefined)) return;
   for (const tank of state.enemies) {
-    if (tank.unit === "command" || tank.armor === "fortress") continue;
+    if (tank.unit === "command" || tank.armor === "fortress" || tank.flies === true) continue;
     const leader = tank.sp > 0 ? leaders.find((l) => near(l, tank, reach)) : undefined;
     if (leader === undefined) {
       delete tank.rallied;
@@ -120,6 +121,34 @@ function stepUnload(sim, tank, targets, spawn, events, at) {
   if (brain) brain.role = "bulwark";
 }
 
+function stepLaunch(sim, tank, pace, events, at) {
+  const spec = SPECIALISTS["drone-truck"];
+  const { state } = sim;
+  const flight = flightOf(state, tank.id);
+  if (flight !== null) {
+    if (flight.left > 0 && at >= tank.launchAt - EPS) {
+      releaseWasp(sim, flight, events);
+      tank.launchAt = at + spec.gap;
+    }
+    if (flight.left === 0) tank.launchAt = at + spec.every * (pace?.reload ?? 1);
+    return;
+  }
+  tank.launchAt ??= at + spec.first;
+  if (tank.readyAt === undefined) {
+    if (at < tank.launchAt - EPS || !state.alive || !near(tank, state.player, spec.reach)) return;
+    const duration = spec.warn * (pace?.glint ?? 1);
+    tank.readyAt = at + duration;
+    events.push({ type: "drones-readied", at, enemy: tank.id, x: tank.x, y: tank.y, duration });
+    return;
+  }
+  if (at < tank.readyAt - EPS) return;
+  delete tank.readyAt;
+  tank.launchAt = at;
+  const count = spec.count[sim.stage.level >= spec.full ? 1 : 0];
+  truckFlight(state, tank, count);
+  events.push({ type: "drones-launched", at, enemy: tank.id, x: tank.x, y: tank.y, count });
+}
+
 export function stepSpecialists(sim, targets, events, at, { spawn = null } = {}) {
   const { state } = sim;
   dropWards(state, events, at);
@@ -130,6 +159,7 @@ export function stepSpecialists(sim, targets, events, at, { spawn = null } = {})
     if (tank.unit === "aegis") stepWard(state, tank, pace, events, at);
     else if (tank.unit === "mender") stepMend(state, tank, pace, events, at);
     else if (tank.unit === "ram") stepFuse(sim, tank, targets, pace, events, at);
+    else if (tank.unit === "drone-truck") stepLaunch(sim, tank, pace, events, at);
     else if (tank.unit === "transport" && spawn !== null) stepUnload(sim, tank, targets, spawn, events, at);
   }
 }

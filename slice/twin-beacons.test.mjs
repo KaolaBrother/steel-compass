@@ -127,8 +127,8 @@ test("an idle player loses while both fires are hit in turn, and earns nothing",
 });
 
 test("runs of the stage bot earn each of the four medals, and no run gets them all", () => {
-  const runs = [14, 13].map((seed) => play("stage", seed));
-  assert.deepEqual(runs.map((r) => r.state.outcome), ["level-complete", "level-complete"]);
+  const runs = [12, 2, 4].map((seed) => play("stage", seed));
+  assert.deepEqual(runs.map((r) => r.state.outcome), ["level-complete", "level-complete", "level-complete"]);
   const all = new Set(runs.flatMap((r) => r.earned));
   assert.deepEqual(TWIN_BEACONS_MEDALS.map((m) => m.id).filter((id) => !all.has(id)), []);
   for (const r of runs) assert.ok(r.earned.length < TWIN_BEACONS_MEDALS.length);

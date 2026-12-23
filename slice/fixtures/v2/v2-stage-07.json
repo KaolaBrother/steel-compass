@@ -16,7 +16,7 @@
       "name": "钢铁城门 · Citadel Gate",
       "revision": "a06f4a5facd1782b"
     },
-    "revision": "a5b97b8240072226",
+    "revision": "ffe5b9102aa631fc",
     "score": 600,
     "lives": 3,
     "seed": 107,
@@ -751,7 +751,7 @@
               "at": 25.833618450909853
             },
             {
-              "kind": "hauler",
+              "kind": "raid",
               "at": 47.19353453302756
             }
           ],

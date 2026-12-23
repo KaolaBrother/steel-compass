@@ -3,7 +3,7 @@
   "kind": "campaign",
   "screen": "play",
   "level": 9,
-  "score": 1700,
+  "score": 2000,
   "lives": 3,
   "medalEvents": [],
   "arena": {
@@ -16,8 +16,8 @@
       "name": "月下港湾 · Moonlit Harbour",
       "revision": "c14a6cc2d7dd8ad6"
     },
-    "revision": "42c975c8922593f8",
-    "score": 1700,
+    "revision": "90fbe7652cbbfeed",
+    "score": 2000,
     "lives": 3,
     "seed": 109,
     "loadout": {
@@ -46,7 +46,7 @@
           "unit": "player",
           "armor": "medium",
           "gun": "cannon",
-          "sp": 6,
+          "sp": 7,
           "spMax": 8,
           "invincible": 0,
           "invincibleSource": null,
@@ -118,7 +118,7 @@
         "time": 9,
         "outcome": null,
         "cause": null,
-        "score": 1700,
+        "score": 2000,
         "livesLost": 0,
         "tally": {
           "kills": {
@@ -126,7 +126,7 @@
             "fast": 1,
             "mender": 1
           },
-          "chainBonus": 800,
+          "chainBonus": 1100,
           "bestChain": 4
         },
         "player": {
@@ -208,26 +208,13 @@
             "vy": -1.7808815461411176,
             "drive": 3.899999999999999,
             "reverseTimer": 0,
-            "unit": "mortar",
+            "unit": "drone-truck",
             "armor": "medium",
             "gun": "light",
-            "sp": 4,
-            "spMax": 4,
+            "sp": 6,
+            "spMax": 6,
             "invincible": 0,
-            "specialShots": 1,
-            "attack": {
-              "kind": "mortar",
-              "stage": "recover",
-              "remaining": 1.4000000000000021,
-              "duration": 1.4,
-              "aim": {
-                "x": -26.32221427539156,
-                "y": -3.039154229614098
-              },
-              "direction": null,
-              "targetId": null,
-              "shot": 1
-            }
+            "launchAt": 9.5
           },
           {
             "id": 10,
@@ -344,7 +331,7 @@
           },
           {
             "id": 9,
-            "role": "artillery",
+            "role": "launcher",
             "rng": {
               "$x": "random"
             },
@@ -424,7 +411,7 @@
               "sy": 0.9717809699915761,
               "solved": true,
               "exact": true,
-              "reload": 2.000000000000007,
+              "reload": 0,
               "glint": 0
             },
             "order": {
@@ -950,12 +937,12 @@
           "mineCharges": 0,
           "drone": {
             "on": false,
-            "lastHit": 8.383333333333333,
-            "next": 18.383333333333333
+            "lastHit": 5.633333333333333,
+            "next": 15.633333333333333
           },
           "plate": {
             "on": false,
-            "lastHit": 8.383333333333333
+            "lastHit": 5.633333333333333
           },
           "burstLeft": 0,
           "burstPending": 0,
@@ -963,7 +950,7 @@
           "abilityWas": false,
           "momentum": {
             "chain": {
-              "multiplier": 1,
+              "multiplier": 2,
               "lastKillAt": 8.516666666666666
             },
             "overdrive": {
@@ -1163,7 +1150,7 @@
           "rng": 1265020606,
           "plan": [
             {
-              "kind": "bombers",
+              "kind": "hauler",
               "at": 16.968576826155186
             },
             {

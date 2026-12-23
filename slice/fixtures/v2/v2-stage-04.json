@@ -16,7 +16,7 @@
       "name": "运河大桥 · Canal Bridge",
       "revision": "29c2d8dfe18088f5"
     },
-    "revision": "8e7f35965a0d532c",
+    "revision": "17994a97ac7ffb27",
     "score": 600,
     "lives": 3,
     "seed": 104,
@@ -941,7 +941,7 @@
           "rng": 1652297523,
           "plan": [
             {
-              "kind": "bombers",
+              "kind": "hauler",
               "at": 16.123340549878776
             },
             {

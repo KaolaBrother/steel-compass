@@ -19,6 +19,7 @@ export const ENEMY_LOOKS = Object.freeze({
   hauler: Object.freeze({ name: "运输车", icon: "enemy-hauler", does: "speed" }),
   command: Object.freeze({ name: "指挥车", icon: "enemy-command", does: "rapid-fire" }),
   transport: Object.freeze({ name: "运兵车", icon: "enemy-transport", does: "tank" }),
+  "drone-truck": Object.freeze({ name: "无人机车", icon: "enemy-drone-truck", does: "drone" }),
   truck: Object.freeze({ name: "卡车", icon: "enemy-truck", does: "speed" }),
   boss: Object.freeze({ name: "首领", icon: "enemy-boss", does: "crown" }),
   guard: Object.freeze({ name: "桥头守卫", icon: "enemy-boss", does: "rapid-fire" }),
@@ -29,7 +30,7 @@ export const ENEMY_LOOKS = Object.freeze({
   "gun-car": Object.freeze({ name: "炮塔车厢", icon: "enemy-train", does: "heavy-shell" }),
   "troop-car": Object.freeze({ name: "运兵车厢", icon: "enemy-train", does: "shell" }),
   hive: Object.freeze({ name: "蜂巢", icon: "enemy-boss", does: "drone" }),
-  wasp: Object.freeze({ name: "攻击机", icon: "drone", does: "speed" }),
+  wasp: Object.freeze({ name: "自爆无人机", icon: "drone", does: "speed" }),
 });
 
 const BONUS_ROWS = Object.freeze([

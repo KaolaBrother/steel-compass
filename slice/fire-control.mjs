@@ -166,7 +166,7 @@ export function stepFireControl(fc, tank, action, view = {}) {
       slewTurret(tank, solution.x, solution.y);
     } else slewTurret(tank, ax, ay);
   } else {
-    const target = selectTarget(fc, tank, candidates);
+    const target = selectTarget(fc, tank, candidates.filter((t) => t.swarm !== true));
     fc.solved = target !== null && solve(solution, tank, target);
     if (fc.solved) {
       fc.sx = solution.x;

@@ -97,7 +97,7 @@ export const ARSENAL_AVENUE_ENCOUNTER = Object.freeze({
   par: 240,
   medals: ARSENAL_AVENUE_MEDALS,
   aces: 0.1,
-  events: Object.freeze(["airdrop", "bombers", "shelling"]),
+  events: Object.freeze(["airdrop", "bombers", "raid"]),
   phases: [
     {
       objective: {

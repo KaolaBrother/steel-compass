@@ -80,7 +80,9 @@ export function stepDrones(drones, tank, shells, view, events) {
     drone.reload = drone.reload > SIM.dt ? drone.reload - SIM.dt : 0;
     const pose = dronePose(drone, tank, view.at);
     const from = open(tank.x, tank.y, { x: pose.x, y: pose.y, tier: tank.tier }) ? pose : tank;
-    const target = selectTarget(drone, tank, lofted ? candidates : candidates.filter((t) => open(from.x, from.y, t)));
+    const within = lofted ? candidates : candidates.filter((t) => open(from.x, from.y, t));
+    const flyers = within.filter((t) => t.flies === true);
+    const target = selectTarget(drone, tank, flyers.length > 0 ? flyers : within);
     if (target === null || drone.reload > 0) continue;
     if (weapon.variant === "laser") {
       drone.reload = weapon.reload * (tank.mods?.reload ?? 1);

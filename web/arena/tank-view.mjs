@@ -898,6 +898,46 @@ const BUILDS = {
       turretZ: -0.42,
     };
   },
+  "drone-truck"(c) {
+    const wheel = (z) => [
+      drum(0.38, 0.38, 0.3, 14, { z, rz: Math.PI / 2, color: TRACK_RGB }),
+      drum(0.16, 0.16, 0.34, 8, { z, rz: Math.PI / 2, color: c.accent }),
+    ];
+    const cabB = [[-0.86, -0.66], [0.86, -0.66], [0.86, -1.36], [-0.86, -1.36]];
+    const cabT = [[-0.76, -0.68], [0.76, -0.68], [0.76, -1.1], [-0.76, -1.1]];
+    const craft = (x, y, z) => [
+      box(0.26, 0.2, 0.62, { x, y: y + 0.18, z, color: c.accent }),
+      ...[0.78, -0.78].map((ry) => box(0.1, 0.06, 0.86, { x, y: y + 0.2, z, ry, color: DARK })),
+    ];
+    const deck = (x, y, z) => [
+      box(0.92, 0.1, 0.92, { x, y, z, color: DARK }),
+      box(0.8, 0.06, 0.8, { x, y: y + 0.06, z, color: c.turret }),
+      ...craft(x, y, z),
+    ];
+    return {
+      hull: [
+        box(1.6, 0.22, 3.1, { y: 0.54, z: 0.05, color: DARK }),
+        box(1.96, 0.3, 2.1, { y: 0.8, z: 0.52, color: c.hull }),
+        ...[-1, 1].map((s) => box(0.08, 0.5, 2.1, { x: s * 0.98, y: 1.1, z: 0.52, color: c.accent })),
+        { geometry: frustumGeometry(0.52, 1.46, cabB, cabT), color: c.hull },
+        box(1.42, 0.34, 0.06, { y: 1.18, z: -1.24, rx: 0.24, color: hex(0x3a5a6a) }),
+        box(1.72, 0.16, 0.1, { y: 0.74, z: -1.4, color: c.accent }),
+        box(0.24, 0.16, 0.06, { x: -0.58, y: 0.7, z: -1.46, color: hex(0xffe2a8) }),
+        box(0.24, 0.16, 0.06, { x: 0.58, y: 0.7, z: -1.46, color: hex(0xffe2a8) }),
+        ...deck(-0.49, 1.02, 0.04),
+        ...deck(0.49, 1.02, 0.04),
+        ...deck(-0.49, 1.3, 1.04),
+        ...deck(0.49, 1.3, 1.04),
+        box(1.9, 0.3, 0.9, { y: 1.12, z: 1.06, color: DARK }),
+      ],
+      turret: [drum(0.2, 0.22, 0.12, 10, { y: 0.06, color: DARK }), drum(0.05, 0.05, 0.6, 6, { y: 0.36, color: DARK }), box(0.6, 0.2, 0.06, { y: 0.66, rx: -0.5, color: c.accent })],
+      sides: [...wheel(-1.02), ...wheel(0.42), ...wheel(1.2)],
+      track: { x: 0.9, h: 0.76, len: 2.9 },
+      muzzle: { x: 0, y: 0.1, z: -1.2 },
+      turretY: 1.46,
+      turretZ: -0.86,
+    };
+  },
   truck(c) {
     const wheel = (z) => [
       drum(0.36, 0.36, 0.26, 14, { z, rz: Math.PI / 2, color: TRACK_RGB }),
@@ -931,7 +971,7 @@ const BUILDS = {
   },
 };
 
-export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender", "hauler", "command", "transport", "truck"]);
+export const ENEMY_VIEW_KINDS = Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper", "aegis", "ram", "mender", "hauler", "command", "transport", "truck", "drone-truck"]);
 export const PLAYER_VIEW_KINDS = Object.freeze(["vanguard", "scout", "bastion"]);
 export const TANK_VIEW_KINDS = Object.freeze([...ENEMY_VIEW_KINDS, ...PLAYER_VIEW_KINDS]);
 export const OBJECTIVE_VIEW_KINDS = Object.freeze(["strongpoint", "winch", "battery", "gunboat", "convoy"]);
@@ -953,6 +993,7 @@ const KIND_INFO = Object.freeze({
   command: Object.freeze({ faction: "enemy", hull: [0.8, 0.8, 0.72], turret: [0.62, 0.63, 0.57], accent: hex(0xe0301c), scale: 1 }),
   transport: Object.freeze({ faction: "enemy", hull: [0.2, 0.26, 0.24], turret: [0.3, 0.37, 0.33], accent: hex(0xe8a41c), scale: 1 }),
   truck: Object.freeze({ faction: "enemy", hull: [0.24, 0.2, 0.12], turret: [0.62, 0.52, 0.3], accent: [0.3, 0.36, 0.2], scale: 1 }),
+  "drone-truck": Object.freeze({ faction: "enemy", hull: [0.36, 0.38, 0.4], turret: [0.74, 0.74, 0.7], accent: hex(0xf08a14), scale: 1 }),
   strongpoint: Object.freeze({ faction: "enemy", hull: DESERT_LOOK.clay, accent: hex(0x7a3b1c), scale: 1 }),
   winch: Object.freeze({ faction: "enemy", hull: FORECOURT_LOOK.gallery, accent: hex(0x3a3f4c), scale: 1 }),
   battery: Object.freeze({ faction: "enemy", hull: SIEGE_LOOK.ruin, accent: hex(0xa8321a), scale: 1 }),

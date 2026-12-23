@@ -4,10 +4,11 @@ import { callAir, crowdOf } from "./loadout.mjs";
 import { findPath } from "./nav.mjs";
 import { spawnPickup } from "./pickups.mjs";
 import { DIRECTOR, FIELD } from "./tuning.mjs";
+import { flightOf, raidFlight } from "./wasps.mjs";
 
 const EPS = 1e-9;
 
-export const FIELD_KINDS = Object.freeze(["airdrop", "shelling", "bombers", "hauler"]);
+export const FIELD_KINDS = Object.freeze(["airdrop", "shelling", "bombers", "hauler", "raid"]);
 
 function draw(field) {
   let t = (field.rng + 0x6d2b79f5) >>> 0;
@@ -51,6 +52,24 @@ function openSpot(sim) {
   return null;
 }
 
+function edgeSpot(sim) {
+  const { ctx, state } = sim;
+  const { origin, cell, columns, rows } = ctx.planner.nav;
+  const { start, inside } = FIELD.raid;
+  const p = state.player;
+  const base = draw(state.field) * Math.PI * 2;
+  const room = (from, step, low, high) => (step > EPS ? (high - from) / step : step < -EPS ? (low - from) / step : Infinity);
+  let best = null;
+  for (let k = 0; k < 8; k += 1) {
+    const x = Math.cos(base + (k * Math.PI) / 4);
+    const y = Math.sin(base + (k * Math.PI) / 4);
+    const reach = Math.min(start[1], room(p.x, x, origin[0] + inside, origin[0] + columns * cell - inside), room(p.y, y, origin[1] + inside, origin[1] + rows * cell - inside));
+    if (best === null || reach > best.reach) best = { x: p.x + x * reach, y: p.y + y * reach, reach };
+    if (reach >= start[0]) break;
+  }
+  return best;
+}
+
 function crowd(state) {
   const foes = state.enemies.filter((t) => t.sp > 0 && t.hidden !== true);
   return foes.length >= FIELD.bombers.foes ? crowdOf(foes, FIELD.bombers.crowd) : null;
@@ -73,6 +92,11 @@ const START = Object.freeze({
     if (target === null) return null;
     callAir(sim, target, events);
     return { x: target.x, y: target.y };
+  },
+  raid(sim, at, events) {
+    const { x, y } = edgeSpot(sim);
+    raidFlight(sim, x, y, FIELD.raid.count[sim.stage.level >= FIELD.raid.full ? 1 : 0], events);
+    return { x, y };
   },
   hauler(sim, at, events, hooks) {
     const { ctx, state } = sim;
@@ -134,6 +158,9 @@ const STEP = Object.freeze({
   },
   bombers(sim) {
     return sim.state.air === null;
+  },
+  raid(sim) {
+    return flightOf(sim.state, null) === null;
   },
   hauler(sim, live, at, events, hooks) {
     const tank = sim.state.enemies.find((t) => t.id === live.enemy);

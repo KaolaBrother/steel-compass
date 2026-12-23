@@ -26,10 +26,10 @@ function speck(i) {
   return [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, x, y, z, 1];
 }
 
-export function createFxBatch(scene, { name, geometry, material, cap, receiveShadow = false, renderOrder = 0 }) {
+export function createFxBatch(scene, { name, geometry, material, cap, castShadow = false, receiveShadow = false, renderOrder = 0 }) {
   const mesh = new InstancedMesh(geometry, material, cap);
   mesh.name = name;
-  mesh.castShadow = false;
+  mesh.castShadow = castShadow;
   mesh.receiveShadow = receiveShadow;
   if (renderOrder !== 0) mesh.renderOrder = renderOrder;
   for (let i = 0; i < cap; i += 1) mesh.setMatrixAt(i, speck(i));

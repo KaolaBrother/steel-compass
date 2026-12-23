@@ -104,7 +104,7 @@ export const OASIS_ENCOUNTER = Object.freeze({
   par: 145,
   medals: OASIS_MEDALS,
   aces: 0.09,
-  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler", "raid"]),
   phases: [
     {
       objective: {
@@ -125,10 +125,10 @@ export const OASIS_ENCOUNTER = Object.freeze({
       beats: [
         { id: "thirst", gates: ["northwest", "west"], trigger: { at: 0 }, units: [{ unit: "power", role: "assault", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "warband", gates: ["north", "northwest"], trigger: { at: 10 }, units: [{ unit: "command", sp: 6 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "basic", role: "assault", sp: 2, carrier: "repair" }] },
-        { id: "breachers", gates: ["northeast", "north"], trigger: { left: 3 }, units: [{ unit: "sapper", sp: 4 }, { unit: "power", role: "assault", sp: 4 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "breachers", gates: ["northeast", "north"], trigger: { left: 3 }, units: [{ unit: "sapper", sp: 4 }, { unit: "power", role: "assault", sp: 4 }, { unit: "drone-truck", sp: 6 }] },
         { id: "dune-riders", gates: ["northeast"], trigger: { left: 3 }, units: [{ unit: "fast", sp: 2 }, { unit: "ram", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "shield-camp", gates: ["west", "north"], trigger: { left: 3 }, units: [{ unit: "basic", role: "hunter", sp: 2 }, { unit: "aegis", sp: 6 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }] },
-        { id: "east-well", gates: ["northeast", "north"], trigger: { left: 3 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "mender", sp: 4 }, { unit: "power", role: "hunter", sp: 6 }] },
+        { id: "east-well", gates: ["northeast", "north"], trigger: { left: 3 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "drone-truck", sp: 6 }, { unit: "power", role: "hunter", sp: 6 }] },
         { id: "sand-rush", gates: ["north", "northeast"], trigger: { left: 3 }, units: [{ unit: "ram", sp: 2 }, { unit: "ram", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "heavy-shell" }] },
         { id: "last-drop", gates: ["northwest", "northeast"], trigger: { left: 3 }, units: [{ unit: "sapper", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "stragglers", gates: ["north", "west"], trigger: { left: 3 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }, { unit: "fast", sp: 2 }] },

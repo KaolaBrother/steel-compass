@@ -113,7 +113,7 @@ export const STAGE_05_ENCOUNTER = Object.freeze({
   par: 165,
   medals: STAGE_05_MEDALS,
   aces: 0.1,
-  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "bombers", "hauler", "raid"]),
   phases: [
     {
       objective: { kind: "breach", points: [BATTERY_W, BATTERY_E] },

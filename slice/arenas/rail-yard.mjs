@@ -125,7 +125,7 @@ export const RAIL_YARD_ENCOUNTER = Object.freeze({
   par: 185,
   medals: RAIL_YARD_MEDALS,
   aces: 0.12,
-  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler", "raid"]),
   phases: [
     {
       objective: { kind: "intercept", path: YARD_ROAD.map((p) => [...p]), guard: [-8.5, 1.4], count: 7, limit: 2, first: 8, gap: 9 },

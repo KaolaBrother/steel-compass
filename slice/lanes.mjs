@@ -198,7 +198,7 @@ function stepOutposts(state, tanks, events) {
     let own = 0;
     let foe = 0;
     for (const t of tanks) {
-      if (!(t.sp > 0) || t.strongpoint === true || t.fixed === true) continue;
+      if (!(t.sp > 0) || t.strongpoint === true || t.fixed === true || t.flies === true) continue;
       if ((t.x - outpost[0]) ** 2 + (t.y - outpost[1]) ** 2 > LANES.outpost.radius ** 2) continue;
       if (t.faction === "player") own += 1;
       else if (t.faction === "enemy") foe += 1;

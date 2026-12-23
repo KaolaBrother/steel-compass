@@ -8,7 +8,7 @@ import { sourceDigest } from "./models/bake.mjs";
 
 const UNITS = new URL("./models/units.glb", import.meta.url);
 const SOURCES = new URL("./models/src/", import.meta.url);
-const BUILT_VIEW_KINDS = ["command", "transport", "truck"];
+const BUILT_VIEW_KINDS = ["command", "transport", "truck", "drone-truck"];
 const BUDGET = { default: 4200, warden: 9000, marshal: 9000, crown: 12000 };
 const ROLES = new Set(["hull", "turret", "accent", "blade", ...Object.keys(UNIT_ROLE_COLORS)]);
 

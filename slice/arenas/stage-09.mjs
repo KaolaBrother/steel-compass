@@ -93,7 +93,7 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
   par: 185,
   medals: STAGE_09_MEDALS,
   aces: 0.13,
-  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler"]),
+  events: Object.freeze(["airdrop", "shelling", "bombers", "hauler", "raid"]),
   phases: [
     {
       objective: { kind: "escort", convoySp: 18, speed: 1.75, path: CONVOY.map((p) => [...p]) },
@@ -102,11 +102,11 @@ export const STAGE_09_ENCOUNTER = Object.freeze({
         { id: "harbour-watch", gates: ["north", "west"], trigger: { at: 0 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "fast", sp: 2 }] },
         { id: "quay-raid", gates: ["north"], trigger: { at: 8 }, units: [{ unit: "ram", sp: 2 }, { unit: "basic", role: "assault", sp: 2 }, { unit: "basic", role: "hunter", sp: 2, carrier: "support-charge" }] },
         { id: "mole-ambush", gates: ["mole"], trigger: { at: 18 }, units: [{ unit: "fast", sp: 2 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
-        { id: "breakwater", gates: ["mole", "west"], trigger: { progress: 0.25 }, units: [{ unit: "rail", sp: 4 }, { unit: "fast", sp: 2 }, { unit: "basic", role: "hunter", sp: 2 }] },
+        { id: "breakwater", gates: ["mole", "west"], trigger: { progress: 0.25 }, units: [{ unit: "rail", sp: 4 }, { unit: "fast", sp: 2 }, { unit: "drone-truck", sp: 6 }] },
         { id: "relief", gates: ["west", "northwest"], trigger: { progress: 0.45 }, units: [{ unit: "power", role: "assault", sp: 6 }, { unit: "aegis", sp: 6 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
         { id: "last-leg", gates: ["mole", "north"], trigger: { progress: 0.7 }, units: [{ unit: "mortar", sp: 4 }, { unit: "sapper", sp: 4 }, { unit: "basic", role: "assault", sp: 2, carrier: "shield" }] },
         { id: "jetty", gates: ["north", "west"], trigger: { left: 4 }, units: [{ unit: "basic", role: "assault", sp: 2 }, { unit: "mender", sp: 4 }, { unit: "basic", role: "hunter", sp: 2, carrier: "repair" }] },
-        { id: "quay-line", gates: ["northwest", "north"], trigger: { left: 4 }, units: [{ unit: "ram", sp: 2 }, { unit: "mortar", sp: 4 }, { unit: "fast", sp: 2 }] },
+        { id: "quay-line", gates: ["northwest", "north"], trigger: { left: 4 }, units: [{ unit: "ram", sp: 2 }, { unit: "drone-truck", sp: 6 }, { unit: "fast", sp: 2 }] },
         { id: "channel", gates: ["mole", "west"], trigger: { left: 4 }, units: [{ unit: "aegis", sp: 6 }, { unit: "mortar", sp: 4 }, { unit: "basic", role: "assault", sp: 2 }] },
       ],
     },

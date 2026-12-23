@@ -126,6 +126,7 @@ const FIELD_CALLS = Object.freeze({
   shelling: Object.freeze({ icon: "warning", tone: "info", text: "敌方炮击 · 避开红圈" }),
   bombers: Object.freeze({ icon: "missile", tone: "support", text: "友军空袭 · 轰炸机到了" }),
   hauler: Object.freeze({ icon: "enemy-hauler", tone: "player", text: "运输车出现 · 截下补给" }),
+  raid: Object.freeze({ icon: "drone", tone: "danger", text: "自爆无人机来袭 · 变红就躲" }),
 });
 
 const LANE_SIDES = new Set([null, "own", "foe"]);
@@ -550,6 +551,8 @@ function missionCallout(event) {
   }
   if (event.type === "captive-freed") return { icon: "heart", tone: "support", text: `${name}：多谢！我跟你走` };
   if (event.type === "command-destroyed") return { icon: "star", tone: "player", text: "指挥车没了 · 敌人慢下来了" };
+  if (event.type === "drones-launched") return { icon: "enemy-drone-truck", tone: "danger", text: `无人机车放出 ${event.count} 架自爆无人机` };
+  if (event.type === "drone-truck-destroyed") return { icon: "star", tone: "player", text: "无人机车没了 · 天上的也掉下来了" };
   if (event.type === "transport-opening") return { icon: "enemy-transport", tone: "info", text: "运兵车放下跳板了" };
   if (event.type === "truck-escaped") {
     const left = event.limit - event.escaped;

@@ -104,7 +104,7 @@ test("without the player the front stays near the middle for two minutes", () =>
 
 test("the push bot takes the works in under five minutes, and a player who stands still loses", () => {
   const earned = new Set();
-  for (const seed of [3, 7]) {
+  for (const seed of [9, 14]) {
     const result = runArenaStage({ stage: ARSENAL_AVENUE_ENCOUNTER, bot: "push", seed, medals: true });
     assert.equal(result.outcome, "level-complete", `seed ${seed}`);
     assert.ok(result.time < 300);

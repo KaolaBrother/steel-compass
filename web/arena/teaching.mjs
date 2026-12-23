@@ -65,6 +65,7 @@ const PICTURES = Object.freeze({
   "unit-command": () => svg(iconBody("enemy-command")),
   "unit-transport": () => svg(iconBody("enemy-transport")),
   "unit-truck": () => svg(iconBody("enemy-truck")),
+  "unit-drone-truck": () => svg(iconBody("enemy-drone-truck")),
   "mission-rescue": () => svg(
     `<ellipse cx="12" cy="17.4" rx="10" ry="4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4.4 2.6"/>` +
     `<g transform="translate(5.4 2.4) scale(0.55)">${iconBody("tank")}</g>`,
@@ -75,6 +76,7 @@ const PICTURES = Object.freeze({
   ),
   ace: () => svg(iconBody("crown")),
   "boss-hive": () => svg(iconBody("drone")),
+  wasp: () => svg(iconBody("drone")),
   "boss-hive-shore": () => svg(
     `<path d="M2.5 19 q3 -2.4 6 0 t6 0" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
     `<path d="M4 14.5 h11 l2.4 -4 h-15 Z"/>` +
@@ -230,6 +232,8 @@ export const ARENA_HINTS = Object.freeze({
   "unit-command": Object.freeze({ art: "unit-command", touch: "指挥车 · 圈里的敌人又快又猛，先打它", fine: "指挥车 · 圈里的敌人又快又猛，先打它" }),
   "unit-transport": Object.freeze({ art: "unit-transport", touch: "运兵车 · 一靠近就放出三辆坦克，趁早打", fine: "运兵车 · 一靠近就放出三辆坦克，趁早打" }),
   "unit-truck": Object.freeze({ art: "unit-truck", touch: "卡车 · 不开炮，别让它跑到出口", fine: "卡车 · 不开炮，别让它跑到出口" }),
+  "unit-drone-truck": Object.freeze({ art: "unit-drone-truck", touch: "无人机车 · 隔一阵放一批自爆无人机，先找到它打掉", fine: "无人机车 · 隔一阵放一批自爆无人机，先找到它打掉" }),
+  wasp: Object.freeze({ art: "wasp", touch: "自爆无人机 · 变红就要冲下来，横着开躲过去", fine: "自爆无人机 · 变红就要冲下来，横着开躲过去" }),
   "mission-rescue": Object.freeze({ art: "mission-rescue", touch: "被困队友 · 打掉守军，停在光圈里救他", fine: "被困队友 · 打掉守军，停在光圈里救他" }),
   "mission-road": Object.freeze({ art: "mission-road", touch: "公路 · 卡车顺着箭头开，守在路上打", fine: "公路 · 卡车顺着箭头开，守在路上打" }),
   ace: Object.freeze({ art: "ace", touch: "王牌 · 头顶发光，更难打，击毁必掉补给", fine: "王牌 · 头顶发光，更难打，击毁必掉补给" }),
@@ -279,6 +283,7 @@ const UNIT_HINTS = Object.freeze({
   command: "unit-command",
   transport: "unit-transport",
   truck: "unit-truck",
+  "drone-truck": "unit-drone-truck",
 });
 
 const PROP_HINTS = Object.freeze({
@@ -639,6 +644,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
         }
       }
       if (e.type === "duel-commitment-started" && e.kind === "swarm") open("boss-hive", { kind: "tank", id: e.enemy }, timing.queueSeconds);
+      if (e.type === "wasp-marked") open("wasp", { kind: "tank", id: e.enemy }, timing.queueSeconds);
       if (e.type === "hive-landing") open("boss-hive-shore", { kind: "world", id: "landing", x: e.x, y: e.y }, timing.queueSeconds);
       if ((e.type === "prop-triggered" || e.type === "prop-settled") && PROP_HINTS[e.kind] !== undefined && arena?.props?.[e.prop]?.mined !== true) {
         open(PROP_HINTS[e.kind], eventAnchor(e, arena, `prop:${e.prop}`), timing.queueSeconds);

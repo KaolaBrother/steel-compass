@@ -106,7 +106,7 @@ export const TWIN_GORGE_ENCOUNTER = Object.freeze({
   par: 150,
   medals: TWIN_GORGE_MEDALS,
   aces: 0.09,
-  events: Object.freeze(["airdrop", "bombers", "shelling"]),
+  events: Object.freeze(["airdrop", "bombers", "raid"]),
   phases: [
     {
       objective: {

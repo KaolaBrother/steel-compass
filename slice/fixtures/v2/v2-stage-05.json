@@ -1019,11 +1019,11 @@
           "rng": 3292829058,
           "plan": [
             {
-              "kind": "bombers",
+              "kind": "hauler",
               "at": 21.610176644288003
             },
             {
-              "kind": "shelling",
+              "kind": "bombers",
               "at": 49.216795469168574
             }
           ],

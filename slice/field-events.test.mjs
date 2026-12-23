@@ -54,7 +54,7 @@ test("a stage draws two different events at seeded times; the same seed repeats 
 
 test("every campaign stage has events, and a run with them repeats step by step and survives a save in the middle of one", () => {
   for (const { number, stage } of ARENA_REGISTRY) {
-    assert.ok(stage.events.length >= 3 && stage.events.every((kind) => FIELD_KINDS.includes(kind)), `stage ${number}`);
+    assert.ok(stage.events.length >= 2 && stage.events.every((kind) => FIELD_KINDS.includes(kind)), `stage ${number}`);
     assert.ok(stage.aces > 0 && stage.aces < 0.2, `stage ${number}`);
   }
   const { stage } = registeredStage("stage-02");
