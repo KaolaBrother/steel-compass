@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Group } from "@vrpai/sdk";
-import { ARENA_VIEW, FIRE } from "../slice/tuning.mjs";
+import { ARENA_VIEW } from "../slice/tuning.mjs";
 import { STAGE_02_ENCOUNTER } from "../slice/arenas/stage-02.mjs";
 import { STAGE_03_ENCOUNTER } from "../slice/arenas/stage-03.mjs";
 import { COURTYARD_LOOK } from "./arena/courtyard.mjs";
@@ -299,29 +299,6 @@ test("a slim view draws a tank in two meshes with the vertices of the four", () 
   assert.equal(slim.root.position.x, 3);
   const pool = createTankPool({ scene: new Group(), size: 3, stock: 3, slim: true });
   assert.equal(pool.acquire({ kind: "basic", id: 5 }).meshes.length, 2);
-});
-
-test("a barrel glint mounts on the turret muzzle for FIRE.glint seconds then hides", () => {
-  for (const kind of TANK_VIEW_KINDS) {
-    const view = createTankView({ kind, id: 1 });
-    assert.equal(view.glintMesh, null);
-    view.glint();
-    const mesh = view.glintMesh;
-    assert.ok(mesh, `${kind} arms a glint`);
-    assert.equal(mesh.parent, view.turret, `${kind} glint rides the turret`);
-    assert.equal(view.meshes.length, B.tankMeshes);
-    assert.ok(Number.isFinite(mesh.position.x) && Number.isFinite(mesh.position.y) && Number.isFinite(mesh.position.z));
-    view.update(FIRE.glint / 2);
-    assert.equal(view.glintMesh, mesh, `${kind} glint survives half its window`);
-    view.update(FIRE.glint);
-    assert.equal(view.glintMesh, null, `${kind} glint expires`);
-    assert.equal(mesh.visible, false, `${kind} glint hides`);
-    assert.equal(view.meshes.length, B.tankMeshes);
-  }
-  const view = createTankView({ kind: "basic", id: 2 });
-  view.glint();
-  view.reskin("fast", 3);
-  assert.equal(view.glintMesh, null, "reskin drops a live glint");
 });
 
 test("a paint recolours only a player hull, at once, and never the shape", () => {

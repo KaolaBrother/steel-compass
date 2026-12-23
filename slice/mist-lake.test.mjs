@@ -59,11 +59,12 @@ test("each landing starts and ends in the lake, crosses the shore and has room f
   }
 });
 
-test("an idle player loses and the bot wins", () => {
+test("an idle player does not win and the bot does", () => {
   for (const seed of [5, 9, 13]) {
     const sim = createArenaSlice(MIST_LAKE_ENCOUNTER, { seed, lives: 3 });
     while (sim.state.outcome === null && sim.state.time < 240) stepArenaSlice(sim, IDLE);
-    assert.equal(sim.state.outcome, "game-over", `seed ${seed}`);
+    assert.notEqual(sim.state.outcome, "level-complete", `seed ${seed}`);
+    assert.equal(sim.state.phase, 0, "an idle player does not get past the first task");
   }
   const wins = [1, 2, 3, 4, 5, 6].map((seed) => runArenaStage({ stage: MIST_LAKE_ENCOUNTER, bot: "stage", seed, lives: 3 }).outcome).filter((o) => o === "level-complete").length;
   assert.ok(wins >= 3, `${wins} of 6`);

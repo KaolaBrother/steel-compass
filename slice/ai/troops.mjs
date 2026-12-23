@@ -2,7 +2,7 @@ import { navCellIndex } from "../arena/compile.mjs";
 import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
 import { COMPANIONS, SIM, TANK, TROOPS, difficultyPace } from "../tuning.mjs";
 import { canSee } from "./perception.mjs";
-import { createNavigator, faceMove, hazardEscape, navigate } from "./steering.mjs";
+import { braceTurn, createNavigator, faceMove, hazardEscape, navigate } from "./steering.mjs";
 
 export const TROOP_ORDERS = Object.freeze(["march", "follow", "guard", "post"]);
 
@@ -160,8 +160,9 @@ export function thinkTroops(ctx, troops, own, tanks, { time, step, leader = null
     if (troop.order.kind === "post") continue;
     const goal = hazardEscape(ctx.planner, tank) ?? goalOf(ctx.planner, troop, tank, tanks, target, leader, front);
     let move = navigate(ctx.planner, ctx.world, troop.navigator, tank, tanks, goal, time, step, events);
-    if (!move && target !== null) move = faceMove(tank, target.x - tank.x, target.y - tank.y);
-    actions.set(tank.id, { move: move ?? { x: 0, y: 0 }, aim: null, fire: aim.fire, special: null });
+    const facing = !move && target !== null;
+    if (facing) move = faceMove(tank, target.x - tank.x, target.y - tank.y);
+    actions.set(tank.id, { move: move ?? { x: 0, y: 0 }, aim: null, fire: aim.fire, special: null, ...(facing ? braceTurn(tank) : null) });
   }
   return actions;
 }

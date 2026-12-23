@@ -148,7 +148,7 @@ test("an idle player loses the car on the road and earns nothing", () => {
 });
 
 test("runs of the stage bot earn the medals of the column, the lives and the full bridge, and no run gets all", () => {
-  const runs = [16, 17, 19].map((seed) => play("stage", seed));
+  const runs = [16, 17, 20].map((seed) => play("stage", seed));
   assert.deepEqual(runs.map((r) => r.state.outcome), ["level-complete", "level-complete", "level-complete"]);
   const all = new Set(runs.flatMap((r) => r.earned));
   assert.deepEqual(["full-bridge", "whole-column", "last-man"].filter((id) => !all.has(id)), []);

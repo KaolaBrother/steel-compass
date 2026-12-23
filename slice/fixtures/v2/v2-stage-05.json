@@ -552,19 +552,19 @@
               "id": 19,
               "owner": 3,
               "faction": "enemy",
-              "x": -0.597248913847172,
-              "y": -2.38523199575023,
+              "x": 0.9997543606638252,
+              "y": 3.2410635196892885,
               "h": 0,
-              "dx": -0.3002723709438202,
-              "dy": -0.9538535019843335,
-              "speed": 14,
+              "dx": -0.33661960220993187,
+              "dy": -0.9416407188562034,
+              "speed": 10,
               "damage": 2,
               "radius": 0.12,
               "originTier": 0,
               "tier": 0,
               "bounces": 1,
               "pierced": -1,
-              "range": 43.19999999999993,
+              "range": 49.50000000000015,
               "bounced": false,
               "bounceDamage": 1,
               "frontShift": 0,
@@ -886,12 +886,12 @@
           "mineCharges": 0,
           "drone": {
             "on": false,
-            "lastHit": 13.549999999999999,
-            "next": 23.549999999999997
+            "lastHit": 14.1,
+            "next": 24.1
           },
           "plate": {
             "on": false,
-            "lastHit": 13.549999999999999
+            "lastHit": 14.1
           },
           "burstLeft": 0,
           "burstPending": 0,

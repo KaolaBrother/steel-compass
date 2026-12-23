@@ -24,6 +24,7 @@ function derive(hull) {
       turnSlow: stepRotation(hull.turnRate * (1 + (hull.slowTurnBoost ?? DRIVE.slowTurnBoost)) * DEG * SIM.dt),
       turret: stepRotation(hull.turretRate * DEG * SIM.dt),
       factored: new Map(),
+      eased: new Map(),
     };
     derivedHulls.set(hull, d);
   }
@@ -219,6 +220,15 @@ function turretStep(d, hull, f) {
   return r;
 }
 
+function easedTurn(d, hull, f) {
+  let r = d.eased.get(f);
+  if (!r) {
+    r = stepRotation(hull.turnRate * f * DEG * SIM.dt);
+    d.eased.set(f, r);
+  }
+  return r;
+}
+
 export function slewTurret(tank, ax, ay) {
   const l = Math.sqrt(ax * ax + ay * ay);
   if (l === 0) return true;
@@ -254,7 +264,7 @@ export function driveTank(world, tank, action) {
     } else {
       if (!behind) tank.reverseTimer = 0;
       const speed = Math.sqrt(tank.vx * tank.vx + tank.vy * tank.vy);
-      const rot = speed < DRIVE.slowTurnBelow * top ? d.turnSlow : d.turn;
+      const rot = action.turn !== undefined ? easedTurn(d, hull, action.turn) : speed < DRIVE.slowTurnBelow * top ? d.turnSlow : d.turn;
       turnToward(heading, tank.fx, tank.fy, dx, dy, rot.cos, rot.sin);
       tank.fx = heading.x;
       tank.fy = heading.y;

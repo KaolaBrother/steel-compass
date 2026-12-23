@@ -173,6 +173,22 @@ alike; until then it drives closer, and on a stage with troops it fires on a fri
 meanwhile. A sniper keeps the full range, so a shot from beyond the screen
 always comes from the one unit that is announced for it.
 
+Enemy fire leaves the player room to dodge (#233). A gun takes its direction at the start of the
+wind-up before the shot (`FIRE.glint`) and keeps it: the shell leaves along that line, whatever the
+player does in the meantime. The direction is a guess. It counts on a share of the player's speed between the
+two values of `FIRE.guess.lead` and is off to one side by up to `FIRE.guess.spread`; both are drawn
+from the tank's id and the step, so a replay misses the same way. Enemy tank shells fly at 10 to
+12 m/s and boss shells at 12 to 13 m/s, so a turn during the wind-up gets the tank out of the line. A
+gun that aims at anybody else (a friend, a turret, a beacon) follows its target to the shot and leads
+it exactly. The number of enemies that may fire at the same time is unchanged; the reload
+is a little shorter, which keeps the pressure up.
+
+A heavy tank can be flanked (#233). Its front turns shells away, so its sides must be within reach:
+while it only turns on the spot to face somebody, its hull turns at `ROLES.bulwark.turn` of the usual
+rate (`braceTurn` in [`slice/ai/steering.mjs`](../slice/ai/steering.mjs)), and its turret is slower than
+its hull. On the road it steers as before. A stage 8 twin braces only when its partner is gone, because
+the pair guards its flanks together.
+
 No enemy waits where nothing happens (#226). A mortar without a young fix leaves its firing spot and
 drives towards the player until somebody sees them again; a sniper that has seen nobody for
 `ROLES.sniper.wait` seconds takes another spot; an assault tank that guards ground looks for a lost
@@ -378,6 +394,10 @@ tier caps the kit's pools, and the Low tier keeps every layer. A barrel's dust d
 damage radius. The scorch and track marks lie 28–44 mm above the ground, over every painted
 ground layer (26 mm at most). The camera's near plane sits at 4 m, so one depth step stays under
 0.3 mm at the far edge of a portrait phone or iPad screen and the marks never fight the ground.
+
+An enemy shell is one glowing red-orange comet, a round head that runs out into its tail
+([`web/shell-fx.mjs`](../web/shell-fx.mjs)), twice as wide as the player's, so it reads on sand, snow
+and at night.
 
 Three enemy trucks change what the player shoots first; their numbers sit in `SPECIALISTS` and
 [`slice/specialists.mjs`](../slice/specialists.mjs) steps them. The **aegis** truck follows its
@@ -765,13 +785,13 @@ simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
   score and lives between stages and restarts from stage 1 after game over.
 - **Difficulty.** The main menu toggles 简单 (Easy) and 标准 (Standard, the default);
   the values are `DIFFICULTY` in [`slice/tuning.mjs`](../slice/tuning.mjs). Easy starts a
-  stage with 2 more lives, slows enemy reloads ×1.6, lengthens the barrel glint ×1.8, slows
+  stage with 2 more lives, slows enemy reloads ×1.6, lengthens the wind-up before a shot (`FIRE.glint`) ×1.8, slows
   enemy driving to 0.8 and turret slew to 0.7, and lets one enemy hold a fire token at a time
   with twice the token cooldown. The three bosses take the same pace: their hulls, turrets,
   missiles and the Crown's beam sweep slow by those factors, every committed warning (the lock
   before a shot or a charge, the missile, beam and shelling warnings) lasts ×1.8, and the pause
-  and recovery between attacks last ×1.6. The barrel glint and the off-screen arrow pulse last
-  as long as the wind-up they announce. Standard changes nothing. The Gauntlet is always
+  and recovery between attacks last ×1.6. The turret-servo sound and the pulse of the off-screen
+  arrow announce the wind-up, and the pulse lasts as long as it does; nothing is drawn at the barrel (#233). Standard changes nothing. The Gauntlet is always
   Standard.
 - **Score.** Kills pay their unit value; a kill within four seconds of the previous kill
   raises a multiplier from ×1 up to ×5, and the bosses pay 2,000–5,000. Only the surplus

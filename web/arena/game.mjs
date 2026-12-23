@@ -1016,11 +1016,7 @@ async function main() {
     if (!live.has(playerView.id) && playerView.inScene) playerView.park();
     for (const [id, view] of [...pool.active]) if (!live.has(id)) pool.release(view);
     for (const e of events) {
-      if (e.type === "shot-fired" && e.kind !== "drone") {
-        tankViewOf(e.owner)?.recoil();
-      } else if (e.type === "barrel-glint") {
-        tankViewOf(e.owner)?.glint(e.lead);
-      }
+      if (e.type === "shot-fired" && e.kind !== "drone") tankViewOf(e.owner)?.recoil();
     }
     playerView.update(seconds);
     for (const view of pool.active.values()) view.update(seconds);

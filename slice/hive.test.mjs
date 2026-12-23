@@ -244,6 +244,16 @@ test("each shell of the hive is announced by a glint and flies where the glint p
   assert.ok(Math.abs(shot.at - glint.at - FIRE.glint) < 0.05);
 });
 
+test("a long glint may overlap the next shell of a burst, on easy too", () => {
+  for (const difficulty of ["normal", "easy"]) {
+    const { sim } = begun({ difficulty });
+    stand(sim, 7, 15);
+    boss(sim).hive.attack = { kind: "shot", stage: "aim", t: 0, aim: HIVE.shot.aim, shots: [0, HIVE.shot.gap, 2 * HIVE.shot.gap], fired: 0, glints: 0, lock: null };
+    const log = run(sim, HIVE.shot.aim + 3 * HIVE.shot.gap).filter((e) => e.owner === boss(sim).id);
+    assert.equal(log.filter((e) => e.type === "shot-fired").length, 3, difficulty);
+  }
+});
+
 test("the fight survives a snapshot with the swarm in the air and runs mirrored", () => {
   const { sim } = begun();
   stand(sim, 24, 12);

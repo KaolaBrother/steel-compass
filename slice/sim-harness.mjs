@@ -1138,7 +1138,7 @@ function createStageSweep(sim) {
   const outline = sim.ctx.compiled.outline;
   const r2 = 2 * TANK.radius;
   const stall = new Map();
-  const glintAt = new Map();
+  const glints = new Set();
   const w = { maxStall: 0, stallId: null, outside: 0, maxOverlap: 0, overlapSteps: 0, tokenMax: 0, tokenOver: 0, specialOver: 0, glintOver: 0, enemyShots: 0, stalls: 0, cap: sim.state.squad.cap };
   return {
     step(s, events) {
@@ -1146,11 +1146,11 @@ function createStageSweep(sim) {
       const step = state.step - 1;
       const time = step * STEP.dt;
       for (const e of events) {
-        if (e.type === "barrel-glint") glintAt.set(e.owner, step);
+        if (e.type === "barrel-glint") glints.add(`${e.owner}:${step}`);
         else if (e.type === "enemy-stalled") w.stalls += 1;
         else if (e.type === "shot-fired" && e.source === "enemy" && typeof e.owner === "number" && e.special === undefined) {
           w.enemyShots += 1;
-          if (glintAt.get(e.owner) !== step - GLINT_STEPS) w.glintOver += 1;
+          if (!glints.has(`${e.owner}:${step - GLINT_STEPS}`)) w.glintOver += 1;
         }
       }
       const tanks = state.alive ? [state.player, ...state.enemies] : state.enemies;

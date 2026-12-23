@@ -346,7 +346,7 @@ function stepShot(state, t, events, at) {
   while (a.fired < a.shots.length && a.t >= a.aim + a.shots[a.fired] - EPS) {
     fireShell(state.shells, t, events, { at, dx: a.lock[0], dy: a.lock[1], damage: HIVE.shell.damage, speed: HIVE.shell.speed });
     a.fired += 1;
-    if (a.fired < a.shots.length) a.lock = null;
+    if (a.fired < a.shots.length && a.glints === a.fired) a.lock = null;
   }
   if (a.fired >= a.shots.length) Object.assign(a, { stage: "recover", t: 0 });
   return false;

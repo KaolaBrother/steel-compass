@@ -203,7 +203,7 @@ test("a threat is ahead when the nearest visible enemy in range sits inside the 
   assert.equal(threatAhead(me, [me, at(180, 12, 2), at(0, 6, 3)], null), true, "the nearest enemy is ahead");
 });
 
-test("an enemy gun glints for 0.3 s before every shot and waits for its sight delay", () => {
+test("an enemy gun glints for FIRE.glint seconds before every shot and waits for its sight delay", () => {
   const world = createWorld(OPEN);
   const enemy = tank(world, 2, "enemy", "basic", 0, 0, 0, 1);
   const player = tank(world, 1, "player", "player", 0, 12);
@@ -233,4 +233,63 @@ test("an enemy gun glints for 0.3 s before every shot and waits for its sight de
   }
   assert.equal(fired, false);
   assert.equal(cancel.glint, 0);
+});
+
+function volley(unit, { vx = 0, y = 10, id = 2, turnAt = null, mark = "player" } = {}) {
+  const rows = [];
+  for (let k = 0; k < 60; k += 1) {
+    const world = createWorld(OPEN);
+    const ctx = createBallistics(OPEN, world);
+    const state = createShellState();
+    const enemy = tank(world, id, "enemy", unit, 0, 0, 0, 1);
+    const target = tank(world, 1, "player", mark, vx === 0 ? 0 : -6, y, 1, 0);
+    target.invincible = Infinity;
+    target.vx = vx;
+    const fc = createFireControl();
+    const row = { hit: false, aims: [] };
+    let glintAt = null;
+    for (let step = 0; step < 6 / SIM.dt; step += 1) {
+      const at = (step + k * 997) * SIM.dt;
+      const events = [];
+      if (turnAt !== null && glintAt !== null && step - glintAt === Math.round(turnAt / SIM.dt)) target.vx = -vx;
+      target.x += target.vx * SIM.dt;
+      const shot = !row.shell && stepEnemyGun(fc, enemy, { target, fire: true, ready: step > 5 }, { events, at });
+      if (events.some((e) => e.type === "barrel-glint")) glintAt = step;
+      if (glintAt !== null && !row.shell) row.aims.push([fc.sx, fc.sy]);
+      if (shot) row.shell = fireShell(state, enemy, events, { at });
+      stepShells(ctx, state, [enemy, target], events, { at });
+      if (events.some((e) => e.type === "armour-hit" && e.target === 1)) row.hit = true;
+      if (row.shell && state.shells.length === 0) break;
+    }
+    rows.push({ ...row, dir: [row.shell.dx, row.shell.dy] });
+  }
+  return { rows, share: rows.filter((r) => r.hit).length / rows.length };
+}
+
+test("an enemy commits to one direction when the glint starts and does not follow the player after it", () => {
+  for (const { aims, dir } of volley("basic", { vx: 6.5, turnAt: 0.1 }).rows) {
+    for (const aim of aims) assert.deepEqual(aim, aims[0]);
+    assert.ok(angleBetween(dir[0], dir[1], aims[0][0], aims[0][1]) < 1, "the shell leaves along the committed line");
+  }
+});
+
+test("enemy fire leaves the player room: a still tank is hit mostly, a straight drive sometimes, a turn at the glint hardly ever", () => {
+  for (const unit of ["basic", "power"]) {
+    const still = volley(unit, { y: 14 }).share;
+    const straight = volley(unit, { vx: 6.5 }).share;
+    const turned = volley(unit, { vx: 6.5, turnAt: 0.25 }).share;
+    assert.ok(still >= 0.6 && still < 1, `${unit} still ${still}`);
+    assert.ok(straight >= 0.1 && straight <= 0.5, `${unit} straight ${straight}`);
+    assert.ok(turned <= 0.1, `${unit} turned ${turned}`);
+  }
+});
+
+test("the aim error is for the player alone: a gun leads any other tank exactly", () => {
+  assert.equal(volley("basic", { vx: 4, mark: "power" }).share, 1);
+});
+
+test("the same shot misses the same way again", () => {
+  const once = volley("basic", { vx: 6.5 }).rows.map((r) => r.dir);
+  assert.deepEqual(volley("basic", { vx: 6.5 }).rows.map((r) => r.dir), once);
+  assert.ok(new Set(once.map((d) => d[0].toFixed(3))).size > 40, "and two shots rarely miss alike");
 });

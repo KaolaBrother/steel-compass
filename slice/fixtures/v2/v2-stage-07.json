@@ -3,7 +3,7 @@
   "kind": "campaign",
   "screen": "play",
   "level": 7,
-  "score": 900,
+  "score": 600,
   "lives": 3,
   "medalEvents": [],
   "arena": {
@@ -17,7 +17,7 @@
       "revision": "a06f4a5facd1782b"
     },
     "revision": "a5b97b8240072226",
-    "score": 900,
+    "score": 600,
     "lives": 3,
     "seed": 107,
     "loadout": {
@@ -51,14 +51,14 @@
         "time": 8,
         "outcome": null,
         "cause": null,
-        "score": 900,
+        "score": 600,
         "livesLost": 0,
         "tally": {
           "kills": {
             "basic": 3
           },
-          "chainBonus": 600,
-          "bestChain": 5
+          "chainBonus": 300,
+          "bestChain": 3
         },
         "player": {
           "id": 0,
@@ -79,7 +79,7 @@
           "unit": "player",
           "armor": "medium",
           "gun": "cannon",
-          "sp": 8,
+          "sp": 7,
           "spMax": 8,
           "invincible": 0,
           "invincibleSource": null,
@@ -89,7 +89,7 @@
             "grip": false,
             "slope": false,
             "turret": 1,
-            "reload": 0.6,
+            "reload": 1,
             "reloadCard": 1,
             "burst": 1,
             "frontShift": 0,
@@ -617,12 +617,12 @@
           "mineCharges": 0,
           "drone": {
             "on": false,
-            "lastHit": 0,
-            "next": 10
+            "lastHit": 7.583333333333333,
+            "next": 17.583333333333332
           },
           "plate": {
             "on": false,
-            "lastHit": 0
+            "lastHit": 7.583333333333333
           },
           "burstLeft": 0,
           "burstPending": 0,
@@ -630,12 +630,12 @@
           "abilityWas": false,
           "momentum": {
             "chain": {
-              "multiplier": 5,
+              "multiplier": 2,
               "lastKillAt": 7.8999999999999995
             },
             "overdrive": {
-              "active": true,
-              "until": 13.899999999999999
+              "active": false,
+              "until": 0
             },
             "support": 5
           }

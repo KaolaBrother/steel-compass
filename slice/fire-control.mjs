@@ -207,10 +207,35 @@ export function aimAt(fc, tank, order) {
   return fc.solved;
 }
 
+function chance(id, step, salt) {
+  let v = Math.imul((id + 1) ^ Math.imul(salt, 0x9e3779b1), 0x85ebca6b) ^ Math.imul(step + 1, 0xc2b2ae35);
+  v = Math.imul(v ^ (v >>> 15), 0x2c1b3c6d);
+  v = Math.imul(v ^ (v >>> 12), 0x297a2d39);
+  return ((v ^ (v >>> 15)) >>> 0) / 4294967296;
+}
+
+function commit(fc, tank, target, at) {
+  const { lead, spread } = FIRE.guess;
+  const wait = fc.glint * SIM.dt;
+  const step = Math.round((at ?? 0) / SIM.dt);
+  const share = lead[0] + (lead[1] - lead[0]) * chance(tank.id, step, 1);
+  const vx = (target.vx ?? 0) * share;
+  const vy = (target.vy ?? 0) * share;
+  if (!intercept(solution, tank.x, tank.y, target.x + vx * wait, target.y + vy * wait, vx, vy, gunOf(tank).speed)) return;
+  const off = spread * (2 * chance(tank.id, step, 2) - 1);
+  const x = solution.x - solution.y * off;
+  const y = solution.y + solution.x * off;
+  const l = Math.sqrt(x * x + y * y);
+  fc.sx = x / l;
+  fc.sy = y / l;
+}
+
 export function stepEnemyGun(fc, tank, order, view = {}) {
   tickReload(fc);
-  const solved = aimAt(fc, tank, order);
-  const wants = order.fire === true && solved;
+  const atPlayer = order.target?.unit === "player";
+  const locked = atPlayer && fc.glint > 0 && order.fire === true;
+  if (locked) slewTurret(tank, fc.sx, fc.sy);
+  const wants = locked || (aimAt(fc, tank, order) && order.fire === true);
   const pace = view.pace ?? null;
   if (fc.glint > 0) {
     if (!wants) {
@@ -225,6 +250,7 @@ export function stepEnemyGun(fc, tank, order, view = {}) {
   }
   if (!wants || order.ready === false || fc.reload > 0 || !aligned(tank, fc.sx, fc.sy)) return false;
   fc.glint = pace ? Math.round((FIRE.glint * pace.glint) / SIM.dt) : GLINT_STEPS;
+  if (atPlayer) commit(fc, tank, order.target, view.at);
   view.events?.push({
     type: "barrel-glint",
     at: view.at ?? null,
