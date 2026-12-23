@@ -218,11 +218,12 @@ tank. [`slice/launch-tower.mjs`](../slice/launch-tower.mjs) finds its place once
 ground 4.5–11 m from the beacon, from the own headquarters in a push and from the start
 elsewhere, clear of walls, water, ramps, props and marks, and off the roads that the waves and the
 convoy use. The tower is scenery without a solid, so it stops neither a tank, a shell nor a sight
-line, and no state field or hash carries it. A strike fires ten missiles in under three seconds at
-the enemy nearest the objective first, at most `SUPPORT.share` damage on one tank before the next
-gets its turn; a missile whose target dies picks a new one, and a started salvo goes on while the
-player's tank is out. The card 值守发射 (`UPGRADES.towerWatch`) makes the tower fire three to five
-missiles by itself every 16 to 10 s, without a charge and only when there is something to hit.
+line, and no state field or hash carries it. A strike fires ten missiles of half a point of damage
+in under three seconds at the enemy nearest the objective first, at most `SUPPORT.share` damage on
+one tank before the next gets its turn; a missile whose target dies picks a new one, and a started
+salvo goes on while the player's tank is out. The card 值守发射 (`UPGRADES.towerWatch`) makes the
+tower fire three to five missiles of one point by itself every 16 to 10 s, without a charge and only
+when there is something to hit.
 
 The turret support (#229) stands a gun in front of the player's tank for one charge. It costs no
 stars: 扳手 hands it over at the start of chapter two, with the same gate as the companion (#226).
@@ -724,6 +725,8 @@ road map in the stage file (`own`, `foe`, `lanes`); `slice/lanes.mjs` runs the w
 - Troops march two abreast, stand behind a stopped friend instead of pushing it, spread out where
   the road ends, and stop to shoot at whatever they see. Without the player the front holds near the
   middle; the player decides which road breaks.
+- A friend's shell does half of its gun's damage (`TROOPS.friend`), so the fight stays the player's.
+  Enemy troops and the player's turrets hit with the whole gun.
 - Troops, structures and friends are ordinary tanks with `troop: true` or `strongpoint: true` and a
   `faction`, so ballistics, armour, repair and saves treat them like any other. Friends live in
   `state.allies`; the player's shells pass their own side.
@@ -742,7 +745,7 @@ moves. The numbers live in `COMPANIONS`, the choice is `companion` in the loadou
 
 | | 麻雀 Sparrow | 扳手 Wrench | 铁砧 Anvil |
 | --- | --- | --- | --- |
-| Tank, health points | light, 8 | medium, 8 | heavy, 18 |
+| Tank, health points | light, 16 | medium, 16 | heavy, 32 |
 | Joins after the stage before | `south-gate` | `stage-03` | `oasis` |
 | Skill | marks the enemy it aims at | repairs | draws fire |
 
@@ -756,9 +759,12 @@ moves. The numbers live in `COMPANIONS`, the choice is `companion` in the loadou
   the beacon every 9 s, else the most damaged turret, friend or own base every 4 s. The launch tower
   has no health, so there is nothing to repair on it.
 - **Draw.** An enemy within 9 m that sees the Anvil aims at it instead of the player.
-- **Fall and return.** A destroyed companion drives in again at the player's start after 25 s, with a
-  warning 3 s before. It costs no life and is no lost ally: it raises `companion-down`, never
-  `ally-destroyed`. The player's shells pass it, and its kills score for the player.
+- **Fire.** A companion's shell does 0.7 of its gun's damage (`COMPANIONS.damage`).
+- **Fall and return.** A destroyed companion drives in again from the base after 10 s, with a warning
+  3 s before. The base is the own headquarters in a lane battle, the beacon where one is defended and
+  the player's start elsewhere, the place the launch tower stands by. It costs no life and is no lost
+  ally: it raises `companion-down`, never `ally-destroyed`. The player's shells pass it, and its kills
+  score for the player.
 - **Rest.** After 15 s without any input the companion stops shooting, marking and repairing, so a
   player who does nothing is not carried.
 - **Who is there.** A companion opens when the stage before its own is cleared; while a stage is not in

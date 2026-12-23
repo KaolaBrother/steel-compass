@@ -1,6 +1,6 @@
 import { navCellIndex } from "../arena/compile.mjs";
 import { createFireControl, stepEnemyGun } from "../fire-control.mjs";
-import { COMPANIONS, SIM, TANK, TROOPS, difficultyPace } from "../tuning.mjs";
+import { COMPANIONS, GUNS, SIM, TANK, TROOPS, difficultyPace } from "../tuning.mjs";
 import { canSee } from "./perception.mjs";
 import { braceTurn, createNavigator, faceMove, hazardEscape, navigate } from "./steering.mjs";
 
@@ -181,6 +181,12 @@ export function fireTroops(troops, own, { time, events, difficulty = null, moral
     if (stepEnemyGun(troop.fc, tank, troop.aim, { events, at: time, pace: { reload: drag, glint: tank.faction === "enemy" && pace ? pace.glint : 1 } })) shooters.push(tank);
   }
   return shooters;
+}
+
+export function troopDamage(tank) {
+  const { damage } = GUNS[tank.gun];
+  if (tank.faction === "enemy" || tank.fixed === true) return damage;
+  return damage * (tank.companion === undefined ? TROOPS.friend : COMPANIONS.damage);
 }
 
 export function troopSpot(x, y, fx, fy, k) {

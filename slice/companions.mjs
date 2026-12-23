@@ -1,7 +1,7 @@
 import { navCellIndex } from "./arena/compile.mjs";
 import { rampAt, spinAt, tierAt } from "./kinematics.mjs";
 import { dismissTroop, enlist, freeSpot, musterTroop } from "./lanes.mjs";
-import { lineDistance } from "./launch-tower.mjs";
+import { homeOf, lineDistance } from "./launch-tower.mjs";
 import { lineOfFire } from "./nav.mjs";
 import { COMPANIONS, NAV_COST, SIM, TANK, UPGRADES } from "./tuning.mjs";
 import { cardLevel } from "./upgrades.mjs";
@@ -165,12 +165,12 @@ export function companionFell(sim, tank, events) {
 function comeBack(sim, events) {
   const { ctx, state } = sim;
   const { companion } = state;
-  const { start } = ctx.compiled.markers;
+  const home = homeOf(ctx.stage, ctx.compiled.markers);
   if (!companion.warned && state.time >= companion.backAt - COMPANIONS.warn - EPS) {
     companion.warned = true;
-    events.push({ type: "companion-returning", at: state.time, who: companion.who, x: start[0], y: start[1], seconds: COMPANIONS.warn });
+    events.push({ type: "companion-returning", at: state.time, who: companion.who, x: home[0], y: home[1], seconds: COMPANIONS.warn });
   }
-  if (state.time >= companion.backAt - EPS) enter(sim, events, start);
+  if (state.time >= companion.backAt - EPS) enter(sim, events, home);
 }
 
 function takeOrder(sim, pressed, events) {

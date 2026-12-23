@@ -7,7 +7,7 @@ import { LANE_ARENA, LANE_STAGE } from "./fixtures/lane-stage.mjs";
 import { arenaMarkers, compiledArena, createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { applyMutators } from "./mutators.mjs";
 import { createStageBot } from "./sim-harness.mjs";
-import { LANES, SIM } from "./tuning.mjs";
+import { GUNS, LANES, SIM, TROOPS } from "./tuning.mjs";
 
 const IDLE = { move: { x: 0, y: 0 }, aim: null, assist: false, fire: false };
 
@@ -161,6 +161,19 @@ test("the player's shells pass through friends without harm", () => {
   events.push(...run(sim, 1));
   assert.equal(events.filter((e) => e.type === "tank-hit" && e.target === ally.id).length, 0);
   assert.equal(ally.sp, ally.spMax);
+});
+
+test("in a lane battle a friend's shell does its share of the gun's damage and an enemy's all of it", () => {
+  const sim = start();
+  const guns = new Map();
+  const seen = new Map();
+  run(sim, 60, () => {
+    for (const t of [...sim.state.allies, ...sim.state.enemies, ...sim.state.strongpoints]) guns.set(t.id, t.gun);
+    for (const s of sim.state.shells.shells) if (guns.has(s.owner)) seen.set(s.id, [s.faction, s.damage / GUNS[guns.get(s.owner)].damage]);
+  });
+  const share = (faction) => new Set([...seen.values()].filter(([f]) => f === faction).map(([, d]) => d));
+  assert.deepEqual([...share("player")], [TROOPS.friend]);
+  assert.deepEqual([...share("enemy")], [1]);
 });
 
 test("a fallen friend leaves the list without score, and the director counts only its own tanks", () => {
