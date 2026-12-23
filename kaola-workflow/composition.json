@@ -1,48 +1,63 @@
 {
   "applied": {
     "adapter.antigravity": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "cause": null,
+        "detail": "the revision matches and enabled is true",
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "adapter.claude-code": {
+      "applied_desired_revision": 25,
+      "applied_generation": 38,
+      "ready": {
+        "cause": null,
+        "detail": "the revision matches and enabled is true",
         "source": "command",
         "state": true
       },
       "runtime_state": "active"
     },
     "adapter.codex": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "cause": null,
+        "detail": "the revision matches and enabled is true",
         "source": "command",
         "state": true
       },
       "runtime_state": "active"
     },
     "adapter.devin": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "cause": null,
+        "detail": "the revision matches and enabled is true",
         "source": "command",
         "state": true
       },
       "runtime_state": "active"
     },
     "adapter.dsh": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "cause": null,
+        "detail": "the revision matches and enabled is true",
         "source": "command",
         "state": true
       },
       "runtime_state": "active"
     },
     "adapters": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -50,8 +65,26 @@
       "runtime_state": "active"
     },
     "admission": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "architecture": {
+      "applied_desired_revision": 25,
+      "applied_generation": 3,
+      "ready": {
+        "source": "declared-files",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "artifact-authoring": {
+      "applied_desired_revision": 25,
+      "applied_generation": 38,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -59,8 +92,8 @@
       "runtime_state": "active"
     },
     "build": {
-      "applied_desired_revision": 0,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -68,18 +101,29 @@
       "runtime_state": "active"
     },
     "computer-use": {
-      "applied_desired_revision": 14,
-      "applied_generation": 2,
+      "applied_desired_revision": 25,
+      "applied_generation": 39,
       "ready": {
-        "cause": "desktop-unavailable",
+        "cause": "no-backend-ready",
+        "detail": "desktop missing computer-use.desktop_apps; browser missing ego-browser on PATH",
+        "recovery": "desktop: list the allowed bundle ids with kpm component submit --project /Users/ylmacstudio/Workspace/3dbattlecity --expected-desired-revision R --expected-digest D --set 'computer-use.desktop_apps=[\"com.apple.TextEdit\"]'; browser: install ego(lite) with its ego-browser CLI on PATH and log the controlled account in ego(lite); then kpm component reconcile --project /Users/ylmacstudio/Workspace/3dbattlecity reads both backends again",
         "source": "command",
+        "state": false
+      },
+      "runtime_state": "failed"
+    },
+    "contracts": {
+      "applied_desired_revision": 25,
+      "applied_generation": 1,
+      "ready": {
+        "source": "declared-files",
         "state": true
       },
       "runtime_state": "active"
     },
     "delegator": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -87,8 +131,8 @@
       "runtime_state": "active"
     },
     "dispatch": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -96,8 +140,8 @@
       "runtime_state": "active"
     },
     "duties.tasks": {
-      "applied_desired_revision": 0,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 41,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -105,45 +149,57 @@
       "runtime_state": "active"
     },
     "events": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "source": "declared-files",
         "state": true
       },
       "runtime_state": "active"
     },
-    "identity": {
-      "applied_desired_revision": 14,
-      "applied_generation": 2,
+    "formal-verification": {
+      "applied_desired_revision": 25,
+      "applied_generation": 38,
       "ready": {
         "cause": null,
+        "detail": "tlc: idle (no tlc checks declared); lean: idle (no lean checks declared); z3: idle (not probed); coq: idle (not probed)",
+        "source": "command",
+        "state": true
+      },
+      "runtime_state": "active"
+    },
+    "identity": {
+      "applied_desired_revision": 25,
+      "applied_generation": 41,
+      "ready": {
+        "cause": null,
+        "detail": "the revision matches and enabled is true",
         "source": "command",
         "state": true
       },
       "runtime_state": "active"
     },
     "kt-entry-sender": {
-      "applied_desired_revision": 0,
-      "applied_generation": 1,
+      "applied_desired_revision": 17,
+      "applied_generation": 3,
       "ready": {
         "source": "declared-files",
-        "state": true
+        "state": false
       },
-      "runtime_state": "active"
+      "runtime_state": "stopped"
     },
     "maintenance": {
-      "applied_desired_revision": 15,
-      "applied_generation": 2,
+      "applied_desired_revision": 23,
+      "applied_generation": 17,
       "ready": {
         "source": "declared-files",
-        "state": true
+        "state": false
       },
-      "runtime_state": "active"
+      "runtime_state": "stopped"
     },
     "project-config": {
-      "applied_desired_revision": 0,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -151,8 +207,8 @@
       "runtime_state": "active"
     },
     "qa": {
-      "applied_desired_revision": 0,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -160,28 +216,38 @@
       "runtime_state": "active"
     },
     "records": {
-      "applied_desired_revision": 14,
-      "applied_generation": 2,
+      "applied_desired_revision": 25,
+      "applied_generation": 41,
       "ready": {
         "cause": null,
+        "detail": "the revision matches and enabled is true",
         "source": "command",
         "state": true
       },
       "runtime_state": "active"
     },
     "resident": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 38,
       "ready": {
-        "cause": null,
+        "cause": "resident-unreachable",
         "source": "command",
+        "state": false
+      },
+      "runtime_state": "failed"
+    },
+    "runtime-mods": {
+      "applied_desired_revision": 25,
+      "applied_generation": 37,
+      "ready": {
+        "source": "declared-files",
         "state": true
       },
       "runtime_state": "active"
     },
     "seat-pool": {
-      "applied_desired_revision": 0,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -189,54 +255,28 @@
       "runtime_state": "active"
     },
     "session": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+      "applied_desired_revision": 25,
+      "applied_generation": 40,
       "ready": {
         "cause": null,
+        "detail": "the revision matches and enabled is true",
         "source": "command",
         "state": true
       },
       "runtime_state": "active"
     },
-    "tiering.antigravity": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
+    "usage": {
+      "applied_desired_revision": 25,
+      "applied_generation": 32,
       "ready": {
         "source": "declared-files",
         "state": true
       },
       "runtime_state": "active"
     },
-    "tiering.codex": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
-      "ready": {
-        "source": "declared-files",
-        "state": true
-      },
-      "runtime_state": "active"
-    },
-    "tiering.devin": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
-      "ready": {
-        "source": "declared-files",
-        "state": true
-      },
-      "runtime_state": "active"
-    },
-    "tiering.dsh": {
-      "applied_desired_revision": 14,
-      "applied_generation": 1,
-      "ready": {
-        "source": "declared-files",
-        "state": true
-      },
-      "runtime_state": "active"
-    },
-    "usage-route": {
-      "applied_desired_revision": 0,
-      "applied_generation": 1,
+    "verify": {
+      "applied_desired_revision": 25,
+      "applied_generation": 32,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -244,20 +284,22 @@
       "runtime_state": "active"
     },
     "workflow": {
-      "applied_desired_revision": 14,
-      "applied_generation": 2,
+      "applied_desired_revision": 25,
+      "applied_generation": 42,
       "ready": {
         "cause": null,
+        "detail": "the revision matches and Workflow is enabled",
         "source": "command",
         "state": true
       },
       "runtime_state": "active"
     },
     "worktree": {
-      "applied_desired_revision": 14,
-      "applied_generation": 2,
+      "applied_desired_revision": 25,
+      "applied_generation": 42,
       "ready": {
         "cause": null,
+        "detail": "the revision matches and enabled is true",
         "source": "command",
         "state": true
       },
@@ -268,6 +310,9 @@
     "adapter.antigravity": {
       "enabled": true
     },
+    "adapter.claude-code": {
+      "enabled": true
+    },
     "adapter.codex": {
       "enabled": true
     },
@@ -289,6 +334,9 @@
     "dispatch": {
       "enabled": true
     },
+    "duties.tasks": {
+      "enabled": true
+    },
     "events": {
       "enabled": true
     },
@@ -297,7 +345,7 @@
     },
     "maintenance": {
       "disk_budget_bytes": 10737418240,
-      "enabled": true
+      "enabled": false
     },
     "records": {
       "enabled": true
@@ -308,20 +356,14 @@
     "session": {
       "enabled": true
     },
-    "tiering.antigravity": {
+    "workflow": {
       "enabled": true
     },
-    "tiering.codex": {
-      "enabled": true
-    },
-    "tiering.devin": {
-      "enabled": true
-    },
-    "tiering.dsh": {
+    "worktree": {
       "enabled": true
     }
   },
-  "desired_revision": 15,
-  "revision": 59,
+  "desired_revision": 25,
+  "revision": 2302,
   "schema": "kpm.composition/1.0"
 }
