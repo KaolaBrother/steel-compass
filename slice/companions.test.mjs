@@ -16,7 +16,7 @@ import { lineDistance } from "./launch-tower.mjs";
 import { LOADOUT_CHOICES, LOADOUT_SLOTS, normalizeLoadout } from "./loadout.mjs";
 import { packActions, recordArenaRun, replayArena } from "./replay.mjs";
 import { createStageBot } from "./sim-harness.mjs";
-import { COMPANIONS, LOADOUT, SIM, TANK, UNITS } from "./tuning.mjs";
+import { COMPANIONS, GUNS, LOADOUT, SIM, TANK, UNITS } from "./tuning.mjs";
 import { placeTurret, turretsOf } from "./turrets.mjs";
 
 const IDLE = Object.freeze({ move: { x: 0, y: 0 }, aim: null, assist: false, fire: false });
@@ -360,7 +360,7 @@ test("the anvil has the strongest front and the most armour of the three", () =>
   assert.ok(front("anvil") < front("wrench") && front("anvil") < front("sparrow"), COMPANION_IDS.map(front).join());
 });
 
-test("a fallen companion warns, comes back after its time from the start side, and is never an ally lost", () => {
+test("a fallen companion warns, comes back after its time from the base, and is never an ally lost", () => {
   for (const who of COMPANION_IDS) {
     const sim = start(who);
     const { state } = sim;
@@ -376,12 +376,36 @@ test("a fallen companion warns, comes back after its time from the start side, a
     const [joined] = of(back, "companion-joined");
     assert.ok(Math.abs(warning.at - down.at - (COMPANIONS.back - COMPANIONS.warn)) < 0.05);
     assert.ok(Math.abs(joined.at - down.at - COMPANIONS.back) < 0.05);
-    const [sx, sy] = OPEN.arena.markers.start;
-    assert.ok(Math.hypot(joined.x - sx, joined.y - sy) < 6);
+    const [bx, by] = OPEN.arena.markers.beacon;
+    assert.ok(Math.hypot(warning.x - bx, warning.y - by) < 1e-9);
+    assert.ok(Math.hypot(joined.x - bx, joined.y - by) < 6);
     assert.equal(companionTank(state).sp, COMPANIONS.crew[who].sp);
     assert.equal(state.pickups.lives, lives);
     assert.equal(state.outcome, null);
   }
+});
+
+test("the return is from the own headquarters in a lane battle, and from the start where there is no base", () => {
+  for (const [stage, [bx, by]] of [[LANE_STAGE, LANE_STAGE.phases[0].objective.own.hq.at], [INTERCEPT_STAGE, INTERCEPT_STAGE.arena.markers.start]]) {
+    const sim = start("anvil", stage);
+    run(sim, 2);
+    const events = [...strike(sim, companionTank(sim.state)), ...run(sim, COMPANIONS.back + 1)];
+    const [joined] = of(events, "companion-joined");
+    assert.ok(Math.hypot(joined.x - bx, joined.y - by) < 8, `${stage.id}: ${joined.x},${joined.y}`);
+  }
+});
+
+test("a companion's shell does its share of the gun's damage", () => {
+  const sim = start("sparrow");
+  const { state } = sim;
+  const tank = companionTank(state);
+  foe(sim, "armor", tank.x + 6, tank.y - 8);
+  const damage = new Set();
+  run(sim, 6, () => {
+    for (const s of state.shells.shells) if (s.owner === tank.id) damage.add(s.damage);
+    return AWAKE;
+  });
+  assert.deepEqual([...damage], [GUNS[tank.gun].damage * COMPANIONS.damage]);
 });
 
 test("an order given while the companion is away is kept for its return", () => {

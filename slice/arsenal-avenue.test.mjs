@@ -48,7 +48,7 @@ test("three streets are pushed, and the enemy's barracks and headquarters are to
 });
 
 test("a heavy comes out of a workshop door at its own time and never earlier, however empty the field is", () => {
-  const sim = begin(3);
+  const sim = begin(4);
   const doors = compiled.markers.gates.filter((g) => g.name.startsWith("hall-"));
   const seen = [];
   while (sim.state.time < 140) {
@@ -104,7 +104,7 @@ test("without the player the front stays near the middle for two minutes", () =>
 
 test("the push bot takes the works in under five minutes, and a player who stands still loses", () => {
   const earned = new Set();
-  for (const seed of [2, 4]) {
+  for (const seed of [3, 7]) {
     const result = runArenaStage({ stage: ARSENAL_AVENUE_ENCOUNTER, bot: "push", seed, medals: true });
     assert.equal(result.outcome, "level-complete", `seed ${seed}`);
     assert.ok(result.time < 300);

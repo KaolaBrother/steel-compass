@@ -3,7 +3,7 @@
   "kind": "campaign",
   "screen": "play",
   "level": 6,
-  "score": 4200,
+  "score": 3400,
   "lives": 3,
   "medalEvents": [],
   "arena": {
@@ -17,7 +17,7 @@
       "revision": "1be7d4b1e9fa1087"
     },
     "revision": "2dea1fbee4b538b8",
-    "score": 4200,
+    "score": 3400,
     "lives": 3,
     "seed": 106,
     "loadout": {
@@ -27,82 +27,18 @@
     },
     "state": {
       "table": [
-        [
-          -19.5,
-          -9.5
-        ],
-        [
-          {
-            "id": 1,
-            "faction": "player",
-            "hull": "fast",
-            "x": -19.830800943359126,
-            "y": -10.748101938652741,
-            "tier": 0,
-            "h": 0,
-            "fx": 0.4982838758534585,
-            "fy": 0.8670139439850177,
-            "tx": 0.8828317752719489,
-            "ty": -0.46968931919959506,
-            "vx": 0,
-            "vy": 0,
-            "drive": 0,
-            "reverseTimer": 0,
-            "unit": "fast",
-            "armor": "light",
-            "gun": "rapid",
-            "sp": 12.090909090909228,
-            "spMax": 14,
-            "invincible": {
-              "$n": "Infinity"
-            },
-            "troop": true,
-            "captive": true,
-            "name": "摆渡人"
-          }
-        ],
-        [
-          -19.5,
-          -9.5
-        ],
-        [
-          "west",
-          "northwest"
-        ]
-      ],
-      "root": {
-        "rng": 2271577998,
-        "seed": 106,
-        "step": 900,
-        "time": 15,
-        "outcome": null,
-        "cause": null,
-        "score": 4200,
-        "livesLost": 0,
-        "tally": {
-          "kills": {
-            "power": 1,
-            "basic": 1,
-            "aegis": 1,
-            "mortar": 1
-          },
-          "chainBonus": 3100,
-          "bestChain": 5,
-          "aces": 1,
-          "aceBonus": 100
-        },
-        "player": {
+        {
           "id": 0,
           "faction": "player",
           "hull": "vanguard",
-          "x": -19.34114637184204,
-          "y": -8.912281032193611,
+          "x": -19.298251527473937,
+          "y": -8.952243324818868,
           "tier": 0,
           "h": 0,
-          "fx": -0.2517812479473572,
-          "fy": -0.9677841717976542,
-          "tx": 0.9830185060115597,
-          "ty": 0.1835064490387225,
+          "fx": -0.3398386654736416,
+          "fy": -0.940483748636357,
+          "tx": 0.9797516872092519,
+          "ty": -0.20021646138773008,
           "vx": 0,
           "vy": {
             "$n": "-0"
@@ -135,6 +71,72 @@
           },
           "rapidFire": true
         },
+        [
+          -19.5,
+          -9.5
+        ],
+        [
+          {
+            "id": 1,
+            "faction": "player",
+            "hull": "fast",
+            "x": -19.950977623619607,
+            "y": -10.736605575991659,
+            "tier": 0,
+            "h": 0,
+            "fx": 0.4982838758534585,
+            "fy": 0.8670139439850177,
+            "tx": 0.8120143797147663,
+            "ty": -0.5836374278063766,
+            "vx": 0,
+            "vy": 0,
+            "drive": 0,
+            "reverseTimer": 0,
+            "unit": "fast",
+            "armor": "light",
+            "gun": "rapid",
+            "sp": 12.090909090909228,
+            "spMax": 14,
+            "invincible": {
+              "$n": "Infinity"
+            },
+            "troop": true,
+            "captive": true,
+            "name": "摆渡人"
+          }
+        ],
+        [
+          -19.5,
+          -9.5
+        ],
+        [
+          "west",
+          "northwest"
+        ]
+      ],
+      "root": {
+        "rng": 2903413668,
+        "seed": 106,
+        "step": 900,
+        "time": 15,
+        "outcome": null,
+        "cause": null,
+        "score": 3400,
+        "livesLost": 0,
+        "tally": {
+          "kills": {
+            "power": 1,
+            "basic": 2,
+            "mortar": 1
+          },
+          "chainBonus": 2500,
+          "bestChain": 5,
+          "aces": 1,
+          "aceBonus": 100
+        },
+        "player": {
+          "$r": 0
+        },
         "alive": true,
         "respawnAt": null,
         "spawnHeading": [
@@ -143,15 +145,15 @@
         ],
         "playerFc": {
           "target": null,
-          "sx": 0.9830185060115597,
-          "sy": 0.1835064490387225,
+          "sx": 0.9979856497310383,
+          "sy": 0.06344007354123472,
           "solved": true,
           "exact": true,
           "reload": 0,
           "glint": 0
         },
         "bigGun": {
-          "charges": 0,
+          "charges": 2,
           "timer": 2.6833333333333287
         },
         "drones": [
@@ -176,17 +178,17 @@
             "id": 7,
             "faction": "enemy",
             "hull": "light",
-            "x": 11.819675276226212,
-            "y": -4.142598985334778,
+            "x": 10.46131734057577,
+            "y": -7.376986313455043,
             "tier": 0,
             "h": 0,
-            "fx": -0.7071067811865475,
-            "fy": -0.7071067811865475,
-            "tx": -0.8249296012561583,
-            "ty": 0.5652354845295503,
-            "vx": -3.111269837220808,
-            "vy": -3.111269837220808,
-            "drive": 4.399999999999999,
+            "fx": -0.999812558042005,
+            "fy": 0.019361011892522352,
+            "tx": -0.915221294383332,
+            "ty": 0.4029515880441451,
+            "vx": -3.2297964795237255,
+            "vy": 0.06254385139245122,
+            "drive": 3.2304019923982916,
             "reverseTimer": 0,
             "unit": "basic",
             "armor": "light",
@@ -200,17 +202,17 @@
             "id": 8,
             "faction": "enemy",
             "hull": "fast",
-            "x": 0.953986811565628,
-            "y": -3.4154278920042485,
+            "x": 16.819950774165523,
+            "y": -8.329447932287554,
             "tier": 0,
             "h": 0,
-            "fx": -0.8344646097517324,
-            "fy": -0.5510615347417102,
-            "tx": -0.9153556674920247,
-            "ty": 0.40264624919428976,
-            "vx": -4.673001814609702,
-            "vy": -3.0859445945535766,
-            "drive": 5.6,
+            "fx": -0.9371460502032697,
+            "fy": -0.3489373591182387,
+            "tx": -0.8318692194860403,
+            "ty": 0.5549717124968498,
+            "vx": -4.144881889763779,
+            "vy": -1.5433070866141732,
+            "drive": 4.422877190662803,
             "reverseTimer": 0,
             "unit": "ram",
             "armor": "light",
@@ -223,17 +225,17 @@
             "id": 9,
             "faction": "enemy",
             "hull": "light",
-            "x": 15.249919296223014,
-            "y": -3.5379506850641413,
+            "x": 14.295046976869402,
+            "y": -8.09372760135157,
             "tier": 0,
             "h": 0,
-            "fx": -0.8439861218537097,
-            "fy": -0.53636501201918,
-            "tx": -0.8882712232745461,
-            "ty": 0.4593193158384933,
-            "vx": -3.707086614173229,
-            "vy": -2.3559055118110237,
-            "drive": 4.392354943030435,
+            "fx": -0.9290186668640669,
+            "fy": 0.37003285883568765,
+            "tx": -0.9292108939948006,
+            "ty": 0.3695498809110665,
+            "vx": -4.087682134201895,
+            "vy": 1.6281445788770257,
+            "drive": 4.4,
             "reverseTimer": 0,
             "unit": "basic",
             "armor": "light",
@@ -247,6 +249,96 @@
           {
             "id": 7,
             "role": "assault",
+            "rng": {
+              "$x": "random"
+            },
+            "perception": {
+              "sees": true,
+              "sightAt": 14.95,
+              "delay": 0.5259982240037061,
+              "lastX": -19.298251527473937,
+              "lastY": -8.952243324818868,
+              "lastAt": 14.983333333333333,
+              "known": true
+            },
+            "navigator": {
+              "path": null,
+              "index": 0,
+              "goalX": 0,
+              "goalY": 0,
+              "plannedAt": {
+                "$n": "-Infinity"
+              },
+              "avoid": [],
+              "avoidUntil": {
+                "$n": "-Infinity"
+              },
+              "stall": {
+                "ax": 10.911012633148209,
+                "ay": -7.443855545396699,
+                "at": 14.883333333333333,
+                "level": 0,
+                "rungAt": {
+                  "$n": "-Infinity"
+                },
+                "reverseUntil": {
+                  "$n": "-Infinity"
+                },
+                "reversing": false,
+                "count": 0
+              },
+              "replans": 0,
+              "wants": true
+            },
+            "fc": {
+              "target": null,
+              "sx": -0.9986019969607459,
+              "sy": -0.05285878986517127,
+              "solved": true,
+              "exact": false,
+              "reload": 0,
+              "glint": 0
+            },
+            "order": {
+              "target": {
+                "$r": 0
+              },
+              "point": null,
+              "face": null,
+              "fire": false,
+              "ready": false
+            },
+            "special": null,
+            "shots": 0,
+            "spot": null,
+            "spotAt": null,
+            "roam": false,
+            "yieldAt": null,
+            "yieldUntil": {
+              "$n": "-Infinity"
+            },
+            "settleUntil": {
+              "$n": "-Infinity"
+            },
+            "flankAt": null,
+            "flankBan": null,
+            "flankBanUntil": {
+              "$n": "-Infinity"
+            },
+            "engaged": false,
+            "goal": {
+              "at": {
+                "$r": 1
+              },
+              "key": "objective",
+              "radius": 3,
+              "breach": true
+            },
+            "face": null
+          },
+          {
+            "id": 8,
+            "role": "ram",
             "rng": {
               "$x": "random"
             },
@@ -276,96 +368,8 @@
                 "$n": "-Infinity"
               },
               "stall": {
-                "ax": 12.078947762661281,
-                "ay": -3.88332649889971,
-                "at": 14.916666666666666,
-                "level": 0,
-                "rungAt": {
-                  "$n": "-Infinity"
-                },
-                "reverseUntil": {
-                  "$n": "-Infinity"
-                },
-                "reversing": false,
-                "count": 0
-              },
-              "replans": 0,
-              "wants": true
-            },
-            "fc": {
-              "target": null,
-              "sx": 0,
-              "sy": 0,
-              "solved": false,
-              "exact": false,
-              "reload": 0,
-              "glint": 0
-            },
-            "order": {
-              "target": null,
-              "point": null,
-              "face": null,
-              "fire": false,
-              "ready": false
-            },
-            "special": null,
-            "shots": 0,
-            "spot": null,
-            "spotAt": null,
-            "roam": false,
-            "yieldAt": null,
-            "yieldUntil": {
-              "$n": "-Infinity"
-            },
-            "settleUntil": {
-              "$n": "-Infinity"
-            },
-            "flankAt": null,
-            "flankBan": null,
-            "flankBanUntil": {
-              "$n": "-Infinity"
-            },
-            "engaged": false,
-            "goal": {
-              "at": {
-                "$r": 0
-              },
-              "key": "objective",
-              "radius": 3,
-              "breach": true
-            },
-            "face": null
-          },
-          {
-            "id": 8,
-            "role": "ram",
-            "rng": {
-              "$x": "random"
-            },
-            "perception": {
-              "sees": true,
-              "sightAt": 14.183333333333334,
-              "delay": 0.5012086201692,
-              "lastX": -19.34114637184204,
-              "lastY": -8.912281032193611,
-              "lastAt": 14.983333333333333,
-              "known": true
-            },
-            "navigator": {
-              "path": null,
-              "index": 0,
-              "goalX": 0,
-              "goalY": 0,
-              "plannedAt": {
-                "$n": "-Infinity"
-              },
-              "avoid": [],
-              "avoidUntil": {
-                "$n": "-Infinity"
-              },
-              "stall": {
-                "ax": 1.1097535387192847,
-                "ay": -3.3392297388524623,
+                "ax": 16.957378595687835,
+                "ay": -8.277269454597267,
                 "at": 14.966666666666667,
                 "level": 0,
                 "rungAt": {
@@ -416,8 +420,8 @@
             "engaged": false,
             "goal": {
               "at": [
-                -19.34114637184204,
-                -8.912281032193611
+                -19.298251527473937,
+                -8.952243324818868
               ],
               "key": "player",
               "radius": 0
@@ -456,9 +460,9 @@
                 "$n": "-Infinity"
               },
               "stall": {
-                "ax": 15.373488850028787,
-                "ay": -3.459420501337107,
-                "at": 14.966666666666667,
+                "ax": 14.363175012439434,
+                "ay": -8.120863344332854,
+                "at": 14.983333333333333,
                 "level": 0,
                 "rungAt": {
                   "$n": "-Infinity"
@@ -508,8 +512,8 @@
             "engaged": false,
             "goal": {
               "at": [
-                -19.34114637184204,
-                -8.912281032193611
+                -19.298251527473937,
+                -8.952243324818868
               ],
               "key": "player",
               "radius": 7
@@ -544,7 +548,11 @@
             "$m": [
               [
                 4,
-                6.783333333333333
+                7.2
+              ],
+              [
+                3,
+                8.183333333333334
               ]
             ]
           },
@@ -553,55 +561,28 @@
             "$s": []
           },
           "objective": {
-            "$r": 0
+            "$r": 1
           },
           "known": {
-            "x": -19.34114637184204,
-            "y": -8.912281032193611,
-            "fx": -0.2517812479473572,
-            "fy": -0.9677841717976542,
+            "x": -19.298251527473937,
+            "y": -8.952243324818868,
+            "fx": -0.3398386654736416,
+            "fy": -0.940483748636357,
             "at": 14.983333333333333
           },
           "hunting": false,
           "others": {
-            "$r": 1
+            "$r": 2
           }
         },
         "shells": {
-          "shells": [
-            {
-              "id": 12,
-              "owner": 0,
-              "faction": "player",
-              "x": -2.159799144302955,
-              "y": -3.658480640301497,
-              "h": 0,
-              "dx": 0.9562901981932705,
-              "dy": 0.2924193168029009,
-              "speed": 22,
-              "damage": 9,
-              "radius": 0.12,
-              "originTier": 0,
-              "tier": 0,
-              "bounces": 1,
-              "pierced": -1,
-              "range": 42.03333333333331,
-              "bounced": false,
-              "bounceDamage": 1,
-              "frontShift": 0,
-              "splash": 1.75,
-              "he": false,
-              "pierceFront": false,
-              "kind": "big",
-              "breach": true
-            }
-          ],
-          "nextShellId": 13
+          "shells": [],
+          "nextShellId": 15
         },
         "world": {
           "step": 900,
-          "worldRevision": 5,
-          "sightRevision": 5,
+          "worldRevision": 4,
+          "sightRevision": 4,
           "rng": 275518225,
           "nextFire": 1,
           "chunks": [
@@ -739,8 +720,7 @@
           ],
           "fires": [],
           "broken": [
-            33,
-            53
+            33
           ]
         },
         "missiles": {
@@ -758,7 +738,7 @@
           "activeBonuses": [
             {
               "type": "rapid-fire",
-              "timer": 0.5000000000000233
+              "timer": 0.41666666666669
             }
           ],
           "heavyShell": 0,
@@ -818,7 +798,7 @@
           "momentum": {
             "chain": {
               "multiplier": 5,
-              "lastKillAt": 7.133333333333333
+              "lastKillAt": 7.933333333333334
             },
             "overdrive": {
               "active": false,
@@ -831,10 +811,10 @@
         "objective": {
           "kind": "rescue",
           "status": "active",
-          "progress": 0.6361111111111093,
+          "progress": 0.5888888888888872,
           "markers": [
             {
-              "$r": 2
+              "$r": 3
             }
           ],
           "cause": null,
@@ -843,7 +823,7 @@
               "name": "摆渡人",
               "unit": "fast",
               "at": {
-                "$r": 2
+                "$r": 3
               },
               "facing": [
                 0.4982838758534585,
@@ -905,7 +885,7 @@
                 "side": 1
               },
               "id": 1,
-              "fill": 7.6333333333333115,
+              "fill": 7.066666666666647,
               "brink": 0,
               "freed": false,
               "contested": false
@@ -931,9 +911,9 @@
               "mates": 3,
               "unit": "basic",
               "role": "assault",
-              "gate": "west",
+              "gate": "northwest",
               "gates": {
-                "$r": 3
+                "$r": 4
               },
               "mark": false,
               "carrier": null,
@@ -945,9 +925,9 @@
               "mates": 0,
               "unit": "fast",
               "role": "assault",
-              "gate": "west",
+              "gate": "northwest",
               "gates": {
-                "$r": 3
+                "$r": 4
               },
               "mark": false,
               "carrier": null,
@@ -959,16 +939,16 @@
               "mates": 0,
               "unit": "basic",
               "role": "assault",
-              "gate": "west",
+              "gate": "northwest",
               "gates": {
-                "$r": 3
+                "$r": 4
               },
               "mark": false,
               "carrier": null,
               "sp": 2
             }
           ],
-          "timer": -6.483333333333314,
+          "timer": -6.066666666666649,
           "spawned": 3,
           "blocked": 0,
           "emptySince": null
@@ -991,7 +971,7 @@
           "live": null
         },
         "allies": {
-          "$r": 1
+          "$r": 2
         },
         "troops": [
           {
@@ -1001,7 +981,7 @@
             },
             "leg": 0,
             "target": null,
-            "seenAt": 5.816666666666666,
+            "seenAt": 6.7,
             "navigator": {
               "path": null,
               "index": 0,
@@ -1033,8 +1013,8 @@
             },
             "fc": {
               "target": null,
-              "sx": 0.8828317752719489,
-              "sy": -0.46968931919959506,
+              "sx": 0.8120143797147662,
+              "sy": -0.5836374278063765,
               "solved": false,
               "exact": true,
               "reload": 0,
@@ -1052,13 +1032,13 @@
       }
     },
     "nav": {
-      "revision": 5,
-      "lastBuild": 894,
+      "revision": 4,
+      "lastBuild": 898,
       "builds": 106,
       "fields": [
         {
           "key": "objective",
-          "revision": 5,
+          "revision": 4,
           "goal": 1825,
           "at": [
             -19.5,
@@ -1066,19 +1046,19 @@
           ],
           "radius": 3,
           "breach": true,
-          "step": 852
+          "step": 391
         },
         {
           "key": "player",
-          "revision": 5,
+          "revision": 4,
           "goal": 1907,
           "at": [
-            -19.34114637184204,
-            -8.912281032193611
+            -19.298251527473937,
+            -8.952243324818868
           ],
-          "radius": 0,
+          "radius": 7,
           "breach": false,
-          "step": 894
+          "step": 898
         }
       ]
     }

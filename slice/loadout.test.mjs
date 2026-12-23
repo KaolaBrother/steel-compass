@@ -431,7 +431,8 @@ test("the tower shoots first at what stands nearest the beacon, spreads the salv
   s.state.pickups.supportCharges = 1;
   const log = run(s, (k) => ({ support: k === 0 }), steps(SUPPORT.lead + (SUPPORT.count - 1) * SUPPORT.interval) + 2);
   const order = launches(log).map((e) => e.target);
-  assert.deepEqual(order.slice(0, SUPPORT.share), Array(SUPPORT.share).fill(near.id));
+  const each = SUPPORT.share / SUPPORT.damage;
+  assert.deepEqual(order.slice(0, each), Array(each).fill(near.id));
   assert.ok(order.includes(far.id), "the rest goes to the next enemy");
   near.sp = 0;
   run(s, {}, 1);

@@ -10,7 +10,7 @@ import { createArenaSlice, stepArenaSlice } from "./game-slice.mjs";
 import { createTank } from "./kinematics.mjs";
 import { lineDistance } from "./launch-tower.mjs";
 import { isUnlocked, normalizeLoadout } from "./loadout.mjs";
-import { LOADOUT, SIM, SUPPORT, TANK, UNITS, UNLOCKS, UPGRADES } from "./tuning.mjs";
+import { GUNS, LOADOUT, SIM, SUPPORT, TANK, UNITS, UNLOCKS, UPGRADES } from "./tuning.mjs";
 import { turretCap, turretSpot, turretsOf } from "./turrets.mjs";
 import { CARDS } from "./upgrades.mjs";
 
@@ -176,6 +176,7 @@ test("the turret aims and fires by itself, only at enemies it can see, and its k
   const mark = dummy(s, "basic", -18, -2);
   const log = run(s, 10);
   assert.ok(log.some((e) => e.type === "shot-fired" && e.owner === turret.id));
+  assert.ok(log.some((e) => e.type === "tank-hit" && e.target === mark.id && e.damage === GUNS[turret.gun].damage), "a turret hits with its whole gun");
   assert.ok(log.some((e) => e.type === "tank-destroyed" && e.target === mark.id && e.owner === turret.id), "the turret destroys a tank alone");
   assert.ok(state.score > 0);
 });

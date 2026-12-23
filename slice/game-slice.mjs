@@ -18,7 +18,7 @@ import { disbandLanes, dismissTroop, laneFront, musterTroop, startLanes, stepLan
 import { pinTurrets, turretsOf } from "./turrets.mjs";
 import { companionStaysOut, dismissCompanion, startCompanion, stepCompanion } from "./companions.mjs";
 import { manStrongpoint, startWaves, stepWaves } from "./waves.mjs";
-import { fireTroops, thinkTroops } from "./ai/troops.mjs";
+import { fireTroops, thinkTroops, troopDamage } from "./ai/troops.mjs";
 import { startIntercept, startRescue, stepIntercept, stepRescue } from "./missions.mjs";
 import { startSpecialAttack, stepSpecialAttacks } from "./special-attacks.mjs";
 import { applyRank, normalizeRank } from "./service.mjs";
@@ -921,7 +921,7 @@ export function stepArenaSlice(sim, input = null) {
     }
     fireShell(state.shells, shooter, events, { at });
   }
-  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty, morale: moraleOf(state) })) fireShell(state.shells, shooter, events, { at });
+  if (troopers) for (const shooter of fireTroops(state.troops, troopers, { time: at, events, difficulty: state.difficulty, morale: moraleOf(state) })) fireShell(state.shells, shooter, events, { at, damage: troopDamage(shooter) });
   if (boss && state.duel.stage === "fight") bossHooks.fire(ctx, state, state.duel, boss, duelView, events);
 
   const from = events.length;
