@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BATTLEFIELD_LIGHTING, DRAW_ROUTE, TONE_MAPPING, applyBattlefieldLighting, readEngineLightingState, requestDrawRoute } from "./lighting.mjs";
+import { BATTLEFIELD_LIGHTING, DRAW_ROUTE, TONE_MAPPING, applyBattlefieldLighting, readEngineLightingState, requestDrawRoute, skyAndGround } from "./lighting.mjs";
 import { TANK_KINDS, createTankModel } from "./tank-models.mjs";
 
 function makeFakeEngine() {
@@ -132,6 +132,15 @@ test("applyBattlefieldLighting configures fixed key/fill, tight arena shadows, p
   assert.equal(result.readback.fogDensity, 0);
   assert.equal(result.readback.depthFogEnabled, false);
   assert.equal(result.readback.toneMapping, BATTLEFIELD_LIGHTING.postFx.toneMapping);
+});
+
+test("the ambient light reaches the engine inside the sky and ground light", () => {
+  const fake = makeFakeEngine();
+  applyBattlefieldLighting(fake, { ambient: [0.4, 0.2, 0.1], hemisphere: { sky: [1, 0.5, 0], ground: [0.2, 0.4, 0.6], intensity: 0.5 } });
+  const near = (actual, expected) => expected.forEach((value, i) => assert.ok(Math.abs(actual[i] - value) < 1e-9, `${actual}`));
+  assert.deepEqual(fake.calls.find(([name]) => name === "set_ambient_color"), ["set_ambient_color", 0, 0, 0]);
+  near(fake.calls.find(([name]) => name === "set_hemisphere_light").slice(1), [0.58, 0.29, 0.02, 0.18, 0.24, 0.32, 1]);
+  near(skyAndGround({ ambient: [0, 0, 0], hemisphere: { sky: [1, 1, 1], ground: [0, 0, 0], intensity: 0.3 } }), [0.3, 0.3, 0.3, 0, 0, 0]);
 });
 
 test("applyBattlefieldLighting supports overrides and missing engine methods safely", () => {

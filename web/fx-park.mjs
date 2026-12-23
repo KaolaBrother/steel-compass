@@ -1,5 +1,4 @@
 const parked = new WeakSet();
-let joined = [];
 
 export function shown(node) {
   if (!node?.parent) return false;
@@ -13,24 +12,20 @@ function apply(node, away) {
   for (const child of node.children) apply(child, hidden);
 }
 
-function join(scene, node) {
-  scene.add(node);
-  joined.push(node);
-}
-
-export function settleJoined() {
-  const nodes = joined;
-  joined = [];
+export function warm(scene) {
+  const hidden = [];
+  scene.traverse((node) => {
+    if (node.geometry && !node.visible) hidden.push(node);
+  });
+  for (const node of hidden) node.visible = true;
   return () => {
-    for (const node of nodes) node.traverse((at) => {
-      if (at.geometry && !at.visible) at.visible = false;
-    });
+    for (const node of hidden) node.visible = false;
   };
 }
 
 export function enter(scene, node) {
   const fresh = !node.parent;
-  if (fresh) join(scene, node);
+  if (fresh) scene.add(node);
   if (!parked.delete(node)) return fresh;
   apply(node, !shown(node));
   return true;
@@ -45,6 +40,6 @@ export function leave(node) {
 
 export function stow(scene, node) {
   if (node.parent) return false;
-  join(scene, node);
+  scene.add(node);
   return leave(node);
 }

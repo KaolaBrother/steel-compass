@@ -520,7 +520,14 @@ temperature, tint), `vignette`, up to four `lamps`, a `palette`, and optionally 
 and a `look` override for the look pass.
 [`web/lighting.mjs`](../web/lighting.mjs) applies the whole entry
 on every stage bind, and a test proves that applying theme A then theme B leaves the same
-engine state as applying B alone.
+engine state as applying B alone. The engine multiplies an ambient colour by an intensity that
+clearing the scene sets to zero, so `ambient` reaches it inside the sky and ground light
+(`skyAndGround`, a share of 0.2), which uses the same formula.
+
+The engine also dithers its last pass against banding. The check for smooth areas reads the
+picture many times per pixel and took about a fifth of the frame's GPU time, and these stages
+show no banding without it, so [`web/output-dither.mjs`](../web/output-dither.mjs) switches it
+off where the pipeline is created.
 
 To add a stage:
 
@@ -635,8 +642,9 @@ built. A fight therefore adds and removes nothing (#213). Three rules keep it so
 - **Everything a stage can show is in the scene before it starts, hidden.**
   [`web/fx-park.mjs`](../web/fx-park.mjs) owns that: `stow` adds a node hidden, `enter` shows it
   and `leave` hides it in place. Every effect module has a `prepare` that stows its usual number.
-  The engine draws a node that was created hidden until it is told again, so the page calls
-  `settleJoined` around each commit to repeat the order.
+  The engine builds a pipeline at the first draw and never draws a hidden node, so the page
+  calls `warm` before its first commit: every hidden mesh is drawn once while the stage loads
+  and is then hidden again.
 - **Small pieces are drawn in batches.** [`web/fx-batch.mjs`](../web/fx-batch.mjs) gives one
   instanced mesh to all shells, sparks, chips, flames, smoke puffs, scorch marks or track marks
   of one material; each frame draws what is live and shrinks the rest to specks. The engine

@@ -30,13 +30,14 @@ import { createBgm } from "../bgm.mjs";
 import { cueOf, stageCues } from "../score.mjs";
 import { createCameraFeedback } from "../camera-feedback.mjs";
 import { bindEventGuards } from "../event-guards.mjs";
-import { enter, leave, settleJoined, stow } from "../fx-park.mjs";
+import { enter, leave, stow, warm } from "../fx-park.mjs";
 import { uv2BoxGeometry } from "../fx-cards.mjs";
 import { createLightPool } from "../light-pool.mjs";
 import { applyStageTheme, requestDrawRoute, requestShadowMapSize } from "../lighting.mjs";
 import { applyLookSafe, composerReady, veilLevel, veiledLook } from "./look-pass.mjs";
 import { bootErrorText, readBootEnvironment, renderErrorText, showBootError } from "../boot-error.mjs";
 import { watchGpuDevices } from "../gpu-watch.mjs";
+import { skipOutputDither } from "../output-dither.mjs";
 import { createPickupFx } from "../pickup-fx.mjs";
 import { createQuality, readDevice, renderSize } from "../quality.mjs";
 import { stageTheme } from "../stage-themes.mjs";
@@ -372,6 +373,7 @@ async function main() {
       failRender(`GPU device lost (${event.reason}) ${event.message}`);
     }
   });
+  skipOutputDither(window);
   await engine.default();
   const shadowMap = requestShadowMapSize(engine, shadowMapSize);
   const renderer = new WebGPURenderer({ canvas, engine });
@@ -893,9 +895,7 @@ async function main() {
     }
     committing = true;
     commits += 1;
-    const settle = settleJoined();
     app.commit()
-      .then(settle)
       .catch((err) => note("commit-error", { error: String(err?.message ?? err) }))
       .finally(() => {
         committing = false;
@@ -957,19 +957,19 @@ async function main() {
 
   start(session.seed, { tale: chosen.tale ?? null });
   document.body.dataset.screen = flow.screen;
+  const chill = warm(app.scene);
   applyViewport();
   window.addEventListener("resize", scheduleViewport);
   window.addEventListener("orientationchange", scheduleViewport);
   refreshLamps(pose.focus.x, pose.focus.y);
 
-  const settle = settleJoined();
   await app.commit();
-  settle();
   const clearedAt = engine.get_frame_counter();
   await new Promise((resolve) => {
     const wait = () => (engine.get_frame_counter() > clearedAt ? resolve() : requestAnimationFrame(wait));
     requestAnimationFrame(wait);
   });
+  chill();
   live = true;
   if (staleQuality) applyQuality("quality-fallback");
   lighting = applyStageTheme(engine, theme, quality.preset);

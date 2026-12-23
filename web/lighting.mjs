@@ -49,6 +49,13 @@ export const BATTLEFIELD_LIGHTING = Object.freeze({
   }),
 });
 
+export const AMBIENT_SHARE = 0.2;
+
+export function skyAndGround({ ambient, hemisphere }) {
+  const fold = (color) => color.map((value, i) => value * hemisphere.intensity + ambient[i] * AMBIENT_SHARE);
+  return [...fold(hemisphere.sky), ...fold(hemisphere.ground)];
+}
+
 function mergeConfig(base, overrides = {}) {
   return {
     sun: { ...base.sun, ...(overrides.sun ?? {}) },
@@ -128,19 +135,11 @@ export function applyBattlefieldLighting(engineModule, overrides = {}) {
       applied.sunColor = result !== false;
     }
     if (typeof engineModule.set_ambient_color === "function") {
-      engineModule.set_ambient_color(config.ambient[0], config.ambient[1], config.ambient[2]);
+      engineModule.set_ambient_color(0, 0, 0);
       applied.ambient = true;
     }
     if (typeof engineModule.set_hemisphere_light === "function") {
-      engineModule.set_hemisphere_light(
-        config.hemisphere.sky[0],
-        config.hemisphere.sky[1],
-        config.hemisphere.sky[2],
-        config.hemisphere.ground[0],
-        config.hemisphere.ground[1],
-        config.hemisphere.ground[2],
-        config.hemisphere.intensity,
-      );
+      engineModule.set_hemisphere_light(...skyAndGround(config), 1);
       applied.hemisphere = true;
     }
     if (typeof engineModule.set_shadow_enabled === "function") {

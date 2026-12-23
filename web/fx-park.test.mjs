@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Group, Mesh, MeshStandardMaterial, Scene } from "@vrpai/sdk";
 import { uv2BoxGeometry } from "./fx-cards.mjs";
-import { enter, leave, settleJoined, shown, stow } from "./fx-park.mjs";
+import { enter, leave, shown, stow, warm } from "./fx-park.mjs";
 
 const box = () => new Mesh(uv2BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: 0xffffff }));
 
@@ -53,23 +53,19 @@ test("hiding a group hides its meshes without an op on the group, and a member h
   assert.equal(barrel.visible, true);
 });
 
-test("a node created hidden is hidden once more after its first commit, because the engine draws every new node", () => {
-  settleJoined();
+test("warming shows every hidden mesh once and hides the same meshes again", () => {
   const scene = new Scene();
   const spare = new Group();
   spare.add(box(), box());
+  const dark = box();
+  dark.visible = false;
   const live = box();
   stow(scene, spare);
+  enter(scene, dark);
   enter(scene, live);
-  const nodes = [...spare.children, live];
-  for (const node of nodes) node._mutationTracker.clear();
-  const settle = settleJoined();
-  const late = box();
-  stow(scene, late);
-  late._mutationTracker.clear();
-  settle();
-  assert.deepEqual(nodes.map((node) => node._mutationTracker.has()), [true, true, false]);
-  assert.equal(late._mutationTracker.has(), false, "a node that joined after the commit began waits for the next one");
-  settleJoined()();
-  assert.equal(late._mutationTracker.has(), true);
+  const nodes = [...spare.children, dark, live];
+  const chill = warm(scene);
+  assert.deepEqual(nodes.map((node) => node.visible), [true, true, true, true]);
+  chill();
+  assert.deepEqual(nodes.map((node) => node.visible), [false, false, false, true]);
 });
