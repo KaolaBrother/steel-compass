@@ -49,23 +49,6 @@ Upload everything in `steel-compass-site` to any static host. A subfolder of a s
   `application/wasm`.
 - **Check the limits of your host:** about 2,200 files, the largest about 14 MB.
 
-An example for nginx (adapt the names and paths; this file has not been run as written):
-
-```nginx
-server {
-    listen 443 ssl;
-    server_name game.example.com;
-    ssl_certificate     /etc/ssl/game.example.com.pem;
-    ssl_certificate_key /etc/ssl/game.example.com.key;
-
-    root /var/www/steel-compass-site;
-    index index.html;
-
-    location ~ \.mjs$  { types {} default_type text/javascript; }
-    location ~ \.wasm$ { types {} default_type application/wasm; }
-}
-```
-
 ## 4. Update or roll back
 
 Pull the new version and build a fresh folder under another name, try it, then switch the host to

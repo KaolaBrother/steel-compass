@@ -45,23 +45,6 @@ python3 -m http.server 8000 --directory .
 - **文件类型要对。** `.mjs` 须为 `text/javascript`，`.wasm` 须为 `application/wasm`。
 - **留意平台限制：** 约 2200 个文件，最大的约 14 MB。
 
-nginx 示例（请换成自己的域名和路径；这份配置没有实际运行过）：
-
-```nginx
-server {
-    listen 443 ssl;
-    server_name game.example.com;
-    ssl_certificate     /etc/ssl/game.example.com.pem;
-    ssl_certificate_key /etc/ssl/game.example.com.key;
-
-    root /var/www/steel-compass-site;
-    index index.html;
-
-    location ~ \.mjs$  { types {} default_type text/javascript; }
-    location ~ \.wasm$ { types {} default_type application/wasm; }
-}
-```
-
 ## 4. 更新和回退
 
 拉取新版本，用另一个名字重新生成文件夹，试过之后再让网站指向它。旧文件夹留着，切回去就是回退。
