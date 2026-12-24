@@ -34,6 +34,8 @@ machine, so the browser warns once: choose to continue. `Ctrl+C` stops the serve
 `PORT=9000 npm run serve` uses another port. Opening `index.html` as a file does not work; the
 page needs the server. [More options](#run-the-browser-build) are below.
 
+To put it on a website, follow the [deployment guide](docs/deployment.md).
+
 ## Release
 
 The Mac mini Kaola Archiver has listed the static site `3dbattlecity` as

@@ -29,6 +29,8 @@ npm run serve
 选择继续访问即可。`Ctrl+C` 停止，`PORT=9000 npm run serve` 可换端口。直接双击 `index.html`
 打不开，页面必须经过这个服务器。[更多选项](#运行浏览器版本)见下文。
 
+要放到自己的网站上，看[部署指南](docs/deployment.zh-CN.md)。
+
 ## 发布
 
 Mac mini 上的 Kaola Archiver 收录了静态站点 `3dbattlecity`，入口为 `web/index.html`。

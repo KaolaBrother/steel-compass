@@ -1,5 +1,7 @@
 # Documentation index
 
+- [deployment.md](deployment.md) — how to host the game as a static site ([简体中文](deployment.zh-CN.md))
+
 Historical gameplay reference records were captured from the retired Godot 4.4 baseline (last working Godot commit `6851309373bef27f97ce7b3b9e4a8c2073305904`; full probe scripts also live in git history through `5becbb97a6f5cec1fcba6d20d40e790a3aa1951f`):
 
 - [reference/campaign.md](reference/campaign.md) — reference record of campaign transitions, HUD fields, carried state and input bindings
