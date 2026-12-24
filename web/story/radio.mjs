@@ -3,7 +3,7 @@ import { CAST_COLOURS } from "./portraits.mjs";
 
 export const RADIO = Object.freeze({
   waiting: 2,
-  hold: Object.freeze({ base: 1.6, perChar: 0.16, min: 3, max: 6 }),
+  hold: Object.freeze({ base: 1.6, perChar: Object.freeze({ zh: 0.16, en: 0.06 }), min: 3, max: 6 }),
   tail: 0.4,
   gap: 0.8,
   calm: 1.2,
@@ -76,12 +76,12 @@ export function readCue(cue) {
   return { name, source, delay: Number(delay ?? 0) };
 }
 
-export function radioHold(text) {
+export function radioHold(text, language = "zh") {
   const { base, perChar, min, max } = RADIO.hold;
-  return Math.min(max, Math.max(min, base + perChar * [...text].length));
+  return Math.min(max, Math.max(min, base + perChar[language] * [...text].length));
 }
 
-export function createRadioQueue({ lines = [], onShow = () => {}, onClear = () => {} } = {}) {
+export function createRadioQueue({ lines = [], hold = (line) => radioHold(line.text), onShow = () => {}, onClear = () => {} } = {}) {
   const script = lines.map((line) => ({ line, cue: readCue(line.cue) })).filter(({ cue }) => cue !== null);
   const told = new Set();
   const waiting = [];
@@ -104,7 +104,7 @@ export function createRadioQueue({ lines = [], onShow = () => {}, onClear = () =
   }
 
   function drop() {
-    if (current !== null && current.age < current.hold * RADIO.heard) waiting.unshift({ line: current.line, left: RADIO.fresh.event });
+    if (current !== null && current.age < hold(current.line) * RADIO.heard) waiting.unshift({ line: current.line, left: RADIO.fresh.event });
     if (waiting.length > RADIO.waiting) waiting.length = RADIO.waiting;
     hush();
   }
@@ -113,7 +113,7 @@ export function createRadioQueue({ lines = [], onShow = () => {}, onClear = () =
     current.age += dt;
     current.quiet = voice === "done" ? current.quiet + dt : 0;
     if (voice === "on") return;
-    if (voice === "done" ? current.quiet >= RADIO.tail : current.age >= current.hold) hush();
+    if (voice === "done" ? current.quiet >= RADIO.tail : current.age >= hold(current.line)) hush();
   }
 
   return {
@@ -145,7 +145,7 @@ export function createRadioQueue({ lines = [], onShow = () => {}, onClear = () =
       if (current !== null) age(dt, voice);
       if (current !== null || waiting.length === 0 || gap > 0 || calm < RADIO.calm) return;
       const { line } = waiting.shift();
-      current = { line, age: 0, quiet: 0, hold: radioHold(line.text) };
+      current = { line, age: 0, quiet: 0 };
       onShow(line);
     },
     drop,
@@ -178,7 +178,8 @@ export function createRadioPanel(document, root, portraits) {
       panel.dataset.side = person.side;
       panel.style.setProperty("--who", CAST_COLOURS[line.who]);
       face.replaceChildren(portraits.element(line.who, line.face));
-      name.textContent = `${person.name} · ${person.call}`;
+      words.lang = line.lang;
+      name.textContent = `${line.name} · ${line.call}`;
       text.textContent = line.text;
       panel.hidden = false;
     },

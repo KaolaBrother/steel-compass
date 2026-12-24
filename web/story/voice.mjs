@@ -1,6 +1,6 @@
 import { resolveAudioContextCtor } from "../audio.mjs";
 
-export const VOICE = Object.freeze({ base: "./story/voice/", gain: 1, battle: 1.5, soft: 0.5, fade: 0.05 });
+export const VOICE = Object.freeze({ bases: Object.freeze({ zh: "./story/voice/", en: "./story/voice/en/" }), gain: 1, battle: 1.5, soft: 0.5, fade: 0.05 });
 
 export function readVoiceManifest(value) {
   const { format, lines } = value ?? {};
@@ -41,15 +41,14 @@ function decode(context, bytes) {
   });
 }
 
-export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globalThis), base = VOICE.base, on = true, gain: full = VOICE.gain, onSpeak = () => {} }) {
+export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globalThis), base = VOICE.bases.zh, on = true, gain: full = VOICE.gain, onSpeak = () => {} }) {
   let setting = on;
   let muted = false;
   let paused = false;
   let speaking = false;
   let gain = null;
-  let manifest = null;
   let now = null;
-  const takes = new Map();
+  const shelves = new Map();
 
   function speak(value) {
     if (value === speaking) return;
@@ -77,20 +76,28 @@ export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globa
   }
 
   async function read(path, as) {
-    const response = await fetcher(`${base}${path}`);
+    const response = await fetcher(path);
     if (response.ok === false) throw new Error(`${path} ${response.status}`);
     return response[as]();
   }
 
+  function shelf() {
+    if (!shelves.has(base)) {
+      const manifest = read(`${base}manifest.json`, "json").then(readVoiceManifest).catch(() => null);
+      shelves.set(base, { from: base, manifest, takes: new Map() });
+    }
+    return shelves.get(base);
+  }
+
   function load(id) {
     if (setting === false) return Promise.resolve(null);
-    manifest ??= read("manifest.json", "json").then(readVoiceManifest).catch(() => null);
+    const { from, manifest, takes } = shelf();
     if (!takes.has(id)) {
       takes.set(id, manifest
         .then(async (table) => {
           const entry = table?.lines[id];
           if (entry === undefined) return null;
-          const bytes = await read(`${id}.${table.format}`, "arrayBuffer");
+          const bytes = await read(`${from}${id}.${table.format}`, "arrayBuffer");
           return { bytes, gain: entry.gain ?? 1, buffer: null, broken: false };
         })
         .catch(() => null));
@@ -160,18 +167,20 @@ export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globa
     return now.state;
   }
 
+  function say(id) {
+    stop();
+    if (setting === false || muted) return;
+    const line = { id, state: "wait", take: null, source: null, loud: null, from: 0, offset: 0 };
+    now = line;
+    load(id).then((take) => {
+      if (take === null) line.state = "none";
+      else line.take = take;
+    });
+  }
+
   return {
     load,
-    say(id) {
-      stop();
-      if (setting === false || muted) return;
-      const line = { id, state: "wait", take: null, source: null, loud: null, from: 0, offset: 0 };
-      now = line;
-      load(id).then((take) => {
-        if (take === null) line.state = "none";
-        else line.take = take;
-      });
-    },
+    say,
     stop,
     step,
     locked: () => now !== null && now.state === "wait" && now.take !== null && mix()?.context.state !== "running",
@@ -185,6 +194,11 @@ export function createVoice({ mix, fetch: fetcher = globalThis.fetch?.bind(globa
     setMuted(value) {
       muted = value;
       glide();
+    },
+    setBase(value) {
+      if (value === base) return;
+      base = value;
+      if (now !== null && now.state !== "done") say(now.id);
     },
     setOn(value) {
       setting = value;

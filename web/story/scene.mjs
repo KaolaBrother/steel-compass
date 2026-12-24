@@ -121,9 +121,11 @@ export function createSceneView({ document, window = document.defaultView, voice
     root.dataset.side = person.side;
     root.style.setProperty("--who", CAST_COLOURS[line.who]);
     for (const [side, { node }] of Object.entries(figures)) node.dataset.speaking = String(side === person.side);
-    name.textContent = person.name;
-    call.textContent = person.call;
-    spoken.textContent = `${person.name}：${line.text}`;
+    box.lang = line.lang;
+    spoken.lang = line.lang;
+    name.textContent = line.name;
+    call.textContent = line.call;
+    spoken.textContent = `${line.name}：${line.text}`;
     [...dots.children].forEach((dot, k) => {
       dot.dataset.on = String(k <= run.steps.index());
     });

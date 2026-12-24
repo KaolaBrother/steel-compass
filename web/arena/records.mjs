@@ -27,6 +27,10 @@ function voiceSetting(value) {
   return value === "soft" ? value : value !== false;
 }
 
+function languageSetting(value) {
+  return value === "en" ? value : "zh";
+}
+
 function defaultStorage() {
   try {
     return globalThis.localStorage ?? null;
@@ -56,7 +60,7 @@ function isAmount(value) {
 }
 
 function emptyRecords() {
-  return { v: ARENA_RECORDS.version, passed: [], story: null, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null, dialogue: true, voice: true, turret: false };
+  return { v: ARENA_RECORDS.version, passed: [], story: null, stages: {}, seen: {}, loadout: { ...LOADOUT.start }, difficulty: DIFFICULTY.default, quality: QUALITY_SETTINGS[0], service: {}, paint: PAINT_START, gauntlet: null, seeded: null, dialogue: true, voice: true, language: "zh", turret: false };
 }
 
 function stageEntry(stars, bestScore = null, bestTime = null, medals = [], build = []) {
@@ -141,6 +145,7 @@ function cleanRecords(value, registry) {
     seeded: ["v1", "v2"].includes(value.seeded) ? value.seeded : null,
     dialogue: value.dialogue !== false,
     voice: voiceSetting(value.voice),
+    language: languageSetting(value.language),
     turret: value.turret === true || value.loadout?.support === "turret",
   };
 }
@@ -275,6 +280,12 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     data.voice = voiceSetting(value);
     write();
     return data.voice;
+  }
+
+  function setLanguage(value) {
+    data.language = languageSetting(value);
+    write();
+    return data.language;
   }
 
   const qualityMemory = {
@@ -465,6 +476,8 @@ export function createArenaRecords({ storage = defaultStorage(), session = defau
     setDialogue: (on) => setSwitch("dialogue", on),
     voice: () => data.voice,
     setVoice,
+    language: () => data.language,
+    setLanguage,
     service,
     addService,
     paints,

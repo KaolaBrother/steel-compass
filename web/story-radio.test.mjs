@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { RADIO, createRadioQueue, radioHold } from "./story/radio.mjs";
+import { spokenIn } from "./story/language.mjs";
+import { STAGE_LINES } from "./story/lines.mjs";
+import { RADIO, createRadioPanel, createRadioQueue, radioHold } from "./story/radio.mjs";
 
 const DT = 0.1;
 
@@ -182,4 +184,32 @@ test("a new run tells everything again and a resumed one skips what is past", ()
   queue.reset(state);
   run(30);
   assert.deepEqual(shown, ["a", "a"]);
+});
+
+test("an English line stays by its own length and the panel names the speaker in the language of the line", () => {
+  const boss = STAGE_LINES["stage-04"].radio.find((item) => item.cue === "boss");
+  const english = spokenIn("en", boss);
+  assert.ok(radioHold(english.text, "en") > RADIO.hold.min && radioHold(english.text, "en") < RADIO.hold.max);
+  let hold = RADIO.hold.min;
+  const cleared = [];
+  const state = { phase: 0, time: 0, objective: null, beacon: null, gunboat: null };
+  const queue = createRadioQueue({ lines: [line("a", "start")], hold: () => hold, onClear: () => cleared.push("a") });
+  queue.reset(state);
+  const run = (seconds) => {
+    for (let t = 0; t < seconds - 1e-9; t += DT) queue.update(DT, { state });
+  };
+  run(RADIO.calm + 1);
+  hold = RADIO.hold.max;
+  run(RADIO.hold.min);
+  assert.deepEqual(cleared, []);
+  run(RADIO.hold.max - RADIO.hold.min);
+  assert.deepEqual(cleared, ["a"]);
+  const element = () => ({ dataset: {}, children: [], style: { setProperty() {} }, setAttribute() {}, append(...nodes) { this.children.push(...nodes); }, replaceChildren(...nodes) { this.children = nodes; } });
+  const panel = createRadioPanel({ createElement: element }, element(), { element });
+  const [, words] = panel.element.children;
+  for (const [language, name] of [["zh", "魏大山 · 扳手"], ["en", "Wei Dashan · Wrench"], ["zh", "魏大山 · 扳手"]]) {
+    const spoken = spokenIn(language, boss);
+    panel.show(spoken);
+    assert.deepEqual([words.lang, ...words.children.map((node) => node.textContent)], [language, name, spoken.text]);
+  }
 });

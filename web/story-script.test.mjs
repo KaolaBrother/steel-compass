@@ -8,10 +8,12 @@ import { ARENA_RECORDS, CHAPTER_SEEN, SCENE_SEEN, createArenaRecords } from "./a
 import { LAMP_CHANGES, backdropSvg } from "./story/backdrop.mjs";
 import { CAST } from "./story/cast.mjs";
 import { stageScenes } from "./story/layer.mjs";
+import { spokenIn } from "./story/language.mjs";
+import { LINES_EN } from "./story/lines-en.mjs";
 import { CHAPTER_LINES, COMMON_LINES, EPILOGUE, PROLOGUE, STAGE_LINES, storyLines } from "./story/lines.mjs";
 import { CAST_COLOURS, readPortraitManifest, silhouetteSvg } from "./story/portraits.mjs";
 import { RADIO_CUES, readCue } from "./story/radio.mjs";
-import { readVoiceManifest } from "./story/voice.mjs";
+import { VOICE, readVoiceManifest } from "./story/voice.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
@@ -23,6 +25,19 @@ test("every line has its own id, a known speaker and a face of that speaker", ()
     assert.ok(CAST[who], `${id} is spoken by ${who}`);
     assert.ok(CAST[who].faces.includes(face), `${id} shows ${who} ${face}`);
     assert.ok(text.trim().length > 0, id);
+  }
+});
+
+test("every line and every speaker has English words", () => {
+  const lines = storyLines();
+  assert.deepEqual(Object.keys(LINES_EN), lines.map((line) => line.id));
+  for (const line of lines) {
+    const english = spokenIn("en", line);
+    for (const text of [english.name, english.call, english.text]) assert.match(text, /^[\w …“”'’,.?!:-]+$/, line.id);
+    assert.ok(english.text.length <= 120, line.id);
+    assert.deepEqual([english.id, english.who, english.face, english.cue], [line.id, line.who, line.face, line.cue]);
+    const chinese = spokenIn("zh", line);
+    assert.deepEqual([chinese.name, chinese.call, chinese.text], [CAST[line.who].name, CAST[line.who].call, line.text]);
   }
 });
 
@@ -79,29 +94,36 @@ test("every character has a drawn figure with the callsign", () => {
   assert.equal(new Set(Object.values(CAST_COLOURS)).size, Object.keys(CAST).length);
 });
 
-test("the portrait and voice manifests list only files that ship and names the script uses", () => {
+test("the portrait manifest lists only files that ship and names the script uses", () => {
   const portraits = readPortraitManifest(read("./story/portraits/manifest.json"));
   const known = new Set(Object.entries(CAST).flatMap(([who, { faces }]) => faces.map((face) => `${who}-${face}`)));
   assert.deepEqual([...portraits.faces].sort(), [...known].sort());
   for (const face of portraits.faces) {
     assert.ok(existsSync(new URL(`./story/portraits/${face}.${portraits.format}`, import.meta.url)), face);
   }
-  const voice = readVoiceManifest(read("./story/voice/manifest.json"));
-  const ids = new Set(storyLines().map((line) => line.id));
-  const recorded = read("./story/voice/provenance.json").files;
-  const words = (value) => value.replace(/[^\p{L}\p{N}]/gu, "");
-  for (const { id, who, text } of storyLines()) {
-    assert.ok(recorded[id], `${id} is recorded`);
-    assert.equal(words(recorded[id].sent.replace(/\[[^\]]*\]/g, "")), words(text), id);
-    assert.equal(recorded[id].who, who, id);
-  }
-  assert.deepEqual(Object.keys(voice.lines).sort(), [...ids].sort());
-  for (const [id, { duration, gain }] of Object.entries(voice.lines)) {
-    assert.ok(existsSync(new URL(`./story/voice/${id}.${voice.format}`, import.meta.url)), id);
-    assert.ok(duration > 0.5 && duration < 15, id);
-    assert.ok(gain > 0.5 && gain < 5.5, id);
-  }
   assert.equal(readPortraitManifest({ format: "webp" }), null);
+});
+
+test("the voice manifest of each language lists a shipped recording of every line, made from its words", () => {
+  const ids = storyLines().map((line) => line.id).sort();
+  const words = (value) => value.replace(/[^\p{L}\p{N}]/gu, "");
+  for (const [language, base] of Object.entries(VOICE.bases)) {
+    const voice = readVoiceManifest(read(`${base}manifest.json`));
+    const { files, voices } = read(`${base}provenance.json`);
+    assert.equal(new Set(Object.values(voices)).size, Object.keys(CAST).length, language);
+    for (const line of storyLines()) {
+      const { id, who } = line;
+      assert.ok(files[id], `${language} ${id} is recorded`);
+      assert.equal(words(files[id].sent.replace(/\[[^\]]*\]/g, "")), words(spokenIn(language, line).text), `${language} ${id}`);
+      assert.equal(files[id].who, who, `${language} ${id}`);
+    }
+    assert.deepEqual(Object.keys(voice.lines).sort(), ids);
+    for (const [id, { duration, gain }] of Object.entries(voice.lines)) {
+      assert.ok(existsSync(new URL(`${base}${id}.${voice.format}`, import.meta.url)), `${language} ${id}`);
+      assert.ok(duration > 0.5 && duration < 15, `${language} ${id}`);
+      assert.ok(gain > 0.5 && gain < 5.5, `${language} ${id}`);
+    }
+  }
   assert.equal(readVoiceManifest(null), null);
   assert.equal(readVoiceManifest({ format: "../mp3", lines: {} }), null);
 });
@@ -120,17 +142,21 @@ test("the switches and the scenes seen are kept, and a new story shows its scene
   assert.equal(open().voice(), "soft");
   assert.equal(records.setVoice(false), false);
   assert.equal(records.setDialogue(false), false);
+  assert.equal(records.language(), "zh");
+  assert.equal(records.setLanguage("en"), "en");
+  assert.equal(open().language(), "en");
   records.markSeen(`${SCENE_SEEN}prologue`);
   records.markSeen(`${CHAPTER_SEEN}old-town`);
   records.markSeen("move");
   const again = open();
-  assert.deepEqual([again.dialogue(), again.voice(), again.seen(`${SCENE_SEEN}prologue`)], [false, false, true]);
+  assert.deepEqual([again.dialogue(), again.voice(), again.language(), again.seen(`${SCENE_SEEN}prologue`)], [false, false, "en", true]);
   again.restartStory();
   assert.deepEqual([again.seen(`${SCENE_SEEN}prologue`), again.seen(`${CHAPTER_SEEN}old-town`), again.seen("move")], [false, false, true]);
 });
 
-test("a save from before the story layer keeps everything and has both switches on", () => {
+test("a save from before the story layer keeps everything, has both switches on and speaks Chinese", () => {
   const old = { v: ARENA_RECORDS.version, passed: ["stage-01"], story: "stage-02", stages: { "stage-01": { stars: 2, bestScore: 900, bestTime: 80, medals: [], build: [] } }, seen: { move: true }, quality: "low" };
   const records = createArenaRecords({ storage: memoryStorage({ [ARENA_RECORDS.key]: JSON.stringify(old) }), session: memoryStorage() });
-  assert.deepEqual([records.dialogue(), records.voice(), records.quality(), records.story().entry.stage.id, records.seen("move")], [true, true, "low", "stage-02", true]);
+  assert.deepEqual([records.dialogue(), records.voice(), records.language(), records.quality(), records.story().entry.stage.id, records.seen("move")], [true, true, "zh", "low", "stage-02", true]);
+  assert.equal(records.setLanguage("fr"), "zh");
 });

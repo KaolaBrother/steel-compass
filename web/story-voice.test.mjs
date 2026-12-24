@@ -55,13 +55,13 @@ function fakeContext(state = "running") {
   return context;
 }
 
-function booth({ state = "running", files = { a: "a", b: "b", bad: "broken" }, lines = { a: {}, b: {}, bad: {}, gone: {} }, ...options } = {}) {
+function booth({ state = "running", files = { a: "a", b: "b", bad: "broken", "en/a": "a in English" }, lines = { a: {}, b: {}, bad: {}, gone: {} }, ...options } = {}) {
   const context = fakeContext(state);
   const asked = [];
   const talk = [];
   const fetch = async (path) => {
     asked.push(path);
-    if (path === "voice/manifest.json") return lines === null ? { ok: false, status: 404 } : { ok: true, json: async () => ({ format: "mp3", lines }) };
+    if (path.endsWith("manifest.json")) return lines === null ? { ok: false, status: 404 } : { ok: true, json: async () => ({ format: "mp3", lines }) };
     const id = path.slice(6, -4);
     return files[id] === undefined ? { ok: false, status: 404 } : { ok: true, arrayBuffer: async () => files[id] };
   };
@@ -173,6 +173,29 @@ test("mute silences the voice and the switch asks for nothing", async () => {
   assert.equal(off.voice.step(), "none");
 });
 
+test("another language says the line again from its own folder, and a line it does not have is text only", async () => {
+  const { voice, context, asked, play } = booth();
+  await play("a");
+  context.currentTime = 1;
+  voice.setPaused(true);
+  voice.setBase("voice/en/");
+  assert.equal(voice.step(), "wait");
+  voice.setPaused(false);
+  for (let k = 0; k < 6; k += 1) {
+    await settle();
+    voice.step();
+  }
+  assert.equal(voice.step(), "on");
+  assert.deepEqual([context.sources[1].buffer.bytes, context.sources[1].started], ["a in English", 0]);
+  assert.deepEqual(asked, ["voice/manifest.json", "voice/a.mp3", "voice/en/manifest.json", "voice/en/a.mp3"]);
+  assert.equal(await play("b"), "none");
+  voice.setBase("voice/");
+  assert.equal(await play("b"), "on");
+  context.sources.at(-1).onended();
+  voice.setBase("voice/en/");
+  assert.deepEqual([voice.step(), asked.length], ["done", 6]);
+});
+
 test("the soft setting halves the voice and the row steps through on, soft and off", async () => {
   const { voice, context, play } = booth({ on: "soft" });
   await play("a");
@@ -180,9 +203,9 @@ test("the soft setting halves the voice and the row steps through on, soft and o
   voice.setOn(true);
   assert.equal(context.gains[0].gain.value, 1);
   const element = () => ({ dataset: {}, children: [], attributes: {}, setAttribute(key, value) { this.attributes[key] = value; }, append(...nodes) { this.children.push(...nodes); }, addEventListener(type, run) { this.press = run; } });
-  const values = { dialogue: true, voice: true };
+  const values = { dialogue: true, voice: true, language: "zh" };
   const row = createStorySwitches({ createElement: element }, { read: (key) => values[key], onChange: (key, value) => { values[key] = value; } });
-  const [, dialogue, button] = row.children;
+  const [, dialogue, button, language] = row.children;
   const seen = [button.textContent];
   for (let k = 0; k < 3; k += 1) {
     button.press();
@@ -191,4 +214,10 @@ test("the soft setting halves the voice and the row steps through on, soft and o
   assert.deepEqual(seen, ["配音 开", "配音 轻", "配音 关", "配音 开"]);
   dialogue.press();
   assert.deepEqual([dialogue.textContent, values.dialogue], ["对白 关", false]);
+  const spoken = [language.textContent];
+  for (let k = 0; k < 2; k += 1) {
+    language.press();
+    spoken.push(language.textContent);
+  }
+  assert.deepEqual(spoken, ["语言 中文", "语言 English", "语言 中文"]);
 });

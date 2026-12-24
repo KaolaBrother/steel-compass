@@ -1,9 +1,10 @@
 import { ARENA_REGISTRY } from "../../slice/arenas/registry.mjs";
 import { SCENE_SEEN } from "../arena/records.mjs";
 import { createBackdrop } from "./backdrop.mjs";
+import { spokenIn } from "./language.mjs";
 import { CHAPTER_LINES, COMMON_LINES, EPILOGUE, PROLOGUE, STAGE_LINES } from "./lines.mjs";
 import { createPortraits } from "./portraits.mjs";
-import { createRadioPanel, createRadioQueue } from "./radio.mjs";
+import { createRadioPanel, createRadioQueue, radioHold } from "./radio.mjs";
 import { createSceneView } from "./scene.mjs";
 import { createStorySwitches } from "./settings.mjs";
 import { VOICE, createOwnMix, createVoice } from "./voice.mjs";
@@ -36,7 +37,8 @@ export function stageScenes(entry, registry = ARENA_REGISTRY) {
 export function createStoryLayer({ document, records, mix = null, onTalk = () => {}, stage = null, registry = ARENA_REGISTRY }) {
   const window = document.defaultView;
   const own = mix === null ? createOwnMix() : null;
-  const voice = createVoice({ mix: mix ?? own.mix, on: records.voice(), gain: own === null ? VOICE.battle : VOICE.gain, onSpeak: onTalk });
+  const spoken = (line) => spokenIn(records.language(), line);
+  const voice = createVoice({ mix: mix ?? own.mix, base: VOICE.bases[records.language()], on: records.voice(), gain: own === null ? VOICE.battle : VOICE.gain, onSpeak: onTalk });
   const portraits = createPortraits({ document });
   const view = createSceneView({
     document,
@@ -47,13 +49,17 @@ export function createStoryLayer({ document, records, mix = null, onTalk = () =>
   });
   const radio = stage === null || STAGE_LINES[stage] === undefined ? null : [...STAGE_LINES[stage].radio, ...Object.entries(COMMON_LINES).map(([cue, line]) => ({ ...line, cue }))];
   const panel = radio === null ? null : createRadioPanel(document, document.body, portraits);
+  let aired = null;
   const queue = radio === null ? null : createRadioQueue({
     lines: radio,
+    hold: (line) => radioHold(spoken(line).text, records.language()),
     onShow(line) {
-      panel.show(line);
+      aired = line;
+      panel.show(spoken(line));
       voice.say(line.id);
     },
     onClear() {
+      aired = null;
       panel.hide();
       voice.stop();
     },
@@ -72,10 +78,17 @@ export function createStoryLayer({ document, records, mix = null, onTalk = () =>
         if (!records.setDialogue(on)) queue?.hush();
       },
     },
+    language: {
+      read: () => records.language(),
+      write(language) {
+        voice.setBase(VOICE.bases[records.setLanguage(language)]);
+        if (aired !== null) panel.show(spoken(aired));
+      },
+    },
   };
 
   function show([scene, ...more], done, stay = false) {
-    view.play({ ...scene, stay: stay || more.length > 0 }, () => {
+    view.play({ ...scene, lines: scene.lines.map(spoken), stay: stay || more.length > 0 }, () => {
       records.markSeen(scene.seen);
       if (more.length > 0) show(more, done, stay);
       else done();
@@ -117,7 +130,7 @@ export function createStoryLayer({ document, records, mix = null, onTalk = () =>
       const line = CHAPTER_LINES[chapter.id];
       if (line === undefined || !records.dialogue()) return chapter;
       voice.say(line.id);
-      return { ...chapter, line: line.text };
+      return { ...chapter, line: spoken(line).text };
     },
     talking: () => voice.snapshot().speaking,
     setMuted: voice.setMuted,
