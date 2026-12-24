@@ -14,6 +14,21 @@
 运行截图；先前网格构建的截图册保留在
 [docs/redesign-captures/](docs/redesign-captures/README.md) 供参考。
 
+## 在本地运行
+
+需要 Node.js 20.19 或更新版本、npm、`openssl`，以及支持 WebGPU 的浏览器（例如新版 Chrome）。
+
+```sh
+git clone https://github.com/KaolaBrother/steel-compass.git
+cd steel-compass/web
+npm install
+npm run serve
+```
+
+保持它运行，打开 <https://localhost:8443>。证书是在你自己的电脑上生成的，浏览器会提示一次，
+选择继续访问即可。`Ctrl+C` 停止，`PORT=9000 npm run serve` 可换端口。直接双击 `index.html`
+打不开，页面必须经过这个服务器。[更多选项](#运行浏览器版本)见下文。
+
 ## 发布
 
 Mac mini 上的 Kaola Archiver 收录了静态站点 `3dbattlecity`，入口为 `web/index.html`。
@@ -166,14 +181,14 @@ import map 直接运行随附的 ES 模块，且所有模块都按相对 URL 解
 ## 验证
 
 首个版本的十关构建已在
-[#179](https://github.com/KaolaBrother/3dbattlecity/issues/179) 中验证，随后于
-[#180](https://github.com/KaolaBrother/3dbattlecity/issues/180) 完成切换：全部十关
+[#179](https://github.com/KaolaBrother/steel-compass/issues/179) 中验证，随后于
+[#180](https://github.com/KaolaBrother/steel-compass/issues/180) 完成切换：全部十关
 由发送真实按键、鼠标与触摸事件的真实输入驱动程序通关，包括三场首领战，
 WebGPU 验证消息为零、未捕获错误为零；关卡中途的存档可无差异恢复；两个 #126 代理
 档位守住帧预算——手机档（440×956 @3×，CPU 4× 降速）p95 16.7 ms，平板档
 （1280×800，CPU 6× 降速）33.3 ms，最重关卡会自动降到 `lite`。Owner 发布后在 iPhone/iPad
 上实测发现新款 iPhone 流畅，而 iPad mini 与较旧的平板卡顿。
-[#185](https://github.com/KaolaBrother/3dbattlecity/issues/185) 测量了 GPU
+[#185](https://github.com/KaolaBrother/steel-compass/issues/185) 测量了 GPU
 帧开销，并以设计记录中的 `high`/`low` 设备档位取代了 `full`/`lite` 预设。vrpai 投递路线、模拟档位与低端平板分析见
 [`docs/reference/vrpai-delivery-route.md`](docs/reference/vrpai-delivery-route.md)。
 
@@ -208,8 +223,8 @@ slice 套件一起运行；设计记录解释它们执行的规则。
 ## 历史
 
 本仓库最初是一个经典坦克游戏的 Godot 4.4 重制；Godot 工程在完成对齐与干净检出
-验证后于 [#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) 中移除，接替它的
-网格浏览器构建又在 [#180](https://github.com/KaolaBrother/3dbattlecity/issues/180)
+验证后于 [#7](https://github.com/KaolaBrother/steel-compass/issues/7) 中移除，接替它的
+网格浏览器构建又在 [#180](https://github.com/KaolaBrother/steel-compass/issues/180)
 中让位于战场构建。这段历史解释了 `3dbattlecity` 的仓库名与存档保留的
 `3dbattlecity:` 前缀。
 
@@ -228,8 +243,13 @@ Godot --path /tmp/3dbattlecity-godot-6851309                       # 然后按 F
 
 ## 许可证
 
-[PolyForm Noncommercial License 1.0.0](LICENSE)——允许任何非商业用途；商业用途
-不在授权范围内。版权归项目贡献者所有。
+**禁止商用。** 本项目以 [PolyForm Noncommercial License 1.0.0](LICENSE) 公开源代码。
+
+- **允许：** 出于任何非商业目的使用、修改和分享，例如个人游玩、学习、研究和业余项目；
+  分享时须附上许可证条款。
+- **不允许：** 任何商业用途，许可证没有授予这项权利。
+
+版权归项目贡献者所有，以 [LICENSE](LICENSE) 原文为准。
 
 ## 贡献
 

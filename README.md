@@ -17,6 +17,23 @@ The [capture book](docs/capture-book-v2/README.md) holds real-input frames of th
 ten stages of the first release, three bosses and the screens; the earlier grid build's book stays under
 [docs/redesign-captures/](docs/redesign-captures/README.md) for reference.
 
+## Play it locally
+
+You need Node.js 20.19 or newer, npm, `openssl` and a browser with WebGPU, such as a current
+Chrome.
+
+```sh
+git clone https://github.com/KaolaBrother/steel-compass.git
+cd steel-compass/web
+npm install
+npm run serve
+```
+
+Leave that running and open <https://localhost:8443>. The certificate is made on your own
+machine, so the browser warns once: choose to continue. `Ctrl+C` stops the server, and
+`PORT=9000 npm run serve` uses another port. Opening `index.html` as a file does not work; the
+page needs the server. [More options](#run-the-browser-build) are below.
+
 ## Release
 
 The Mac mini Kaola Archiver has listed the static site `3dbattlecity` as
@@ -197,8 +214,8 @@ The exact rules, tables and code links are in the [design record](docs/design.md
 ## Verification
 
 The ten-stage build of the first release was verified in
-[#179](https://github.com/KaolaBrother/3dbattlecity/issues/179) before the cutover in
-[#180](https://github.com/KaolaBrother/3dbattlecity/issues/180): all ten stages were
+[#179](https://github.com/KaolaBrother/steel-compass/issues/179) before the cutover in
+[#180](https://github.com/KaolaBrother/steel-compass/issues/180): all ten stages were
 cleared by a real-input driver sending genuine key, mouse and touch events, including
 its three duels, with zero WebGPU validation messages and zero
 uncaught errors; mid-stage saves resumed with no differences; and the two #126 proxy
@@ -207,7 +224,7 @@ CPU throttled 4×) and 33.3 ms on the tablet profile (1280×800, CPU throttled 6
 with the automatic quality drop engaging `lite` on the heaviest stages. The Owner's
 post-release iPhone/iPad checks found newer iPhones smooth and the iPad mini and
 older tablets choppy.
-[#185](https://github.com/KaolaBrother/3dbattlecity/issues/185) measured the GPU frame
+[#185](https://github.com/KaolaBrother/steel-compass/issues/185) measured the GPU frame
 and replaced the `full`/`lite` presets with the `high`/`low` device tiers described in
 the design record. The vrpai delivery route, the
 emulation profiles and the low-end tablet analysis are in
@@ -248,10 +265,10 @@ with the slice suite; the design record explains the rules they enforce.
 ## History
 
 The repository began as a Godot 4.4 remake of a classic tank game; the Godot project
-was retired in [#7](https://github.com/KaolaBrother/3dbattlecity/issues/7) after
+was retired in [#7](https://github.com/KaolaBrother/steel-compass/issues/7) after
 parity and clean-checkout verification, and the grid browser build that replaced it
 was retired in favour of the arena build in
-[#180](https://github.com/KaolaBrother/3dbattlecity/issues/180). The history explains
+[#180](https://github.com/KaolaBrother/steel-compass/issues/180). The history explains
 the `3dbattlecity` name and the `3dbattlecity:` storage prefix, which the saves keep
 for compatibility.
 
