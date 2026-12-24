@@ -309,6 +309,30 @@
   letter-spacing: 0.08em;
 }
 
+@media (max-width: 599px), (max-height: 520px) {
+  .story-switches {
+    gap: 4px;
+  }
+
+  .story-switches .quality-row-label {
+    padding: 0 4px 0 8px;
+  }
+
+  .story-switches .quality-row-option {
+    min-width: 0;
+    padding: 0 10px;
+    letter-spacing: 0.02em;
+  }
+}
+
+@media (max-width: 379px) {
+  .story-switches .quality-row-option {
+    padding: 0 6px;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+
 .radio {
   position: fixed;
   bottom: calc(max(16px, var(--ui-safe-bottom)) + 4px);
@@ -432,6 +456,34 @@ body:not([data-screen="play"]) .radio {
     bottom: calc(max(16px, var(--ui-safe-bottom)) + 214px);
     width: calc(100vw - 32px);
     max-width: 420px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .radio-words[lang="en"] .radio-text {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1000px) {
+  .radio:has([lang="en"]) {
+    left: calc((100% - 112px + max(16px, var(--ui-safe-left)) - max(16px, var(--ui-safe-right))) / 2);
+    max-width: min(440px, calc(100vw - 412px - max(16px, var(--ui-safe-left)) - max(16px, var(--ui-safe-right))));
+  }
+}
+
+@media (min-width: 600px) and (max-width: 760px) {
+  .radio:has([lang="en"]) {
+    padding: 8px 12px;
+  }
+
+  .radio:has([lang="en"]) .radio-face {
+    display: none;
+  }
+
+  .radio-words[lang="en"] .radio-text {
+    font-size: 14px;
   }
 }
 

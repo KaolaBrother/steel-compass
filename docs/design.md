@@ -87,8 +87,15 @@ entry's `chapter`; a chapter opens with its first registry stage.
   generator, the words that were sent and a hash of every file. A file loads only for the scene or
   the call that needs it. A face that is not listed is drawn as a silhouette in the character's
   colour, a line that is not listed is text only. A changed line needs a new recording.
+- **English.** [`lines-en.mjs`](../web/story/lines-en.mjs) holds the English words of every line
+  under the same id, `cast.mjs` the English names and call signs, and `web/story/voice/en/` one
+  English recording for each line with its own manifest and provenance. `spokenIn` in
+  [`language.mjs`](../web/story/language.mjs) turns a line into the language that is set. A changed
+  Chinese line needs its English line looked at too.
 - **Switches.** 「剧情对白」 turns scenes and radio off, 「配音」 steps the recordings through
-  on, soft and off. The 远征 has neither scenes nor radio.
+  on, soft and off, 「语言」 sets the names, words and voices of scenes and radio to 中文 or English;
+  every other screen stays Chinese. A call on the air changes at once and is spoken again. The 远征
+  has neither scenes nor radio.
 
 ## The day arc and the five looks
 

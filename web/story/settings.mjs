@@ -1,9 +1,10 @@
 export const STORY_SWITCHES = Object.freeze({
   title: "剧情",
-  words: Object.freeze({ true: "开", soft: "轻", false: "关" }),
+  words: Object.freeze({ true: "开", soft: "轻", false: "关", zh: "中文", en: "English" }),
   items: Object.freeze([
     Object.freeze({ key: "dialogue", name: "剧情对白", short: "对白", states: Object.freeze([true, false]) }),
     Object.freeze({ key: "voice", name: "配音", short: "配音", states: Object.freeze([true, "soft", false]) }),
+    Object.freeze({ key: "language", name: "语言", short: "语言", states: Object.freeze(["zh", "en"]) }),
   ]),
 });
 
