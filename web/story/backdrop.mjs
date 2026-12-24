@@ -13,7 +13,7 @@ const SKIES = Object.freeze({
 });
 
 const TOWER = Object.freeze([Object.freeze([930, 560, 1])]);
-const FIVE_TOWERS = Object.freeze([[655, 560, 0.42], [735, 548, 0.5], [812, 556, 0.6], [893, 552, 0.76], [968, 572, 1]].map(Object.freeze));
+const FIVE_TOWERS = Object.freeze([[655, 560, 0.42], [735, 556, 0.5], [812, 556, 0.6], [893, 552, 0.76], [968, 572, 1]].map(Object.freeze));
 
 export const LAMP_CHANGES = Object.freeze({
   "prologue-2": false,

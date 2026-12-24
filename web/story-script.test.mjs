@@ -80,6 +80,9 @@ test("every chapter and hour paints a whole backdrop with a lighthouse", () => {
     assert.equal(svg.match(/class="story-tower"/g).length, setting.land === "shore" ? 5 : 1);
     assert.equal(svg, backdropSvg(setting));
   }
+  const shore = backdropSvg({ land: "shore", hour: "moon" });
+  const waterline = Number(shore.match(/<g class="story-near"><rect x="-60" y="(\d+)"/)[1]);
+  for (const [, y, s] of shore.matchAll(/class="story-tower"[^>]*translate\(\S+ (\S+)\) scale\((\S+)\)/g)) assert.ok(Number(y) + 60 * Number(s) >= waterline, `a tower base at ${y} reaches the sea`);
   const ids = new Set(storyLines().map((line) => line.id));
   for (const id of Object.keys(LAMP_CHANGES)) assert.ok(ids.has(id), id);
   assert.ok(PROLOGUE.some((line) => LAMP_CHANGES[line.id] === false));

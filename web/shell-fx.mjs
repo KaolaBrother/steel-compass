@@ -144,7 +144,7 @@ function setScale(mesh, x, y, z) {
 
 export function createShellFx(scene, options = {}) {
   const groundTop = options.groundTop ?? 0;
-  const shotAltitude = options.shotAltitude ?? 0.55;
+  const shotAltitude = options.shotAltitude ?? 1.15;
   const lightPool = options.lightPool ?? null;
   const quality = options.quality ?? null;
   let brickHex = rgbValue(options.brickColor ?? { r: 0.7, g: 0.3, b: 0.2 });
@@ -442,7 +442,7 @@ export function createShellFx(scene, options = {}) {
         kind: "muzzle-flash",
         cross,
         x: event.x + direction.x * 0.18,
-        y: shotAltitude + 0.25,
+        y: shotAltitude,
         z: event.y + direction.y * 0.18,
         life: 0.06,
         material: material(materialName),

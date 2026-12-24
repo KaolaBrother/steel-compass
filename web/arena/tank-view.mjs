@@ -187,7 +187,7 @@ function frustumGeometry(bottomY, topY, bottomRing, topRing) {
       const mz = (a[2] + b[2] + c[2]) / 3 - cz;
       flip = nx * mx + nz * mz < 0;
     }
-    const order = flip ? [a, c, b] : [a, b, c];
+    const order = flip ? [a, ...face.slice(1).reverse()] : face;
     if (flip) {
       nx = -nx;
       ny = -ny;

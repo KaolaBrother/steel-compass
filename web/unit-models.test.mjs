@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { Scene } from "@vrpai/sdk";
 import { TANK_VIEW_KINDS, createTankView, tankModelName } from "./arena/tank-view.mjs";
 import { UNIT_MODELS_URL, UNIT_MODEL_SLOTS, UNIT_ROLE_COLORS, clearUnitModels, installUnitModels, loadUnitModels, unitGeometry, unitModel, unitModelDigest, unitModelNames } from "./arena/unit-models.mjs";
 import { glbNodes, glbPrimitives, parseGlb, readAccessor } from "./glb-geometry.mjs";
+import { createShellFx } from "./shell-fx.mjs";
 import { sourceDigest } from "./models/bake.mjs";
 
 const UNITS = new URL("./models/units.glb", import.meta.url);
@@ -194,4 +196,32 @@ test("a failed model fetch leaves the procedural tanks in place", async () => {
   assert.ok(loaded >= 20);
   assert.deepEqual(calls, ["./models/units.glb"]);
   clearUnitModels();
+});
+
+test("a shell flies at barrel height for the gun tanks", () => {
+  shipped();
+  const fx = createShellFx(new Scene());
+  fx.update({ shots: [{ id: 1, x: 0, y: 0, dx: 0, dy: 1, faction: "enemy" }] }, [], 0);
+  const { y } = fx.drawn().find((node) => node.name.startsWith("fx:shell:body:")).position;
+  for (const kind of ["basic", "fast", "power", "armor", "rail", "vanguard", "scout", "bastion"]) {
+    const { turret, muzzle } = unitModel(tankModelName(kind)).extras;
+    assert.ok(Math.abs(turret[1] + muzzle[1] - y) <= 0.3, `${kind} muzzle at ${turret[1] + muzzle[1]}, shell at ${y}`);
+  }
+});
+
+test("a hull built in code has closed sides", () => {
+  clearUnitModels();
+  const view = createTankView({ kind: "basic", id: "closed" });
+  const geometry = view.meshes[0].geometry;
+  const p = geometry.getAttribute("position").array;
+  const index = geometry.getIndex().array;
+  let side = 0;
+  for (let i = 0; i < 12 * 3; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((n) => p[index[i + k] * 3 + n]));
+    const u = b.map((v, n) => v - a[n]);
+    const w = c.map((v, n) => v - a[n]);
+    const cross = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    for (let n = 0; n < 3; n += 1) side += cross[n];
+  }
+  assert.ok(Math.abs(side) < 1e-4, `the hull shell leaves ${side} open`);
 });
