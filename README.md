@@ -270,8 +270,16 @@ Godot --path /tmp/3dbattlecity-godot-6851309                       # then press 
 
 ## License
 
-[PolyForm Noncommercial License 1.0.0](LICENSE) — any noncommercial use is permitted;
-commercial use is not licensed. Copyright the project contributors.
+**No commercial use.** This project is source-available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- **Allowed:** using, changing and sharing it for any noncommercial purpose, such as personal
+  play, study, research and hobby projects. Copies you share must carry the license terms.
+- **Not allowed:** any commercial use. The license grants no permission for it.
+
+禁止商用。个人游玩、学习、研究等非商业用途可以使用、修改和分享，分享时须附上许可证条款。
+
+Copyright the project contributors. The [LICENSE](LICENSE) text is what applies.
 
 ## Contributing
 
