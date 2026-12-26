@@ -28,7 +28,7 @@ import { burstRams, stepSpecialists } from "./specialists.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createField, spillGifts, stepField } from "./field-events.mjs";
 import { createFireControl, shootsUp, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { BIG_GUN, COMPANIONS, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, TRAIN, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
+import { ACES, BIG_GUN, COMPANIONS, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, TRAIN, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { applyBuild, cardLevel, countCards, createUpgradeState, createUpgrades, killSupply, normalizeBuild, oweSupply, settleSupply, stepCards, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
 import { createWorldProps, createWorldPropsState, lightBridge, onActiveDeck, stepWorldProps } from "./world-props.mjs";
@@ -365,8 +365,8 @@ function spawnEnemy(sim, entry, [x, y], events) {
   const tank = armTank(createTank(ctx.world, { id, faction: "enemy", hull: UNITS[entry.unit].hull, x, y, fx: goal.x - x, fy: goal.y - y }), entry.unit);
   if (state.mutators?.elite) tank.armor = raisedArmour(tank.armor, 1);
   if (entry.sp > 0) {
-    tank.sp = entry.sp;
-    tank.spMax = entry.sp;
+    tank.sp = entry.mark && state.director.reinforce ? entry.sp * ACES.standardSp : entry.sp;
+    tank.spMax = tank.sp;
   }
   harden(state, tank);
   if (entry.carrier) tank.carrier = entry.carrier;
