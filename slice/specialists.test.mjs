@@ -151,7 +151,7 @@ test("a shield car or a mender with nobody to serve fights like a hunter, so it 
   }
 });
 
-test("the easy pace gives a longer fuse and slower wards", () => {
+test("easy retains the authored fuse", () => {
   const sim = field([{ unit: "ram" }], { difficulty: "easy" });
   put(sim, "ram", PLAYER[0] + 3, PLAYER[1], { frozen: false });
   const [armed] = only(run(sim, 0.1), "ram-armed");

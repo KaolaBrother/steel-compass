@@ -21,9 +21,8 @@ function sideOf(tank) {
 }
 
 export function unitBars(state) {
-  if (!state.allies) return [];
-  const enemies = state.objective.kind === "push" ? state.enemies.filter((t) => t.hidden !== true && !t.boss) : [];
-  return [...state.allies.filter((t) => t.fixed !== true), ...enemies].map((t) => ({ id: t.id, side: sideOf(t), share: Math.max(0, Math.min(1, t.sp / t.spMax)) }));
+  const enemies = state.enemies.filter((t) => t.hidden !== true && !t.boss && (t.ace !== undefined || state.objective.kind === "push"));
+  return [...(state.allies ?? []).filter((t) => t.fixed !== true), ...enemies].map((t) => ({ id: t.id, side: sideOf(t), share: Math.max(0, Math.min(1, t.sp / t.spMax)) }));
 }
 
 export function baseBars(state) {

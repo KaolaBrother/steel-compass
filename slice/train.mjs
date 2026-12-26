@@ -237,7 +237,7 @@ function dropTroops(sim, duel, t, events, { tanksOf, spawn }) {
   if (!coach) return;
   w.drop = Math.max(0, w.drop - SIM.dt);
   if (w.drop > EPS) return;
-  const crew = state.enemies.filter((e) => e.escort === true && e.car !== true).length;
+  const crew = state.enemies.filter((e) => e.escort === true && e.car !== true && !e.relief).length;
   w.drop = D.every;
   if (crew + D.units.length > D.most) return;
   const { tank } = coach;

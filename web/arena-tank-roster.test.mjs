@@ -28,9 +28,9 @@ test("a roster counts the busiest two beats in a row plus room for wrecks, and n
   assert.equal(stageRoster({ phases: [] }, ["strongpoint", "strongpoint"]).strongpoint, 2);
 });
 
-test("a push stage prepares both sides' troops, and every other stage keeps the shared tank budget, with a seat more for each car of the train", () => {
+test("campaign stages reserve a reinforcement seat alongside the train cars and marching troops", () => {
   const train = ({ objective }) => objective.boss === "train";
-  for (const { stage } of ARENA_REGISTRY) if (!stage.allies && !stage.phases.some(({ objective }) => ["push", "rescue", "intercept"].includes(objective.kind))) assert.deepEqual(poolBudget(stage), stage.phases.some(train) ? { size: ARENA_VIEW.budget.tanks + TRAIN.cars.length } : {});
+  for (const { stage } of ARENA_REGISTRY) if (!stage.allies && !stage.phases.some(({ objective }) => ["push", "rescue", "intercept"].includes(objective.kind))) assert.deepEqual(poolBudget(stage), { size: ARENA_VIEW.budget.tanks + 1 + (stage.phases.some(train) ? TRAIN.cars.length : 0) });
   const roster = stageRoster(LANE_STAGE);
   for (const unit of ["basic", "power"]) {
     assert.ok(roster[unit] >= roster[`ally-${unit}`], unit);

@@ -95,7 +95,7 @@ test("the drones have poses and no tank view: the roster holds the hive, not the
   assert.ok(stepUntil(session, () => session.sim.state.enemies.filter((t) => t.swarm).length === 4));
   assert.equal(capturePoses(session.sim).filter((p) => p.kind === SWARM_KIND).length, 4);
   const hud = hudInput(session.sim, { stageLabel: "", level: 7 });
-  assert.equal(hud.enemies, 1);
+  assert.equal(hud.enemies, session.sim.state.enemies.filter((t) => !t.swarm).length);
   assert.equal(hud.objective.label, "蜂巢");
   assert.equal(hud.objective.spMax, bossOf(session).spMax);
   assert.ok(unitBulk(SWARM_KIND) < unitBulk("basic") && unitBulk("hive") >= 2);

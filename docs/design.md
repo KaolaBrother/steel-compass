@@ -163,7 +163,7 @@ where damage lands: past six carried cards every enemy, strongpoint and boss div
 takes by a toughness that grows by `VETERANS.tough` with each card up to the last one
 `VETERANS.cards` counts, and every hit on the player bites deeper by `VETERANS.bite` a card
 (#226). A lane base takes `VETERANS.base` of that toughness, so a lane battle stays a push and not
-a wait, and on the normal difficulty one more enemy may fire at the same time for every
+a wait, and on both difficulties one more enemy may fire at the same time for every
 `VETERANS.gun` of those cards. SP numbers, bars and medals stay as authored, and a fall or a crush still kills outright. The first stages and the
 Gauntlet's early stages are untouched.
 
@@ -849,19 +849,23 @@ The values are one table, `STAKES` in [`slice/stakes.mjs`](../slice/stakes.mjs);
 simulation applies it in [`slice/game-slice.mjs`](../slice/game-slice.mjs).
 
 - **Lives.** A fresh campaign stage or retry starts at zero points with 3 lives on
-  Standard or 5 on Easy. Campaign records persist. An extra life raises the count to
+  both difficulties. Campaign records persist. An extra life raises the count to
   at most 9. A clear without losing a life adds one if below 5. The Gauntlet carries
   score and lives between stages and restarts from stage 1 after game over.
-- **Difficulty.** The main menu toggles 简单 (Easy) and 标准 (Standard, the default);
-  the values are `DIFFICULTY` in [`slice/tuning.mjs`](../slice/tuning.mjs). Easy starts a
-  stage with 2 more lives, slows enemy reloads ×1.6, lengthens the wind-up before a shot (`FIRE.glint`) ×1.8, slows
-  enemy driving to 0.8 and turret slew to 0.7, and lets one enemy hold a fire token at a time
-  with twice the token cooldown. The three bosses take the same pace: their hulls, turrets,
-  missiles and the Crown's beam sweep slow by those factors, every committed warning (the lock
-  before a shot or a charge, the missile, beam and shelling warnings) lasts ×1.8, and the pause
-  and recovery between attacks last ×1.6. The turret-servo sound and the pulse of the off-screen
-  arrow announce the wind-up, and the pulse lasts as long as it does; nothing is drawn at the barrel (#233). Standard changes nothing. The Gauntlet is always
-  Standard.
+- **Difficulty.** The menu defaults to 标准 (Standard). 简单 (Easy) keeps the
+  former Standard lives, enemy pace, roster and fire-token budget. Standard
+  adds a basic tank to each director beat and one active slot. Only aces
+  gain health, exactly five times their rounded, trait-adjusted SP. They
+  retain their luminous mark, supply drop and two-active limit, and show
+  a health bar outside lane battles too.
+  In a final hunt, an ace accompanies the marked force. A final defense
+  sends one in its last wave. Hold, push, intercept and breach send one
+  from the last wave's gates at 40% progress so fast clears can see it.
+  These enemies respect the cap and never change the victory condition.
+  Each chapter boss calls up to two light escorts on engagement and every
+  six seconds while fighting, up to four ground escorts. A troop car
+  reserves two of those places for its passengers. Cars and airborne
+  drones have their own limits. The Gauntlet keeps its authored encounters.
 - **Score.** Kills pay their unit value; a kill within four seconds of the previous kill
   raises a multiplier from ×1 up to ×5, and the bosses pay 2,000–5,000. Only the surplus
   above the base value is banked in `chainBonus`.

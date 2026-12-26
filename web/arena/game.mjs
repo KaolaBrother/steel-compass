@@ -422,7 +422,7 @@ async function main() {
   const pool = createTankPool({ scene: app.scene, height, look, ...poolBudget(crewedStage(stage), records.companions().open.length > 0 ? 1 : 0) });
   const worldView = createWorldView({ scene: app.scene, arena, lightPool, quality, look, tanks: pool, outposts: session.markers().outposts, playerPalette: () => paintPalette(paintById(records.paint())) });
   const baseViews = createBaseViews(app.scene, { stage, height, explosions: worldView.explosions });
-  let bars = session.sim.state.allies || baseViews.sites.length > 0 || stage.phases.some((phase) => phase.objective.captives) ? createBars(app.scene, { height, bases: baseViews.sites.length }) : null;
+  let bars = stage.aces > 0 || session.sim.state.allies || baseViews.sites.length > 0 || stage.phases.some((phase) => phase.objective.captives) ? createBars(app.scene, { height, bases: baseViews.sites.length }) : null;
   const sideTags = createSideTags();
   const weather = createFogWeather(engine, { arena, base: theme.fog });
   const alarm = createAlarm(engine, { arena, base: theme.grade });

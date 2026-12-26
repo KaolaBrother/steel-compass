@@ -187,7 +187,7 @@ gate and trigger the enemy waves. The bosses wait in stages 5, 10, 15, 20 and 25
   rain shelling, 夜战 blackout and 急行 earlier reinforcements — and the
   Gauntlet (远征): every stage back-to-back on shared lives with upgrades carried
   over, unlocked by clearing the last stage, with a daily seed and mutator set.
-- Each campaign stage starts with three lives on Standard or five on Easy.
+- Both campaign difficulties start with three lives. Easy keeps the previous Standard balance. Standard adds one tank per wave, gives aces five times their Easy health and sends reinforcements throughout all five boss fights.
   Kills within four seconds chain for a score multiplier. Losing no lives and
   beating par each earn bonus points. Clear for one star, lose no lives for two,
   and also beat par for three. Best score, best time and stars are kept per stage.
@@ -196,7 +196,7 @@ gate and trigger the enemy waves. The bosses wait in stages 5, 10, 15, 20 and 25
   open and close every stage and a battle radio speaks during the fight. 语言 in the
   main menu and the pause card sets the words and voices of the story to Chinese or English.
 - Companions: 麻雀 Sparrow marks targets, 扳手 Wrench repairs, 铁砧 Anvil draws
-  fire and 雨燕 Swift flies a helicopter that shoots down drones and helicopters. One can come along, follows or holds a place and returns after a fall.
+  fire and 雨燕 Swift flies a rescue helicopter that prioritizes enemy drones and helicopters. One can come along, follows or holds a place and returns after a fall.
 - A main menu, chapter, stage and loadout cards, pause, results and game-over
   screens in one Chinese interface, with a HUD for lives, structure points, score,
   enemies and the objective's danger state.

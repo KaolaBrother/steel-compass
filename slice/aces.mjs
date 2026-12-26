@@ -19,13 +19,13 @@ function pick(list, value) {
 export function aceTrait(state, chance, entry, id) {
   if (!(chance > 0) || entry.mark || entry.escort || !ACES.units.includes(entry.unit)) return null;
   if (state.enemies.filter((t) => t.ace !== undefined).length >= ACES.active) return null;
-  return share(state.seed, id, 0x41c64e6d) < chance ? pick(ACE_TRAITS, share(state.seed, id, 0x1b873593)) : null;
+  return entry.ace || share(state.seed, id, 0x41c64e6d) < chance ? pick(ACE_TRAITS, share(state.seed, id, 0x1b873593)) : null;
 }
 
-export function crownAce(tank, trait, seed) {
+export function crownAce(tank, trait, seed, reinforce = false) {
   const spec = ACES.traits[trait];
   tank.ace = trait;
-  tank.spMax = Math.ceil(tank.spMax * spec.sp);
+  tank.spMax = Math.ceil(tank.spMax * spec.sp) * (reinforce ? ACES.standardSp : 1);
   tank.sp = tank.spMax;
   if (spec.armor) tank.armor = raisedArmour(tank.armor, spec.armor);
   if (spec.speed) tank.mods = { speed: spec.speed, turret: spec.turret, reload: spec.reload };

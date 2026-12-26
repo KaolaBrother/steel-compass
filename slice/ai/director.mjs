@@ -18,9 +18,13 @@ export function phaseCap(phase, index) {
   return phase.cap ?? DIRECTOR.caps[Math.min(index, DIRECTOR.caps.length - 1)];
 }
 
-function phaseRoster(phase) {
+function beatSize(beat, reinforce) {
+  return beat.units.length + (reinforce ? 1 : 0);
+}
+
+function phaseRoster(phase, reinforce) {
   let n = 0;
-  for (const beat of phase.beats) n += beat.units.length;
+  for (const beat of phase.beats) n += beatSize(beat, reinforce);
   return n;
 }
 
@@ -32,10 +36,10 @@ export function squadRoom(director, active) {
 export function progressPaced(director, stage, view) {
   const phase = stage.phases[director.phase];
   if (!phase || !PACED.includes(phase.objective.kind) || director.queue.length === 0 || director.queue[0].mates === 0) return false;
-  const roster = phaseRoster(phase);
+  const roster = phaseRoster(phase, director.reinforce);
   let released = roster - director.queue.length;
   phase.beats.forEach((beat, b) => {
-    if (!director.fired[b]) released -= beat.units.length;
+    if (!director.fired[b]) released -= beatSize(beat, director.reinforce);
   });
   const head = Math.min(roster, director.cap);
   const share = (along) => head + Math.floor((roster - head) * Math.min(1, along / DIRECTOR.paced.end) + EPS);
@@ -138,7 +142,7 @@ export function startPhase(director, stage, index, time) {
   const phase = stage.phases[index];
   director.phase = index;
   director.phaseAt = time;
-  director.cap = phaseCap(phase, index);
+  director.cap = phaseCap(phase, index) + (director.reinforce ? 1 : 0);
   director.fired = phase.beats.map(() => false);
   director.queue = [];
   director.timer = DIRECTOR.firstDelay;
@@ -146,18 +150,22 @@ export function startPhase(director, stage, index, time) {
   return director;
 }
 
-function fire(director, phase, b, events, view) {
+function fire(director, stage, b, events, view) {
+  const phase = stage.phases[director.phase];
   const at = view.time;
   const beat = phase.beats[b];
   const { size } = DIRECTOR.squad;
   let gate = null;
   director.fired[b] = true;
-  beat.units.forEach((u, k) => {
+  const closing = phase.objective.kind === "hunt" ? b === 0 : phase.objective.kind === "defend" && b === phase.beats.length - 1;
+  const ace = director.phase === stage.phases.length - 1 && closing;
+  const units = director.reinforce ? [...beat.units, { unit: "basic", sp: 2, ace }] : beat.units;
+  units.forEach((u, k) => {
     const lead = k % size === 0;
     if (lead) gate = beat.gates[Math.floor(view.random() * beat.gates.length)];
-    director.queue.push({ beat: b, slot: k, mates: lead ? Math.min(size, beat.units.length - k) : 0, unit: u.unit, role: u.role ?? null, gate, gates: beat.gates, mark: u.mark === true, carrier: u.carrier ?? null, sp: u.sp ?? null });
+    director.queue.push({ beat: b, slot: k, mates: lead ? Math.min(size, units.length - k) : 0, unit: u.unit, ...(u.ace ? { ace: true } : {}), role: u.role ?? null, gate, gates: beat.gates, mark: u.mark === true, carrier: u.carrier ?? null, sp: u.sp ?? null });
   });
-  events.push({ type: "beat-started", at, phase: director.phase, beat: beat.id, units: beat.units.length });
+  events.push({ type: "beat-started", at, phase: director.phase, beat: beat.id, units: units.length });
 }
 
 function due(director, phase, b, view) {
@@ -176,11 +184,18 @@ export function stepDirector(director, stage, view, events) {
   const phase = stage.phases[director.phase];
   if (!phase) return [];
   for (let b = 0; b < phase.beats.length; b += 1) {
-    if (!director.fired[b] && due(director, phase, b, view)) fire(director, phase, b, events, view);
+    if (!director.fired[b] && due(director, phase, b, view)) fire(director, stage, b, events, view);
   }
   if (view.active === 0 && director.queue.length === 0 && phase.keepTime !== true) {
     const next = director.fired.indexOf(false);
-    if (next >= 0) fire(director, phase, next, events, view);
+    if (next >= 0) fire(director, stage, next, events, view);
+  }
+  const closing = director.reinforce && !director.aceSent && director.phase === stage.phases.length - 1;
+  if (closing && view.progress >= DIRECTOR.aceAt && phase.beats.length > 0 && !["hunt", "defend"].includes(phase.objective.kind)) {
+    const beat = phase.beats.length - 1;
+    const gates = phase.beats[beat].gates;
+    director.queue.unshift({ beat, slot: 0, mates: 0, unit: "basic", ace: true, role: "hunter", gate: gates[0], gates, mark: false, carrier: null, sp: 2 });
+    director.aceSent = true;
   }
   director.timer -= view.dt;
   const empty = view.active === 0 && director.queue.length > 0;

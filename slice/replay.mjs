@@ -16,14 +16,15 @@ export function packActions(actions) {
   return runs;
 }
 
-export function recordArenaRun(stage, { seed = 1, lives, score, loadout } = {}, actions) {
-  const sim = createArenaSlice(stage, { seed, lives, score, loadout });
+export function recordArenaRun(stage, { seed = 1, lives, score, loadout, difficulty } = {}, actions) {
+  const sim = createArenaSlice(stage, { seed, lives, score, loadout, difficulty });
   for (const action of actions) stepArenaSlice(sim, action);
   return {
     kind: "arena-replay",
     stage: stage.id,
     revision: stageRevision(stage),
     seed,
+    ...(sim.state.difficulty ? { difficulty: sim.state.difficulty } : {}),
     lives: lives ?? null,
     score: score ?? null,
     loadout: { ...sim.state.loadout },
@@ -39,7 +40,7 @@ export function replayArena(record, { stages = ARENA_STAGES } = {}) {
   const stage = stages.find((s) => s.id === record.stage);
   if (!stage) throw new Error(`unknown arena stage ${record.stage}`);
   if (record.revision !== stageRevision(stage)) throw new Error(`stage ${record.stage} changed since the replay was recorded`);
-  const sim = createArenaSlice(stage, { seed: record.seed, lives: record.lives ?? undefined, score: record.score ?? undefined, loadout: record.loadout ?? null });
+  const sim = createArenaSlice(stage, { seed: record.seed, difficulty: record.difficulty, lives: record.lives ?? undefined, score: record.score ?? undefined, loadout: record.loadout ?? null });
   const events = [];
   let tick = 0;
   for (const [count, action] of record.actions) {

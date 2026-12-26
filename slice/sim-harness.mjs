@@ -1062,7 +1062,7 @@ export function runArenaStage(options = {}) {
   const seed = options.seed ?? ARENA_STAGE_SIM.seedBase;
   const mode = options.bot ?? "idle";
   const limit = Math.round((options.seconds ?? ARENA_STAGE_SIM.seconds) / STEP.dt);
-  const sim = createArenaSlice(stage, { seed, phase: options.phase ?? 0 });
+  const sim = createArenaSlice(stage, { seed, phase: options.phase ?? 0, difficulty: options.difficulty });
   if (options.invinciblePlayer === true) {
     sim.state.player.invincible = Infinity;
     sim.state.player.invincibleSource = null;

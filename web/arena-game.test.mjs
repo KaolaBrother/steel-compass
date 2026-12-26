@@ -680,8 +680,9 @@ test("a chip with every near spot taken on a phone moves to free space instead o
 test("an arena session starts in the chosen difficulty and standard by default", () => {
   const easy = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4, difficulty: "easy" });
   assert.equal(easy.sim.state.difficulty, "easy");
-  assert.equal(easy.sim.state.squad.cap, 1);
-  assert.ok(hudInput(easy.sim, { stageLabel: "x", level: 1 }).lives > hudInput(createArenaSession(STAGE_01_ENCOUNTER, { seed: 4 }).sim, { stageLabel: "x", level: 1 }).lives);
-  const normal = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4, difficulty: "normal" });
-  assert.equal("difficulty" in normal.sim.state, false);
+  const normal = createArenaSession(STAGE_01_ENCOUNTER, { seed: 4 });
+  assert.equal(normal.sim.state.difficulty, "normal");
+  assert.equal(normal.sim.state.director.cap, easy.sim.state.director.cap + 1);
+  assert.equal(normal.sim.state.squad.cap, easy.sim.state.squad.cap);
+  assert.equal(hudInput(easy.sim, { stageLabel: "x", level: 1 }).lives, hudInput(normal.sim, { stageLabel: "x", level: 1 }).lives);
 });
