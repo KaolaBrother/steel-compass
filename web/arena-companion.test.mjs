@@ -278,8 +278,8 @@ test("the companions are told apart at a glance and keep the base unit's body", 
 });
 
 test("the pool makes room for one friend at the start and adds no node when it falls and returns", () => {
-  assert.deepEqual(poolBudget(STAGE_01_ENCOUNTER), {});
-  assert.deepEqual(poolBudget(STAGE_01_ENCOUNTER, 1), { size: ARENA_VIEW.budget.tanks + 1, stock: ARENA_VIEW.budget.tankStock + 1 });
+  assert.deepEqual(poolBudget(STAGE_01_ENCOUNTER), { size: ARENA_VIEW.budget.tanks + 1 });
+  assert.deepEqual(poolBudget(STAGE_01_ENCOUNTER, 1), { size: ARENA_VIEW.budget.tanks + 2, stock: ARENA_VIEW.budget.tankStock + 1 });
   assert.equal(poolBudget(LANE_STAGE, 1).size, poolBudget(LANE_STAGE).size + 1);
   const scene = new Group();
   const pool = createTankPool({ scene, ...poolBudget(STAGE_01_ENCOUNTER, 1) });

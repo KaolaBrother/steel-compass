@@ -1,4 +1,4 @@
-import { ARENA_VIEW, HULLS, INTERCEPT, LANES, SPECIALISTS, TRAIN, UNITS } from "../../slice/tuning.mjs";
+import { ARENA_VIEW, DUEL, HULLS, INTERCEPT, LANES, SPECIALISTS, TRAIN, UNITS } from "../../slice/tuning.mjs";
 import { allyKind } from "./sides.mjs";
 
 const WRECK_ROOM = 2;
@@ -72,7 +72,7 @@ function missionCrowd(stage) {
 
 export function poolBudget(stage, companions = 0) {
   const allies = (stage.allies?.length ?? 0) + missionCrowd(stage);
-  const guests = trainCars(stage) + companions;
+  const guests = trainCars(stage) + companions + (stage.aces > 0 ? 1 : 0);
   if (!isPush(stage) && allies === 0) return guests === 0 ? {} : { size: ARENA_VIEW.budget.tanks + guests, ...(companions === 0 ? {} : { stock: ARENA_VIEW.budget.tankStock + companions }) };
   const count = Object.values(stageRoster(stage)).reduce((sum, n) => sum + n, 0);
   return {
@@ -113,6 +113,12 @@ export function stageRoster(stage, present = []) {
   const roster = {};
   for (const kind of present) roster[kind] = (roster[kind] ?? 0) + 1;
   for (const [kind, count] of Object.entries(peak)) roster[kind] = Math.max(roster[kind] ?? 0, Math.min(count + Math.max(1, Math.floor(count / 2)), total[kind] ?? count));
+  if (stage.aces > 0) {
+    roster.basic = (roster.basic ?? 0) + 1;
+    if (stage.phases.some((phase) => phase.objective.boss)) {
+      for (const unit of DUEL.relief.units) roster[unit] = Math.max(roster[unit] ?? 0, DUEL.relief.cap);
+    }
+  }
   const troops = troopRoster(stage);
   for (const [unit, count] of Object.entries(troops.foe)) roster[unit] = (roster[unit] ?? 0) + count;
   for (const [unit, count] of Object.entries(troops.own)) roster[allyKind(unit)] = Math.max(roster[allyKind(unit)] ?? 0, count);

@@ -9,7 +9,11 @@ and the same action stream always give the same state hash.
 
 `createArenaSlice(stage, options)` builds a run state for a compiled encounter
 (`stage` is a `STAGE_*_ENCOUNTER` object or a compiled `{arena, ...encounter}`);
-options carry `seed`, `lives`, `score`, `loadout` and `phase`.
+options carry `seed`, `lives`, `score`, `loadout`, `phase` and `difficulty`. Pass
+`"normal"` for the default campaign or `"easy"` for the original encounter.
+The low-level simulation without a difficulty runs the authored encounter for
+stage design, the Gauntlet and legacy records. The web session defaults to
+`"normal"` and records the selected difficulty.
 `stepArenaSlice(sim, action, dt)` advances the fixed-step simulation: the player
 action is `{ move: {x, y}, aim, aimPoint, fire, ability, support }`, and every
 step appends to the event list the web layer consumes.

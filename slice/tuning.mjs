@@ -388,6 +388,7 @@ export const ROLES = Object.freeze({
 export const ACES = Object.freeze({
   units: Object.freeze(["basic", "fast", "power", "armor", "mortar", "rail", "bulwark", "sapper"]),
   active: 2,
+  standardSp: 5,
   score: 2,
   drops: Object.freeze(["rapid-fire", "shield", "heavy-shell", "repair", "support-charge", "freeze"]),
   traits: Object.freeze({
@@ -434,7 +435,7 @@ export const TOKENS = Object.freeze({
 export const DIFFICULTY = Object.freeze({
   default: "normal",
   levels: Object.freeze({
-    easy: Object.freeze({ reload: 1.6, glint: 1.8, speed: 0.8, turret: 0.7, tokens: 1, tokenCooldown: 2, lives: 2 }),
+    easy: Object.freeze({ reload: 1, glint: 1, speed: 1, turret: 1, tokens: null, tokenCooldown: 1, lives: 0 }),
     normal: Object.freeze({ reload: 1, glint: 1, speed: 1, turret: 1, tokens: null, tokenCooldown: 1, lives: 0 }),
   }),
 });
@@ -875,6 +876,7 @@ export const INTERCEPT = Object.freeze({
 });
 
 export const DUEL = Object.freeze({
+  relief: Object.freeze({ every: 6, cap: 4, units: Object.freeze(["basic", "fast"]) }),
   wait: 12,
   incoming: 3,
   phaseCue: 1,
@@ -1015,6 +1017,7 @@ export const CROWN = Object.freeze({
 });
 
 export const DIRECTOR = Object.freeze({
+  aceAt: 0.4,
   roster: Object.freeze([15, 60]),
   caps: Object.freeze([3, 5, 6]),
   firstDelay: 1,

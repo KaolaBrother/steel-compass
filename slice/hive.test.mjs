@@ -216,7 +216,7 @@ test("three stages of the fight, a finale without drones, and a hive that dies a
   assert.ok(earned(log, sim.state).includes("stranded"));
 });
 
-test("a frozen hive floats still and an easier pace gives a longer hatch signal", () => {
+test("a frozen hive floats still and both difficulties give the same hatch signal", () => {
   const { sim } = begun();
   stand(sim, ...AWAY);
   const t = boss(sim);
@@ -230,7 +230,7 @@ test("a frozen hive floats still and an easier pace gives a longer hatch signal"
     plan(other, "swarm");
     return find(run(other, 4, has("duel-commitment-started")), "duel-commitment-started").duration;
   };
-  assert.ok(warn("easy") > warn("normal"));
+  assert.equal(warn("easy"), warn("normal"));
 });
 
 test("each shell of the hive is announced by a glint and flies where the glint pointed", () => {

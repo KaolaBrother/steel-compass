@@ -28,7 +28,7 @@ import { burstRams, stepSpecialists } from "./specialists.mjs";
 import { STAKES, createTally, drawSupportCharge, enemyScore, recordKill, settleStage } from "./stakes.mjs";
 import { createField, spillGifts, stepField } from "./field-events.mjs";
 import { createFireControl, shootsUp, stepFireControl, threatAhead } from "./fire-control.mjs";
-import { BIG_GUN, COMPANIONS, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
+import { BIG_GUN, COMPANIONS, DIRECTOR, DRIVE, DUEL, GHOST, GUNS, LOADOUT, NAV_COST, PICKUP, ROLES, SIM, STAGE, TANK, TRAIN, UNITS, UPGRADES, VETERANS, difficultyKey, difficultyPace } from "./tuning.mjs";
 import { applyBuild, cardLevel, countCards, createUpgradeState, createUpgrades, killSupply, normalizeBuild, oweSupply, settleSupply, stepCards, stepUpgrades } from "./upgrades.mjs";
 import { raisedArmour } from "./ballistics.mjs";
 import { createWorldProps, createWorldPropsState, lightBridge, onActiveDeck, stepWorldProps } from "./world-props.mjs";
@@ -147,7 +147,7 @@ export function moraleOf(state) {
 }
 
 export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loadout = null, phase = 0, difficulty = null, levels = null, build = null, rank = 1 } = {}) {
-  const key = difficultyKey(difficulty);
+  const key = difficulty === null ? null : difficultyKey(difficulty);
   const pace = difficultyPace(key);
   const startLives = lives ?? Math.min(STAKES.maxLives, STAKES.startLives + (pace?.lives ?? 0));
   const state = { rng: seed >>> 0 };
@@ -212,7 +212,7 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
     mutators: stage.mutators ?? null,
     rain: stage.mutators?.ironRain ? { mark: null, next: stage.mutators.ironRain.first } : null,
   });
-  if (pace) state.difficulty = key;
+  if (key) state.difficulty = key;
   const field = createField(stage.events, mix(seed, 0x6a09e667));
   if (field !== null) state.field = field;
   const service = normalizeRank(rank);
@@ -226,7 +226,8 @@ export function createArenaSlice(stage, { seed = 1, lives = null, score = 0, loa
   if (carried.length > 0 || service > 1) applyBuild(state.upgrades, player, carried, cardKit({ stage, state }));
   state.bigGun = createBigGun(playerBigGun(state).max);
   state.squad = createSquad(ctx.arena, ctx.planner, { level: stage.level ?? 1, intel: player, target: beacon, difficulty: pace ? key : null });
-  if (!pace && carriedCards(state) > 0) state.squad.cap += Math.floor(carriedCards(state) / VETERANS.gun);
+  if (key === "normal" && stage.aces > 0) state.director.reinforce = true;
+  if (carriedCards(state) > 0) state.squad.cap += Math.floor(carriedCards(state) / VETERANS.gun);
   const events = [];
   const start = Number.isInteger(phase) && phase > 0 && phase < stage.phases.length ? phase : 0;
   beginPhase({ stage, ctx, state }, start, events);
@@ -372,9 +373,10 @@ function spawnEnemy(sim, entry, [x, y], events) {
   const pace = difficultyPace(state.difficulty);
   if (pace) tank.pace = { speed: pace.speed, turret: pace.turret };
   const ace = aceTrait(state, stage.aces, entry, id);
-  if (ace !== null) crownAce(tank, ace, state.seed);
+  if (ace !== null) crownAce(tank, ace, state.seed, state.director.reinforce);
   if (entry.mark) tank.marked = true;
   if (entry.escort) tank.escort = true;
+  if (entry.relief && state.duel.encounter === "train") tank.relief = true;
   const flier = UNITS[entry.unit].flies === true;
   const role = flier ? null : entry.role ?? roleOf(entry.unit, Math.floor(ctx.random() * rolesOf(entry.unit).length));
   if (role === "ghost") {
@@ -484,13 +486,29 @@ function setEscorts(duel, phase) {
 
 function stepEscorts(sim, events) {
   const { stage, state } = sim;
+  const { duel, director, enemies, time } = state;
   const gate = stage.arena.boss.gate;
+  let room = Infinity;
+  if (director.reinforce) {
+    const { cap, every, units } = DUEL.relief;
+    const coach = duel.encounter === "train" && enemies.some((t) => t.unit === "troop-car");
+    const active = enemies.filter((t) => coach ? t.relief : t.escort && !t.car && !t.flies).length;
+    room = cap - active - (coach ? TRAIN.drop.most : 0);
+    if (room <= 0) return;
+    if (time >= (duel.reliefAt ?? 0) && room > duel.escorts.length) {
+      for (const unit of units.slice(0, room - duel.escorts.length)) duel.escorts.push({ unit, role: "hunter", relief: true });
+      duel.reliefAt = time + every;
+    }
+  }
   const left = [];
-  for (const slot of state.duel.escorts) {
-    const entry = { unit: slot.unit, role: slot.role, gates: [gate], mark: false, carrier: null, escort: true };
-    const place = placeEnemy(sim, entry);
-    if (place) spawnEnemy(sim, entry, place, events);
-    else left.push(slot);
+  for (const slot of duel.escorts) {
+    const gates = slot.relief ? sim.ctx.compiled.markers.gates.map((g) => g.name) : [gate];
+    const entry = { unit: slot.unit, role: slot.role, gates, mark: false, carrier: null, escort: true, relief: slot.relief, sp: slot.relief ? 2 : null };
+    const place = room > 0 && placeEnemy(sim, entry);
+    if (place) {
+      spawnEnemy(sim, entry, place, events);
+      room -= 1;
+    } else left.push(slot);
   }
   state.duel.escorts = left;
 }
@@ -570,7 +588,7 @@ function settleDuel(sim, events) {
     return;
   }
   if (duel.stage !== "fight") return;
-  if (duel.escorts.length > 0) stepEscorts(sim, events);
+  if (duel.escorts.length > 0 || (state.director.reinforce && at >= (duel.reliefAt ?? 0))) stepEscorts(sim, events);
   const last = duel.phase >= duel.phases - 1;
   if (!last && kind.broken(boss, duel)) {
     kind.interrupt(boss, events, at, "phase-break");
