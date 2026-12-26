@@ -79,6 +79,23 @@ export function createArenaInput(options = {}) {
   let stick = null;
   let pick = null;
   let lastT = null;
+  const touchZones = [];
+
+  function dropStick() {
+    stick = null;
+    if (controls?.move) controls.move.dataset.active = "false";
+  }
+
+  function dropFire() {
+    fireButton = null;
+    if (controls?.fire) controls.fire.dataset.active = "false";
+  }
+
+  function dropLostTouches(event) {
+    for (const [zone, drop] of touchZones) {
+      if (![...event.touches].some((touch) => zone.contains(touch.target))) drop();
+    }
+  }
 
   function resetHeld() {
     orders?.reset();
@@ -93,11 +110,9 @@ export function createArenaInput(options = {}) {
     commandKey = false;
     touchCommand = false;
     mouse.ability = false;
-    stick = null;
-    fireButton = null;
+    dropStick();
+    dropFire();
     padFireWas = false;
-    if (controls?.move) controls.move.dataset.active = "false";
-    if (controls?.fire) controls.fire.dataset.active = "false";
     for (const b of [controls?.ability, controls?.support, controls?.command]) b?.classList.toggle("pressed", false);
   }
 
@@ -118,6 +133,8 @@ export function createArenaInput(options = {}) {
     unbinders.push(() => target.removeEventListener("pointerdown", reveal, true));
 
     on(target, "keydown", (event) => {
+      if (event.key === "Meta") keys.clear();
+      if (event.metaKey) return;
       const d = KEY_DIRS[event.code];
       if (d) {
         event.preventDefault();
@@ -172,6 +189,7 @@ export function createArenaInput(options = {}) {
       }
     });
     on(target, "blur", resetHeld);
+    for (const type of ["touchstart", "touchend", "touchcancel"]) on(target, type, dropLostTouches, { capture: true, passive: true });
     on(target, "pointerdown", (event) => {
       if (event.target !== controls?.field) return;
       if (event.button === 0) orders?.tap(event.clientX, event.clientY, event.pointerType !== "mouse");
@@ -188,7 +206,6 @@ export function createArenaInput(options = {}) {
     const zone = controls.move;
     on(zone, "pointerdown", (event) => {
       event.preventDefault();
-      if (stick) return;
       stick = { pointerId: event.pointerId, ox: event.clientX, oy: event.clientY, dx: 0, dy: 0 };
       zone.setPointerCapture?.(event.pointerId);
       zone.dataset.active = "true";
@@ -208,19 +225,18 @@ export function createArenaInput(options = {}) {
     const drop = (event) => {
       if (event.pointerId !== stick?.pointerId) return;
       event.preventDefault?.();
-      stick = null;
-      zone.dataset.active = "false";
+      dropStick();
     };
     on(zone, "pointerup", drop);
     on(zone, "pointercancel", drop);
     on(zone, "lostpointercapture", drop);
+    touchZones.push([zone, dropStick]);
   }
 
   if (controls?.fire) {
     const zone = controls.fire;
     on(zone, "pointerdown", (event) => {
       event.preventDefault();
-      if (fireButton !== null) return;
       fireButton = event.pointerId;
       zone.setPointerCapture?.(event.pointerId);
       zone.dataset.active = "true";
@@ -229,12 +245,12 @@ export function createArenaInput(options = {}) {
     const drop = (event) => {
       if (event.pointerId !== fireButton) return;
       event.preventDefault?.();
-      fireButton = null;
-      zone.dataset.active = "false";
+      dropFire();
     };
     on(zone, "pointerup", drop);
     on(zone, "pointercancel", drop);
     on(zone, "lostpointercapture", drop);
+    touchZones.push([zone, dropFire]);
   }
 
   for (const [el, set] of [
@@ -256,6 +272,7 @@ export function createArenaInput(options = {}) {
     on(el, "pointerup", off);
     on(el, "pointercancel", off);
     on(el, "lostpointercapture", off);
+    touchZones.push([el, off]);
   }
 
   function action(t = now()) {

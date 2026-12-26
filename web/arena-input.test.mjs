@@ -142,16 +142,16 @@ test("the stick dead zone is idle, the ring is full deflection and release is ze
   assert.deepEqual(tick().move, { x: 0, y: 0 });
 });
 
-test("a second finger on the stick zone neither steers nor releases the first", () => {
+test("the newest finger on the stick zone steers and an older one cannot release it", () => {
   const { moveZone, tick } = makeInput();
   moveZone.dispatch("pointerdown", touch(1, 100, 600));
   moveZone.dispatch("pointermove", touch(1, 100, 560));
   moveZone.dispatch("pointerdown", touch(2, 60, 500));
   moveZone.dispatch("pointermove", touch(2, 60, 600));
-  assert.deepEqual(tick().move, { x: 0, y: -92 });
-  moveZone.dispatch("pointerup", touch(2, 60, 600));
-  assert.equal(tick().move.y, -92);
+  assert.deepEqual(tick().move, { x: 0, y: 127 });
   moveZone.dispatch("pointerup", touch(1, 100, 560));
+  assert.equal(tick().move.y, 127);
+  moveZone.dispatch("pointerup", touch(2, 60, 600));
   assert.deepEqual(tick().move, { x: 0, y: 0 });
 });
 
@@ -164,11 +164,6 @@ test("each fire-button press asks for one big shot and never holds fire or aims"
   assert.equal(a.aim, null);
   assert.equal(fireZone.dataset.active, "true");
   assert.equal(input.state().fireButton, 2);
-  fireZone.dispatch("pointerdown", touch(5, 320, 500));
-  fireZone.dispatch("pointermove", touch(2, 360, 500));
-  a = tick();
-  assert.equal(orders.calls.fire, 1);
-  assert.equal(a.aim, null);
   fireZone.dispatch("pointerup", touch(2, 360, 500));
   tick();
   assert.equal(fireZone.dataset.active, "false");

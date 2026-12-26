@@ -585,3 +585,15 @@ body[data-screen="refused"] #stick-zone {
   user-select: text;
   -webkit-user-select: text;
 }
+
+#boot-error button {
+  min-width: 160px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid #ffc93c;
+  border-radius: 10px;
+  background: #5a4414;
+  color: #ffe9a8;
+  font: 700 17px/1 system-ui, sans-serif;
+  touch-action: manipulation;
+}

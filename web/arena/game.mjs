@@ -353,7 +353,11 @@ async function main() {
     if (renderFailure !== null) return;
     renderFailure = detail;
     note("render-failure", { detail });
-    showBootError(renderErrorText(detail));
+    if (live) {
+      checkpoint.writeCheckpoint();
+      if (flow.running()) flow.togglePause();
+    }
+    showBootError(renderErrorText(detail), document, () => window.location.reload());
   };
   const dropLook = (reason) => {
     if (lookBroken) return;
@@ -795,7 +799,10 @@ async function main() {
   });
 
   const screens = createArenaScreens(screensRoot, {
-    onResume: () => flow.togglePause(),
+    onResume: () => {
+      if (renderFailure === null) flow.togglePause();
+      else window.location.reload();
+    },
     onPause: () => flow.togglePause(),
     onRestart: () => {
       if (gauntlet) {
