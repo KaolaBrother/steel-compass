@@ -609,6 +609,15 @@ function poseDump(toy, s) {
   toy.mesh.rotation.set(0, toy.rest.yaw, 0);
 }
 
+function lateFall(t, end) {
+  const k = Math.min(1, Math.max(0, 1 - (end - t) / W.fall));
+  return k * k;
+}
+
+export function wallFall(prop, s) {
+  return s.state === "warning" ? lateFall(s.t, prop.warn) : s.state === "fallen" ? 1 : 0;
+}
+
 function poseTopple(toy, s, time) {
   const prop = toy.prop;
   if (s.state === "standing") {
@@ -617,9 +626,9 @@ function poseTopple(toy, s, time) {
     return;
   }
   const [fx, fy] = unit(prop.falls[Math.max(0, s.dir)][0], prop.falls[Math.max(0, s.dir)][1]);
-  const k = s.state === "creaking" ? Math.min(1, Math.max(0, 1 - (PROPS.topple.creak - s.t) / W.fall)) : 1;
+  const k = s.state === "creaking" ? lateFall(s.t, PROPS.topple.creak) : 1;
   const wobble = W.creakWobble * (0.5 + 0.5 * Math.sin(time * W.creakRate * 2 * Math.PI));
-  const angle = wobble * (1 - k) + (Math.PI / 2) * k * k;
+  const angle = wobble * (1 - k) + (Math.PI / 2) * k;
   dir.set(Math.sin(angle) * fx, Math.cos(angle), Math.sin(angle) * fy);
   toy.mesh.quaternion.setFromUnitVectors(UP, dir);
   place(toy, 0, (TOY_LOOK.topple.width / 2) * Math.sin(angle), 0);
@@ -707,17 +716,10 @@ function poseCollapse(toy, s, time) {
     place(toy, 0, -ARENA_VIEW.heights.full - 0.1, 0);
     return;
   }
-  let angle;
-  let k = 1;
-  if (s.state === "warning") {
-    setMaterial(toy, "hot");
-    angle = W.creakWobble * (0.5 + 0.5 * Math.sin(time * W.creakRate * 2 * Math.PI));
-    k = 0;
-  } else {
-    k = ease(s.t / W.fall);
-    setMaterial(toy, k >= 1 ? "charred" : "scorched");
-    angle = TOY_LOOK.collapse.tilt * Math.sin(Math.PI * k);
-  }
+  const k = wallFall(toy.prop, s);
+  setMaterial(toy, k >= 1 ? "charred" : k > 0 ? "scorched" : "hot");
+  const wobble = W.creakWobble * (0.5 + 0.5 * Math.sin(time * W.creakRate * 2 * Math.PI));
+  const angle = wobble * (1 - k) + TOY_LOOK.collapse.tilt * Math.sin(Math.PI * k);
   const squash = 1 - (1 - ARENA_VIEW.heights.low / ARENA_VIEW.heights.full) * k;
   dir.set(Math.sin(angle) * fx, Math.cos(angle), Math.sin(angle) * fy);
   toy.mesh.quaternion.setFromUnitVectors(UP, dir);
@@ -753,7 +755,7 @@ const POSE = Object.freeze({
 const MOVING = Object.freeze({
   freight: (s) => s.state === "passing",
   tide: (s) => s.state === "ebbing" || s.state === "flooding",
-  collapse: (s) => s.state === "warning" || (s.state === "fallen" && s.t < W.fall),
+  collapse: (s) => s.state === "warning",
   pipeline: () => false,
   barrel: (s) => s.state === "fused",
   "ammo-dump": () => false,

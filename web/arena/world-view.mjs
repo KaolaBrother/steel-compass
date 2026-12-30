@@ -15,7 +15,7 @@ import { createExplosions } from "./explosions.mjs";
 import { createFirePool } from "./fires.mjs";
 import { MASONRY_LOOK, createInstancedMasonry } from "./masonry.mjs";
 import { createMarkerViews } from "./markers.mjs";
-import { createToyViews } from "./toys.mjs";
+import { createToyViews, wallFall } from "./toys.mjs";
 import { createBreakableMeshes, createWorldMeshes, sluiceLayerKey, tideLayerKey, worldMaterial } from "./world-mesh.mjs";
 import { createWrecks } from "./wrecks.mjs";
 
@@ -123,6 +123,13 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
   }
   let frames = 0;
   const parked = new Set();
+  const fallingWalls = arena.props.filter((prop) => prop.kind === "collapse").map((prop) => ({
+    prop,
+    pieces: prop.sections.map(([a, b], k) => {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return { chunk: prop.chunks[k], dir: [((a[1] - b[1]) / length) * prop.side, ((b[0] - a[0]) / length) * prop.side] };
+    }),
+  }));
 
   function clearAt(x, y) {
     if (arena.outline && !pointInPolygon(arena.outline, x, y)) return false;
@@ -137,6 +144,14 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       b.mesh.position.y = gone ? MASONRY_LOOK.park : 0;
       if (gone) parked.add(b.solid);
       else parked.delete(b.solid);
+    }
+  }
+
+  function syncFallingWalls(worldState) {
+    for (const wall of fallingWalls) {
+      const state = worldState.props[wall.prop.id];
+      const angle = state.state === "warning" ? (Math.PI / 2) * wallFall(wall.prop, state) : 0;
+      for (const { chunk, dir } of wall.pieces) masonry.tip(chunk, dir, angle);
     }
   }
 
@@ -191,6 +206,7 @@ export function createWorldView({ scene, arena, lightPool = null, quality = null
       }
       if (worldState) {
         masonry.sync(worldState.chunks);
+        syncFallingWalls(worldState);
         syncBroken(worldState.broken ?? []);
         toys.sync(worldState.props, time);
         syncSluices(worldState);
