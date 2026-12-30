@@ -188,7 +188,8 @@ test("a collapsing section stands buried, glows and wobbles under its warning, t
     for (const r of rows.filter((q) => q.state === "standing")) assert.ok(r.y < -ARENA_VIEW.heights.full);
     const warn = rows.filter((r) => r.state === "warning");
     assert.ok(warn.length >= Math.round(C.warn / SIM.dt) - 1);
-    for (const r of warn) {
+    const lean = C.warn - ARENA_VIEW.world.fall - SIM.dt;
+    for (const r of warn.filter((q) => q.t < lean)) {
       assert.equal(r.material, "hot");
       assert.equal(r.y, 0);
       assert.equal(r.sy, 1);
@@ -196,7 +197,8 @@ test("a collapsing section stands buried, glows and wobbles under its warning, t
     }
     assert.ok(new Set(warn.map((r) => r.tilt.toFixed(4))).size > 3, "the section wobbles under its warning");
     const fall = rows.filter((r) => r.state === "fallen");
-    assert.ok(fall.some((r) => r.tilt > 0.2), "the section tips outward as it falls");
+    assert.ok(warn.some((r) => r.t > lean && r.tilt > 0.2), "the section tips outward at the end of its warning");
+    assert.ok(fall[0].tilt < 1e-9, "the section is down when the crush is judged");
     const end = fall.at(-1);
     const slab = collapseSlab(first);
     let sx = 0;

@@ -64,6 +64,22 @@ export function chunkMatrix(box, state, out = new Array(16)) {
   return out;
 }
 
+export function tippedMatrix(box, state, [dx, dy], angle, out = new Array(16)) {
+  const m = chunkMatrix(box, state, out);
+  const side = m[8] * dx + m[10] * dy < 0 ? -1 : 1;
+  const w = side * Math.hypot(m[8], m[10]);
+  const h = m[5];
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  m[4] = h * s * dx; m[5] = h * c; m[6] = h * s * dy;
+  m[8] = w * c * dx; m[9] = -w * s; m[10] = w * c * dy;
+  const edge = Math.abs(w) / 2;
+  m[12] = box.x + dx * edge + (m[4] - side * m[8]) / 2;
+  m[13] = box.base + (m[5] - side * m[9]) / 2;
+  m[14] = box.y + dy * edge + (m[6] - side * m[10]) / 2;
+  return m;
+}
+
 export function hiddenMatrix(box, out = new Array(16)) {
   out.fill(0);
   out[0] = MASONRY_LOOK.hidden; out[5] = MASONRY_LOOK.hidden; out[10] = MASONRY_LOOK.hidden; out[15] = 1;
@@ -192,6 +208,7 @@ export function createInstancedMasonry(arena, states) {
     });
   }
   let moves = 0;
+  const tipped = new Set();
   function set(id, state) {
     const was = current[id];
     if (was === state || !boxes[id]) return false;
@@ -200,6 +217,7 @@ export function createInstancedMasonry(arena, states) {
     if (from >= 0) meshes[from].setMatrixAt(id, hiddenMatrix(boxes[id], scratch));
     if (to >= 0) meshes[to].setMatrixAt(id, chunkMatrix(boxes[id], state, scratch));
     current[id] = state;
+    tipped.delete(id);
     moves += 1;
     return true;
   }
@@ -212,6 +230,14 @@ export function createInstancedMasonry(arena, states) {
       let changed = 0;
       for (const chunk of chunks) if (set(chunk.id, chunk.state)) changed += 1;
       return changed;
+    },
+    tip(id, dir, angle) {
+      const k = CHUNK_STATES.indexOf(current[id]);
+      if (k < 0 || (angle === 0 && !tipped.has(id))) return false;
+      meshes[k].setMatrixAt(id, tippedMatrix(boxes[id], current[id], dir, angle, scratch));
+      if (angle === 0) tipped.delete(id);
+      else tipped.add(id);
+      return true;
     },
     stateOf(id) {
       return current[id];
