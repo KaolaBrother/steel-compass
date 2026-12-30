@@ -27,6 +27,10 @@ export const ARENA_SESSION = Object.freeze({
   zoneLabel: "区域",
   blockedNote: "受阻",
   contestedNote: "争夺中",
+  beaconNote: (sp, spMax) => `信标耐久 ${Math.ceil(sp)}/${spMax}`,
+  breakNote: (seconds) => `已完成 · 整备剩 ${seconds} 秒`,
+  breakSupplyNote: (seconds) => `已完成 · 整备剩 ${seconds} 秒 · 拿补给选卡可提前`,
+  breakCardNote: "已完成 · 选卡进入下一阶段",
   supportName: "导弹齐射",
   mineName: "地雷",
   stormLabel: "沙暴",
@@ -346,6 +350,8 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
   } else if (state.objective.kind === "defend" && state.beacon) {
     objective.sp = Math.max(0, state.beacon.sp);
     objective.spMax = state.beacon.spMax;
+    objective.progress = objective.sp / objective.spMax;
+    objective.note = ARENA_SESSION.beaconNote(objective.sp, objective.spMax);
   }
   if (state.objective.kind === "escort" && state.convoy) {
     objective.sp = Math.max(0, state.convoy.sp);
@@ -380,6 +386,11 @@ export function hudInput(sim, { stageLabel, level, glints = null }) {
     objective.cars = rail.cars;
     if (rail.note !== null) objective.note = rail.note;
     addRailCues(state, rail, entities, markers);
+  }
+  if (state.intermission !== null) {
+    const seconds = Math.max(0, Math.ceil(state.intermission.until - state.time));
+    if (drop?.phase === "offer") objective.note = ARENA_SESSION.breakCardNote;
+    else objective.note = drop?.phase === "ground" ? ARENA_SESSION.breakSupplyNote(seconds) : ARENA_SESSION.breakNote(seconds);
   }
   const charges = state.pickups.supportCharges;
   const support = choiceOf("support", state.loadout.support);

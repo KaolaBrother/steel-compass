@@ -617,9 +617,9 @@ function poseTopple(toy, s, time) {
     return;
   }
   const [fx, fy] = unit(prop.falls[Math.max(0, s.dir)][0], prop.falls[Math.max(0, s.dir)][1]);
-  const angle = s.state === "creaking"
-    ? W.creakWobble * (0.5 + 0.5 * Math.sin(time * W.creakRate * 2 * Math.PI))
-    : (Math.PI / 2) * ease(s.t / W.fall);
+  const k = s.state === "creaking" ? Math.min(1, Math.max(0, 1 - (PROPS.topple.creak - s.t) / W.fall)) : 1;
+  const wobble = W.creakWobble * (0.5 + 0.5 * Math.sin(time * W.creakRate * 2 * Math.PI));
+  const angle = wobble * (1 - k) + (Math.PI / 2) * k * k;
   dir.set(Math.sin(angle) * fx, Math.cos(angle), Math.sin(angle) * fy);
   toy.mesh.quaternion.setFromUnitVectors(UP, dir);
   place(toy, 0, (TOY_LOOK.topple.width / 2) * Math.sin(angle), 0);
@@ -757,7 +757,7 @@ const MOVING = Object.freeze({
   pipeline: () => false,
   barrel: (s) => s.state === "fused",
   "ammo-dump": () => false,
-  topple: (s) => s.state === "creaking" || (s.state === "fallen" && s.t < W.fall),
+  topple: (s) => s.state === "creaking",
   barrier: (s, toy) => (s.state === "open" && s.t < W.gateTravel) || toy.rising === true,
   bridge: (s) => s.state === "raising" || s.state === "lowering" || (s.state === "destroyed" && s.t < W.fall),
   emplacement: (s) => s.state === "active",
