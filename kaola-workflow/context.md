@@ -7,9 +7,9 @@ Read current component state with `kpm component status` and settings with `kpm 
 
 ## Module rules: architecture
 
-Before editing code, locate the producer, consumer and shared rule. Use the Architecture health check through Verify on the selected paths before the first edit and on the diff afterwards. For growth in a thousand-line file or repeated boundary logic, try removing duplication, sharing an entry or separating a responsibility. Compare the result in QA. Explain necessary growth there. These are review prompts only. If Verify is absent or off, apply the guidance and report the check as unmeasured. DDD and MVC each require their own enabled pack.
+Before editing code, locate the producer, consumer and shared rule. Use the Architecture health check through Verify on the selected paths before the first edit and on the diff afterwards. First name what this change can delete, refusals included. Then share an entry or separate a responsibility. Compare the result in QA. Explain necessary growth there. These are review prompts only. If Verify is absent or off, apply the guidance and report the check as unmeasured. DDD and MVC each require their own enabled pack.
 
-Use `kpm-architecture` without waiting for a Host. The Delegator picks one producer and consumer. The Expert identifies the single owner of the shared rule. From `components.architecture.package_root` in G/registry/installed.json, run `node "$A/cli.ts" status --project "$P" --global-root "$G"` (A is that directory). Select only applicable `effective_packs`. For a domain boundary inspect its DDD pack. For multiple UI roles pass the actual MVC role map with `--map FILE`. The Worker checks the candidate and records any gaps.
+Use `kpm-architecture` without waiting for a Host. The Delegator picks one producer and consumer. The Expert identifies the single owner of the shared rule. From `components.architecture.package_root` in G/registry/installed.json, run `node "$A/cli.ts" status --project "$P" --global-root "$G"` (A is that directory). Select only applicable `effective_packs`. For a domain boundary inspect its DDD pack. For multiple UI roles write the MVC role map for the reviewer. The Worker checks the candidate and records any gaps.
 
 ## artifact-authoring
 
@@ -24,9 +24,9 @@ K1 manages this block for the enabled artifact-authoring component; do not hand-
   `kaola-workflow/composition.json`). A Skill entry's presence on a machine is discovery, not
   project enablement.
 - Before `render` or `style` read the effective settings — `kpm component preferences --global-root G --project P --component artifact-authoring` — and follow the `kpm-artifact-authoring` entry.
-- An Owner-facing report or HTML artefact fits one page read first on a 390 px phone: conclusion
-  card first, figures and tables over prose, short plain sentences, no hashes, paths, commands or
-  IDs in the body (they go to the folded technical trace). Plan it by "One-page visual standard"
+- An Owner-facing report or HTML artefact fits one page read first on a 390 px phone: the
+  conclusion first under a small subject line, figures and tables over prose, short plain
+  sentences, no hashes, paths, commands or IDs in the body (they go to the folded technical trace). Plan it by "One-page visual standard"
   of the `kpm-artifact-authoring` entry and clear its `short-sentences` and `one-page` warnings.
 - Standalone `style` keeps its explicit `--mode`; a request's `style.enabled: false` stays
   off. The checks are warnings, never an ASD-STE100 compliance claim.
@@ -37,7 +37,7 @@ K1 manages this block for the enabled artifact-authoring component; do not hand-
 
 Read the applied mode with `kpm component preferences --component contracts --project "$P" --global-root "$G"` and confirm it against the active generation. Stop on off or a pending change. Follow `kpm-contracts` and its first contract example. No Host is required.
 
-The Worker pins a real schema or sample shared by one producer and consumer. Run `check` with explicit state and project mode. For checked or dbc, bind an exact Verify provider and check ID, demonstrate failure on a bad example and rerun after repair. Missing evidence is unavailable. Never downgrade to interface. Only an authorized publisher may `declare` on matching project sources. Use `read` to confirm revision and digest.
+The Worker pins a real schema or sample shared by one producer and consumer. Run `check` with explicit state and project mode. For checked or dbc, bind an exact Verify provider and check ID. Report a check that did not run and go on. Only an authorized publisher may `declare` on matching project sources. Use `read` to confirm revision and digest.
 
 ## duties.tasks
 
@@ -45,7 +45,7 @@ The Worker pins a real schema or sample shared by one producer and consumer. Run
 
 K1 manages this block for the enabled duties.tasks component; do not hand-edit it.
 
-- Record a failed real acceptance with `workflow accept --verdict repair` (the unmet clause, evidence URL, author preset, fix issue). After two failed fix rounds of one fingerprint the lineage refuses its failed authors (`escalation-author`): the patrol gives the Delegator `escalation-handoff-due` with granted alternatives, or opens an Owner decision when none exists. `maintenance board` lists lineages in its `escalation` code.
+- Record a failed real acceptance with `workflow accept --verdict repair` (the unmet clause, evidence URL, author preset, fix issue). After two failed fix rounds of one fingerprint the lineage suggests another author (`escalation-author`): the patrol gives the Delegator `escalation-handoff-due` with granted alternatives, or opens an Owner decision when none exists. `maintenance board` lists lineages in its `escalation` code.
 
 ## formal-verification
 
@@ -81,25 +81,35 @@ For fixtures, path ownership and cleanup, read `references/scratch.md` of `kpm-p
 
 K1 manages this block for the enabled runtime-mods component; do not hand-edit it.
 
-- Do not add an MCP server or a Skill to the configuration of a runtime. A need goes into
-  `/desired/runtime-mods` with its reason, its runtimes and its issue.
+- Do not add an MCP server or a Skill to the configuration or the Skills folder of a runtime. The
+  user adds both on the configure page of the App. From a terminal, a Skill goes through
+  `build user-skill add`, and an MCP server into `/desired/runtime-mods` with its reason.
 - A change reaches the next session start, resume or drain-restart; a running seat keeps its set.
+
+## shared-build
+
+## Module rules: shared-build
+
+K1 manages this block for the enabled shared-build component; do not hand-edit it.
+
+- A Go test that cannot find its source files: continue with `go test -trimpath=false`, then make the test find them with `os.Getwd`. If it cannot change, or a Makefile loses its own `GOFLAGS ?=` default, set `/desired/shared-build/go` to `false` through `kpm component submit`.
+- A Rust project on a machine without `sccache` compiles as usual. `cargo install sccache --locked` lets the next conversation share it.
 
 ## verify
 
 ## Module rules: verify
 
-Use V from `components.verify.package_root` in G/registry/installed.json after matching the applied installation. Set KPM_CORE_ROOT to G. For candidate checkout T and fixed baseline B, run `node "$V/cli.ts" status --project "$T"` then `node "$V/cli.ts" check --project "$T" --base "$B"`. Read the affected checks and pending candidates. Workflow reports `candidate_qa` on the last implementation close or check dispatch. Otherwise add `--candidate C` (full clean HEAD) to the base check to run the selected names. Pass `--previous-receipt UUID` from the prior selection for rechecks. Use `--name ID` for one required check. Inspect the recorded result, provider, skips and failures. Selection alone provides no passing evidence.
+Use V from `components.verify.package_root` in G/registry/installed.json after matching the applied installation. Set KPM_CORE_ROOT to G. For candidate checkout T and baseline B at the merge base with the target branch (`git merge-base <target branch> HEAD`), run `node "$V/cli.ts" status --project "$T"` then `node "$V/cli.ts" check --project "$T" --base "$B"`. Read the affected checks and pending candidates. Workflow returns the QA command in `candidate_qa.run` on the last implementation close or check dispatch. Otherwise add `--candidate C` (full clean HEAD) to the base check to run the selected names. Pass `--previous-receipt UUID` from the prior selection for rechecks. Use `--name ID` for one required check. Inspect the recorded result, provider, skips and failures. Selection alone provides no passing evidence.
 
-For state transitions, terminal criteria, competing writers, stale claims, repeated defects or cross-agent protocols, follow `kpm-formal-verification` if active and ready. Report missing coverage. Keep receipts with the original QA.
+For competing writers or a defect fixed twice, `kpm-formal-verification` can help when it is active. Keep receipts with the original QA.
 
 ## workflow
 
 ## Module rules: workflow
 
 - Forge backlog. Later corrections win. Finish the same run via `kpm-workflow-claim`, `kpm-workflow-next`, `kpm-workflow-finalize` even when the Host is absent. Always diagnose and fix reproducible technical blockers yourself and never use `workflow release` or notes to return solvable work to Host/Owner. Finish QA, sink and reclaim. Ask only for Owner-only actions. Release only per `next-steps.md` step 8.
-- The current holder runs QA and finishes direct work. The filer marks a complex issue `workflow:pr` for one PR. Take the ready PR first. Fix, retest, merge, reclaim. Honor Owner assignments. For complex work, Delegator may request independent review in another session (same preset, runtime or model family allowed). Verify distinct sessions. Label self QA.
-- On compaction read installed `skills/workflow/references/compact-recovery.md` (`KPM-WORKFLOW-REENTRY-V1`). `workflow.reentry` carriers only for selected runtimes and work already using a KPM Skill entry. Devin before next prompt, not inside a running turn.
+- The current holder runs QA and finishes direct work. The filer marks a complex issue `workflow:pr` for one PR. Take the ready PR first. Fix, retest, merge, reclaim. Honor Owner assignments. For complex work, Delegator may request independent review in another session. The reviewer repairs and lands local findings; plan changes go to planning. Label self QA.
+- On compaction read installed `skills/workflow/references/compact-recovery.md` (`KPM-WORKFLOW-REENTRY-V1`).
 - `no-comments` defaults on (`src/`+`tests/`). `desired.verify.checks.no-comments.enabled: false` opts out.
 - New issues/defects: fitting Expert first, never Host/Delegator (`commands.md`).
 - A worktree has an active job or is closed out. Publish and verify before tree/branch removal. Use current Git, Issue/PR, ledger and claim facts; preserve active work and holds. A PR checker works in its own checkout and removes it after use.
