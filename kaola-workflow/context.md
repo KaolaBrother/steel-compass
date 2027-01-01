@@ -67,10 +67,9 @@ declared shared caches with their native cleanup entries, explicit external root
 and protected paths. Use the Worktree component's placement for issue checkouts. Workflow owns
 active runs and their Mission Ledgers. Put disposable files, runs and tool caches in your own
 `.tmp/<task>/`, and reproducible build output in `.build/<task>/` unless the declaration defines
-a tool-specific path. QA owns candidate reports and summaries under `.kaola/qa/`; never place
-rebuildable source trees, checkouts, fixtures or dependency trees under `.kaola/qa/` — put them
-in `.tmp/<task>/` or `.build/<task>/` with `scratch-declared.json` so their owning tool reclaims
-them when done. Clean declared rebuildable caches
+a tool-specific path. Record results in the Issue, PR or commit message. For a Board task
+without an Issue, put the conclusion on its row. Keep process files in `.tmp/<task>/` with
+`scratch-declared.json` for the existing cleanup. Clean declared rebuildable caches
 through their native entry rather than moving them into preserved evidence. Keep active readers'
 paths, unique evidence and holds until their work ends, then reclaim your reproducible resources.
 For fixtures, path ownership and cleanup, read `references/scratch.md` of `kpm-project-config`.
@@ -99,7 +98,7 @@ K1 manages this block for the enabled shared-build component; do not hand-edit i
 
 ## Module rules: verify
 
-Use V from `components.verify.package_root` in G/registry/installed.json after matching the applied installation. Set KPM_CORE_ROOT to G. For candidate checkout T and baseline B at the merge base with the target branch (`git merge-base <target branch> HEAD`), run `node "$V/cli.ts" status --project "$T"` then `node "$V/cli.ts" check --project "$T" --base "$B"`. Read the affected checks and pending candidates. Workflow returns the QA command in `candidate_qa.run` on the last implementation close or check dispatch. Otherwise add `--candidate C` (full clean HEAD) to the base check to run the selected names. Pass `--previous-receipt UUID` from the prior selection for rechecks. Use `--name ID` for one required check. Inspect the recorded result, provider, skips and failures. Selection alone provides no passing evidence.
+Use V from `components.verify.package_root` in G/registry/installed.json after matching the applied installation. Set KPM_CORE_ROOT to G. For candidate checkout T and baseline B at the merge base with the target branch (`git merge-base <target branch> HEAD`), run `node "$V/cli.ts" status --project "$T"` then `node "$V/cli.ts" check --project "$T" --base "$B"`. Read the affected checks and pending candidates. Workflow returns the QA command in `candidate_qa.run` on the last implementation close or check dispatch. Otherwise add `--candidate C` (full clean HEAD) to the base check to run the selected names. QA reuses matching passes from the current candidate record. Use `--name ID` for one required check. Inspect the recorded result, provider, skips and failures. Selection alone provides no passing evidence.
 
 For competing writers or a defect fixed twice, `kpm-formal-verification` can help when it is active. Keep receipts with the original QA.
 

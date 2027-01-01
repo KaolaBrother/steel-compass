@@ -2,7 +2,7 @@
   "applied": {
     "adapter.antigravity": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -13,7 +13,7 @@
     },
     "adapter.claude-code": {
       "applied_desired_revision": 26,
-      "applied_generation": 63,
+      "applied_generation": 66,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -24,7 +24,7 @@
     },
     "adapter.codex": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -35,7 +35,7 @@
     },
     "adapter.devin": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -46,7 +46,7 @@
     },
     "adapter.dsh": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -57,7 +57,7 @@
     },
     "adapters": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -66,7 +66,7 @@
     },
     "admission": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -75,7 +75,7 @@
     },
     "architecture": {
       "applied_desired_revision": 26,
-      "applied_generation": 28,
+      "applied_generation": 31,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -84,7 +84,7 @@
     },
     "artifact-authoring": {
       "applied_desired_revision": 26,
-      "applied_generation": 63,
+      "applied_generation": 66,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -93,7 +93,7 @@
     },
     "build": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -102,7 +102,7 @@
     },
     "computer-use": {
       "applied_desired_revision": 26,
-      "applied_generation": 62,
+      "applied_generation": 65,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -111,7 +111,7 @@
     },
     "contracts": {
       "applied_desired_revision": 26,
-      "applied_generation": 26,
+      "applied_generation": 29,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -120,7 +120,7 @@
     },
     "delegator": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -129,7 +129,7 @@
     },
     "dispatch": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -138,7 +138,7 @@
     },
     "duties.tasks": {
       "applied_desired_revision": 26,
-      "applied_generation": 66,
+      "applied_generation": 69,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -147,7 +147,7 @@
     },
     "events": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -156,7 +156,7 @@
     },
     "formal-verification": {
       "applied_desired_revision": 26,
-      "applied_generation": 63,
+      "applied_generation": 66,
       "ready": {
         "cause": null,
         "detail": "tlc: idle (no tlc checks declared); lean: idle (no lean checks declared); z3: idle (not probed); coq: idle (not probed)",
@@ -167,7 +167,7 @@
     },
     "identity": {
       "applied_desired_revision": 26,
-      "applied_generation": 66,
+      "applied_generation": 69,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -196,7 +196,7 @@
     },
     "peer-delivery": {
       "applied_desired_revision": 26,
-      "applied_generation": 21,
+      "applied_generation": 24,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -205,7 +205,7 @@
     },
     "project-config": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -214,7 +214,7 @@
     },
     "qa": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -223,7 +223,7 @@
     },
     "records": {
       "applied_desired_revision": 26,
-      "applied_generation": 66,
+      "applied_generation": 69,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -234,7 +234,7 @@
     },
     "resident": {
       "applied_desired_revision": 26,
-      "applied_generation": 61,
+      "applied_generation": 64,
       "ready": {
         "cause": null,
         "source": "command",
@@ -244,7 +244,7 @@
     },
     "runtime-mods": {
       "applied_desired_revision": 26,
-      "applied_generation": 62,
+      "applied_generation": 65,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -253,7 +253,7 @@
     },
     "seat-pool": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -262,7 +262,7 @@
     },
     "session": {
       "applied_desired_revision": 26,
-      "applied_generation": 65,
+      "applied_generation": 68,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -273,7 +273,7 @@
     },
     "shared-build": {
       "applied_desired_revision": 26,
-      "applied_generation": 20,
+      "applied_generation": 23,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -282,7 +282,7 @@
     },
     "usage": {
       "applied_desired_revision": 26,
-      "applied_generation": 56,
+      "applied_generation": 59,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -291,7 +291,7 @@
     },
     "verify": {
       "applied_desired_revision": 26,
-      "applied_generation": 57,
+      "applied_generation": 60,
       "ready": {
         "source": "declared-files",
         "state": true
@@ -300,7 +300,7 @@
     },
     "workflow": {
       "applied_desired_revision": 26,
-      "applied_generation": 67,
+      "applied_generation": 70,
       "ready": {
         "cause": null,
         "detail": "the revision matches and Workflow is enabled",
@@ -311,7 +311,7 @@
     },
     "worktree": {
       "applied_desired_revision": 26,
-      "applied_generation": 67,
+      "applied_generation": 70,
       "ready": {
         "cause": null,
         "detail": "the revision matches and enabled is true",
@@ -390,6 +390,6 @@
     }
   },
   "desired_revision": 26,
-  "revision": 3900,
+  "revision": 4089,
   "schema": "kpm.composition/1.0"
 }
