@@ -133,6 +133,7 @@ export function createStoryLayer({ document, records, mix = null, onTalk = () =>
       return { ...chapter, line: spoken(line).text };
     },
     talking: () => voice.snapshot().speaking,
+    onAir: () => aired !== null,
     setMuted: voice.setMuted,
     reset: (state) => queue?.reset(state),
     frame(seconds, { screen, state, events, hint, busy }) {

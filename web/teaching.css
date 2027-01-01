@@ -13,11 +13,12 @@
 
 .teaching-hint {
   position: absolute;
+  top: 0;
+  left: 0;
   display: flex;
   align-items: center;
   gap: 7px;
   box-sizing: border-box;
-  transform: translate(-50%, -50%);
   color: var(--ui-paper);
   font-family: var(--ui-font);
   font-size: var(--ui-text-sm);
@@ -25,8 +26,8 @@
   letter-spacing: 0.06em;
   line-height: 1;
   white-space: nowrap;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55));
-  will-change: top, left;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+  will-change: transform;
 }
 
 .teaching-chip,

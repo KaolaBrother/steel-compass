@@ -205,7 +205,10 @@ export const ARENA_HINT_TIMING = Object.freeze({
   watchNear: 24,
   limit: 2,
   fieldLimit: 1,
-  queueSeconds: 8,
+  queueSeconds: 10,
+  fieldRest: 5,
+  lostSeconds: 0.4,
+  readSeconds: 1.5,
 });
 
 const CONTROL_HINTS = Object.freeze(["drive", "aim", "backstep", "armour"]);
@@ -336,6 +339,8 @@ const GONE_PROP_STATES = Object.freeze({
   collapse: "fallen",
 });
 
+const GONE_CHUNK_STATES = Object.freeze(["rubble", "cleared"]);
+
 const TRACK_STEP = 6;
 const MASONRY_HINT = "toy-masonry";
 const AWNING_HINT = "mech-awning";
@@ -415,9 +420,11 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
   let playTime = 0;
   let markedAt = null;
   let markedId = null;
+  let rest = 0;
+  let hushed = false;
 
   function hasSeen(id) {
-    return seen.has(id) || records?.seen?.(id) === true;
+    return active.has(id) || seen.has(id) || records?.seen?.(id) === true;
   }
 
   function noteSeen(id) {
@@ -431,36 +438,63 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
   }
 
   function hasRoom(id) {
-    if (active.size >= timing.limit) return false;
+    if (active.size >= timing.limit || hushed) return false;
     if (CONTROL_HINTS.includes(id)) return true;
+    if (rest > 0 && !TRAIN_HINTS.includes(id) && !BOSS_HINTS.includes(id)) return false;
     return [...active.keys()].filter((key) => !CONTROL_HINTS.includes(key)).length < timing.fieldLimit;
   }
 
-  function anchorLives(anchor, state) {
-    return anchor.kind !== "tank" || anchorTank(state, anchor.id) !== null;
+  function anchorLives(anchor, state, arena) {
+    if (anchor.kind === "tank") return anchorTank(state, anchor.id) !== null;
+    const [kind, key] = String(anchor.id).split(":");
+    if (kind === "prop") {
+      const gone = GONE_PROP_STATES[arena?.props?.[key]?.kind];
+      return gone === undefined || propState(state.world, key)?.state !== gone;
+    }
+    if (kind === "cover") return coverState(state.world, key)?.state !== "burned";
+    if (kind === "chunk") return !GONE_CHUNK_STATES.includes(state.world?.chunks?.[key]?.state);
+    if (kind === "outpost") return state.lanes?.outposts[key]?.owner !== "own";
+    if (kind === "captive") return state.objective?.captives?.find((c) => String(c.id) === key)?.freed !== true;
+    return true;
   }
 
-  function promote(state, out) {
+  function anchorShown(id, anchor, state, onScreen) {
+    if (typeof onScreen !== "function" || BOSS_HINTS.includes(id)) return true;
+    const spot = anchor.kind === "tank" ? anchorTank(state, anchor.id) : anchor;
+    return onScreen(spot.x, spot.y);
+  }
+
+  function retire(state, arena, onScreen, step, out) {
+    for (const [id, entry] of active) {
+      const lives = anchorLives(entry.anchor, state, arena);
+      entry.lost = lives && anchorShown(id, entry.anchor, state, onScreen) ? 0 : entry.lost + step;
+      if (lives && entry.lost < timing.lostSeconds) continue;
+      close(id, out, timing.seconds - entry.left >= timing.readSeconds);
+    }
+  }
+
+  function promote(state, arena, onScreen, out) {
     const first = [...TRAIN_HINTS, ...BOSS_HINTS, ...CONTROL_HINTS, ...LANE_HINTS];
     const waiting = [...first.filter((id) => queue.has(id)), ...[...queue.keys()].filter((id) => !first.includes(id))];
     for (const id of waiting) {
       const { anchor } = queue.get(id);
-      if (!anchorLives(anchor, state)) {
+      if (!anchorLives(anchor, state, arena)) {
         queue.delete(id);
         continue;
       }
-      if (!hasRoom(id)) continue;
+      if (!hasRoom(id) || !anchorShown(id, anchor, state, onScreen)) continue;
       queue.delete(id);
-      noteSeen(id);
-      active.set(id, { id, anchor, left: timing.seconds });
+      active.set(id, { id, anchor, left: timing.seconds, lost: 0 });
       out.show.push({ id, anchor });
     }
   }
 
-  function close(id, out) {
-    if (queue.delete(id)) noteSeen(id);
-    if (!active.has(id)) return;
-    active.delete(id);
+  function close(id, out, read = true) {
+    const waiting = queue.delete(id);
+    const shown = active.delete(id);
+    if (read && (waiting || shown)) noteSeen(id);
+    if (!shown) return;
+    if (!CONTROL_HINTS.includes(id)) rest = timing.fieldRest;
     out.hide.push(id);
   }
 
@@ -485,6 +519,16 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     playTime = 0;
     markedAt = null;
     markedId = null;
+    rest = 0;
+  }
+
+  function watchUnits(state, onScreen) {
+    if (!onScreen) return;
+    for (const t of liveEnemies(state)) {
+      if (t.hidden || !onScreen(t.x, t.y)) continue;
+      if (UNIT_HINTS[t.unit] !== undefined) open(UNIT_HINTS[t.unit], { kind: "tank", id: t.id });
+      if (t.ace) open("ace", { kind: "tank", id: t.id });
+    }
   }
 
   function watchProps(arena, worldState, onScreen) {
@@ -606,10 +650,12 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
     }
   }
 
-  function update(dt, { state, events = [], arena = null, world = null, onScreen = null, levers = [] }) {
+  function update(dt, { state, events = [], arena = null, world = null, onScreen = null, levers = [], talking = false }) {
     const out = { show: [], hide: [] };
+    hushed = talking;
     const step = dt > 0 ? dt : 0;
     playTime += step;
+    rest = Math.max(0, rest - step);
     const p = state.player;
     if (state.alive) {
       if (origin === null) origin = { x: p.x, y: p.y };
@@ -689,6 +735,7 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
       open("armour", { kind: "tank", id: markedId });
     }
     if (state.companion && state.companion.id !== null && playTime >= timing.companionDelay) open("companion", { kind: "tank", id: state.companion.id });
+    watchUnits(state, onScreen);
     watchLanes(state, onScreen);
     watchTrain(state, levers, onScreen);
     watchMissions(state, onScreen);
@@ -700,7 +747,8 @@ export function createArenaTeaching({ timing = ARENA_HINT_TIMING, records = null
         watchChunks(arena, state.world, onScreen);
       }
     }
-    promote(state, out);
+    retire(state, arena, onScreen, step, out);
+    promote(state, arena, onScreen, out);
     return out;
   }
 
@@ -812,8 +860,7 @@ export function createHintLayer(root, { doc = globalThis.document } = {}) {
         const h = entry.element.offsetHeight || 44;
         const spot = chipSpot(point, w, h, level, bounds, taken);
         taken.push({ x: spot.x - w / 2, y: spot.y - h / 2, w, h });
-        entry.element.style.left = `${Math.round(spot.x)}px`;
-        entry.element.style.top = `${Math.round(spot.y)}px`;
+        entry.element.style.transform = `translate(${Math.round(spot.x - w / 2)}px, ${Math.round(spot.y - h / 2)}px)`;
       }
     },
     visible: () => [...chips].filter(([, entry]) => !entry.element.hidden).map(([id, entry]) => ({ id, text: entry.label.textContent })),

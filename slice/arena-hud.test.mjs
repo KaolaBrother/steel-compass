@@ -166,19 +166,19 @@ test("a pulsing entity keeps its arrow ahead of the cap and the flag reaches the
 });
 
 test("markers project to screen positions with their kind and label", () => {
-  const { markers } = model({ markers: [{ x: 120, y: 80, kind: "objective", label: "信标" }] });
-  assert.deepEqual(markers, [{ x: 120, y: 80, kind: "objective", label: "信标" }]);
+  const { markers } = model({ markers: [{ x: 120, y: 200, kind: "objective", label: "信标" }] });
+  assert.deepEqual(markers, [{ x: 120, y: 200, kind: "objective", label: "信标" }]);
 });
 
 test("a marker projected off the viewport is dropped for its arrow", () => {
   const { markers } = model({
     markers: [
-      { x: 120, y: 80, kind: "objective", label: "信标" },
+      { x: 120, y: 200, kind: "objective", label: "信标" },
       { x: -400, y: 60, kind: "threat", label: null },
       { x: 10, y: 9999, kind: "pickup" },
     ],
   });
-  assert.deepEqual(markers, [{ x: 120, y: 80, kind: "objective", label: "信标" }]);
+  assert.deepEqual(markers, [{ x: 120, y: 200, kind: "objective", label: "信标" }]);
 });
 
 test("the objective banner carries the Chinese kind label, phase progress and structure pips", () => {
