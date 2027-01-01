@@ -1254,7 +1254,7 @@ async function main() {
           const s = worldToScreen(basis, x, y, height(x, y), viewport);
           return s.x >= 0 && s.x <= viewport.w && s.y >= 0 && s.y <= viewport.h;
         };
-        const out = teaching.update(seconds, { state, events, arena: session.sim.ctx.arena, world: session.sim.ctx.world, onScreen, levers: leverSpots });
+        const out = teaching.update(seconds, { state, events, arena: session.sim.ctx.arena, world: session.sim.ctx.world, onScreen, levers: leverSpots, talking: tales.onAir() });
         const device = document.body.dataset.touch === "true" || coarse ? "touch" : "fine";
         for (const shown of out.show) {
           hints.show(shown.id, shown.anchor, device);

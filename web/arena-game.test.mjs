@@ -415,7 +415,7 @@ test("callouts on screen take turns, one world hint at a time, and a spent prop 
     world: { storm: undefined, props: [{ id: 0, kind: "barrel", state: "spent" }], cover: [], chunks: [] },
   });
   const shown = [];
-  for (let k = 0; k < 160; k += 1) {
+  for (let k = 0; k < 300; k += 1) {
     const out = teaching.update(0.5, { state, events: [], arena: TEACHING_ARENA, world: null, onScreen: () => true });
     shown.push(...out.show.map((s) => s.id));
     const live = teaching.active().map((entry) => entry.id);
@@ -439,7 +439,7 @@ test("a queued unit hint waits for a free slot and lapses unseen when that tank 
   assert.deepEqual(teaching.waiting(), ["unit-power"]);
   assert.equal(seen.has("unit-power"), false);
   const later = [];
-  for (let k = 0; k < 10; k += 1) later.push(...teaching.update(0.5, { state, events: [] }).show.map((s) => s.id));
+  for (let k = 0; k < 20; k += 1) later.push(...teaching.update(0.5, { state, events: [] }).show.map((s) => s.id));
   assert.ok(later.includes("unit-power"));
 
   const fallen = createArenaTeaching();
@@ -639,7 +639,10 @@ function hintDocument() {
 }
 
 function chipRects(doc) {
-  return doc.root.children.filter((el) => !el.hidden).map((el) => ({ x: parseFloat(el.style.left) - 100, y: parseFloat(el.style.top) - 22, w: 200, h: 44 }));
+  return doc.root.children.filter((el) => !el.hidden).map((el) => {
+    const [x, y] = el.style.transform.match(/-?[\d.]+/g).map(Number);
+    return { x, y, w: 200, h: 44 };
+  });
 }
 
 function overlap(a, b) {

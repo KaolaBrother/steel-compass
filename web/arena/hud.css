@@ -613,7 +613,7 @@ body[data-screen="intro"] .ahud-callouts {
   width: max-content;
   max-width: 120px;
   margin-bottom: 2px;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--shift, 0px)));
   padding: 1px 6px;
   overflow: hidden;
   border-radius: var(--ui-radius-sm);
@@ -668,6 +668,24 @@ body[data-screen="intro"] .ahud-callouts {
 
 .ahud-marker[data-kind="ally"] .ahud-marker-icon {
   display: none;
+}
+
+.ahud-marker[data-below="true"] {
+  animation: none;
+}
+
+.ahud-marker[data-below="true"]:not([data-kind="ally"]) {
+  margin-top: 26px;
+}
+
+.ahud-marker[data-below="true"] .ahud-marker-icon {
+  transform: rotate(-90deg);
+}
+
+.ahud-marker[data-below="true"] .ahud-marker-label {
+  top: 100%;
+  bottom: auto;
+  margin: 2px 0 0;
 }
 
 .ahud-controls {

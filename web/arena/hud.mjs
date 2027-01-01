@@ -180,13 +180,18 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
   let announceLeft = 0;
   let emptyLeft = 0;
   const queue = [];
+  const resting = new Map();
 
   function announce(message) {
     text(live, message);
     announceLeft = ANNOUNCE_SECONDS;
   }
 
-  function pushCallout({ icon: iconName, tone, text: message }) {
+  function pushCallout({ icon: iconName, tone, text: message, topic }) {
+    if (topic !== undefined) {
+      if (resting.has(topic)) return;
+      resting.set(topic, ARENA_HUD.calloutRest);
+    }
     const same = queue.findIndex((item) => item.text === message);
     if (same >= 0) queue.splice(same, 1);
     if (queue.length >= ARENA_HUD_POOL.callouts) queue.shift();
@@ -334,9 +339,16 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
       show(slot.element, marker !== null);
       if (marker === null) continue;
       attr(slot.element, "data-kind", marker.kind);
+      attr(slot.element, "data-below", marker.below === true);
       transform(slot.element, `translate(${marker.x}px, ${marker.y}px)`);
       show(slot.label, marker.label !== null);
-      if (marker.label !== null) text(slot.label, marker.label);
+      if (marker.label === null) continue;
+      write(slot.label, "text", marker.label, (next) => {
+        slot.label.textContent = next;
+        slot.half = (slot.label.offsetWidth || 0) / 2 + 4;
+      });
+      const room = (target?.innerWidth ?? Infinity) - slot.half;
+      css(slot.label, "--shift", `${Math.round(Math.max(slot.half, Math.min(room, marker.x)) - marker.x)}px`);
     }
   }
 
@@ -390,7 +402,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     if (emptyLeft > 0) return;
     emptyLeft = EMPTY_SECONDS;
     attr(fire, "data-empty", true);
-    pushCallout({ icon: "shell", tone: "info", text: ARENA_HUD_LABELS.empty });
+    pushCallout({ icon: "shell", tone: "info", text: ARENA_HUD_LABELS.empty, topic: "empty" });
   }
 
   function renderButtons(model) {
@@ -455,7 +467,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     renderMarkers(model);
     renderButtons(model);
     if (model.band.chain > lastChain && model.band.chain > 1) {
-      pushCallout({ icon: "speed", tone: "player", text: `${ARENA_HUD_LABELS.momentum} ×${model.band.chain}` });
+      pushCallout({ icon: "speed", tone: "player", text: `${ARENA_HUD_LABELS.momentum} ×${model.band.chain}`, topic: "momentum" });
     }
     lastChain = model.band.chain;
   }
@@ -464,6 +476,10 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
     for (const event of events) {
       const callout = arenaCalloutFor(event);
       if (callout !== null) pushCallout(callout);
+    }
+    for (const [topic, left] of resting) {
+      if (left > dt) resting.set(topic, left - dt);
+      else resting.delete(topic);
     }
     let expired = false;
     for (const item of queue) item.left -= dt;
@@ -489,6 +505,7 @@ export function createArenaHud(parent, { doc = globalThis.document, target = glo
 
   function bind() {
     queue.length = 0;
+    resting.clear();
     drawCallouts();
     announceLeft = 0;
     text(live, "");

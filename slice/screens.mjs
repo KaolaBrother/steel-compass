@@ -52,7 +52,9 @@ export const ARENA_HUD = Object.freeze({
   maxArrows: 8,
   arrowSize: 34,
   arrowGap: 6,
+  markerRoom: Object.freeze({ marker: 80, ally: 24 }),
   calloutSeconds: 2.4,
+  calloutRest: 12,
 });
 
 export const ARENA_HUD_LABELS = Object.freeze({
@@ -441,7 +443,7 @@ export function arenaHudModel(input, seams) {
     const projected = finitePoint(project(marker.x, marker.y), "projected marker");
     if (
       projected.x < 0 || projected.x > viewport.w
-      || projected.y < 0 || projected.y > viewport.h
+      || projected.y < rect.y || projected.y > viewport.h
     ) {
       return [];
     }
@@ -450,6 +452,7 @@ export function arenaHudModel(input, seams) {
       y: projected.y,
       kind: marker.kind,
       label: marker.label ?? null,
+      ...(projected.y - rect.y < ARENA_HUD.markerRoom[marker.kind === "ally" ? "ally" : "marker"] ? { below: true } : {}),
     }];
   });
   if (!Array.isArray(input.buttons)) {
@@ -582,10 +585,10 @@ export function arenaCalloutFor(event) {
   if (event.type === "style-kill") {
     const text = ARENA_STYLE_KILLS[event.kind];
     if (text === undefined) return null;
-    return { icon: "star", tone: "player", text };
+    return { icon: "star", tone: "player", text, topic: event.kind };
   }
   if (event.type === "overdrive-started") {
-    return { icon: "rapid-fire", tone: "player", text: `${ARENA_HUD_LABELS.overdrive}！` };
+    return { icon: "rapid-fire", tone: "player", text: `${ARENA_HUD_LABELS.overdrive}！`, topic: "overdrive" };
   }
   if (event.type === "field-event") return FIELD_CALLS[event.event] ?? null;
   if (event.type === "hauler-destroyed") return { icon: "star", tone: "player", text: "截获运输车！" };

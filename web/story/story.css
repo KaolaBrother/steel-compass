@@ -487,6 +487,15 @@ body:not([data-screen="play"]) .radio {
   }
 }
 
+@media (orientation: portrait) and (min-width: 600px) and (max-width: 1000px) {
+  .radio,
+  .radio:has([lang="en"]) {
+    left: 50%;
+    bottom: calc(max(16px, var(--ui-safe-bottom)) + 168px);
+    max-width: 440px;
+  }
+}
+
 @keyframes story-in {
   from {
     opacity: 0;
